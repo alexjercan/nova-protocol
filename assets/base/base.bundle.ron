@@ -28,6 +28,8 @@
         // other content.
         "music/base.content.ron",
         "sections/base.content.ron",
+        // Research packs, after the items and recipes they name.
+        "research/base.content.ron",
         "styles/base.content.ron",
         // The hull colours the world generator deals to civilizations; read
         // after the styles, whose fixtures their accents name.

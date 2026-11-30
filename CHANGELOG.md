@@ -56,6 +56,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, and a hired escort's Repeat and Dismiss. A save keeps each order and dock.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
+- Research packs: craft a research pack on your ship, or an advanced (T2) or expert (T3) pack at a station. They are craft-only: no market buys, sells or stocks them, and no job asks for one.
 
 ### Combat & Weapons
 
@@ -118,6 +119,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Lint refuses a station number that is not finite and above 0, a fee share over 1, and an `unkept` factor under `glut`.
 - A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
 - **(breaking)** Every scenario needs `world`. A void lists its interface tabs, `Void((interface: [Map, Ship, Inventory, Craft]))` or fewer; it hides the rest. A generated world shows all.
+- **(breaking)** An `Item` states `market: Traded(lot, ask_cr, bid_cr)` or `CraftOnly` in place of `price_lot`, `ask_cr` and `bid_cr`. Only a `Research` item is `CraftOnly`.
+- New content kind `ResearchPack`: a Research item's tier, equal to the tier of its recipe. Lint refuses a Research item without one, and a craft-only input, build part, trade or stock.
+- **(breaking)** UiTheme palettes add `research`, the violet of research packs. A root theme sets it.
 
 ### Interface & HUD
 
@@ -194,6 +198,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
+- Inventory pane: a Research filter, with its own flask icon and colour. A research pack shows no price and adds nothing to the hold's value.
 
 ### Audio & Visuals
 

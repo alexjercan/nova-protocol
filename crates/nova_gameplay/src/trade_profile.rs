@@ -124,9 +124,10 @@ pub struct TradeProfileDesign {
     pub jobs: Vec<VisitJobType>,
 }
 
-/// Every fault of `profile` against `items`: an unknown item, a zero or
-/// oversized quantity, a zero limit, count, reward or weight, a repeated
-/// item and side, and a repeated role. The merge and the lint share it.
+/// Every fault of `profile` against `items`: an unknown item, a craft-only
+/// item, which no market trades and no job prices, a zero or oversized
+/// quantity, a zero limit, count, reward or weight, a repeated item and
+/// side, and a repeated role. The merge and the lint share it.
 pub fn trade_profile_faults(profile: &TradeProfileDesign, items: &GameItems) -> Vec<String> {
     let id = &profile.id;
     let mut faults = Vec::new();
@@ -151,11 +152,16 @@ pub fn trade_profile_faults(profile: &TradeProfileDesign, items: &GameItems) -> 
     }
     let mut sides = Vec::new();
     for trade in &profile.trades {
-        if items.get(&trade.item).is_none() {
-            faults.push(format!(
+        match items.get(&trade.item) {
+            None => faults.push(format!(
                 "the trade profile '{id}' trades '{}', which is no item",
                 trade.item
-            ));
+            )),
+            Some(design) if design.reference_price().is_none() => faults.push(format!(
+                "the trade profile '{id}' trades '{}', a craft-only item",
+                trade.item
+            )),
+            Some(_) => {}
         }
         if trade.quantity == 0 || trade.quantity > TRADE_INTENT_QUANTITY_MAX {
             faults.push(format!(
@@ -184,10 +190,14 @@ pub fn trade_profile_faults(profile: &TradeProfileDesign, items: &GameItems) -> 
             count,
             reward_cr,
         } = job;
-        if items.get(item).is_none() {
-            faults.push(format!(
+        match items.get(item) {
+            None => faults.push(format!(
                 "the trade profile '{id}' posts a job for '{item}', which is no item"
-            ));
+            )),
+            Some(design) if design.reference_price().is_none() => faults.push(format!(
+                "the trade profile '{id}' posts a job for '{item}', a craft-only item"
+            )),
+            Some(_) => {}
         }
         if *count == 0 || *reward_cr == 0 {
             faults.push(format!(
@@ -318,17 +328,20 @@ pub fn apply_visit_trades(
         .iter()
         .map(|intent| {
             let design = items.design(&intent.item);
-            let quote = price(table, design, market, station_hold.count(&intent.item));
-            let planned = plan_visit_trade(
-                items,
-                intent,
-                TradePriceType::Market(quote.price),
-                lawful,
-                ship_hold,
-                *ship_cr,
-                station_hold,
-                *station_cr,
-            );
+            // A craft-only item has no quote: no count trades.
+            let planned =
+                price(table, design, market, station_hold.count(&intent.item)).and_then(|quote| {
+                    plan_visit_trade(
+                        items,
+                        intent,
+                        TradePriceType::Market(quote.price),
+                        lawful,
+                        ship_hold,
+                        *ship_cr,
+                        station_hold,
+                        *station_cr,
+                    )
+                });
             let (count, price_cr) = planned.map_or((0, 0), |trade| (trade.count, trade.price_cr));
             if count > 0 {
                 let (seller, buyer, seller_cr, buyer_cr) = match intent.side {
@@ -430,8 +443,8 @@ mod tests {
         let items = crate::test_support::test_items();
         let ore = ItemDesignId::from(ItemRoleType::IronOre);
         let rations = ItemDesignId::from(ItemRoleType::Rations);
-        let ore_bid = items.design(&ore).bid_cr;
-        let rations_ask = items.design(&rations).ask_cr;
+        let ore_bid = items.design(&ore).traded_price().bid_cr;
+        let rations_ask = items.design(&rations).traded_price().ask_cr;
         let mut ship = ShipInventory::new(&items, 1_000_000, [(ore.clone(), 10)]);
         let mut station = ShipInventory::new(&items, 1_000_000, [(rations.clone(), 3)]);
         let (mut ship_cr, mut station_cr) = (10_000_u32, 10_000_u32);

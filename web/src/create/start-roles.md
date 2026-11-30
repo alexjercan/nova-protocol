@@ -157,7 +157,7 @@ first, so a role that a mod change removed shows `content changed`.
      `start_role_catalog`; prices: assets/base/items/base.content.ron. -->
 
 A kit's worth at ask is its credits plus its items at their `ask_cr` per
-`price_lot`. An unarmed role starts with 2,200 cr, an armed one with
+`lot`. An unarmed role starts with 2,200 cr, an armed one with
 1,800 cr and the scavenger, whose hull is the dearest, with 1,500 cr. A
 PDC-armed hull also carries 3,000 `PdcRound` in its shared hold, not per
 mount: 30 whole lots of 100 at 10 cr each, so 300 cr at ask. Every kit also

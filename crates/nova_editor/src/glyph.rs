@@ -153,6 +153,8 @@ pub(crate) fn asset_mark(kind: &str) -> &'static str {
         "recipe" => "\u{2699}",
         // BLACK MEDIUM SMALL SQUARE - a cartridge used whole.
         "consumable" => "\u{25fe}",
+        // WHITE UP-POINTING TRIANGLE WITH DOT - a flask with a drop in it.
+        "research pack" => "\u{25ec}",
         // DOTTED CIRCLE - a contact on the scope that nobody has named yet.
         "encounter" => "\u{25cc}",
         // BEAMED EIGHTH NOTES - a song, apart from a one-shot sound.

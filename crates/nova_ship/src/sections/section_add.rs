@@ -700,11 +700,8 @@ mod tests {
         let bare = hold(&[("Panel", 5)]);
         let built = vec![gun.base.id.clone()];
         let price = u32::try_from(
-            100 + items.design(&"Panel".into()).reference_price().buy_cr(1)
-                + items
-                    .design(&"Composite".into())
-                    .reference_price()
-                    .buy_cr(1),
+            100 + items.design(&"Panel".into()).traded_price().buy_cr(1)
+                + items.design(&"Composite".into()).traded_price().buy_cr(1),
         )
         .expect("the test recipe's price fits");
         let plan = |stock: &ShipInventory, own_cr: u32| {

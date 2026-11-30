@@ -2762,22 +2762,28 @@ mod tests {
     /// sells for more than the build costs once the work is cheap enough.
     #[test]
     fn a_recipe_that_strips_for_its_price_or_more_is_an_error() {
-        use nova_gameplay::prelude::{ItemCategoryType, ItemDesign};
+        use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemMarketType};
         let items = GameItems::new([ItemDesign {
             id: "Gold".into(),
             name: "Gold".to_string(),
             about: "Sells at what it costs.".to_string(),
             category: ItemCategoryType::Parts,
             mass_g: 1_000,
-            price_lot: 1,
-            ask_cr: 100,
-            bid_cr: 100,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 100,
+                bid_cr: 100,
+            },
         }]);
         // R = 1 + 2 * 100 = 201, S = 2 * 100 = 200: below, clean.
         let below = recipe_section(&[("Gold", 2)], 1, 1.0);
         assert!(lint_section_recipe(&below, &items, "pdc").is_empty());
         let items = GameItems::new([ItemDesign {
-            bid_cr: 101,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 100,
+                bid_cr: 101,
+            },
             ..items.get(&"Gold".into()).unwrap().clone()
         }]);
         // R = 201, S = 202: the strip pays.

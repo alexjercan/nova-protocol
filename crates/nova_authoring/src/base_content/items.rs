@@ -29,9 +29,13 @@
 //!
 //! The unmarked cores are the one contraband item: a lawful station's
 //! market neither buys nor sells them (`nova_gameplay`'s `market_deals_in`).
+//!
+//! The three research packs are craft-only: no market buys or sells them and
+//! no station stocks them. Each has a research pack design
+//! (`super::research`) and a recipe.
 
 use nova_gameplay::prelude::{
-    ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType, RecipeDesign,
+    ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType, ItemRoleType, RecipeDesign,
 };
 
 /// Iron ore refined at a station: the base of frames, plates and steel.
@@ -68,6 +72,12 @@ pub(crate) const COMPOSITE: &str = "Composite";
 pub(crate) const UNMARKED_CORES: &str = "UnmarkedCores";
 /// The repair consumable (`super::consumables`).
 pub(crate) const REPAIR_KIT: &str = "RepairKit";
+/// The T1 research pack, crafted on any ship.
+pub(crate) const RESEARCH_PACK: &str = "ResearchPack";
+/// The T2 research pack, crafted at a T2 station.
+pub(crate) const ADVANCED_RESEARCH_PACK: &str = "AdvancedResearchPack";
+/// The T3 research pack, crafted at a T3 station.
+pub(crate) const EXPERT_RESEARCH_PACK: &str = "ExpertResearchPack";
 
 /// A material or a part with no role, as the catalog authors it: id, name,
 /// about, category and mass in grams. Its price comes from its recipe
@@ -81,10 +91,10 @@ type CraftedRow = (
 );
 
 /// The base game's items, in the order the file carries them: the role
-/// items, the materials and parts in tree order, then the contraband and the
-/// repair kit.
+/// items, the materials and parts in tree order, the contraband, the repair
+/// kit, then the research packs.
 pub(crate) fn item_catalog() -> Vec<ItemDesign> {
-    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair};
+    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair, Research};
     let authored = |(id, name, about, category, mass_g, price_lot, ask_cr, bid_cr): (
         &str,
         &str,
@@ -100,9 +110,11 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         about: about.to_string(),
         category,
         mass_g,
-        price_lot,
-        ask_cr,
-        bid_cr,
+        market: ItemMarketType::Traded {
+            lot: price_lot,
+            ask_cr,
+            bid_cr,
+        },
     };
     let mut catalog: Vec<ItemDesign> = [
         (
@@ -335,9 +347,11 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             about: about.to_string(),
             category,
             mass_g,
-            price_lot: 1,
-            ask_cr,
-            bid_cr,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr,
+                bid_cr,
+            },
         });
     }
     catalog.extend(
@@ -365,6 +379,40 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         ]
         .into_iter()
         .map(authored),
+    );
+    catalog.extend(
+        [
+            (
+                RESEARCH_PACK,
+                "Research pack",
+                "Plate, ceramic and silicon packed for a station's research. Crafted, never \
+                 traded.",
+                40_000,
+            ),
+            (
+                ADVANCED_RESEARCH_PACK,
+                "Advanced research pack",
+                "Steel, circuit and panel packed for a station's research. Crafted at a T2 \
+                 station, never traded.",
+                70_000,
+            ),
+            (
+                EXPERT_RESEARCH_PACK,
+                "Expert research pack",
+                "Composite, circuit and capacitor packed for a station's research. Crafted at a \
+                 T3 station, never traded.",
+                90_000,
+            ),
+        ]
+        .into_iter()
+        .map(|(id, name, about, mass_g)| ItemDesign {
+            id: ItemDesignId::from(id),
+            name: name.to_string(),
+            about: about.to_string(),
+            category: Research,
+            mass_g,
+            market: ItemMarketType::CraftOnly,
+        }),
     );
     catalog
 }
@@ -394,8 +442,9 @@ fn derived_price(id: &str, priced: &[ItemDesign], recipes: &[RecipeDesign]) -> (
                 .iter()
                 .find(|design| design.id == *input)
                 .unwrap_or_else(|| panic!("'{id}' takes '{input}', which is not priced before it"));
-            assert_eq!(design.price_lot, 1, "'{input}' is not priced by the unit");
-            design.bid_cr * count
+            let price = design.traded_price();
+            assert_eq!(price.lot, 1, "'{input}' is not priced by the unit");
+            price.bid_cr * count
         })
         .sum();
     let bid_cr = inputs_bid * 5 / (4 * recipe.output_count());
@@ -417,16 +466,8 @@ mod tests {
         let catalog = item_catalog();
         assert_eq!(fixture.iter().count(), catalog.len());
         for design in &catalog {
-            let row = |item: &ItemDesign| {
-                (
-                    item.name.clone(),
-                    item.category,
-                    item.mass_g,
-                    item.price_lot,
-                    item.ask_cr,
-                    item.bid_cr,
-                )
-            };
+            let row =
+                |item: &ItemDesign| (item.name.clone(), item.category, item.mass_g, item.market);
             let mirrored = fixture
                 .get(&design.id)
                 .unwrap_or_else(|| panic!("test_items lacks '{}'", design.id));

@@ -332,13 +332,14 @@ fn expect_the_quote(world: &mut World) {
         .count(&ore);
     let items = world.resource::<GameItems>();
     let design = items.design(&ore);
-    let reference = design.reference_price();
+    let reference = design.traded_price();
     let quote = price(
         &world.resource::<GamePriceTable>().0,
         design,
         &market,
         stock,
-    );
+    )
+    .expect("market inspector: iron ore is traded");
     assert!(
         quote.price.bid_cr > reference.bid_cr,
         "market inspector: the {} bid for iron ore, {} cr, is not over the reference {} cr",

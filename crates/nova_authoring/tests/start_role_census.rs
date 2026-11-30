@@ -586,7 +586,7 @@ fn role_hull(
             .kit
             .stock
             .stacks()
-            .map(|(item, count)| items.design(item).reference_price().buy_cr(count))
+            .map(|(item, count)| items.design(item).traded_price().buy_cr(count))
             .sum(),
         credits: role.kit.credits,
         pdc_kit_rounds: role
@@ -806,7 +806,7 @@ fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
         stock_cr: design
             .stock
             .stacks()
-            .map(|(item, count)| catalog.items.design(item).reference_price().buy_cr(count))
+            .map(|(item, count)| catalog.items.design(item).traded_price().buy_cr(count))
             .sum(),
         window_stations: stations().count(),
         window_board_stations: stations()
@@ -1247,6 +1247,7 @@ fn quote(
         &counter.market,
         counter.stock.count(item),
     )
+    .expect("a census good is traded")
     .price
 }
 

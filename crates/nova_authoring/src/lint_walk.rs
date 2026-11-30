@@ -13,7 +13,8 @@ use nova_assets::items::{item_pack_faults, ItemPack};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     price_table_faults, trade_profile_faults, ConsumableDesign, EncounterDesign, GameItems,
-    GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign, SectionClass, TradeProfileDesign,
+    GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign, ResearchPackDesign, SectionClass,
+    TradeProfileDesign,
 };
 use nova_input::prelude::InputSource;
 use nova_mod_format::{
@@ -75,6 +76,7 @@ struct WalkedBundle {
     trade_profiles: Vec<TradeProfileDesign>,
     recipes: Vec<RecipeDesign>,
     consumables: Vec<ConsumableDesign>,
+    research_packs: Vec<ResearchPackDesign>,
     encounters: Vec<EncounterDesign>,
     music_tracks: Vec<MusicTrackDesign>,
     scenarios: Vec<ScenarioConfig>,
@@ -153,6 +155,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
     let mut trade_profiles = Vec::new();
     let mut recipes = Vec::new();
     let mut consumables = Vec::new();
+    let mut research_packs = Vec::new();
     let mut encounters = Vec::new();
     let mut music_tracks = Vec::new();
     let mut scenarios = Vec::new();
@@ -172,6 +175,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
             Content::TradeProfile(profile) => trade_profiles.push(profile.clone()),
             Content::Recipe(recipe) => recipes.push(recipe.clone()),
             Content::Consumable(consumable) => consumables.push(consumable.clone()),
+            Content::ResearchPack(pack) => research_packs.push(pack.clone()),
             Content::Encounter(encounter) => encounters.push(encounter.clone()),
             Content::MusicTrack(track) => music_tracks.push(track.clone()),
             Content::Scenario(scenario) => scenarios.push(scenario.clone()),
@@ -194,6 +198,7 @@ fn read_bundle(id: &str, dir: &Path) -> WalkedBundle {
         trade_profiles,
         recipes,
         consumables,
+        research_packs,
         encounters,
         music_tracks,
         scenarios,
@@ -1369,7 +1374,7 @@ fn build_report(
         });
     }
 
-    // 1c. Items, recipes, consumables, encounters and the ammo floor of station recipes:
+    // 1c. Items, recipes, consumables, research packs, encounters and the ammo floor of station recipes:
     // the rule the merge applies, over every walked pack at once, since a player may enable any of them together and the
     // merge then refuses both packs of an unrelated duplicate, or the mod
     // that cheapens a base recipe input. A fault is reported against
@@ -1392,6 +1397,7 @@ fn build_report(
             items: walked.items.iter().collect(),
             recipes: walked.recipes.iter().collect(),
             consumables: walked.consumables.iter().collect(),
+            research_packs: walked.research_packs.iter().collect(),
             encounters: walked.encounters.iter().collect(),
             music_tracks: walked.music_tracks.iter().collect(),
             sections: walked.sections.iter().collect(),
@@ -1607,7 +1613,9 @@ pub fn collect_target(dir: &Path) -> ContentReport {
 #[cfg(test)]
 mod tests {
     use nova_events::prelude::{Meters, Meters3, SectorCoord, WorldExtentType};
-    use nova_gameplay::prelude::{AssetRef, ItemCategoryType, ItemDesign, ItemDesignId};
+    use nova_gameplay::prelude::{
+        AssetRef, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
+    };
     use nova_mod_format::{BundleManifest, ModMeta};
     use nova_modding::prelude::Content;
     use nova_scenario::prelude::{
@@ -1622,7 +1630,9 @@ mod tests {
         build_report, extent_issues, lint_bundle, scenario_input_overlaps, ReportSeverity,
         WalkedBundle,
     };
-    use crate::base_content::items::item_catalog;
+    use crate::base_content::{
+        items::item_catalog, recipes::recipe_catalog, research::research_pack_catalog,
+    };
 
     fn scenario(id: &str, cubemap: &str) -> Content {
         Content::Scenario(ScenarioConfig {
@@ -1739,6 +1749,20 @@ mod tests {
                 _ => None,
             })
             .collect();
+        let recipes = content
+            .iter()
+            .filter_map(|c| match c {
+                Content::Recipe(recipe) => Some(recipe.clone()),
+                _ => None,
+            })
+            .collect();
+        let research_packs = content
+            .iter()
+            .filter_map(|c| match c {
+                Content::ResearchPack(pack) => Some(pack.clone()),
+                _ => None,
+            })
+            .collect();
         WalkedBundle {
             id: id.to_string(),
             dir: std::path::PathBuf::new(),
@@ -1758,8 +1782,9 @@ mod tests {
             start_roles: Vec::new(),
             price_tables: Vec::new(),
             trade_profiles: Vec::new(),
-            recipes: Vec::new(),
+            recipes,
             consumables: Vec::new(),
+            research_packs,
             encounters: Vec::new(),
             music_tracks: Vec::new(),
             scenarios,
@@ -1900,9 +1925,11 @@ mod tests {
                 about: "A fixture item.".to_string(),
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
-                price_lot: 1,
-                ask_cr: 10,
-                bid_cr: 5,
+                market: ItemMarketType::Traded {
+                    lot: 1,
+                    ask_cr: 10,
+                    bid_cr: 5,
+                },
             })
         };
         let all = vec![
@@ -1910,7 +1937,16 @@ mod tests {
                 "base",
                 &[],
                 &[],
-                item_catalog().into_iter().map(Content::Item).collect(),
+                item_catalog()
+                    .into_iter()
+                    .map(Content::Item)
+                    .chain(
+                        research_pack_catalog()
+                            .into_iter()
+                            .map(Content::ResearchPack),
+                    )
+                    .chain(recipe_catalog().into_iter().map(Content::Recipe))
+                    .collect(),
             ),
             walked("a", &[], &[], vec![core()]),
             walked("b", &[], &[], vec![core()]),

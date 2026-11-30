@@ -770,7 +770,7 @@ mod ship_overlay {
                     let cost: u64 = payment
                         .bought
                         .iter()
-                        .map(|(item, count)| items.design(item).reference_price().buy_cr(*count))
+                        .map(|(item, count)| items.design(item).traded_price().buy_cr(*count))
                         .sum();
                     details.push(if bought.is_empty() {
                         "quick buy: none".to_string()

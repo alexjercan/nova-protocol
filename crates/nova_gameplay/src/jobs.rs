@@ -81,8 +81,8 @@ use crate::{
     chart::prelude::ClusterType,
     hash::Fnv64,
     inventory::prelude::{
-        cr_text, GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType,
-        ItemTransferType, ShipInventory,
+        cr_text, market_deals_in, GameItems, ItemCategoryType, ItemDesign, ItemDesignId,
+        ItemRoleType, ItemTransferType, ShipInventory,
     },
     market::prelude::{JobOfferRule, ShipRoleType},
     station_visits::prelude::StationVisitId,
@@ -1278,7 +1278,8 @@ impl SupplyFramingType {
             ItemCategoryType::Raw
             | ItemCategoryType::Material
             | ItemCategoryType::Parts
-            | ItemCategoryType::Contraband => Self::SupplyRun,
+            | ItemCategoryType::Contraband
+            | ItemCategoryType::Research => Self::SupplyRun,
         }
     }
 
@@ -1415,8 +1416,9 @@ impl JobReward {
 /// # Panics
 ///
 /// When `advancement` lies outside `[0, 1]`, or when `kind` names an item
-/// the catalog lacks: a board draws its items from the catalog and a
-/// civilization's advancement is clamped, so either is an assembly fault.
+/// the catalog lacks or a craft-only one: a board draws its items from the
+/// catalog's traded items and a civilization's advancement is clamped, so
+/// each is an assembly fault.
 pub fn job_reward(
     kind: &JobType,
     leg_m: u32,
@@ -1433,8 +1435,7 @@ pub fn job_reward(
     // A float past u32 saturates on the cast; the terms are never negative.
     let scaled = |cr: f64| (cr * factor).round() as u32;
     let saturated = |cr: u64| u32::try_from(cr).unwrap_or(u32::MAX);
-    let at_ask =
-        |item: &ItemDesignId, count: u32| items.design(item).reference_price().buy_cr(count);
+    let at_ask = |item: &ItemDesignId, count: u32| items.design(item).traded_price().buy_cr(count);
     let (base_cr, goods_cr) = match kind {
         JobType::Procure { item, count } => (0, at_ask(item, *count).saturating_mul(3) / 2),
         JobType::Recover { item, count, .. } => (
@@ -2572,9 +2573,11 @@ pub fn station_job_offers(
         .map(|design| &design.id)
         .collect();
     if pool.is_empty() {
+        // Every item a lawful market deals in: no contraband, since a board
+        // is drawn without its station's law, and no craft-only item.
         pool = items
             .iter()
-            .filter(|design| design.category != ItemCategoryType::Contraband)
+            .filter(|design| market_deals_in(design, true))
             .map(|design| &design.id)
             .collect();
     }
@@ -2980,7 +2983,8 @@ fn procure_count(design: &ItemDesign, drawn: u32) -> u32 {
         | ItemCategoryType::Ammo
         | ItemCategoryType::Repair
         | ItemCategoryType::Parts
-        | ItemCategoryType::Contraband => drawn,
+        | ItemCategoryType::Contraband
+        | ItemCategoryType::Research => drawn,
     }
 }
 
@@ -3028,7 +3032,7 @@ fn distress_posting(id: &JobId, draw: SlotDraw) -> Posting {
 /// food, ammunition and repair item, and every raw, material or parts item that asks
 /// at most [`SUPPLY_RUN_ASK_MAX_CR`] a unit; each lighter than
 /// [`SUPPLY_MASS_CAP_G`] a unit. Never contraband: a board is drawn without
-/// its station's law.
+/// its station's law. Never a research pack, which no market prices.
 ///
 /// Owner decision 2026-11-13.
 pub(crate) fn supply_pool(items: &GameItems) -> Vec<&ItemDesign> {
@@ -3038,9 +3042,9 @@ pub(crate) fn supply_pool(items: &GameItems) -> Vec<&ItemDesign> {
             let wanted = match design.category {
                 ItemCategoryType::Food | ItemCategoryType::Ammo | ItemCategoryType::Repair => true,
                 ItemCategoryType::Raw | ItemCategoryType::Material | ItemCategoryType::Parts => {
-                    design.reference_price().buy_cr(1) <= u64::from(SUPPLY_RUN_ASK_MAX_CR)
+                    design.traded_price().buy_cr(1) <= u64::from(SUPPLY_RUN_ASK_MAX_CR)
                 }
-                ItemCategoryType::Contraband => false,
+                ItemCategoryType::Contraband | ItemCategoryType::Research => false,
             };
             wanted && design.mass_g <= SUPPLY_MASS_CAP_G
         })
@@ -3054,7 +3058,7 @@ pub(crate) fn supply_pool(items: &GameItems) -> Vec<&ItemDesign> {
 /// it.
 fn supply_count(design: &ItemDesign, drawn: u32) -> u32 {
     drawn
-        .saturating_mul(design.price_lot)
+        .saturating_mul(design.traded_price().lot)
         .min(SUPPLY_MASS_CAP_G / design.mass_g)
         .max(1)
 }
@@ -3104,7 +3108,7 @@ fn supply_posting(id: &JobId, draw: SlotDraw, pool: &[&ItemDesign]) -> Posting {
 
 /// The procurement a hull of `fit` can stow when the drawn one outweighs
 /// its hold, from `draw`: an item of `pool` whose least stack the hold
-/// takes, else any catalog item that is not contraband, at the drawn count
+/// takes, else any catalog item a lawful market deals in, at the drawn count
 /// ([`procure_count`]) or the most under it the hold takes, and its place
 /// in `pool` to take.
 /// `None` when the hold takes the least stack of no item.
@@ -3125,7 +3129,7 @@ fn cut_procurement(
     if stowable.is_empty() {
         stowable = items
             .iter()
-            .filter(|design| design.category != ItemCategoryType::Contraband)
+            .filter(|design| market_deals_in(design, true))
             .map(|design| &design.id)
             .filter(|item| stowed(item))
             .collect();
@@ -3702,7 +3706,7 @@ mod tests {
     use nova_events::prelude::SectorCoord;
 
     use super::*;
-    use crate::inventory::prelude::ItemDesign;
+    use crate::inventory::prelude::{ItemDesign, ItemMarketType};
 
     fn item(id: &str, category: ItemCategoryType, ask_cr: u32) -> ItemDesign {
         ItemDesign {
@@ -3711,9 +3715,11 @@ mod tests {
             about: String::new(),
             category,
             mass_g: 1_000,
-            price_lot: 1,
-            ask_cr,
-            bid_cr: ask_cr * 3 / 4,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr,
+                bid_cr: ask_cr * 3 / 4,
+            },
         }
     }
 
@@ -3897,7 +3903,7 @@ mod tests {
                     assert!(
                         (PROCURE_COUNT.0..=PROCURE_COUNT.1).contains(&(count / RAW_PROCURE_LOT))
                     );
-                    let goods = items.design(item).reference_price().buy_cr(*count) * 3 / 2;
+                    let goods = items.design(item).traded_price().buy_cr(*count) * 3 / 2;
                     assert_eq!((job.leg_m, job.threat), (0, 0));
                     assert_eq!(u64::from(job.reward.goods_cr), goods);
                     assert!(
@@ -4045,7 +4051,7 @@ mod tests {
                         );
                         assert_eq!(
                             u64::from(job.reward.goods_cr),
-                            items.design(item).reference_price().buy_cr(*count) / 2
+                            items.design(item).traded_price().buy_cr(*count) / 2
                         );
                         assert_eq!(job.located_body(), Some(wreck));
                         assert_eq!(job.spawned_bodies(), vec![wreck.clone()]);
@@ -4091,7 +4097,7 @@ mod tests {
                         );
                         assert_eq!(
                             u64::from(job.reward.goods_cr),
-                            items.design(item).reference_price().buy_cr(*count) / 2
+                            items.design(item).traded_price().buy_cr(*count) / 2
                         );
                         assert!(!named.contains(wreck), "a wreck is named once per board");
                         named.push(wreck.clone());
@@ -4157,7 +4163,7 @@ mod tests {
                         assert_eq!(job.spawned_bodies(), vec![caller.clone()]);
                         assert_eq!(job.located_body(), Some(caller));
                         assert_eq!(job.item_ids().collect::<Vec<_>>(), vec![item]);
-                        let goods = items.design(item).reference_price().buy_cr(*count) * 3 / 2;
+                        let goods = items.design(item).traded_price().buy_cr(*count) * 3 / 2;
                         assert_eq!(u64::from(job.reward.goods_cr), goods);
                         assert!(
                             drawn_leg(job.leg_m, JOB_LEG_M),
@@ -4857,6 +4863,46 @@ mod tests {
             ShipRoleType::Scavenger.weapon_slots(1.0),
             "the last band's raider is the civilization's own scavenger"
         );
+    }
+
+    /// A board whose clusters want no catalog item draws from every item a
+    /// market deals in, and a supply job from its own pool: neither ever
+    /// asks for a research pack, which no market sells.
+    #[test]
+    fn a_job_fallback_never_picks_a_research_pack() {
+        let pack = ItemDesign {
+            market: ItemMarketType::CraftOnly,
+            ..item("ResearchPack", ItemCategoryType::Research, 0)
+        };
+        let items = GameItems::new([
+            pack,
+            item("Rations", ItemCategoryType::Food, 8),
+            item("Medkit", ItemCategoryType::Repair, 60),
+            item("PdcRound", ItemCategoryType::Ammo, 4),
+        ]);
+        assert!(supply_pool(&items)
+            .iter()
+            .all(|design| design.id.as_str() != "ResearchPack"));
+        // The two mixes that post procurements and supply jobs.
+        for mix in [JobMixType::Mining, JobMixType::Trade] {
+            for seed in 0..50 {
+                let posted = board(
+                    seed,
+                    &station(1),
+                    &[ClusterType::RockOnly],
+                    &items,
+                    mix,
+                    &JobField::default(),
+                );
+                assert!(
+                    posted
+                        .iter()
+                        .flat_map(Job::item_ids)
+                        .all(|item| item.as_str() != "ResearchPack"),
+                    "a {mix:?} board on seed {seed} asks for a research pack"
+                );
+            }
+        }
     }
 
     #[test]
@@ -6029,9 +6075,11 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            price_lot: 1,
-            ask_cr: 16,
-            bid_cr: 12,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 16,
+                bid_cr: 12,
+            },
         }]);
         let hold = ShipInventory::new(&items, 10_000, [("IronOre".into(), 6)]);
         let mut jobs = Jobs::default();
@@ -6087,9 +6135,11 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            price_lot: 1,
-            ask_cr: 16,
-            bid_cr: 12,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 16,
+                bid_cr: 12,
+            },
         }]);
         let hold = |count: u32| ShipInventory::new(&items, 10_000, [(ore.clone(), count)]);
         let mut jobs = Jobs::default();
@@ -6141,9 +6191,11 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Repair,
             mass_g: 1_000,
-            price_lot: 1,
-            ask_cr: 16,
-            bid_cr: 12,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 16,
+                bid_cr: 12,
+            },
         }]);
         let here = JobHandInPartner {
             id: poster,

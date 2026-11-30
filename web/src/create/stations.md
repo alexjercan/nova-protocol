@@ -75,7 +75,7 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `builds` | list | the section prototype ids this station crafts, each listed once. Nonempty exactly when `services` lists `Refit` or `Rebuild`, empty otherwise |
 | `advancement` | number | the station's advancement, in [0, 1]. It runs a `Station` recipe only when this reaches the floor of the recipe's `tier`: 0 for `T1`, 0.25 for `T2`, 0.5 for `T3` (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25, `T2` |
 | `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero exactly when `services` lists `Storage` |
-| `stock` | stock | what the hull's own hold opens with, in the [stock format](../objects/#inventory). It must fit the hull's hold (100 kg per hull section) |
+| `stock` | stock | what the hull's own hold opens with, in the [stock format](../objects/#inventory). It must fit the hull's hold (100 kg per hull section) and list no `Research` item |
 | `credits` | whole number | the credits the station trades with at spawn |
 | `kept_port` | string | the id of the hull's `Docking` section the station keeps for the player. No AI ship docks there, or where its hull would stand in that port's DOCK corridor, so the player always finds a way in. Lint refuses an id that names no `Docking` section |
 
@@ -144,7 +144,7 @@ not a derelict, and its `services` list the service.
 
 | rule | what happens |
 |---|---|
-| trade | with `Trade`, the Inventory pane's Target select offers the station's market: its hold, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Price tables](../prices/). Without `Trade`, the select offers no market |
+| trade | with `Trade`, the Inventory pane's Target select offers the station's market: its hold, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Price tables](../prices/). No market deals in a `CraftOnly` item. Without `Trade`, the select offers no market |
 | a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell are disabled and the item shows no price, the station stocks none, and a visiting trader trades none there and posts no job for it. Storage takes the item. A station a scenario places, a derelict and a station you own are never lawful |
 | storage | with `Storage`, the Target select offers **Storage**: the station's storage and its used mass against `storage_cap_g`. **Give** stores an item, **Take** withdraws one. No credits move |
 | one store | a station keeps one storage, for the player alone. Nothing else stores or takes from it |
@@ -699,9 +699,9 @@ no leg and no threat.
 
 A `Supply` draws its item from its own pool: every `Food`, `Ammo` and
 `Repair` item, and a `Raw` or `Parts` item that asks at most 20 cr a unit,
-never `Contraband`. It draws the framing first and then an item of that
+never `Contraband` or `Research`. It draws the framing first and then an item of that
 framing, so a cheap raw item never crowds out a rescue. The count is 2 to 8
-lots of the item's `price_lot`, capped at the units that fit in 200 kg, the
+lots of the item's `lot`, capped at the units that fit in 200 kg, the
 smallest start hold, and at least one. The item frames the title and the
 task:
 
@@ -724,7 +724,8 @@ The fee is 50 to 250 cr. The sector's clusters pick the item categories a
 | none | every category but `Ammo` |
 
 A `Procure` draws a distinct item from those categories while the pool
-allows (a catalog with none of them draws from every item) and a count of 2
+allows (a catalog with none of them draws from every item a lawful market
+deals in, so never a `Contraband` or `CraftOnly` item) and a count of 2
 to 8 units, or 2 to 8 lots of four units for a `Raw` item: 8 to 32. A `Recover` names a derelict with a non-empty hold in the cube and one
 of its stacks; a `Neutralize` names an intact, un-neutralized Enemy hull in
 the cube. A new offer never names a wreck or hull that a held job, a body a

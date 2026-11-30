@@ -125,6 +125,16 @@ The ship assembles six parts anywhere. Armor plate and composite are station wor
 
 Rations and salvaged parts have no recipe: buy them, or take them from a wreck.
 
+### Research
+
+A research pack is craft-only: no market buys, sells or stocks it, and no job asks for it. Craft it from parts you carry or buy.
+
+| Recipe | One batch takes | Makes | Time | Where | From ore |
+| --- | --- | --- | --- | --- | --- |
+| Research pack | 1 iron plate, 1 ceramic, 1 silicon | 1 research pack | 12 s | Ship | 2 iron, 2 carbon, 4 stone, 1 ice |
+| Advanced research pack | 1 steel, 1 circuit, 1 panel | 1 advanced research pack | 20 s | Station, T2 | 8 iron, 4 carbon, 4 stone, 1 ice |
+| Expert research pack | 1 composite, 1 circuit, 1 capacitor | 1 expert research pack | 30 s | Station, T3 | 6 iron, 20 carbon, 4 stone, 1 ice |
+
 ## What sections take
 
 <!-- assets/base/sections/base.content.ron build.parts and build.credits,

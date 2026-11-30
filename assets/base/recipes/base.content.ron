@@ -421,4 +421,80 @@
         ),
         tier: T3,
     )),
+    Recipe((
+        id: "base/research_pack",
+        inputs: [
+            (
+                "IronPlate",
+                1,
+            ),
+            (
+                "Ceramic",
+                1,
+            ),
+            (
+                "Silicon",
+                1,
+            ),
+        ],
+        output: (
+            "ResearchPack",
+            1,
+        ),
+        duration_secs: 12.0,
+        site: Ship,
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/advanced_research_pack",
+        inputs: [
+            (
+                "Steel",
+                1,
+            ),
+            (
+                "Circuit",
+                1,
+            ),
+            (
+                "Panel",
+                1,
+            ),
+        ],
+        output: (
+            "AdvancedResearchPack",
+            1,
+        ),
+        duration_secs: 20.0,
+        site: Station(
+            fee_cr: 8,
+        ),
+        tier: T2,
+    )),
+    Recipe((
+        id: "base/expert_research_pack",
+        inputs: [
+            (
+                "Composite",
+                1,
+            ),
+            (
+                "Circuit",
+                1,
+            ),
+            (
+                "Capacitor",
+                1,
+            ),
+        ],
+        output: (
+            "ExpertResearchPack",
+            1,
+        ),
+        duration_secs: 30.0,
+        site: Station(
+            fee_cr: 20,
+        ),
+        tier: T3,
+    )),
 ]

@@ -15016,6 +15016,42 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         feeCr: 20,
         tier: 3,
     },
+    {
+        id: "base/research_pack",
+        inputs: [
+            ["IronPlate", 1],
+            ["Ceramic", 1],
+            ["Silicon", 1],
+        ],
+        output: ["ResearchPack", 1],
+        secs: 12,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/advanced_research_pack",
+        inputs: [
+            ["Steel", 1],
+            ["Circuit", 1],
+            ["Panel", 1],
+        ],
+        output: ["AdvancedResearchPack", 1],
+        secs: 20,
+        feeCr: 8,
+        tier: 2,
+    },
+    {
+        id: "base/expert_research_pack",
+        inputs: [
+            ["Composite", 1],
+            ["Circuit", 1],
+            ["Capacitor", 1],
+        ],
+        output: ["ExpertResearchPack", 1],
+        secs: 30,
+        feeCr: 20,
+        tier: 3,
+    },
 ];
 
 /** The name and category of every item a base recipe names. */
@@ -15045,6 +15081,12 @@ export const CRAFT_ITEMS: Record<string, { name: string; category: string }> = {
     RepairKit: { name: "Repair kit", category: "Repair" },
     Torpedo: { name: "Torpedo", category: "Ammo" },
     RailSlug: { name: "Rail slug", category: "Ammo" },
+    ResearchPack: { name: "Research pack", category: "Research" },
+    AdvancedResearchPack: {
+        name: "Advanced research pack",
+        category: "Research",
+    },
+    ExpertResearchPack: { name: "Expert research pack", category: "Research" },
 };
 
 /** Where the ship is: undocked, or docked at a station of that tier. */
@@ -15169,7 +15211,7 @@ function initCraftingTree(host: HTMLElement): void {
 
     const sites: CraftSite[] = ["ship", 1, 2, 3];
     const siteWords = ["UNDOCKED", "T1 STATION", "T2 STATION", "T3 STATION"];
-    const categories = ["Material", "Parts", "Repair", "Ammo"];
+    const categories = ["Material", "Parts", "Repair", "Ammo", "Research"];
     let site: CraftSite = 2;
     let category: string | null = null;
     let picked =

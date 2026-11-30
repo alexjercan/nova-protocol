@@ -52,7 +52,8 @@ use bevy::{
     reflect::TypePath,
 };
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, TradeProfileDesign,
+    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchPackDesign,
+    TradeProfileDesign,
 };
 // The pure serde format types live in the engine-free `nova_mod_format`
 // crate so the portal generator builds without bevy; re-exported here so game
@@ -210,6 +211,15 @@ pub enum Content {
     /// consumable of one item in a pack fail at lint and refuse the owning
     /// mod at load.
     Consumable(ConsumableDesign),
+    /// A [`ResearchPackDesign`] - registers into `GameResearchPacks` keyed by
+    /// its item id. Makes a Research item a research pack of a tier.
+    ///
+    /// A mod adds a pack by authoring a Research item with
+    /// `market: CraftOnly`, its recipe and this design, and replaces a base
+    /// one by declaring the same item, like a consumable. An unknown item, an
+    /// item outside Research, a Research item with no pack and a second pack
+    /// of one item in a pack fail at lint and refuse the owning mod at load.
+    ResearchPack(ResearchPackDesign),
     /// An [`EncounterDesign`] - registers into `GameEncounters` keyed by its
     /// id. One thing the open world may put ahead of the player on a long
     /// flight: a hull that hails with a job, an ambush or a derelict, with
@@ -260,6 +270,7 @@ impl Content {
             Content::TradeProfile(_) => "trade profile",
             Content::Recipe(_) => "recipe",
             Content::Consumable(_) => "consumable",
+            Content::ResearchPack(_) => "research pack",
             Content::Encounter(_) => "encounter",
             Content::MusicTrack(_) => "music track",
         }
@@ -284,6 +295,7 @@ impl Content {
             Content::TradeProfile(profile) => profile.id.as_str(),
             Content::Recipe(recipe) => recipe.id.as_str(),
             Content::Consumable(consumable) => consumable.item.as_str(),
+            Content::ResearchPack(pack) => pack.item.as_str(),
             Content::Encounter(encounter) => encounter.id.as_str(),
             Content::MusicTrack(track) => track.id.as_str(),
         }

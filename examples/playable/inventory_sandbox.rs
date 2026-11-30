@@ -67,8 +67,9 @@ use ships_stations_void::{staged, Staging, HOME_ID};
 struct Cli;
 
 /// The fixture hold, put aboard once docked, each stack as far as it fits:
-/// 272 kg of the tender's 300 kg, in every category but Contraband, so the
-/// hold summary's Categories table shows both counts and a dim zero row.
+/// 288 kg of the tender's 300 kg, in every category but Food and
+/// Contraband, so the hold summary's Categories table shows both counts and
+/// dim zero rows. The research pack is craft-only: its row shows no value.
 /// Two Iron plate cover the walk's two Hull plate batches; twelve Iron ore
 /// cover the Give.
 const HOLD: [(&str, u32); 8] = [
@@ -79,7 +80,7 @@ const HOLD: [(&str, u32); 8] = [
     ("Medkit", 3),
     ("Circuit", 2),
     ("PdcRound", 100),
-    ("Rations", 12),
+    ("ResearchPack", 1),
 ];
 
 /// Whether [`HOLD`] is aboard, and whether it waits: the smoke walk holds
@@ -783,10 +784,18 @@ mod smoke {
             Some(items.to_string().as_str()),
             "inventory_sandbox: Items counts the stacks: {summary:?}"
         );
-        let order: Vec<usize> = ["Raw", "Repair", "Parts", "Ammo", "Food", "Contraband"]
-            .into_iter()
-            .map(|word| at(word).unwrap_or_else(|| panic!("{word} in {summary:?}")))
-            .collect();
+        let order: Vec<usize> = [
+            "Raw",
+            "Repair",
+            "Parts",
+            "Ammo",
+            "Food",
+            "Contraband",
+            "Research",
+        ]
+        .into_iter()
+        .map(|word| at(word).unwrap_or_else(|| panic!("{word} in {summary:?}")))
+        .collect();
         assert!(
             order.windows(2).all(|pair| pair[0] < pair[1]),
             "inventory_sandbox: the categories in filter order: {summary:?}"

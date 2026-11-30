@@ -252,9 +252,7 @@ seventeen item kinds:
         about: "A sealed sensor core.",
         category: Parts,
         mass_g: 5000,
-        price_lot: 1,
-        ask_cr: 60,
-        bid_cr: 45,
+        market: Traded(lot: 1, ask_cr: 60, bid_cr: 45),
     )),
     Recipe((
         id: "my_mod/survey_core",
@@ -295,14 +293,22 @@ seventeen item kinds:
 An `Item` adds a new entry to the item catalog, or replaces one your mod
 depends on. Every field is required: `id`, `name` and `about` are not blank;
 `category` is one of `Raw`, `Material`, `Repair`, `Ammo`, `Food`, `Parts`,
-`Contraband`. `Raw` is mined ore; a `Material` is what a station refines or
-combines from it, and a section build takes only `Parts`, never a
+`Contraband`, `Research`. `Raw` is mined ore; a `Material` is what a station
+refines or combines from it, and a section build takes only `Parts`, never a
 `Material`. The market of a living lawful station does not buy or sell a
-`Contraband` item, see [Stations](../stations/). `mass_g` is
-above 0; `price_lot` is above 0; `bid_cr` is at most `ask_cr`. `ask_cr` and
-`bid_cr` price one lot of `price_lot` items, not one item: a trade pays its
-share, rounded up for a Buy and down for a Sell, see
-[Reference price](../prices/#how-a-trader-prices). Any ship's stock, a cargo
+`Contraband` item, see [Stations](../stations/). `mass_g` is above 0.
+
+`market` is `Traded(lot, ask_cr, bid_cr)` or `CraftOnly`. For `Traded`,
+`lot` is above 0 and `bid_cr` is at most `ask_cr`. `ask_cr` and `bid_cr`
+price one lot of `lot` items, not one item: a trade pays its share, rounded
+up for a Buy and down for a Sell, see
+[Reference price](../prices/#how-a-trader-prices). A `CraftOnly` item has no
+price: no market buys, sells or stocks it, a job never asks for it, and the
+Inventory pane shows no price for it. Only a `Research` item is
+`CraftOnly`, and every `Research` item is: it is a research pack, made by a
+recipe and named by a `ResearchPack` design, see
+[Research packs](#research-packs). A recipe input, a section build part, a
+trade profile and a station stock never name a `CraftOnly` item. Any ship's stock, a cargo
 canister, or a trade may carry the id, mod items included. The base game
 must define eleven role ids that the game itself uses: `HullPlate` feeds a
 repair, the ammunition feeds a weapon's reload, the ores are mining yield,
@@ -313,8 +319,8 @@ rescue. A role id keeps its category: `HullPlate` and `Medkit` are `Repair`;
 `WaterIce` and `CarbonOre` are `Raw`; `Rations` is `Food`; `SalvagedParts`
 is `Parts`. Every item fits one cargo canister, so its `mass_g` is at most
 `1000000`. A mod that depends on the base game may replace a role id whole,
-with its own `name`, `about`, `mass_g`, `price_lot`, `ask_cr` and `bid_cr`,
-but not another `category`. A replacement that breaks either rule is an
+with its own `name`, `about`, `mass_g` and `market`, but not another
+`category`. A replacement that breaks either rule is an
 error. An id two unrelated packs both define is refused in both, whatever
 load order; a pack that depends on the id's owner may replace it whole. See
 [Scenario objects](../objects/#inventory) for the item table and the stock
@@ -361,8 +367,10 @@ Lint, then load, refuse a recipe that:
 - runs `0` seconds, a negative time, or a time that is not finite;
 - costs less than its output sells for: the inputs at their `ask_cr` plus the
   fee must be at least the output's `bid_cr`, each price as the share of its
-  `price_lot`. Otherwise a player buys the inputs, crafts and sells at a
-  profit from reference prices alone;
+  `lot`. Otherwise a player buys the inputs, crafts and sells at a profit
+  from reference prices alone. A `CraftOnly` output has no bid, so this rule
+  does not judge it;
+- takes a `CraftOnly` item as an input;
 - makes an output heavier than its inputs, so a batch always fits the hold;
 - is a `Ship` recipe above `T1`, or a `Ship` recipe that takes a `Raw`
   item: ore refines at a station;
@@ -381,6 +389,37 @@ refused too, see [Build recipe](../sections/#build-recipe).
 The price, mass and tier rules read the merged catalog. When a mod replaces
 an input, the output, an input's recipe or a section that fires the output and
 breaks a rule, that mod is refused, not the pack it depends on.
+
+### Research packs
+
+<!-- Format and rules: crates/nova_gameplay/src/research.rs
+     (`ResearchPackDesign`, `research_pack_faults`); merged-catalog rules:
+     crates/nova_assets/src/items.rs `item_pack_faults`; base:
+     assets/base/research/base.content.ron. -->
+
+A `ResearchPack` names a `Research` item and the research tier it serves.
+Its key is `item`. Every field is required. The base research pack:
+
+```ron
+ResearchPack((
+    item: "ResearchPack",
+    tier: T1,
+)),
+```
+
+| field | meaning |
+|---|---|
+| `item` | the `Research` item this design describes |
+| `tier` | `T1`, `T2` or `T3`: the tier of the recipe that makes the pack |
+
+Lint, then load, refuse a research pack whose `item` names no item or an
+item that is not `Research`, a pack no recipe makes, a pack whose `tier`
+differs from its recipe's tier, and a `Research` item with no research
+pack. Two mods define one research pack only along a dependency chain, as an
+item; the mod that depends on the other replaces the whole entry.
+The base game ships three: `ResearchPack` (T1, a ship recipe),
+`AdvancedResearchPack` (T2) and `ExpertResearchPack` (T3, both station
+recipes).
 
 ### Consumables
 

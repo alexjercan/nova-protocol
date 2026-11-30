@@ -85,9 +85,19 @@ pub fn test_items() -> crate::inventory::GameItems {
         about: format!("{name} for tests."),
         category,
         mass_g,
-        price_lot,
-        ask_cr,
-        bid_cr,
+        market: ItemMarketType::Traded {
+            lot: price_lot,
+            ask_cr,
+            bid_cr,
+        },
+    };
+    let pack = |id: &str, name: &str, mass_g| ItemDesign {
+        id: ItemDesignId::from(id),
+        name: name.to_string(),
+        about: format!("{name} for tests."),
+        category: Research,
+        mass_g,
+        market: ItemMarketType::CraftOnly,
     };
     let role = |role: ItemRoleType, name: &str, category, mass_g, price_lot, ask_cr, bid_cr| {
         item(role.id(), name, category, mass_g, price_lot, ask_cr, bid_cr)
@@ -145,7 +155,75 @@ pub fn test_items() -> crate::inventory::GameItems {
             240,
         ),
         item("RepairKit", "Repair kit", Repair, 20_000, 1, 120, 90),
+        pack("ResearchPack", "Research pack", 40_000),
+        pack("AdvancedResearchPack", "Advanced research pack", 70_000),
+        pack("ExpertResearchPack", "Expert research pack", 90_000),
     ])
+}
+
+/// The research pack designs of the [`test_items`] research packs, one per
+/// tier, as the base content builder authors them. A test that merges
+/// [`test_items`] as content merges these and
+/// [`test_research_pack_recipes`] too, or the merge refuses each Research
+/// item for its missing design or recipe.
+pub fn test_research_packs() -> Vec<crate::research::ResearchPackDesign> {
+    use crate::{crafting::CraftTierType, inventory::ItemDesignId};
+    [
+        ("ResearchPack", CraftTierType::T1),
+        ("AdvancedResearchPack", CraftTierType::T2),
+        ("ExpertResearchPack", CraftTierType::T3),
+    ]
+    .into_iter()
+    .map(|(item, tier)| crate::research::ResearchPackDesign {
+        item: ItemDesignId::from(item),
+        tier,
+    })
+    .collect()
+}
+
+/// The recipes that make the [`test_research_packs`] items, at each pack's
+/// tier, as the base content builder authors them.
+pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
+    use crate::{
+        crafting::{CraftSiteType, CraftTierType, RecipeDesign, RecipeDesignId},
+        inventory::ItemDesignId,
+    };
+    [
+        (
+            "base/research_pack",
+            ["IronPlate", "Ceramic", "Silicon"],
+            "ResearchPack",
+            CraftSiteType::Ship,
+            CraftTierType::T1,
+        ),
+        (
+            "base/advanced_research_pack",
+            ["Steel", "Circuit", "Panel"],
+            "AdvancedResearchPack",
+            CraftSiteType::Station { fee_cr: 8 },
+            CraftTierType::T2,
+        ),
+        (
+            "base/expert_research_pack",
+            ["Composite", "Circuit", "Capacitor"],
+            "ExpertResearchPack",
+            CraftSiteType::Station { fee_cr: 20 },
+            CraftTierType::T3,
+        ),
+    ]
+    .into_iter()
+    .map(|(id, inputs, output, site, tier)| RecipeDesign {
+        id: RecipeDesignId::from(id),
+        inputs: inputs
+            .into_iter()
+            .map(|input| (ItemDesignId::from(input), 1))
+            .collect(),
+        output: (ItemDesignId::from(output), 1),
+        duration_secs: 10.0,
+        site,
+        tier,
+    })
+    .collect()
 }
 
 /// Show every interface feature, as a generated world does, in a test app

@@ -96,7 +96,7 @@ mod tests {
     use super::*;
     use crate::{
         goal::prelude::GoalStep,
-        inventory::prelude::{ItemCategoryType, ItemDesign},
+        inventory::prelude::{ItemCategoryType, ItemDesign, ItemMarketType},
         jobs::prelude::{Job, JobReward, JobType},
     };
 
@@ -143,9 +143,11 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            price_lot: 1,
-            ask_cr: 16,
-            bid_cr: 12,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 16,
+                bid_cr: 12,
+            },
         }]);
         let hold = ShipInventory::new(&items, 10_000, [("IronOre".into(), 3)]);
         let progress = GoalProgress {

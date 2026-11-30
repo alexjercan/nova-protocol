@@ -275,14 +275,15 @@ impl InventoryShips<'_, '_> {
     }
 
     /// The docked partner's price for `item` and the factors that made it, or
-    /// `None` while it does not trade. A generated trader prices by its
-    /// [`TraderMarket`] and its live stock of the item; any other trader deals
-    /// at reference, every factor one.
+    /// `None` while it does not trade or for a craft-only item, which no
+    /// market prices. A generated trader prices by its [`TraderMarket`] and
+    /// its live stock of the item; any other trader deals at reference, every
+    /// factor one.
     pub(crate) fn quote(&self, pair: InventoryPair, item: &ItemDesignId) -> Option<PriceQuote> {
         let partner = pair.partner?;
         self.partner_terms(pair)?.trades.then_some(())?;
         let design = self.items.design(item);
-        Some(match self.markets.get(partner) {
+        match self.markets.get(partner) {
             Ok(market) => price(
                 &self
                     .price_table
@@ -294,7 +295,7 @@ impl InventoryShips<'_, '_> {
                 self.ship(partner).1.count(item),
             ),
             Err(_) => PriceQuote::reference(design),
-        })
+        }
     }
 
     /// The docked partner's [`TraderMarket`], the table it prices by and its
@@ -324,8 +325,8 @@ impl InventoryShips<'_, '_> {
     }
 
     /// Whether the docked partner's market deals in `item`
-    /// ([`market_deals_in`]): a lawful station's shows no price for a
-    /// contraband item.
+    /// ([`market_deals_in`]): no market shows a price for a craft-only item,
+    /// and a lawful station's shows none for a contraband item.
     pub(crate) fn deals_in(&self, pair: InventoryPair, item: &ItemDesignId) -> bool {
         market_deals_in(self.items.design(item), self.lawful(pair))
     }
@@ -1212,7 +1213,7 @@ impl DraftBlockType {
             ItemTradeRefusalType::Short { .. } => Self::Stock,
             ItemTradeRefusalType::NoRoom { free_g } => Self::Room { free_g },
             ItemTradeRefusalType::NotTrader
-            | ItemTradeRefusalType::Contraband
+            | ItemTradeRefusalType::NotDealt
             | ItemTradeRefusalType::ZeroCredits
             | ItemTradeRefusalType::NoCredits { .. }
             | ItemTradeRefusalType::CreditOverflow => Self::Price,

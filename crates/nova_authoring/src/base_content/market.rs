@@ -236,8 +236,10 @@ mod tests {
         let table = price_table();
         let items = GameItems::new(item_catalog());
         let ore = items.role(ItemRoleType::IronOre);
-        let rich = price(&table, ore, &ore_buyer(ClusterType::AsteroidRich), 0);
-        let heavy = price(&table, ore, &ore_buyer(ClusterType::PlanetHeavy), 0);
+        let rich =
+            price(&table, ore, &ore_buyer(ClusterType::AsteroidRich), 0).expect("ore is traded");
+        let heavy =
+            price(&table, ore, &ore_buyer(ClusterType::PlanetHeavy), 0).expect("ore is traded");
         // Iron ore is 16/12 at reference; unkept bids 0.9, industrial raw 0.8.
         assert_eq!((rich.price.ask_cr, rich.price.bid_cr), (8, 5));
         assert_eq!((heavy.price.ask_cr, heavy.price.bid_cr), (19, 13));

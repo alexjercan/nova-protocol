@@ -255,12 +255,13 @@ fn lint_judged(
                     .into_iter()
                     .map(|issue| error(issue.to_string())),
             ),
-            // The item rule judges recipes, consumables, encounters and
-            // music tracks with every visible pack.
+            // The item rule judges recipes, consumables, research packs,
+            // encounters and music tracks with every visible pack.
             Content::Lesson(_)
             | Content::Item(_)
             | Content::Recipe(_)
             | Content::Consumable(_)
+            | Content::ResearchPack(_)
             | Content::Encounter(_)
             | Content::MusicTrack(_) => {}
         }
@@ -446,6 +447,13 @@ fn item_findings(own: &str, data: &ProjectData, packs: &[VisiblePack]) -> Vec<Pr
                 .iter()
                 .filter_map(|item| match item {
                     Content::Consumable(design) => Some(design),
+                    _ => None,
+                })
+                .collect(),
+            research_packs: content
+                .iter()
+                .filter_map(|item| match item {
+                    Content::ResearchPack(design) => Some(design),
                     _ => None,
                 })
                 .collect(),

@@ -1,8 +1,9 @@
 //! What a trader's price is: the item's reference price times a scarcity
 //! factor times a demand factor, clamped.
 //!
-//! The authored `ask_cr` and `bid_cr` of an [`ItemDesign`] are its reference
-//! price. A trader that carries a [`TraderMarket`] moves it off that
+//! The authored `ask_cr` and `bid_cr` of a traded [`ItemDesign`]
+//! ([`ItemMarketType::Traded`]) are its reference price; a craft-only item
+//! has none, and no market prices it. A trader that carries a [`TraderMarket`] moves it off that
 //! reference by the content [`PriceTable`] the merge publishes as
 //! [`GamePriceTable`]:
 //!
@@ -41,7 +42,7 @@ use crate::{
         CivilizationId, CivilizationStances, StanceType, ENEMY_DECAY_SECONDS,
         PROVOKED_WINDOW_SECONDS,
     },
-    inventory::prelude::{ItemCategoryType, ItemDesign, ItemDesignId},
+    inventory::prelude::{ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType},
     trade_profile::prelude::TradeProfileDesignId,
 };
 
@@ -421,7 +422,8 @@ pub struct ItemPrice {
     pub ask_cr: u32,
     /// Credits a Sell earns for one lot. At most `ask_cr`.
     pub bid_cr: u32,
-    /// Items in one lot: the item's [`ItemDesign::price_lot`], above zero.
+    /// Items in one lot: the `lot` of the item's [`ItemMarketType::Traded`]
+    /// price, above zero.
     pub lot: u32,
 }
 
@@ -444,20 +446,40 @@ impl ItemPrice {
 ///
 /// # Panics
 ///
-/// On a lot of zero: item lint refuses that `price_lot`.
+/// On a lot of zero: item lint refuses that `lot`.
 fn lot_share(count: u32, lot_cr: u32, lot: u32) -> u64 {
     assert!(lot > 0, "an item price has a lot of zero");
     u64::from(count) * u64::from(lot_cr)
 }
 
 impl ItemDesign {
-    /// The authored reference price.
-    pub fn reference_price(&self) -> ItemPrice {
-        ItemPrice {
-            ask_cr: self.ask_cr,
-            bid_cr: self.bid_cr,
-            lot: self.price_lot,
+    /// The authored reference price, or `None` for a craft-only item
+    /// ([`ItemMarketType::CraftOnly`]), which no market prices.
+    pub fn reference_price(&self) -> Option<ItemPrice> {
+        match self.market {
+            ItemMarketType::Traded {
+                lot,
+                ask_cr,
+                bid_cr,
+            } => Some(ItemPrice {
+                ask_cr,
+                bid_cr,
+                lot,
+            }),
+            ItemMarketType::CraftOnly => None,
         }
+    }
+
+    /// The authored reference price of an item lint already holds traded:
+    /// a recipe input, a section build part or a job's goods.
+    ///
+    /// # Panics
+    ///
+    /// On a craft-only item: lint refuses one as a recipe input or a build
+    /// part, and a job pool never draws one.
+    pub fn traded_price(&self) -> ItemPrice {
+        self.reference_price()
+            .unwrap_or_else(|| panic!("item '{}' is craft-only; no market prices it", self.id))
     }
 }
 
@@ -480,23 +502,24 @@ pub struct PriceQuote {
 
 impl PriceQuote {
     /// The authored reference price with every factor one: what a trader
-    /// without a [`TraderMarket`] deals at.
-    pub fn reference(design: &ItemDesign) -> Self {
-        Self {
-            price: design.reference_price(),
+    /// without a [`TraderMarket`] deals at. `None` for a craft-only item.
+    pub fn reference(design: &ItemDesign) -> Option<Self> {
+        Some(Self {
+            price: design.reference_price()?,
             scarcity: PriceFactor::ONE,
             cluster: PriceFactor::ONE,
             civilization: PriceFactor::ONE,
             total: PriceFactor::ONE,
             clamped: false,
-        }
+        })
     }
 }
 
 /// Price one `design` at a trader with `market` that holds `stock` of it:
 /// the reference times scarcity times the cluster factor times the
 /// civilization factor, each side clamped by `table`, rounded to the
-/// nearest credit per [`ItemDesign::price_lot`].
+/// nearest credit per price lot. `None` for a craft-only item, which no
+/// market prices.
 ///
 /// # Panics
 ///
@@ -507,7 +530,8 @@ pub fn price(
     design: &ItemDesign,
     market: &TraderMarket,
     stock: u32,
-) -> PriceQuote {
+) -> Option<PriceQuote> {
+    let reference = design.reference_price()?;
     let target = market.target.get(&design.id).copied().unwrap_or(0);
     let scarcity = table.scarcity_factor(stock, target);
     let cluster = table.cluster_factor(market.cluster, design.category);
@@ -536,18 +560,18 @@ pub fn price(
     };
     let priced =
         |reference: u32, factor: f32| (f64::from(reference) * f64::from(factor)).round() as u32;
-    PriceQuote {
+    Some(PriceQuote {
         price: ItemPrice {
-            ask_cr: priced(design.ask_cr, total.ask),
-            bid_cr: priced(design.bid_cr, total.bid),
-            lot: design.price_lot,
+            ask_cr: priced(reference.ask_cr, total.ask),
+            bid_cr: priced(reference.bid_cr, total.bid),
+            lot: reference.lot,
         },
         scarcity,
         cluster,
         civilization,
         total,
         clamped: total != raw,
-    }
+    })
 }
 
 /// The stock of one item after a trader stood frozen `elapsed_seconds` of
@@ -659,8 +683,9 @@ pub struct MarketSummary {
 
 /// The [`MarketSummary`] of a trader with `market` over `designs`, each
 /// priced by [`price`] at the `stock` the trader holds of it. The trader
-/// buys any catalog item, so every design competes for `pays_most`; it
-/// sells only what it holds, so `sells_cheapest` reads stocked designs.
+/// buys any traded catalog item, so every such design competes for
+/// `pays_most`; it sells only what it holds, so `sells_cheapest` reads
+/// stocked designs. A craft-only item has no price and no lead.
 pub fn market_summary<'a>(
     table: &PriceTable,
     market: &TraderMarket,
@@ -670,18 +695,22 @@ pub fn market_summary<'a>(
     let mut pays = Vec::new();
     let mut sells = Vec::new();
     for design in designs {
+        let Some(reference) = design.reference_price() else {
+            continue;
+        };
         let held = stock(&design.id);
-        let quote = price(table, design, market, held);
+        let quote = price(table, design, market, held)
+            .expect("a traded item has a reference price, so a market prices it");
         pays.push(MarketLead {
             item: design.id.clone(),
             price_cr: quote.price.bid_cr,
-            delta_percent: delta_percent(quote.price.bid_cr, design.bid_cr),
+            delta_percent: delta_percent(quote.price.bid_cr, reference.bid_cr),
         });
         if held > 0 {
             sells.push(MarketLead {
                 item: design.id.clone(),
                 price_cr: quote.price.ask_cr,
-                delta_percent: delta_percent(quote.price.ask_cr, design.ask_cr),
+                delta_percent: delta_percent(quote.price.ask_cr, reference.ask_cr),
             });
         }
     }
@@ -1021,10 +1050,22 @@ mod tests {
             about: String::new(),
             category,
             mass_g: 1_000,
-            price_lot: 1,
-            ask_cr,
-            bid_cr,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr,
+                bid_cr,
+            },
         }
+    }
+
+    /// The [`price`] of a traded item.
+    fn quote(
+        table: &PriceTable,
+        design: &ItemDesign,
+        market: &TraderMarket,
+        stock: u32,
+    ) -> PriceQuote {
+        price(table, design, market, stock).expect("a test item is traded")
     }
 
     /// The base PDC round's reference: 10 cr ask, 7 cr bid per 100 rounds.
@@ -1053,13 +1094,13 @@ mod tests {
     #[test]
     fn a_trader_at_its_target_with_no_rule_deals_at_the_reference() {
         let ore = design("ore", ItemCategoryType::Food, 40, 30);
-        let quote = price(
+        let quote = quote(
             &table(),
             &ore,
             &market(ClusterType::RockOnly, &[("ore", 10)]),
             10,
         );
-        assert_eq!(quote.price, ore.reference_price());
+        assert_eq!(Some(quote.price), ore.reference_price());
         assert_near(quote.total, PriceFactor::ONE);
         assert!(!quote.clamped);
     }
@@ -1069,7 +1110,7 @@ mod tests {
         let table = table();
         let item = design("food", ItemCategoryType::Food, 100, 80);
         let at = |stock| {
-            price(
+            quote(
                 &table,
                 &item,
                 &market(ClusterType::RockOnly, &[("food", 10)]),
@@ -1104,7 +1145,7 @@ mod tests {
     fn an_item_the_trader_keeps_none_of_deals_at_the_unkept_factor() {
         let item = design("food", ItemCategoryType::Food, 100, 80);
         for stock in [0, 1, 500] {
-            let quote = price(&table(), &item, &market(ClusterType::RockOnly, &[]), stock);
+            let quote = quote(&table(), &item, &market(ClusterType::RockOnly, &[]), stock);
             assert_near(quote.scarcity, factor(1.0, 0.8));
             assert_eq!(
                 quote.price,
@@ -1126,7 +1167,7 @@ mod tests {
         let mut table = table();
         table.stations.unkept_target = 10;
         let item = design("food", ItemCategoryType::Food, 100, 80);
-        let at = |stock| price(&table, &item, &market(ClusterType::RockOnly, &[]), stock);
+        let at = |stock| quote(&table, &item, &market(ClusterType::RockOnly, &[]), stock);
         assert_near(at(10).scarcity, factor(1.0, 0.8));
         assert_near(at(20).scarcity, factor(0.95, 0.65));
         assert_near(at(30).scarcity, factor(0.9, 0.5));
@@ -1151,8 +1192,8 @@ mod tests {
     #[test]
     fn ore_is_cheap_in_an_asteroid_rich_cluster_and_dear_in_a_planet_heavy_one() {
         let ore = design("IronOre", ItemCategoryType::Raw, 16, 12);
-        let rich = price(&table(), &ore, &market(ClusterType::AsteroidRich, &[]), 0);
-        let heavy = price(&table(), &ore, &market(ClusterType::PlanetHeavy, &[]), 0);
+        let rich = quote(&table(), &ore, &market(ClusterType::AsteroidRich, &[]), 0);
+        let heavy = quote(&table(), &ore, &market(ClusterType::PlanetHeavy, &[]), 0);
         assert_near(rich.cluster, factor(0.5, 0.5));
         assert_near(heavy.cluster, factor(2.0, 2.0));
         assert_eq!(
@@ -1178,7 +1219,7 @@ mod tests {
         let rounds = design("rounds", ItemCategoryType::Ammo, 100, 60);
         let mut armed = market(ClusterType::RockOnly, &[("rounds", 10)]);
         armed.role_preference = [1.0, 0.0, 0.0, 3.0];
-        let quote = price(&table(), &rounds, &armed, 10);
+        let quote = quote(&table(), &rounds, &armed, 10);
         assert_near(quote.civilization, factor(1.75, 1.375));
         assert_eq!(
             quote.price,
@@ -1225,10 +1266,14 @@ mod tests {
     #[test]
     fn a_market_factor_prices_the_whole_lot() {
         let mut rounds = design("rounds", ItemCategoryType::Ammo, 10, 7);
-        rounds.price_lot = 100;
+        rounds.market = ItemMarketType::Traded {
+            lot: 100,
+            ask_cr: 10,
+            bid_cr: 7,
+        };
         let mut armed = market(ClusterType::RockOnly, &[("rounds", 10)]);
         armed.role_preference = [0.0, 0.0, 0.0, 1.0];
-        let quote = price(&table(), &rounds, &armed, 10);
+        let quote = quote(&table(), &rounds, &armed, 10);
         assert_near(quote.total, factor(2.0, 1.5));
         assert_eq!(
             quote.price,
@@ -1241,7 +1286,10 @@ mod tests {
         assert_eq!(quote.price.buy_cr(1), 1);
         assert_eq!(quote.price.sell_cr(10), 1);
         assert_eq!(quote.price.sell_cr(9), 0);
-        assert_eq!(PriceQuote::reference(&rounds).price, PDC);
+        assert_eq!(
+            PriceQuote::reference(&rounds).map(|quote| quote.price),
+            Some(PDC)
+        );
     }
 
     #[test]
@@ -1249,23 +1297,23 @@ mod tests {
         let mut table = table();
         table.clamp = PriceClamp { min: 0.3, max: 2.5 };
         let ore = design("ore", ItemCategoryType::Raw, 100, 100);
-        let quote = price(
+        let high = quote(
             &table,
             &ore,
             &market(ClusterType::PlanetHeavy, &[("ore", 10)]),
             0,
         );
-        assert_near(quote.total, factor(2.5, 2.5));
+        assert_near(high.total, factor(2.5, 2.5));
         assert_eq!(
-            quote.price,
+            high.price,
             ItemPrice {
                 ask_cr: 250,
                 bid_cr: 250,
                 lot: 1,
             }
         );
-        assert!(quote.clamped);
-        let low = price(
+        assert!(high.clamped);
+        let low = quote(
             &table,
             &ore,
             &market(ClusterType::AsteroidRich, &[("ore", 1)]),

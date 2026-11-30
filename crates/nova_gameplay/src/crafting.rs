@@ -36,7 +36,7 @@ use std::{
 use bevy::prelude::*;
 
 use crate::{
-    inventory::prelude::{GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ShipInventory},
+    inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId, ShipInventory},
     market::ItemPrice,
 };
 
@@ -432,11 +432,15 @@ pub fn build_part_tier_fault(
     })
 }
 
-/// The faults of `recipe` that the prices and masses of its items cause:
-/// a batch whose inputs at ask plus the fee are worth less than its output
-/// at bid (lot-exact), and an output heavier than the inputs. Empty when an
-/// input or the output is no item in `items`. A pack that last set one of
-/// those items can cause them as well as the pack that defines the recipe.
+/// The faults of `recipe` that the market forms, prices and masses of its
+/// items cause: a craft-only input
+/// ([`ItemMarketType::CraftOnly`](crate::inventory::prelude::ItemMarketType)), which
+/// has no ask to price a batch by; a batch whose inputs at ask plus the fee
+/// are worth less than its output at bid (lot-exact), a rule a craft-only
+/// output is exempt from, since no market buys it; and an output heavier
+/// than the inputs. Empty when an input or the output is no item in
+/// `items`. A pack that last set one of those items can cause them as well
+/// as the pack that defines the recipe.
 pub fn recipe_value_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<String> {
     let id = &recipe.id;
     let (output, output_count) = (&recipe.output.0, recipe.output.1);
@@ -452,14 +456,30 @@ pub fn recipe_value_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<Stri
         return Vec::new();
     };
     let mut faults = Vec::new();
-    if let Some(message) = price_fault(
-        id,
-        output_design,
-        output_count,
-        recipe.site.fee_cr(),
-        &inputs,
+    let mut priced_inputs = Vec::new();
+    for (design, count) in &inputs {
+        match design.reference_price() {
+            Some(price) => priced_inputs.push((price, *count)),
+            None => faults.push(format!(
+                "the recipe '{id}' takes '{}', a craft-only item; a recipe must not take an item \
+                 no market prices",
+                design.id
+            )),
+        }
+    }
+    if let (Some(output_price), true) = (
+        output_design.reference_price(),
+        priced_inputs.len() == inputs.len(),
     ) {
-        faults.push(message);
+        if let Some(message) = price_fault(
+            id,
+            output_price,
+            output_count,
+            recipe.site.fee_cr(),
+            &priced_inputs,
+        ) {
+            faults.push(message);
+        }
     }
     let mass_in: u64 = inputs
         .iter()
@@ -485,10 +505,10 @@ pub fn recipe_value_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<Stri
 /// worth a fraction of a credit; the message rounds the two figures.
 fn price_fault(
     id: &RecipeDesignId,
-    output: &ItemDesign,
+    output: ItemPrice,
     output_count: u32,
     fee_cr: u32,
-    inputs: &[(&ItemDesign, u32)],
+    inputs: &[(ItemPrice, u32)],
 ) -> Option<String> {
     fn gcd(a: u128, b: u128) -> u128 {
         if b == 0 {
@@ -497,28 +517,27 @@ fn price_fault(
             gcd(b, a % b)
         }
     }
-    // A price_lot of 0 is the item's own fault; the rule cannot price it.
-    if output.price_lot == 0 || inputs.iter().any(|(input, _)| input.price_lot == 0) {
+    // A lot of 0 is the item's own fault; the rule cannot price it.
+    if output.lot == 0 || inputs.iter().any(|(input, _)| input.lot == 0) {
         return None;
     }
     // Every u32 lot divides `scale`, so each side below is a whole number
     // of credits times `scale`.
     let scale = inputs
         .iter()
-        .map(|(input, _)| u128::from(input.price_lot))
-        .fold(u128::from(output.price_lot), |scale, lot| {
+        .map(|(input, _)| u128::from(input.lot))
+        .fold(u128::from(output.lot), |scale, lot| {
             scale / gcd(scale, lot) * lot
         });
     let cost = inputs
         .iter()
         .map(|(input, count)| {
-            u128::from(input.ask_cr) * u128::from(*count) * (scale / u128::from(input.price_lot))
+            u128::from(input.ask_cr) * u128::from(*count) * (scale / u128::from(input.lot))
         })
         .sum::<u128>()
         + u128::from(fee_cr) * scale;
-    let earns = u128::from(output.bid_cr)
-        * u128::from(output_count)
-        * (scale / u128::from(output.price_lot));
+    let earns =
+        u128::from(output.bid_cr) * u128::from(output_count) * (scale / u128::from(output.lot));
     (cost < earns).then(|| {
         format!(
             "the recipe '{id}' costs {} cr (its inputs at ask plus the {fee_cr} cr fee) and its \
@@ -1286,6 +1305,41 @@ mod tests {
             .any(|fault| fault.contains("costs 60 cr") && fault.contains("sells for 60.06 cr")));
     }
 
+    /// No market buys a craft-only output, so the value rule does not judge
+    /// it: the research pack's 103 cr of inputs at ask make an item with no
+    /// bid, and the recipe is clean.
+    #[test]
+    fn a_craft_only_output_passes_the_value_rule() {
+        let pack = recipe(
+            "base/research_pack",
+            &[("IronPlate", 1), ("Ceramic", 1), ("Silicon", 1)],
+            ("ResearchPack", 1),
+            CraftSiteType::Ship,
+            CraftTierType::T1,
+        );
+        assert_eq!(recipe_faults(&pack, &test_items()), Vec::<String>::new());
+    }
+
+    /// A craft-only item has no ask to cost a recipe with, so no recipe may
+    /// take one.
+    #[test]
+    fn a_recipe_that_takes_a_craft_only_item_is_refused() {
+        let spend = recipe(
+            "mod/spend_pack",
+            &[("ResearchPack", 1)],
+            ("IronPlate", 1),
+            CraftSiteType::Ship,
+            CraftTierType::T1,
+        );
+        assert_eq!(
+            recipe_faults(&spend, &test_items()),
+            [
+                "the recipe 'mod/spend_pack' takes 'ResearchPack', a craft-only item; a recipe \
+                 must not take an item no market prices"
+            ]
+        );
+    }
+
     /// An output never weighs more than its inputs, so it always fits the
     /// hold they leave: 32 kg of materials makes at most 160 rounds of 0.2
     /// kg.
@@ -1355,7 +1409,7 @@ mod tests {
 
     fn offer(item: &str, stock: u32) -> (ItemDesignId, CraftOffer) {
         let item = ItemDesignId::from(item);
-        let price = test_items().get(&item).unwrap().reference_price();
+        let price = test_items().get(&item).unwrap().traded_price();
         (item, CraftOffer { price, stock })
     }
 

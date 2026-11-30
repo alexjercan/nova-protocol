@@ -73,6 +73,7 @@ pub mod projectile_hooks;
 pub mod relations;
 pub mod render_target;
 pub mod rescue;
+pub mod research;
 pub mod role_icon;
 pub mod rounds;
 pub mod saved_refs;
@@ -145,7 +146,7 @@ pub mod prelude {
         markers::prelude::*, market::prelude::*, math::prelude::*, mesh::prelude::*,
         narrative_accent::prelude::*, objectives::prelude::*, open_objectives::prelude::*,
         plugin::prelude::*, position_carry::prelude::*, projectile_hooks::prelude::*,
-        relations::prelude::*, render_target::prelude::*, rescue::prelude::*,
+        relations::prelude::*, render_target::prelude::*, rescue::prelude::*, research::prelude::*,
         role_icon::prelude::*, rounds::prelude::*, saved_refs::prelude::*, settings::prelude::*,
         shake::prelude::*, soft_dot::prelude::*, station_fleet::prelude::*,
         station_visits::prelude::*, trade_profile::prelude::*, transform::prelude::*,

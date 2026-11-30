@@ -396,7 +396,7 @@ credits: 0,
      (`ResolvedShipDesign::cargo_capacity_g` :402, `HULL_SECTION_CARGO_G` :393);
      overstock lint in crates/nova_scenario/src/lint/ship.rs
      `check_object_prototypes`. Item catalog: crates/nova_gameplay/src/inventory.rs
-     `ItemDesign` (`mass_g`, `category`, `price_lot`, `ask_cr`, `bid_cr`);
+     `ItemDesign` (`mass_g`, `category`, `market`: `ItemMarketType`);
      recipes: crates/nova_gameplay/src/crafting.rs `RecipeDesign`; the base
      catalog's values: crates/nova_authoring/src/base_content/items.rs
      `item_catalog`. Lot pricing: crates/nova_gameplay/src/market.rs

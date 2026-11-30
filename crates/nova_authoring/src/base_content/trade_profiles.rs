@@ -28,8 +28,9 @@ pub(crate) fn trade_profile_catalog() -> Vec<TradeProfileDesign> {
     let sell = |id: ItemDesignId, quantity: u32| {
         let item = items
             .get(&id)
-            .unwrap_or_else(|| panic!("trade profile names '{id}', which is no base item"));
-        let limit_cr = (item.bid_cr / (SELL_LIMIT_DIVISOR * item.price_lot)).max(1);
+            .unwrap_or_else(|| panic!("trade profile names '{id}', which is no base item"))
+            .traded_price();
+        let limit_cr = (item.bid_cr / (SELL_LIMIT_DIVISOR * item.lot)).max(1);
         TradeIntent {
             item: id,
             side: ItemTradeType::Sell,
@@ -41,9 +42,10 @@ pub(crate) fn trade_profile_catalog() -> Vec<TradeProfileDesign> {
         let id = ItemDesignId::from(role);
         let item = items
             .get(&id)
-            .unwrap_or_else(|| panic!("trade profile names '{id}', which is no base item"));
+            .unwrap_or_else(|| panic!("trade profile names '{id}', which is no base item"))
+            .traded_price();
         let limit_cr = (item.ask_cr * BUY_LIMIT_NUMERATOR)
-            .div_ceil(BUY_LIMIT_DENOMINATOR * item.price_lot)
+            .div_ceil(BUY_LIMIT_DENOMINATOR * item.lot)
             .max(1);
         TradeIntent {
             item: id,

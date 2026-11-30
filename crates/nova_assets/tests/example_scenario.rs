@@ -21,11 +21,11 @@ use bevy::{
 use nova_assets::prelude::*;
 use nova_gameplay::{
     prelude::{
-        GameItems, GameStates, ItemCategoryType, ItemDesign, ItemDesignId, JobOfferRule,
-        PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule, ShipInventory,
-        StationEconomyRule,
+        GameItems, GameStates, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
+        JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
+        ShipInventory, StationEconomyRule,
     },
-    test_support::test_items,
+    test_support::{test_items, test_research_pack_recipes, test_research_packs},
 };
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, NovaModdingPlugin,
@@ -887,6 +887,12 @@ fn new_game_declaration_is_honored_only_from_base() {
         .add(ContentAsset(
             std::iter::once(price_table())
                 .chain(test_items().iter().cloned().map(Content::Item))
+                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
+                .chain(
+                    test_research_pack_recipes()
+                        .into_iter()
+                        .map(Content::Recipe),
+                )
                 .collect(),
         ));
     let (base_bundle, mod_bundle) = {
@@ -1013,6 +1019,12 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
             std::iter::once(Content::Scenario(broken))
                 .chain(std::iter::once(price_table()))
                 .chain(test_items().iter().cloned().map(Content::Item))
+                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
+                .chain(
+                    test_research_pack_recipes()
+                        .into_iter()
+                        .map(Content::Recipe),
+                )
                 .collect(),
         ));
     let bundle = app
@@ -1082,8 +1094,14 @@ fn the_example_mod_item_merges_and_the_arena_stock_resolves_against_it() {
     );
     assert_eq!(design.category, ItemCategoryType::Parts);
     assert_eq!(design.mass_g, 5_000);
-    assert_eq!((design.price_lot, design.ask_cr), (1, 60));
-    assert_eq!(design.bid_cr, 45);
+    assert_eq!(
+        design.market,
+        ItemMarketType::Traded {
+            lot: 1,
+            ask_cr: 60,
+            bid_cr: 45,
+        }
+    );
 
     // The arena's authored `player_spaceship` spawn carries the stock this test moves.
     let scenarios = app.world().resource::<GameScenarios>().clone();
@@ -1124,9 +1142,11 @@ fn fixture_item(id: &str) -> ItemDesign {
         about: format!("{id} fixture item."),
         category: ItemCategoryType::Parts,
         mass_g: 1_000,
-        price_lot: 1,
-        ask_cr: 10,
-        bid_cr: 5,
+        market: ItemMarketType::Traded {
+            lot: 1,
+            ask_cr: 10,
+            bid_cr: 5,
+        },
     }
 }
 

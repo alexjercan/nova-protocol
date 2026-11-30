@@ -1,6 +1,6 @@
 //! The station design a marked ship writes, and what refuses it.
 
-use nova_gameplay::prelude::{ItemCategoryType, ItemDesign};
+use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemMarketType};
 use nova_scenario::prelude::{SectionSource, SpaceshipSectionConfig};
 use nova_ship::prelude::{
     unit_cube_link_points, BaseSectionConfig, ControllerSectionConfig, DockingSectionConfig,
@@ -46,9 +46,11 @@ fn items() -> GameItems {
         about: String::new(),
         category: ItemCategoryType::Parts,
         mass_g,
-        price_lot: 1,
-        ask_cr: 1,
-        bid_cr: 1,
+        market: ItemMarketType::Traded {
+            lot: 1,
+            ask_cr: 1,
+            bid_cr: 1,
+        },
     };
     GameItems::new([
         item(ItemRoleType::HullPlate, 10_000),

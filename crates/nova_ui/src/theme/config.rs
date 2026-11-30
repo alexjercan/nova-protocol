@@ -290,6 +290,9 @@ ui_palette! {
     /// What the player owns and where the player goes: an owned station or
     /// ship, a route, the own ship's mark. Cyan on both shipped looks.
     nav => Nav,
+    /// Research: a research pack and what it unlocks. Violet on both shipped
+    /// looks, apart from every goods tone.
+    research => Research,
     /// An off switch's knob.
     control_off => ControlOff,
     /// Light washes and the brightest legend.

@@ -9,7 +9,9 @@
 //! grid of swatches ([`RowValue::Palette`]).
 
 use bevy::{prelude::*, reflect::PartialReflect};
-use nova_gameplay::prelude::{ItemCategoryType, ItemDesignId, ShipInventoryStock};
+use nova_gameplay::prelude::{
+    ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType, ShipInventoryStock,
+};
 use nova_modding::prelude::Content;
 use nova_ship::prelude::{RenderMeshTransform, SectionCollider, SectionConfig};
 use nova_ui::theme::{UiColorType, UiPalette, UiThemeConfig};
@@ -209,6 +211,7 @@ pub(crate) fn content_reflect(item: &Content) -> Option<&dyn PartialReflect> {
         Content::TradeProfile(config) => config,
         Content::Recipe(config) => config,
         Content::Consumable(config) => config,
+        Content::ResearchPack(config) => config,
         Content::Encounter(config) => config,
         Content::MusicTrack(config) => config,
         Content::UiTheme(config) => config.as_ref(),
@@ -231,6 +234,7 @@ pub(crate) fn content_reflect_mut(item: &mut Content) -> Option<&mut dyn Partial
         Content::TradeProfile(config) => config,
         Content::Recipe(config) => config,
         Content::Consumable(config) => config,
+        Content::ResearchPack(config) => config,
         Content::Encounter(config) => config,
         Content::MusicTrack(config) => config,
         Content::UiTheme(config) => config.as_mut(),
@@ -243,13 +247,14 @@ pub(crate) fn content_reflect_mut(item: &mut Content) -> Option<&mut dyn Partial
 
 /// What one field of `item` breaks against another, in the words the unit
 /// slot shows, or `None` when its fields agree. The cross-field rule of
-/// `item_faults`: a lot never bids above its ask, or buying and selling back
-/// would gain credits.
+/// `item_faults`: a traded lot never bids above its ask, or buying and
+/// selling back would gain credits.
 pub(crate) fn form_fault(item: &Content) -> Option<String> {
     match item {
-        Content::Item(design) if design.bid_cr > design.ask_cr => {
-            Some(format!("bid over ask {}", design.ask_cr))
-        }
+        Content::Item(ItemDesign {
+            market: ItemMarketType::Traded { ask_cr, bid_cr, .. },
+            ..
+        }) if bid_cr > ask_cr => Some(format!("bid over ask {ask_cr}")),
         _ => None,
     }
 }

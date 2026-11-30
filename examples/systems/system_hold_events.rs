@@ -637,7 +637,7 @@ mod walk {
             world
                 .resource::<GameItems>()
                 .design(&RATIONS.into())
-                .reference_price()
+                .traded_price()
                 .buy_cr(TENDER_RATIONS),
         )
         .expect("system hold events: the tender's Buy fits a u32 balance");

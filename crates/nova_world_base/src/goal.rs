@@ -294,7 +294,7 @@ mod tests {
 
     use nova_events::prelude::SectorCoord;
     use nova_gameplay::prelude::{
-        CivilizationId, ClusterType, ItemDesign, JobId, JobReward, TraderMarket,
+        CivilizationId, ClusterType, ItemDesign, ItemMarketType, JobId, JobReward, TraderMarket,
     };
     use nova_scenario::prelude::RoleGoalStep;
 
@@ -367,9 +367,11 @@ mod tests {
             about: String::new(),
             category,
             mass_g: 10_000,
-            price_lot: 1,
-            ask_cr: 16,
-            bid_cr: 12,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 16,
+                bid_cr: 12,
+            },
         };
         GameItems::new([
             item("IronOre", ItemCategoryType::Raw),

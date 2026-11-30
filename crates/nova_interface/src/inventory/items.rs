@@ -81,7 +81,7 @@ pub const INVENTORY_DRAFT_CONFIRM: &str = "InventoryDraftConfirm";
 const METER_W: f32 = 110.0;
 
 /// The categories the filter lists, in its order.
-pub(crate) const FILTER_ORDER: [ItemCategoryType; 7] = [
+pub(crate) const FILTER_ORDER: [ItemCategoryType; 8] = [
     ItemCategoryType::Raw,
     ItemCategoryType::Material,
     ItemCategoryType::Repair,
@@ -89,6 +89,7 @@ pub(crate) const FILTER_ORDER: [ItemCategoryType; 7] = [
     ItemCategoryType::Ammo,
     ItemCategoryType::Food,
     ItemCategoryType::Contraband,
+    ItemCategoryType::Research,
 ];
 
 /// The hold summary's Categories table: one row per category of
@@ -138,6 +139,7 @@ pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
         ItemCategoryType::Material => "Material",
         ItemCategoryType::Parts => "Parts",
         ItemCategoryType::Contraband => "Contraband",
+        ItemCategoryType::Research => "Research",
     }
 }
 
@@ -151,6 +153,7 @@ pub fn category_color(category: ItemCategoryType) -> UiColorType {
         ItemCategoryType::Food => UiColorType::Accent,
         ItemCategoryType::Parts => UiColorType::AccentLight,
         ItemCategoryType::Contraband => UiColorType::DangerText,
+        ItemCategoryType::Research => UiColorType::Research,
     }
 }
 
@@ -329,7 +332,10 @@ pub(crate) fn hold_tally<'a>(
         {
             row.items += 1;
             row.grams += design.stack_mass_g(count);
-            row.value_cr += design.reference_price().sell_cr(count);
+            // A craft-only item has no price, so it adds no value.
+            row.value_cr += design
+                .reference_price()
+                .map_or(0, |price| price.sell_cr(count));
         }
     }
     tally
@@ -832,7 +838,9 @@ pub(crate) fn update_inventory_view(
                 cells: [
                     CellView::Count(count),
                     CellView::Mass(design.stack_mass_g(count)),
-                    CellView::Cr(design.reference_price().sell_cr(count)),
+                    design
+                        .reference_price()
+                        .map_or(CellView::Dash, |price| CellView::Cr(price.sell_cr(count))),
                 ],
             }
         })
@@ -864,7 +872,7 @@ pub(crate) fn update_inventory_view(
                         },
                         CellView::Delta(delta_percent(
                             quote.price.ask_cr,
-                            design.reference_price().ask_cr,
+                            design.traded_price().ask_cr,
                         )),
                     ),
                     None => (CellView::Dash, CellView::Dash),
@@ -1140,11 +1148,6 @@ fn detail_view(
             format!("cr / {}", cr_digits(lot.into()))
         }
     };
-    let ref_cr = if own_row {
-        reference.bid_cr
-    } else {
-        reference.ask_cr
-    };
     let mut kv = vec![
         (
             if own_row { "Have" } else { "Stock" }.to_string(),
@@ -1152,12 +1155,20 @@ fn detail_view(
             String::new(),
         ),
         ("Each".to_string(), each, each_unit.to_string()),
-        (
+    ];
+    // A craft-only item has no reference price and shows no price row.
+    if let Some(reference) = reference {
+        let ref_cr = if own_row {
+            reference.bid_cr
+        } else {
+            reference.ask_cr
+        };
+        kv.push((
             "Ref price".to_string(),
             cr_digits(ref_cr.into()),
             lot_unit(reference.lot),
-        ),
-    ];
+        ));
+    }
     let partner_name = pair.partner.map(|partner| ships.name_or(partner, "Docked"));
     let trades = terms.is_some_and(|terms| terms.trades);
     let market_row = own_row || *side == InventorySideType::Partner;

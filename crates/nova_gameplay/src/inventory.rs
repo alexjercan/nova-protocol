@@ -52,13 +52,13 @@ pub mod prelude {
         trade_price_cr, BuildRecipe, CargoCanister, CargoCanisterIdAllocator,
         CargoCanisterRuntimeId, CreditTakeRefusalType, GameItems, HullStrip, HullStripPartner,
         HullStripPauseType, HullStripRefusalType, ItemCategoryType, ItemDesign, ItemDesignId,
-        ItemJettison, ItemJettisonRefusalType, ItemRoleType, ItemStorageRefusalType,
-        ItemStorageType, ItemTrade, ItemTradeRefusalType, ItemTransferRefusalType,
-        ItemTransferType, ItemsTransferred, LootTake, LootableShipMarker, PlateRepair,
-        PlateRepairRefusalType, RebuildSiteType, RecipePayment, RecipePaymentRefusalType,
-        SalvageReleasedMarker, SectionRebuildRefusalType, ShipCredits, ShipInventory,
-        ShipInventoryReport, ShipInventoryReports, ShipInventoryStock, ShipSalvage, StationPartner,
-        StationStorage, StripTarget, TradePriceType, CARGO_CANISTER_MAX_MASS_G,
+        ItemJettison, ItemJettisonRefusalType, ItemMarketType, ItemRoleType,
+        ItemStorageRefusalType, ItemStorageType, ItemTrade, ItemTradeRefusalType,
+        ItemTransferRefusalType, ItemTransferType, ItemsTransferred, LootTake, LootableShipMarker,
+        PlateRepair, PlateRepairRefusalType, RebuildSiteType, RecipePayment,
+        RecipePaymentRefusalType, SalvageReleasedMarker, SectionRebuildRefusalType, ShipCredits,
+        ShipInventory, ShipInventoryReport, ShipInventoryReports, ShipInventoryStock, ShipSalvage,
+        StationPartner, StationStorage, StripTarget, TradePriceType, CARGO_CANISTER_MAX_MASS_G,
         FIELD_REBUILD_MIN_SECS, FIELD_REBUILD_SECS_PER_PART, HULL_PLATE_HEALTH, PLATE_REPAIR_SECS,
         SHIP_DROP_MAX_CANISTERS, STRIP_MIN_SECS, STRIP_SECS_PER_PART,
     };
@@ -195,7 +195,7 @@ impl From<ItemRoleType> for ItemDesignId {
 }
 
 /// One authored item: what it is called, what it is for, what it weighs and
-/// what a trader pays for it. Every field is required.
+/// whether a market deals in it. Every field is required.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -211,17 +211,36 @@ pub struct ItemDesign {
     /// Fixed mass of one item in grams, above zero. Grams keep capacity and
     /// conservation arithmetic exact for items lighter than a kilogram.
     pub mass_g: u32,
-    /// How many items one [`ask_cr`](Self::ask_cr) and
-    /// [`bid_cr`](Self::bid_cr) price, above zero: 100 for a PDC round,
-    /// whose single round is worth less than a credit, 1 for most items.
-    pub price_lot: u32,
-    /// Credits a trader asks for one lot of [`price_lot`](Self::price_lot)
-    /// items: what a Buy pays.
-    pub ask_cr: u32,
-    /// Credits a trader bids for one lot of [`price_lot`](Self::price_lot)
-    /// items: what a Sell earns. At most [`ask_cr`](Self::ask_cr), so buying
-    /// and selling back never gains credits.
-    pub bid_cr: u32,
+    /// Whether a market deals in the item, and at what reference price.
+    pub market: ItemMarketType,
+}
+
+/// Whether a market deals in an item. Closed: a market reads the price of a
+/// [`Traded`](Self::Traded) item, and nothing prices a
+/// [`CraftOnly`](Self::CraftOnly) one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub enum ItemMarketType {
+    /// Markets buy and sell the item. RON writes
+    /// `Traded(lot: 1, ask_cr: 40, bid_cr: 30)`.
+    Traded {
+        /// How many items one `ask_cr` and `bid_cr` price, above zero: 100
+        /// for a PDC round, whose single round is worth less than a credit,
+        /// 1 for most items.
+        lot: u32,
+        /// Credits a trader asks for one lot: what a Buy pays.
+        ask_cr: u32,
+        /// Credits a trader bids for one lot: what a Sell earns. At most
+        /// `ask_cr`, so buying and selling back never gains credits.
+        bid_cr: u32,
+    },
+    /// No market buys or sells the item ([`market_deals_in`]) and no
+    /// station stock lists it: a craft makes it and Give and Take move it.
+    /// Only an [`ItemCategoryType::Research`] item is craft-only, and no
+    /// recipe or section build takes one, since the recipe value rule has
+    /// no ask to price it by.
+    CraftOnly,
 }
 
 impl ItemDesign {
@@ -352,20 +371,26 @@ pub enum ItemCategoryType {
     /// (`LawfulStationMarker`, [`market_deals_in`]): it neither buys nor
     /// sells one. Every other trader deals in them.
     Contraband,
+    /// A research pack, made only by a recipe. Always
+    /// [`ItemMarketType::CraftOnly`], with a research pack design
+    /// (`crate::research::ResearchPackDesign`).
+    Research,
 }
 
-/// Whether a trading partner's market deals in `design`. `lawful` is true
-/// for a station that carries `LawfulStationMarker`: its market neither
-/// buys nor sells an item of category [`ItemCategoryType::Contraband`].
-/// Every other market deals in every item.
+/// Whether a trading partner's market deals in `design`. No market deals in
+/// a craft-only item ([`ItemMarketType::CraftOnly`]). `lawful` is true for a
+/// station that carries `LawfulStationMarker`: its market neither buys nor
+/// sells an item of category [`ItemCategoryType::Contraband`]. Every other
+/// market deals in every other item.
 ///
 /// The one statement of the rule: [`plan_item_trade`] refuses by it, the
-/// open world leaves such items out of a lawful station's opening stock and
-/// its visitors' postings by it, and the interface hides the price of such
-/// an item by it. Storage is not a market: a lawful station stores
-/// anything.
+/// open world leaves such items out of a station's opening stock and its
+/// visitors' postings by it, a job board leaves them out of its fallback
+/// pools by it, and the interface hides the price of such an item by it.
+/// Storage is not a market: a lawful station stores anything.
 pub fn market_deals_in(design: &ItemDesign, lawful: bool) -> bool {
-    !(lawful && design.category == ItemCategoryType::Contraband)
+    design.market != ItemMarketType::CraftOnly
+        && !(lawful && design.category == ItemCategoryType::Contraband)
 }
 
 /// The items an authored ship carries at spawn, as a count per item id.
@@ -954,9 +979,10 @@ pub enum ItemTradeRefusalType {
     /// The docked partner is neutralized or lootable: a derelict does not
     /// trade.
     NotTrader,
-    /// The partner is a lawful station and the item is contraband
-    /// ([`market_deals_in`]): its market neither buys nor sells it.
-    Contraband,
+    /// The partner's market does not deal in the item
+    /// ([`market_deals_in`]): a craft-only item anywhere, or a contraband
+    /// item at a lawful station.
+    NotDealt,
     /// The quantity text is not a whole number.
     NoQuantity,
     /// A quantity of zero.
@@ -1015,7 +1041,8 @@ pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType, quantity: u3
 /// `prices` is `None` when the partner does not trade: it is neutralized or
 /// carries [`LootableShipMarker`], or it is a station that offers no Trade.
 /// `lawful` is true while the partner is a lawful station: it trades no
-/// contraband item either way ([`market_deals_in`]), whatever the quantity.
+/// contraband item either way, and no market trades a craft-only item
+/// ([`market_deals_in`]), whatever the quantity.
 /// A Buy moves items from the partner to the player at the ask, rounded up
 /// by [`ItemPrice::buy_cr`]; a Sell moves them from the player to the
 /// partner at the bid, rounded down by [`ItemPrice::sell_cr`]. Either moves
@@ -1042,7 +1069,7 @@ pub fn plan_item_trade(
     let prices = prices.ok_or(ItemTradeRefusalType::NotTrader)?;
     let design = items.design(item);
     if !market_deals_in(design, lawful) {
-        return Err(ItemTradeRefusalType::Contraband);
+        return Err(ItemTradeRefusalType::NotDealt);
     }
     let quantity = quantity.ok_or(ItemTradeRefusalType::NoQuantity)?;
     if quantity == 0 {
@@ -1849,13 +1876,14 @@ impl BuildRecipe {
     ///
     /// # Panics
     ///
-    /// When `items` lacks a part; content lint refuses that recipe first.
+    /// When `items` lacks a part or a part is craft-only; content lint
+    /// refuses that recipe first.
     pub fn value_cr(&self, items: &GameItems) -> u64 {
         u64::from(self.credits)
             + self
                 .parts
                 .iter()
-                .map(|(item, count)| items.design(item).reference_price().buy_cr(*count))
+                .map(|(item, count)| items.design(item).traded_price().buy_cr(*count))
                 .sum::<u64>()
     }
 
@@ -1890,10 +1918,11 @@ impl BuildRecipe {
     ///
     /// # Panics
     ///
-    /// When `items` lacks a part; content lint refuses that recipe first.
+    /// When `items` lacks a part or a part is craft-only; content lint
+    /// refuses that recipe first.
     pub fn strip_value_cr(&self, items: &GameItems) -> u64 {
         self.strip_parts()
-            .map(|(item, count)| items.design(item).reference_price().sell_cr(count))
+            .map(|(item, count)| items.design(item).traded_price().sell_cr(count))
             .sum()
     }
 }
@@ -2201,7 +2230,7 @@ pub fn plan_recipe_payment(
         }
         if missing > 0 {
             bought.insert(item.clone(), missing);
-            price += items.design(item).reference_price().buy_cr(missing);
+            price += items.design(item).traded_price().buy_cr(missing);
         }
     }
     if price > u64::from(own_cr) {
@@ -2704,7 +2733,7 @@ mod transfer_tests {
         let items = crate::test_support::test_items();
         use ItemTradeType::*;
         let round = ItemDesignId::from(ItemRoleType::PdcRound);
-        let price = items.role(ItemRoleType::PdcRound).reference_price();
+        let price = items.role(ItemRoleType::PdcRound).traded_price();
         let rounds = |count| ShipInventory::new(&items, 1_000_000, [(round.clone(), count)]);
         let (own, partner) = (rounds(150), rounds(3_000));
         let plan = |trade, prices, quantity| {
@@ -2743,7 +2772,7 @@ mod transfer_tests {
     fn a_sale_that_earns_no_credit_is_refused() {
         let items = crate::test_support::test_items();
         let round = ItemDesignId::from(ItemRoleType::PdcRound);
-        let price = items.role(ItemRoleType::PdcRound).reference_price();
+        let price = items.role(ItemRoleType::PdcRound).traded_price();
         let own = ShipInventory::new(&items, 1_000_000, [(round.clone(), 15)]);
         let room = ShipInventory::new(&items, 1_000_000, []);
         let full = ShipInventory::default();
@@ -2784,7 +2813,7 @@ mod transfer_tests {
         use ItemTradeRefusalType::*;
         use ItemTradeType::*;
         // 400 kg of room; ore is 10 kg, ask 4 and bid 3 for stone.
-        let stone_price = items.role(ItemRoleType::StoneOre).reference_price();
+        let stone_price = items.role(ItemRoleType::StoneOre).traded_price();
         let ore = |count: u32| {
             ShipInventory::new(&items, 400_000, [(ItemRoleType::StoneOre.into(), count)])
         };
@@ -2969,6 +2998,42 @@ mod transfer_tests {
         assert_eq!((own_cr, partner_cr), (80, 27));
     }
 
+    /// No market deals in a research pack, lawful or not: a Buy and a Sell
+    /// are refused before the price or the quantity is read, and the pack
+    /// has no reference price.
+    #[test]
+    fn no_market_deals_in_a_research_pack() {
+        let items = crate::test_support::test_items();
+        use ItemTradeType::{Buy, Sell};
+        let pack = ItemDesignId::from("ResearchPack");
+        let design = items.design(&pack);
+        assert_eq!(design.reference_price(), None);
+        let hold = || ShipInventory::new(&items, 400_000, [(pack.clone(), 2)]);
+        let (own, partner) = (hold(), hold());
+        let any_price = items.role(ItemRoleType::StoneOre).traded_price();
+        for lawful in [true, false] {
+            assert!(!market_deals_in(design, lawful));
+            for trade in [Buy, Sell] {
+                assert_eq!(
+                    plan_item_trade(
+                        &items,
+                        trade,
+                        Some(TradePriceType::Market(any_price)),
+                        lawful,
+                        &pack,
+                        Some(1),
+                        &own,
+                        1_000,
+                        &partner,
+                        1_000,
+                    ),
+                    Err(ItemTradeRefusalType::NotDealt),
+                    "a {trade:?} of a pack, lawful {lawful}"
+                );
+            }
+        }
+    }
+
     /// A lawful station's market deals in no contraband item, either way
     /// and before the quantity is read, and in every other item as any
     /// market does. A market that is not lawful deals in contraband. The
@@ -2988,7 +3053,7 @@ mod transfer_tests {
         };
         let (own, partner) = (hold(2), hold(2));
         let plan = |trade, lawful, item: &ItemDesignId, quantity| {
-            let price = items.design(item).reference_price();
+            let price = items.design(item).traded_price();
             plan_item_trade(
                 &items,
                 trade,
@@ -3007,7 +3072,7 @@ mod transfer_tests {
             for quantity in [Some(1), Some(0), None] {
                 assert_eq!(
                     plan(trade, true, &cores, quantity),
-                    Err(ItemTradeRefusalType::Contraband),
+                    Err(ItemTradeRefusalType::NotDealt),
                     "a lawful market refuses a {trade:?} of {quantity:?} cores"
                 );
             }

@@ -25,7 +25,7 @@ use nova_gameplay::{
         GameStates, JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
         StationEconomyRule,
     },
-    test_support::test_items,
+    test_support::{test_items, test_research_pack_recipes, test_research_packs},
 };
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
@@ -255,6 +255,12 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
             std::iter::once(Content::Scenario(scenario))
                 .chain(std::iter::once(price_table()))
                 .chain(test_items().iter().cloned().map(Content::Item))
+                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
+                .chain(
+                    test_research_pack_recipes()
+                        .into_iter()
+                        .map(Content::Recipe),
+                )
                 .collect(),
         ));
     let bundle = app
@@ -574,6 +580,12 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
         .add(ContentAsset(
             std::iter::once(price_table())
                 .chain(test_items().iter().cloned().map(Content::Item))
+                .chain(test_research_packs().into_iter().map(Content::ResearchPack))
+                .chain(
+                    test_research_pack_recipes()
+                        .into_iter()
+                        .map(Content::Recipe),
+                )
                 .collect(),
         ));
     let base_bundle = app

@@ -309,9 +309,11 @@ mod tests {
             about: String::new(),
             category: ItemCategoryType::Raw,
             mass_g: 1_000,
-            price_lot: 1,
-            ask_cr: 16,
-            bid_cr: 12,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 16,
+                bid_cr: 12,
+            },
         };
         GameItems::new([
             design("IronOre", "Iron ore"),

@@ -406,7 +406,7 @@ mod walk {
         assert_eq!(credits(world, player), PLAYER_CREDITS);
         let cores = world.resource::<GameItems>().design(&CORES.into()).clone();
         assert_eq!(
-            (cores.category, cores.bid_cr),
+            (cores.category, cores.traded_price().bid_cr),
             (ItemCategoryType::Contraband, CORES_BID),
             "contraband trade probe: the base unmarked cores are contraband at a {CORES_BID} cr bid"
         );

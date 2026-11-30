@@ -723,7 +723,7 @@ mod walk {
             .kit
             .stock
             .stacks()
-            .map(|(item, count)| items.design(item).reference_price().buy_cr(count))
+            .map(|(item, count)| items.design(item).traded_price().buy_cr(count))
             .sum();
         let kit_cr = u64::from(role.kit.credits) + stock_cr;
         let sections = design.0.len();

@@ -1165,9 +1165,9 @@ const OWNED: &[(&str, FieldSpec)] = &[
             step: 1.0,
         },
     ),
-    ("ItemDesign", whole("price_lot", "items", 1.0)),
-    ("ItemDesign", whole("ask_cr", "cr", 0.0)),
-    ("ItemDesign", whole("bid_cr", "cr", 0.0)),
+    ("ItemMarketType", whole("lot", "items", 1.0)),
+    ("ItemMarketType", whole("ask_cr", "cr", 0.0)),
+    ("ItemMarketType", whole("bid_cr", "cr", 0.0)),
     ("StartKit", whole("credits", "cr", 0.0)),
     ("TradeProfileRoleWeight", whole("weight", "", 1.0)),
     (

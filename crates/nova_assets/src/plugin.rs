@@ -360,7 +360,7 @@ mod tests {
             AssetRef, JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
             StationEconomyRule,
         },
-        test_support::test_items,
+        test_support::{test_items, test_research_pack_recipes, test_research_packs},
     };
     use nova_modding::prelude::{
         BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
@@ -514,6 +514,12 @@ mod tests {
         let base = base
             .into_iter()
             .chain(test_items().iter().cloned().map(Content::Item))
+            .chain(test_research_packs().into_iter().map(Content::ResearchPack))
+            .chain(
+                test_research_pack_recipes()
+                    .into_iter()
+                    .map(Content::Recipe),
+            )
             .chain([price_table()])
             .collect();
         let (base_entry, base_content) = entry("base", true, base);

@@ -643,7 +643,8 @@ mod economics {
         let quote = match world.get::<TraderMarket>(station) {
             Some(market) => price(&world.resource::<GamePriceTable>().0, design, market, stock),
             None => PriceQuote::reference(design),
-        };
+        }
+        .expect("job ammo economics: PDC rounds are traded");
         (quote, stock)
     }
 
@@ -701,9 +702,9 @@ mod economics {
             "ask_cr": ask,
             "bid_cr": quote.price.bid_cr,
             "lot": quote.price.lot,
-            "reference_ask_cr": design.ask_cr,
-            "reference_bid_cr": design.bid_cr,
-            "price_lot": design.price_lot,
+            "reference_ask_cr": design.traded_price().ask_cr,
+            "reference_bid_cr": design.traded_price().bid_cr,
+            "price_lot": design.traded_price().lot,
             "factor_scarcity_ask": quote.scarcity.ask,
             "factor_cluster_ask": quote.cluster.ask,
             "factor_civilization_ask": quote.civilization.ask,

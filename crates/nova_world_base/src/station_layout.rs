@@ -2372,7 +2372,7 @@ mod tests {
     /// drive's part is not.
     #[test]
     fn a_station_stocks_the_recipe_parts_of_every_section_its_civilization_builds() {
-        use nova_gameplay::prelude::{BuildRecipe, ItemCategoryType, ItemDesign};
+        use nova_gameplay::prelude::{BuildRecipe, ItemCategoryType, ItemDesign, ItemMarketType};
 
         use crate::civilizations::CivilizationStatusType;
 
@@ -2418,9 +2418,11 @@ mod tests {
                     about: String::new(),
                     category,
                     mass_g: 1_000,
-                    price_lot: 1,
-                    ask_cr: 10,
-                    bid_cr: 5,
+                    market: ItemMarketType::Traded {
+                        lot: 1,
+                        ask_cr: 10,
+                        bid_cr: 5,
+                    },
                 }),
         );
         // A civilization that knows the small drive but not the wide one.
@@ -2479,7 +2481,7 @@ mod tests {
     /// drive needs, so every part it lists can be built once from its stock.
     #[test]
     fn a_station_stocks_one_recipe_of_every_part_whatever_its_share_rounds_to() {
-        use nova_gameplay::prelude::{BuildRecipe, ItemCategoryType, ItemDesign};
+        use nova_gameplay::prelude::{BuildRecipe, ItemCategoryType, ItemDesign, ItemMarketType};
 
         use crate::civilizations::CivilizationStatusType;
 
@@ -2526,9 +2528,11 @@ mod tests {
                     about: String::new(),
                     category,
                     mass_g,
-                    price_lot: 1,
-                    ask_cr: 10,
-                    bid_cr: 5,
+                    market: ItemMarketType::Traded {
+                        lot: 1,
+                        ask_cr: 10,
+                        bid_cr: 5,
+                    },
                 }),
         );
         let request = request(1, StationArchetypeType::Ring, 0.0);
@@ -2607,7 +2611,7 @@ mod tests {
     /// lawful stocks the contraband part too.
     #[test]
     fn a_lawful_station_stocks_no_contraband_recipe_part() {
-        use nova_gameplay::prelude::{BuildRecipe, ItemDesign};
+        use nova_gameplay::prelude::{BuildRecipe, ItemDesign, ItemMarketType};
 
         use crate::civilizations::CivilizationStatusType;
 
@@ -2643,9 +2647,11 @@ mod tests {
                 about: String::new(),
                 category,
                 mass_g: 1_000,
-                price_lot: 1,
-                ask_cr: 10,
-                bid_cr: 5,
+                market: ItemMarketType::Traded {
+                    lot: 1,
+                    ask_cr: 10,
+                    bid_cr: 5,
+                },
             }),
         );
         let request = request(1, StationArchetypeType::Ring, 1.0);
@@ -2688,7 +2694,7 @@ mod tests {
     /// station with the stock and the hold it overfills.
     #[test]
     fn a_station_whose_ammunition_outweighs_its_hold_fails_with_stock_over_hold() {
-        use nova_gameplay::prelude::ItemDesign;
+        use nova_gameplay::prelude::{ItemDesign, ItemMarketType};
         use nova_ship::prelude::{AmmoCapacity, ReloadConfig, SectionReloadConfig};
 
         use crate::civilizations::CivilizationStatusType;
@@ -2715,9 +2721,11 @@ mod tests {
             } else {
                 1_000
             },
-            price_lot: 1,
-            ask_cr: 10,
-            bid_cr: 5,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 10,
+                bid_cr: 5,
+            },
         }));
         let request = request(1, StationArchetypeType::Ring, 0.0);
         let living = Civilization {
@@ -2757,7 +2765,9 @@ mod tests {
     /// finds the floor again after a thaw of one full recovery.
     #[test]
     fn a_station_that_stocks_pdc_rounds_opens_with_the_floor_and_restocks_to_it() {
-        use nova_gameplay::prelude::{restocked_count, ClusterType, ItemDesign, RestockRule};
+        use nova_gameplay::prelude::{
+            restocked_count, ClusterType, ItemDesign, ItemMarketType, RestockRule,
+        };
         use nova_ship::prelude::{AmmoCapacity, ReloadConfig, SectionReloadConfig};
 
         use crate::civilizations::CivilizationStatusType;
@@ -2785,9 +2795,11 @@ mod tests {
                 } else {
                     1_000
                 },
-                price_lot: 1,
-                ask_cr: 10,
-                bid_cr: 5,
+                market: ItemMarketType::Traded {
+                    lot: 1,
+                    ask_cr: 10,
+                    bid_cr: 5,
+                },
             }))
         };
         let request = request(1, StationArchetypeType::Ring, 1.0);
@@ -2862,7 +2874,7 @@ mod tests {
         extra: &[(&str, ItemCategoryType)],
         recipes: &GameRecipes,
     ) -> StationDesign {
-        use nova_gameplay::prelude::ItemDesign;
+        use nova_gameplay::prelude::{ItemDesign, ItemMarketType};
 
         use crate::civilizations::CivilizationStatusType;
 
@@ -2878,9 +2890,11 @@ mod tests {
                     about: String::new(),
                     category,
                     mass_g: 1_000,
-                    price_lot: 1,
-                    ask_cr: 10,
-                    bid_cr: 5,
+                    market: ItemMarketType::Traded {
+                        lot: 1,
+                        ask_cr: 10,
+                        bid_cr: 5,
+                    },
                 }),
         );
         let request = request(1, StationArchetypeType::Ring, advancement);

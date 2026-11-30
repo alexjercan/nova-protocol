@@ -3,7 +3,7 @@
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_assets::{mod_cache, prelude::ModQuarantine};
-use nova_gameplay::prelude::{BuildRecipe, ItemDesignId};
+use nova_gameplay::prelude::{BuildRecipe, ItemDesign, ItemDesignId, ItemMarketType};
 use nova_modding::prelude::{parse_content, serialize_content, Content};
 use nova_scenario::prelude::RoleGoalType;
 use nova_ship::prelude::{
@@ -1249,7 +1249,7 @@ fn a_form_number_outside_its_lint_range_is_refused_with_the_rule() {
         Err("max 1000000".to_string())
     );
     assert_eq!(
-        typed(&mut item, &["price_lot"], "0"),
+        typed(&mut item, &["market", "lot"], "0"),
         Err("min 1".to_string())
     );
 
@@ -1321,16 +1321,20 @@ fn a_form_scrub_stops_at_the_ends_of_its_range() {
 #[test]
 fn an_item_bid_above_its_ask_is_a_fault() {
     let mut item = shipped("item");
-    let Content::Item(design) = &mut item else {
-        unreachable!("an item");
+    let set_bid = |item: &mut Content, over: u32| -> u32 {
+        let Content::Item(ItemDesign {
+            market: ItemMarketType::Traded { ask_cr, bid_cr, .. },
+            ..
+        }) = item
+        else {
+            unreachable!("a traded item");
+        };
+        *bid_cr = *ask_cr + over;
+        *ask_cr
     };
-    design.bid_cr = design.ask_cr;
+    set_bid(&mut item, 0);
     assert_eq!(form_fault(&item), None);
-    let Content::Item(design) = &mut item else {
-        unreachable!("an item");
-    };
-    design.bid_cr = design.ask_cr + 1;
-    let ask = design.ask_cr;
+    let ask = set_bid(&mut item, 1);
     assert_eq!(form_fault(&item), Some(format!("bid over ask {ask}")));
 }
 

@@ -267,7 +267,7 @@ pub fn design_reach(sections: &[DesignSection]) -> f32 {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use nova_gameplay::prelude::{ItemCategoryType, ItemDesign};
+    use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemMarketType};
 
     use super::*;
 
@@ -279,9 +279,11 @@ pub(crate) mod tests {
                 about: String::new(),
                 category: ItemCategoryType::Parts,
                 mass_g: 1_000,
-                price_lot: 1,
-                ask_cr: 10,
-                bid_cr: 6,
+                market: ItemMarketType::Traded {
+                    lot: 1,
+                    ask_cr: 10,
+                    bid_cr: 6,
+                },
             },
             ItemDesign {
                 id: "ore".into(),
@@ -289,9 +291,11 @@ pub(crate) mod tests {
                 about: String::new(),
                 category: ItemCategoryType::Raw,
                 mass_g: 2_000,
-                price_lot: 1,
-                ask_cr: 4,
-                bid_cr: 2,
+                market: ItemMarketType::Traded {
+                    lot: 1,
+                    ask_cr: 4,
+                    bid_cr: 2,
+                },
             },
         ])
     }

@@ -27,8 +27,9 @@ use nova_gameplay::prelude::{
 };
 
 use super::items::{
-    ARMOR_PLATE, CAPACITOR, CARBON_FIBRE, CERAMIC, CIRCUIT, COMPOSITE, FRAME, GRAPHITE, IRON_PLATE,
-    MECHANISM, NOZZLE, PANEL, REPAIR_KIT, SILICON, STEEL, WATER,
+    ADVANCED_RESEARCH_PACK, ARMOR_PLATE, CAPACITOR, CARBON_FIBRE, CERAMIC, CIRCUIT, COMPOSITE,
+    EXPERT_RESEARCH_PACK, FRAME, GRAPHITE, IRON_PLATE, MECHANISM, NOZZLE, PANEL, REPAIR_KIT,
+    RESEARCH_PACK, SILICON, STEEL, WATER,
 };
 
 /// The fee per batch of a T1 station recipe.
@@ -39,7 +40,7 @@ const T2_FEE_CR: u32 = 8;
 const T3_FEE_CR: u32 = 20;
 
 /// The base game's recipes, in tree order: refined, combined, the parts,
-/// then the products.
+/// the products, then the research packs.
 pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
     use CraftTierType::{T1, T2, T3};
     use ItemRoleType::{
@@ -231,6 +232,32 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(STEEL, 1)],
             (RailSlug.id(), 2),
             10.0,
+            station(T3_FEE_CR),
+            T3,
+        ),
+        // Research packs: one per tier, each at the tier of its dearest
+        // input. Craft-only, so the value rule does not price them.
+        recipe(
+            "base/research_pack",
+            &[(IRON_PLATE, 1), (CERAMIC, 1), (SILICON, 1)],
+            (RESEARCH_PACK, 1),
+            12.0,
+            ship,
+            T1,
+        ),
+        recipe(
+            "base/advanced_research_pack",
+            &[(STEEL, 1), (CIRCUIT, 1), (PANEL, 1)],
+            (ADVANCED_RESEARCH_PACK, 1),
+            20.0,
+            station(T2_FEE_CR),
+            T2,
+        ),
+        recipe(
+            "base/expert_research_pack",
+            &[(COMPOSITE, 1), (CIRCUIT, 1), (CAPACITOR, 1)],
+            (EXPERT_RESEARCH_PACK, 1),
+            30.0,
             station(T3_FEE_CR),
             T3,
         ),

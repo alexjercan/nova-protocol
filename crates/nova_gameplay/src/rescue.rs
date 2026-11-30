@@ -139,7 +139,7 @@ pub fn plan_rescue_bill(
             }
             let missing = count - held;
             if missing > 0 {
-                section.owed_cr += items.design(item).reference_price().buy_cr(missing);
+                section.owed_cr += items.design(item).traded_price().buy_cr(missing);
             }
         }
         owed += section.owed_cr;
@@ -250,7 +250,7 @@ mod tests {
         let ask = |id: &str, count| {
             items
                 .design(&ItemDesignId::from(id))
-                .reference_price()
+                .traded_price()
                 .buy_cr(count)
         };
         let owed = u64::from(RESCUE_FEE_CR) + 50 + 30 + ask("Panel", 1) + ask("Nozzle", 1);

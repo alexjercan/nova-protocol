@@ -24,14 +24,15 @@ use nova_gameplay::prelude::{
     ClockFreeze, ClusterType, DamageLevel, DamageMarks, DamageType, Encounters, FreezeOwner,
     FrozenRoundFlight, GameConsumables, GameEncounters, GameItems, GameRecipes, GameTradeProfiles,
     GoalLine, GoalProgress, GoalRecord, GoalStep, Health, ImpactSparkMarker, ImpactSparkPlugin,
-    ImpactSparks, IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType,
-    Job, JobField, JobId, JobMixType, JobPostings, JobSpawns, JobType, Jobs, NeutralizedMarker,
-    OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PointRotationOutput,
-    PresentationClock, ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake,
-    RunCheats, SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef,
-    SectionMarker, ShipCredits, ShipInventory, SpaceshipRootMarker, StanceType, StationServiceType,
-    StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign,
-    TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
+    ImpactSparks, IntegrityDestroyMarker, ItemCategoryType, ItemDesign, ItemDesignId,
+    ItemMarketType, ItemRoleType, Job, JobField, JobId, JobMixType, JobPostings, JobSpawns,
+    JobType, Jobs, NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker,
+    PointRotationOutput, PresentationClock, ProjectileDamage, ProjectileOwner,
+    RailgunSlugProjectileMarker, RoundRake, RunCheats, SavedBodyRef, SavedLifetime, SavedOwner,
+    SavedSectionRef, SavedTargetRef, SectionMarker, ShipCredits, ShipInventory,
+    SpaceshipRootMarker, StanceType, StationServiceType, StationSummary, StationVisits, TempEntity,
+    TorpedoProjectileMarker, TradeProfileDesign, TraderMarket, TurretBulletProjectileMarker,
+    Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
@@ -5628,9 +5629,11 @@ fn items_with_lost_core() -> GameItems {
         about: "Lost core for tests.".to_string(),
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
-        price_lot: 1,
-        ask_cr: 60,
-        bid_cr: 45,
+        market: ItemMarketType::Traded {
+            lot: 1,
+            ask_cr: 60,
+            bid_cr: 45,
+        },
     });
     GameItems::new(designs)
 }

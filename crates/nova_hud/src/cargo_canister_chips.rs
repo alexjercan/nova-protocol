@@ -708,9 +708,11 @@ mod tests {
             about: "A catalog-only item for tests.".to_string(),
             category: ItemCategoryType::Parts,
             mass_g: 5_000,
-            price_lot: 1,
-            ask_cr: 60,
-            bid_cr: 45,
+            market: ItemMarketType::Traded {
+                lot: 1,
+                ask_cr: 60,
+                bid_cr: 45,
+            },
         };
         let catalog = GameItems::new(
             nova_gameplay::test_support::test_items()

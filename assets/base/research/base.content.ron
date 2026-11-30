@@ -1,0 +1,14 @@
+[
+    ResearchPack((
+        item: "ResearchPack",
+        tier: T1,
+    )),
+    ResearchPack((
+        item: "AdvancedResearchPack",
+        tier: T2,
+    )),
+    ResearchPack((
+        item: "ExpertResearchPack",
+        tier: T3,
+    )),
+]

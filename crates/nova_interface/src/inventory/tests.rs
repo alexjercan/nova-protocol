@@ -911,9 +911,11 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
         about: "A catalog-only item for tests.".to_string(),
         category: ItemCategoryType::Parts,
         mass_g: 5_000,
-        price_lot: 1,
-        ask_cr: 60,
-        bid_cr: 45,
+        market: ItemMarketType::Traded {
+            lot: 1,
+            ask_cr: 60,
+            bid_cr: 45,
+        },
     }]));
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
@@ -1602,7 +1604,7 @@ fn a_double_click_sells_the_whole_stack_and_the_verb_sells_the_amount() {
     let (mut rig, player) = inventory_rig();
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
     let station = dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
-    let bid = test_items().design(&plate).reference_price().bid_cr;
+    let bid = test_items().design(&plate).traded_price().bid_cr;
     pick(&mut rig, Own, &plate);
     click_named(&mut rig, "InventoryDraftConfirm");
     let world = rig.app.world();
@@ -1822,7 +1824,7 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
 /// no stack reads zeros.
 #[test]
 fn the_hold_tally_sums_each_category_in_filter_order() {
-    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair};
+    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair, Research};
 
     let items = test_items();
     let hold = ShipInventory::new(
@@ -1834,6 +1836,7 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
             (ItemDesignId::from(ItemRoleType::IronOre), 60),
             (ItemDesignId::from(ItemRoleType::CarbonOre), 20),
             (ItemDesignId::from(ItemRoleType::PdcRound), 400),
+            (ItemDesignId::from("ResearchPack"), 2),
         ],
     );
     let tally = hold_tally(&items, hold.stacks());
@@ -1851,6 +1854,8 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
             (Ammo, 1, 80_000, 400 * 7 / 100),
             (Food, 1, 10_000, 5 * 6),
             (Contraband, 0, 0, 0),
+            // A craft-only pack has mass and no market value.
+            (Research, 1, 80_000, 0),
         ]
     );
 }

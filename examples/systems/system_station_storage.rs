@@ -703,6 +703,7 @@ mod walk {
             &market,
             stock_of(&stock, PLATE),
         )
+        .expect("station storage: hull plates are traded")
         .price
         .ask_cr;
         let ration_bid = price(
@@ -711,6 +712,7 @@ mod walk {
             &market,
             stock_of(&stock, RATIONS),
         )
+        .expect("station storage: rations are traded")
         .price
         .bid_cr;
         assert!(

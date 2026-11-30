@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use nova_gameplay::prelude::{kg_text, GameItems};
+use nova_gameplay::prelude::{kg_text, GameItems, ItemCategoryType};
 use nova_ship::prelude::{GameStyles, SectionKind};
 
 use super::{ship::check_design_sections, KnownSections, LintIssue};
@@ -29,8 +29,8 @@ use crate::prelude::*;
 /// - `builds` names a section `sections` lacks, lists one twice, is empty
 ///   while `services` lists Refit or Rebuild, or is nonempty while it lists
 ///   neither;
-/// - `stock` names an item `items` does not hold, or weighs more than the
-///   hull's hold;
+/// - `stock` names an item `items` does not hold or a Research item, which
+///   no station stock lists, or weighs more than the hull's hold;
 /// - `storage_cap_g` is above zero without a Storage service, or zero with
 ///   one.
 ///
@@ -196,12 +196,24 @@ pub fn lint_station_design(
 
     let mut known_stock = true;
     for (item, _) in design.stock.stacks() {
-        if items.get(item).is_none() {
-            known_stock = false;
-            issues.push(LintIssue::error(
-                source,
-                format!("station '{id}': unknown item '{item}'"),
-            ));
+        match items.get(item) {
+            None => {
+                known_stock = false;
+                issues.push(LintIssue::error(
+                    source,
+                    format!("station '{id}': unknown item '{item}'"),
+                ));
+            }
+            Some(stocked) if stocked.category == ItemCategoryType::Research => {
+                issues.push(LintIssue::error(
+                    source,
+                    format!(
+                        "station '{id}': stock lists the Research item '{item}'; no station \
+                         stock lists a research pack"
+                    ),
+                ));
+            }
+            Some(_) => {}
         }
     }
     // The spawn fills the hold from this stock and panics when it does not
@@ -227,7 +239,8 @@ pub fn lint_station_design(
 mod tests {
     use bevy::prelude::*;
     use nova_gameplay::prelude::{
-        Allegiance, GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ShipInventoryStock,
+        Allegiance, GameItems, ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType,
+        ShipInventoryStock,
     };
     use nova_ship::prelude::{
         BaseSectionConfig, ControllerSectionConfig, DockingSectionConfig, HullSectionConfig,
@@ -268,16 +281,28 @@ mod tests {
     }
 
     fn items() -> GameItems {
-        GameItems::new([ItemDesign {
-            id: ItemDesignId::from("crate"),
-            name: "Crate".to_string(),
-            about: String::new(),
-            category: ItemCategoryType::Parts,
-            mass_g: 50_000,
-            price_lot: 1,
-            ask_cr: 1,
-            bid_cr: 1,
-        }])
+        GameItems::new([
+            ItemDesign {
+                id: ItemDesignId::from("crate"),
+                name: "Crate".to_string(),
+                about: String::new(),
+                category: ItemCategoryType::Parts,
+                mass_g: 50_000,
+                market: ItemMarketType::Traded {
+                    lot: 1,
+                    ask_cr: 1,
+                    bid_cr: 1,
+                },
+            },
+            ItemDesign {
+                id: ItemDesignId::from("pack"),
+                name: "Pack".to_string(),
+                about: String::new(),
+                category: ItemCategoryType::Research,
+                mass_g: 40_000,
+                market: ItemMarketType::CraftOnly,
+            },
+        ])
     }
 
     fn placed(id: &str, prototype: &str, z: f32) -> SpaceshipSectionConfig {
@@ -472,6 +497,19 @@ mod tests {
         assert!(errors(&unknown)
             .iter()
             .any(|message| message.contains("unknown item 'ghost'")),);
+    }
+
+    #[test]
+    fn a_research_item_in_a_station_stock_is_refused() {
+        let mut stocked = sound();
+        stocked.stock = ShipInventoryStock::new([(ItemDesignId::from("pack"), 1)]);
+        assert!(
+            errors(&stocked)
+                .iter()
+                .any(|message| message.contains("stock lists the Research item 'pack'")),
+            "{:?}",
+            errors(&stocked)
+        );
     }
 
     /// A spawn naming a station no bundle authored is an Error, the same

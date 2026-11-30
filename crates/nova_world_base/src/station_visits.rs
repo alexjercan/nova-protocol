@@ -803,7 +803,7 @@ mod tests {
                     item: rations(),
                     side: ItemTradeType::Buy,
                     quantity: 2,
-                    limit_cr: items.design(&rations()).ask_cr * 3,
+                    limit_cr: items.design(&rations()).traded_price().ask_cr * 3,
                 },
             ],
             jobs: (0..jobs).map(|index| procure(index as u32 + 1)).collect(),

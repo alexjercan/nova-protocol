@@ -79,7 +79,13 @@ pub fn station_price_cr<'a>(
 ) -> u64 {
     let stock_cr: u64 = stock
         .stacks()
-        .map(|(item, count)| items.design(item).reference_price().buy_cr(count))
+        // A craft-only item has no price, so it adds nothing to the price.
+        .map(|(item, count)| {
+            items
+                .design(item)
+                .reference_price()
+                .map_or(0, |price| price.buy_cr(count))
+        })
         .sum();
     let (numerator, denominator) = STATION_OWNERSHIP_FACTOR;
     (hull_price_cr(items, recipes) + stock_cr + u64::from(credits_cr)).saturating_mul(numerator)

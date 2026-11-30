@@ -391,6 +391,9 @@ fn draw_the_station(
                 (Some(_), None) => return "the price table is not loaded".to_string(),
                 (None, _) => PriceQuote::reference(design),
             };
+            let Some(quote) = quote else {
+                return format!("{item} is craft-only: no market prices it");
+            };
             let prices = if owned {
                 TradePriceType::Owned
             } else {

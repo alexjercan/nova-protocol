@@ -653,7 +653,7 @@ mod walk {
         assert_eq!(check_ledger(world, "after the Sell"), collected);
         let items = world.resource::<GameItems>().clone();
         let ore_id = ORE.into();
-        let price = u32::try_from(items.design(&ore_id).reference_price().sell_cr(collected))
+        let price = u32::try_from(items.design(&ore_id).traded_price().sell_cr(collected))
             .expect("mine_and_sell: the sale fits a u32 balance");
         let own = inventory(world, PLAYER_ID);
         let partner = inventory(world, TRADER_ID);

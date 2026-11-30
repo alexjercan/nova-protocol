@@ -2,14 +2,15 @@
 //!
 //! The base game is a built-in mod. This domain owns its scenarios, the
 //! campaign that groups chapter scenarios, items, recipes, consumables,
-//! encounters, music tracks, start roles, the
+//! research packs, encounters, music tracks, start roles, the
 //! price table, trade profiles,
 //! section prototypes,
 //! semantic craft assemblies, and path-based asset refs. Generic authoring
 //! helpers, lint, and serialization tooling stay outside it.
 
 use nova_gameplay::prelude::{
-    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, TradeProfileDesign,
+    ConsumableDesign, EncounterDesign, ItemDesign, PriceTable, RecipeDesign, ResearchPackDesign,
+    TradeProfileDesign,
 };
 use nova_scenario::prelude::{
     CampaignConfig, MusicTrackDesign, ScenarioConfig, ShipDesignPrototype, StartRole,
@@ -28,6 +29,7 @@ pub(crate) mod market;
 pub(crate) mod music;
 pub(crate) mod palettes;
 pub(crate) mod recipes;
+pub(crate) mod research;
 pub(crate) mod scenarios;
 pub(crate) mod sections;
 pub(crate) mod ships;
@@ -43,6 +45,7 @@ pub(crate) struct BaseContent {
     pub(crate) items: Vec<ItemDesign>,
     pub(crate) recipes: Vec<RecipeDesign>,
     pub(crate) consumables: Vec<ConsumableDesign>,
+    pub(crate) research_packs: Vec<ResearchPackDesign>,
     pub(crate) encounters: Vec<EncounterDesign>,
     pub(crate) music_tracks: Vec<MusicTrackDesign>,
     pub(crate) sections: Vec<SectionConfig>,
@@ -65,6 +68,7 @@ pub(crate) fn build() -> BaseContent {
         items: items::item_catalog(),
         recipes: recipes::recipe_catalog(),
         consumables: consumables::consumable_catalog(),
+        research_packs: research::research_pack_catalog(),
         encounters: encounters::encounter_catalog(),
         music_tracks: music::music_catalog(),
         sections: sections::section_catalog(&assets),
