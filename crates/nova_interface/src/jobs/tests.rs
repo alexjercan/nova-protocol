@@ -1688,6 +1688,60 @@ fn docked_at_its_hand_in_a_job_reads_done_only_once_its_work_is_done() {
     assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Ready);
 }
 
+/// A held recovery whose units taken off its wreck are all aboard reads
+/// `Done` in its row and its detail, with no undock: only the hand-in is
+/// left. It reads no `Done` again once some leave the hold.
+#[test]
+fn a_recovery_with_its_stack_aboard_reads_done_until_the_stack_leaves() {
+    let mut app = pane_app();
+    let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let job = Job {
+        id: JobId::slot(station.clone(), 0, 0),
+        kind: JobType::Recover {
+            wreck: GeneratedBodyId::new(SectorCoord::ORIGIN, "job_wreck", 0),
+            wreck_name: "Wreck".to_string(),
+            item: plate.clone(),
+            count: 3,
+        },
+        target: station,
+        leg_m: 0,
+        threat: 0,
+        reward: JobReward::flat(146),
+    };
+    let player = app
+        .world_mut()
+        .spawn((
+            SpaceshipRootMarker,
+            PlayerSpaceshipMarker,
+            ShipDesignSections::default(),
+            ShipCredits(0),
+            ShipInventory::new(&test_items(), 1_000_000, [(plate.clone(), 3)]),
+            ShipInventoryReports::default(),
+            // The pane reads the player's hold off its placed hull.
+            GlobalTransform::default(),
+        ))
+        .id();
+    {
+        let mut jobs = app.world_mut().resource_mut::<Jobs>();
+        jobs.accept(job.clone());
+        jobs.count_wreck_transfer(&job.id, ItemTransferType::Take, 3);
+    }
+    app.world_mut().resource_mut::<JobsRuntime>().picked = Some(JobsPickType::Job(job.id.clone()));
+    app.update();
+    let row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
+    assert_eq!(chips_under(&mut app, &row), ["Done"], "3 / 3 aboard");
+    assert_eq!(chips_under(&mut app, JOBS_DETAIL), ["Done"]);
+
+    app.world_mut()
+        .get_mut::<ShipInventory>(player)
+        .expect("the player has a hold")
+        .remove(&plate, 1);
+    app.update();
+    assert!(chips_under(&mut app, &row).is_empty(), "2 / 3 aboard");
+    assert!(chips_under(&mut app, JOBS_DETAIL).is_empty());
+}
+
 /// Every text under the node named `name`, in tree order.
 fn texts_under(app: &mut App, name: &str) -> Vec<String> {
     let world = app.world_mut();

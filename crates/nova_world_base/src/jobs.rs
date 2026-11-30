@@ -42,10 +42,12 @@
 //! order and its cruise cap
 //! ([`FrozenHelmOrder`](nova_ship::prelude::FrozenHelmOrder)); every raider
 //! gets its hauler as [`AIPrey`] again, which no save keeps
-//! ([`fly_escort_legs`]). Each located kind is marked done by one observer
-//! over one existing `nova_events` kind: a recovery on `onundocked`
-//! ([`recover_on_undock`]) once the units it took off its wreck
-//! ([`count_recover_transfers`]) are aboard, an escort on `onshipordercomplete`
+//! ([`fly_escort_legs`]). A recovery is ready while the units it took off
+//! its wreck ([`count_recover_transfers`]) are aboard, and a procurement
+//! while the hold carries its stack ([`Jobs::is_ready`]): nothing marks
+//! them, and [`announce_ready_item_jobs`] raises their [`JobDone`] on the
+//! frame they turn ready. Each other located kind is marked done by one
+//! observer over one existing `nova_events` kind: an escort on `onshipordercomplete`
 //! ([`escort_on_arrival`]), a distress call on the player's `ondocked` with
 //! its caller ([`distress_on_answer`]), a supply job on the same dock with
 //! the whole stack aboard, which the dock takes ([`supply_on_dock`]), a
@@ -53,9 +55,9 @@
 //! ([`neutralize_on_kill`]). A held job is dropped on the `onneutralized` or
 //! `ondestroyed` of what retires it
 //! ([`drop_on_loss`]): its poster, done or not, or its hauler, its wreck or
-//! its caller before the job is done, and an escort whose hauler's
+//! its caller before the job is ready, and an escort whose hauler's
 //! leg order fails (`onshiporderfailed`): a hauler that cannot fly its leg
-//! would hold the job for good. A done job keeps its hand-in. Every drop,
+//! would hold the job for good. A ready job keeps its hand-in. Every drop,
 //! a loss or the player's own, takes the job's spawned bodies out of the
 //! world, the live ones and the ones a frozen cell holds
 //! ([`retire_dropped_job_bodies`]).
@@ -71,19 +73,18 @@ use bevy::{
 use nova_events::prelude::{
     EntityId, EventKind, GameEvent, GeneratedBodyId, JobDropCauseType, Meters, Meters3,
     MetersPerSecond, MetersPerSecond3, OnDestroyedEvent, OnDockedEvent, OnNeutralizedEvent,
-    OnShipOrderCompleteEvent, OnShipOrderFailedEvent, OnUndockedEvent, SectorCoord,
-    WorldExtentType,
+    OnShipOrderCompleteEvent, OnShipOrderFailedEvent, SectorCoord, WorldExtentType,
 };
 use nova_gameplay::prelude::{
     escort_raider_size, plan_job_supply, station_job_offers, station_offers, unit_sphere_point,
-    Allegiance, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable, ItemsTransferred,
-    Job, JobAccepted, JobBoard, JobDone, JobDropped, JobField, JobHull, JobHullFit, JobId,
-    JobMixType, JobOfferRule, JobPostings, JobSpawns, JobType, JobWreck, Jobs, NeutralizedMarker,
-    ObjectiveMarkerTarget, PlayerSpaceshipMarker, RailgunSectionMarker, SectionInactiveMarker,
-    SectionMarker, SeedStream, ShipInventory, ShipInventoryStock, ShipRoleType, ShipSizeType,
-    SlotPosting, SpaceshipRootMarker, StarterBoardMarker, StationMarker, StationServiceType,
-    StationServices, SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker,
-    JOBS_PER_BOARD,
+    Allegiance, ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable,
+    ItemsTransferred, Job, JobAccepted, JobBoard, JobDone, JobDropped, JobField, JobHull,
+    JobHullFit, JobId, JobMixType, JobOfferRule, JobPostings, JobSpawns, JobType, JobWreck, Jobs,
+    NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker, RailgunSectionMarker,
+    SectionInactiveMarker, SectionMarker, SeedStream, ShipInventory, ShipInventoryStock,
+    ShipRoleType, ShipSizeType, SlotPosting, SpaceshipRootMarker, StarterBoardMarker,
+    StationMarker, StationServiceType, StationServices, SupplyRefused, TorpedoSectionMarker,
+    TraderMarket, TurretSectionMarker, JOBS_PER_BOARD,
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
@@ -1655,16 +1656,21 @@ fn is_taken_out(event: &GameEvent, body: &GeneratedBodyId) -> bool {
 
 /// Drop every held job the `onneutralized` or `ondestroyed` of one body
 /// retires; the drop takes the job's spawned bodies out of the world
-/// ([`retire_dropped_job_bodies`]): every job of the
-/// poster, done or not, since no hand-in is left; an escort whose hauler, a
-/// recovery whose wreck or a distress call whose caller is taken out before
-/// the job is done. An undone escort is also dropped on the
-/// `onshiporderfailed` of its hauler's leg order ([`leg_order_key`]): a
-/// hauler that lost its engines or its flight computer never reaches its
-/// mark. A done job keeps its hand-in: a hauler killed at
-/// its mark or a wreck shot after the lift still pays. A neutralize's hull
-/// taken out is [`neutralize_on_kill`]'s done.
-pub(crate) fn drop_on_loss(event: On<GameEvent>, mut commands: Commands, mut jobs: ResMut<Jobs>) {
+/// ([`retire_dropped_job_bodies`]): every job of the poster, done or not,
+/// since no hand-in is left; an escort whose hauler, a recovery whose wreck
+/// or a distress call whose caller is taken out before the job is ready
+/// ([`Jobs::is_ready`] against the player's hold). An undone escort is also
+/// dropped on the `onshiporderfailed` of its hauler's leg order
+/// ([`leg_order_key`]): a hauler that lost its engines or its flight
+/// computer never reaches its mark. A ready job keeps its hand-in: a hauler
+/// killed at its mark or a wreck shot with its stack aboard still pays. A
+/// neutralize's hull taken out is [`neutralize_on_kill`]'s done.
+pub(crate) fn drop_on_loss(
+    event: On<GameEvent>,
+    mut commands: Commands,
+    mut jobs: ResMut<Jobs>,
+    player: Query<&ShipInventory, With<PlayerSpaceshipMarker>>,
+) {
     let failed = event.name() == OnShipOrderFailedEvent::name();
     if !failed
         && event.name() != OnNeutralizedEvent::name()
@@ -1681,6 +1687,7 @@ pub(crate) fn drop_on_loss(event: On<GameEvent>, mut commands: Commands, mut job
         .as_ref()
         .and_then(|data| data.get("order"))
         .and_then(|order| order.as_str());
+    let hold = player.single().ok();
     let lost: Vec<(Job, &'static str)> = jobs
         .held()
         .iter()
@@ -1700,7 +1707,7 @@ pub(crate) fn drop_on_loss(event: On<GameEvent>, mut commands: Commands, mut job
             if job.posted_by().to_string() == subject {
                 return Some((job.clone(), "poster"));
             }
-            if jobs.is_done(&job.id) {
+            if jobs.is_ready(job, hold) {
                 return None;
             }
             let target = match &job.kind {
@@ -1765,57 +1772,52 @@ pub fn count_recover_transfers(
     }
 }
 
-/// Mark a held recovery done on the `onundocked` from its wreck while the
-/// units it took off that wreck and the hold still carries
-/// ([`Jobs::recovered`]) reach the asked units. An undock short of them
-/// marks nothing: the player docks again and takes the rest.
-pub(crate) fn recover_on_undock(
-    event: On<GameEvent>,
+/// Raise [`JobDone`] for each held procurement and recovery on the frame it
+/// turns ready ([`Jobs::is_ready`] against the player's hold), and again
+/// each time it turns ready after its stack left. Nothing marks these jobs:
+/// the pass compares this frame's ready set with the last one's. While a
+/// Load puts the world back ([`ClockFreeze::is_resuming`]) or no player
+/// hull stands, it forgets the last set, so the next pass only records it:
+/// a job a Load restores ready, or a hull that comes back ready, raises
+/// nothing.
+pub(crate) fn announce_ready_item_jobs(
     mut commands: Commands,
-    mut jobs: ResMut<Jobs>,
+    jobs: Res<Jobs>,
+    freeze: Option<Res<ClockFreeze>>,
     player: Query<&ShipInventory, With<PlayerSpaceshipMarker>>,
+    mut last: Local<Option<BTreeSet<JobId>>>,
 ) {
-    if event.name() != OnUndockedEvent::name() {
-        return;
-    }
-    let Some(subject) = event_subject(&event) else {
+    let hold = player
+        .single()
+        .ok()
+        .filter(|_| !ClockFreeze::is_resuming(freeze.as_deref()));
+    let Some(hold) = hold else {
+        *last = None;
         return;
     };
-    let Ok(own) = player.single() else {
-        return;
-    };
-    let due: Vec<Job> = jobs
+    let ready: BTreeSet<JobId> = jobs
         .held()
         .iter()
         .filter(|job| {
-            !jobs.is_done(&job.id)
-                && matches!(&job.kind, JobType::Recover { wreck, .. } if wreck.to_string() == subject)
+            matches!(job.kind, JobType::Procure { .. } | JobType::Recover { .. })
+                && jobs.is_ready(job, Some(hold))
         })
-        .cloned()
+        .map(|job| job.id.clone())
         .collect();
-    for job in due {
-        let JobType::Recover {
-            wreck, item, count, ..
-        } = &job.kind
-        else {
-            unreachable!()
-        };
-        let recovered = jobs.recovered(&job, Some(own));
-        if recovered >= *count {
-            jobs.mark_done(&job.id);
-            commands.trigger(JobDone { job: job.clone() });
-            info!(
-                "nova_world_base: '{}' is done: the hold carries {recovered} {item} taken off \
-                 '{wreck}'",
-                job.id
-            );
-        } else {
-            info!(
-                "nova_world_base: '{}' is not done: the hold carries {recovered} of {count} {item} \
-                 taken off '{wreck}'",
-                job.id
-            );
+    if let Some(before) = last.as_ref() {
+        for job in jobs.held() {
+            if ready.contains(&job.id) && !before.contains(&job.id) {
+                let (have, need) = jobs.progress(job, Some(hold));
+                info!(
+                    "nova_world_base: '{}' is ready: the hold carries {have} of {need}",
+                    job.id
+                );
+                commands.trigger(JobDone { job: job.clone() });
+            }
         }
+    }
+    if last.as_ref() != Some(&ready) {
+        *last = Some(ready);
     }
 }
 
@@ -2036,12 +2038,14 @@ pub(crate) fn neutralize_on_kill(
 }
 
 /// Keep the HUD's objective chip on every standing body a held job sends the
-/// player to: an undone recovery's wreck, escort's hauler, distress call's
-/// or supply job's caller or neutralize's hull as `JOB-n <verb>`
-/// ([`Job::verb`]: a supply job reads its framing), and a done job's poster as
-/// `JOB-n Hand in`. The codes of every job on one body share its one tag
-/// (`JOB-1, JOB-2 Hand in`). A procurement marks nothing: its work is the
-/// hand-in itself. A frozen or unspawned body has no entity and no chip; the
+/// player to ([`Jobs::marked_body`]): a recovery's wreck, escort's hauler,
+/// distress call's or supply job's caller or neutralize's hull as `JOB-n
+/// <verb>` ([`Job::verb`]: a supply job reads its framing) while it is not
+/// ready, and a ready job's poster as `JOB-n Hand in` ([`Jobs::is_ready`]
+/// against the player's hold). The codes of every job on one body share its
+/// one tag (`JOB-1, JOB-2 Hand in`). A procurement not ready marks nothing:
+/// its work is the hold. Runs again when the jobs, the player's hold or the
+/// standing bodies change. A frozen or unspawned body has no entity and no chip; the
 /// chart's JOB-n mark stands for it, and the body is tagged the frame it
 /// thaws or spawns. A tag this system put on a body no held job names comes
 /// off.
@@ -2057,16 +2061,22 @@ pub(crate) fn mark_held_job_targets(
     mut tagged: Local<EntityHashSet>,
     added: Query<(), Added<GeneratedBodyId>>,
     bodies: Query<(Entity, &GeneratedBodyId, Option<&ObjectiveMarkerTarget>)>,
+    player: Query<Ref<ShipInventory>, With<PlayerSpaceshipMarker>>,
 ) {
-    if !jobs.is_changed() && added.is_empty() {
+    let hold = player.single().ok();
+    if !jobs.is_changed()
+        && added.is_empty()
+        && !hold.as_ref().is_some_and(|hold| hold.is_changed())
+    {
         return;
     }
+    let hold = hold.as_deref();
     let mut wanted: BTreeMap<&GeneratedBodyId, Vec<(String, &'static str)>> = BTreeMap::new();
     for job in jobs.held() {
-        let Some(body) = jobs.marked_body(job) else {
+        let Some(body) = jobs.marked_body(job, hold) else {
             continue;
         };
-        let verb = if jobs.is_done(&job.id) {
+        let verb = if jobs.is_ready(job, hold) {
             "Hand in"
         } else {
             job.verb(&items)
@@ -2122,8 +2132,9 @@ mod tests {
     };
     use nova_gameplay::{
         prelude::{
-            ItemDesignId, ItemRoleType, ItemTransferType, JobReward, OwnedStationMarker,
-            SupplyRefusalType, ESCORT_LEG_M, ESCORT_RAIDERS_MAX, JOB_LEG_M, NEUTRALIZE_LEG_M,
+            Clocks, FreezeOwner, ItemDesignId, ItemRoleType, ItemTransferType, JobReward,
+            OwnedStationMarker, SupplyRefusalType, ESCORT_LEG_M, ESCORT_RAIDERS_MAX, JOB_LEG_M,
+            NEUTRALIZE_LEG_M,
         },
         test_support::test_items,
     };
@@ -2385,19 +2396,6 @@ mod tests {
         )
     }
 
-    fn undocked_from(body: &GeneratedBodyId) -> GameEvent {
-        GameEvent::new(
-            OnUndockedEvent::name(),
-            DockingEventInfo {
-                id: body.to_string(),
-                type_name: "spaceship".to_string(),
-                other_id: "player".to_string(),
-                other_type_name: "spaceship".to_string(),
-            }
-            .into(),
-        )
-    }
-
     fn arrived(hauler: &GeneratedBodyId) -> GameEvent {
         GameEvent::new(
             OnShipOrderCompleteEvent::name(),
@@ -2435,7 +2433,6 @@ mod tests {
         app.insert_resource(test_items());
         app.init_resource::<FrozenSectors>();
         app.add_observer(count_recover_transfers);
-        app.add_observer(recover_on_undock);
         app.add_observer(escort_on_arrival);
         app.add_observer(distress_on_answer);
         app.add_observer(supply_on_dock);
@@ -2973,7 +2970,7 @@ mod tests {
     }
 
     #[test]
-    fn a_held_recovery_is_dropped_when_its_wreck_is_destroyed_unless_it_is_done() {
+    fn a_held_recovery_is_dropped_when_its_wreck_is_destroyed_unless_it_is_ready() {
         let recover = recover(0);
         let mut app = held_app([recover.clone()]);
         fire(&mut app, taken_out(&wreck_id()));
@@ -2983,22 +2980,39 @@ mod tests {
         );
 
         let mut app = held_app([recover.clone()]);
-        app.world_mut()
-            .resource_mut::<Jobs>()
-            .mark_done(&recover.id);
+        let hold = ShipInventory::new(&test_items(), 1_000_000, [(item(), 2)]);
+        app.world_mut().spawn((PlayerSpaceshipMarker, hold.clone()));
+        app.world_mut().resource_mut::<Jobs>().count_wreck_transfer(
+            &recover.id,
+            ItemTransferType::Take,
+            2,
+        );
         fire(&mut app, taken_out(&wreck_id()));
-        assert!(jobs(&app).holds(&recover.id), "the lift is done; it pays");
-        assert!(jobs(&app).is_done(&recover.id));
+        assert!(
+            jobs(&app).holds(&recover.id),
+            "the stack is aboard; it pays"
+        );
+        assert!(jobs(&app).is_ready(&recover, Some(&hold)));
     }
 
     /// A recovery counts the units moved between the player and its own
     /// wreck only: plates aboard before the accept and a Take off another
-    /// hull count none. The undock from the wreck marks it done once the
-    /// taken units aboard reach the stack, not before.
+    /// hull count none. It turns ready the frame the taken units aboard
+    /// reach the stack, still docked, and raises one `JobDone` then; a Give
+    /// back makes it not ready, and the next Take that fills the stack
+    /// raises another. Nothing marks it done.
     #[test]
-    fn a_held_recovery_counts_takes_off_its_wreck_and_is_done_on_the_undock_with_them_aboard() {
+    fn a_held_recovery_counts_takes_off_its_wreck_and_raises_job_done_when_they_fill_the_stack() {
+        #[derive(Resource, Default)]
+        struct DoneRaised(Vec<JobId>);
+
         let recover = recover(0);
         let mut app = held_app([recover.clone()]);
+        app.init_resource::<DoneRaised>();
+        app.add_observer(|done: On<JobDone>, mut raised: ResMut<DoneRaised>| {
+            raised.0.push(done.job.id.clone());
+        });
+        app.add_systems(Update, announce_ready_item_jobs);
         let [wreck, other] = stand(&mut app, &[wreck_id(), hull_id()])[..] else {
             unreachable!()
         };
@@ -3026,14 +3040,15 @@ mod tests {
                 count,
             });
             app.world_mut().flush();
+            app.update();
         };
         let progress = |app: &App| {
             let hold = app.world().get::<ShipInventory>(player);
             jobs(app).progress(&recover, hold)
         };
+        let raised = |app: &App| app.world().resource::<DoneRaised>().0.len();
+        app.update();
         assert_eq!(progress(&app), (0, 2), "the plates aboard count none");
-        fire(&mut app, undocked_from(&wreck_id()));
-        assert!(!jobs(&app).is_done(&recover.id));
 
         take(&mut app, other, ItemTransferType::Take, 2);
         assert_eq!(
@@ -3043,24 +3058,77 @@ mod tests {
         );
         take(&mut app, wreck, ItemTransferType::Take, 1);
         assert_eq!(progress(&app), (1, 2));
-        fire(&mut app, undocked_from(&wreck_id()));
-        assert!(
-            !jobs(&app).is_done(&recover.id),
-            "an undock short of the stack marks nothing"
-        );
+        assert_eq!(raised(&app), 0, "short of the stack raises nothing");
 
-        take(&mut app, wreck, ItemTransferType::Take, 2);
-        take(&mut app, wreck, ItemTransferType::Give, 1);
-        assert_eq!(jobs(&app).taken(&recover.id), 2);
+        take(&mut app, wreck, ItemTransferType::Take, 1);
         assert_eq!(progress(&app), (2, 2));
-        fire(&mut app, undocked_from(&hull_id()));
-        assert!(
-            !jobs(&app).is_done(&recover.id),
-            "an undock from another hull marks nothing"
+        assert_eq!(
+            app.world().resource::<DoneRaised>().0,
+            [recover.id.clone()],
+            "the Take that fills the stack raises one done, still docked"
         );
-        fire(&mut app, undocked_from(&wreck_id()));
-        assert!(jobs(&app).is_done(&recover.id));
+        app.update();
+        assert_eq!(raised(&app), 1, "a ready frame again raises none");
+
+        take(&mut app, wreck, ItemTransferType::Give, 1);
+        assert_eq!(progress(&app), (1, 2));
+        take(&mut app, wreck, ItemTransferType::Take, 1);
+        assert_eq!(raised(&app), 2, "ready again after the Give: done again");
+        assert!(!jobs(&app).is_done(&recover.id), "nothing marks it");
         jobs(&app).validate().unwrap();
+    }
+
+    /// A held procurement raises one `JobDone` the frame the hold carries
+    /// its stack, none while the hold is short, and none on the frames a
+    /// Load puts the world back with the stack already aboard.
+    #[test]
+    fn a_held_procurement_raises_job_done_when_the_hold_carries_its_stack_not_on_a_load() {
+        #[derive(Resource, Default)]
+        struct DoneRaised(u32);
+
+        let procure = procure(0);
+        let mut app = held_app([procure.clone()]);
+        app.init_resource::<DoneRaised>();
+        app.init_resource::<ClockFreeze>();
+        app.init_resource::<Time<Virtual>>();
+        app.add_observer(|_: On<JobDone>, mut raised: ResMut<DoneRaised>| raised.0 += 1);
+        app.add_systems(Update, announce_ready_item_jobs);
+        let player = app
+            .world_mut()
+            .spawn((
+                PlayerSpaceshipMarker,
+                ShipInventory::new(&test_items(), 1_000_000, [(item(), 1)]),
+            ))
+            .id();
+        let set_hold = |app: &mut App, count: u32| {
+            app.world_mut()
+                .entity_mut(player)
+                .insert(ShipInventory::new(
+                    &test_items(),
+                    1_000_000,
+                    (count > 0).then(|| (item(), count)),
+                ));
+            app.update();
+        };
+        let raised = |app: &App| app.world().resource::<DoneRaised>().0;
+        app.update();
+        set_hold(&mut app, 1);
+        assert_eq!(raised(&app), 0, "one of two raises nothing");
+        set_hold(&mut app, 2);
+        assert_eq!(raised(&app), 1, "the stack aboard raises one done");
+        set_hold(&mut app, 3);
+        assert_eq!(raised(&app), 1, "still ready raises none");
+
+        set_hold(&mut app, 0);
+        app.world_mut()
+            .run_system_once(|mut clocks: Clocks| clocks.hold(FreezeOwner::WorldResume))
+            .unwrap();
+        set_hold(&mut app, 2);
+        app.world_mut()
+            .run_system_once(|mut clocks: Clocks| clocks.release(FreezeOwner::WorldResume))
+            .unwrap();
+        app.update();
+        assert_eq!(raised(&app), 1, "a job a Load restores ready raises none");
     }
 
     /// The player's hull under the id `docked_with` names as the docker,
@@ -3746,7 +3814,7 @@ mod tests {
     }
 
     #[test]
-    fn a_held_job_marks_its_body_until_done_then_its_poster_and_remarks_a_thawed_body() {
+    fn a_held_job_marks_its_body_until_ready_then_its_poster_and_remarks_a_thawed_body() {
         let answer = distress(0);
         let JobType::Distress { caller, .. } = answer.kind.clone() else {
             unreachable!()
@@ -3754,6 +3822,13 @@ mod tests {
         let recovery = recover(1);
         let mut app = held_app([answer.clone(), recovery.clone(), procure(2)]);
         app.add_systems(Update, mark_held_job_targets);
+        let player = app
+            .world_mut()
+            .spawn((
+                PlayerSpaceshipMarker,
+                ShipInventory::new(&test_items(), 1_000_000, []),
+            ))
+            .id();
         let tags = |app: &mut App| -> Vec<(GeneratedBodyId, String)> {
             let mut tags: Vec<_> = app
                 .world_mut()
@@ -3788,12 +3863,27 @@ mod tests {
 
         let mut jobs = app.world_mut().resource_mut::<Jobs>();
         jobs.mark_done(&answer.id);
-        jobs.mark_done(&recovery.id);
+        jobs.count_wreck_transfer(&recovery.id, ItemTransferType::Take, 2);
         app.update();
         assert_eq!(
             tags(&mut app),
-            vec![(poster(), "JOB-1, JOB-2 Hand in".to_string())],
-            "two done jobs share their poster's one chip"
+            vec![
+                (poster(), "JOB-1 Hand in".to_string()),
+                (wreck_id(), "JOB-2 Recover".to_string()),
+            ],
+            "the plates taken are not aboard: the recovery is not ready"
+        );
+
+        app.world_mut()
+            .get_mut::<ShipInventory>(player)
+            .expect("the player has a hold")
+            .add(&test_items(), &item(), 2);
+        app.update();
+        assert_eq!(
+            tags(&mut app),
+            vec![(poster(), "JOB-1, JOB-2, JOB-3 Hand in".to_string())],
+            "the hold alone changed: the recovery and the procurement are ready, and \
+             the ready jobs share their poster's one chip"
         );
 
         app.world_mut().despawn(station);
@@ -3803,7 +3893,7 @@ mod tests {
         app.update();
         assert_eq!(
             tags(&mut app),
-            vec![(poster(), "JOB-1, JOB-2 Hand in".to_string())],
+            vec![(poster(), "JOB-1, JOB-2, JOB-3 Hand in".to_string())],
             "the thawed poster is marked again"
         );
 
@@ -3811,7 +3901,7 @@ mod tests {
         app.update();
         assert_eq!(
             tags(&mut app),
-            vec![(poster(), "JOB-1 Hand in".to_string())],
+            vec![(poster(), "JOB-1, JOB-2 Hand in".to_string())],
             "the hand-in takes its code off and the next job moves up"
         );
     }

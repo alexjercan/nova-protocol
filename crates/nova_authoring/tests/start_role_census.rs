@@ -1624,7 +1624,7 @@ fn greedy(catalog: &Catalog, world: &SeedWorld, role: usize, advancement: f32) -
         }
         hulls_taken += ships_raided(job);
         let mut jobs = mirror.app.world_mut().resource_mut::<Jobs>();
-        if !matches!(job.kind, JobType::Procure { .. }) {
+        if !matches!(job.kind, JobType::Procure { .. } | JobType::Recover { .. }) {
             jobs.mark_done(&job.id);
         }
         let plan = plan_job_hand_in(

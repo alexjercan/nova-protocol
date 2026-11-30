@@ -281,15 +281,22 @@ struct DetailFacts<'a> {
     from: Option<(Vec3, SectorCoord)>,
     edge: Option<Meters>,
     docked_at: Option<&'a GeneratedBodyId>,
+    /// The player's hold, which makes a procurement or a recovery ready
+    /// ([`Jobs::is_ready`]).
+    hold: Option<&'a ShipInventory>,
     /// The job row Show on map lit.
     lit: Option<&'a JobId>,
     features: Option<&'a InterfaceFeatures>,
 }
 
 /// A held job's state chip: Assigned, or Done once only the hand-in is
-/// left.
-fn held_state(jobs: &Jobs, id: &JobId) -> (&'static str, StateChipType) {
-    if jobs.is_done(id) {
+/// left ([`Jobs::is_ready`] against the player's `hold`).
+fn held_state(
+    jobs: &Jobs,
+    job: &Job,
+    hold: Option<&ShipInventory>,
+) -> (&'static str, StateChipType) {
+    if jobs.is_ready(job, hold) {
         ("Done", StateChipType::Working)
     } else {
         ("Assigned", StateChipType::Nav)
@@ -385,7 +392,7 @@ impl DetailFacts<'_> {
         held.iter()
             .map(|job| {
                 let code = self.code(&job.id);
-                let (word, state) = held_state(self.jobs, &job.id);
+                let (word, state) = held_state(self.jobs, job, self.hold);
                 OpenRowView {
                     icon: Some(JobIconType::of(&job.kind)),
                     label: format!("{code}  {}", job_title(job, self.items)),
@@ -426,7 +433,7 @@ impl DetailFacts<'_> {
             ));
         }
         let shows = |feature| InterfaceFeatures::shown(self.features, feature);
-        let held = body_jobs(self.jobs, id);
+        let held = body_jobs(self.jobs, self.hold, id);
         let tags = held.iter().map(|job| self.code(&job.id)).collect();
         let mut open = self.job_rows(&held);
         if let Some(pick) = station_link(id, owned, self.docked_at)
@@ -617,7 +624,7 @@ impl DetailFacts<'_> {
         let bearing = contact.bearing_text();
         let station = body.filter(|id| self.chart.station(id).is_some());
         let held = match (station, body) {
-            (None, Some(id)) => body_jobs(self.jobs, id),
+            (None, Some(id)) => body_jobs(self.jobs, self.hold, id),
             _ => Vec::new(),
         };
         let mut view = match (station, held.first()) {
@@ -628,7 +635,7 @@ impl DetailFacts<'_> {
                 name: job_title(job, self.items),
                 kind: (job.kind.name(), UiColorType::Accent),
                 owned: false,
-                chip: Some(held_state(self.jobs, &job.id)),
+                chip: Some(held_state(self.jobs, job, self.hold)),
                 tags: Vec::new(),
                 facts: vec![
                     (
@@ -683,13 +690,10 @@ impl DetailFacts<'_> {
 
     /// The overview: the open objectives while the run shows Jobs, and every
     /// civilization's standing while it shows Factions.
-    fn overview(
-        &self,
-        hold: Option<&ShipInventory>,
-        progress: &GoalProgress,
-        record: &GoalRecord,
-    ) -> MapDetailView {
-        let objectives = open_objectives(self.chart, self.jobs, self.items, hold, progress, record);
+    fn overview(&self, progress: &GoalProgress, record: &GoalRecord) -> MapDetailView {
+        let objectives = open_objectives(
+            self.chart, self.jobs, self.items, self.hold, progress, record,
+        );
         let mut rows: Vec<ObjectiveRowView> = objectives
             .iter()
             .map(|objective| match objective {
@@ -738,9 +742,9 @@ impl DetailFacts<'_> {
 }
 
 /// Rebuild the detail body from the pick whenever what it reads changes:
-/// the Local contact or the Sectors mark, the chart, the jobs, the stances,
-/// the dock, the body the well films or the play second. Respawns the body
-/// only on a difference.
+/// the Local contact or the Sectors mark, the chart, the jobs, the player's
+/// hold, the stances, the dock, the body the well films or the play second.
+/// Respawns the body only on a difference.
 #[expect(
     clippy::too_many_arguments,
     reason = "the records the body reads and the dock its Station row reads"
@@ -767,6 +771,7 @@ pub(crate) fn update_map_detail(
         (Option<&DockedShip>, Option<&ShipInventory>),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
+    q_hold: Query<Ref<ShipInventory>, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     q_connections: Query<&DockingConnection>,
     q_body_id: Query<&GeneratedBodyId>,
     q_body: Query<Entity, With<MapPanelBodyMarker>>,
@@ -812,6 +817,7 @@ pub(crate) fn update_map_detail(
         && !encounters.is_changed()
         && !runtime.is_changed()
         && !ledgers.as_ref().is_some_and(Res::is_changed)
+        && !q_hold.iter().any(|hold| hold.is_changed())
     {
         return;
     }
@@ -834,6 +840,7 @@ pub(crate) fn update_map_detail(
         }),
         edge,
         docked_at: build.docked_at.as_ref(),
+        hold: docked.and_then(|(_, hold)| hold),
         lit: runtime.chart_job.as_ref(),
         features: build.features.as_ref(),
     };
@@ -857,7 +864,7 @@ pub(crate) fn update_map_detail(
             picture: build.picture,
             ..pick
         }),
-        None => facts.overview(docked.and_then(|(_, hold)| hold), &progress, &record),
+        None => facts.overview(&progress, &record),
     };
     if built.as_ref().is_some_and(|(_, last)| *last == view) {
         *built = Some((build, view));

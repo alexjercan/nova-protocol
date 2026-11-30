@@ -224,6 +224,14 @@ pub struct MapContacts<'w, 's> {
     pub(crate) generated: Query<'w, 's, &'static GeneratedBodyId>,
     /// The held jobs, whose marks name a body by its generated id.
     pub(crate) jobs: Res<'w, Jobs>,
+    /// The player's hold, which makes a procurement or a recovery ready and
+    /// moves its mark to its poster ([`Jobs::marked_body`]).
+    pub(crate) holds: Query<
+        'w,
+        's,
+        &'static ShipInventory,
+        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
+    >,
     /// The minted label of any contact that has one; read-only. Minting itself
     /// happens in [`assign_map_contact_codes`] via `Commands`.
     pub(crate) codes: Query<'w, 's, &'static MapContactCode>,
@@ -255,7 +263,7 @@ impl MapContacts<'_, '_> {
     /// `entity`; none when no held job marks it.
     fn job_code(&self, entity: Entity) -> Option<String> {
         let id = self.generated.get(entity).ok()?;
-        body_jobs(&self.jobs, id)
+        body_jobs(&self.jobs, self.player_hold(), id)
             .first()
             .and_then(|job| self.jobs.mark_code(&job.id))
     }
@@ -275,6 +283,12 @@ impl MapContacts<'_, '_> {
                 .terrain
                 .get(entity)
                 .is_ok_and(|(_, _, type_name, _)| is_terrain(type_name))
+    }
+
+    /// The player ship's hold, none while no player ship stands or it
+    /// carries no hold.
+    pub(crate) fn player_hold(&self) -> Option<&ShipInventory> {
+        self.holds.iter().next()
     }
 
     /// The player ship's entity, world position and orientation, if one exists.
@@ -531,13 +545,18 @@ impl MapContacts<'_, '_> {
     }
 }
 
-/// The held jobs whose mark stands on the body `id` ([`Jobs::marked_body`]),
-/// in accept order: the jobs a pick of that body links. An undone
-/// procurement marks no body, and a done job marks its poster.
-pub(crate) fn body_jobs<'a>(jobs: &'a Jobs, id: &GeneratedBodyId) -> Vec<&'a Job> {
+/// The held jobs whose mark stands on the body `id` ([`Jobs::marked_body`]
+/// against the player's `hold`), in accept order: the jobs a pick of that
+/// body links. A procurement not ready marks no body, and a ready job marks
+/// its poster.
+pub(crate) fn body_jobs<'a>(
+    jobs: &'a Jobs,
+    hold: Option<&ShipInventory>,
+    id: &GeneratedBodyId,
+) -> Vec<&'a Job> {
     jobs.held()
         .iter()
-        .filter(|job| jobs.marked_body(job) == Some(id))
+        .filter(|job| jobs.marked_body(job, hold) == Some(id))
         .collect()
 }
 

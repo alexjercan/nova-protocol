@@ -601,6 +601,7 @@ mod jobs_overlay {
         let board = station_root(world).and_then(|station| world.get::<JobBoard>(station).cloned());
         let credits =
             the_player(world).and_then(|player| world.get::<ShipCredits>(player).map(|c| c.0));
+        let hold = the_player(world).and_then(|player| world.get::<ShipInventory>(player).cloned());
         let mut panel = world.resource_mut::<diagnostics::DiagnosticsPanel>();
         panel.line(format!(
             "Jobs: {} held, {} completed",
@@ -613,7 +614,7 @@ mod jobs_overlay {
         if let Some(board) = board {
             panel.line(format!("Board: {} posted", board.0.len()));
             for job in &board.0 {
-                let state = if jobs.is_done(&job.id) {
+                let state = if jobs.is_ready(job, hold.as_ref()) {
                     "held, done"
                 } else if jobs.holds(&job.id) {
                     "held"

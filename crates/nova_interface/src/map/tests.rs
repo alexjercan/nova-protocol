@@ -3066,12 +3066,24 @@ fn a_job_mark_detail_lists_every_job_of_its_cell_and_each_row_picks_its_job() {
         threat: 0,
         reward: JobReward::flat(reward),
     };
+    // The hold carries seven plates: the plate procurement alone is ready.
     let done = JobId::slot(station.clone(), 1, 0);
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let hold = ShipInventory::new(
+        &nova_gameplay::test_support::test_items(),
+        1_000_000,
+        [(plate.clone(), 7)],
+    );
     {
         let mut jobs = app.world_mut().resource_mut::<Jobs>();
         jobs.accept(bring(&station, 0, 4, 146));
-        jobs.accept(bring(&station, 1, 7, 233));
-        jobs.mark_done(&done);
+        jobs.accept(Job {
+            kind: JobType::Procure {
+                item: plate,
+                count: 7,
+            },
+            ..bring(&station, 1, 7, 233)
+        });
         jobs.accept(bring(&far, 0, 9, 377));
     }
     let live = vec![(
@@ -3081,7 +3093,7 @@ fn a_job_mark_detail_lists_every_job_of_its_cell_and_each_row_picks_its_job() {
             posted: vec![bring(&station, 2, 5, 512)],
         },
     )];
-    let stacks = stack_chart_jobs(app.world().resource::<Jobs>(), &live);
+    let stacks = stack_chart_jobs(app.world().resource::<Jobs>(), Some(&hold), &live);
     {
         let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
         runtime.active = true;
@@ -3095,7 +3107,7 @@ fn a_job_mark_detail_lists_every_job_of_its_cell_and_each_row_picks_its_job() {
     for want in [
         "JOB-1  Bring 4 IronOre",
         "Assigned",
-        "JOB-2  Bring 7 IronOre",
+        "JOB-2  Bring 7 HullPlate",
         "Done",
         "Bring 5 IronOre",
         "Available",
@@ -3156,8 +3168,8 @@ fn a_job_mark_detail_lists_every_job_of_its_cell_and_each_row_picks_its_job() {
 }
 
 /// The lookup a pick's job links read: the held jobs whose mark stands on
-/// the body, in accept order. An undone procurement marks nothing, a done
-/// job marks its poster, a dropped job leaves the list.
+/// the body, in accept order. A procurement not ready marks nothing, a
+/// ready job marks its poster, a dropped job leaves the list.
 #[test]
 fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
     let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
@@ -3192,20 +3204,29 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
     jobs.accept(bring.clone());
     jobs.accept(recover(1));
     jobs.accept(recover(2));
-    let ids = |jobs: &Jobs, body: &GeneratedBodyId| {
-        body_jobs(jobs, body)
+    let empty = ShipInventory::new(&nova_gameplay::test_support::test_items(), 1_000_000, []);
+    let mut hold = empty.clone();
+    let ids = |jobs: &Jobs, hold: &ShipInventory, body: &GeneratedBodyId| {
+        body_jobs(jobs, Some(hold), body)
             .into_iter()
             .map(|job| job.id.clone())
             .collect::<Vec<_>>()
     };
-    assert_eq!(ids(&jobs, &wreck), vec![recover(1).id, recover(2).id]);
+    assert_eq!(
+        ids(&jobs, &hold, &wreck),
+        vec![recover(1).id, recover(2).id]
+    );
     assert!(
-        ids(&jobs, &station).is_empty(),
-        "an undone procurement marks no body"
+        ids(&jobs, &hold, &station).is_empty(),
+        "a procurement not ready marks no body"
     );
 
-    jobs.mark_done(&bring.id);
-    jobs.mark_done(&recover(2).id);
+    // The ore and recovery 2's plates aboard: both are ready.
+    let items = nova_gameplay::test_support::test_items();
+    hold.add(&items, &ItemDesignId::from("IronOre"), 4);
+    hold.add(&items, &ItemDesignId::from("HullPlate"), 3);
+    jobs.count_wreck_transfer(&recover(2).id, ItemTransferType::Take, 3);
+    let ids = |jobs: &Jobs, body: &GeneratedBodyId| ids(jobs, &hold, body);
     assert_eq!(ids(&jobs, &wreck), vec![recover(1).id]);
     assert_eq!(ids(&jobs, &station), vec![bring.id.clone(), recover(2).id]);
 
@@ -3280,13 +3301,19 @@ fn a_job_marked_pick_heads_with_its_job_and_links_each_job() {
         jobs.accept(recover(0, 3));
         jobs.accept(recover(1, 2));
         jobs.accept(recover(2, 5));
-        jobs.mark_done(&recover(2, 5).id);
+        // Recovery 3's five plates are taken and aboard: it is ready.
+        jobs.count_wreck_transfer(&recover(2, 5).id, ItemTransferType::Take, 5);
     }
     app.world_mut().spawn((
         SpaceshipRootMarker,
         PlayerSpaceshipMarker,
         GlobalTransform::default(),
         Name::new("NOVA"),
+        ShipInventory::new(
+            &nova_gameplay::test_support::test_items(),
+            1_000_000,
+            [(ItemDesignId::from("HullPlate"), 5)],
+        ),
     ));
     let wreck = app
         .world_mut()

@@ -111,7 +111,7 @@ pub(crate) enum MapChartMarkType {
 pub(crate) enum ChartJobStateType {
     /// Held, with its work still to do.
     Assigned,
-    /// Held, with only the hand-in left ([`Jobs::is_done`]).
+    /// Held, with only the hand-in left ([`Jobs::is_ready`]).
     Done,
     /// Posted by a found station's board, not held.
     Available,
@@ -134,15 +134,17 @@ pub(crate) struct ChartJobStack {
 }
 
 /// Stack the player's jobs by cell, in cell order: every held job in its
-/// target's cell ([`job_cell`]), then every job in `live` a station posts
-/// and the player neither holds, completed nor dropped, in that station's
-/// cell. A cell with no job has no stack.
+/// target's cell ([`job_cell`]), Done once ready against the player's `hold`,
+/// then every job in `live` a station posts and the player neither holds,
+/// completed nor dropped, in that station's cell. A cell with no job has no
+/// stack.
 pub(crate) fn stack_chart_jobs(
     jobs: &Jobs,
+    hold: Option<&ShipInventory>,
     live: &[(GeneratedBodyId, ChartStationLive)],
 ) -> Vec<ChartJobStack> {
     let held = jobs.held().iter().map(|job| {
-        let state = if jobs.is_done(&job.id) {
+        let state = if jobs.is_ready(job, hold) {
             ChartJobStateType::Done
         } else {
             ChartJobStateType::Assigned
@@ -626,7 +628,7 @@ pub(crate) fn manage_map_chart(
     let player_cell = SectorCoord::containing(Meters3::from_engine(contacts.focus()), edge.0);
     let player = contacts.player_frame().map(|(entity, _, _)| entity);
     let live = chart_station_live(&chart, &jobs, player, &q_stations, &admission);
-    let stacks = stack_chart_jobs(&jobs, &live);
+    let stacks = stack_chart_jobs(&jobs, contacts.player_hold(), &live);
     // A job mark whose last job was dropped, handed in or taken off its
     // board has no label: a selection left on it would leave the panel on
     // nothing.
@@ -1284,8 +1286,21 @@ mod tests {
         let mut jobs = Jobs::default();
         jobs.accept(job(&station, 0, bring(4)));
         jobs.accept(job(&other, 0, bring(2)));
-        jobs.accept(job(&station, 1, bring(6)));
-        jobs.mark_done(&JobId::slot(station.clone(), 1, 0));
+        let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+        jobs.accept(job(
+            &station,
+            1,
+            JobType::Procure {
+                item: plate.clone(),
+                count: 6,
+            },
+        ));
+        // The hold carries the plates: that procurement alone is ready.
+        let hold = ShipInventory::new(
+            &nova_gameplay::test_support::test_items(),
+            1_000_000,
+            [(plate, 6)],
+        );
         jobs.accept(job(
             &station,
             2,
@@ -1304,7 +1319,7 @@ mod tests {
             },
         )];
 
-        let stacks = stack_chart_jobs(&jobs, &live);
+        let stacks = stack_chart_jobs(&jobs, Some(&hold), &live);
         let cells: Vec<SectorCoord> = stacks.iter().map(|stack| stack.cell).collect();
         let mut wanted = vec![home, away, wreck_cell];
         wanted.sort();
@@ -1353,7 +1368,7 @@ mod tests {
                 ChartJobStateType::Assigned
             )]
         );
-        assert!(stack_chart_jobs(&Jobs::default(), &[]).is_empty());
+        assert!(stack_chart_jobs(&Jobs::default(), None, &[]).is_empty());
     }
 
     /// Chart labels lay out in screen space: a docked ship's YOU tag on its

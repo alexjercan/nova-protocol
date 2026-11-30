@@ -413,6 +413,34 @@ fn a_strip_takes_the_whole_hold_first_or_does_nothing() {
     });
 }
 
+/// The hold a strip takes first moves through the Take path: it raises one
+/// `ItemsTransferred` per stack off the wreck, which a held recovery of
+/// that wreck counts as it counts an Inventory Take.
+#[test]
+fn a_strip_reports_the_hold_it_takes_as_a_take_off_the_wreck() {
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
+    let mut app = strip_app();
+    app.init_resource::<HeardTransfers>();
+    app.add_observer(
+        |event: On<ItemsTransferred>, mut heard: ResMut<HeardTransfers>| {
+            heard.0.push(event.event().clone());
+        },
+    );
+    let (_, wreck) = dock_with_a_loaded_wreck(app.world_mut(), 1_000_000, [(plate.clone(), 6)], 0);
+    app.world_mut().write_message(HullStripCommand);
+    app.update();
+    let heard = &app.world().resource::<HeardTransfers>().0;
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    assert_eq!(heard[0].partner, wreck.root);
+    assert_eq!(heard[0].transfer, ItemTransferType::Take);
+    assert_eq!(heard[0].item, plate);
+    assert_eq!(heard[0].count, 6);
+}
+
+/// Every `ItemsTransferred` raised, in order.
+#[derive(Resource, Default)]
+struct HeardTransfers(Vec<ItemsTransferred>);
+
 /// A dead station's storage, the player's own stored items, is loot a strip
 /// takes whole first, after the hold, or refuses as it does the hold. The
 /// stored part leaves one `Withdrawn` report per stack, and the station never

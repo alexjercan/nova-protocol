@@ -373,9 +373,9 @@ mod walk {
         })
     }
 
-    /// Disclosed fixture state: the first held job is stamped done and
-    /// completed in place, as a hand-in leaves it, so the save carries a
-    /// completed job beside the held ones.
+    /// Disclosed fixture state: the first held job is completed in place,
+    /// as a hand-in leaves it, so the save carries a completed job beside
+    /// the held ones.
     fn complete_one_job(world: &mut World, id: &str) {
         let mut jobs = world.resource_mut::<Jobs>();
         let first = jobs
@@ -383,7 +383,6 @@ mod walk {
             .first()
             .map(|job| job.id.clone())
             .unwrap_or_else(|| panic!("start roles: '{id}' holds no job to complete"));
-        jobs.mark_done(&first);
         jobs.complete(&first);
     }
 

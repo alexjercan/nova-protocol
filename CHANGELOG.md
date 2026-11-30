@@ -36,6 +36,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Your starting station's board now posts three jobs your start hull can do and lists every one. Before, it hid a job the hull could not do and could list fewer than three.
 - A role goal is a chain of paid steps: three of the role's work for 3,000 cr, then one owned station for 10,000 cr. The transport counts cargo runs; the pirate counts any ship it neutralizes.
 - A recovery now asks for hold room for its whole stack as well as a docking section: Accept is disabled behind `HOLD` on a hull too small. Before, it asked for the docking section alone.
+- A Bring or Recover job is done once its stack is in your hold, by Take or Strip: it reads Done, posts its HUD notice and fires `OnJobDone`. Before, Bring never did and Recover waited for the undock.
 - A kill is an offence only when your ship or a fleet escort landed the last hit no more than 30 s before the hull went dead. Before, one old hit made a later kill by anything yours.
 - Start credits are 2,200 cr for the industrial and the transport, 1,800 cr for the bounty hunter, the military and the pirate, and 1,500 cr for the scavenger. Before, 1,000 to 2,200 cr.
 - A station board asks for raw material by the lot of four: 8 to 32 units of an ore, up from 2 to 8, so an ore run pays about what another job pays for its time.

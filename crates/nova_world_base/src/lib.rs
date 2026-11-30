@@ -360,10 +360,11 @@ impl Plugin for NovaWorldBasePlugin {
         // A scenario's `SetStance` asks; the seed's draw lives here.
         app.add_observer(stance::apply_stance_request);
         // An accepted job puts its bodies in the world; one observer per
-        // located kind marks the held job done off the existing event kinds.
+        // event kind marks the held job done off the existing event kinds.
+        // A procurement and a recovery are ready off the hold
+        // (`jobs::announce_ready_item_jobs`).
         app.add_observer(jobs::spawn_job_bodies);
         app.add_observer(jobs::count_recover_transfers);
-        app.add_observer(jobs::recover_on_undock);
         app.add_observer(jobs::escort_on_arrival);
         app.add_observer(jobs::distress_on_answer);
         app.add_observer(jobs::supply_on_dock);
@@ -449,6 +450,7 @@ impl Plugin for NovaWorldBasePlugin {
                     // jobs are on this frame's board.
                     station_visits::drive_station_visits,
                     jobs::post_station_boards,
+                    jobs::announce_ready_item_jobs,
                     // After the boards, so a renewal's despawns land first.
                     jobs::mark_held_job_targets,
                     // A started leg orders a hauler that stands with no

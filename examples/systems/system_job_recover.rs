@@ -6,13 +6,14 @@
 //! station posting a recover job that names its own wreck, dock, accept it
 //! off the Jobs tab, read
 //! the hand-in refused as not done, undock, do the work in the world, see the
-//! open world mark the job done, dock again and hand it in for the reward.
+//! job read ready the moment the stack is aboard, dock again and hand it in
+//! for the reward.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: a recover job is posted and accepted` | a living station's board posts the kind; after the Accept click the job is held and its own wreck stands under the poster's cell root, a neutral derelict with the stack aboard, the job's leg from the poster |
 //! | 2 | `outcome: the hand-in is refused until the recover job is done` | docked at the poster with the job held and picked, its row greys the Hand in button |
-//! | 3 | `outcome: the world marks the recover job done` | after the work the job is listed done while still held |
+//! | 3 | `outcome: the world marks the recover job done` | after the Take, still docked with the wreck, the job reads ready while still held, with no done mark |
 //! | 4 | `outcome: the hand-in pays the recover job` | docked again, the Hand in click pays the reward from the station and lists the job completed |
 //!
 //! After claim 4 the range closes the interface and waits for the comms card

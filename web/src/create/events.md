@@ -1044,17 +1044,19 @@ A refused accept fires nothing.
 
 ## OnJobDone
 
-Fires once when a held job's work in the world is finished: the job stays
-held and waits for its hand-in at the posting station.
+Fires when a held job's work is finished: the job stays held and waits for
+its hand-in at the posting station. An event job fires once. A `Recover` or
+a `Procure` fires each time its stack comes aboard: the stack leaving the
+hold makes the job not done again.
 
 | kind | done when |
 |---|---|
-| `Recover` | the player undocks from the wreck with the asked units aboard and none left on the wreck |
+| `Recover` | the hold carries the asked units the player took off the wreck, docked with it or not |
 | `Escort` | the hauler reaches its mark |
 | `Distress` | the player docks with the caller |
 | `Neutralize` | the hull is neutralized or destroyed |
 | `Supply` | the player docks with the caller with the whole stack aboard, and the dock takes it |
-| `Procure` | never: a procurement is done by the goods in the hold at the hand-in |
+| `Procure` | the hold carries the asked units |
 
 ## OnJobHandedIn
 

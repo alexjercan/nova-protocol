@@ -683,7 +683,8 @@ pub(crate) struct AssignedRow {
     pub(crate) title: String,
     pub(crate) have: u32,
     pub(crate) need: u32,
-    /// Its work is done ([`Jobs::is_done`]): only the hand-in is left. The
+    /// Only the hand-in is left ([`Jobs::is_ready`]): an event job's work is
+    /// done, or a procurement's or a recovery's stack is aboard. The
     /// Progress cell reads a `Done` chip, docked or not.
     pub(crate) done: bool,
     /// An item job short of its stack: the count reads red. A located job
@@ -1170,7 +1171,7 @@ fn update_jobs_pane(
         .held()
         .iter()
         .map(|job| {
-            let done = jobs.is_done(&job.id);
+            let done = jobs.is_ready(job, hold);
             let (have, need) = jobs.progress(job, hold);
             let hail = job.id.is_hail();
             AssignedRow {
@@ -1272,7 +1273,7 @@ fn update_jobs_pane(
                     (*job, Some((gate.clone(), left.clone())))
                 }
             };
-            let done = jobs.is_done(&job.id);
+            let done = jobs.is_ready(job, hold);
             let hailer = encounters.caller_name(&job.id);
             let (have, need) = jobs.progress(job, hold);
             let item_count = match &job.kind {

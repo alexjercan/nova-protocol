@@ -35,7 +35,7 @@ pub enum OpenObjectiveType {
         have: u32,
         /// See `have`.
         need: u32,
-        /// Its work is done: only the hand-in is left.
+        /// Only the hand-in is left ([`Jobs::is_ready`] against the hold).
         done: bool,
         /// The chart code of the station it hands in at: `STN-n`, empty
         /// while the chart has not found that station.
@@ -65,7 +65,7 @@ pub fn open_objectives(
     record: &GoalRecord,
 ) -> Vec<OpenObjectiveType> {
     let held = jobs.held().iter().map(|job| {
-        let done = jobs.is_done(&job.id);
+        let done = jobs.is_ready(job, hold);
         let (have, need) = jobs.progress(job, hold);
         OpenObjectiveType::Job {
             id: job.id.clone(),

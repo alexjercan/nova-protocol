@@ -22,7 +22,7 @@
 //! | - | - | - |
 //! | 1 | `outcome: a <kind> job is posted and accepted` | a living station's board posts the kind; after its row is picked and the detail panel's Accept clicked, the job is held and its bodies, if the kind puts any in the world, stand under the poster's cell root |
 //! | 2 | `outcome: the hand-in is refused until the <kind> job is done` | docked at the poster with the job held and its Assigned row picked, the row greys its Hand in button |
-//! | 3 | `outcome: the world marks the <kind> job done` | after the work the job is listed done while still held |
+//! | 3 | `outcome: the world marks the <kind> job done` | after the work the job reads ready while still held ([`Jobs::is_ready`]): listed done, or for a recovery its stack aboard with no done mark |
 //! | 4 | `outcome: the hand-in pays the <kind> job` | docked again, with the done job's Assigned row picked, the Hand in click pays the reward from the station, the played scenario grants its [`HandInGrant`], nothing leaves the hold and the job is listed completed |
 //!
 //! The escort range flies its work instead of editing the world: the player
@@ -101,7 +101,7 @@ pub struct EscortMarkers {
 /// Which located kind a range walks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocatedKindType {
-    /// Take a stack off a wreck and undock with it.
+    /// Take a stack off a wreck into the hold.
     Recover,
     /// See a hauler to its mark.
     Escort,
@@ -526,13 +526,19 @@ fn the_job_is_held() -> Arc<Predicate> {
     })
 }
 
+/// The job reads ready for its hand-in ([`Jobs::is_ready`] against the
+/// player's hold): a recovery once its stack is aboard, any other kind once
+/// marked done.
 fn the_job_is_done() -> Arc<Predicate> {
     when(|world| {
         world
             .resource::<LocatedJobWatch>()
             .job
             .as_ref()
-            .is_some_and(|(_, job)| world.resource::<Jobs>().is_done(&job.id))
+            .is_some_and(|(_, job)| {
+                let hold = the_player(world).and_then(|player| world.get::<ShipInventory>(player));
+                world.resource::<Jobs>().is_ready(job, hold)
+            })
     })
 }
 
@@ -2168,8 +2174,6 @@ fn do_the_work(world: &mut World) {
                 });
                 world.resource_mut::<LocatedJobWatch>().worked = true;
                 info!("recover job: took {aboard} {item} off '{body}' ({count} asked)");
-            } else if docked_with(world, Some(target)) {
-                world.trigger(DockingReleaseRequest { entity: player });
             }
         }
         (LocatedKindType::Escort, JobType::Escort { .. }) => {
@@ -2192,11 +2196,16 @@ fn assert_the_done(world: &mut World) {
     let (_, job) = the_job(world);
     let jobs = world.resource::<Jobs>().clone();
     assert!(jobs.holds(&job.id), "{tag} job: the done job is still held");
-    assert_eq!(
-        jobs.done(),
-        std::slice::from_ref(&job.id),
-        "{tag} job: the job is done"
-    );
+    let hold = world.get::<ShipInventory>(player(world));
+    assert!(jobs.is_ready(&job, hold), "{tag} job: the job is ready");
+    // A recovery is ready off the hold and never marked; every other kind
+    // is marked done.
+    let marked: &[JobId] = if matches!(job.kind, JobType::Recover { .. }) {
+        &[]
+    } else {
+        std::slice::from_ref(&job.id)
+    };
+    assert_eq!(jobs.done(), marked, "{tag} job: the job is done");
     assert!(
         jobs.completed().is_empty(),
         "{tag} job: nothing is completed before the hand-in"
