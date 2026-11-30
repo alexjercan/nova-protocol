@@ -292,7 +292,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .g-tb tr.sub td:first-child { padding-left: 24px; background-image: linear-gradient(var(--g-l25), var(--g-l25)), linear-gradient(var(--g-l25), var(--g-l25)); background-size: 1px 100%, 8px 1px; background-position: 12px 0, 12px 50%; background-repeat: no-repeat; }
 .g-scrollbar { position: absolute; right: 2px; top: 40px; width: 4px; height: 160px; background: var(--g-l07); }
 .g-scrollbar i { display: block; height: 60px; background: var(--g-l35); }
-/* Version 31 research: one node chip for the tree and the table cell (Done, Running, Ready, Locked, picked); the tree places chips and draws its edges in theme tokens. */
+/* Research (version 32): one node chip for the tree, the Queue strip and Needs (Done, Running, Blocked, Queued, Ready, Locked, picked); the tree places chips and draws its edges in theme tokens. */
 .g-node { position: relative; height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   border: 1px solid var(--g-l40); background-image: linear-gradient(var(--g-w05), var(--g-w05)); color: var(--g-ink); }
 .g-node.sm { height: 20px; padding: 0 6px; font-size: 11px; }
@@ -300,10 +300,23 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .g-node.run { border-color: var(--g-ink); }
 .g-node.lock { border-style: dashed; border-color: var(--g-l25); background-image: none; color: var(--g-mute); }
 .g-node.sel { box-shadow: 0 0 0 1px var(--g-ink), 0 0 8px var(--g-glow); }
+.g-node.qd { border-color: var(--g-dim); }
+.g-node.blk { border-color: var(--g-red); }
 .g-node > .p { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--g-ink); }
-.g-tb td .g-node.sm { width: 100%; justify-content: center; }
-.g-tb th.stn, .g-tb td.rc { text-align: center; }
-.g-tb td.rc.pick { background: var(--g-w14); box-shadow: inset 0 0 0 1px var(--g-ink); }
+.g-node > .p.kept { background: var(--g-dim); }
+.g-node > .p.red { background: var(--g-red); }
+.g-node .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.g-node .q { margin-left: auto; flex: none; min-width: 16px; height: 16px; padding: 0 3px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--g-l40); color: var(--g-ink); font-size: 10px; }
+.g-node.sm .q { min-width: 14px; height: 14px; }
+.g-node .pc { margin-left: auto; flex: none; color: var(--g-dim); font-size: 11px; }
+.g-queue { display: flex; gap: 8px; overflow-x: auto; min-width: 0; }
+.g-queue .g-node { flex: none; width: 200px; }
+.g-queue .g-node .q { margin-left: 0; }
+.g-stsel { min-width: 200px; justify-content: flex-start; gap: 8px; }
+.g-stsel::after { margin-left: auto; }
+.g-drop { position: relative; display: inline-flex; }
+.g-drop .g-menu { position: absolute; left: 0; top: 28px; width: 280px; z-index: 6; }
+.g-menu .op.hov { background: var(--g-w12); color: var(--g-lit); }
 .g-tree { position: relative; flex: none; }
 .g-tree svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .g-tree svg path { fill: none; stroke: var(--g-l25); stroke-width: 1; }
@@ -363,11 +376,15 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 .hw .g-seg span.on { background: #ffb84a; color: #0a0d10; }
 .hw .g-tag.box { border-radius: 2px; }
 .hw .g-st::before { background: #36ff79; box-shadow: none; }
+.hw .g-st.off::before { background: var(--g-mute); }
+.hw .g-st.bad::before { background: var(--g-red); }
+.hw .g-st.wait::before { background: var(--g-amber); }
+.hw .g-st.nav::before { background: var(--g-nav); }
 .hw .g-tb tr.sel td { border-color: #ffb84a; }
 .hw .g-tb tr.sel td:first-child, .hw .g-tb tr.sel td:last-child { border-color: #ffb84a; }
 .hw .g-node { border-radius: 2px; }
 .hw .g-node.sel { box-shadow: 0 0 0 1px var(--g-amber); }
-.hw .g-tb td.rc.pick { box-shadow: inset 0 0 0 1px var(--g-amber); }
+.hw .g-node .q { border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
 </style>
 </head>
@@ -382,7 +399,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
     <li>Task <b>20261124-110115</b></li>
     <li>Code at <b>c04966a86</b> + unstaged</li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>31</b></li>
+    <li>Version <b>32</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-26, from the owner's review of the same day. Game screens below are HTML mockups at 1600 x 900 in the real phosphor tokens, the in-game face (Iosevka Term) and the kit metrics (<code>crates/nova_ui/src/widget/layout.rs</code>). Press <b>1:1</b> under a mockup to see it at game size. Data in mockups comes from <code>management_tab_sandbox</code> (SHOP, HOME, the Escort) and is an example.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-26</b>
@@ -423,6 +440,14 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li>Owner question of 2026-11-30: Research in the Stations tab, or a new Research page? The problem with a Research page is that a station must be picked before its tree shows.</li>
       <li>Proposal: a <b>Research</b> tab after Production that shows every owned station on one table, nodes by stations, so nothing is picked first (option C, decisions 37 to 41). Option A (a section in the Stations hub) and option B (one station's tree with a station row) are drawn too, each with 5 owned stations and with 1.</li>
       <li>Mechanics: task 20261130-091537, approved 2026-11-30; its slice 4 builds the view. Mockups: <a href="#research">Research</a> in section 5, with Theme buttons. Names in section 6, slice 11 in section 8. Section 3 changes after the owner picks.</li>
+    </ul>
+  </div>
+  <div class="spike"><b>REVISION 2026-11-30 (VERSION 32): RESEARCH QUEUE</b>
+    <ul class="plain">
+      <li>Owner answer of 2026-11-30: option B, with a dropdown in place of the station list; a Research button as in Factorio that queues the node; Cancel takes it out and keeps its percentage.</li>
+      <li>Research tab: one station's tree, a station select (decision 37), a Queue strip under the tree, and the detail panel with a percentage bar and Research or Cancel (decisions 39, 40). Options A and C move to <a href="#research-rejected">the rejected options</a>.</li>
+      <li>New: a research queue per station, saved exactly. Research slots in Production run its head (decision 42); a Locked node queues its prerequisites first; no cap; first in, first out; a short head waits; Cancel takes the nodes that need it (decisions 43 to 48).</li>
+      <li>The research spec, task 20261130-091537, goes to version 4: decision 6 revised by the owner, decision 15 added. Section 3 gains the Research tab; names, slice 11 and the Production parts follow.</li>
     </ul>
   </div>
 </header>
@@ -479,7 +504,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
 <section id="pages" aria-labelledby="h-pages">
   <h2 id="h-pages">3. Page set</h2>
   <div class="body">
-    <div class="tabstrip" aria-label="New tab row"><span>Map</span><span>Ship</span><span>Inventory</span><span>Jobs</span><span class="on new">Ships</span><span class="new">Stations</span><span class="new">Production</span><span class="new">Factions</span></div>
+    <div class="tabstrip" aria-label="New tab row"><span>Map</span><span>Ship</span><span>Inventory</span><span>Jobs</span><span class="on new">Ships</span><span class="new">Stations</span><span class="new">Production</span><span class="new">Research</span><span class="new">Factions</span></div>
     <div class="scroll"><table class="mid-t">
       <thead><tr><th>Page</th><th>Owns</th><th>Views</th><th>Layout</th></tr></thead>
       <tbody>
@@ -489,7 +514,8 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="new">Jobs</td><td>Jobs you can take, jobs you hold, your start goal.</td><td class="n">one</td><td class="n">table + detail</td></tr>
         <tr><td class="new">Ships</td><td>Every ship you own or hire. Job, station, fleet orders, hire terms, trade targets of a trader.</td><td class="n">one</td><td class="n">table + detail</td></tr>
         <tr><td class="new">Stations</td><td>The docked station and every station you own: a summary of each with Show in links to Ships, Production, Inventory and Jobs. Credits In / Out, Buy slot and Buy station are its only verbs.</td><td class="n">one</td><td class="n">list + detail</td></tr>
-        <tr><td class="new">Production</td><td>Every production slot of every station you own. Recipe, state, missing items, Change recipe, Stop. Bought slots only.</td><td class="n">one</td><td class="n">table + detail</td></tr>
+        <tr><td class="new">Production</td><td>Every production slot of every station you own. Recipe or Research, state, missing items, Change work, Stop. Bought slots only.</td><td class="n">one</td><td class="n">table + detail</td></tr>
+        <tr><td class="new">Research</td><td>One owned station's research, picked in a station select: the tree, the station's research queue, its bonuses and the packs in its hold. Research and Cancel are its only verbs (version 32, decisions 37 to 48).</td><td class="n">one</td><td class="n">tree + detail</td></tr>
         <tr><td class="new">Factions</td><td>Every civilization you have met: standing, what moves it next, its neighbours and their edges, and Ceasefire. Ceasefire is its only verb.</td><td class="n">one</td><td class="n">table + detail</td></tr>
       </tbody>
     </table></div>
@@ -1406,7 +1432,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
               <tr><td>Stock</td><td class="num">5</td><td class="act"><span class="g-btn sm">Inventory</span></td></tr></tbody></table></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Production.</b> Every slot of every station you own on one table; Station and State filters sit in the section head. A Blocked row names its missing input in red. An Empty row has Pick recipe. Only bought slots are listed; more slots are bought on the Stations page. The detail panel is the slot's recipe card with the recipe select and Stop in the row above it, then Open in Stations and Inventory. Production takes station stock only and never uses your Craft queue.</span><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Production.</b> Every slot of every station you own on one table; Station and State filters sit in the section head. A Blocked row names its missing input in red. An Empty row has Pick recipe. Only bought slots are listed; more slots are bought on the Stations page. The detail panel is the slot's recipe card with the recipe select and Stop in the row above it, then Open in Stations and Inventory. Production takes station stock only and never uses your Craft queue. A slot's work is a recipe or Research (version 32, decision 42); the Research slot rows are in <a href="#research-parts">Research parts</a>.</span><button type="button" data-native>1:1</button></figcaption></figure>
 
     <!-- FACTIONS (version 29) -->
     <h3 id="factions">Factions</h3>
@@ -1551,240 +1577,164 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       </tbody>
     </table></div>
 
-    <!-- RESEARCH (version 31) -->
-    <h3 id="research">Research (version 31)</h3>
-    <p class="note">Owner question 2026-11-30: "update the UI design page with research, probably will have to add it to the station tab or would a new Research page make sense? I mean the issue i have with research page is that you need to select a station to see it's research tree". The mechanics are approved in <a href="../20261130-091537/DESIGN-research-and-station-switch.html#research">task 20261130-091537, section 2</a>: each owned station has its own set of 24 nodes on a T1 -&gt; T2 -&gt; T3 spine; a Production slot's work is a recipe or a node; a unit eats packs from that station's hold; bonuses apply at that station only. Three options below, each with 5 owned stations and with 1 (decision 37). The same nodes, packs and slots in every mockup: YARD is the station of the spec's Research view mock (T2, Pierce PDC at 4 / 10 in slot 2). Data is an example.</p>
+    <!-- RESEARCH (version 32) -->
+    <h3 id="research">Research (version 32)</h3>
+    <p class="note">Owner answer 2026-11-30 on version 31: "I like option B, but instead of a list of stations it should be a dropdown; and rather than choosing a research to do in the dropdown on the right details panel I would rather have a "research" button or something like in factorio and then the research would queue and you can "cancel" it but it would still stay at whatever percentage it got". The Research tab shows one station's tree. A station select (a kit select) at the left of the head picks the station. Research adds the picked node to that station's research queue; Cancel takes it out and keeps its units. Research slots in Production run the head of the queue (decision 42). Mechanics: <a href="../20261130-091537/DESIGN-research-and-station-switch.html#research">task 20261130-091537, section 2</a>, revised 2026-11-30 (decision 6). YARD is the station of the spec's Research view mock. Data is an example.</p>
 
-    <h3 id="research-c">Research, option C: every station on one table (recommended)</h3>
-    <figure class="mfig" id="research-c5"><div class="shot fit"><div class="scr">
+    <h3 id="research-b">Research: one station's tree, a station select, a queue (owner choice)</h3>
+    <figure class="mfig" id="research-b5"><div class="shot fit"><div class="scr">
       <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab on">Research</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag nav">YARD</span><span class="g-gap"></span><span style="color:var(--g-ink)">1,284,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
       <div class="g-two">
         <div class="g-panel">
-          <div class="g-sec"><div class="g-sh"><span class="t">Research</span><span class="n">24 nodes</span><span class="r"><span class="lbl">State</span><span class="g-seg"><span class="on">All</span><span>Ready</span><span>Running</span></span></span></div>
-            <table class="g-tb" data-rs-table="YARD,HOME,OUTPOST,DEPOT,RIDGE" data-pick="pierce@YARD"></table></div>
-        </div>
-        <div class="g-panel">
-          <div class="g-dh"><span class="name">Pierce PDC</span><span class="g-tag">T2</span><span class="g-tag nav">YARD</span><span class="g-st">Running</span></div>
-          <dl class="g-kv"><dt>Units</dt><dd>4 <span class="u">/ 10</span></dd><dt>Time left</dt><dd>2:48</dd></dl>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Needs</span><span class="n">1</span></div>
-            <div class="g-btns start"><span class="g-node sm done">T2 metallurgy</span></div></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Opens</span><span class="n">2</span></div>
-            <table class="g-tb"><colgroup><col><col style="width:72px"></colgroup><tbody>
-              <tr><td>PDC Turret (Pierce)</td><td class="dim">Section</td></tr>
-              <tr><td>Twin PDC Turret (Pierce)</td><td class="dim">Section</td></tr></tbody></table></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Research</span><span class="n">Slot 2</span></div>
-            <div class="g-amt"><span class="g-sel" style="flex:1">Slot 2</span><span class="g-btn">Stop</span></div>
-            <div class="g-rc"><div class="g-rf">
-              <div class="side"><span class="lbl">Needs, 5 units</span>
-                <div class="g-it"><span class="ic c-res"></span><span class="nm">Research pack</span><span class="ct">need <b>10</b> have <b class="h">34</b></span></div>
-                <div class="g-it short"><span class="ic c-res"></span><span class="nm">Advanced research pack</span><span class="ct">need <b>5</b> have <b class="h">4</b></span></div></div>
-              <div class="g-arr"><span>18 s</span><span class="ln live"><i style="width:40%"></i></span><span class="sub">of 30 s</span></div>
-              <div class="side"><span class="lbl">Makes</span>
-                <div class="g-it out"><span class="ic c-res"></span><span class="nm">Pierce PDC</span><span class="ct">unit <b>5</b> of 10</span></div></div>
-            </div></div></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
-            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:110px"></colgroup><tbody>
-              <tr><td>Slot</td><td class="num">2</td><td class="act"><span class="g-btn sm">Production</span></td></tr>
-              <tr><td>Station</td><td class="num">YARD</td><td class="act"><span class="g-btn sm">Stations</span></td></tr></tbody></table></div>
-        </div>
-      </div>
-    </div></div><figcaption><span class="cap"><b>Research, option C, 5 owned stations (recommended, decisions 37 to 41).</b> No station to pick first. One row per node in tree order; one column per owned station, in the Stations list order (docked first), each head with the station's tier. A cell is that node at that station: Done, the units of a running node, Ready (every need is done) or Locked. The State filter keeps the rows where any station is Ready or Running; the columns never change. A cell pick shows the node at that station. Pierce PDC at YARD runs in slot 2: 4 of 10 units, the 5th at 12 of 30 s. Needs counts the 5 units not started against YARD's hold; 4 Advanced packs for 5 units is red, so the slot stands Blocked after 4 more units. Stop and the slot select are the verbs, as on a Production slot. OUTPOST's Truss frames reads 0 / 20 in red: its slot has no Research pack (decision 40).</span><button type="button" data-hw>Theme: Phosphor</button><button type="button" data-native>1:1</button></figcaption></figure>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px">
-      <figure class="mfig minifig" id="research-c1"><div class="shot fit"><div class="scr hw">
-        <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab on">Research</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span style="color:var(--g-ink)">48,200 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
-        <div class="g-two">
-          <div class="g-panel">
-            <div class="g-sec"><div class="g-sh"><span class="t">Research</span><span class="n">24 nodes</span><span class="r"><span class="lbl">State</span><span class="g-seg"><span class="on">All</span><span>Ready</span><span>Running</span></span></span></div>
-              <table class="g-tb" data-rs-table="HOME"></table></div>
-          </div>
-          <div class="g-panel">
-            <div class="g-dh"><span class="name">Research</span><span class="sub">1 station</span></div>
-            <div class="g-stats"><div><span class="k">Done</span><span class="v">4 <span class="u">/ 24</span></span></div><div><span class="k">Running</span><span class="v">1</span></div><div><span class="k">Ready</span><span class="v">2</span></div></div>
-            <div class="g-sec rule"><div class="g-sh"><span class="t">Stations</span><span class="n">1</span></div>
-              <table class="g-tb"><colgroup><col><col style="width:34px"><col style="width:52px"><col style="width:64px"><col style="width:64px"><col style="width:52px"></colgroup>
-                <thead><tr><th>Station</th><th>Tier</th><th class="num">Done</th><th class="num">Research</th><th class="num">Advanced</th><th class="num">Expert</th></tr></thead>
-                <tbody><tr><td>HOME</td><td>T1</td><td class="num">4</td><td class="num">18</td><td class="num dim">0</td><td class="num dim">0</td></tr></tbody></table></div>
-          </div>
-        </div>
-      </div></div><figcaption><span class="cap"><b>Option C, 1 owned station, nothing picked.</b> Not docked. The table is one column of states: nothing to pick, nothing to compare, so it costs nothing. With nothing picked the detail panel is the page's overview: counts, then one row per owned station with its tier, nodes done and the packs in its hold (decision 39).</span><button type="button" data-hw>Theme: Hardware</button><button type="button" data-native>1:1</button></figcaption></figure>
-
-      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Option C, detail with nothing picked, 5 stations <span>the page overview; packs in each hold</span></div>
-        <div class="g-panel">
-          <div class="g-stats"><div><span class="k">Done</span><span class="v">40 <span class="u">/ 120</span></span></div><div><span class="k">Running</span><span class="v">5</span></div><div><span class="k">Ready</span><span class="v">24</span></div></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Stations</span><span class="n">5</span></div>
-            <div class="xs"><table class="g-tb" style="min-width:340px"><colgroup><col><col style="width:34px"><col style="width:52px"><col style="width:64px"><col style="width:64px"><col style="width:52px"></colgroup>
-              <thead><tr><th>Station</th><th>Tier</th><th class="num">Done</th><th class="num">Research</th><th class="num">Advanced</th><th class="num">Expert</th></tr></thead>
-              <tbody>
-                <tr><td>YARD</td><td>T2</td><td class="num">7</td><td class="num">34</td><td class="num">4</td><td class="num dim">0</td></tr>
-                <tr><td>HOME</td><td>T1</td><td class="num">4</td><td class="num">18</td><td class="num dim">0</td><td class="num dim">0</td></tr>
-                <tr><td>OUTPOST</td><td>T1</td><td class="num">5</td><td class="num short">0</td><td class="num dim">0</td><td class="num dim">0</td></tr>
-                <tr><td>DEPOT</td><td>T2</td><td class="num">9</td><td class="num">60</td><td class="num">22</td><td class="num dim">0</td></tr>
-                <tr><td>RIDGE</td><td>T3</td><td class="num">15</td><td class="num">12</td><td class="num">30</td><td class="num">41</td></tr>
-              </tbody></table></div></div>
-        </div>
-        <p class="dim" style="font-size:11px;margin:0">Where to send packs, at a glance. A count turns red only when a running node at that station is short of that pack (OUTPOST's Truss frames). A click on a station's column head shows that station's research: bonuses and packs, the panel of option B with nothing picked.</p>
-      </div></div>
-    </div>
-
-    <h3 id="research-b">Research, option B: one station's tree, with a station row</h3>
-    <figure class="mfig" id="research-b5"><div class="shot fit"><div class="scr hw">
-      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab on">Research</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag nav">YARD</span><span class="g-gap"></span><span style="color:var(--g-ink)">1,284,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
-      <div class="g-two">
-        <div class="g-panel">
-          <div class="g-sh"><span class="g-seg"><span class="on">YARD T2</span><span>HOME T1</span><span>OUTPOST T1</span><span>DEPOT T2</span><span>RIDGE T3</span></span><span class="g-gap"></span><span class="t">Research</span><span class="n">7 / 24</span></div>
+          <div class="g-sh"><span class="g-sel g-stsel">YARD<span class="g-tag">T2</span><span class="u">7 / 24</span></span><span class="t">Research</span><span class="r" data-rs-legend></span></div>
           <div class="g-tree" data-rs-tree="YARD" data-pick="pierce" data-row="64"></div>
-          <div class="legend-g"><span><span class="g-node sm done">Done</span></span><span><span class="g-node sm run">Running<i class="p" style="width:40%"></i></span></span><span><span class="g-node sm">Ready</span></span><span><span class="g-node sm lock">Locked</span></span></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Queue</span><span class="n">3</span><span class="r"><span class="lbl">Slots</span><span>2 <span class="u">/ 3</span></span><span class="lbl">Time</span><span>11:24</span></span></div>
+            <div class="g-queue" data-rs-queue="YARD" data-pick="pierce"></div></div>
         </div>
         <div class="g-panel">
           <div class="g-dh"><span class="name">Pierce PDC</span><span class="g-tag">T2</span><span class="g-tag nav">YARD</span><span class="g-st">Running</span></div>
-          <dl class="g-kv"><dt>Units</dt><dd>4 <span class="u">/ 10</span></dd><dt>Time left</dt><dd>2:48</dd></dl>
+          <dl class="g-kv"><dt>Queue</dt><dd>1 <span class="u">/ 3</span></dd><dt>Units</dt><dd>4 <span class="u">/ 10</span></dd><dt>Slots</dt><dd>2</dd><dt>Time left</dt><dd>1:24</dd></dl>
           <div class="g-sec rule"><div class="g-sh"><span class="t">Needs</span><span class="n">1</span></div>
             <div class="g-btns start"><span class="g-node sm done">T2 metallurgy</span></div></div>
           <div class="g-sec rule"><div class="g-sh"><span class="t">Opens</span><span class="n">2</span></div>
             <table class="g-tb"><colgroup><col><col style="width:72px"></colgroup><tbody>
               <tr><td>PDC Turret (Pierce)</td><td class="dim">Section</td></tr>
               <tr><td>Twin PDC Turret (Pierce)</td><td class="dim">Section</td></tr></tbody></table></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Research</span><span class="n">Slot 2</span></div>
-            <div class="g-amt"><span class="g-sel" style="flex:1">Slot 2</span><span class="g-btn">Stop</span></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Research</span></div>
+            <div class="g-amt"><div class="g-barrow" style="flex:1"><span class="g-bar"><i style="width:40%"></i></span><span class="v">40 <span class="u">%</span></span></div><span class="g-btn">Cancel</span></div>
             <div class="g-rc"><div class="g-rf">
-              <div class="side"><span class="lbl">Needs, 5 units</span>
-                <div class="g-it"><span class="ic c-res"></span><span class="nm">Research pack</span><span class="ct">need <b>10</b> have <b class="h">34</b></span></div>
-                <div class="g-it short"><span class="ic c-res"></span><span class="nm">Advanced research pack</span><span class="ct">need <b>5</b> have <b class="h">4</b></span></div></div>
+              <div class="side"><span class="lbl">Needs, 6 units</span>
+                <div class="g-it"><span class="ic c-res"></span><span class="nm">Research pack</span><span class="ct">need <b>12</b> have <b class="h">34</b></span></div>
+                <div class="g-it"><span class="ic c-res"></span><span class="nm">Advanced research pack</span><span class="ct">need <b>6</b> have <b class="h">14</b></span></div></div>
               <div class="g-arr"><span>18 s</span><span class="ln live"><i style="width:40%"></i></span><span class="sub">of 30 s</span></div>
               <div class="side"><span class="lbl">Makes</span>
-                <div class="g-it out"><span class="ic c-res"></span><span class="nm">Pierce PDC</span><span class="ct">unit <b>5</b> of 10</span></div></div>
+                <div class="g-it out"><span class="ic c-res"></span><span class="nm">Pierce PDC</span><span class="ct">units <b>5, 6</b> of 10</span></div></div>
             </div></div></div>
           <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
             <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:110px"></colgroup><tbody>
-              <tr><td>Slot</td><td class="num">2</td><td class="act"><span class="g-btn sm">Production</span></td></tr>
+              <tr><td>Research slots</td><td class="num">2</td><td class="act"><span class="g-btn sm">Production</span></td></tr>
               <tr><td>Station</td><td class="num">YARD</td><td class="act"><span class="g-btn sm">Stations</span></td></tr></tbody></table></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Research, option B, 5 owned stations.</b> The tree of one station, with the T1 -&gt; T2 -&gt; T3 spine and its branches. It never opens empty: the station you are switched to, else the docked owned station (YARD here), else the last one viewed, else the first owned one. The station row at the left of the head switches the tree with one click; each option names the tier. The detail panel is the one of option C. To see which stations know Line speed II, click each of the five.</span><button type="button" data-hw>Theme: Hardware</button><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Research, 5 owned stations, the queue head picked (decisions 37 to 42).</b> The station select opens on the docked owned station, YARD. The tree has the T1 -&gt; T2 -&gt; T3 spine and its branches; a queued node carries its place in the queue at its right end, and a node with units done carries them on its bottom edge. The Queue strip under the tree lists YARD's queue in order: Slots counts YARD's Research slots of its 3 slots; Time is the queue's time left at 2 slots. Pierce PDC is the head: 4 of 10 units done, units 5 and 6 run in the 2 Research slots. Cancel at the right end of the percentage bar takes it out of the queue and keeps the 4 units. Torpedoes shows 6 units kept from an earlier Cancel.</span><button type="button" data-hw>Theme: Phosphor</button><button type="button" data-native>1:1</button></figcaption></figure>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px">
-      <figure class="mfig minifig" id="research-b1"><div class="shot fit"><div class="scr">
-        <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab on">Research</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span style="color:var(--g-ink)">48,200 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
-        <div class="g-two">
-          <div class="g-panel">
-            <div class="g-sh"><span class="g-seg"><span class="on">HOME T1</span></span><span class="g-gap"></span><span class="t">Research</span><span class="n">4 / 24</span></div>
-            <div class="g-tree" data-rs-tree="HOME" data-row="64"></div>
-            <div class="legend-g"><span><span class="g-node sm done">Done</span></span><span><span class="g-node sm run">Running<i class="p" style="width:40%"></i></span></span><span><span class="g-node sm">Ready</span></span><span><span class="g-node sm lock">Locked</span></span></div>
-          </div>
-          <div class="g-panel">
-            <div class="g-dh"><span class="name">HOME</span><span class="g-tag nav">Owned</span><span class="g-tag">T1</span></div>
-            <div class="g-stats"><div><span class="k">Done</span><span class="v">4 <span class="u">/ 24</span></span></div><div><span class="k">Running</span><span class="v">1</span></div><div><span class="k">Slots</span><span class="v">2</span></div></div>
-            <div class="g-sec rule"><div class="g-sh"><span class="t">Bonuses</span></div>
-              <dl class="g-kv"><dt>Recipe time</dt><dd>-10 <span class="u">%</span></dd><dt>Ammo recipe time</dt><dd class="dim">0 <span class="u">%</span></dd><dt>Refit credits</dt><dd class="dim">0 <span class="u">%</span></dd><dt>Storage cap</dt><dd class="dim">0 <span class="u">%</span></dd></dl></div>
-            <div class="g-sec rule"><div class="g-sh"><span class="t">Packs</span><span class="n">3</span></div>
-              <table class="g-tb"><colgroup><col><col style="width:64px"></colgroup>
-                <thead><tr><th>Pack</th><th class="num">Have</th></tr></thead>
-                <tbody>
-                  <tr><td><span class="g-ic c-res"></span>Research pack</td><td class="num">18</td></tr>
-                  <tr><td><span class="g-ic c-res"></span>Advanced research pack</td><td class="num dim">0</td></tr>
-                  <tr><td><span class="g-ic c-res"></span>Expert research pack</td><td class="num dim">0</td></tr>
-                </tbody></table></div>
-            <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
-              <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:110px"></colgroup><tbody>
-                <tr><td>Slots</td><td class="num">2</td><td class="act"><span class="g-btn sm">Production</span></td></tr>
-                <tr><td>Station</td><td class="num">HOME</td><td class="act"><span class="g-btn sm">Stations</span></td></tr></tbody></table></div>
-          </div>
-        </div>
-      </div></div><figcaption><span class="cap"><b>Option B, 1 owned station, nothing picked.</b> The default rule opens HOME, the only owned station: the row is one option and costs nothing. With no node picked the panel is the station's research: bonuses (zeros dim) and the packs in its hold.</span><button type="button" data-hw>Theme: Phosphor</button><button type="button" data-native>1:1</button></figcaption></figure>
-
-      <div class="kitbox" style="display:block"><div class="kc"><div class="cap">Option B with 12 stations <span>sketch: the station row past the width</span></div>
-        <div class="g-sh"><span class="g-sel open">YARD T2</span><span class="g-gap"></span><span class="t">Research</span><span class="n">7 / 24</span></div>
-        <div class="g-menu">
-          <div class="grp">Docked</div><div class="op on">YARD<span class="r">T2 <span>7 / 24</span></span></div>
-          <div class="grp">Owned</div><div class="op">HOME<span class="r">T1 <span>4 / 24</span></span></div><div class="op">OUTPOST<span class="r">T1 <span>5 / 24</span></span></div><div class="op">DEPOT<span class="r">T2 <span>9 / 24</span></span></div><div class="op">RIDGE<span class="r">T3 <span>15 / 24</span></span></div><div class="op ro">7 more</div>
-        </div>
-        <p class="dim" style="font-size:11px;margin:0">Past about 6 stations the row does not fit beside the head, so it becomes a select: two clicks per station. Comparing still means opening each one.</p>
-      </div></div>
-    </div>
-
-    <h3 id="research-a">Research, option A: a Research section in the Stations hub</h3>
-    <figure class="mfig" id="research-a5"><div class="shot fit"><div class="scr">
-      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab on">Stations</span><span class="g-tab">Production</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag nav">YARD</span><span class="g-gap"></span><span style="color:var(--g-ink)">1,284,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
-      <div class="g-ld">
+    <figure class="mfig" id="research-b5-open"><div class="shot fit"><div class="scr hw">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab on">Research</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span class="g-tag dim">Docked</span><span class="g-tag nav">YARD</span><span class="g-gap"></span><span style="color:var(--g-ink)">1,284,000 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
         <div class="g-panel">
-          <div class="g-sec"><div class="g-sh"><span class="t">Stations</span><span class="n">5</span></div>
-            <div>
-              <div class="g-lr sel"><div class="l1">YARD<span class="r"><span class="g-tag dim">Docked</span><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>3</b> ships</span><span>hold <b>41%</b></span><span><b>212,000</b> cr</span></div></div>
-              <div class="g-lr"><div class="l1">HOME<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>4</b> ships</span><span>hold <b>89%</b></span><span><b>50,000</b> cr</span></div></div>
-              <div class="g-lr"><div class="l1">OUTPOST<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>1</b> ship</span><span>hold <b>12%</b></span><span><b>8,200</b> cr</span></div></div>
-              <div class="g-lr"><div class="l1">DEPOT<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>2</b> ships</span><span>hold <b>63%</b></span><span><b>96,400</b> cr</span></div></div>
-              <div class="g-lr"><div class="l1">RIDGE<span class="r"><span class="g-tag nav">Owned</span></span></div><div class="l2"><span><b>5</b> ships</span><span>hold <b>70%</b></span><span><b>388,000</b> cr</span></div></div>
-            </div></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Totals</span></div>
-            <dl class="g-kv"><dt>Stations</dt><dd>5</dd><dt>Ships at work</dt><dd>13 <span class="u">/ 15</span></dd><dt>Station credits</dt><dd>754,600 <span class="u">cr</span></dd></dl></div>
+          <div class="g-sh"><span class="g-drop"><span class="g-sel g-stsel open">YARD<span class="g-tag">T2</span><span class="u">7 / 24</span></span>
+            <span class="g-menu">
+              <span class="grp">Docked</span><span class="op on">YARD<span class="r">T2 <span>7 / 24</span></span></span>
+              <span class="grp">Owned</span><span class="op hov">HOME<span class="r">T1 <span>2 / 24</span></span></span><span class="op">OUTPOST<span class="r">T1 <span>5 / 24</span></span></span><span class="op">DEPOT<span class="r">T2 <span>9 / 24</span></span></span><span class="op">RIDGE<span class="r">T3 <span>15 / 24</span></span></span>
+            </span></span><span class="t">Research</span><span class="r" data-rs-legend></span></div>
+          <div class="g-tree" data-rs-tree="YARD" data-row="64"></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Queue</span><span class="n">3</span><span class="r"><span class="lbl">Slots</span><span>2 <span class="u">/ 3</span></span><span class="lbl">Time</span><span>11:24</span></span></div>
+            <div class="g-queue" data-rs-queue="YARD"></div></div>
         </div>
-        <div class="g-panel" style="position:relative">
-          <div class="g-dh"><span class="name">YARD</span><span class="g-tag nav">Owned</span><span class="sub">Sector 2, 0, -1</span><span class="sub">0.2 km</span></div>
-          <div class="g-stats"><div><span class="k">Credits</span><span class="v">212,000 <span class="u">cr</span></span></div><div><span class="k">Hold</span><span class="v">2.1 <span class="u">/ 5 t</span></span></div><div><span class="k">Ships</span><span class="v">3</span></div><div><span class="k">Production</span><span class="v">2 <span class="u">/ 3 running</span></span></div><div><span class="k">Research</span><span class="v">7 <span class="u">/ 24</span></span></div></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Research</span><span class="n">7 / 24</span><span class="r"><span class="g-tag">T2</span></span></div>
-            <div class="g-tree" data-rs-tree="YARD" data-pick="pierce" data-row="40"></div>
-            <div class="g-cols">
-              <div class="g-rc"><div class="g-rf">
-                <div class="side"><span class="lbl">Needs, 5 units</span>
-                  <div class="g-it"><span class="ic c-res"></span><span class="nm">Research pack</span><span class="ct">need <b>10</b> have <b class="h">34</b></span></div>
-                  <div class="g-it short"><span class="ic c-res"></span><span class="nm">Advanced research pack</span><span class="ct">need <b>5</b> have <b class="h">4</b></span></div></div>
-                <div class="g-arr"><span>18 s</span><span class="ln live"><i style="width:40%"></i></span><span class="sub">of 30 s</span></div>
-                <div class="side"><span class="lbl">Makes</span>
-                  <div class="g-it out"><span class="ic c-res"></span><span class="nm">Pierce PDC</span><span class="ct">unit <b>5</b> of 10</span></div></div>
-              </div></div>
-              <div class="g-stack">
-                <div class="g-dh"><span class="name">Pierce PDC</span><span class="g-tag">T2</span><span class="g-st">Running</span></div>
-                <dl class="g-kv"><dt>Needs</dt><dd>T2 metallurgy</dd><dt>Opens</dt><dd>PDC Turret (Pierce), Twin PDC Turret (Pierce)</dd><dt>Units</dt><dd>4 <span class="u">/ 10</span></dd><dt>Time left</dt><dd>2:48</dd></dl>
-                <div class="g-amt"><span class="g-sel" style="flex:1">Slot 2</span><span class="g-btn">Stop</span></div>
-              </div>
-            </div></div>
-          <div class="g-scrollbar" style="top:120px;height:600px"><i style="height:300px;margin-top:240px"></i></div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">YARD</span><span class="g-tag nav">Owned</span><span class="g-tag">T2</span></div>
+          <div class="g-stats"><div><span class="k">Done</span><span class="v">7 <span class="u">/ 24</span></span></div><div><span class="k">Queue</span><span class="v">3</span></div><div><span class="k">Research slots</span><span class="v">2 <span class="u">/ 3</span></span></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Bonuses</span></div>
+            <dl class="g-kv"><dt>Recipe time</dt><dd>-10 <span class="u">%</span></dd><dt>Ammo recipe time</dt><dd class="dim">0 <span class="u">%</span></dd><dt>Refit credits</dt><dd class="dim">0 <span class="u">%</span></dd><dt>Storage cap</dt><dd class="dim">0 <span class="u">%</span></dd></dl></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Packs</span><span class="n">3</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:56px"><col style="width:64px"></colgroup>
+              <thead><tr><th>Pack</th><th class="num">Have</th><th class="num">Queue</th></tr></thead>
+              <tbody>
+                <tr><td><span class="g-ic c-res"></span>Research pack</td><td class="num short">34</td><td class="num">62</td></tr>
+                <tr><td><span class="g-ic c-res"></span>Advanced research pack</td><td class="num short">14</td><td class="num">46</td></tr>
+                <tr class="mut"><td><span class="g-ic c-res"></span>Expert research pack</td><td class="num dim">0</td><td class="num dim">0</td></tr>
+              </tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:110px"></colgroup><tbody>
+              <tr><td>Research slots</td><td class="num">2</td><td class="act"><span class="g-btn sm">Production</span></td></tr>
+              <tr><td>Station</td><td class="num">YARD</td><td class="act"><span class="g-btn sm">Stations</span></td></tr></tbody></table></div>
         </div>
       </div>
-    </div></div><figcaption><span class="cap"><b>Research, option A, 5 owned stations.</b> No new tab. The owned station's hub gets a Research section after Production; the mockup shows the hub scrolled to it (Credits and Production sit above). The station is already picked in the list, so it opens on the docked station. The tree and the node share the hub: the node's card and verbs sit under the tree, not in a detail panel of their own. To compare stations you pick each row and scroll each hub to Research. Map and Production link to Stations, not to a Research page.</span><button type="button" data-hw>Theme: Phosphor</button><button type="button" data-native>1:1</button></figcaption></figure>
+    </div></div><figcaption><span class="cap"><b>Research, 5 owned stations, the station select open, nothing picked.</b> The select is the kit select (as the Inventory Target): the docked station first, then the owned stations in the Stations list order. Each option names the station, its tier and its nodes done. One click opens the list, one click picks. With nothing picked the detail panel is the station's research: Done, Queue and Research slots, Bonuses (zeros dim), and the packs in its hold against what its whole queue still needs; a Have under the Queue need is red (decision 39).</span><button type="button" data-hw>Theme: Hardware</button><button type="button" data-native>1:1</button></figcaption></figure>
 
-    <h3 id="research-parts">Research: node states, the Research section and the links</h3>
-    <div class="kitbox" id="research-states">
-      <div class="kc"><div class="cap">Node chip <span>one part: tree size, then table cell size; picked</span></div>
-        <div class="g-btns start"><span class="g-node done">T2 metallurgy</span><span class="g-node run">Pierce PDC<i class="p" style="width:40%"></i></span><span class="g-node">Vector thrust</span><span class="g-node lock">T3 composites</span></div>
-        <div class="g-btns start"><span class="g-node sm done">Done</span><span class="g-node sm run">4 / 10<i class="p" style="width:40%"></i></span><span class="g-node sm run"><span class="short">0 / 20</span></span><span class="g-node sm">Ready</span><span class="g-node sm lock">Locked</span><span class="g-node sm sel">Ready</span></div>
-        <p class="dim" style="font-size:11px;margin:0">Done is filled, Running carries its progress on the bottom edge, Ready is plain, Locked is dashed and dim. A running count turns red when the slot has no pack for its next unit. The spec's mock showed a short pack in amber; here it follows the kit: red means short.</p>
+    <figure class="mfig" id="research-b1"><div class="shot fit"><div class="scr">
+      <div class="g-top"><span class="g-tab">Map</span><span class="g-tab">Ship</span><span class="g-tab">Inventory</span><span class="g-tab">Jobs</span><span class="g-tab">Ships</span><span class="g-tab">Stations</span><span class="g-tab">Production</span><span class="g-tab on">Research</span><span class="g-tab">Factions</span><span class="g-fillrule"></span><span style="color:var(--g-ink)">48,200 <span class="u">cr</span></span><span class="g-gap"></span><span class="g-key">M</span><span class="dim" style="font-size:11px">Next</span><span class="g-gap"></span><span class="g-btn">Close <span class="g-key">Tab</span></span></div>
+      <div class="g-two">
+        <div class="g-panel">
+          <div class="g-sh"><span class="g-sel g-stsel">HOME<span class="g-tag">T1</span><span class="u">2 / 24</span></span><span class="t">Research</span><span class="r" data-rs-legend></span></div>
+          <div class="g-tree" data-rs-tree="HOME" data-pick="t2" data-row="64"></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Queue</span><span class="n">2</span><span class="r"><span class="lbl">Slots</span><span>1 <span class="u">/ 2</span></span><span class="lbl">Time</span><span>7:52</span></span></div>
+            <div class="g-queue" data-rs-queue="HOME"></div></div>
+        </div>
+        <div class="g-panel">
+          <div class="g-dh"><span class="name">T2 metallurgy</span><span class="g-tag">T2</span><span class="g-tag nav">HOME</span><span class="g-st off">Locked</span></div>
+          <dl class="g-kv"><dt>Units</dt><dd>0 <span class="u">/ 40</span></dd><dt>Unit time</dt><dd>30 <span class="u">s</span></dd></dl>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Needs</span><span class="n">3</span></div>
+            <div class="g-btns start"><span class="g-node sm done">Twin PDC</span><span class="g-node sm run">Torpedo bays<span class="q">1</span><i class="p" style="width:40%"></i></span><span class="g-node sm">Line speed I<i class="p kept" style="width:45%"></i></span></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Opens</span><span class="n">3</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:72px"></colgroup><tbody>
+              <tr><td>Craft tier T2</td><td class="dim">Tier</td></tr>
+              <tr><td>Steel</td><td class="dim">Recipe</td></tr>
+              <tr><td>Advanced research pack</td><td class="dim">Recipe</td></tr></tbody></table></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Research</span><span class="r"><span class="lbl">Queue</span><span>+2</span></span></div>
+            <div class="g-amt"><div class="g-barrow" style="flex:1"><span class="g-bar mute"><i style="width:0%"></i></span><span class="v">0 <span class="u">%</span></span></div><span class="g-btn pri">Research</span></div>
+            <div class="g-rc"><div class="g-rf">
+              <div class="side"><span class="lbl">Needs, 40 units</span>
+                <div class="g-it short"><span class="ic c-res"></span><span class="nm">Research pack</span><span class="ct">need <b>40</b> have <b class="h">18</b></span></div></div>
+              <div class="g-arr"><span>30 s</span><span class="ln"></span></div>
+              <div class="side"><span class="lbl">Makes</span>
+                <div class="g-it out"><span class="ic c-res"></span><span class="nm">T2 metallurgy</span><span class="ct">unit <b>1</b> of 40</span></div></div>
+            </div></div></div>
+          <div class="g-sec rule"><div class="g-sh"><span class="t">Open in</span></div>
+            <table class="g-tb"><colgroup><col><col style="width:64px"><col style="width:110px"></colgroup><tbody>
+              <tr><td>Research slots</td><td class="num">1</td><td class="act"><span class="g-btn sm">Production</span></td></tr>
+              <tr><td>Station</td><td class="num">HOME</td><td class="act"><span class="g-btn sm">Stations</span></td></tr></tbody></table></div>
+        </div>
       </div>
-      <div class="kc"><div class="cap">Research section: Ready, enough packs <span>DEPOT, Vector thrust</span></div>
-        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Research</span><span class="n">Slot 3</span></div>
-          <div class="g-amt"><span class="g-sel" style="flex:1">Slot 3</span><span class="g-btn pri">Research</span></div>
-          <div class="g-it"><span class="ic c-res"></span><span class="nm">Research pack</span><span class="ct">need <b>20</b> have <b class="h">60</b></span></div>
-          <div class="g-it"><span class="ic c-res"></span><span class="nm">Advanced research pack</span><span class="ct">need <b>10</b> have <b class="h">22</b></span></div></div></div></div>
-      <div class="kc"><div class="cap">Ready, short of a pack <span>YARD, Vector thrust; Research stays live</span></div>
-        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Research</span><span class="n">Slot 3</span></div>
-          <div class="g-amt"><span class="g-sel" style="flex:1">Slot 3</span><span class="g-btn pri">Research</span></div>
-          <div class="g-it"><span class="ic c-res"></span><span class="nm">Research pack</span><span class="ct">need <b>20</b> have <b class="h">34</b></span></div>
-          <div class="g-it short"><span class="ic c-res"></span><span class="nm">Advanced research pack</span><span class="ct">need <b>10</b> have <b class="h">4</b></span></div></div></div></div>
-      <div class="kc"><div class="cap">Locked <span>YARD, T3 composites</span></div>
-        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Needs</span><span class="n">3</span></div>
-          <div class="g-btns start"><span class="g-node sm done">Armor plate</span><span class="g-node sm done">Freight hulls</span><span class="g-node sm">Line speed II</span></div></div>
-          <div class="g-sec rule"><div class="g-sh"><span class="t">Research</span><span class="n">Slot 3</span></div>
-          <div class="g-amt"><span class="g-sel" style="flex:1">Slot 3</span><span class="g-btn dis">Research</span></div></div></div></div>
+    </div></div><figcaption><span class="cap"><b>Research, 1 owned station, a Locked node picked.</b> Not docked. The select holds one option and costs nothing. T2 metallurgy needs three nodes: Twin PDC is done, Torpedo bays is the queue head, Line speed I has 9 of 20 units kept from a Cancel. Research stays live: Queue +2 counts what it adds, Line speed I, then T2 metallurgy, behind the queue (decision 43). Line speed I resumes at 9 units. The Research pack count is red: the hold has 18 of the 40 the node needs, so the node will stand Blocked unless packs reach HOME (decision 46).</span><button type="button" data-hw>Theme: Phosphor</button><button type="button" data-native>1:1</button></figcaption></figure>
+
+    <h3 id="research-parts">Research: node states, the Research row, the queue and the links</h3>
+    <div class="kitbox" id="research-states">
+      <div class="kc w"><div class="cap">Node chip <span>tree size, then the Needs size; queue place at the right; units on the bottom edge</span></div>
+        <div class="g-btns start"><span class="g-node done">T2 metallurgy</span><span class="g-node run">Pierce PDC<span class="q">1</span><i class="p" style="width:40%"></i></span><span class="g-node blk">Truss frames<span class="q">1</span><i class="p red" style="width:0%"></i></span><span class="g-node qd">Vector thrust<span class="q">2</span></span><span class="g-node">Torpedoes<i class="p kept" style="width:40%"></i></span><span class="g-node">Deep mining</span><span class="g-node lock">T3 composites</span><span class="g-node sel">Storage I</span></div>
+        <p class="dim" style="font-size:11px;margin:0">Done is filled. The queue head is Running with at least one Research slot, Blocked (red edge) when the hold lacks a unit's packs. A queued node has its place. Units done show on the bottom edge: bright on the head, dim elsewhere (kept after a Cancel). Ready is plain, Locked is dashed and dim, the picked node glows (phosphor) or has the accent ring (hardware).</p>
+      </div>
+      <div class="kc"><div class="cap">Research row: Ready <span>YARD, Deep mining</span></div>
+        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Research</span></div>
+          <div class="g-amt"><div class="g-barrow" style="flex:1"><span class="g-bar mute"><i style="width:0%"></i></span><span class="v">0 <span class="u">%</span></span></div><span class="g-btn pri">Research</span></div></div></div></div>
+      <div class="kc"><div class="cap">Ready, units kept <span>YARD, Torpedoes: Research resumes at 6 of 15</span></div>
+        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Research</span></div>
+          <div class="g-amt"><div class="g-barrow" style="flex:1"><span class="g-bar mute"><i style="width:40%"></i></span><span class="v">40 <span class="u">%</span></span></div><span class="g-btn pri">Research</span></div></div></div></div>
+      <div class="kc"><div class="cap">Queued, not the head <span>YARD, Vector thrust; chip Queued 2</span></div>
+        <div class="g-panel"><div class="g-dh"><span class="name">Vector thrust</span><span class="g-tag">T2</span><span class="g-st wait">Queued 2</span></div>
+          <div class="g-sec"><div class="g-sh"><span class="t">Research</span></div>
+          <div class="g-amt"><div class="g-barrow" style="flex:1"><span class="g-bar mute"><i style="width:0%"></i></span><span class="v">0 <span class="u">%</span></span></div><span class="g-btn">Cancel</span></div></div></div></div>
+      <div class="kc"><div class="cap">Head, Blocked <span>OUTPOST, Truss frames: no Research pack</span></div>
+        <div class="g-panel"><div class="g-dh"><span class="name">Truss frames</span><span class="g-tag">T1</span><span class="g-st bad">Blocked</span></div>
+          <div class="g-sec"><div class="g-sh"><span class="t">Research</span></div>
+          <div class="g-amt"><div class="g-barrow" style="flex:1"><span class="g-bar red"><i style="width:0%"></i></span><span class="v">0 <span class="u">%</span></span></div><span class="g-btn">Cancel</span></div>
+          <div class="g-it short"><span class="ic c-res"></span><span class="nm">Research pack</span><span class="ct">need <b>20</b> have <b class="h">0</b></span></div></div></div></div>
+      <div class="kc"><div class="cap">Head, no Research slot <span>DEPOT with every slot on a recipe</span></div>
+        <div class="g-panel"><div class="g-sec"><div class="g-sh"><span class="t">Queue</span><span class="n">2</span><span class="r"><span class="lbl">Slots</span><span class="short">0</span><span class="u">/ 4</span><span class="lbl">Time</span><span class="dim">-</span></span></div>
+          <div class="g-queue" data-rs-queue="DEPOT" data-slots="0"></div></div></div></div>
       <div class="kc"><div class="cap">Done <span>YARD, Armor plate</span></div>
         <div class="g-panel"><div class="g-dh"><span class="name">Armor plate</span><span class="g-tag">T2</span><span class="g-tag nav">YARD</span><span class="g-st">Done</span></div>
-          <dl class="g-kv"><dt>Needs</dt><dd>T2 metallurgy</dd><dt>Opens</dt><dd>Armor plate, 2 sections</dd></dl>
+          <dl class="g-kv"><dt>Units</dt><dd>20 <span class="u">/ 20</span></dd></dl>
           <p class="dim" style="margin:0;font-size:11px">No Research section.</p></div></div>
-      <div class="kc w"><div class="cap">Production: a research slot <span>the Recipe column reads Work; a node row has the tag Research (decision 40)</span></div>
-        <div class="xs"><table class="g-tb"><colgroup><col style="width:96px"><col style="width:36px"><col><col style="width:120px"><col style="width:150px"><col style="width:150px"><col style="width:90px"></colgroup>
+      <div class="kc w"><div class="cap">Production: Research slots <span>the Work column; a Research slot works on its station's queue head (decision 42)</span></div>
+        <div class="xs"><table class="g-tb"><colgroup><col style="width:96px"><col style="width:36px"><col><col style="width:120px"><col style="width:170px"><col style="width:150px"><col style="width:90px"></colgroup>
           <thead><tr><th class="s up">Station</th><th>#</th><th>Work</th><th>State</th><th>Progress</th><th>Missing</th><th class="num">Time left</th></tr></thead>
           <tbody>
             <tr><td><span class="g-tag nav">YARD</span></td><td class="dim">1</td><td><span class="g-ic c-part"></span>Alloy plate</td><td><span class="g-st">Running</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:60%"></i></span></div></td><td class="dim">-</td><td class="num">4 <span class="u">s</span></td></tr>
-            <tr class="sel"><td><span class="g-tag nav">YARD</span></td><td class="dim">2</td><td><span class="g-ic c-res"></span>Pierce PDC <span class="g-tag dim">Research</span></td><td><span class="g-st">Running</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span><span class="v">4 / 10</span></div></td><td class="dim">-</td><td class="num">2:48</td></tr>
-            <tr><td><span class="g-tag nav">OUTPOST</span></td><td class="dim">1</td><td><span class="g-ic c-res"></span>Truss frames <span class="g-tag dim">Research</span></td><td><span class="g-st bad">Blocked</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:0%"></i></span><span class="v">0 / 20</span></div></td><td class="short">Research pack</td><td class="num dim">-</td></tr>
+            <tr class="sel"><td><span class="g-tag nav">YARD</span></td><td class="dim">2</td><td><span class="g-ic c-res"></span>Research <span class="dim">Pierce PDC</span></td><td><span class="g-st">Running</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:40%"></i></span><span class="v">4 / 10</span></div></td><td class="dim">-</td><td class="num">18 <span class="u">s</span></td></tr>
+            <tr><td><span class="g-tag nav">YARD</span></td><td class="dim">3</td><td><span class="g-ic c-res"></span>Research <span class="dim">Pierce PDC</span></td><td><span class="g-st">Running</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:70%"></i></span><span class="v">4 / 10</span></div></td><td class="dim">-</td><td class="num">9 <span class="u">s</span></td></tr>
+            <tr><td><span class="g-tag nav">OUTPOST</span></td><td class="dim">1</td><td><span class="g-ic c-res"></span>Research <span class="dim">Truss frames</span></td><td><span class="g-st bad">Blocked</span></td><td><div class="g-barrow"><span class="g-bar"><i style="width:0%"></i></span><span class="v">0 / 20</span></div></td><td class="short">Research pack</td><td class="num dim">-</td></tr>
+            <tr class="mut"><td><span class="g-tag nav">RIDGE</span></td><td class="dim">4</td><td><span class="g-ic c-res"></span>Research</td><td><span class="g-st off">Idle</span></td><td></td><td class="dim">-</td><td class="num dim">-</td></tr>
           </tbody></table></div>
-        <p class="dim" style="font-size:11px;margin:0">Production lists every slot, so a research slot is a row here too. Stop works on it; its detail shows the same research card with Open in Research. The slot's recipe select lists recipes only: a node starts from Research.</p>
+        <p class="dim" style="font-size:11px;margin:0">The bar is the slot's unit; the count is the head's units at the station, the same in each slot on it. A Research slot with an empty queue is Idle. The slot's work select lists Research first, then the recipes that run there. Stop empties the slot as for a recipe; the queue stays. Its detail panel is the head's card with Open in Research (the head picked).</p>
+      </div>
+      <div class="kc"><div class="cap">Production: the slot work select, open <span>Research, then recipes</span></div>
+        <div class="g-amt"><span class="g-sel open" style="flex:1">Research</span><span class="g-btn">Stop</span></div>
+        <div class="g-menu"><span class="op on">Research<span class="r">Pierce PDC <span>4 / 10</span></span></span><span class="grp">Recipes</span><span class="op">Alloy plate<span class="r">6 s</span></span><span class="op">Steel<span class="r">12 s</span></span><span class="op">Advanced research pack<span class="r">20 s</span></span></div>
       </div>
       <div class="kc"><div class="cap">Stations hub: Research summary <span>beside Credits, Production, Inventory, Ships, Jobs</span></div>
         <div class="g-sec"><div class="g-sh"><span class="t">Research</span><span class="n">7 / 24</span><span class="r"><span class="g-tag">T2</span><span class="g-btn sm">Show in Research</span></span></div>
-          <table class="g-tb"><colgroup><col style="width:22px"><col><col style="width:110px"></colgroup><tbody>
-            <tr><td class="dim">2</td><td><span class="g-ic c-res"></span>Pierce PDC</td><td><span class="g-st">Running</span></td></tr></tbody></table>
-          <dl class="g-kv"><dt>Ready</dt><dd>8</dd><dt>Recipe time</dt><dd>-10 <span class="u">%</span></dd></dl></div>
+          <dl class="g-kv"><dt>Queue</dt><dd>3</dd><dt>Head</dt><dd>Pierce PDC <span class="u">4 / 10</span></dd><dt>Research slots</dt><dd>2 <span class="u">/ 3</span></dd><dt>Recipe time</dt><dd>-10 <span class="u">%</span></dd></dl></div>
       </div>
       <div class="kc"><div class="cap">Map Open in: an owned station <span>one more link row; no verb on the Map</span></div>
         <div class="g-sec"><div class="g-sh"><span class="t">Open in</span></div>
@@ -1795,22 +1745,13 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       </div>
     </div>
 
-    <h3 id="research-cost">Research: what the picker costs</h3>
+    <h3 id="research-rejected">Research: the rejected options (version 31)</h3>
     <div class="scroll"><table class="wide">
-      <thead><tr><th>Task</th><th>A Stations hub</th><th>B Research tab, station row</th><th>C Research tab, every station</th></tr></thead>
+      <thead><tr><th>Option</th><th>What it was</th><th>Why not</th></tr></thead>
       <tbody>
-        <tr class="group"><td colspan="4">1 owned station</td></tr>
-        <tr><td>See its nodes</td><td>Stations, then scroll the hub to Research</td><td>Open the tab: on that station</td><td>Open the tab: one column</td></tr>
-        <tr><td>Start a node</td><td>Node, slot, Research (in the hub)</td><td>Node, slot, Research</td><td>Cell, slot, Research</td></tr>
-        <tr class="group"><td colspan="4">5 owned stations</td></tr>
-        <tr><td>Which stations know Line speed II?</td><td>Pick 5 rows, scroll 5 hubs</td><td>5 clicks on the station row</td><td>None: one row</td></tr>
-        <tr><td>Where to send packs?</td><td>Pick 5 rows, read each hold</td><td>5 clicks, read each summary</td><td>None: the overview, nothing picked</td></tr>
-        <tr><td>Start a node at a station you are not docked at</td><td>Row, scroll, node, Research</td><td>Station, node, Research</td><td>Cell, Research</td></tr>
-        <tr class="group"><td colspan="4">12 owned stations</td></tr>
-        <tr><td>Layout</td><td>The list grows; no change</td><td>The row becomes a select: 2 clicks per station</td><td>12 columns of 96 px: the table scrolls sideways inside the section, Node stays</td></tr>
-        <tr class="group"><td colspan="4">Shape and build</td></tr>
-        <tr><td>The tree's edges (spine, branches)</td><td>Yes</td><td>Yes</td><td>No: Tier column in tree order; Needs chips in the detail</td></tr>
-        <tr><td>New parts</td><td>Tree widget, a hub section that holds its own node card</td><td>New tab, tree widget, station row</td><td>New tab, <code>data_table</code>, the node chip; no tree widget</td></tr>
+        <tr><td>A Stations hub</td><td>A Research section after Production in an owned station's hub, with the tree and the node card inside the hub. No new tab.</td><td>Owner chose B. The node card had no detail panel of its own, and the hub grew a second scroll.</td></tr>
+        <tr><td>B with a station row</td><td>B as built here, but a row of station buttons at the left of the head; a select past about 6 stations.</td><td>Owner: a dropdown, not a list. The select costs one more click and holds any count of stations.</td></tr>
+        <tr><td>C every station on one table</td><td>Rows are the 24 nodes, columns the owned stations; a cell is the node at that station. Version 31 recommended it: no station to pick first.</td><td>Owner chose B. C has no tree; the owner wants the Factorio tree. The pack overview of C lives on as the Packs table of the station panel.</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -1850,16 +1791,20 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="old">(none)</td><td class="new">Contraband: Refused</td><td>key value of a lawful civilization</td></tr>
         <tr><td class="old">(none)</td><td class="new">Ceasefire at</td><td>Factions Open in row to the Map</td></tr>
         <tr><td class="old">(none)</td><td class="new">Faction</td><td>Map Open in row to Factions</td></tr>
-        <tr class="group"><td colspan="3">Research (version 31)</td></tr>
+        <tr class="group"><td colspan="3">Research (version 32)</td></tr>
         <tr><td class="old">(none)</td><td class="new">Research</td><td>tab row, after Production (decision 38); Stations hub section; Map Open in row</td></tr>
-        <tr><td class="old">researched, available, locked</td><td class="new">Done, Ready, Locked</td><td>node chip and table cell (the spec's mock words)</td></tr>
-        <tr><td class="old">Units 4 / 10</td><td class="new">4 / 10, Units</td><td>running cell; key value</td></tr>
-        <tr><td class="old">RESEARCH, STOP</td><td class="new">Research, Stop</td><td>Research section buttons, after the slot select</td></tr>
-        <tr><td class="old">Research pack 34 / 12</td><td class="new">need 10 have 34</td><td>Research section card, as on the recipe card; red when short</td></tr>
+        <tr><td class="old">RESEARCH YARD (head)</td><td class="new">YARD T2 7 / 24</td><td>station select at the left of the head, and each of its options (decision 37)</td></tr>
+        <tr><td class="old">researched, available, locked</td><td class="new">Done, Ready, Locked</td><td>node chip, detail head (the spec's mock words)</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Running, Blocked, Queued 2</td><td>the queue head with a Research slot, the head short of packs, a later queue place</td></tr>
+        <tr><td class="old">RESEARCH, STOP (slot)</td><td class="new">Research, Cancel</td><td>detail panel only, at the right end of the percentage bar (decision 40)</td></tr>
+        <tr><td class="old">Units 4 / 10</td><td class="new">40 %, Units 4 / 10</td><td>percentage bar; key value</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Queue, Slots, Time</td><td>Queue strip head under the tree</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Queue +2</td><td>Research section head of a Locked node: what one press adds (decision 43)</td></tr>
+        <tr><td class="old">Research pack 34 / 12</td><td class="new">need 12 have 34</td><td>pack card, as on the recipe card; red when short</td></tr>
         <tr><td class="old">(none)</td><td class="new">Needs, Opens</td><td>node detail sections</td></tr>
-        <tr><td class="old">(none)</td><td class="new">Bonuses, Packs</td><td>station research, on a station head pick</td></tr>
-        <tr><td class="old">(none)</td><td class="new">Research, Advanced, Expert</td><td>pack column heads of the overview</td></tr>
-        <tr><td class="old">Recipe (Production column)</td><td class="new">Work</td><td>Production table; a node row has the tag Research</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Bonuses, Packs (Have, Queue)</td><td>station research, with nothing picked</td></tr>
+        <tr><td class="old">Recipe (Production column)</td><td class="new">Work</td><td>Production table; a Research slot reads Research and the head's name</td></tr>
+        <tr><td class="old">(none)</td><td class="new">Research</td><td>first option of a Production slot's work select (decision 42)</td></tr>
         <tr><td class="old">(none)</td><td class="new">Show in Research</td><td>Stations hub Research section</td></tr>
         <tr class="group"><td colspan="3">Ship</td></tr>
         <tr><td class="old">Salvage, Delete</td><td class="new">Remove, Gives back, Remove section</td><td>section, button</td></tr>
@@ -1956,14 +1901,23 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       <li><span class="q">What the Inventory detail panel shows with nothing picked <span class="tag ok">Approved A, 2026-11-29</span></span><ul class="opts"><li><b>A the hold summary, and no first-row pick</b>: the ship's name, then Hold (used / capacity) with the hold bar at panel width, Items and Value (the sum of the Value column), then a Categories table (Category, Items, Weight, Value), one row per filter category in filter order, zeros dim. The first-row pick dies (<code>inventory/items.rs:778-797</code>): the view opens with nothing picked. A pick lasts until its row leaves the shown rows (sold, moved, filtered out); a click on the table area under the rows clears it. The pick is kept while the interface is closed (<code>inventory/mod.rs:187-192</code>).</li><li><b>B the summary only when no row shows</b>: keep the first-row pick; the summary shows for an empty hold or a filter with no rows. Smallest change, but a player with cargo never sees it.</li><li><b>C blank, as today</b>: with no row there is no pick, and the panel spawns nothing (<code>items.rs:928-958</code>).</li><li><b>Rejected, option 3: cargo cells</b> in the blank table area, filled by weight: a new widget that repeats the hold meter, in the area the table keeps for rows.</li><li><b>Rejected, option 4: a dim row at 0 for every item</b>, as Craft lists a recipe at Can make 0: a long list of zeros, and undocked it lists items the player cannot get.</li></ul><span class="rec"><b>Rec</b>A. Empty, it reads as an empty hold from numbers only (0 / 2.4 t, 0 items, 0 cr); full, it is the hold at a glance. It is the Map's rule: with nothing picked the panel is the page's overview (<code>map/detail.rs:239</code>, <code>:1119</code>). A second click on the picked row does not clear the pick, because a double click moves the stack (<code>items.rs:1668-1695</code>). Cost: one summary view and a tally per category from the hold; no new kit part (<code>stat_row</code>, <code>bar</code>, <code>data_table</code>); no save change.</span></li>
       <li><span class="q">A filter with no items</span><ul class="opts"><li><b>A dim, still live</b>: an option dims when no row of its category shows in Your ship or the Target. All never dims. A press still filters. The dim is the theme's disabled label colour on a live option: a marker the button paint reads, with no new theme field.</li><li><b>B disabled</b> (<code>InteractionDisabled</code>, the kit look today): the shown filter can lose its last item (sell the last Torpedo under Ammo), which leaves a selected option that is disabled, or forces a jump to All under the player.</li><li><b>C hide it</b>: the row changes width as items come and go, so each option moves under the pointer.</li><li><b>D a count in each option</b> (Raw 4): the owner rejected count text in filters and legends (2026-11-27). The counts go in the Categories table instead (decision 35).</li></ul><span class="rec"><b>Rec</b>A. The dim changes no row, so a filter still only filters. Empty, every option but All dims at once; full, only the empty categories dim. Today an option has no dim state (<code>items.rs:507-541</code>), and a button paints six states with no live dim (<code>nova_ui/src/theme/config.rs:438-458</code>), so the paint change goes in the kit, theme-owned, and is checked in both themes.</span></li>
 
-    <p class="note" style="margin-top:var(--s2)"><b>Owner question 2026-11-30: Research (version 31).</b> Open; each has a recommendation. Mechanics: <a href="../20261130-091537/DESIGN-research-and-station-switch.html#research">task 20261130-091537, section 2</a> (approved). Mockups: <a href="#research">Research</a>; costs: <a href="#research-cost">what the picker costs</a>.</p>
+    <p class="note" style="margin-top:var(--s2)"><b>Owner question 2026-11-30: Research (versions 31 and 32).</b> Decision 37 set by the owner (B, with a station select); decision 40 set by the owner (Research queues, Cancel keeps units). The rest are open; each has a recommendation. Mechanics: <a href="../20261130-091537/DESIGN-research-and-station-switch.html#research">task 20261130-091537, section 2</a> (approved; decision 6 revised 2026-11-30). Mockups: <a href="#research">Research</a>; rejected layouts: <a href="#research-rejected">the rejected options</a>.</p>
     <ol class="decisions" style="counter-reset:d 36">
-      <li><span class="q">Where Research lives</span><span class="rec"><b>Brief</b>Owner, 2026-11-30: "update the UI design page with research, probably will have to add it to the station tab or would a new Research page make sense? I mean the issue i have with research page is that you need to select a station to see it's research tree"</span><ul class="opts"><li><b>A Stations hub</b>: a Research section after Production in an owned station's hub, with the tree, the picked node's card and its verbs. The station is already picked in the list (docked first). No new tab. No comparison: with 5 stations, one question about one node is 5 picks and 5 scrolls; the section holds a node card of its own inside the hub.</li><li><b>B Research tab, one station's tree, a station row</b>: never opens on an empty pick: the station you are switched to (<code>StationHelm</code>), else the docked owned station, else the last one viewed, else the first owned one. A row of owned stations with their tiers, at the left of the head, switches the tree in one click; past about 6 stations it becomes a select. 1 station: no cost. 5: one click per station, and still no comparison.</li><li><b>C Research tab, every station on one table</b>: rows are the 24 nodes in tree order with Tier and Opens; columns are the owned stations, in the Stations list order, docked first; a cell is Done, the units of a running node, Ready or Locked. A cell pick shows the node at that station with its verbs; nothing is picked first. 1 station: one column. 5: one look.</li><li><b>D C with a Tree view</b>: a segmented Stations / Tree at the left of the head; Tree is option B for the picked station. The picture of the spine, for one more view and the tree widget.</li></ul><span class="rec"><b>Rec</b>C. It removes the owner's problem: there is no station to pick, and more stations make the page more useful, not slower. The questions research asks (which station, which node, where to send packs) are answered by one table and its overview. It is the reason of decision 17: Production is one table of every slot, not a section per station. It needs no tree widget: <code>data_table</code> plus one node chip; the Tier column in tree order and the Needs chips carry the spine. The columns are every owned station and no filter changes them; past the width the table scrolls sideways inside its section with Node fixed. D can follow if the owner wants the picture; it adds a view and changes nothing in C. This replaces the spec's entry "from the station's Stations entry" (task 20261130-091537, the Research view note); the hub keeps a summary that links here (decision 41).</span></li>
-      <li><span class="q">Where the Research tab sits (if C, B or D)</span><ul class="opts"><li><b>A after Production</b>: Map, Ship, Inventory, Jobs, Ships, Stations, Production, Research, Factions. The three station pages sit together; Factions moves to 9th.</li><li><b>B 9th, after Factions</b>: no tab moves.</li></ul><span class="rec"><b>Rec</b>A. Research runs in Production slots, so the two sit side by side in the row and in the M Next ring. Factions is opened least (the reason of decision 26). Nine tabs fill about 640 px of the 1600 px mockup row; fit at 1280 px is not yet checked in game. Cost: one more entry in the pane array and <code>next()</code> (<code>pane.rs:92</code>, <code>:143</code>).</span></li>
-      <li><span class="q">What the Research detail panel shows</span><ul class="opts"><li><b>A three states, one panel</b>: nothing picked: the overview (Done, Running and Ready counts; one row per owned station with its tier, nodes done and the packs in its hold, a short pack red). A station head: that station's research (tier, nodes done, slots, Bonuses with zeros dim, Packs, Open in Stations and Production). A cell: the node at that station: Needs as node chips, Opens, then Research with the slot select and Research or Stop above the recipe card (packs need / have for the units not started, the unit's time and progress, unit n of N), then Open in Production and Stations.</li><li><b>B the cell only</b>: nothing picked opens on the first Ready cell of the docked station.</li></ul><span class="rec"><b>Rec</b>A. It is the page rule of decision 35: with nothing picked the panel is the page's overview. Bonuses have no other place. One recipe card for a slot's work, recipe or node (decision 3). A short pack count is red, the kit's short rule (the spec's mock showed amber). Research stays live with a short pack, as a Production slot takes a recipe with a missing input: the slot stands Blocked and Production names the pack. Locked: Research disabled, and the Needs chips show which needs are not done. Done: no Research section.</span></li>
-      <li><span class="q">Research and the Production page</span><ul class="opts"><li><b>A start in Research, show in Production</b>: Production's Recipe column reads Work; a node row has the tag Research, its units in Progress and a missing pack in Missing; Stop works on it; its detail is the same card with Open in Research. The slot's recipe select lists recipes only.</li><li><b>B start in both</b>: the Production select lists recipes, then the station's Ready nodes, grouped.</li></ul><span class="rec"><b>Rec</b>A. One place starts a node, where its needs and its state at every station show; Production stays the page for slots. A recipe picked on a research slot replaces the node, and its done units are kept (<code>research_units</code>, task 20261130-091537).</span></li>
-      <li><span class="q">Links into Research</span><ul class="opts"><li><b>A three links</b>, each opening Research with the station's column head picked: the Stations hub gets a Research section (tier, nodes done, running nodes, Ready count, the recipe time bonus) with Show in Research, beside Credits, Production, Inventory, Ships and Jobs; the Map station detail gets an Open in row Research with nodes done, for an owned station only; a research slot in Production has Open in Research (the cell picked). The tab key keeps the last pick, else nothing picked; while switched to a station (<code>StationHelm</code>) its column head is picked.</li><li><b>B the tab only</b>: no links.</li></ul><span class="rec"><b>Rec</b>A. Detail panels link out (principle 11). The Map shows a count and a link, no verb. With option A of decision 37 the same three places link to the Stations hub instead.</span></li>
+      <li><span class="q">Where Research lives <span class="tag ok">Owner B, 2026-11-30</span></span><span class="rec"><b>Brief</b>Owner, 2026-11-30: "update the UI design page with research, probably will have to add it to the station tab or would a new Research page make sense? I mean the issue i have with research page is that you need to select a station to see it's research tree"</span><ul class="opts"><li><b>A Stations hub</b>: a Research section in an owned station's hub. No new tab.</li><li><b>B Research tab, one station's tree</b>: the tree of one owned station, picked at the left of the head. It never opens on an empty pick: the station you are switched to (<code>StationHelm</code>), else the docked owned station, else the last one viewed, else the first owned one.</li><li><b>C Research tab, every station on one table</b>: nodes by stations, no tree (the version 31 recommendation).</li></ul><span class="rec"><b>Owner</b>B, 2026-11-30: "I like option B, but instead of a list of stations it should be a dropdown". The station picker is a kit select (the Inventory Target select), not a row. Its options are the docked owned station first, then the owned stations in the Stations list order; each names the station, its tier and its count of done nodes (YARD T2 7 / 24). 1 station: one option, no cost. 12 stations: the list grows; the head does not. A and C are kept short in <a href="#research-rejected">the rejected options</a>.</span></li>
+      <li><span class="q">Where the Research tab sits</span><ul class="opts"><li><b>A after Production</b>: Map, Ship, Inventory, Jobs, Ships, Stations, Production, Research, Factions. The three station pages sit together; Factions moves to 9th.</li><li><b>B 9th, after Factions</b>: no tab moves.</li></ul><span class="rec"><b>Rec</b>A. Research runs in Production slots (decision 42), so the two sit side by side in the row and in the M Next ring. Factions is opened least (the reason of decision 26). Nine tabs fill about 640 px of the 1600 px mockup row; fit at 1280 px is not yet checked in game. Cost: one more entry in the pane array and <code>next()</code> (<code>pane.rs:92</code>, <code>:143</code>).</span></li>
+      <li><span class="q">What the Research detail panel shows</span><ul class="opts"><li><b>A two states, one panel</b>: nothing picked: the station's research: name, Owned, tier; Done, Queue and Research slots; Bonuses (zeros dim); Packs with Have and Queue (what the whole queue still needs; a Have under it is red); Open in Production and Stations. A node: the head with its state chip (Done, Running, Blocked, Queued n, Ready, Locked); Queue place, Units, Slots, Time left; Needs as node chips; Opens; the Research section: the percentage bar with Research or Cancel at its right end, then the pack card for the units not done (need / have, the unit's time and live progress, the units it makes); Open in Production and Stations.</li><li><b>B the node only</b>: nothing picked opens on the queue head, else the first Ready node.</li></ul><span class="rec"><b>Rec</b>A. It is the page rule of decision 35: with nothing picked the panel is the page's overview. Bonuses and the pack totals of the queue have no other place. The bar and its verb share one row, as the amount and its verb do on Inventory (decision 20). One recipe card for a slot's work (decision 3). A short pack is red (the kit's short rule). Done: no Research section.</span></li>
+      <li><span class="q">How research starts and stops <span class="tag ok">Owner, 2026-11-30</span></span><span class="rec"><b>Brief</b>Owner, 2026-11-30: "rather than choosing a research to do in the dropdown on the right details panel I would rather have a "research" button or something like in factorio and then the research would queue and you can "cancel" it but it would still stay at whatever percentage it got"</span><ul class="opts"><li><b>A Research queues, Cancel keeps</b>: the detail panel has no slot select. Research adds the node to the end of the station's research queue (with its missing prerequisites ahead of it, decision 43). A queued or running node shows Cancel in its place. Cancel takes the node out of the queue (decision 47); its units stay, the bar keeps its percentage, and Research again resumes from there.</li><li><b>B version 31</b>: a slot select and Research or Stop per node; one slot runs one node.</li></ul><span class="rec"><b>Owner</b>A. Research and Cancel are the page's only verbs, both in the detail panel; the tree and the Queue strip pick, they never act. Research is never disabled: a Done node has no Research section, and a queued node shows Cancel. Both work from anywhere, as every ledger command (<code>station_ledger.rs:921-1052</code>). Production keeps the slots: a slot's work select lists Research, then recipes (decision 42).</span></li>
+      <li><span class="q">Links into Research</span><ul class="opts"><li><b>A three links</b>, each opening Research on that station with nothing picked: the Stations hub gets a Research section (tier, nodes done, Queue, the head with its units, Research slots, the recipe time bonus) with Show in Research; the Map station detail gets an Open in row Research with nodes done, for an owned station only; a Research slot in Production has Open in Research, which picks the queue head. The tab key keeps the last station and pick; while switched to a station (<code>StationHelm</code>) that station.</li><li><b>B the tab only</b>: no links.</li></ul><span class="rec"><b>Rec</b>A. Detail panels link out (principle 11). The Map shows a count and a link, no verb.</span></li>
     </ol>
+    <p class="note" style="margin-top:var(--s2)"><b>Version 32: the research queue.</b> Open; each has a recommendation. Decision 42 is decision 15 of the research spec; the spec owns the mechanics, this page the screens.</p>
+    <ol class="decisions" style="counter-reset:d 41">
+      <li><span class="q">Who runs the queue</span><ul class="opts"><li><b>(a) Research slots</b>: a Production slot's work is <code>Recipe(id)</code> or <code>Research</code> (no node). Every Research slot at a station works on the head of that station's queue, one unit each at a time, from the station's hold. A unit runs as a recipe batch does today: the slot banks time only while the hold covers one unit's packs, and at the unit's time it eats them and adds one unit (<code>produce_slot</code>, <code>station_ledger.rs:661-693</code>). More Research slots, faster research, like more Factorio labs.</li><li><b>(b) a clock of its own</b>: the queue runs one unit at a time per station, without slots.</li><li><b>(c) idle slots research</b>: an empty slot (<code>make: None</code>) works on the head with no setting.</li></ul><span class="rec"><b>Rec</b>(a). The slot already settles live each frame and frozen in steps, and saves in the ledger (<code>settle_ledger</code>, <code>station_ledger.rs:575-606</code>), so research gets no second clock and no second saved job. The player still chooses each slot for crafting or research, and the slot count sets the speed. (b) adds that clock and makes slots irrelevant. (c) starts eating packs in a slot the player emptied on purpose, with no way to hold a slot idle. Packs leave at the end of a unit, not its start (spec version 3 said start): a Cancel then loses at most the banked time of a unit, never a pack. <strong>Production:</strong> the Work cell reads Research and the head's name dim; State is Running, Blocked (the head is short of a unit's packs; Missing names the pack) or Idle (empty queue); Progress is the slot's unit bar with the head's units; the detail is the head's card with the work select (Research) and Stop, and Open in Research.</span></li>
+      <li><span class="q">Research on a Locked node</span><ul class="opts"><li><b>A queue the missing prerequisites first</b>, as Factorio: Research adds every prerequisite not done and not queued, in tree order, then the node. Each keeps its units. The section head counts what the press adds (Queue +2).</li><li><b>B Research disabled</b> until every prerequisite is done.</li></ul><span class="rec"><b>Rec</b>A. It is the Craft rule the owner asked for on 2026-11-27: one Make queues the craftable prerequisites first (decision 24). With B, Heavy railgun at a station with only the T1 core is eleven presses in the right order. The queue keeps one rule true: every queued node's prerequisites are done or ahead of it.</span></li>
+      <li><span class="q">Queue length</span><ul class="opts"><li><b>A no number cap</b>: each node is queued once at most, so the queue holds at most the nodes not done (24 in the base tree).</li><li><b>B 8 entries</b>, as the Craft queue (decision 24).</li><li><b>C 1</b>: no queue, one node at a time.</li></ul><span class="rec"><b>Rec</b>A. With decision 43, Heavy railgun at a station with only the T1 core adds 11 entries; a cap of 8 would refuse it with nothing on the screen to say why. The tree bounds the queue already. The Queue strip is one row that scrolls sideways inside its section past its width; the head count says how many.</span></li>
+      <li><span class="q">Queue order</span><ul class="opts"><li><b>A first in, first out</b>: prerequisites ahead of what needs them; no reorder verb. To move a node to the back, Cancel and Research it: its units stay.</li><li><b>B a First verb</b> in the detail panel: moves the node, with its queued prerequisites, to the head.</li><li><b>C drag</b> in the Queue strip.</li></ul><span class="rec"><b>Rec</b>A. Kept units make Cancel then Research a free move to the back, so order costs no new verb. B can follow if play asks for it. C is not a kit part, and the strip only picks.</span></li>
+      <li><span class="q">The head is short of packs</span><ul class="opts"><li><b>A it waits</b>: the head stands Blocked; Research slots bank nothing (as a recipe slot short of an input, <code>station_ledger.rs:676-680</code>); Production names the pack in Missing; the station panel's Packs row is red.</li><li><b>B skip</b>: the slots work on the first queued node whose unit packs the hold covers.</li></ul><span class="rec"><b>Rec</b>A. The order the player set holds, and the state shows in four places with no sentence. B researches out of order behind the player. Cancel on the head moves the queue on in one press, with no loss.</span></li>
+      <li><span class="q">What Cancel takes with it</span><ul class="opts"><li><b>A the node and every queued node that needs it</b>, as Factorio: each keeps its units. Cancel on the head: the Research slots go to the next head; the banked time toward the cancelled unit is lost (at most one unit's time), its packs are not.</li><li><b>B Cancel disabled</b> while a queued node needs the node.</li><li><b>C the node only</b>: a node that needs it stays, and the queue stops at it.</li></ul><span class="rec"><b>Rec</b>A. It keeps the rule of decision 43: every queued node's prerequisites are done or ahead of it. B makes the player cancel from the back. C leaves a head that can never run.</span></li>
+      <li><span class="q">The station is lost</span><ul class="opts"><li><b>A the queue closes with the books</b>: a destroyed station closes its ledger (<code>close_ledgers_on_loss</code>, <code>station_ledger.rs:2509-2531</code>), and the queue and the units go with it; the researched set dies with the station root. No sale of a station exists today.</li><li><b>B keep the units</b> by station id for a later buy.</li></ul><span class="rec"><b>Rec</b>A. The station and its research are one thing; a buy keeps the set (spec decision 2), and a destroyed station has nothing to buy back. <strong>Unverified:</strong> whether a neutralized (dead) owned station keeps its ledger; the queue follows the ledger either way.</span></li>
     </ol>
   </div>
 </section>
@@ -1986,7 +1940,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
         <tr><td class="n">8</td><td>Names pass (section 6) for any label the slices left, wiki interface page, changelog.</td><td>Old labels in <code>web/src/wiki/interface.md</code>.</td><td>Low.</td><td>grep for each old label; frames already taken.</td></tr>
         <tr><td class="n">9</td><td>Factions tab (version 29, decisions 26 to 34): <code>InterfacePaneType::Factions</code> as the 8th tab; table with the Standing filter; detail with key values, Neighbours and Ceasefire; Map Standing read only with an Open in row Faction; the ceasefire renames.</td><td>Map Fines block and Pay fine (<code>map/detail.rs:58</code>, <code>:690-694</code>, <code>:758-779</code>), <code>FineRowView</code>, <code>fine_rows</code>, <code>on_pay_fine_button</code>, the Map detail lines (<code>map/stance.rs:97-130</code>), <code>map/settle.rs</code> (moves to <code>factions/ceasefire.rs</code>), every fine and settle name, the payload name <code>Settle</code>. Wiki lines on Pay fine (<code>interface.md:98</code>, <code>:100</code>, <code>scenarios.md:29</code>, <code>create/events.md:1118</code>, <code>create/actions.md:1774</code>).</td><td>Low to medium. Payload rename is <b>(breaking)</b>. Eight tabs at 1280 px. The gate must not change: the Pay fine tests (<code>map/tests.rs:1499-1744</code>) move to Factions, not away.</td><td>A small <code>factions_sandbox</code> playable example: a seeded world with a met Enemy and a charted station that takes it. Frames undocked, docked short, docked ready and after Ceasefire, in phosphor and hardware, beside renders of these mockups. Unit tests: rows list met civilizations only; the five Ceasefire states; a Hostile Neutral has no Ceasefire; the Map shows no verb. Save round trip: save mid-war with offences in the window, a provocation and a running Clears time; Load; the Factions rows, the Clears times and the Ceasefire gate equal the state before the save, and the times keep running from the same clock.</td></tr>
         <tr><td class="n">10</td><td>Empty Inventory (version 30, decisions 35, 36): the hold summary in the Items detail panel with nothing picked; no first-row pick; a click under the rows clears the pick; filter options with no items dim and stay live.</td><td>The first-row pick (<code>inventory/items.rs:778-797</code>) and the blank detail with nothing picked (<code>items.rs:928-958</code>). Any test that reads the first row as the pick.</td><td>Low. The pick rule touches the step keys (<code>items.rs:1740-1776</code>) and the double click; the dim is a new paint on a live kit button, so it must follow the theme, not a local colour.</td><td>The small <code>inventory_sandbox</code> playable example on Xvfb: start undocked with an empty hold, then load the hold. Frames empty with nothing picked, full with nothing picked and full with a pick, in phosphor and hardware, beside these mockups. Unit tests: the per-category tally (items, weight, value) from a hold; an option dims when no shown row has its category, All never dims, and a dim option still filters; a pick whose row leaves the shown rows returns the panel to the summary.</td></tr>
-        <tr><td class="n">11</td><td>Research tab (version 31, decisions 37 to 41), built by slice 4 of task <a href="../20261130-091537/TASK.md">20261130-091537</a> (Research runs: <code>SlotWorkType</code>, <code>research_units</code>, the Research view): <code>InterfacePaneType::Research</code> after Production; the node table with the State filter; the node chip; the detail's three states; the Production Work column and the Research tag; the Stations hub Research section with Show in Research; the Map Open in row Research.</td><td>The spec's entry from the Stations hub (<a href="../20261130-091537/DESIGN-research-and-station-switch.html#research-view">task 20261130-091537, the Research view</a>); recipe-only slot rows in Production (the slot's work is a recipe id today, <code>station_ledger.rs:253-260</code>).</td><td>Medium. Nine tabs at 1280 px. A cell reads three sources (the station's set, <code>research_units</code>, the slot), live or frozen, and must equal the books after settle. A kit table that scrolls sideways is new.</td><td>The spec's slice 7 example <code>station_research_refit</code> gains Research tab frames: 1 and 5 owned stations, nothing picked, a station head picked and a cell picked, in phosphor and hardware, beside renders of these mockups. Unit tests: a cell's state from set, units and slot (Done, running, short, Ready, Locked); the State filter changes rows only; Show in Research picks the column. Save round trip: a node half done at a frozen station shows the same cell and Time left after Load.</td></tr>
+        <tr><td class="n">11</td><td>Research tab (versions 31 and 32, decisions 37 to 48), built by slice 4 of task <a href="../20261130-091537/TASK.md">20261130-091537</a> (Research runs: <code>SlotWorkType</code>, <code>research_queue</code>, <code>research_units</code>, the Research and Cancel commands): <code>InterfacePaneType::Research</code> after Production; the station select with its default rule; the tree widget and the node chip (queue place, units edge); the Queue strip; the detail's two states with the percentage bar and Research or Cancel; the Production Work column, the Research option in the slot work select and the Research slot row; the Stations hub Research section with Show in Research; the Map Open in row Research.</td><td>The spec's entry from the Stations hub and its slot select and Stop on a node (<a href="../20261130-091537/DESIGN-research-and-station-switch.html#research-view">task 20261130-091537, the Research view</a>); recipe-only slot rows in Production (the slot's work is a recipe id today, <code>station_ledger.rs:253-260</code>).</td><td>Medium. Nine tabs at 1280 px. The tree is a new kit part: 24 placed chips and their edges, scaled to the panel. A chip reads four sources (the station's set, <code>research_queue</code>, <code>research_units</code>, its Research slots), live or frozen, and must equal the books after settle.</td><td>The spec's slice 7 example <code>station_research_refit</code> gains Research tab frames: 1 and 5 owned stations, the select open, nothing picked, a Locked node picked (Queue +2), the head picked, in phosphor and hardware, beside renders of these mockups. Unit tests: a chip's state from set, queue, units and slots (Done, Running, Blocked, Queued, Ready with kept units, Locked); the default station rule; Research on a Locked node queues its prerequisites first; Cancel keeps units and takes the nodes that need it. Save round trip: the spec's continuity proof shows the same strip, bars and chips after Load.</td></tr>
       </tbody>
     </table></div>
     <p class="note">Each slice ships its playable example change, its wiki lines and one changelog entry. Proof is small examples and inspected frames only; no full-game runs. Kit first so every page slice is a recomposition, not a restyle.</p>
@@ -2092,68 +2046,70 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
   var part = document.getElementById('partsvg');
   if (part) { iso(part, 167, 62, 70, [[0, 0, 0, HULL, false]]); }
 
-  // Research (version 31): the 24 nodes of task 20261130-091537 section 2 (col, row as in its tree), and five owned stations.
-  // A station lists its done nodes and its running node as [node, units done, short of a pack].
+  // Research (version 32): the 24 nodes of task 20261130-091537 section 2 (col, row as in its tree), and five owned stations.
+  // A station lists its done nodes, its queue in order, its units done per node (kept after a Cancel), its Research slots and whether the head is short of packs.
   var RN = [
-    ['core', 'T1 core', 0, 4, 1, [], 0, 'T1; 5 recipes, 7 sections'],
-    ['twin', 'Twin PDC', 1, 2, 1, ['core'], 10, 'Twin PDC Turret (Kinetic)'],
-    ['torp', 'Torpedo bays', 1, 3, 1, ['core'], 15, 'Torpedo Bay (Serpent), Torpedo Bay (Lance)'],
-    ['ls1', 'Line speed I', 1, 4, 1, ['core'], 20, 'Station recipe time -10%'],
-    ['ammo1', 'Ammo time I', 1, 5, 1, ['core'], 15, 'Ammo recipe time -20%'],
-    ['truss', 'Truss frames', 1, 6, 1, ['core'], 20, 'Truss Section'],
-    ['t2', 'T2 metallurgy', 2, 4, 2, ['twin', 'torp', 'ls1'], 40, 'T2; Steel, Advanced research pack'],
-    ['pierce', 'Pierce PDC', 3, 0, 2, ['t2'], 10, 'PDC Turret (Pierce), Twin PDC Turret (Pierce)'],
-    ['vector', 'Vector thrust', 3, 1, 2, ['t2'], 10, 'Vector Thruster'],
-    ['torpedoes', 'Torpedoes', 3, 2, 2, ['t2', 'torp'], 15, 'Torpedo; Torpedo Bay (Dart)'],
-    ['armor', 'Armor plate', 3, 3, 2, ['t2'], 20, 'Armor plate; Reinforced Hull, Armoured Controller'],
-    ['freight', 'Freight hulls', 3, 4, 2, ['t2'], 20, 'Cargo Hull, Tank Hull, Wide-Gate Docking Port'],
-    ['deep', 'Deep mining', 3, 5, 2, ['t2'], 15, 'Wide Intake, Long Mining Beam'],
-    ['ls2', 'Line speed II', 3, 6, 2, ['t2', 'ls1'], 30, 'Station recipe time -10%'],
-    ['refit1', 'Refit cost I', 3, 7, 2, ['t2'], 25, 'Refit credits -15%'],
-    ['storage', 'Storage I', 3, 8, 2, ['t2'], 25, 'Storage cap +25%'],
-    ['t3', 'T3 composites', 4, 4, 3, ['armor', 'freight', 'ls2'], 40, 'T3; Carbon fibre, Composite, Expert research pack'],
-    ['railgun', 'Railgun', 5, 1.5, 3, ['t3', 'pierce'], 20, 'Rail slug; Railgun Lance'],
-    ['capital', 'Capital thrust', 5, 2.5, 3, ['t3', 'vector'], 20, 'Capital Thruster'],
-    ['solar', 'Solar panels', 5, 3.5, 3, ['t3'], 15, 'Solar Panel'],
-    ['ammo2', 'Ammo time II', 5, 4.5, 3, ['t3', 'ammo1', 'torpedoes'], 25, 'Ammo recipe time -20%'],
-    ['ls3', 'Line speed III', 5, 5.5, 3, ['t3', 'ls2'], 30, 'Station recipe time -10%'],
-    ['refit2', 'Refit cost II', 5, 6.5, 3, ['t3', 'refit1'], 30, 'Refit credits -15%'],
-    ['heavy', 'Heavy railgun', 6, 1.5, 3, ['railgun'], 30, 'Heavy Lance']
-  ].map(function (a) { return { id: a[0], name: a[1], col: a[2], row: a[3], tier: a[4], req: a[5], units: a[6], opens: a[7] }; });
+    ['core', 'T1 core', 0, 4, 1, [], 0],
+    ['twin', 'Twin PDC', 1, 2, 1, ['core'], 10],
+    ['torp', 'Torpedo bays', 1, 3, 1, ['core'], 15],
+    ['ls1', 'Line speed I', 1, 4, 1, ['core'], 20],
+    ['ammo1', 'Ammo time I', 1, 5, 1, ['core'], 15],
+    ['truss', 'Truss frames', 1, 6, 1, ['core'], 20],
+    ['t2', 'T2 metallurgy', 2, 4, 2, ['twin', 'torp', 'ls1'], 40],
+    ['pierce', 'Pierce PDC', 3, 0, 2, ['t2'], 10],
+    ['vector', 'Vector thrust', 3, 1, 2, ['t2'], 10],
+    ['torpedoes', 'Torpedoes', 3, 2, 2, ['t2', 'torp'], 15],
+    ['armor', 'Armor plate', 3, 3, 2, ['t2'], 20],
+    ['freight', 'Freight hulls', 3, 4, 2, ['t2'], 20],
+    ['deep', 'Deep mining', 3, 5, 2, ['t2'], 15],
+    ['ls2', 'Line speed II', 3, 6, 2, ['t2', 'ls1'], 30],
+    ['refit1', 'Refit cost I', 3, 7, 2, ['t2'], 25],
+    ['storage', 'Storage I', 3, 8, 2, ['t2'], 25],
+    ['t3', 'T3 composites', 4, 4, 3, ['armor', 'freight', 'ls2'], 40],
+    ['railgun', 'Railgun', 5, 1.5, 3, ['t3', 'pierce'], 20],
+    ['capital', 'Capital thrust', 5, 2.5, 3, ['t3', 'vector'], 20],
+    ['solar', 'Solar panels', 5, 3.5, 3, ['t3'], 15],
+    ['ammo2', 'Ammo time II', 5, 4.5, 3, ['t3', 'ammo1', 'torpedoes'], 25],
+    ['ls3', 'Line speed III', 5, 5.5, 3, ['t3', 'ls2'], 30],
+    ['refit2', 'Refit cost II', 5, 6.5, 3, ['t3', 'refit1'], 30],
+    ['heavy', 'Heavy railgun', 6, 1.5, 3, ['railgun'], 30]
+  ].map(function (a) { return { id: a[0], name: a[1], col: a[2], row: a[3], tier: a[4], req: a[5], units: a[6] }; });
   var RB = {}; RN.forEach(function (n) { RB[n.id] = n; });
   var RT1 = ['core', 'twin', 'torp', 'ls1'];
   var RS = {
-    HOME: { done: RT1, run: ['ammo1', 7] },
-    YARD: { done: RT1.concat(['t2', 'armor', 'freight']), run: ['pierce', 4] },
-    OUTPOST: { done: RT1.concat(['ammo1']), run: ['truss', 0, true] },
-    DEPOT: { done: RT1.concat(['t2', 'armor', 'freight', 'truss', 'deep']), run: ['ls2', 3] },
-    RIDGE: { done: RT1.concat(['ammo1', 't2', 'armor', 'freight', 'ls2', 'pierce', 'vector', 'torpedoes', 't3', 'railgun', 'solar']), run: ['heavy', 18] }
+    HOME: { done: ['core', 'twin'], queue: ['torp', 'ammo1'], units: { torp: 6, ls1: 9 }, slots: 1 },
+    YARD: { done: RT1.concat(['t2', 'armor', 'freight']), queue: ['pierce', 'vector', 'ls2'], units: { pierce: 4, torpedoes: 6 }, slots: 2 },
+    OUTPOST: { done: RT1.concat(['ammo1']), queue: ['truss'], units: {}, slots: 1, short: true },
+    DEPOT: { done: RT1.concat(['t2', 'armor', 'freight', 'truss', 'deep']), queue: ['ls2', 't3'], units: { ls2: 3 }, slots: 1 },
+    RIDGE: { done: RT1.concat(['ammo1', 't2', 'armor', 'freight', 'ls2', 'pierce', 'vector', 'torpedoes', 't3', 'railgun', 'solar']), queue: ['heavy'], units: { heavy: 18 }, slots: 2 }
   };
-  function rState(st, n) {
+  function rState(st, n, slots) {
     if (st.done.indexOf(n.id) >= 0) { return 'done'; }
-    if (st.run && st.run[0] === n.id) { return 'run'; }
+    var q = st.queue.indexOf(n.id);
+    if (q === 0) { return st.short ? 'blk' : slots > 0 ? 'run' : 'qd'; }
+    if (q > 0) { return 'qd'; }
     return n.req.every(function (r) { return st.done.indexOf(r) >= 0; }) ? 'ready' : 'lock';
   }
-  function rTier(st) { return st.done.indexOf('t3') >= 0 ? 'T3' : st.done.indexOf('t2') >= 0 ? 'T2' : 'T1'; }
-  function rChip(st, n, cell, picked) {
-    var s = rState(st, n), cls = 'g-node' + (cell ? ' sm' : '') + (s === 'ready' ? '' : ' ' + s) + (picked ? ' sel' : '');
-    var label = cell ? { done: 'Done', ready: 'Ready', lock: 'Locked' }[s] : n.name, bar = '';
-    if (s === 'run') {
-      if (cell) { label = st.run[2] ? '<span class="short">' + st.run[1] + ' / ' + n.units + '</span>' : st.run[1] + ' / ' + n.units; }
-      bar = '<i class="p" style="width:' + Math.round(100 * st.run[1] / n.units) + '%"></i>';
+  // One node chip: tree chips carry the queue place at the right; queue strip chips carry it at the left with the percentage.
+  function rChip(st, n, picked, strip, slots) {
+    var s = rState(st, n, slots), q = st.queue.indexOf(n.id), u = st.units[n.id] || 0;
+    var cls = 'g-node' + (s === 'ready' ? '' : ' ' + s) + (picked ? ' sel' : '');
+    var badge = q >= 0 ? '<span class="q">' + (q + 1) + '</span>' : '';
+    var pc = Math.round(100 * u / n.units), bar = '';
+    if (u > 0 || s === 'run' || s === 'blk') {
+      bar = '<i class="p' + (s === 'run' ? '' : s === 'blk' ? ' red' : ' kept') + '" style="width:' + pc + '%"></i>';
     }
-    return '<span class="' + cls + '">' + label + bar + '</span>';
+    if (strip) { return '<span class="' + cls + '">' + badge + '<span class="nm">' + n.name + '</span><span class="pc">' + pc + ' %</span>' + bar + '</span>'; }
+    return '<span class="' + cls + '"><span class="nm">' + n.name + '</span>' + badge + bar + '</span>';
   }
-  document.querySelectorAll('[data-rs-table]').forEach(function (tb) {
-    var names = tb.getAttribute('data-rs-table').split(','), pick = (tb.getAttribute('data-pick') || '@').split('@');
-    var h = '<colgroup><col style="width:150px"><col style="width:52px"><col>' + names.map(function () { return '<col style="width:96px">'; }).join('') + '</colgroup>';
-    h += '<thead><tr><th>Node</th><th class="s up">Tier</th><th>Opens</th>' + names.map(function (nm) { return '<th class="stn">' + nm + ' <span class="u">' + rTier(RS[nm]) + '</span></th>'; }).join('') + '</tr></thead><tbody>';
-    RN.forEach(function (n) {
-      h += '<tr' + (pick[0] === n.id ? ' class="hov"' : '') + '><td class="hi">' + n.name + '</td><td><span class="g-tag">T' + n.tier + '</span></td><td class="dim">' + n.opens + '</td>';
-      names.forEach(function (nm) { var p = pick[0] === n.id && pick[1] === nm; h += '<td class="rc' + (p ? ' pick' : '') + '">' + rChip(RS[nm], n, true, false) + '</td>'; });
-      h += '</tr>';
-    });
-    tb.innerHTML = h + '</tbody>';
+  document.querySelectorAll('[data-rs-legend]').forEach(function (el) {
+    el.className = 'r legend-g';
+    el.innerHTML = '<span class="g-node sm done">Done</span><span class="g-node sm run">Running<i class="p" style="width:40%"></i></span><span class="g-node sm qd">Queued<span class="q">2</span></span><span class="g-node sm">Ready</span><span class="g-node sm lock">Locked</span>';
+  });
+  document.querySelectorAll('[data-rs-queue]').forEach(function (el) {
+    var st = RS[el.getAttribute('data-rs-queue')], pick = el.getAttribute('data-pick');
+    var slots = el.hasAttribute('data-slots') ? +el.getAttribute('data-slots') : st.slots;
+    el.innerHTML = st.queue.map(function (id) { return rChip(st, RB[id], id === pick, true, slots); }).join('');
   });
   document.querySelectorAll('[data-rs-tree]').forEach(function (el) {
     var st = RS[el.getAttribute('data-rs-tree')], pick = el.getAttribute('data-pick'), rh = +el.getAttribute('data-row') || 56;
@@ -2176,7 +2132,7 @@ ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; ma
       html += '<span class="tl" style="left:' + (t[1] * cw) + 'px;width:' + ((t[2] - t[1]) * cw - (cw - cwid)) + 'px">' + t[0] + '</span>';
     });
     RN.forEach(function (n) {
-      html += rChip(st, n, false, n.id === pick).replace('<span class="', '<span style="left:' + (n.col * cw) + 'px;top:' + (top + n.row * rh) + 'px" class="');
+      html += rChip(st, n, n.id === pick, false, st.slots).replace('<span class="', '<span style="left:' + (n.col * cw) + 'px;top:' + (top + n.row * rh) + 'px" class="');
     });
     el.insertAdjacentHTML('beforeend', html);
   });
