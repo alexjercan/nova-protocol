@@ -1106,12 +1106,17 @@ mod serde_tests {
 
     #[test]
     fn the_saved_record_refuses_an_unknown_field() {
-        let saved = "(fired: 2, travel_seconds: 40.5, offer: None, live: None)";
+        let saved =
+            "(fired: 2, travel_seconds: 40.5, offer: None, live: None, retry_seconds: 0.0, \
+                     look_seconds: 1.5)";
         let record: Encounters = ron::from_str(saved).unwrap();
-        assert_eq!(record.fired, 2);
-        let extra = "(fired: 2, travel_seconds: 40.5, offer: None, live: None, rate: 1)";
+        assert_eq!((record.fired, record.look_seconds), (2, 1.5));
+        let extra =
+            "(fired: 2, travel_seconds: 40.5, offer: None, live: None, retry_seconds: 0.0, \
+                     look_seconds: 1.5, rate: 1)";
         assert!(ron::from_str::<Encounters>(extra).is_err());
-        let missing = "(travel_seconds: 40.5, offer: None, live: None)";
+        let missing =
+            "(travel_seconds: 40.5, offer: None, live: None, retry_seconds: 0.0, look_seconds: 1.5)";
         assert!(ron::from_str::<Encounters>(missing).is_err());
     }
 }
