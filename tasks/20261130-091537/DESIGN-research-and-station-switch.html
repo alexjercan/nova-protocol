@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Research and Station Switch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* Layout: a document column for prose and tables; wide tables and game screen mocks scroll sideways inside their frame. */
+/* Layout: a document column for prose and tables; the tree scrolls sideways inside its frame. */
+:root {
+  color-scheme: light;
+  --bg: #f3f7f2; --panel: #ffffff; --raised: #e4f2e7; --rule: #7fb894;
+  --ink: #123b20; --ink-hi: #0a7a35; --ink-dim: #4a7a5a; --ink-lit: #06210f; --ink-inverse: #ffffff;
+  --accent: #a35f00; --danger: #b3261e; --nav: #00658f;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+
+  /* Game screen tokens: the base/phosphor theme palette (crates/nova_ui/src/theme/base.rs). A game screen is always this look. */
+  --g-font: "Nova Iosevka Term", "Iosevka Term", "JetBrains Mono", ui-monospace, monospace;
+  --g-bg: #03060b; --g-surface: #001304; --g-raised: #002b0f;
+  --g-ink: #36ff79; --g-body: #b9ffc9; --g-dim: #19a64f; --g-mute: #0d6e35; --g-lit: #d6ffe4; --g-inv: #04140a;
+  --g-amber: #ffb84a; --g-red: #ff4e42; --g-nav: #4de6ff;
+  --g-l15: rgba(54,255,121,.15); --g-rule: rgba(13,110,53,.6);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+    --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+    --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #03060b; --panel: #001304; --raised: #002b0f; --rule: #0d6e35;
+  --ink: #b9ffc9; --ink-hi: #36ff79; --ink-dim: #19a64f; --ink-lit: #d6ffe4; --ink-inverse: #04140a;
+  --accent: #ffb84a; --danger: #ff4e42; --nav: #36c8ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: var(--s5) var(--s6); display: grid; gap: var(--s6); }
+h1, h2, h3 { font-family: var(--mono); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 700; color: var(--ink-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-inverse); background: var(--ink-hi); padding: 6px 10px; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-hi); letter-spacing: 0.02em; }
+p { margin: 0; max-width: 72ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { color: var(--ink-lit); }
+section { display: grid; gap: var(--s4); border: 1px solid var(--rule); background: var(--panel); min-width: 0; }
+section > h2 { margin: -1px -1px 0; }
+.body { display: grid; gap: var(--s4); padding: 0 var(--s4) var(--s4); min-width: 0; }
+.body > * { min-width: 0; }
+header { display: grid; gap: var(--s3); }
+.lead { font-size: 17px; color: var(--ink-lit); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); list-style: none; padding: 0; margin: 0; }
+.chips li { font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--rule); padding: 6px 8px; color: var(--ink); }
+.chips b { color: var(--ink-hi); font-weight: 700; }
+.note { font-size: 13px; color: var(--ink-dim); }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--rule); background: var(--bg); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { font: 600 11px/1.3 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--panel); }
+td { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+td.nw { white-space: nowrap; }
+td.n { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+td.ev { font: 12px/1.45 var(--mono); color: var(--ink-dim); overflow-wrap: anywhere; }
+td.old-t { font: 12px/1.45 var(--mono); color: var(--danger); text-decoration: line-through; text-decoration-thickness: 1px; }
+tr.group td { font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-hi); background: color-mix(in srgb, var(--ink-hi) 8%, var(--bg)); border-bottom: 1px solid var(--rule); }
+td.y { color: var(--ink-hi); font-family: var(--mono); font-size: 12.5px; }
+td.x { color: var(--ink-dim); font-family: var(--mono); font-size: 12px; }
+td.mid { color: var(--accent); font-family: var(--mono); font-size: 12.5px; }
+td.bad { color: var(--danger); font-family: var(--mono); font-size: 12.5px; }
+.wide { min-width: 860px; }
+.mid-t { min-width: 600px; }
+ul.plain, ol.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 78ch; }
+.spike { border: 1px dashed var(--accent); padding: var(--s3) var(--s4); color: var(--ink-lit); display: grid; gap: 6px; }
+.spike b { color: var(--accent); font-family: var(--mono); letter-spacing: 0.08em; }
+.verdict { border: 1px solid var(--ink-hi); padding: var(--s3) var(--s4); background: var(--bg); font-family: var(--mono); font-size: 13px; }
+.verdict.mid { border-color: var(--accent); }
+.decisions { list-style: none; padding: 0; margin: 0; display: grid; border: 1px solid var(--rule); background: var(--bg); counter-reset: d; }
+.decisions > li { counter-increment: d; padding: var(--s3) var(--s4); border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); display: grid; gap: 6px; }
+.decisions > li:last-child { border-bottom: 0; }
+.decisions .q { font-weight: 600; color: var(--ink-lit); }
+.decisions .q::before { content: counter(d) ". "; font-family: var(--mono); color: var(--ink-dim); }
+.decisions .opts { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 14px; }
+.decisions .opts b { font-family: var(--mono); color: var(--ink-hi); font-weight: 600; }
+.decisions .rec { font-size: 14px; }
+.decisions .rec b { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-right: 6px; }
+.tag { display: inline-block; font: 700 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border: 1px solid currentColor; }
+.tag.ok { color: var(--ink-hi); } .tag.bad { color: var(--danger); } .tag.mid { color: var(--accent); } .tag.nav { color: var(--nav); }
+.tier { display: inline-block; font: 700 10.5px/1 var(--mono); padding: 3px 5px; border: 1px solid currentColor; letter-spacing: .04em; }
+.tier.t0 { color: var(--ink-dim); } .tier.t1 { color: var(--ink-hi); } .tier.t2 { color: var(--accent); } .tier.t3 { color: var(--nav); }
+pre.graph { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--rule); background: var(--bg); font: 12px/1.55 var(--mono); color: var(--ink); overflow-x: auto; white-space: pre; }
+pre.graph b { color: var(--ink-hi); font-weight: 700; }
+pre.graph i { color: var(--ink-dim); font-style: normal; }
+pre.graph em { color: var(--accent); font-style: normal; }
+pre.graph s { color: var(--danger); }
+pre.graph, code, .mono { font-variant-ligatures: none; }
+details { border-top: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding-top: var(--s2); }
+details > summary { cursor: pointer; font: 600 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "[+] "; color: var(--ink-hi); }
+details[open] > summary::before { content: "[-] "; }
+details > summary:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+details > .fold { display: grid; gap: var(--s3); padding-top: var(--s3); }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: var(--s2); }
+.stat { border: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); padding: 8px 10px; display: grid; gap: 2px; background: var(--panel); }
+.stat .k { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
+.stat .v { font: 700 18px/1.2 var(--mono); color: var(--ink-hi); }
+.stat .v.mid { color: var(--accent); } .stat .v.bad { color: var(--danger); }
+.stat .s { font-size: 12px; color: var(--ink-dim); }
+
+/* Widget controls. */
+.wgt { display: grid; gap: var(--s3); border: 1px solid var(--rule); background: var(--bg); padding: var(--s3) var(--s4); min-width: 0; }
+.wgt .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wgt .row > span.lbl { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); margin-right: 4px; min-width: 9em; }
+.wgt button { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-hi); background: var(--panel); border: 1px solid var(--rule); padding: 5px 8px; cursor: pointer; }
+.wgt button[aria-pressed="true"] { background: var(--ink-hi); color: var(--ink-inverse); border-color: var(--ink-hi); }
+.wgt button:focus-visible, .wgt input:focus-visible, .wgt select:focus-visible { outline: 2px solid var(--nav); outline-offset: 2px; }
+.wgt input[type="range"] { width: min(320px, 100%); accent-color: var(--ink-hi); }
+.wgt select, .wgt input[type="number"] { font: 600 12px var(--mono); color: var(--ink); background: var(--panel); border: 1px solid var(--rule); padding: 4px 6px; }
+.wgt input[type="number"] { width: 6em; }
+.ro { font: 600 12px var(--mono); color: var(--ink-lit); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 11px var(--mono); color: var(--ink-dim); }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: 3px; margin-right: 5px; }
+.legend .l-in { border-color: var(--accent); } .legend .l-out { border-color: var(--nav); }
+.legend .l-lock { border-top: 2px dashed var(--ink-dim); }
+
+/* Advancement band. */
+.band { display: block; width: 100%; height: auto; font-family: var(--mono); }
+.band .b1 { fill: color-mix(in srgb, var(--ink-hi) 16%, transparent); }
+.band .b2 { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
+.band .b3 { fill: color-mix(in srgb, var(--nav) 18%, transparent); }
+.band .bl { font: 700 12px var(--mono); fill: var(--ink-lit); }
+.band .tk { stroke: var(--ink-dim); }
+.band .tl { font: 10px var(--mono); fill: var(--ink-dim); text-anchor: middle; }
+.band .sm { fill: var(--ink-hi); }
+.band .sl { font: 10px var(--mono); fill: var(--ink); }
+.band .old { stroke: var(--danger); stroke-width: 2; stroke-dasharray: 3 2; }
+.band .oldl { font: 10px var(--mono); fill: var(--danger); text-anchor: middle; }
+
+/* Game screen mock: the phosphor look, square corners. */
+.screen { background: var(--g-bg); color: var(--g-body); font: 13px/1.4 var(--g-font); border: 1px solid var(--g-mute); padding: 10px 12px; display: grid; gap: 8px; min-width: 620px; }
+.screen .hd { display: flex; gap: 10px; align-items: center; color: var(--g-ink); font-weight: 700; letter-spacing: .1em; }
+.screen .chip { border: 1px solid currentColor; padding: 1px 6px; font-size: 11px; }
+.screen .chip.t1 { color: var(--g-ink); } .screen .chip.t2 { color: var(--g-amber); } .screen .chip.t3 { color: var(--g-nav); }
+.screen table { font: 12.5px var(--g-font); }
+.screen th { background: var(--g-surface); color: var(--g-dim); border-bottom: 1px solid var(--g-rule); font: 700 11px var(--g-font); }
+.screen td { border-bottom: 1px solid var(--g-rule); color: var(--g-body); }
+.screen tr.sel td { background: var(--g-l15); color: var(--g-lit); }
+.screen tr.lk td { color: var(--g-mute); }
+.screen tr.lk .chip { color: var(--g-amber); }
+.screen .zero { color: var(--g-red); }
+.screen .btn { display: inline-block; border: 1px solid var(--g-ink); color: var(--g-ink); padding: 2px 10px; font-weight: 700; letter-spacing: .08em; }
+.screen .btn.off { border-color: var(--g-mute); color: var(--g-mute); }
+.screens { display: grid; gap: var(--s3); }
+
+/* Research widget. */
+.rw-out { display: grid; gap: var(--s3); }
+.band .b0 { fill: color-mix(in srgb, var(--ink-dim) 10%, transparent); }
+.band .gen { stroke: var(--ink-dim); stroke-width: 2; }
+.band .genl { font: 10px var(--mono); fill: var(--ink-dim); }
+.band .craft { stroke: var(--ink-hi); stroke-width: 3; }
+.band .craftl { font: 700 11px var(--mono); fill: var(--ink-hi); }
+.band .fill { fill: color-mix(in srgb, var(--ink-hi) 30%, transparent); }
+.band .cap { stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.band .capl { font: 10px var(--mono); fill: var(--danger); }
+.unl { display: grid; gap: 4px; font-size: 13.5px; }
+.unl .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.unl .off { color: var(--ink-dim); opacity: .6; }
+.screen .bar { display: inline-block; width: 120px; height: 8px; border: 1px solid var(--g-dim); vertical-align: middle; position: relative; }
+.screen .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-ink); }
+.screen .kv { display: grid; grid-template-columns: 12em 1fr; gap: 4px 12px; }
+.screen .kv .k { color: var(--g-dim); }
+.screen .tagw { border: 1px solid currentColor; padding: 0 5px; font-size: 11px; }
+.screen .nav { color: var(--g-nav); } .screen .amb { color: var(--g-amber); }
+.screen .dim { color: var(--g-mute); }
+.band#rw-band { min-width: 520px; }
+p code, li code, .verdict code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Research and Station Switch</h1>
+  <p class="lead">A research pack is a T1 product made from iron plate, ceramic and silicon. An owned station consumes packs to raise the advancement that gates its crafting, and only that value. The player switches to an owned station the way they switch to an owned ship, and then refits the station from the catalog.</p>
+  <ul class="chips">
+    <li>Status <b>Draft for review</b></li>
+    <li>Task <b>20261130-091537</b></li>
+    <li>Code at <b>95cf2b6d9</b></li>
+    <li>Built <b>Nothing</b></li>
+    <li>Version <b>1</b></li>
+  </ul>
+  <p class="note">Design pass, 2026-11-30. Read-only: no build, no test run, no frame. All paths are under <code>crates/</code> unless they start with <code>assets/</code>, <code>examples/</code> or <code>tasks/</code>. Line numbers are at 95cf2b6d9. Every count, step and price is provisional. Each decision shows the options and one recommendation; no recommendation is approved. A claim marked <b>Unverified</b> was not run.</p>
+  <div class="spike"><b>OWNER BRIEF 2026-11-30</b>
+    <ul class="plain">
+      <li>"maybe we can do something like "research" and have research packs being craftable and consumed to increase advancement? but what I don't want is modifying the station or the ships".</li>
+      <li>"a consumable crafted (probably from all base resources / or like from plates + ceramic + silicon let's say that increases the advacement, now this doesn't have to modify how the station looks like, only the fact that it will be able to craft more things".</li>
+      <li>"you should be able to "swap" to a station if you own it; that way you should be able to "refit" with catalog items a station (e.g add sections to it)".</li>
+      <li>Rules that apply: salvage, not blueprints; no ship Buy, Switch by dock; UI implies state with no prose; save and load give the exact state; explicit authoring, no silent defaults; no backwards compatibility; every station port holds a ship at once.</li>
+    </ul>
+  </div>
+</header>
+
+<section id="today" aria-labelledby="h-today">
+  <h2 id="h-today">1. Today: advancement, owned stations, Switch, Refit</h2>
+  <div class="body">
+    <div class="stats">
+      <div class="stat"><span class="k">Civilization advancement</span><span class="v">Seed</span><span class="s">pure function of seed and node; never saved</span></div>
+      <div class="stat"><span class="k">Station advancement</span><span class="v">Saved</span><span class="s">a copy per station, in its frozen record</span></div>
+      <div class="stat"><span class="k">Generation readers</span><span class="v">8</span><span class="s">layout, count, parts, stock, roster, ships</span></div>
+      <div class="stat"><span class="k">Runtime readers</span><span class="v">5</span><span class="s">4 crafting and views, 1 credit refill</span></div>
+      <div class="stat"><span class="k">Ship Switch</span><span class="v mid">Wired</span><span class="s">ECS tests cover it; no run here</span></div>
+      <div class="stat"><span class="k">Refit on a station</span><span class="v mid">Half</span><span class="s">apply is generic; subject is the player ship</span></div>
+    </div>
+<pre class="graph"><b>Civilization.advancement</b>  f32, seed + lattice node, never saved          <i>nova_world_base/src/civilizations.rs:11-15, :166-168, :256-258</i>
+   smoothstep(centroid radius / 4,000 km) x (1 +/- 0.1)                         <i>:57-67, :454-461</i>
+   |
+   +-- <em>generation</em>: station hull, station count, known parts, stock, roster, ship layouts
+   |
+   v   written once into the generated design
+<b>StationDesign.advancement</b>   "a generated station writes its civilization's"   <i>nova_scenario/src/objects/station.rs:374-378</i>
+   |   spawn inserts it                                                          <i>station.rs:525</i>
+   v
+<b>StationAdvancement(f32)</b>     component on every station root                <i>nova_gameplay/src/markers.rs:240-246</i>
+   |   frozen into FrozenStation.advancement, thawed back                        <i>station.rs:629, :735-750, :772-787</i>
+   |   a visited cell keeps its record; a save holds the records                 <i>nova_world/src/frozen.rs:56-68; nova_world_base/src/save/mod.rs:336-345</i>
+   |
+   +-- <em>runtime</em>: Craft gate, Production lines, Craft and Production views, Stations page, credit refill</pre>
+    <h3>Every reader of advancement</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Reader</th><th>Reads</th><th>What it sets</th><th>Changes with research?</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="5">Generation: Civilization.advancement, once per world seed</td></tr>
+        <tr><td>Station hull layout</td><td class="n">civ</td><td>Core size 100 to 300 m, ports <code>4 + floor(6a)</code>, turrets <code>4 + floor(12a)</code>, panels from 0.5, size ceiling, visitor extent</td><td class="y">No (looks)</td><td class="ev">nova_world_base/src/station_layout.rs:28-48, :116, :479, :584-608; sector_stations.rs:86-91</td></tr>
+        <tr><td>Station count</td><td class="n">civ</td><td><code>1 + floor(a x tiers)</code> living stations per civilization</td><td class="y">No</td><td class="ev">sector_stations.rs:108-118</td></tr>
+        <tr><td>Known parts</td><td class="n">civ</td><td>The parts a civilization draws, and so <code>StationBuilds</code>, the station catalogue</td><td class="mid">Decision 7</td><td class="ev">ship_parts.rs:553-577; station_layout.rs:709, :807</td></tr>
+        <tr><td>Station stock</td><td class="n">civ</td><td>Role goods, the parts kit, the Material and Parts items of its tier, storage cap, start credits</td><td class="y">No</td><td class="ev">station_layout.rs:687-812</td></tr>
+        <tr><td>Station roster</td><td class="n">civ</td><td>How many workers a station fields</td><td class="y">No</td><td class="ev">nova_gameplay/src/station_fleet.rs:123-125; clusters.rs:2040</td></tr>
+        <tr><td>Ship layouts</td><td class="n">civ</td><td>Weapon slots by size and role; parts a generated ship draws</td><td class="y">No (ships)</td><td class="ev">nova_gameplay/src/market.rs:82-87; ship_layout.rs:1900; nova_gameplay/src/jobs.rs:259</td></tr>
+        <tr><td>Role weights</td><td class="n">civ</td><td>Scavenger falls, armored rises with advancement</td><td class="y">No</td><td class="ev">civilizations.rs:187-205</td></tr>
+        <tr><td>Stance and Factions views</td><td class="n">civ</td><td>Read-only display of a civilization</td><td class="y">No</td><td class="ev">nova_interface/src/factions/view.rs; map/stance.rs</td></tr>
+        <tr class="group"><td colspan="5">Runtime: StationAdvancement, per station, saved</td></tr>
+        <tr><td>Craft gate (docked ship)</td><td class="n">station</td><td>A Station recipe runs only when the station reaches its tier</td><td class="y">Yes: the point</td><td class="ev">nova_gameplay/src/crafting.rs:87-131, :221-228, :575-580, :796-799, :927; nova_ship/src/sections/craft_job.rs:326-336, :430-434</td></tr>
+        <tr><td>Production lines (owned)</td><td class="n">station</td><td>A slot runs a recipe only when the station reaches its tier</td><td class="y">Yes</td><td class="ev">station_ledger.rs:1411-1458, :2391-2425, :2494-2505</td></tr>
+        <tr><td>Craft and Production views</td><td class="n">station</td><td>Dim rows above the tier, the tier chip in the head</td><td class="y">Yes</td><td class="ev">nova_interface/src/craft.rs:541, :549; production/view.rs:340-348, :387</td></tr>
+        <tr><td>Stations page</td><td class="n">station</td><td>The owned station's read, live or frozen</td><td class="y">Yes (chip)</td><td class="ev">nova_interface/src/stations/view.rs:173, :222-238</td></tr>
+        <tr><td>Credit refill while frozen</td><td class="n">station</td><td>Start balance a generated, NOT owned station regains</td><td class="mid">No: owned stations are excluded; decision 6 keeps it on the generation value</td><td class="ev">nova_world_base/src/economy.rs:130-160</td></tr>
+      </tbody>
+    </table></div>
+    <div class="verdict">FINDING: the split the owner asks for already half exists. Looks, sections and ships read the civilization value at generation. A visited station thaws from its record, so nothing re-derives its hull. At runtime only crafting, its views and one credit refill read the station copy.</div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Source.</b> <code>CivilizationField::civilization</code> draws every trait of a civilization from the world seed and its lattice node (<code>civilizations.rs:236-296</code>). The module is PURE (<code>:25-29</code>), and no save stores it. A raise of the civilization value would therefore need a new saved overlay, and every generation reader would see it. That is the coupling the owner does not want.</p>
+      <p><b>The copy.</b> <code>generated_station</code> clamps the civilization value and writes it into <code>StationDesign.advancement</code> (<code>station_layout.rs:695</code>, <code>:808</code>). The spawn puts it on the root as <code>StationAdvancement</code>. <code>freeze_station</code> panics on a root without it and records it; <code>thaw_station</code> puts it back. A cell the player visited keeps a Visited record in <code>FrozenSectors</code>, and the save writes the whole ledger, so a station's copy survives a Load today.</p>
+      <p><b>Credit refill.</b> <code>refill_thawed_station_credits</code> reads <code>StationAdvancement</code> for the start balance a generated station regains. Its query excludes <code>OwnedStationMarker</code>, so a research raise on an owned station cannot reach it. Decision 6 still moves it to the generation value, so the rule is plain: no generation fact reads the research value.</p>
+    </div></details>
+
+    <h3>Owned stations</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Fact</th><th>Today</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>How a station is owned</td><td>Buy station from an Ally civilization while docked. It leaves its civilization, takes the Player side and keeps its own balance and stock.</td><td class="ev">nova_ship/src/sections/station_buy.rs:1-19</td></tr>
+        <tr><td>Ownership record</td><td><code>OwnedStationMarker</code> live; <code>FrozenStation.owned</code> frozen. No list beside it.</td><td class="ev">nova_gameplay/src/markers.rs:155-166; nova_scenario/src/objects/station.rs:613-637</td></tr>
+        <tr><td>Advancement after the buy</td><td>Kept: the station keeps its civilization's copy for good, so a T1 station runs T1 lines for good.</td><td class="ev">station_ledger.rs:2391-2425; tasks/20261129-224433/DESIGN-crafting-tree.html section 4</td></tr>
+        <tr><td>Books</td><td>Hold, balance, workers, production slots, keep list. Every <code>StationLedgerCommand</code> works live or on the frozen record, from anywhere.</td><td class="ev">station_ledger.rs:1-90, :921-1052, :2391-2425</td></tr>
+        <tr><td>Stations page</td><td>Docked station first, then every owned station; hub with Credits, Production, Inventory, Ships, Jobs.</td><td class="ev">nova_interface/src/stations/mod.rs:1-44</td></tr>
+        <tr><td>Hull</td><td>A ship design: <code>StationDesign.hull: ShipDesign</code>, spawned through the spaceship bundle with the station AI controller and no drive.</td><td class="ev">nova_scenario/src/objects/station.rs:362-386, :503-529, :600-611</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Ship Switch: does it work today?</h3>
+    <div class="verdict mid">VERDICT: wired end to end in code, and the swap is covered by five ECS tests, two of them a save and Load. No test or example presses the Ships page Switch. Nothing was run for this page: runtime is <b>Unverified</b>. CI on master stops at compile (run 46249030898, 2026-11-29), so CI gives no recent proof either.</div>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Layer</th><th>What it does</th><th>Evidence</th><th>Proof that exists</th></tr></thead>
+      <tbody>
+        <tr><td>Rule</td><td><code>plan_switch</code>: the target is owned (<code>OwnedShipMarker</code>) or hired, and it is docked to the player's ship or at the station the player is docked at.</td><td class="ev">nova_ship/src/sections/ship_switch.rs:1-20, :77-93, :99-150</td><td class="y">4 unit tests, :168-203</td></tr>
+        <tr><td>Ships page</td><td>A Fleet row and a Parked row show Switch while the rule allows it; else no verb row.</td><td class="ev">nova_interface/src/ships/view.rs:796-804, :1241, :1276; ships/detail.rs:73-87, :164, :173</td><td class="mid">Example asserts the verb shows for a docked hire: examples/playable/ships_stations_sandbox.rs:1074-1169</td></tr>
+        <tr><td>Command</td><td><code>ShipSwitchCommand</code> re-plans, triggers <code>ShipSwitchRequest</code>, clears the Ship page pick.</td><td class="ev">nova_interface/src/deals/switch.rs:43-80; deals/mod.rs:93-113</td><td class="bad">None presses it</td></tr>
+        <tr><td>Swap</td><td>The player root takes the target's hull where it lay; the hull left takes the target's place: fleet slot or parked berth. Redock for 30 frames.</td><td class="ev">nova_scenario/src/objects/station_hulls.rs:1-13, :80-93, :125-200; objects/mod.rs:97</td><td class="y">ECS: tests/station_switch.rs:287, :445, :1012</td></tr>
+        <tr><td>Save</td><td>The switched hull and the hull left save and load as they stood.</td><td class="ev">nova_world_base/src/save/mod.rs:411-416</td><td class="y">ECS: tests/station_switch.rs:835, :916</td></tr>
+        <tr><td>Gap</td><td>A Worker row (an owned ship on a station's books) has no Switch field, so a worker docked beside the player shows no Switch. The player must set its Assignment to Follow first. The rule itself would allow it.</td><td class="ev">ships/view.rs:339-357; ships/detail.rs:135-137</td><td class="mid">Owner call: keep, or add Switch to Worker rows</td></tr>
+        <tr><td>Station target</td><td>A station is never a target: it carries <code>OwnedStationMarker</code>, not <code>OwnedShipMarker</code>, so the rule says NotYours. The swap would also be wrong for a station (section 3).</td><td class="ev">ship_switch.rs:84-86; station_hulls.rs:131-135</td><td class="y">-</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Why not run it.</b> The only example that reaches Switch (<code>ships_stations_sandbox</code>) checks that the verb shows and shoots it; it never presses it. A run would prove less than the ECS tests already assert, and it costs a full game build in a fresh target directory. The swap tests (<code>a_switch_at_a_station_swaps_the_player_into_an_owned_ship_docked_there</code> and four more) drive the same <code>ShipSwitchRequest</code> the pane raises. They were not run here, by the standing rule against local test runs.</p>
+      <p><b>What a cheap proof would be.</b> One autopilot step in <code>ships_stations_sandbox</code> that presses <code>ShipsSwitch</code> and asserts the player root's <code>Name</code> becomes the hire's. It belongs to slice 3, where station Switch reuses that pane.</p>
+    </div></details>
+
+    <h3>Refit today</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Step</th><th>Today</th><th>Can a station use it?</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Subject</td><td>The player ship: <code>StationSite</code> queries <code>With&lt;PlayerSpaceshipMarker&gt;</code>. <code>ShipViewSubject</code> can show another hull, read-only.</td><td class="bad">No: player ship only</td><td class="ev">nova_interface/src/ship/rebuild.rs:114-125, :247-280; ship/sections.rs:26-37, :298-363</td></tr>
+        <tr><td>Catalogue</td><td>The docked partner's <code>StationBuilds</code>, behind the Refit service.</td><td class="mid">A station is its own site; needs a rule</td><td class="ev">rebuild.rs:196-231</td></tr>
+        <tr><td>Payment</td><td>Parts from the ship's hold first, the rest bought from the station; the recipe credits plus the buy go to the station.</td><td class="mid">Paying itself is no payment; needs a rule</td><td class="ev">nova_gameplay/src/inventory.rs:2123-2177; ship/refit.rs:161-260</td></tr>
+        <tr><td>Fit</td><td>A free socket, no overlap, no collision with the docked partner's sections or its parked hulls.</td><td class="y">Yes, generic</td><td class="ev">nova_ship/src/sections/section_add.rs:1-18; ship/refit.rs:528-547; rebuild.rs:283-300</td></tr>
+        <tr><td>Post-build faults</td><td>Disconnected, InvalidSockets, BlockedExit, Underpowered, NoController, LastWeapon.</td><td class="mid">Underpowered is ship-only; port rules missing</td><td class="ev">nova_ship/src/sections/design_sections.rs:404-440</td></tr>
+        <tr><td>Apply</td><td><code>add_design_section</code> takes any ship root with an authored design, writes the design inline and spawns the section under the root's controller.</td><td class="y">Yes: a station root is a ship root</td><td class="ev">nova_scenario/src/objects/spaceship.rs:1870-1960</td></tr>
+        <tr><td>Station rules</td><td>BlockedPort, PortIntoOwnHull, no drive, kept port, size ceiling: checked only when a layout generates.</td><td class="mid">Exist as pure geometry; reuse</td><td class="ev">station_layout.rs:302-363, :1565; nova_ship/src/sections/docking_section/berth_room.rs:1-13</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="research" aria-labelledby="h-research">
+  <h2 id="h-research">2. Research packs</h2>
+  <div class="body">
+    <p>Set the station's generated advancement, the packs it consumes and the step per pack. The thin dim mark is the generation value: it never moves. The bright mark is the craft value. Nothing to the right of the red cap unlocks a recipe.</p>
+    <div class="wgt" id="rw">
+      <div class="row"><span class="lbl"><label for="rw-gen">Generated at</label></span>
+        <input type="range" id="rw-gen" min="0" max="0.6" step="0.01" value="0.08">
+        <span class="ro" id="rw-gen-ro"></span>
+      </div>
+      <div class="row"><span class="lbl"><label for="rw-packs">Packs consumed</label></span>
+        <input type="range" id="rw-packs" min="0" max="60" step="1" value="20">
+        <span class="ro" id="rw-packs-ro"></span>
+      </div>
+      <div class="row" role="group" aria-label="Step per pack"><span class="lbl">Step per pack</span>
+        <button type="button" data-step="0.005" aria-pressed="false">0.005</button>
+        <button type="button" data-step="0.01" aria-pressed="true">0.01 (rec)</button>
+        <button type="button" data-step="0.02" aria-pressed="false">0.02</button>
+      </div>
+      <div class="scroll" style="background: var(--panel)"><svg id="rw-band" class="band" viewBox="0 0 640 132" role="img" aria-labelledby="rw-band-t"><title id="rw-band-t">Advancement 0 to 1 with tier bands, the fixed generation value, the craft value after research and the cap</title></svg></div>
+      <div class="rw-out" aria-live="polite">
+        <div class="stats" id="rw-stats"></div>
+        <div class="unl" id="rw-unl"></div>
+      </div>
+    </div>
+    <p class="note">Bills per pack: 1 Iron plate, 1 Ceramic, 1 Silicon; from ore 2 iron, 2 carbon, 4 stone and 1 water ice (9 ore, every base ore), 6 craft steps, about 44 s on one line. Credits are at ask (128 cr a pack). Ring values: the first four rings read at most 0.15, ring 8 about 0.47 (<code>civilizations.rs:57-67</code>).</p>
+
+    <h3>The recipe</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Option</th><th>Makes</th><th>Needs</th><th>Site, tier, time</th><th>kg</th><th>Bid / ask cr</th><th>Ore bill</th></tr></thead>
+      <tbody>
+        <tr><td class="n">A (rec)</td><td>Research pack <code>ResearchPack</code></td><td>1 Iron plate + 1 Ceramic + 1 Silicon</td><td class="n">Ship, <span class="tier t1">T1</span>, 12 s</td><td class="n">40</td><td class="n">96 / 128</td><td>2 iron, 2 carbon, 4 stone, 1 ice</td></tr>
+        <tr><td class="n">B adds</td><td>Advanced research pack <code>AdvancedResearchPack</code></td><td>1 Steel + 1 Circuit + 1 Panel</td><td class="n">Station, <span class="tier t2">T2</span>, 20 s</td><td class="n">70</td><td class="n">283 / 377</td><td>B is needed for T2 to T3</td></tr>
+        <tr><td class="n">C</td><td>Research pack</td><td>1 of each ore: iron, carbon, stone, water ice</td><td class="n">Station, <span class="tier t1">T1</span>, 12 s</td><td class="n">36</td><td class="n">38 / 51</td><td>4 ore; skips the tree</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Prices follow approved crafting decision 10: bid = 1.25 x the input bids (30 + 21 + 26 = 77 for A), ask = 4/3 bid, written out as plain numbers. The value rule (inputs at ask plus fee at least the output at bid: 103 against 96) and the mass rule (40 kg against 48 kg of inputs) pass (<code>crafting.rs:212-395</code>, approved decision 3). Iron plate, ceramic and silicon between them take all four base ores, so A is the owner's "from all base resources" through the tree.</p>
+
+    <h3>Where a pack is consumed</h3>
+    <div class="screens">
+      <div class="scroll"><div class="screen" aria-label="Stations page mock: owned station detail with Research">
+        <div class="hd">STATIONS <span class="chip">HOME</span> <span class="tagw nav">OWNED</span> <span class="tagw">DOCKED</span> <span class="chip t1">T1</span></div>
+        <div class="kv">
+          <span class="k">Research pack</span><span>12 / 17 &nbsp; <span class="bar"><i style="width: 41%"></i></span> &nbsp;<span class="chip t1">T1</span> -&gt; <span class="chip t2">T2</span></span>
+          <span class="k">Amount</span><span>12 &nbsp;<span class="btn">MAX</span> <span class="btn">RESEARCH</span></span>
+          <span class="k">Credits</span><span>4 210 cr</span>
+          <span class="k">Production</span><span>2 slots &nbsp;<span class="dim">Show in Production</span></span>
+        </div>
+        <div><span class="btn">SWITCH</span></div>
+      </div></div>
+      <div class="scroll"><div class="screen" aria-label="Stations page mock: owned station at the cap">
+        <div class="hd">STATIONS <span class="chip">YARD</span> <span class="tagw nav">OWNED</span> <span class="chip t3">T3</span></div>
+        <div class="kv">
+          <span class="k">Research pack</span><span>8 &nbsp;<span class="bar"><i style="width: 100%"></i></span> &nbsp;<span class="chip t3">T3</span></span>
+          <span class="k">Amount</span><span class="dim">0 &nbsp;<span class="btn off">MAX</span> <span class="btn off">RESEARCH</span></span>
+        </div>
+      </div></div>
+    </div>
+    <p class="note">Mocks, not frames. <code>12 / 17</code> is packs in the station's hold against packs to the next tier floor. The bar fills toward that floor. The chips show the tier now and the next one. At the cap the row keeps the count and the full bar; Amount and Research disable. No sentence states what the counts show. Research works from anywhere, as Credits and Buy slot do.</p>
+
+    <h3>Whose advancement rises</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Option</th><th>Stock</th><th>Prices</th><th>AI stations</th><th>Owned stations</th><th>Saves</th><th>Looks, sections, ships</th></tr></thead>
+      <tbody>
+        <tr><td class="n">A owned station (rec)</td><td class="y">Unchanged: an owned hold restocks nothing</td><td class="y">Unchanged</td><td class="y">Unchanged</td><td class="y">Each station researches on its own</td><td class="y">One f32 per station in its frozen record</td><td class="y">Unchanged by construction</td></tr>
+        <tr><td class="n">B its civilization</td><td class="bad">Every station of the civilization: stock by tier is generation, so either it changes or it disagrees with the tier</td><td class="mid">Craft fees and buys at more stations</td><td class="bad">All of them craft more; the player pays for strangers</td><td class="bad">None: a bought station has left its civilization</td><td class="mid">A new per-civilization table, as stances</td><td class="bad">Civilization value drives layout, count, parts and ships; needs a second civ value to avoid it</td></tr>
+        <tr><td class="n">C the player</td><td class="bad">A T1 station crafts T3 and stocks no T3 input</td><td class="y">Unchanged</td><td class="bad">Every station the player docks at crafts at the player's level</td><td class="y">All at once</td><td class="mid">One f32 on the player</td><td class="y">Unchanged</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Two values, never one</h3>
+<pre class="graph"><b>generation advancement</b>  StationAdvancement(f32)  set at generation, NEVER written again
+   reads: hull layout (already fixed in the record), visitor extent for port checks, credit refill
+<b>research</b>                StationResearch(f32)     0 at spawn; only Research adds to it; owned stations only
+<b>craft advancement</b> = min(generation + research, max(generation, <em>CRAFT_RESEARCH_CAP</em> 0.5))
+   reads: Craft gate, Production lines, Craft and Production views, Stations chip, catalogue tier (decision 7)
+<s>no generation reader may read research</s>: a unit test pins the generation readers to StationAdvancement</pre>
+
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Why the owned station.</b> The owner wants research to change only what a station can craft. An owned station is the only place where the player owns the hold, the lines and the result. Its stock is the player's own hold and does not restock, so no generation table disagrees with a raised tier. AI stations keep the world gradient that approved crafting decision 5 chose: fly outward to craft more, or research a station you own.</p>
+      <p><b>Why not the civilization.</b> Its value is a pure function of the seed and drives the station hull, the station count, the parts it knows and every generated ship. A raise there either changes looks and ships, which the owner refuses, or needs a second saved civilization value that only crafting reads. That second value is option A spread over stations the player does not own. A bought station has also left its civilization (<code>station_buy.rs:7-9</code>), so the player's own stations would gain nothing.</p>
+      <p><b>Why not the player.</b> A player level is an unlock list: it reads as a blueprint, which the owner refuses, and approved crafting decision 5 already rejected player unlock state. It also lets a T1 station craft T3 recipes whose inputs it never stocks.</p>
+      <p><b>Why a cap at 0.5.</b> T3 is the top tier and opens at 0.5 (<code>crafting.rs:104-111</code>). A pack past 0.5 would buy nothing, so Research disables there. A station generated past 0.5 shows the full bar and never researches. If a T4 ever lands, the cap moves with it.</p>
+      <p><b>Step size.</b> At 0.01 a pack, one tier band (0.25) is 25 packs: 225 ore and about 18 minutes on one line. An inner-ring station at 0.05 needs 20 packs to T2 and 45 to T3. The number is provisional; it is authored in the price table so a balance pass is a content change.</p>
+    </div></details>
+
+    <ol class="decisions">
+      <li><span class="q">The pack recipe</span><ul class="opts"><li><b>A one pack</b>: 1 Iron plate + 1 Ceramic + 1 Silicon, T1, for every tier step.</li><li><b>B two packs</b>: A for T1 to T2, an advanced pack from Steel + Circuit + Panel (T2) for T2 to T3.</li><li><b>C straight from ore</b>: one of each of the four ores.</li></ul><span class="rec"><b>Rec</b>A. It is the owner's example and its three inputs already take all four base ores. B makes T3 need a T2 station first, which is a real tree, but it doubles the content and the UI for a step the cap already prices. C skips the tree the owner just approved.</span></li>
+      <li><span class="q">How the game knows a pack, and its category</span><ul class="opts"><li><b>A role item</b>: <code>ItemRoleType::ResearchPack</code>, engine code spends it; a new <code>ItemCategoryType::Research</code> that no generated station stocks; the step <code>research_step</code> a required field of <code>StationEconomyRule</code>.</li><li><b>B role item in Parts</b>: generated stations then stock it with their tier's Parts (<code>station_layout.rs:764-779</code>), so packs are bought anywhere.</li><li><b>C authored catalog</b>: <code>ResearchDesign { item, step }</code> beside consumables, so a mod adds packs.</li></ul><span class="rec"><b>Rec</b>A. One pack needs no catalog. A new category keeps generated stock byte-identical and keeps packs crafted, not bought. It costs a filter entry, a color and an icon mask, as Material did. <b>(breaking)</b> for mods: the role item must exist.</span></li>
+      <li><span class="q">Where a pack is consumed</span><ul class="opts"><li><b>A Research row on the owned station's Stations detail</b>: an amount and Research take packs from the station's hold, from anywhere. A new <code>StationLedgerCommand::Research</code> on live or frozen books.</li><li><b>B Use from the player's Inventory</b> while docked at an owned station, as a consumable.</li><li><b>C Production slot</b> that eats packs over time.</li><li><b>D automatic</b>: each settle spends the packs in the hold.</li></ul><span class="rec"><b>Rec</b>A. One explicit verb, instant, no in-flight state to save. Packs reach the hold by a Production line there or by Give. B ties a station effect to the ship's consumable model (one timed effect per ship). C needs a recipe with no output item. D spends packs the player meant to sell.</span></li>
+      <li><span class="q">Whose advancement rises</span><ul class="opts"><li><b>A owned station</b>.</li><li><b>B its civilization</b>.</li><li><b>C player</b>.</li></ul><span class="rec"><b>Rec</b>A. See the table: it is the only option that changes crafting alone, with no AI station, stock, price, look or ship affected.</span></li>
+      <li><span class="q">Step, cap and curve</span><ul class="opts"><li><b>A linear</b>: each pack adds <code>research_step</code> (0.01); the craft value caps at 0.5.</li><li><b>B packs per tier</b>: a fixed count jumps to the next floor, whatever the start.</li><li><b>C shrinking</b>: each pack adds <code>k x (1 - a)</code>.</li></ul><span class="rec"><b>Rec</b>A. A station near a floor needs fewer packs, which the counts show with no text. B throws away the generated value; C makes the count to the next tier hard to read and never quite reaches a floor.</span></li>
+      <li><span class="q">Keep generation apart from crafting</span><ul class="opts"><li><b>A one value</b>: Research writes <code>StationAdvancement</code> in place.</li><li><b>B two values</b>: <code>StationAdvancement</code> stays the generation value; a new saved <code>StationResearch</code>; <code>craft_advancement()</code> is their capped sum, and only crafting reads it.</li><li><b>C tier</b>: replace the craft f32 with <code>CraftTierType</code> plus a pack counter.</li></ul><span class="rec"><b>Rec</b>B. The generation value stays true for its readers: the visitor extent a port check needs (section 4) and the credit refill. Research is its own saved number. C is clean but rewrites every <code>runs_at(Option&lt;f32&gt;)</code> caller for no player-visible gain.</span></li>
+      <li><span class="q">Does research open catalogue rows</span><ul class="opts"><li><b>A no</b>: <code>StationBuilds</code> stays what the civilization knew at generation.</li><li><b>B yes, by tier</b>: when an owned station's craft tier rises, every catalog section whose own tier (<code>CraftTierType::of(section.advancement)</code>) it reaches joins its <code>StationBuilds</code>. Nothing is added to the hull.</li><li><b>C no gate</b>: an owned station's catalogue lists every section; parts are the only gate.</li></ul><span class="rec"><b>Rec</b>B. "Able to craft more things" includes assembling the sections its new parts build; approved crafting lint already ties each section's advancement to its parts' tiers. Ships refitting there see the same rows. The hull, its look and its sections change only when the player adds one. A keeps T2 sections out of reach at a T2 station; C makes research pointless for sections.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="switch" aria-labelledby="h-switch">
+  <h2 id="h-switch">3. Switch to an owned station</h2>
+  <div class="body">
+<pre class="graph"><b>dock</b> the flown ship at an owned, living station
+   |  Stations page, Docked row: <b>Switch</b>                      <i>same verb, same place rule as a ship: together at one station</i>
+   v
+<b>StationHelm(Some(station))</b>   new resource, saved
+   ship stays docked at its port, PlayerSpaceshipMarker stays on the ship root
+   camera  chase orbit about the station root, distance from its hull envelope
+   Ship page     subject = the station, editable (Catalogue, Place, Delete, Repair)
+   Inventory     the station's hold, Give/Take with the docked ship
+   Production    the station's lines (as today)
+   flight        none: a station has no drive; Undock (D) hidden
+   turrets       stay with the station AI
+   |  Stations page or Ships page, the docked ship's row: <b>Switch</b>
+   v
+<b>StationHelm(None)</b>   camera and Ship page back on the ship, still docked</pre>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Concern</th><th>While switched to the station</th><th>Reuses</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Entry</td><td>Docked at the owned, living station: Switch on its Docked row in the Stations page. A derelict owned station shows no Switch.</td><td>Stations detail verbs; the dock rule of <code>plan_switch</code></td><td class="ev">stations/mod.rs:10-31; ship_switch.rs:84-93</td></tr>
+        <tr><td>Flight</td><td>None. The ship stays docked; the station holds the helm, as today for a docked ship. Undock hides.</td><td>Station helm</td><td class="ev">station.rs:503-511, :600-611</td></tr>
+        <tr><td>Camera</td><td>The chase rig takes the station root as target; the offset scales with the station's hull envelope radius.</td><td><code>ChaseCameraInput</code> takes any target</td><td class="ev">nova_ship/src/camera/chase.rs:1-20; camera/rig.rs:183-184</td></tr>
+        <tr><td>Ship page</td><td>Shows the station, editable: Sections, Catalogue, Place, Delete, Repair. Head tag <code>STATION</code>.</td><td><code>ShipViewSubject</code> generalised to an editable subject</td><td class="ev">ship/sections.rs:26-37, :298-363</td></tr>
+        <tr><td>Weapons</td><td>Station AI keeps its PDCs. No player aim.</td><td>Station AI</td><td class="ev">station.rs:503-511</td></tr>
+        <tr><td>Map, HUD</td><td>Map centres on the station. The HUD stays the ship's.</td><td>-</td><td class="ev"><b>Unverified</b>: HUD readers of the player root while docked</td></tr>
+        <tr><td>Way back</td><td>Switch on the docked ship's row (Stations or Ships page) clears the helm. A Load keeps the switch.</td><td>Ships page detail verbs</td><td class="ev">ships/detail.rs:73-87</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Why not the ship swap.</b> A ship Switch rebuilds the player's root from the target's record and parks or fleets the hull left (<code>station_hulls.rs:95-124</code>). On a station that would make the player root a thrusterless station and leave a ship-shaped hole where the station stood: its books, workers, ports, post and PDC reserve key on the station root. A Switch must not move a station.</p>
+      <p><b>Why not move the player marker.</b> <code>PlayerSpaceshipMarker</code> has 443 readers in 131 non-test files: flight input, HUD, camera, the save's <code>SavedPlayer</code>, combat sides, docking. Moving it to a station would make each one meet a hull with no drive.</p>
+      <p><b>What Switch means here.</b> The owner's purpose is to refit the station "with catalog items". A helm that points the camera and the Ship page at the station gives exactly that, keeps the physical rule (the player must be there, docked), and changes no ownership or body. The verb word stays Switch so it reads as the ship Switch.</p>
+    </div></details>
+    <ol class="decisions" style="counter-reset: d 7">
+      <li><span class="q">Switch entry point</span><ul class="opts"><li><b>A docked</b>: the Stations page's Docked row, owned and living, shows Switch.</li><li><b>B from anywhere</b>: every owned row in the Stations page shows Switch.</li><li><b>C Map</b>: an owned station mark has Switch.</li></ul><span class="rec"><b>Rec</b>A. It is the ship rule: two hulls together at one place. B is remote control the ship Switch refuses; C puts a verb on the Map, which the owner keeps for stations and job marks only.</span></li>
+      <li><span class="q">What a station Switch moves</span><ul class="opts"><li><b>A hull swap</b> of a ship Switch.</li><li><b>B player marker</b> onto the station root.</li><li><b>C helm subject</b>: <code>StationHelm(Option&lt;Entity&gt;)</code>; the ship stays docked; camera, Ship page and Inventory follow the subject.</li></ul><span class="rec"><b>Rec</b>C. A and B fail as the explanation says. C touches the camera target and the Ship page subject only, and the refit half already takes any ship root.</span></li>
+      <li><span class="q">Controls, camera and the way back</span><ul class="opts"><li><b>A orbit and back by Switch</b>: chase orbit about the station; no flight, no aim; Undock hidden; Switch on the ship's row returns.</li><li><b>B free camera</b>: the WASD rig flies round the station; Esc returns.</li><li><b>C turret aim</b> as on a ship, plus A.</li></ul><span class="rec"><b>Rec</b>A. One rig the player knows; the same verb in and out. B adds a second camera mode for one page; C hands the player a station's guns, which no request asks for.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="refit" aria-labelledby="h-refit">
+  <h2 id="h-refit">4. Refit an owned station from the catalog</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Rule</th><th>Ship refit today</th><th>Station refit</th><th>Check</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">What the catalogue lists</td></tr>
+        <tr><td>Rows</td><td>The docked station's <code>StationBuilds</code></td><td>The station's own <code>StationBuilds</code>, grown by tier (decision 7); no drive family</td><td class="ev">rebuild.rs:196-231; station_layout.rs:807</td></tr>
+        <tr><td>Advancement gate</td><td>None at refit; the civilization knew the rows</td><td>A section shows when the craft tier reaches its tier; above it, dim with its tier chip, Place disabled, as a Craft row</td><td class="ev">approved crafting decision 7</td></tr>
+        <tr class="group"><td colspan="4">What it costs</td></tr>
+        <tr><td>Parts</td><td>Ship's hold first, then bought from the station</td><td>The station's own hold only; no market buys from itself</td><td class="ev">inventory.rs:2170-2177</td></tr>
+        <tr><td>Credits</td><td>The recipe's credits, paid to the station</td><td>The recipe's credits from the station's balance, spent (a sink)</td><td class="ev">BuildRecipe: inventory.rs:1818-1840</td></tr>
+        <tr class="group"><td colspan="4">Where a section may go</td></tr>
+        <tr><td>Fit</td><td>Free socket, no overlap, no hit on the docked partner</td><td>Same, plus no hit on any docked or parked hull and no rock within reach</td><td class="ev">section_add.rs:1-18; rebuild.rs:283-300</td></tr>
+        <tr><td>Ports face outward</td><td>-</td><td>After the change, the DOCK corridor of every port meets nothing of the station (<code>PortIntoOwnHull</code>)</td><td class="ev">station_layout.rs:361-363, :1737; berth_room.rs</td></tr>
+        <tr><td>Every port holds a ship</td><td>-</td><td>No berth stands in another port's corridor (<code>BlockedPort</code>), for <code>station_visitor(generation advancement)</code></td><td class="ev">station_layout.rs:352-360, :593-603, :1715, :1759</td></tr>
+        <tr><td>No drive</td><td>-</td><td>A thruster is no station part: not listed, refused at plan</td><td class="ev">station_layout.rs:50-55</td></tr>
+        <tr><td>Kept port</td><td>-</td><td>The kept port cannot be deleted or swapped</td><td class="ev">station.rs:381-386</td></tr>
+        <tr><td>Size</td><td>-</td><td>The hull stays inside <code>SECTOR_STATION_CLEARANCE_MAX</code> (2 km)</td><td class="ev">station_layout.rs:44-48; nova_world/src/lib.rs:35-39</td></tr>
+        <tr><td>Post-build</td><td>Disconnected, InvalidSockets, BlockedExit, NoController, LastWeapon, Underpowered</td><td>All but Underpowered; a removal that leaves no weapon or no computer kills a station, so it is refused</td><td class="ev">design_sections.rs:404-440</td></tr>
+        <tr><td>Only new faults</td><td>A change is refused only for a fault it makes</td><td>Same: a port that failed a rule before the change does not block an add elsewhere</td><td class="ev">design_sections.rs:442-446</td></tr>
+      </tbody>
+    </table></div>
+    <div class="scroll"><div class="screen" aria-label="Ship page mock while switched to a station">
+      <div class="hd">SHIP <span class="chip">HOME</span> <span class="tagw nav">STATION</span> <span class="chip t2">T2</span></div>
+      <table><thead><tr><th>Part</th><th>Needs</th><th>Tier</th><th>Cost</th><th>In hold</th></tr></thead>
+      <tbody>
+        <tr class="sel"><td>PDC turret</td><td>1 Armor plate, 1 Frame, 1 Mechanism, 1 Panel</td><td><span class="chip t1">T1</span></td><td>60 cr</td><td>3 / 4</td></tr>
+        <tr><td>Docking port, wide</td><td>1 Armor plate, 2 Frame, 1 Mechanism, 1 Panel</td><td><span class="chip t2">T2</span></td><td>90 cr</td><td>5 / 5</td></tr>
+        <tr class="lk"><td>Solar panel</td><td>1 Circuit, 1 Composite, 1 Frame</td><td><span class="chip">T3</span></td><td>-</td><td>-</td></tr>
+      </tbody></table>
+      <div><span class="btn">PLACE</span> <span class="btn off">PLACE</span> <span style="color: var(--g-dim)">(on a T2 row, then on the T3 row)</span></div>
+    </div></div>
+    <p class="note">Mock, not a frame; parts and credits are illustrative. A ghost that fails a station rule paints red at its socket, as a ship ghost does; no refusal line.</p>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>The generic half.</b> <code>add_design_section</code> already accepts any ship root, writes the design inline and spawns the section under the root's controller (<code>spaceship.rs:1879-1960</code>). A station root is one. The swap and delete observers are the same kind of code. So the build is the subject, catalogue, payment and station rules, not the apply.</p>
+      <p><b>Port rules.</b> The station generator already holds the geometry: <code>DesignPort::blocked_by</code> and the own-hull corridor test (<code>station_layout.rs:1700-1790</code>), on the shared berth geometry (<code>berth_room.rs</code>). A refit calls the same pure checks on the design after the change. The visitor extent comes from the generation value (decision 6), so research never makes old ports fail.</p>
+      <p><b>Payment.</b> An owned station's hold and balance are the player's, and the books already move items and credits in and out from anywhere (Give/Take, Credits In/Out). Paying from the station alone keeps one source and lets its Production lines feed its own refit. Credits are spent, as a worker's run fee is, so a station cannot refit for free.</p>
+    </div></details>
+    <ol class="decisions" style="counter-reset: d 10">
+      <li><span class="q">Who pays for a station refit</span><ul class="opts"><li><b>A station's books</b>: parts from its hold, the recipe's credits from its balance, spent.</li><li><b>B docked ship</b>: parts from the ship's hold, credits from the ship's balance.</li><li><b>C parts only</b>: no credits, as an owned station's craft fee is waived.</li></ul><span class="rec"><b>Rec</b>A. One source, the one Production feeds. B splits a station's build across two books; C drops the credit half that a ship refit pays today.</span></li>
+      <li><span class="q">Station placement rules</span><ul class="opts"><li><b>A ship rules plus the station rules</b> in the table, checked on the design after the change, only for faults the change makes.</li><li><b>B ship rules only</b>.</li><li><b>C re-run the whole generated-layout check</b> after each change.</li></ul><span class="rec"><b>Rec</b>A. It keeps the owner's port rules (outward, every port holds a ship) for hand-built changes. B lets a turret close a port. C refuses most changes, because a generated layout also counts ports and turrets for its advancement.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="save" aria-labelledby="h-save">
+  <h2 id="h-save">5. Save impact: everything saves exactly</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>State</th><th>Live</th><th>Saved in</th><th>Today</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td>Research value</td><td><code>StationResearch(f32)</code> on the station root</td><td>New required <code>FrozenStation.research</code>; written through on a frozen record</td><td class="mid">New</td><td>Round trip: research, save, Load, same craft tier and count to next</td></tr>
+        <tr><td>Generation value</td><td><code>StationAdvancement</code></td><td><code>FrozenStation.advancement</code></td><td class="y">Saved</td><td>Unchanged by Research (unit)</td></tr>
+        <tr><td>Packs</td><td>Item stacks in holds</td><td>Holds and storage</td><td class="y">Saved</td><td>Covered by hold round trips</td></tr>
+        <tr><td>Grown catalogue</td><td><code>StationBuilds</code></td><td><code>FrozenStation.builds</code></td><td class="y">Saved</td><td>Round trip after a tier rise</td></tr>
+        <tr><td>Refit station hull</td><td><code>SpaceshipDesign</code> inline, sections</td><td><code>FrozenShip</code> inside <code>FrozenStation</code></td><td class="y">Saved</td><td>Round trip: add a turret, save, Load, same sections and codes</td></tr>
+        <tr><td>Station Switch</td><td><code>StationHelm</code></td><td>New required field on <code>SavedPlayer</code>: the station's <code>GeneratedBodyId</code> or none</td><td class="mid">New</td><td>Continuity: switched, save, Load; camera target and Ship page subject match</td></tr>
+        <tr><td>Camera while switched</td><td>Chase rig state</td><td><code>SavedPlayer.view</code> (<code>CameraView</code>), now about the subject</td><td class="mid">Extend</td><td>Same continuity test</td></tr>
+        <tr><td>Ship page state</td><td>Selection, part in hand</td><td><code>SavedInterface.ship</code></td><td class="y">Saved</td><td>Same continuity test</td></tr>
+        <tr><td>Format</td><td>-</td><td><code>WORLD_SAVE_VERSION</code> v0.18.0 bumps</td><td class="mid">Old worlds refused at the header</td><td>Header refusal test</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Evidence: <code>nova_world_base/src/save/mod.rs:146</code>, <code>:336-405</code>, <code>:411-430</code>; <code>nova_scenario/src/objects/station.rs:626-641</code>; <code>save/interface.rs:325-347</code>. Research is instant, so no job is in flight to save. A save during the 30-frame Switch redock already waits (<code>station_hulls.rs:56-57</code>); a station Switch moves no body, so it has no such window.</p>
+    <ol class="decisions" style="counter-reset: d 12">
+      <li><span class="q">Saves and mods</span><ul class="opts"><li><b>A break and migrate</b>: new required fields, format bump, old worlds refused; the example mod gains nothing it must name except the role item's category; changelog <b>(breaking)</b>.</li><li><b>B optional fields</b> with a default of 0 research and no helm.</li></ul><span class="rec"><b>Rec</b>A. Owner rules: no backwards compatibility, old saves are never a cost, no <code>serde(default)</code>.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="risk" aria-labelledby="h-risk">
+  <h2 id="h-risk">6. What dies, what may break, what fails loudly</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Kind</th><th>Item</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="3">Dies</td></tr>
+        <tr><td class="bad">Craft reads</td><td>Every crafting read of <code>StationAdvancement</code> moves to <code>craft_advancement()</code>; the raw component stays for generation readers only.</td><td class="ev">craft_job.rs:326-336; station_ledger.rs:2407-2425; craft.rs:541, :549; production/view.rs:387; stations/view.rs:222-238</td></tr>
+        <tr><td class="bad">Read-only subject</td><td><code>ShipViewSubject</code> as read-only only: it gains an editable kind for the station helm. Ships page Info keeps the read-only kind.</td><td class="ev">ship/sections.rs:26-37; ships/hull_info.rs</td></tr>
+        <tr><td class="bad">Player-only site</td><td><code>StationSite</code>'s player query: refit, rebuild, delete, held part and ghost resolve the subject instead.</td><td class="ev">rebuild.rs:114-125, :436; ship/held.rs:108; ship/refit.rs</td></tr>
+        <tr class="group"><td colspan="3">May break</td></tr>
+        <tr><td class="mid">Camera</td><td>The rig reads the player root's hull envelope; a station is 100 to 1,500 m. Offset from the hull, not a ship value.</td><td class="ev">camera/rig.rs:183-184; memory: camera offset scales with hull</td></tr>
+        <tr><td class="mid">Station AI</td><td>A turret added to a live station: does the station AI pick it up? <b>Unverified</b>.</td><td class="ev">station.rs:503-511</td></tr>
+        <tr><td class="mid">Docking</td><td>An added port while a worker approaches; berth bookkeeping is a relationship and follows sections, but the approach plan is cached per dock. <b>Unverified</b>.</td><td class="ev">docking_section/connection.rs:226-238; flight/dock_corridor.rs</td></tr>
+        <tr><td class="mid">Rocks</td><td>Sector clearance is measured at generation only; a grown station can reach a nearby rock unless the fit checks rocks.</td><td class="ev">nova_world/src/generation.rs:449, :598-603</td></tr>
+        <tr><td class="mid">Prices</td><td>Station value rises with each section; the bid of an owned station's hull and the SOS bill read section values.</td><td class="ev">station_buy.rs; parked_hull.rs</td></tr>
+        <tr><td class="mid">Stock lint</td><td>A new category touches every match on <code>ItemCategoryType</code> and the Inventory filter.</td><td class="ev">nova_gameplay/src/inventory.rs:337-355</td></tr>
+        <tr><td class="mid">Worker Switch</td><td>An owned ship on a station's books shows no ship Switch today; the station helm makes that gap more visible.</td><td class="ev">ships/view.rs:339-357</td></tr>
+        <tr class="group"><td colspan="3">Fails loudly</td></tr>
+        <tr><td class="y">Lint, then load</td><td>No <code>ResearchPack</code> item, or one not in Research; <code>research_step</code> missing or outside (0, 0.25]; the pack recipe breaks the tier, value or mass rules.</td><td class="ev">crafting.rs:212-395; nova_authoring/src/lint_walk.rs</td></tr>
+        <tr><td class="y">Load</td><td>An old world: refused at its header. A frozen station without <code>research</code>, a player without the helm field: refused (deny_unknown_fields, required).</td><td class="ev">save/mod.rs:146</td></tr>
+        <tr><td class="y">Runtime</td><td>Research on a station not owned, or past the cap: refused, nothing taken, deny cue. A helm on a non-owned or dead station: panic in the handler; the pane offers Switch only where the rule allows.</td><td class="ev">station_ledger.rs:921-1052</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="slices" aria-labelledby="h-slices">
+  <h2 id="h-slices">7. Delivery slices</h2>
+  <div class="body">
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk</th><th>Proof</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Research model: <code>ItemRoleType::ResearchPack</code>, <code>ItemCategoryType::Research</code> (filter, color, mask), the recipe in the builders, <code>research_step</code>, <code>StationResearch</code>, <code>craft_advancement()</code>, the frozen field, the save bump; <code>content gen</code>, lint, example mod.</td><td>Craft reads of the raw value.</td><td>Medium: every craft gate.</td><td>Unit: packs to next tier; generation readers never see research. Round trip of a researched frozen station.</td></tr>
+        <tr><td class="n">2</td><td>Research verb: <code>StationLedgerCommand::Research</code> live and frozen; the Stations detail row; catalogue growth by tier.</td><td>Nothing.</td><td>Low.</td><td>ECS: 17 packs lift a 0.08 station to T2 and the Steel row lights; at the cap Research disables.</td></tr>
+        <tr><td class="n">3</td><td>Station Switch: <code>StationHelm</code>, Switch on the Docked row and back, camera target, Ship page subject, Undock hidden, save field. Press-Switch step for the ship Switch too.</td><td>Read-only-only subject.</td><td>Medium: camera and pane readers.</td><td>ECS plus continuity: switched, save, Load. Example step presses <code>ShipsSwitch</code>.</td></tr>
+        <tr><td class="n">4</td><td>Station refit: subject-aware <code>StationSite</code>; station catalogue; payment from the station's books; station faults; rocks in the fit.</td><td>Player-only site.</td><td>High: refit, rebuild, delete share it.</td><td>Unit: a port into its own corridor refused; a turret in a corridor refused; a turret clear passes. Round trip of a refit station.</td></tr>
+        <tr><td class="n">5</td><td>Playable example <code>station_research_refit</code> (README row): docked at a small owned T1 station with packs aboard; Research to T2; Switch; add a PDC turret; Switch back. Frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Autopilot smoke: assert steps, PASS lines, frames.</td></tr>
+        <tr><td class="n">6</td><td>Docs and changelog: wiki crafting and stations pages; create pages for the role item and <code>research_step</code>; entries under the banner's headings, <b>(breaking)</b> where formats change.</td><td>Old text.</td><td>Low.</td><td>Read the docs back against slices 1 to 4.</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="plain">
+      <li>Affected checks only: <code>nix develop --command cargo check</code> on the touched crates, the new tests by filter, content lint. No workspace tests, no Clippy.</li>
+      <li>Every run: Xvfb, lavapipe, empty <code>ALSA_CONFIG_PATH</code>, sandboxed XDG dirs, its own <code>NOVA_CAPTURE_DIR</code> and target dir. Small examples only; no open-world play.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="glance" aria-labelledby="h-glance">
+  <h2 id="h-glance">8. Decisions at a glance</h2>
+  <div class="body">
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>#</th><th>Decision</th><th>Rec</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>Pack recipe</td><td>One pack: Iron plate + Ceramic + Silicon, T1, Ship site</td></tr>
+        <tr><td class="n">2</td><td>How the game knows a pack</td><td>Role item <code>ResearchPack</code>, new Research category, <code>research_step</code> in the price table</td></tr>
+        <tr><td class="n">3</td><td>Where packs are consumed</td><td>Research row on the owned station's Stations detail, from its hold, from anywhere</td></tr>
+        <tr><td class="n">4</td><td>Whose advancement rises</td><td>The owned station's</td></tr>
+        <tr><td class="n">5</td><td>Step, cap, curve</td><td>Linear 0.01 a pack, cap 0.5 (T3 floor)</td></tr>
+        <tr><td class="n">6</td><td>Generation apart from crafting</td><td>Two values: generation stays, saved <code>StationResearch</code> adds for crafting only</td></tr>
+        <tr><td class="n">7</td><td>Catalogue rows</td><td>Grow by tier on an owned station; nothing added to the hull</td></tr>
+        <tr><td class="n">8</td><td>Switch entry</td><td>Docked at the owned, living station, Stations page</td></tr>
+        <tr><td class="n">9</td><td>What Switch moves</td><td>A helm subject; ship stays docked; no swap, no marker move</td></tr>
+        <tr><td class="n">10</td><td>Controls and way back</td><td>Chase orbit, no flight or aim, Switch back on the ship's row</td></tr>
+        <tr><td class="n">11</td><td>Refit payment</td><td>The station's own hold and balance; credits spent</td></tr>
+        <tr><td class="n">12</td><td>Placement rules</td><td>Ship rules plus outward ports, every port holds a ship, no drive, kept port, 2 km; new faults only</td></tr>
+        <tr><td class="n">13</td><td>Saves and mods</td><td>Break and migrate <b>(breaking)</b></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+</div>
+<script>
+(function () {
+  "use strict";
+  var FLOOR = [0, 0.25, 0.5];
+  var CAP = 0.5;
+  var ORE = { iron: 2, carbon: 2, stone: 4, ice: 1 };
+  var ASK = 128, LINE_S = 44;
+  var UNLOCK = {
+    2: { recipes: ["Steel", "Armor plate", "Torpedo"], sections: "sections at advancement 0.25 to 0.49" },
+    3: { recipes: ["Carbon fibre", "Composite", "Rail slug"], sections: "sections at 0.5 and up (heavy railgun 0.6)" }
+  };
+  var gen = document.getElementById("rw-gen");
+  var packs = document.getElementById("rw-packs");
+  var genRo = document.getElementById("rw-gen-ro");
+  var packsRo = document.getElementById("rw-packs-ro");
+  var band = document.getElementById("rw-band");
+  var stats = document.getElementById("rw-stats");
+  var unl = document.getElementById("rw-unl");
+  var stepButtons = document.querySelectorAll("#rw button[data-step]");
+  var step = 0.01;
+  var NS = "http://www.w3.org/2000/svg";
+  var EPS = 1e-9;
+
+  function tierOf(a) { return a + EPS >= FLOOR[2] ? 3 : a + EPS >= FLOOR[1] ? 2 : 1; }
+  function x(a) { return 40 + a * 560; }
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) { e.setAttribute(k, attrs[k]); }
+    if (text !== undefined) { e.textContent = text; }
+    return e;
+  }
+  function chip(t) { return '<span class="tier t' + t + '">T' + t + "</span>"; }
+  function stat(k, v, s, cls) {
+    return '<div class="stat"><span class="k">' + k + '</span><span class="v' + (cls ? " " + cls : "") + '">' + v + '</span><span class="s">' + s + "</span></div>";
+  }
+
+  function render() {
+    var g = parseFloat(gen.value);
+    var p = parseInt(packs.value, 10);
+    var room = Math.max(0, CAP - g);
+    var maxUse = room <= EPS ? 0 : Math.ceil(room / step - EPS);
+    var used = Math.min(p, maxUse);
+    var craft = Math.min(g + used * step, Math.max(g, CAP));
+    var tg = tierOf(g), tc = tierOf(craft);
+    var toNext = "-";
+    if (tc < 3) {
+      toNext = String(Math.ceil((FLOOR[tc] - craft) / step - EPS));
+    }
+    genRo.textContent = g.toFixed(2) + "  ports " + (4 + Math.floor(6 * g)) + "  turrets " + (4 + Math.floor(12 * g));
+    packsRo.textContent = p + (p > used ? "  (" + used + " used)" : "");
+
+    while (band.lastChild && band.lastChild.nodeName !== "title") { band.removeChild(band.lastChild); }
+    [[0, 0.25, 1], [0.25, 0.5, 2], [0.5, 1, 3]].forEach(function (b) {
+      band.appendChild(el("rect", { "class": "b0", x: x(b[0]), y: 30, width: x(b[1]) - x(b[0]) - 2, height: 40 }));
+      band.appendChild(el("text", { "class": "genl", x: x(b[0]) + 6, y: 46 }, "T" + b[2]));
+    });
+    band.appendChild(el("rect", { "class": "fill", x: x(g), y: 30, width: Math.max(0, x(craft) - x(g)), height: 40 }));
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (a) {
+      band.appendChild(el("text", { "class": "genl", x: x(a), y: 88, "text-anchor": "middle" }, a.toFixed(2)));
+    });
+    var capA = Math.max(g, CAP);
+    band.appendChild(el("line", { "class": "cap", x1: x(capA), y1: 22, x2: x(capA), y2: 78 }));
+    band.appendChild(el("text", { "class": "capl", x: x(capA) + 4, y: 20 }, "cap " + capA.toFixed(2)));
+    band.appendChild(el("line", { "class": "gen", x1: x(g), y1: 26, x2: x(g), y2: 108 }));
+    band.appendChild(el("text", { "class": "genl", x: Math.min(x(g), 470), y: 122 }, "generation " + g.toFixed(2) + ": looks, ports, turrets fixed"));
+    band.appendChild(el("line", { "class": "craft", x1: x(craft), y1: 26, x2: x(craft), y2: 74 }));
+    band.appendChild(el("text", { "class": "craftl", x: Math.min(x(craft) + 4, 560), y: 104 }, "craft " + craft.toFixed(2)));
+
+    var oreTotal = used * (ORE.iron + ORE.carbon + ORE.stone + ORE.ice);
+    stats.innerHTML =
+      stat("Generated tier", "T" + tg, "hull, stock, roster: never change") +
+      stat("Craft tier", "T" + tc, "value " + craft.toFixed(3), tc > tg ? "" : "mid") +
+      stat("Packs used", String(used), p > used ? (p - used) + " stay in the hold" : "of " + p) +
+      stat("Packs to next tier", toNext, tc < 3 ? "to " + FLOOR[tc].toFixed(2) : "at the cap") +
+      stat("Ore", String(oreTotal), (used * ORE.iron) + " iron, " + (used * ORE.carbon) + " carbon, " + (used * ORE.stone) + " stone, " + (used * ORE.ice) + " ice") +
+      stat("At ask", (used * ASK).toLocaleString("en-US") + " cr", Math.round(used * LINE_S / 60) + " min on one line");
+
+    var rows = "";
+    [2, 3].forEach(function (t) {
+      var on = tc >= t;
+      var from = tg >= t ? " (generated)" : on ? " (research)" : "";
+      rows += '<div class="row' + (on ? "" : " off") + '">' + chip(t) + " " + UNLOCK[t].recipes.join(", ") + "; " + UNLOCK[t].sections + from + "</div>";
+    });
+    unl.innerHTML = rows;
+  }
+
+  stepButtons.forEach(function (b) {
+    b.addEventListener("click", function () {
+      step = parseFloat(b.getAttribute("data-step"));
+      stepButtons.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      render();
+    });
+  });
+  gen.addEventListener("input", render);
+  packs.addEventListener("input", render);
+  render();
+})();
+</script>
+</body>
+</html>
