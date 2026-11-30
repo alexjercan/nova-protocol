@@ -1,6 +1,6 @@
 # Docked save loads the exact state
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 40
 - TAGS: v0.19.0
 
