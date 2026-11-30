@@ -1813,7 +1813,7 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
 /// no stack reads zeros.
 #[test]
 fn the_hold_tally_sums_each_category_in_filter_order() {
-    use ItemCategoryType::{Ammo, Contraband, Food, Parts, Raw, Repair};
+    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair};
 
     let items = test_items();
     let hold = ShipInventory::new(
@@ -1836,6 +1836,7 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
         rows,
         [
             (Raw, 2, 800_000, 60 * 12 + 20 * 6),
+            (Material, 0, 0, 0),
             (Repair, 1, 120_000, 12 * 30),
             (Parts, 0, 0, 0),
             (Ammo, 1, 80_000, 400 * 7 / 100),

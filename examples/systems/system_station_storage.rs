@@ -54,7 +54,7 @@
 //! ```text
 //! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=1800 \
 //!   cargo run --example system_station_storage --features debug
-//! # look for: `station storage: PASS the loaded station holds 2 SectionPanel`,
+//! # look for: `station storage: PASS the loaded station holds 2 Panel`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 
@@ -156,7 +156,7 @@ mod walk {
     const CONFIRM: &str = "InventoryDraftConfirm";
 
     /// Item ids the walk moves.
-    const PANEL: &str = "SectionPanel";
+    const PANEL: &str = "Panel";
     const RATIONS: &str = "Rations";
     /// The item the walk buys: a goods item every generated station stocks
     /// and the fixture hold does not hold.

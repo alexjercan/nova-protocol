@@ -478,7 +478,7 @@ mod tests {
         };
 
         let items = nova_gameplay::test_support::test_items();
-        let panel = ItemDesignId::from("SectionPanel");
+        let panel = ItemDesignId::from("Panel");
         let mut world = World::new();
         world.insert_resource(items.clone());
         world.init_resource::<CivilizationStances>();

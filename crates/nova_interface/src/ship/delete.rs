@@ -235,8 +235,8 @@ fn health_share(health: Option<&Health>) -> f32 {
     }
 }
 
-/// The parts a delete gives back, one line per part in id order: `+1 Frame
-/// spar`, `+3 Section panel`. Empty when it gives nothing back.
+/// The parts a delete gives back, one line per part in id order: `+1 Frame`,
+/// `+3 Panel`. Empty when it gives nothing back.
 pub fn delete_yield_lines(items: &GameItems, parts: &BTreeMap<ItemDesignId, u32>) -> Vec<String> {
     parts
         .iter()
@@ -479,10 +479,10 @@ mod tests {
             Update,
             (apply_ship_delete_commands, update_ship_delete_verdict).chain(),
         );
-        let recipe = |panels: u32, spars: u32| {
-            let mut parts = BTreeMap::from([("SectionPanel".into(), panels)]);
-            if spars > 0 {
-                parts.insert("FrameSpar".into(), spars);
+        let recipe = |circuits: u32, mechanisms: u32| {
+            let mut parts = BTreeMap::from([("Circuit".into(), circuits)]);
+            if mechanisms > 0 {
+                parts.insert("Mechanism".into(), mechanisms);
             }
             BuildRecipe {
                 credits: 10,
@@ -691,16 +691,16 @@ mod tests {
         assert_eq!(
             app.world().resource::<ShipRuntime>().delete_verdict(),
             Some(Ok(&BTreeMap::from([
-                ("FrameSpar".into(), 1),
-                ("SectionPanel".into(), 3)
+                ("Mechanism".into(), 1),
+                ("Circuit".into(), 3)
             ])))
         );
         assert!(delete_yield_lines(&test_items(), &BTreeMap::new()).is_empty());
 
         delete(&mut app, ship.gun);
         let hold = app.world().get::<ShipInventory>(ship.player).unwrap();
-        assert_eq!(hold.count(&"SectionPanel".into()), 3);
-        assert_eq!(hold.count(&"FrameSpar".into()), 1);
+        assert_eq!(hold.count(&"Circuit".into()), 3);
+        assert_eq!(hold.count(&"Mechanism".into()), 1);
         let stripped: Vec<(&str, &str)> = reports(&app, ship.player)
             .iter()
             .filter_map(|report| match report {
@@ -769,7 +769,7 @@ mod tests {
             "a refusal leaves its section selected"
         );
 
-        // 30 kg of panels and 40 kg of spar, with room for 50.
+        // 30 kg of circuits and 40 kg of mechanism, with room for 50.
         let (mut small, small_ship) = docked_app(50_000, vec![StationServiceType::Refit]);
         assert_eq!(
             verdict(&mut small, small_ship.gun),
@@ -796,7 +796,7 @@ mod tests {
                 app.world()
                     .get::<ShipInventory>(player)
                     .unwrap()
-                    .count(&"SectionPanel".into())
+                    .count(&"Circuit".into())
                     == 0
             );
         }

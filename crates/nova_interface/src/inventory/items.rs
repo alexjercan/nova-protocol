@@ -81,8 +81,9 @@ pub const INVENTORY_DRAFT_CONFIRM: &str = "InventoryDraftConfirm";
 const METER_W: f32 = 110.0;
 
 /// The categories the filter lists, in its order.
-pub(crate) const FILTER_ORDER: [ItemCategoryType; 6] = [
+pub(crate) const FILTER_ORDER: [ItemCategoryType; 7] = [
     ItemCategoryType::Raw,
+    ItemCategoryType::Material,
     ItemCategoryType::Repair,
     ItemCategoryType::Parts,
     ItemCategoryType::Ammo,
@@ -134,6 +135,7 @@ pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
         ItemCategoryType::Ammo => "Ammo",
         ItemCategoryType::Repair => "Repair",
         ItemCategoryType::Raw => "Raw",
+        ItemCategoryType::Material => "Material",
         ItemCategoryType::Parts => "Parts",
         ItemCategoryType::Contraband => "Contraband",
     }
@@ -143,6 +145,7 @@ pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
 pub fn category_color(category: ItemCategoryType) -> UiColorType {
     match category {
         ItemCategoryType::Raw => UiColorType::TextSecondary,
+        ItemCategoryType::Material => UiColorType::Text,
         ItemCategoryType::Repair => UiColorType::Nominal,
         ItemCategoryType::Ammo => UiColorType::Info,
         ItemCategoryType::Food => UiColorType::Accent,

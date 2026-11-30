@@ -1,25 +1,6 @@
 [
     Recipe((
-        id: "base/pdc_round",
-        inputs: [
-            (
-                "IronOre",
-                1,
-            ),
-            (
-                "StoneOre",
-                1,
-            ),
-        ],
-        output: (
-            "PdcRound",
-            100,
-        ),
-        duration_secs: 8.0,
-        site: Ship,
-    )),
-    Recipe((
-        id: "base/hull_plate",
+        id: "base/iron_plate",
         inputs: [
             (
                 "IronOre",
@@ -27,14 +8,17 @@
             ),
         ],
         output: (
-            "HullPlate",
+            "IronPlate",
             1,
         ),
-        duration_secs: 8.0,
-        site: Ship,
+        duration_secs: 6.0,
+        site: Station(
+            fee_cr: 2,
+        ),
+        tier: T1,
     )),
     Recipe((
-        id: "base/section_panel",
+        id: "base/graphite",
         inputs: [
             (
                 "CarbonOre",
@@ -42,11 +26,312 @@
             ),
         ],
         output: (
-            "SectionPanel",
+            "Graphite",
             1,
         ),
         duration_secs: 6.0,
+        site: Station(
+            fee_cr: 2,
+        ),
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/water",
+        inputs: [
+            (
+                "WaterIce",
+                1,
+            ),
+        ],
+        output: (
+            "Water",
+            1,
+        ),
+        duration_secs: 4.0,
+        site: Station(
+            fee_cr: 2,
+        ),
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/ceramic",
+        inputs: [
+            (
+                "StoneOre",
+                2,
+            ),
+            (
+                "Water",
+                1,
+            ),
+        ],
+        output: (
+            "Ceramic",
+            1,
+        ),
+        duration_secs: 8.0,
+        site: Station(
+            fee_cr: 2,
+        ),
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/silicon",
+        inputs: [
+            (
+                "StoneOre",
+                2,
+            ),
+            (
+                "Graphite",
+                1,
+            ),
+        ],
+        output: (
+            "Silicon",
+            1,
+        ),
+        duration_secs: 8.0,
+        site: Station(
+            fee_cr: 2,
+        ),
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/steel",
+        inputs: [
+            (
+                "IronPlate",
+                2,
+            ),
+            (
+                "Graphite",
+                1,
+            ),
+        ],
+        output: (
+            "Steel",
+            1,
+        ),
+        duration_secs: 12.0,
+        site: Station(
+            fee_cr: 8,
+        ),
+        tier: T2,
+    )),
+    Recipe((
+        id: "base/carbon_fibre",
+        inputs: [
+            (
+                "Graphite",
+                3,
+            ),
+        ],
+        output: (
+            "CarbonFibre",
+            1,
+        ),
+        duration_secs: 16.0,
+        site: Station(
+            fee_cr: 20,
+        ),
+        tier: T3,
+    )),
+    Recipe((
+        id: "base/frame",
+        inputs: [
+            (
+                "IronPlate",
+                2,
+            ),
+        ],
+        output: (
+            "Frame",
+            1,
+        ),
+        duration_secs: 8.0,
         site: Ship,
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/panel",
+        inputs: [
+            (
+                "IronPlate",
+                1,
+            ),
+            (
+                "Ceramic",
+                1,
+            ),
+        ],
+        output: (
+            "Panel",
+            1,
+        ),
+        duration_secs: 8.0,
+        site: Ship,
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/mechanism",
+        inputs: [
+            (
+                "IronPlate",
+                2,
+            ),
+            (
+                "Graphite",
+                1,
+            ),
+        ],
+        output: (
+            "Mechanism",
+            1,
+        ),
+        duration_secs: 10.0,
+        site: Ship,
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/circuit",
+        inputs: [
+            (
+                "Silicon",
+                1,
+            ),
+            (
+                "IronPlate",
+                1,
+            ),
+        ],
+        output: (
+            "Circuit",
+            1,
+        ),
+        duration_secs: 10.0,
+        site: Ship,
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/nozzle",
+        inputs: [
+            (
+                "Ceramic",
+                2,
+            ),
+            (
+                "Graphite",
+                1,
+            ),
+        ],
+        output: (
+            "Nozzle",
+            1,
+        ),
+        duration_secs: 10.0,
+        site: Ship,
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/capacitor",
+        inputs: [
+            (
+                "Graphite",
+                2,
+            ),
+            (
+                "Ceramic",
+                1,
+            ),
+        ],
+        output: (
+            "Capacitor",
+            1,
+        ),
+        duration_secs: 10.0,
+        site: Ship,
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/armor_plate",
+        inputs: [
+            (
+                "Steel",
+                1,
+            ),
+            (
+                "Ceramic",
+                1,
+            ),
+        ],
+        output: (
+            "ArmorPlate",
+            1,
+        ),
+        duration_secs: 15.0,
+        site: Station(
+            fee_cr: 8,
+        ),
+        tier: T2,
+    )),
+    Recipe((
+        id: "base/composite",
+        inputs: [
+            (
+                "CarbonFibre",
+                2,
+            ),
+            (
+                "Steel",
+                1,
+            ),
+        ],
+        output: (
+            "Composite",
+            1,
+        ),
+        duration_secs: 20.0,
+        site: Station(
+            fee_cr: 20,
+        ),
+        tier: T3,
+    )),
+    Recipe((
+        id: "base/hull_plate",
+        inputs: [
+            (
+                "IronPlate",
+                1,
+            ),
+        ],
+        output: (
+            "HullPlate",
+            1,
+        ),
+        duration_secs: 4.0,
+        site: Ship,
+        tier: T1,
+    )),
+    Recipe((
+        id: "base/pdc_round",
+        inputs: [
+            (
+                "IronPlate",
+                1,
+            ),
+            (
+                "Graphite",
+                1,
+            ),
+        ],
+        output: (
+            "PdcRound",
+            150,
+        ),
+        duration_secs: 8.0,
+        site: Ship,
+        tier: T1,
     )),
     Recipe((
         id: "base/repair_kit",
@@ -56,7 +341,7 @@
                 2,
             ),
             (
-                "SectionPanel",
+                "Panel",
                 1,
             ),
         ],
@@ -66,95 +351,46 @@
         ),
         duration_secs: 12.0,
         site: Ship,
+        tier: T1,
     )),
     Recipe((
-        id: "base/docking_collar",
+        id: "base/medkit",
         inputs: [
             (
-                "AlloyPlate",
-                1,
-            ),
-            (
-                "IronOre",
-                5,
-            ),
-        ],
-        output: (
-            "DockingCollar",
-            1,
-        ),
-        duration_secs: 20.0,
-        site: Ship,
-    )),
-    Recipe((
-        id: "base/actuator_pack",
-        inputs: [
-            (
-                "IronOre",
-                4,
-            ),
-        ],
-        output: (
-            "ActuatorPack",
-            1,
-        ),
-        duration_secs: 10.0,
-        site: Ship,
-    )),
-    Recipe((
-        id: "base/alloy_plate",
-        inputs: [
-            (
-                "IronOre",
+                "Water",
                 2,
             ),
             (
-                "CarbonOre",
+                "Graphite",
                 1,
             ),
         ],
         output: (
-            "AlloyPlate",
+            "Medkit",
             1,
         ),
-        duration_secs: 10.0,
-        site: Station(
-            fee_cr: 30,
-            advancement: 0.25,
-        ),
-    )),
-    Recipe((
-        id: "base/rail_slug",
-        inputs: [
-            (
-                "IronOre",
-                2,
-            ),
-        ],
-        output: (
-            "RailSlug",
-            1,
-        ),
-        duration_secs: 10.0,
-        site: Station(
-            fee_cr: 10,
-            advancement: 0.5,
-        ),
+        duration_secs: 8.0,
+        site: Ship,
+        tier: T1,
     )),
     Recipe((
         id: "base/torpedo",
         inputs: [
             (
-                "AlloyPlate",
+                "Steel",
                 2,
             ),
             (
-                "ActuatorPack",
+                "Nozzle",
                 1,
             ),
             (
-                "CarbonOre",
-                9,
+                "Circuit",
+                1,
+            ),
+            (
+                "Mechanism",
+                1,
             ),
         ],
         output: (
@@ -163,8 +399,26 @@
         ),
         duration_secs: 30.0,
         site: Station(
-            fee_cr: 40,
-            advancement: 0.25,
+            fee_cr: 8,
         ),
+        tier: T2,
+    )),
+    Recipe((
+        id: "base/rail_slug",
+        inputs: [
+            (
+                "Steel",
+                1,
+            ),
+        ],
+        output: (
+            "RailSlug",
+            2,
+        ),
+        duration_secs: 10.0,
+        site: Station(
+            fee_cr: 20,
+        ),
+        tier: T3,
     )),
 ]

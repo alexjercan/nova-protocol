@@ -739,51 +739,46 @@ mod smoke {
         let script = script.click_named(
             "section: open Add part",
             "List Add Parts",
-            ui_node_present("List Pick FrameSpar"),
+            ui_node_present("List Pick Frame"),
             BEAT_SECS,
         );
         let script = shot(script, PARTS_SHOT)
             .click_named(
-                "section: pick Frame Spar",
-                "List Pick FrameSpar",
-                parts_read("FrameSpar=1"),
+                "section: pick Frame",
+                "List Pick Frame",
+                parts_read("Frame=1"),
                 BEAT_SECS,
             )
             .click_named(
                 "section: open Add part again",
                 "List Add Parts",
                 Arc::new(|world: &World| {
-                    ui_node_present("List Pick SectionPanel")(world)
-                        && !ui_node_present("List Pick FrameSpar")(world)
+                    ui_node_present("List Pick Panel")(world)
+                        && !ui_node_present("List Pick Frame")(world)
                 }),
                 BEAT_SECS,
             )
             .click_named(
-                "section: pick Section Panel",
-                "List Pick SectionPanel",
-                parts_read("FrameSpar=1, SectionPanel=1"),
+                "section: pick Panel",
+                "List Pick Panel",
+                parts_read("Frame=1, Panel=1"),
                 BEAT_SECS,
             );
         let script = type_count(
             script,
-            "FrameSpar",
+            "Frame",
             "0",
             Arc::new(|world: &World| {
                 reads("a count is a whole number from 1 to 9999")(world)
-                    && parts_read("FrameSpar=1, SectionPanel=1")(world)
+                    && parts_read("Frame=1, Panel=1")(world)
             }),
         );
-        let script = type_count(
-            script,
-            "FrameSpar",
-            "4",
-            parts_read("FrameSpar=4, SectionPanel=1"),
-        );
+        let script = type_count(script, "Frame", "4", parts_read("Frame=4, Panel=1"));
         script
             .click_named(
-                "section: remove Section Panel",
-                "List Remove SectionPanel",
-                parts_read("FrameSpar=4"),
+                "section: remove Panel",
+                "List Remove Panel",
+                parts_read("Frame=4"),
                 BEAT_SECS,
             )
             .step("section: the parts list holds one row")

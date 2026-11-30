@@ -339,7 +339,7 @@ impl StationsReads<'_, '_> {
         };
         let mut list: Vec<(RecipeDesignId, String)> = recipes
             .iter()
-            .filter(|recipe| recipe.site.runs_at(Some(advancement)))
+            .filter(|recipe| recipe.runs_at(Some(advancement)))
             .map(|recipe| (recipe.id.clone(), item_name(items, recipe.output_item())))
             .collect();
         list.sort_by(|a, b| a.1.cmp(&b.1));

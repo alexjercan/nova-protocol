@@ -782,12 +782,12 @@ fn need(
 
 fn recipe_short(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
     c.spawn(section()).with_children(|sec| {
-        sec.spawn(block_header("Craft", "Alloy plate"))
+        sec.spawn(block_header("Craft", "Steel"))
             .with_children(|head| {
                 head.spawn(slot_node()).with_children(|slot| {
                     slot.spawn(tag("Station", UiColorType::TextSecondary));
                     slot.spawn(text_toned(
-                        "30 cr",
+                        "8 cr",
                         TextRole::Body,
                         UiColorType::TextSecondary,
                     ));
@@ -795,17 +795,17 @@ fn recipe_short(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             });
         sec.spawn(recipe_card(RecipeSpec {
             needs: vec![
-                need(icons, "Iron ore", ItemCategoryType::Raw, 2, 60),
-                need(icons, "Carbon ore", ItemCategoryType::Raw, 1, 0),
+                need(icons, "Iron plate", ItemCategoryType::Material, 2, 60),
+                need(icons, "Graphite", ItemCategoryType::Material, 1, 0),
             ],
-            over: "10 s".to_string(),
+            over: "12 s".to_string(),
             under: String::new(),
             progress: None,
             out_label: "Makes",
             outs: vec![RecipeOut::make(
-                "Alloy plate",
-                icons.category(ItemCategoryType::Parts),
-                category_color(ItemCategoryType::Parts),
+                "Steel",
+                icons.category(ItemCategoryType::Material),
+                category_color(ItemCategoryType::Material),
                 1,
             )],
         }));
@@ -835,23 +835,23 @@ fn recipe_running(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             ..default()
         })
         .with_children(|row| {
-            let pick = row.spawn(select(vec!["Alloy plate".into()], 0, 10)).id();
+            let pick = row.spawn(select(vec!["Steel".into()], 0, 10)).id();
             grow(&mut row.commands(), pick, None);
             row.spawn(button(ButtonSpec::control("Stop")));
         });
         sec.spawn(recipe_card(RecipeSpec {
             needs: vec![
-                need(icons, "Iron ore", ItemCategoryType::Raw, 2, 60),
-                need(icons, "Carbon ore", ItemCategoryType::Raw, 1, 20),
+                need(icons, "Iron plate", ItemCategoryType::Material, 2, 60),
+                need(icons, "Graphite", ItemCategoryType::Material, 1, 20),
             ],
-            over: "4 s".to_string(),
-            under: "of 10 s".to_string(),
+            over: "5 s".to_string(),
+            under: "of 12 s".to_string(),
             progress: Some(0.6),
             out_label: "Makes",
             outs: vec![RecipeOut::make(
-                "Alloy plate",
-                icons.category(ItemCategoryType::Parts),
-                category_color(ItemCategoryType::Parts),
+                "Steel",
+                icons.category(ItemCategoryType::Material),
+                category_color(ItemCategoryType::Material),
                 1,
             )],
         }));

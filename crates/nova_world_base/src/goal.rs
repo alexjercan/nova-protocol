@@ -325,7 +325,7 @@ mod tests {
         JobType::Recover {
             wreck: GeneratedBodyId::new(SectorCoord::new(x, 0, 0), "cluster_wreck", 0),
             wreck_name: "Vell derelict".to_string(),
-            item: "FrameSpar".into(),
+            item: "Frame".into(),
             count: 2,
         }
     }

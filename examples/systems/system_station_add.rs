@@ -73,12 +73,7 @@ const TURRET_KEY: InputSource = InputSource::Mouse(MouseButton::Left);
 
 /// The player's balance and the kinetic PDC recipe's parts the hold carries.
 const PLAYER_CREDITS: u32 = 1_000;
-const HOLD: [(&str, u32); 4] = [
-    ("SectionPanel", 2),
-    ("ActuatorPack", 1),
-    ("TurretBody", 1),
-    ("TurretBarrel", 1),
-];
+const HOLD: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 1)];
 /// The kinetic PDC recipe's work; the hold covers its parts.
 const PRICE: u32 = 100;
 
@@ -1008,7 +1003,7 @@ mod walk {
         assert_eq!(event["price_cr"], PRICE);
         assert_eq!(
             event["parts"],
-            serde_json::json!({ "ActuatorPack": 1, "SectionPanel": 2, "TurretBarrel": 1, "TurretBody": 1 })
+            serde_json::json!({ "Frame": 1, "Mechanism": 2, "Panel": 1 })
         );
         let causes: Vec<String> = watch
             .named_since("oncreditschanged")

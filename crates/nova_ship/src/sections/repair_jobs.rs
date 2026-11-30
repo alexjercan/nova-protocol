@@ -856,12 +856,12 @@ mod tests {
             1_000_000,
             [
                 (ItemDesignId::from(ItemRoleType::HullPlate), 4),
-                (ItemDesignId::from("SectionPanel"), 3),
+                (ItemDesignId::from("Panel"), 3),
             ],
         );
         let recipe = BuildRecipe {
             credits: 10,
-            parts: [(ItemDesignId::from("SectionPanel"), 2)].into(),
+            parts: [(ItemDesignId::from("Panel"), 2)].into(),
             strip_yield: 0.5,
         };
         let mut plate_job = RepairJob::plates(Entity::PLACEHOLDER, "HULL-1".into(), 3);
@@ -874,6 +874,6 @@ mod tests {
         ]);
         let free = jobs.free_hold(&own);
         assert_eq!(free.count(&ItemDesignId::from(ItemRoleType::HullPlate)), 2);
-        assert_eq!(free.count(&ItemDesignId::from("SectionPanel")), 1);
+        assert_eq!(free.count(&ItemDesignId::from("Panel")), 1);
     }
 }

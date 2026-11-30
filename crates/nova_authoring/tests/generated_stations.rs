@@ -210,7 +210,7 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
 /// Every seeded station of every archetype, at every quarter of advancement
 /// and for three civilizations, stocks at least the most any one recipe of a
 /// part it builds asks of each item, inside its hold: a ring-0 station whose
-/// kit share rounds a turret body to nothing still sells the one a kinetic
+/// kit share rounds a composite to nothing still sells the one a kinetic
 /// PDC needs.
 #[test]
 fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {

@@ -152,7 +152,7 @@ mod walk {
     const LOST_CODE: &str = "MNG-1";
 
     /// The disclosed fixture stack put in the station's storage while docked.
-    const STORED_ITEM: &str = "SectionPanel";
+    const STORED_ITEM: &str = "Panel";
     const STORED_COUNT: u32 = 3;
 
     /// How far from the station the player parks before the berth.

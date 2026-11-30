@@ -15,21 +15,20 @@ fn ship_rounds() -> RecipeDesign {
         output: (ItemDesignId::from(ItemRoleType::PdcRound), 100),
         duration_secs: 8.0,
         site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
     }
 }
 
-/// A station recipe: 2 iron ore make 1 rail slug in 10 s for a 10 cr fee,
-/// at a station of advancement 0.5 or more.
+/// A T3 station recipe: 2 iron ore make 1 rail slug in 10 s for a 10 cr
+/// fee, at a station of advancement 0.5 or more.
 fn station_slug() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/rail_slug"),
         inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
         output: (ItemDesignId::from(ItemRoleType::RailSlug), 1),
         duration_secs: 10.0,
-        site: CraftSiteType::Station {
-            fee_cr: 10,
-            advancement: 0.5,
-        },
+        site: CraftSiteType::Station { fee_cr: 10 },
+        tier: CraftTierType::T3,
     }
 }
 
@@ -96,6 +95,7 @@ fn ship_plate() -> RecipeDesign {
         output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
         duration_secs: 8.0,
         site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
     }
 }
 
@@ -104,9 +104,10 @@ fn ship_panel() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/section_panel"),
         inputs: vec![(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
-        output: (ItemDesignId::from("SectionPanel"), 1),
+        output: (ItemDesignId::from("Panel"), 1),
         duration_secs: 6.0,
         site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
     }
 }
 
@@ -194,7 +195,7 @@ fn undocked_only_ship_recipes_show_and_the_first_is_picked() {
         [
             ("Hull plate".to_string(), "2".to_string()),
             ("PDC round x100".to_string(), "2".to_string()),
-            ("Section panel".to_string(), "1".to_string()),
+            ("Panel".to_string(), "1".to_string()),
         ]
     );
     assert_eq!(

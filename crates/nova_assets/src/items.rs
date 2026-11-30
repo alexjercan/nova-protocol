@@ -13,8 +13,11 @@
 //! the merge keeps, since a pack that replaces an item can break a recipe or
 //! a consumable another pack owns. A station recipe of ammo is judged
 //! against the sections the merge keeps, since a pack that raises a weapon's
-//! advancement can put a recipe's floor below it. Encounters and music
-//! tracks are judged here as well, each on its own, so one walk refuses a
+//! advancement can put a recipe's floor below it. A recipe is judged
+//! against the other recipes the merge keeps, since a station that crafts it
+//! must reach the tier of every input's recipe, and a section against them
+//! too, since a station that builds it must reach the tier of every part's
+//! recipe. Encounters and music tracks are judged here as well, each on its own, so one walk refuses a
 //! pack for every catalog fault it carries.
 //!
 //! The runtime merge (`register_bundles`) and the `content lint` walk both
@@ -23,9 +26,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use nova_gameplay::prelude::{
-    consumable_faults, encounter_faults, recipe_floor_fault, recipe_output_faults,
-    recipe_shape_faults, recipe_value_faults, ConsumableDesign, EncounterDesign, GameItems,
-    ItemDesign, ItemRoleType, RecipeDesign, CARGO_CANISTER_MAX_MASS_G,
+    build_part_tier_fault, consumable_faults, encounter_faults, recipe_floor_fault,
+    recipe_output_faults, recipe_shape_faults, recipe_tier_faults, recipe_value_faults,
+    ConsumableDesign, EncounterDesign, GameItems, ItemDesign, ItemRoleType, RecipeDesign,
+    RecipeDesignId, CARGO_CANISTER_MAX_MASS_G,
 };
 use nova_mod_format::deps::{transitive_deps, DepGraph};
 use nova_modding::prelude::BASE_MOD_ID;
@@ -84,6 +88,12 @@ pub struct ItemPack<'a> {
 /// Each output has one recipe: of the recipes the merge keeps, the pack
 /// that set one making an output an earlier one makes is refused
 /// ([`recipe_output_faults`]).
+///
+/// Of the recipes the merge keeps, one below the tier of an input's recipe
+/// refuses the last pack that set either recipe ([`recipe_tier_faults`]).
+/// Of the sections the merge keeps, one that opens below the floor of a
+/// part's recipe refuses the last pack that set the section or the recipe
+/// ([`build_part_tier_fault`]).
 ///
 /// A consumable is judged against the same catalog: the pack that set the
 /// consumable the merge keeps is refused for each [`consumable_faults`]
@@ -258,6 +268,42 @@ pub fn item_pack_faults(packs: &[ItemPack<'_>]) -> BTreeMap<String, Vec<String>>
         }
     }
 
+    // A tier fault spans two definitions: the pack that set either one last
+    // broke the rule, and a pack it depends on stays loadable.
+    let owner_of = |id: &RecipeDesignId| {
+        kept_recipes
+            .iter()
+            .find(|(_, recipe)| recipe.id == *id)
+            .map(|(owner, _)| *owner)
+    };
+    let mut tier_faults: Vec<(BTreeSet<&str>, String)> = Vec::new();
+    for (low, high, message) in recipe_tier_faults(kept_recipes.iter().map(|(_, recipe)| *recipe)) {
+        let set_by = [&low, &high].into_iter().filter_map(owner_of).collect();
+        tier_faults.push((set_by, message));
+    }
+    for (owner, section) in sections.values() {
+        for part in section.base.build.parts.keys() {
+            let Some((recipe_owner, recipe)) = kept_recipes
+                .iter()
+                .find(|(_, recipe)| recipe.output_item() == part)
+            else {
+                continue;
+            };
+            if let Some(message) =
+                build_part_tier_fault(&section.base.id, section.base.advancement, recipe)
+            {
+                tier_faults.push(([*owner, *recipe_owner].into_iter().collect(), message));
+            }
+        }
+    }
+    for (set_by, message) in tier_faults {
+        for owner in &set_by {
+            if !set_by.iter().any(|later| depends(later, owner)) {
+                fault(owner, message.clone());
+            }
+        }
+    }
+
     // The consumables the merge keeps: the last definition of each item in
     // load order, as a recipe overlay.
     let mut kept: BTreeMap<&str, (&str, &ConsumableDesign)> = BTreeMap::new();
@@ -367,7 +413,8 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use nova_gameplay::prelude::{
-        ConsumableType, CraftSiteType, ItemCategoryType, ItemDesignId, RecipeDesignId,
+        ConsumableType, CraftSiteType, CraftTierType, ItemCategoryType, ItemDesignId,
+        RecipeDesignId,
     };
 
     use super::*;
@@ -409,8 +456,8 @@ mod tests {
         }
     }
 
-    /// A station recipe at advancement 0 that makes one `output` from
-    /// `inputs` for `fee_cr`.
+    /// A T1 station recipe that makes one `output` from `inputs` for
+    /// `fee_cr`.
     fn recipe(id: &str, inputs: &[(&str, u32)], output: &str, fee_cr: u32) -> RecipeDesign {
         RecipeDesign {
             id: RecipeDesignId::from(id),
@@ -420,10 +467,8 @@ mod tests {
                 .collect(),
             output: (ItemDesignId::from(output), 1),
             duration_secs: 10.0,
-            site: CraftSiteType::Station {
-                fee_cr,
-                advancement: 0.0,
-            },
+            site: CraftSiteType::Station { fee_cr },
+            tier: CraftTierType::T1,
         }
     }
 
@@ -662,11 +707,8 @@ mod tests {
     #[test]
     fn a_station_ammo_recipe_below_the_weapons_that_fire_it_refuses_the_pack_that_broke_it() {
         let base_items = base_items();
-        let slugs = |floor| RecipeDesign {
-            site: CraftSiteType::Station {
-                fee_cr: 60,
-                advancement: floor,
-            },
+        let slugs = |tier| RecipeDesign {
+            tier,
             ..recipe(
                 "base/rail_slug",
                 &[(ItemRoleType::IronOre.id(), 2)],
@@ -675,18 +717,18 @@ mod tests {
             )
         };
         let (lance, heavy) = (railgun("lance", 0.5), railgun("heavy", 0.6));
-        let low = slugs(0.25);
+        let low = slugs(CraftTierType::T2);
         let mut base = pack(BASE_MOD_ID, &[], &base_items);
         base.recipes = vec![&low];
         base.sections = vec![&lance, &heavy];
         let faults = item_pack_faults(&[base.clone()]);
         assert_eq!(faults.len(), 1, "{faults:?}");
         assert!(
-            faults[BASE_MOD_ID][0].contains("at station advancement 0.25, below 0.5"),
+            faults[BASE_MOD_ID][0].contains("at T2 (station advancement 0.25), below 0.5"),
             "{faults:?}"
         );
 
-        let floor = slugs(0.5);
+        let floor = slugs(CraftTierType::T3);
         base.recipes = vec![&floor];
         assert!(item_pack_faults(&[base.clone()]).is_empty());
 
@@ -699,6 +741,81 @@ mod tests {
             ["late-lance"],
             "{faults:?}"
         );
+    }
+
+    /// A recipe below the tier of an input's recipe refuses the pack that
+    /// set it, and a dependent pack that raises a base input's recipe above
+    /// a base recipe is the one refused.
+    #[test]
+    fn a_recipe_below_an_input_recipe_tier_refuses_the_pack_that_broke_it() {
+        let mut items = base_items();
+        items.extend([item("Plate", 1_000), item("Bolt", 1_000)]);
+        let plate = RecipeDesign {
+            tier: CraftTierType::T2,
+            ..recipe(
+                "base/plate",
+                &[(ItemRoleType::IronOre.id(), 2)],
+                "Plate",
+                10,
+            )
+        };
+        let bolt = RecipeDesign {
+            tier: CraftTierType::T2,
+            ..recipe("base/bolt", &[("Plate", 1)], "Bolt", 10)
+        };
+        let mut base = pack(BASE_MOD_ID, &[], &items);
+        base.recipes = vec![&plate, &bolt];
+        assert!(item_pack_faults(&[base.clone()]).is_empty());
+
+        let low_bolt = recipe("base/bolt", &[("Plate", 1)], "Bolt", 10);
+        let mut cheap = pack("cheap", &[], &[]);
+        cheap.recipes = vec![&low_bolt];
+        let faults = item_pack_faults(&[base.clone(), cheap]);
+        assert_eq!(faults.keys().collect::<Vec<_>>(), ["cheap"], "{faults:?}");
+        assert!(
+            faults["cheap"][0].contains("which the T2 recipe 'base/plate' makes"),
+            "{faults:?}"
+        );
+
+        let high_plate = RecipeDesign {
+            tier: CraftTierType::T3,
+            ..plate.clone()
+        };
+        let mut raise = pack("raise", &[], &[]);
+        raise.recipes = vec![&high_plate];
+        let faults = item_pack_faults(&[base, raise]);
+        assert_eq!(faults.keys().collect::<Vec<_>>(), ["raise"], "{faults:?}");
+    }
+
+    /// A section that opens below the floor of a part's recipe refuses the
+    /// pack that set it; at the floor it loads.
+    #[test]
+    fn a_section_below_a_part_recipe_floor_refuses_the_pack_that_broke_it() {
+        let mut items = base_items();
+        items.push(item("Mark", 1_000));
+        let mark = RecipeDesign {
+            tier: CraftTierType::T2,
+            ..recipe("base/mark", &[(ItemRoleType::IronOre.id(), 2)], "Mark", 10)
+        };
+        let hull = |advancement| {
+            let mut section = railgun("marked", advancement);
+            section.base.build.parts = [(ItemDesignId::from("Mark"), 1)].into();
+            section
+        };
+        let mut base = pack(BASE_MOD_ID, &[], &items);
+        base.recipes = vec![&mark];
+        let (low, floor) = (hull(0.2), hull(0.25));
+        let mut early = pack("early", &[], &[]);
+        early.sections = vec![&low];
+        let faults = item_pack_faults(&[base.clone(), early]);
+        assert_eq!(faults.keys().collect::<Vec<_>>(), ["early"], "{faults:?}");
+        assert!(
+            faults["early"][0].contains("section 'marked' opens at advancement 0.2"),
+            "{faults:?}"
+        );
+        let mut level = pack("level", &[], &[]);
+        level.sections = vec![&floor];
+        assert!(item_pack_faults(&[base, level]).is_empty());
     }
 
     fn kit(item: &str, health: f32) -> ConsumableDesign {

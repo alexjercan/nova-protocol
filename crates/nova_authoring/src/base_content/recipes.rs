@@ -1,15 +1,21 @@
-//! Built-in RECIPE content: what a ship crafts from items in its hold.
+//! Built-in RECIPE content: the crafting tree from mined ore to ammunition,
+//! repair stock and section parts.
 //!
 //! `content gen` serializes this builder into
-//! `assets/base/recipes/base.content.ron`. Ship recipes run on every player
-//! hull, anywhere; station recipes run docked at a living station that
-//! offers Craft and stands at or above the recipe's advancement, for a fee
-//! per batch. A station recipe's floor is the lowest advancement of a
-//! section that fires its output (`recipe_floor_fault`), or the Craft
-//! service's own [`CRAFT_ADVANCEMENT`] when nothing asks more. The inputs and outputs are the base
-//! catalog's (`super::items`); one ship recipe makes the repair kit
-//! (`super::consumables`), and two make the dock parts a lost docking port
-//! rebuilds from in the field.
+//! `assets/base/recipes/base.content.ron`. A station refines and combines
+//! ore into materials; a ship assembles materials into parts and field
+//! supply. Ship recipes run on every player hull, anywhere, and are T1 with
+//! no ore input; station recipes run docked at a living station whose
+//! advancement reaches the recipe's tier, for a fee per batch. A recipe's
+//! tier is never below an input recipe's tier, and a station recipe of ammo
+//! sits at or above the lowest section that fires it (`recipe_floor_fault`),
+//! so rail slugs are T3 with the railgun lance.
+//!
+//! The tree: two ore refine to one material (water: one ice to one water);
+//! stone enters only combined, in ceramic and silicon; steel takes iron
+//! plate and graphite at T2, carbon fibre is graphite again at T3. Eight
+//! parts take two or three materials each. Armor plate (T2) and composite
+//! (T3) are the tier marks of the second- and third-tier sections.
 //!
 //! Durations, counts and fees are provisional, like the item prices. Each
 //! recipe passes the shared rule (`recipe_faults`): its inputs at ask plus
@@ -17,27 +23,34 @@
 //! most its inputs, so it always fits the hold they leave.
 
 use nova_gameplay::prelude::{
-    CraftSiteType, ItemDesignId, ItemRoleType, RecipeDesign, RecipeDesignId,
+    CraftSiteType, CraftTierType, ItemDesignId, ItemRoleType, RecipeDesign, RecipeDesignId,
 };
-use nova_world_base::prelude::CRAFT_ADVANCEMENT;
 
-use super::items::{ACTUATOR_PACK, ALLOY_PLATE, DOCKING_COLLAR, REPAIR_KIT, SECTION_PANEL};
+use super::items::{
+    ARMOR_PLATE, CAPACITOR, CARBON_FIBRE, CERAMIC, CIRCUIT, COMPOSITE, FRAME, GRAPHITE, IRON_PLATE,
+    MECHANISM, NOZZLE, PANEL, REPAIR_KIT, SILICON, STEEL, WATER,
+};
 
-/// The rail slug's station floor: the railgun lance's advancement, the
-/// lowest of a section that fires slugs. A station that builds no railgun
-/// makes no slugs.
-const RAIL_SLUG_ADVANCEMENT: f32 = 0.5;
+/// The fee per batch of a T1 station recipe.
+const T1_FEE_CR: u32 = 2;
+/// The fee per batch of a T2 station recipe.
+const T2_FEE_CR: u32 = 8;
+/// The fee per batch of a T3 station recipe.
+const T3_FEE_CR: u32 = 20;
 
-/// The base game's recipes, in the order the file carries them: the ship
-/// recipes, then the station recipes.
+/// The base game's recipes, in tree order: refined, combined, the parts,
+/// then the products.
 pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
-    use CraftSiteType::{Ship, Station};
-    use ItemRoleType::{CarbonOre, HullPlate, IronOre, PdcRound, RailSlug, StoneOre, Torpedo};
+    use CraftTierType::{T1, T2, T3};
+    use ItemRoleType::{
+        CarbonOre, HullPlate, IronOre, Medkit, PdcRound, RailSlug, StoneOre, Torpedo, WaterIce,
+    };
     let recipe = |id: &str,
                   inputs: &[(&str, u32)],
                   output: (&str, u32),
                   duration_secs: f32,
-                  site: CraftSiteType| RecipeDesign {
+                  site: CraftSiteType,
+                  tier: CraftTierType| RecipeDesign {
         id: RecipeDesignId::from(id),
         inputs: inputs
             .iter()
@@ -46,97 +59,190 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
         output: (ItemDesignId::from(output.0), output.1),
         duration_secs,
         site,
+        tier,
     };
+    let ship = CraftSiteType::Ship;
+    let station = |fee_cr| CraftSiteType::Station { fee_cr };
     vec![
-        // The ammo supply away from a station: 100 rounds per 8 s is one
-        // eighth of one PDC's fire rate, so it refills between fights.
+        // Refined: one input.
         recipe(
-            "base/pdc_round",
-            &[(IronOre.id(), 1), (StoneOre.id(), 1)],
-            (PdcRound.id(), 100),
-            8.0,
-            Ship,
+            "base/iron_plate",
+            &[(IronOre.id(), 2)],
+            (IRON_PLATE, 1),
+            6.0,
+            station(T1_FEE_CR),
+            T1,
         ),
-        // Plates and panels feed the field repair and field rebuild jobs.
+        recipe(
+            "base/graphite",
+            &[(CarbonOre.id(), 2)],
+            (GRAPHITE, 1),
+            6.0,
+            station(T1_FEE_CR),
+            T1,
+        ),
+        recipe(
+            "base/water",
+            &[(WaterIce.id(), 1)],
+            (WATER, 1),
+            4.0,
+            station(T1_FEE_CR),
+            T1,
+        ),
+        // Combined: stone enters only here.
+        recipe(
+            "base/ceramic",
+            &[(StoneOre.id(), 2), (WATER, 1)],
+            (CERAMIC, 1),
+            8.0,
+            station(T1_FEE_CR),
+            T1,
+        ),
+        recipe(
+            "base/silicon",
+            &[(StoneOre.id(), 2), (GRAPHITE, 1)],
+            (SILICON, 1),
+            8.0,
+            station(T1_FEE_CR),
+            T1,
+        ),
+        recipe(
+            "base/steel",
+            &[(IRON_PLATE, 2), (GRAPHITE, 1)],
+            (STEEL, 1),
+            12.0,
+            station(T2_FEE_CR),
+            T2,
+        ),
+        recipe(
+            "base/carbon_fibre",
+            &[(GRAPHITE, 3)],
+            (CARBON_FIBRE, 1),
+            16.0,
+            station(T3_FEE_CR),
+            T3,
+        ),
+        // The parts a ship assembles anywhere from carried materials.
+        recipe("base/frame", &[(IRON_PLATE, 2)], (FRAME, 1), 8.0, ship, T1),
+        recipe(
+            "base/panel",
+            &[(IRON_PLATE, 1), (CERAMIC, 1)],
+            (PANEL, 1),
+            8.0,
+            ship,
+            T1,
+        ),
+        recipe(
+            "base/mechanism",
+            &[(IRON_PLATE, 2), (GRAPHITE, 1)],
+            (MECHANISM, 1),
+            10.0,
+            ship,
+            T1,
+        ),
+        recipe(
+            "base/circuit",
+            &[(SILICON, 1), (IRON_PLATE, 1)],
+            (CIRCUIT, 1),
+            10.0,
+            ship,
+            T1,
+        ),
+        recipe(
+            "base/nozzle",
+            &[(CERAMIC, 2), (GRAPHITE, 1)],
+            (NOZZLE, 1),
+            10.0,
+            ship,
+            T1,
+        ),
+        recipe(
+            "base/capacitor",
+            &[(GRAPHITE, 2), (CERAMIC, 1)],
+            (CAPACITOR, 1),
+            10.0,
+            ship,
+            T1,
+        ),
+        // The tier marks, station-made.
+        recipe(
+            "base/armor_plate",
+            &[(STEEL, 1), (CERAMIC, 1)],
+            (ARMOR_PLATE, 1),
+            15.0,
+            station(T2_FEE_CR),
+            T2,
+        ),
+        recipe(
+            "base/composite",
+            &[(CARBON_FIBRE, 2), (STEEL, 1)],
+            (COMPOSITE, 1),
+            20.0,
+            station(T3_FEE_CR),
+            T3,
+        ),
+        // Field supply: plates, rounds, kits and medkits from carried
+        // materials, away from a station. 150 rounds per 8 s refill a PDC
+        // between fights.
         recipe(
             "base/hull_plate",
-            &[(IronOre.id(), 2)],
+            &[(IRON_PLATE, 1)],
             (HullPlate.id(), 1),
-            8.0,
-            Ship,
+            4.0,
+            ship,
+            T1,
         ),
         recipe(
-            "base/section_panel",
-            &[(CarbonOre.id(), 2)],
-            (SECTION_PANEL, 1),
-            6.0,
-            Ship,
+            "base/pdc_round",
+            &[(IRON_PLATE, 1), (GRAPHITE, 1)],
+            (PdcRound.id(), 150),
+            8.0,
+            ship,
+            T1,
         ),
-        // The repair kit is field supply, so it crafts on the ship.
         recipe(
             "base/repair_kit",
-            &[(HullPlate.id(), 2), (SECTION_PANEL, 1)],
+            &[(HullPlate.id(), 2), (PANEL, 1)],
             (REPAIR_KIT, 1),
             12.0,
-            Ship,
-        ),
-        // A docking port field rebuild takes a collar and an actuator pack;
-        // these let a ship make both away from a station, from ore and one
-        // carried alloy plate.
-        recipe(
-            "base/docking_collar",
-            &[(ALLOY_PLATE, 1), (IronOre.id(), 5)],
-            (DOCKING_COLLAR, 1),
-            20.0,
-            Ship,
+            ship,
+            T1,
         ),
         recipe(
-            "base/actuator_pack",
-            &[(IronOre.id(), 4)],
-            (ACTUATOR_PACK, 1),
-            10.0,
-            Ship,
+            "base/medkit",
+            &[(WATER, 2), (GRAPHITE, 1)],
+            (Medkit.id(), 1),
+            8.0,
+            ship,
+            T1,
         ),
-        // The lowest section that spends an alloy plate, the Dart torpedo
-        // bay, opens at the Craft floor.
+        // The deliberate, expensive ammo stays station-made: torpedoes need
+        // steel, so T2; slugs open with the railgun lance, T3.
         recipe(
-            "base/alloy_plate",
-            &[(IronOre.id(), 2), (CarbonOre.id(), 1)],
-            (ALLOY_PLATE, 1),
-            10.0,
-            Station {
-                fee_cr: 30,
-                advancement: CRAFT_ADVANCEMENT,
-            },
+            "base/torpedo",
+            &[(STEEL, 2), (NOZZLE, 1), (CIRCUIT, 1), (MECHANISM, 1)],
+            (Torpedo.id(), 1),
+            30.0,
+            station(T2_FEE_CR),
+            T2,
         ),
         recipe(
             "base/rail_slug",
-            &[(IronOre.id(), 2)],
-            (RailSlug.id(), 1),
+            &[(STEEL, 1)],
+            (RailSlug.id(), 2),
             10.0,
-            Station {
-                fee_cr: 10,
-                advancement: RAIL_SLUG_ADVANCEMENT,
-            },
-        ),
-        // The deliberate, expensive ammo stays station-made. Torpedo bays
-        // open at advancement 0, so the Craft floor is the one that binds.
-        recipe(
-            "base/torpedo",
-            &[(ALLOY_PLATE, 2), (ACTUATOR_PACK, 1), (CarbonOre.id(), 9)],
-            (Torpedo.id(), 1),
-            30.0,
-            Station {
-                fee_cr: 40,
-                advancement: CRAFT_ADVANCEMENT,
-            },
+            station(T3_FEE_CR),
+            T3,
         ),
     ]
 }
 
 #[cfg(test)]
 mod tests {
-    use nova_gameplay::{prelude::recipe_faults, test_support::test_items};
+    use nova_gameplay::{
+        prelude::{recipe_faults, recipe_output_faults, recipe_tier_faults},
+        test_support::test_items,
+    };
 
     use super::*;
 
@@ -151,5 +257,8 @@ mod tests {
                 recipe.id
             );
         }
+        let catalog = recipe_catalog();
+        assert_eq!(recipe_tier_faults(&catalog), Vec::new());
+        assert_eq!(recipe_output_faults(&catalog), Vec::new());
     }
 }

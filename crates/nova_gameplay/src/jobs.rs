@@ -1246,7 +1246,8 @@ pub enum SupplyFramingType {
     /// Repair stock other than a medkit for a breached hull
     /// ([`ItemCategoryType::Repair`]).
     Repair,
-    /// Raw material or parts, the plain run ([`ItemCategoryType::Raw`],
+    /// Raw material, refined material or parts, the plain run
+    /// ([`ItemCategoryType::Raw`], [`ItemCategoryType::Material`],
     /// [`ItemCategoryType::Parts`]). A board never draws contraband for a
     /// supply job ([`station_job_offers`]); were one named, it would read
     /// as a plain run too.
@@ -1272,9 +1273,10 @@ impl SupplyFramingType {
             ItemCategoryType::Food => Self::Resupply,
             ItemCategoryType::Ammo => Self::Rearm,
             ItemCategoryType::Repair => Self::Repair,
-            ItemCategoryType::Raw | ItemCategoryType::Parts | ItemCategoryType::Contraband => {
-                Self::SupplyRun
-            }
+            ItemCategoryType::Raw
+            | ItemCategoryType::Material
+            | ItemCategoryType::Parts
+            | ItemCategoryType::Contraband => Self::SupplyRun,
         }
     }
 
@@ -1459,7 +1461,7 @@ impl Job {
     }
 
     /// The one line a board or a list calls the job by: `Bring 4 Iron ore`,
-    /// `Recover 3 Frame spar from Vell derelict`, `Escort a hauler carrying
+    /// `Recover 3 Frame from Vell derelict`, `Escort a hauler carrying
     /// 1200 cr`, `Answer a distress call`, `Neutralize Harrow armored`,
     /// `Rescue a stranded crew with 3 Medkit` ([`SupplyFramingType::title`]).
     /// An item the catalog lacks reads by its id, and a supply job for one
@@ -2928,11 +2930,12 @@ pub(crate) fn draw_supply_count(rng: &mut WyRand) -> u32 {
 
 /// How many units of `design` a board procurement asks for on a draw of
 /// `drawn`: the draw itself, or that many lots of [`RAW_PROCURE_LOT`] for
-/// raw material.
+/// raw material. A refined material asks single units, like a part.
 fn procure_count(design: &ItemDesign, drawn: u32) -> u32 {
     match design.category {
         ItemCategoryType::Raw => drawn.saturating_mul(RAW_PROCURE_LOT),
-        ItemCategoryType::Food
+        ItemCategoryType::Material
+        | ItemCategoryType::Food
         | ItemCategoryType::Ammo
         | ItemCategoryType::Repair
         | ItemCategoryType::Parts
@@ -2981,7 +2984,7 @@ fn distress_posting(id: &JobId, draw: SlotDraw) -> Posting {
 }
 
 /// The items a supply job may ask for, in id order: the medkit and every
-/// food, ammunition and repair item, and every raw or parts item that asks
+/// food, ammunition and repair item, and every raw, material or parts item that asks
 /// at most [`SUPPLY_RUN_ASK_MAX_CR`] a unit; each lighter than
 /// [`SUPPLY_MASS_CAP_G`] a unit. Never contraband: a board is drawn without
 /// its station's law.
@@ -2993,7 +2996,7 @@ pub(crate) fn supply_pool(items: &GameItems) -> Vec<&ItemDesign> {
         .filter(|design| {
             let wanted = match design.category {
                 ItemCategoryType::Food | ItemCategoryType::Ammo | ItemCategoryType::Repair => true,
-                ItemCategoryType::Raw | ItemCategoryType::Parts => {
+                ItemCategoryType::Raw | ItemCategoryType::Material | ItemCategoryType::Parts => {
                     design.reference_price().buy_cr(1) <= u64::from(SUPPLY_RUN_ASK_MAX_CR)
                 }
                 ItemCategoryType::Contraband => false,
@@ -3681,7 +3684,7 @@ mod tests {
             item("StoneOre", ItemCategoryType::Raw, 4),
             item("WaterIce", ItemCategoryType::Raw, 12),
             item("Rations", ItemCategoryType::Food, 8),
-            item("FrameSpar", ItemCategoryType::Parts, 60),
+            item("Frame", ItemCategoryType::Parts, 60),
             item("HullPlate", ItemCategoryType::Repair, 40),
             item("Medkit", ItemCategoryType::Repair, 60),
             item("PdcRound", ItemCategoryType::Ammo, 4),
@@ -3703,7 +3706,7 @@ mod tests {
                 JobWreck {
                     id: body("cluster_1_0_0_hull", 2),
                     name: "Vell derelict".to_string(),
-                    stacks: vec![("FrameSpar".into(), 3), ("Rations".into(), 5)],
+                    stacks: vec![("Frame".into(), 3), ("Rations".into(), 5)],
                     leg_m: 4_200,
                 },
                 JobWreck {
@@ -4354,7 +4357,7 @@ mod tests {
             JobType::Recover {
                 wreck: body("cluster_1_0_0_hull", 2),
                 wreck_name: "Vell derelict".to_string(),
-                item: "FrameSpar".into(),
+                item: "Frame".into(),
                 count: 3,
             },
             JobType::Escort {
@@ -4420,7 +4423,7 @@ mod tests {
         let recover = |count| JobType::Recover {
             wreck: body("cluster_1_0_0_hull", 2),
             wreck_name: "Vell derelict".to_string(),
-            item: "FrameSpar".into(),
+            item: "Frame".into(),
             count,
         };
         let goods = |count| job_reward(&recover(count), 0, 0, 0.0, 50, &items).goods_cr;
@@ -4565,7 +4568,7 @@ mod tests {
             assert_eq!(framing(ammo), SupplyFramingType::Rearm);
         }
         assert_eq!(framing("IronOre"), SupplyFramingType::SupplyRun);
-        assert_eq!(framing("SectionPanel"), SupplyFramingType::SupplyRun);
+        assert_eq!(framing("Panel"), SupplyFramingType::SupplyRun);
 
         let job = |item: &str, count| Job {
             id: JobId::slot(station(1), 0, 0),
@@ -4659,7 +4662,7 @@ mod tests {
         ] {
             assert!(ids.contains(&wanted), "{wanted} is in the pool: {ids:?}");
         }
-        for unwanted in ["UnmarkedCores", "SalvagedParts", "FrameSpar", "TurretBody"] {
+        for unwanted in ["UnmarkedCores", "SalvagedParts", "Frame", "Composite"] {
             assert!(
                 !ids.contains(&unwanted),
                 "{unwanted} is contraband or dear salvage: {ids:?}"
@@ -5839,7 +5842,7 @@ mod tests {
             JobType::Recover {
                 wreck: body("wreck", 0),
                 wreck_name: "Vell derelict".into(),
-                item: "FrameSpar".into(),
+                item: "Frame".into(),
                 count: 2,
             },
         );

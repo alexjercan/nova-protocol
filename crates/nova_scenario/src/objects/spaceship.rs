@@ -2965,8 +2965,8 @@ mod tests {
 
         let ship = spawn(&mut world);
         let mut pool = ShipSalvage::default();
-        pool.add(&ItemDesignId::from("FrameSpar"), 3);
-        pool.add(&ItemDesignId::from("DriveBell"), 1);
+        pool.add(&ItemDesignId::from("Frame"), 3);
+        pool.add(&ItemDesignId::from("Nozzle"), 1);
         pool.record_drop(2);
         world
             .entity_mut(ship)
@@ -3033,6 +3033,7 @@ mod tests {
             output: (rounds.clone(), 100),
             duration_secs: 3.0 * PLATE_REPAIR_SECS,
             site: CraftSiteType::Ship,
+            tier: CraftTierType::T1,
         };
         let world = app.world_mut();
         world.insert_resource(GameRecipes::new([recipe.clone()]));
@@ -4545,9 +4546,9 @@ mod tests {
         let recipe = BuildRecipe {
             credits: 80,
             parts: [
-                (ItemDesignId::from("DockingCollar"), 1),
-                (ItemDesignId::from("ActuatorPack"), 1),
-                (ItemDesignId::from("SectionPanel"), 2),
+                (ItemDesignId::from("Composite"), 1),
+                (ItemDesignId::from("Mechanism"), 1),
+                (ItemDesignId::from("Panel"), 2),
             ]
             .into(),
             strip_yield: 0.5,

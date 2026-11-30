@@ -2393,8 +2393,8 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
         hull.health = 100.0;
         hull.build = BuildRecipe {
             credits: 80,
-            // 15 bells and a panel, 1210 kg: with the hold, two canisters.
-            parts: [("DriveBell", 30), ("SectionPanel", 3)]
+            // 15 composites and a panel, 930 kg: with the hold, two canisters.
+            parts: [("Composite", 30), ("Panel", 3)]
                 .into_iter()
                 .map(|(item, count)| (ItemDesignId::from(item), count))
                 .collect(),
@@ -2505,10 +2505,10 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
     assert_eq!(
         totals,
         vec![
-            ("DriveBell".to_string(), 15),
+            ("Composite".to_string(), 15),
             ("IronOre".to_string(), 5),
+            ("Panel".to_string(), 1),
             ("PdcRound".to_string(), 200),
-            ("SectionPanel".to_string(), 1),
         ]
     );
 }

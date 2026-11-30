@@ -1,8 +1,8 @@
 use nova_events::prelude::{OnDestroyedEventInfo, SectorCoord};
 use nova_gameplay::{
     prelude::{
-        CivilizationId, ClusterType, CraftSiteType, ItemRoleType, JobOfferRule, PriceClamp,
-        PriceFactor, RestockRule, ScarcityRule, WorkerRunType,
+        CivilizationId, ClusterType, CraftSiteType, CraftTierType, ItemRoleType, JobOfferRule,
+        PriceClamp, PriceFactor, RestockRule, ScarcityRule, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -72,6 +72,7 @@ fn rounds_recipe() -> RecipeDesign {
         output: (rounds(), 100),
         duration_secs: 90.0,
         site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
     }
 }
 
@@ -279,6 +280,7 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
         output: (rounds(), 10),
         duration_secs: 60.0,
         site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
     };
     let recipes = GameRecipes::new([rounds_recipe(), stone_rounds.clone()]);
     let table = table();

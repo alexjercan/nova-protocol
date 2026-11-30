@@ -2693,10 +2693,10 @@ mod tests {
         let items = nova_gameplay::test_support::test_items();
         let pdc = recipe_section(
             &[
-                ("TurretBody", 1),
-                ("TurretBarrel", 1),
-                ("ActuatorPack", 1),
-                ("SectionPanel", 2),
+                ("Composite", 1),
+                ("Capacitor", 1),
+                ("Mechanism", 1),
+                ("Panel", 2),
             ],
             100,
             0.5,
@@ -2728,7 +2728,7 @@ mod tests {
     fn a_recipe_part_counted_zero_is_an_error() {
         let items = nova_gameplay::test_support::test_items();
         recipe_refused(
-            &recipe_section(&[("SectionPanel", 0)], 100, 0.5),
+            &recipe_section(&[("Panel", 0)], 100, 0.5),
             &items,
             "count 0",
         );
@@ -2738,7 +2738,7 @@ mod tests {
     fn a_recipe_that_costs_no_credits_is_an_error() {
         let items = nova_gameplay::test_support::test_items();
         recipe_refused(
-            &recipe_section(&[("SectionPanel", 2)], 0, 0.5),
+            &recipe_section(&[("Panel", 2)], 0, 0.5),
             &items,
             "0 credits",
         );
@@ -2749,12 +2749,12 @@ mod tests {
         let items = nova_gameplay::test_support::test_items();
         for bad in [0.0, -0.5, 1.01, f32::NAN] {
             recipe_refused(
-                &recipe_section(&[("SectionPanel", 2)], 100, bad),
+                &recipe_section(&[("Panel", 2)], 100, bad),
                 &items,
                 "outside (0, 1]",
             );
         }
-        let full = recipe_section(&[("SectionPanel", 2)], 100, 1.0);
+        let full = recipe_section(&[("Panel", 2)], 100, 1.0);
         assert!(lint_section_recipe(&full, &items, "pdc").is_empty());
     }
 

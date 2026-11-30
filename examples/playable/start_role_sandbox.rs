@@ -554,17 +554,12 @@ mod smoke {
     /// The role whose walk buys a kinetic PDC at the start: its 1000 cr are
     /// the least of the six roles.
     const REFIT_ROLE: &str = "military";
-    /// The kinetic PDC's add price at the start: 100 cr of work, a 200 cr
-    /// turret body, a 60 cr barrel, an 80 cr actuator pack and two 20 cr
-    /// section panels, every part bought from the station at ask.
-    const KINETIC_PDC_PRICE_CR: u32 = 480;
+    /// The kinetic PDC's add price at the start: 100 cr of work, a 100 cr
+    /// frame, two 124 cr mechanisms and an 84 cr panel, every part bought
+    /// from the station at ask.
+    const KINETIC_PDC_PRICE_CR: u32 = 532;
     /// The parts the add buys from the station: the start kit carries none.
-    const KINETIC_PDC_BOUGHT: [(&str, u32); 4] = [
-        ("ActuatorPack", 1),
-        ("SectionPanel", 2),
-        ("TurretBarrel", 1),
-        ("TurretBody", 1),
-    ];
+    const KINETIC_PDC_BOUGHT: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 1)];
     /// Seconds the add gets to report.
     const ADD_SECS: f32 = 120.0;
     /// Frames an asked add gets to put its section in the design before the

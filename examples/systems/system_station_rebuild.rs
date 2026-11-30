@@ -6,8 +6,8 @@
 //! on the controller's top and `pdc_b` on its starboard face, both away from
 //! the dock face. The player rebinds `pdc_a` and loses it, docks at the living
 //! station, opens the Ship pane and clicks Rebuild on the lost list. The
-//! player's hold covers the panels and the actuator; the turret body and the
-//! barrel are bought from the station's stock at ask. Then the player undocks
+//! player's hold covers the panel and one mechanism; the frame and the
+//! other mechanism are bought from the station's stock at ask. Then the player undocks
 //! and the hull is frozen and thawed the way a retiring cell does it.
 //!
 //! | # | marker | claim |
@@ -65,22 +65,22 @@ const AUTHORED_KEY: KeyCode = KeyCode::KeyV;
 const REBOUND_KEY: KeyCode = KeyCode::KeyB;
 
 /// The player's balance and the parts the hold starts with: the PDC recipe's
-/// two panels and its actuator. The station sells the body and the barrel.
+/// panel and one of its two mechanisms. The station sells the frame and the
+/// other mechanism.
 const PLAYER_CREDITS: u32 = 1_000;
-const HOLD_PANELS: u32 = 2;
-const HOLD_ACTUATORS: u32 = 1;
+const HOLD_PANELS: u32 = 1;
+const HOLD_MECHANISMS: u32 = 1;
 
 /// The PDC recipe's work and the station's ask for the two bought parts.
 const RECIPE_CREDITS: u32 = 100;
-const BODY_ASK: u32 = 200;
-const BARREL_ASK: u32 = 60;
-const PRICE: u32 = RECIPE_CREDITS + BODY_ASK + BARREL_ASK;
+const FRAME_ASK: u32 = 100;
+const MECHANISM_ASK: u32 = 124;
+const PRICE: u32 = RECIPE_CREDITS + FRAME_ASK + MECHANISM_ASK;
 
 /// Item ids the recipe names.
-const PANEL: &str = "SectionPanel";
-const ACTUATOR: &str = "ActuatorPack";
-const BODY: &str = "TurretBody";
-const BARREL: &str = "TurretBarrel";
+const PANEL: &str = "Panel";
+const MECHANISM: &str = "Mechanism";
+const FRAME: &str = "Frame";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -228,7 +228,7 @@ fn player_ship(sections: &GameSections) -> SpaceshipConfig {
         }),
         inventory: ShipInventoryStock::new([
             (PANEL.into(), HOLD_PANELS),
-            (ACTUATOR.into(), HOLD_ACTUATORS),
+            (MECHANISM.into(), HOLD_MECHANISMS),
         ]),
         credits: PLAYER_CREDITS,
         ..default()
@@ -514,8 +514,8 @@ mod walk {
         let station = station(world);
         let before = (
             credits(world, station),
-            held(world, station, BODY),
-            held(world, station, BARREL),
+            held(world, station, FRAME),
+            held(world, station, MECHANISM),
         );
         world.resource_mut::<RebuildWatch>().station_before = Some(before);
     }
@@ -568,18 +568,14 @@ mod walk {
             "station rebuild probe: pdc_b keeps PDC-2"
         );
 
+        assert_eq!(held(world, player, PANEL), 0, "the hold's panel was spent");
         assert_eq!(
-            held(world, player, PANEL),
+            held(world, player, MECHANISM),
             0,
-            "the hold's panels were spent"
+            "the hold's mechanism was spent"
         );
         assert_eq!(
-            held(world, player, ACTUATOR),
-            0,
-            "the hold's actuator was spent"
-        );
-        assert_eq!(
-            held(world, player, BODY),
+            held(world, player, FRAME),
             0,
             "a bought part never enters the hold"
         );
@@ -588,14 +584,14 @@ mod walk {
             PLAYER_CREDITS - PRICE,
             "station rebuild probe: the player pays the work and the bought parts"
         );
-        let (station_cr, station_bodies, station_barrels) = station_before;
+        let (station_cr, station_frames, station_mechanisms) = station_before;
         assert_eq!(
             credits(world, station),
             station_cr + PRICE,
             "station rebuild probe: the price reaches the station"
         );
-        assert_eq!(held(world, station, BODY), station_bodies - 1);
-        assert_eq!(held(world, station, BARREL), station_barrels - 1);
+        assert_eq!(held(world, station, FRAME), station_frames - 1);
+        assert_eq!(held(world, station, MECHANISM), station_mechanisms - 1);
 
         let watch = world.resource::<RebuildWatch>();
         let rebuilt = watch.named("onrebuilt");
@@ -606,7 +602,7 @@ mod walk {
         assert_eq!(event["price_cr"], PRICE);
         assert_eq!(
             event["parts"],
-            serde_json::json!({ ACTUATOR: 1, PANEL: 2, BARREL: 1, BODY: 1 })
+            serde_json::json!({ FRAME: 1, MECHANISM: 2, PANEL: 1 })
         );
         let causes: Vec<String> = watch
             .named("oncreditschanged")

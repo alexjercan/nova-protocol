@@ -58,8 +58,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -170,8 +170,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -908,13 +908,15 @@
     // `inputs` lists each item a batch takes once, in the order the view shows
     // them; the output is not an input. `duration_secs` is the game seconds a
     // batch runs, above 0. `site: Ship` runs anywhere, in flight too;
-    // `site: Station(fee_cr: n, advancement: a)` runs only docked at a living
-    // station that offers Craft with an advancement of at least a, in [0, 1],
-    // and pays it n cr a batch. Lint refuses a recipe whose inputs at ask plus
-    // the fee cost less than its output sells for at bid, whose output weighs
-    // more than its inputs, or whose Station advancement is below the lowest
-    // advancement of a section that reloads its output (no rail slugs below
-    // the railgun's 0.5).
+    // `site: Station(fee_cr: n)` runs only docked at a living station that
+    // offers Craft and pays it n cr a batch. `tier` is T1, T2 or T3: a
+    // station crafts the recipe only when its advancement reaches 0, 0.25 or
+    // 0.5. A Ship recipe is T1 and takes no Raw item: ore refines at a
+    // station. Lint refuses a recipe whose inputs at ask plus the fee cost
+    // less than its output sells for at bid, whose output weighs more than
+    // its inputs, whose tier is below the tier of an input's recipe, or
+    // whose Station tier is below the lowest advancement of a section that
+    // reloads its output (rail slugs are T3, with the railgun's 0.5).
     Recipe((
         id: "example/survey_core",
         inputs: [
@@ -923,6 +925,7 @@
         output: ("example_survey_core", 1),
         duration_secs: 12.0,
         site: Ship,
+        tier: T1,
     )),
     // -- 6. ONE-SECTOR GENERATED WORLD --------------------------------------
     // `world: Generated((seed: Some(n), bounds: Some(..), extent: ..))` runs
@@ -1629,8 +1632,8 @@
     // Jobs, Roster; at least one, each once. Craft runs the Station recipes. `builds` lists the section prototype
     // ids the station crafts (swap, add, rebuild): nonempty exactly when
     // Refit or Rebuild is listed, each a known id, each once. `advancement`
-    // is the station's tier in [0, 1]: it runs a Station recipe only at or
-    // above the recipe's advancement. `storage_cap_g`
+    // is in [0, 1]: it runs a Station recipe only when it reaches the floor
+    // of the recipe's tier (T1 0, T2 0.25, T3 0.5). `storage_cap_g`
     // is above zero exactly when Storage is listed. `stock` seeds the hull's
     // own hold (four plates here = 400 kg) and `credits` is what it trades
     // with. `kept_port` names the hull's docking section the station keeps

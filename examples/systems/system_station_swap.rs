@@ -12,8 +12,8 @@
 //! A click on the Map tab closes the catalogue and its camera, and it stays
 //! closed back on the Ship pane. The player selects `pdc_a` again, opens the
 //! Catalogue, narrows it to Weapons, clicks the twin kinetic PDC's tile and
-//! Swap on its card. The hold covers the recipe's panels and actuator; the
-//! turret body and the two barrels, one per muzzle, are bought from the
+//! Swap on its card. The hold covers the recipe's panel and one of its three
+//! mechanisms; the frame and the other two mechanisms are bought from the
 //! station at ask. Then the player undocks and the hull is frozen and thawed
 //! the way a retiring cell does it.
 //!
@@ -84,25 +84,24 @@ const REBOUND_KEY: KeyCode = KeyCode::KeyB;
 const DAMAGED_HEALTH: f32 = 40.0;
 
 /// The player's balance and the parts the hold starts with: the twin kinetic
-/// PDC recipe's two panels and its actuator. The station sells the body and
-/// the two barrels.
+/// PDC recipe's panel and one of its three mechanisms (one per muzzle, plus
+/// one). The station sells the frame and the other two mechanisms.
 const PLAYER_CREDITS: u32 = 1_000;
-const HOLD_PANELS: u32 = 2;
-const HOLD_ACTUATORS: u32 = 1;
+const HOLD_PANELS: u32 = 1;
+const HOLD_MECHANISMS: u32 = 1;
 
 /// The twin kinetic PDC recipe's work and the station's ask for the bought
-/// parts: one body and one barrel per muzzle.
+/// parts: one frame and two mechanisms.
 const RECIPE_CREDITS: u32 = 100;
-const BODY_ASK: u32 = 200;
-const BARREL_ASK: u32 = 60;
-const BARRELS_BOUGHT: u32 = 2;
-const PRICE: u32 = RECIPE_CREDITS + BODY_ASK + BARRELS_BOUGHT * BARREL_ASK;
+const FRAME_ASK: u32 = 100;
+const MECHANISM_ASK: u32 = 124;
+const MECHANISMS_BOUGHT: u32 = 2;
+const PRICE: u32 = RECIPE_CREDITS + FRAME_ASK + MECHANISMS_BOUGHT * MECHANISM_ASK;
 
 /// Item ids the recipe names.
-const PANEL: &str = "SectionPanel";
-const ACTUATOR: &str = "ActuatorPack";
-const BODY: &str = "TurretBody";
-const BARREL: &str = "TurretBarrel";
+const PANEL: &str = "Panel";
+const MECHANISM: &str = "Mechanism";
+const FRAME: &str = "Frame";
 
 /// The PNG the capture path shoots of the swap offer.
 const OFFER_SHOT: &str = "station-swap-offer.png";
@@ -271,7 +270,7 @@ fn player_ship() -> SpaceshipConfig {
         design: ShipDesignSource::prototype(PLAYER_DESIGN),
         inventory: ShipInventoryStock::new([
             (PANEL.into(), HOLD_PANELS),
-            (ACTUATOR.into(), HOLD_ACTUATORS),
+            (MECHANISM.into(), HOLD_MECHANISMS),
         ]),
         credits: PLAYER_CREDITS,
         ..default()
@@ -581,8 +580,8 @@ mod walk {
         let station = station(world);
         let before = (
             credits(world, station),
-            held(world, station, BODY),
-            held(world, station, BARREL),
+            held(world, station, FRAME),
+            held(world, station, MECHANISM),
         );
         world.resource_mut::<SwapWatch>().station_before = Some(before);
     }
@@ -619,14 +618,14 @@ mod walk {
         );
         assert_eq!(credits(world, player), PLAYER_CREDITS);
         assert_eq!(held(world, player, PANEL), HOLD_PANELS);
-        assert_eq!(held(world, player, ACTUATOR), HOLD_ACTUATORS);
-        let (station_cr, station_bodies, station_barrels) = world
+        assert_eq!(held(world, player, MECHANISM), HOLD_MECHANISMS);
+        let (station_cr, station_frames, station_mechanisms) = world
             .resource::<SwapWatch>()
             .station_before
             .expect("station swap probe: the station was recorded");
         assert_eq!(credits(world, station), station_cr);
-        assert_eq!(held(world, station, BODY), station_bodies);
-        assert_eq!(held(world, station, BARREL), station_barrels);
+        assert_eq!(held(world, station, FRAME), station_frames);
+        assert_eq!(held(world, station, MECHANISM), station_mechanisms);
         info!("station swap probe: refused {SWAPPED_CODE} for a thruster");
         let elapsed = world.resource::<Time>().elapsed_secs();
         nova_probe::probe_marker(
@@ -773,18 +772,14 @@ mod walk {
             "station swap probe: pdc_b keeps its catalogue part"
         );
 
+        assert_eq!(held(world, player, PANEL), 0, "the hold's panel was spent");
         assert_eq!(
-            held(world, player, PANEL),
+            held(world, player, MECHANISM),
             0,
-            "the hold's panels were spent"
+            "the hold's mechanism was spent"
         );
         assert_eq!(
-            held(world, player, ACTUATOR),
-            0,
-            "the hold's actuator was spent"
-        );
-        assert_eq!(
-            held(world, player, BODY),
+            held(world, player, FRAME),
             0,
             "a bought part never enters the hold"
         );
@@ -793,7 +788,7 @@ mod walk {
             PLAYER_CREDITS - PRICE,
             "station swap probe: the player pays the work and the bought parts"
         );
-        let (station_cr, station_bodies, station_barrels) = world
+        let (station_cr, station_frames, station_mechanisms) = world
             .resource::<SwapWatch>()
             .station_before
             .expect("station swap probe: the station was recorded");
@@ -802,10 +797,10 @@ mod walk {
             station_cr + PRICE,
             "station swap probe: the price reaches the station"
         );
-        assert_eq!(held(world, station, BODY), station_bodies - 1);
+        assert_eq!(held(world, station, FRAME), station_frames - 1);
         assert_eq!(
-            held(world, station, BARREL),
-            station_barrels - BARRELS_BOUGHT
+            held(world, station, MECHANISM),
+            station_mechanisms - MECHANISMS_BOUGHT
         );
 
         let watch = world.resource::<SwapWatch>();
@@ -819,7 +814,7 @@ mod walk {
         assert_eq!(event["price_cr"], PRICE);
         assert_eq!(
             event["parts"],
-            serde_json::json!({ ACTUATOR: 1, PANEL: 2, BARREL: BARRELS_BOUGHT, BODY: 1 })
+            serde_json::json!({ FRAME: 1, MECHANISM: 3, PANEL: 1 })
         );
         let causes: Vec<String> = watch
             .named("oncreditschanged")

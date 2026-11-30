@@ -677,8 +677,9 @@ impl JobIconType {
 
 /// Every item category, in declaration order, which is the order its mask is
 /// stored in: [`InterfaceIcons::category`] indexes by `category as usize`.
-pub(crate) const ITEM_CATEGORIES: [ItemCategoryType; 6] = [
+pub(crate) const ITEM_CATEGORIES: [ItemCategoryType; 7] = [
     ItemCategoryType::Raw,
+    ItemCategoryType::Material,
     ItemCategoryType::Repair,
     ItemCategoryType::Ammo,
     ItemCategoryType::Food,
@@ -699,9 +700,9 @@ const _: () = {
     }
 };
 
-/// A pile of lumps for raw goods, a wrench for repair stock, three rounds for
-/// ammo, a tin for food, a gear for parts and a struck-through crate for
-/// contraband.
+/// A pile of lumps for raw goods, an ingot for refined material, a wrench
+/// for repair stock, three rounds for ammo, a tin for food, a gear for parts
+/// and a struck-through crate for contraband.
 fn category_coverage(category: ItemCategoryType, p: Vec2, px: f32) -> f32 {
     match category {
         ItemCategoryType::Raw => {
@@ -709,6 +710,23 @@ fn category_coverage(category: ItemCategoryType, p: Vec2, px: f32) -> f32 {
                 .min(circle(p, Vec2::new(0.4, 0.42), 0.34))
                 .min(circle(p, Vec2::new(0.0, -0.2), 0.4));
             solid(lumps, px)
+        }
+        ItemCategoryType::Material => {
+            // A cast ingot side on: a trapezoid wider at its foot, its top
+            // face a lighter band.
+            let ingot = polygon(
+                p,
+                &[
+                    Vec2::new(-0.55, -0.35),
+                    Vec2::new(0.55, -0.35),
+                    Vec2::new(0.85, 0.55),
+                    Vec2::new(-0.85, 0.55),
+                ],
+            );
+            let top = segment(p, Vec2::new(-0.5, -0.35), Vec2::new(0.5, -0.35), 0.12);
+            (solid(ingot, px) * 0.7)
+                .max(solid(ingot.abs() - 0.06, px))
+                .max(solid(top, px))
         }
         ItemCategoryType::Repair => {
             let head = ring(p, Vec2::new(-0.35, -0.35), 0.3, 0.2);

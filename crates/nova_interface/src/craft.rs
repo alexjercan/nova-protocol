@@ -350,7 +350,7 @@ pub(crate) struct RecipeRow {
     /// The output, with the count one batch makes past one: `PDC round x100`.
     makes: String,
     category: ItemCategoryType,
-    /// `1 Alloy plate, 5 Iron ore`.
+    /// `1 Steel, 2 Iron plate`.
     needs: String,
     /// The game seconds of one batch.
     secs: u32,
@@ -519,12 +519,10 @@ pub(crate) struct CraftStartButton;
 /// Whether `recipe` runs where the ship is, so the view lists it: a ship
 /// recipe always; a station recipe only while the ship is docked at a living
 /// station that offers Craft and whose advancement reaches the recipe's
-/// floor. A missing capability hides a recipe; a missing input shows it at
+/// tier. A missing capability hides a recipe; a missing input shows it at
 /// Can make 0.
 pub(crate) fn runs_here(recipe: &RecipeDesign, site: &CraftSite) -> bool {
-    recipe
-        .site
-        .runs_at(site.stocks.station.map(|at| at.advancement))
+    recipe.runs_at(site.stocks.station.map(|at| at.advancement))
 }
 
 /// The categories, in filter order, the outputs of the `recipes` shown at

@@ -21,11 +21,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ship with no drive, computer or free port can call SOS from the Ship pane. After 20 s of game time the nearest station that admits you bills 200 cr plus parts, rebuilds them and docks you.
 - A saved Open World now keeps running repair jobs, an SOS call, the craft queue and running repair kits, and a Load resumes them.
 - **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
-- Crafting: Make queues up to 8 steps on the game clock, inputs it lacks crafted first. Ship recipes run in flight; Station steps wait for a docked Craft station. Cancel refunds items.
-- Ship recipes: PDC rounds, hull plates, section panels, repair kits, docking collars and actuator packs, so a lost docking port rebuilds in the field.
+- Crafting: Make queues up to 12 steps on the game clock, inputs it lacks crafted first. Ship recipes run in flight; Station steps wait for a docked Craft station. Cancel refunds items.
+- **(breaking)** Crafting tree: stations refine ore into 7 materials; ships assemble them into 8 parts, ammo and kits. Each recipe is T1, T2 or T3; a station crafts a tier its advancement reaches.
 - Repair kit: Use in the Inventory pane heals 80 HP over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
-- Generated stations sell repair kits. Start kits add 3 repair kits and 6 section panels; the transport's also adds 10 hull plates.
-- Refine is replaced by Craft: alloy plates, rail slugs and torpedoes are crafted at a Craft station for a fee a batch. Stations that offered Refine now offer Craft.
+- Generated stations sell repair kits. Start kits add 3 repair kits, a frame and 2 panels; the transport's also adds 10 hull plates.
+- Refine is replaced by Craft: materials, rail slugs and torpedoes are crafted at a Craft station for a fee a batch. Stations that offered Refine now offer Craft.
 - A job reward is now a sum of base, goods, range and threat: 30 cr a km, 300 cr per weapon against you. Base and range pay up to three times as much at an advanced station.
 - Escorts draw a leg of 12 to 16 km, distress calls and supply runs 6 to 16 km, up from a fixed 10 km. An escort pays a quarter of its cargo, down from half; a recovery's goods pay at most 2,000 cr.
 - Open World encounters: after 5 to 15 minutes of travel away from stations, a distress or supply hail, an ambush or a derelict find stands ahead. The seed fixes their order; a save keeps them.
@@ -96,9 +96,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A style fixture needs `tint: Hull` or `tint: Baked`. A `Hull` piece paints its magenta key in the hull's top finish; lint refuses a key with no tint, or a tint with no key.
 - A ship design may name `palette: Some((id, role))` in its presentation; lint refuses an unknown id and a palette with no style.
 - **(breaking)** Start hull section ids moved: `plate_N` names new cells on all six, the tug, hauler, freighter and raider renamed drives, and the raider's mounts are `pdc_port` and `pdc_starboard`.
-- **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs, site))`, with `site: Ship` or `Station(fee_cr: n, advancement: a)`. The item `refine` field is gone.
+- **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs, site, tier))`, with `site: Ship` or `Station(fee_cr: n)`. The item `refine` field is gone.
+- **(breaking)** Recipes need `tier` (T1 to T3) and `Station(fee_cr)` loses `advancement`. A Ship recipe is T1 with no Raw input. New category `Material`; the 11 old part ids are gone.
 - Consumables are content: `Consumable((item, effect))`, effect `Repair`. Lint refuses bad numbers, an unknown or engine item, and a duplicate item.
-- **(breaking)** Station designs need `advancement` in [0, 1]. A station runs a Station recipe only at or above its `advancement`; lint refuses ammo below the weapons that fire it.
+- **(breaking)** Station designs need `advancement` in [0, 1]. A station runs a Station recipe whose tier its `advancement` reaches; lint refuses ammo below the weapons that fire it.
 - **(breaking)** Station designs need `kept_port`: the id of the Docking section kept for the player. No AI ship docks there or in its DOCK corridor; lint refuses an id that is no Docking section.
 - **(breaking)** The station service `Refine` is now `Craft`, and the `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each Station recipe batch.
 - **(breaking)** The `OnCreditsChanged` cause `Settle` is now `Ceasefire`: one per party when you buy a Ceasefire with an Enemy civilization.

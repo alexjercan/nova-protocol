@@ -5,7 +5,7 @@
 //! The void is `shared/ships_stations_void.rs`'s full cast, whose module doc
 //! lists the DISCLOSED FIXTURE STATE: SHOP, a living station you dock at and
 //! do not own, with three workers on offer and the Shop Guard you hire; HOME, a station you own 4 km off, with a trader and a
-//! patrol on its books and a slot making Alloy plate; OUTPOST, a station you
+//! patrol on its books and a slot making Graphite; OUTPOST, a station you
 //! own 7 km off, short of its picket's fee; and the Escort, your own ship in
 //! your fleet on no roster.
 //!

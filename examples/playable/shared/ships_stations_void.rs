@@ -116,13 +116,13 @@ const SHOP_STOCK: [(&str, u32); 4] = [
 const HOME_STOCK: [(&str, u32); 5] = [
     ("IronOre", 60),
     ("CarbonOre", 20),
-    ("AlloyPlate", 3),
+    ("Graphite", 3),
     ("SalvagedParts", 20),
     ("HullPlate", 4),
 ];
 
 /// The recipe HOME's first slot runs.
-pub const HOME_RECIPE: &str = "base/alloy_plate";
+pub const HOME_RECIPE: &str = "base/graphite";
 
 /// HOME's keep targets: over, under and on what it holds.
 pub const HOME_KEEP: [(&str, u32); 3] = [("IronOre", 40), ("HullPlate", 30), ("SalvagedParts", 20)];

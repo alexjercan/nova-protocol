@@ -2490,7 +2490,7 @@ pub fn transfer_credits(
 }
 
 /// Why `id` may not run on a line at a station of `advancement`, if it may
-/// not: an unknown recipe, or a station recipe whose floor the station does
+/// not: an unknown recipe, or a station recipe whose tier the station does
 /// not reach.
 fn make_fault(
     recipes: &GameRecipes,
@@ -2499,7 +2499,7 @@ fn make_fault(
 ) -> Option<String> {
     match recipes.get(id) {
         None => Some(format!("no recipe '{id}'")),
-        Some(recipe) if !recipe.site.runs_at(advancement) => Some(format!(
+        Some(recipe) if !recipe.runs_at(advancement) => Some(format!(
             "the station's advancement does not reach recipe '{id}'"
         )),
         Some(_) => None,

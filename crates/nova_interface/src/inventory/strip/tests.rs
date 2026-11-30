@@ -53,8 +53,8 @@ fn strip_app() -> App {
 struct TakenOrder(Vec<Entity>);
 
 /// The wreck: the berth port joined to hull A, hull A to hull B and to
-/// turret C. Each hull and the port strip into one section panel in 3 s, the
-/// turret into three panels and a spar in 8 s.
+/// turret C. Each hull and the port strip into one circuit in 3 s, the
+/// turret into three circuits and a mechanism in 8 s.
 struct Wreck {
     root: Entity,
     berth: Entity,
@@ -63,10 +63,10 @@ struct Wreck {
     c: Entity,
 }
 
-fn recipe(panels: u32, spars: u32) -> BuildRecipe {
-    let mut parts = BTreeMap::from([("SectionPanel".into(), panels)]);
-    if spars > 0 {
-        parts.insert("FrameSpar".into(), spars);
+fn recipe(circuits: u32, mechanisms: u32) -> BuildRecipe {
+    let mut parts = BTreeMap::from([("Circuit".into(), circuits)]);
+    if mechanisms > 0 {
+        parts.insert("Mechanism".into(), mechanisms);
     }
     BuildRecipe {
         credits: 10,
@@ -245,8 +245,8 @@ fn a_whole_hull_strip_takes_the_berth_last_then_releases_the_player_and_demolish
     assert!(app.world().get::<DockedShip>(player).is_none());
     assert!(job(&app, player).is_none());
     let hold = hold(&app, player);
-    assert_eq!(hold.count(&"SectionPanel".into()), 6);
-    assert_eq!(hold.count(&"FrameSpar".into()), 1);
+    assert_eq!(hold.count(&"Circuit".into()), 6);
+    assert_eq!(hold.count(&"Mechanism".into()), 1);
     let reports = &app
         .world()
         .get::<ShipInventoryReports>(player)
@@ -272,19 +272,23 @@ fn a_whole_hull_strip_takes_the_berth_last_then_releases_the_player_and_demolish
 fn the_berth_brings_the_parts_of_the_sections_the_wreck_lost_before() {
     let mut app = strip_app();
     let (player, wreck) = dock_with_a_wreck(app.world_mut(), 1_000_000);
-    let spar = ItemDesignId::from("FrameSpar");
+    let mechanism = ItemDesignId::from("Mechanism");
     app.world_mut()
         .get_mut::<ShipSalvage>(wreck.root)
         .expect("a ship root carries its pool")
-        .add(&spar, 3);
+        .add(&mechanism, 3);
     app.world_mut().write_message(HullStripCommand);
     run_until(&mut app, 200, |app| {
         app.world().get_entity(wreck.root).is_err()
     });
 
     let hold = hold(&app, player);
-    assert_eq!(hold.count(&"SectionPanel".into()), 6);
-    assert_eq!(hold.count(&spar), 1 + 3, "the turret's spar and the pool's");
+    assert_eq!(hold.count(&"Circuit".into()), 6);
+    assert_eq!(
+        hold.count(&mechanism),
+        1 + 3,
+        "the turret's mechanism and the pool's"
+    );
     let reports = &app
         .world()
         .get::<ShipInventoryReports>(player)
@@ -299,13 +303,13 @@ fn the_berth_brings_the_parts_of_the_sections_the_wreck_lost_before() {
             _ => None,
         })
         .expect("the port comes off last");
-    assert_eq!(port, [(spar, 3), ("SectionPanel".into(), 1)].into());
+    assert_eq!(port, [(mechanism, 3), ("Circuit".into(), 1)].into());
 }
 
 #[test]
 fn a_full_hold_holds_the_strip_at_a_finished_section_until_there_is_room() {
     let mut app = strip_app();
-    // Room for hull B's one 10 kg panel, not for the turret's 70 kg.
+    // Room for hull B's one 10 kg circuit, not for the turret's 70 kg.
     let (player, wreck) = dock_with_a_wreck(app.world_mut(), 15_000);
     app.world_mut().write_message(HullStripCommand);
     app.update();
@@ -331,7 +335,7 @@ fn a_full_hold_holds_the_strip_at_a_finished_section_until_there_is_room() {
     let held = job(&app, player).expect("still held");
     assert_eq!(held.progress(), progress, "a held strip does not advance");
     assert!(app.world().get_entity(wreck.c).is_ok());
-    assert_eq!(hold(&app, player).count(&"SectionPanel".into()), 1);
+    assert_eq!(hold(&app, player).count(&"Circuit".into()), 1);
 
     // Room appears: the turret comes off at once and the strip goes on.
     let items = test_items();
@@ -568,7 +572,7 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
         .commands()
         .spawn(Node::default())
         .with_children(spawn_strip_block);
-    // Room for hull B's one 10 kg panel, not for the turret's 70 kg.
+    // Room for hull B's one 10 kg circuit, not for the turret's 70 kg.
     let (player, wreck) = dock_with_a_wreck(app.world_mut(), 15_000);
     app.update();
 
@@ -579,15 +583,15 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
         .ends_with("to strip"));
     assert!(!step_row_shown(&mut app));
     let ready = block_tiles(&mut app);
-    let panel = ItemDesignId::from("SectionPanel");
+    let circuit = ItemDesignId::from("Circuit");
     let planned = ready
         .iter()
-        .find(|tile| tile.item == panel)
-        .expect("the hull gives section panels")
+        .find(|tile| tile.item == circuit)
+        .expect("the hull gives circuits")
         .planned;
     assert!(ready.iter().all(|tile| tile.yielded.is_none()));
 
-    // One section off: the panel it gave counts against the same plan.
+    // One section off: the circuit it gave counts against the same plan.
     app.world_mut().write_message(HullStripCommand);
     app.update();
     run_until(&mut app, 200, |app| {
@@ -599,8 +603,8 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
     let running = block_tiles(&mut app);
     let tile = running
         .iter()
-        .find(|tile| tile.item == panel)
-        .expect("the panel tile stays");
+        .find(|tile| tile.item == circuit)
+        .expect("the circuit tile stays");
     assert_eq!((tile.yielded, tile.planned), (Some(1), planned));
 
     // The turret's parts do not fit: the block names the held strip.

@@ -8,8 +8,9 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "ArmorPlate": 1,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -110,7 +111,8 @@
             build: (
                 credits: 80,
                 parts: {
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -211,8 +213,9 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "ArmorPlate": 1,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -313,8 +316,9 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "ArmorPlate": 1,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -415,8 +419,7 @@
             build: (
                 credits: 60,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 1,
+                    "Frame": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -467,7 +470,9 @@
             build: (
                 credits: 40,
                 parts: {
-                    "SectionPanel": 2,
+                    "Circuit": 2,
+                    "Composite": 1,
+                    "Frame": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -525,8 +530,9 @@
             build: (
                 credits: 60,
                 parts: {
-                    "DriveBell": 1,
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Nozzle": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -605,9 +611,10 @@
             build: (
                 credits: 400,
                 parts: {
-                    "DriveBell": 4,
-                    "FrameSpar": 4,
-                    "SectionPanel": 8,
+                    "ArmorPlate": 1,
+                    "Frame": 2,
+                    "Nozzle": 4,
+                    "Panel": 2,
                 },
                 strip_yield: 0.3,
             ),
@@ -797,9 +804,10 @@
             build: (
                 credits: 1200,
                 parts: {
-                    "DriveBell": 10,
-                    "FrameSpar": 10,
-                    "SectionPanel": 20,
+                    "Composite": 2,
+                    "Frame": 6,
+                    "Nozzle": 10,
+                    "Panel": 4,
                 },
                 strip_yield: 0.3,
             ),
@@ -1197,8 +1205,8 @@
             build: (
                 credits: 100,
                 parts: {
-                    "FlightCore": 1,
-                    "SectionPanel": 2,
+                    "Circuit": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -1305,9 +1313,9 @@
             build: (
                 credits: 150,
                 parts: {
-                    "AlloyPlate": 1,
-                    "FlightCore": 1,
-                    "SectionPanel": 2,
+                    "ArmorPlate": 1,
+                    "Circuit": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -1414,10 +1422,9 @@
             build: (
                 credits: 100,
                 parts: {
-                    "ActuatorPack": 1,
-                    "SectionPanel": 2,
-                    "TurretBarrel": 1,
-                    "TurretBody": 1,
+                    "Frame": 1,
+                    "Mechanism": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -1610,10 +1617,10 @@
             build: (
                 credits: 100,
                 parts: {
-                    "ActuatorPack": 1,
-                    "SectionPanel": 2,
-                    "TurretBarrel": 1,
-                    "TurretBody": 1,
+                    "ArmorPlate": 1,
+                    "Frame": 1,
+                    "Mechanism": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -1806,10 +1813,9 @@
             build: (
                 credits: 100,
                 parts: {
-                    "ActuatorPack": 1,
-                    "SectionPanel": 2,
-                    "TurretBarrel": 2,
-                    "TurretBody": 1,
+                    "Frame": 1,
+                    "Mechanism": 3,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -2013,10 +2019,10 @@
             build: (
                 credits: 100,
                 parts: {
-                    "ActuatorPack": 1,
-                    "SectionPanel": 2,
-                    "TurretBarrel": 2,
-                    "TurretBody": 1,
+                    "ArmorPlate": 1,
+                    "Frame": 1,
+                    "Mechanism": 3,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -2220,10 +2226,10 @@
             build: (
                 credits: 150,
                 parts: {
-                    "ActuatorPack": 1,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
-                    "TorpedoTube": 1,
+                    "Circuit": 1,
+                    "Frame": 2,
+                    "Mechanism": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -2430,10 +2436,10 @@
             build: (
                 credits: 150,
                 parts: {
-                    "ActuatorPack": 1,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
-                    "TorpedoTube": 1,
+                    "Circuit": 1,
+                    "Frame": 2,
+                    "Mechanism": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -2640,11 +2646,11 @@
             build: (
                 credits: 225,
                 parts: {
-                    "ActuatorPack": 1,
-                    "AlloyPlate": 1,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
-                    "TorpedoTube": 1,
+                    "ArmorPlate": 1,
+                    "Circuit": 1,
+                    "Frame": 2,
+                    "Mechanism": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -2851,9 +2857,10 @@
             build: (
                 credits: 300,
                 parts: {
-                    "CapacitorBank": 3,
-                    "FrameSpar": 3,
-                    "SectionPanel": 6,
+                    "Capacitor": 3,
+                    "Composite": 1,
+                    "Frame": 2,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -3092,10 +3099,10 @@
             build: (
                 credits: 450,
                 parts: {
-                    "AlloyPlate": 1,
-                    "CapacitorBank": 3,
-                    "FrameSpar": 3,
-                    "SectionPanel": 6,
+                    "Capacitor": 3,
+                    "Composite": 2,
+                    "Frame": 2,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -3334,9 +3341,9 @@
             build: (
                 credits: 80,
                 parts: {
-                    "ActuatorPack": 1,
-                    "DockingCollar": 1,
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Mechanism": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -3449,10 +3456,10 @@
             build: (
                 credits: 120,
                 parts: {
-                    "ActuatorPack": 1,
-                    "AlloyPlate": 1,
-                    "DockingCollar": 1,
-                    "SectionPanel": 2,
+                    "ArmorPlate": 1,
+                    "Frame": 1,
+                    "Mechanism": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -3565,9 +3572,9 @@
             build: (
                 credits: 60,
                 parts: {
-                    "ActuatorPack": 2,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
+                    "Frame": 1,
+                    "Mechanism": 2,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -3832,10 +3839,10 @@
             build: (
                 credits: 90,
                 parts: {
-                    "ActuatorPack": 2,
-                    "AlloyPlate": 1,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
+                    "ArmorPlate": 1,
+                    "Frame": 1,
+                    "Mechanism": 2,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -4100,9 +4107,9 @@
             build: (
                 credits: 100,
                 parts: {
-                    "ActuatorPack": 1,
-                    "CapacitorBank": 1,
-                    "SectionPanel": 2,
+                    "Capacitor": 1,
+                    "Mechanism": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -4236,10 +4243,10 @@
             build: (
                 credits: 150,
                 parts: {
-                    "ActuatorPack": 1,
-                    "AlloyPlate": 1,
-                    "CapacitorBank": 1,
-                    "SectionPanel": 2,
+                    "ArmorPlate": 1,
+                    "Capacitor": 1,
+                    "Mechanism": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),

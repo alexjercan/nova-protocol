@@ -17,7 +17,7 @@
 //! | - | - | - |
 //! | 1 | `outcome: the stations list pins the docked station and lists the owned stations` | docked at SHOP, the list reads SHOP then HOME, SHOP tagged Docked; SHOP's detail shows Buy station |
 //! | 2 | `outcome: a remote owned station takes a typed transfer and refuses one it cannot pay` | at HOME, a typed 10,000 moves In from the player to HOME; a typed amount past HOME's balance disables Out |
-//! | 3 | `outcome: a remote owned station takes recipe edits` | Show in Production opens HOME's slots; slot 1's recipe select switches it to Docking collar and back to Alloy plate |
+//! | 3 | `outcome: a remote owned station takes recipe edits` | Show in Production opens HOME's slots; slot 1's recipe select switches it to Frame and back to Graphite |
 //! | 4 | `outcome: an owned escort holds and follows from the Ships pane` | the Escort's Hold puts a `fleet_hold` helm order on it; Assignment Follow takes it off |
 //! | 5 | `outcome: an assignment homes an owned ship at a station on Idle` | the Escort's Assignment HOME puts it on HOME's books on Idle, Repeat on, off the fleet |
 //! | 6 | `outcome: a bought docked station turns into its books in place` | Buy station on SHOP makes SHOP the player's, and the same row's detail shows Credits with In |
@@ -125,7 +125,7 @@ mod walk {
     /// An amount past HOME's balance after the move, within the player's.
     const PAST_HOME_CR: u32 = 1_000_000;
     /// The recipe the walk switches HOME's slot to and back from.
-    const OTHER_RECIPE: &str = "base/docking_collar";
+    const OTHER_RECIPE: &str = "base/frame";
 
     const DOCKED_UNOWNED_SHOT: &str = "ships-stations-docked-unowned.png";
     const STATION_REMOTE_SHOT: &str = "ships-stations-remote.png";
@@ -500,24 +500,24 @@ mod walk {
             .click_named(
                 "ships stations: open the slot's recipe list",
                 PRODUCTION_RECIPE,
-                ui_node_present(option("Docking collar")),
+                ui_node_present(option("Frame")),
                 BEAT_SECS,
             )
             .click_named(
-                "ships stations: run Docking collar",
-                &option("Docking collar"),
+                "ships stations: run Frame",
+                &option("Frame"),
                 when(|world| home_makes(world, OTHER_RECIPE)),
                 BEAT_SECS,
             )
             .click_named(
                 "ships stations: open the slot's recipe list again",
                 PRODUCTION_RECIPE,
-                ui_node_present(option("Alloy plate")),
+                ui_node_present(option("Graphite")),
                 BEAT_SECS,
             )
             .click_named(
-                "ships stations: run Alloy plate again",
-                &option("Alloy plate"),
+                "ships stations: run Graphite again",
+                &option("Graphite"),
                 when(|world| home_makes(world, HOME_RECIPE)),
                 BEAT_SECS,
             )

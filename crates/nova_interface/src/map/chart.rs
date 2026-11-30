@@ -1292,7 +1292,7 @@ mod tests {
             JobType::Recover {
                 wreck: wreck.clone(),
                 wreck_name: "Vell derelict".to_string(),
-                item: ItemDesignId::from("FrameSpar"),
+                item: ItemDesignId::from("Frame"),
                 count: 3,
             },
         ));

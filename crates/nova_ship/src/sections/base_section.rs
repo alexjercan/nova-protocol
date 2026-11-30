@@ -1011,7 +1011,7 @@ mod tests {
         assert!(err.to_string().contains("build"), "{err}");
 
         let built = r#"(id: "s", name: "s", description: "", health: 100.0,
-            build: (credits: 80, parts: {"SectionPanel": 2}, strip_yield: 0.5),
+            build: (credits: 80, parts: {"Panel": 2}, strip_yield: 0.5),
             advancement: 0.0, draw_weight: 1.0)"#;
         let config = ron::from_str::<BaseSectionConfig>(built).expect("recipe present");
         assert_eq!(config.build.credits, 80);

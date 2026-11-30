@@ -13,8 +13,9 @@
             build: (
                 credits: 60,
                 parts: {
-                    "DriveBell": 1,
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Nozzle": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -120,8 +121,9 @@
             build: (
                 credits: 60,
                 parts: {
-                    "DriveBell": 1,
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Nozzle": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -227,8 +229,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -304,8 +306,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -381,8 +383,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -432,8 +434,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -509,8 +511,8 @@
             build: (
                 credits: 100,
                 parts: {
-                    "FlightCore": 1,
-                    "SectionPanel": 2,
+                    "Circuit": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -605,8 +607,9 @@
             build: (
                 credits: 60,
                 parts: {
-                    "DriveBell": 1,
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Nozzle": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -699,8 +702,9 @@
             build: (
                 credits: 60,
                 parts: {
-                    "DriveBell": 1,
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Nozzle": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -793,10 +797,10 @@
             build: (
                 credits: 150,
                 parts: {
-                    "ActuatorPack": 1,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
-                    "TorpedoTube": 1,
+                    "Circuit": 1,
+                    "Frame": 2,
+                    "Mechanism": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -916,10 +920,10 @@
             build: (
                 credits: 150,
                 parts: {
-                    "ActuatorPack": 1,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
-                    "TorpedoTube": 1,
+                    "Circuit": 1,
+                    "Frame": 2,
+                    "Mechanism": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1039,10 +1043,10 @@
             build: (
                 credits: 150,
                 parts: {
-                    "ActuatorPack": 1,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
-                    "TorpedoTube": 1,
+                    "Circuit": 1,
+                    "Frame": 2,
+                    "Mechanism": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1162,10 +1166,10 @@
             build: (
                 credits: 150,
                 parts: {
-                    "ActuatorPack": 1,
-                    "FrameSpar": 1,
-                    "SectionPanel": 4,
-                    "TorpedoTube": 1,
+                    "Circuit": 1,
+                    "Frame": 2,
+                    "Mechanism": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1285,8 +1289,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1336,8 +1340,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1387,8 +1391,8 @@
             build: (
                 credits: 100,
                 parts: {
-                    "FlightCore": 1,
-                    "SectionPanel": 2,
+                    "Circuit": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -1483,8 +1487,9 @@
             build: (
                 credits: 60,
                 parts: {
-                    "DriveBell": 1,
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Nozzle": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -1577,8 +1582,9 @@
             build: (
                 credits: 60,
                 parts: {
-                    "DriveBell": 1,
-                    "SectionPanel": 2,
+                    "Frame": 1,
+                    "Nozzle": 1,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -1671,8 +1677,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1735,8 +1741,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1799,8 +1805,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1876,8 +1882,8 @@
             build: (
                 credits: 160,
                 parts: {
-                    "FrameSpar": 2,
-                    "SectionPanel": 6,
+                    "Frame": 1,
+                    "Panel": 2,
                 },
                 strip_yield: 0.5,
             ),
@@ -1927,8 +1933,8 @@
             build: (
                 credits: 100,
                 parts: {
-                    "FlightCore": 1,
-                    "SectionPanel": 2,
+                    "Circuit": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -2023,10 +2029,9 @@
             build: (
                 credits: 100,
                 parts: {
-                    "ActuatorPack": 1,
-                    "SectionPanel": 2,
-                    "TurretBarrel": 1,
-                    "TurretBody": 1,
+                    "Frame": 1,
+                    "Mechanism": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),
@@ -2219,10 +2224,9 @@
             build: (
                 credits: 100,
                 parts: {
-                    "ActuatorPack": 1,
-                    "SectionPanel": 2,
-                    "TurretBarrel": 1,
-                    "TurretBody": 1,
+                    "Frame": 1,
+                    "Mechanism": 2,
+                    "Panel": 1,
                 },
                 strip_yield: 0.5,
             ),

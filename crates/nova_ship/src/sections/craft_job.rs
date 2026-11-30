@@ -430,8 +430,7 @@ pub fn advance_ship_craft_queues(
         let mut budget = dt;
         while let Some(front) = queue.steps.first() {
             let recipe = recipes.design(&front.recipe);
-            if matches!(recipe.site, CraftSiteType::Station { .. })
-                && !recipe.site.runs_at(advancement)
+            if matches!(recipe.site, CraftSiteType::Station { .. }) && !recipe.runs_at(advancement)
             {
                 break;
             }
@@ -569,7 +568,7 @@ mod tests {
 
     use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
     use nova_gameplay::{
-        prelude::{plan_craft, CraftStocks, ShipCredits},
+        prelude::{plan_craft, CraftStocks, CraftTierType, ShipCredits},
         test_support::test_items,
     };
 
@@ -577,11 +576,13 @@ mod tests {
     use crate::sections::prelude::DockedHelmType;
 
     /// The recipes the tests run: PDC rounds on the ship, 8 s a batch; hull
-    /// plates from iron and a section panel from plates on the ship, 8 s a
-    /// batch; and the alloy plate at a station for 30 cr, 10 s a batch.
+    /// plates from iron and a panel from plates on the ship, 8 s a batch;
+    /// and the T2 armor plate at a station for 30 cr, 10 s a batch. The ship
+    /// recipes take ore to keep the hold arithmetic small: the queue does not
+    /// check the content rule that ore refines at a station.
     fn recipes() -> GameRecipes {
-        let recipe =
-            |id: &str, inputs: &[(&str, u32)], output: (&str, u32), secs, site| RecipeDesign {
+        let recipe = |id: &str, inputs: &[(&str, u32)], output: (&str, u32), secs, site, tier| {
+            RecipeDesign {
                 id: RecipeDesignId::from(id),
                 inputs: inputs
                     .iter()
@@ -590,7 +591,9 @@ mod tests {
                 output: (ItemDesignId::from(output.0), output.1),
                 duration_secs: secs,
                 site,
-            };
+                tier,
+            }
+        };
         GameRecipes::new([
             recipe(
                 "base/pdc_round",
@@ -598,6 +601,7 @@ mod tests {
                 ("PdcRound", 100),
                 8.0,
                 CraftSiteType::Ship,
+                CraftTierType::T1,
             ),
             recipe(
                 "base/hull_plate",
@@ -605,23 +609,23 @@ mod tests {
                 ("HullPlate", 1),
                 8.0,
                 CraftSiteType::Ship,
+                CraftTierType::T1,
             ),
             recipe(
-                "base/section_panel",
+                "base/panel",
                 &[("HullPlate", 2)],
-                ("SectionPanel", 1),
+                ("Panel", 1),
                 8.0,
                 CraftSiteType::Ship,
+                CraftTierType::T1,
             ),
             recipe(
-                "base/alloy_plate",
+                "base/armor_plate",
                 &[("IronOre", 2), ("CarbonOre", 1)],
-                ("AlloyPlate", 1),
+                ("ArmorPlate", 1),
                 10.0,
-                CraftSiteType::Station {
-                    fee_cr: 30,
-                    advancement: 0.25,
-                },
+                CraftSiteType::Station { fee_cr: 30 },
+                CraftTierType::T2,
             ),
         ])
     }
@@ -767,7 +771,7 @@ mod tests {
     #[test]
     fn a_chain_feeds_each_parent_and_ends_once_for_the_asked_step() {
         let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 4)]);
-        make(&mut app, ship, "base/section_panel", 1);
+        make(&mut app, ship, "base/panel", 1);
         assert_eq!(count(&app, ship, "IronOre"), 0);
         app.update();
         app.update();
@@ -780,7 +784,7 @@ mod tests {
         assert_eq!(count(&app, ship, "HullPlate"), 0);
         assert!(ends(&mut app).is_empty());
         app.update();
-        assert_eq!(count(&app, ship, "SectionPanel"), 1);
+        assert_eq!(count(&app, ship, "Panel"), 1);
         assert!(queue(&app, ship).is_none());
         assert_eq!(
             ends(&mut app),
@@ -796,7 +800,7 @@ mod tests {
     fn a_cancel_refunds_the_items_its_chain_holds_and_keeps_finished_batches() {
         let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 8), ("StoneOre", 2)]);
         make(&mut app, ship, "base/pdc_round", 2);
-        make(&mut app, ship, "base/section_panel", 1);
+        make(&mut app, ship, "base/panel", 1);
         app.update();
         assert_eq!(count(&app, ship, "PdcRound"), 100);
         let ids: Vec<u32> = queue(&app, ship)
@@ -835,7 +839,7 @@ mod tests {
         app.world_mut().flush();
         assert_eq!(queue(&app, ship), None);
         assert_eq!(count(&app, ship, "HullPlate"), 2);
-        assert_eq!(count(&app, ship, "SectionPanel"), 0);
+        assert_eq!(count(&app, ship, "Panel"), 0);
         assert_eq!(
             app.world().get::<ShipCredits>(ship),
             Some(&ShipCredits(100))
@@ -891,7 +895,7 @@ mod tests {
         app.world_mut().entity_mut(ship).insert(ShipCraftQueue {
             steps: vec![CraftQueueStep {
                 id: 0,
-                recipe: "base/alloy_plate".into(),
+                recipe: "base/armor_plate".into(),
                 queued: 1,
                 done: 0,
                 elapsed_secs: 7.0,
@@ -919,7 +923,7 @@ mod tests {
             .entity_mut(station)
             .remove::<DerelictShipMarker>();
         app.update();
-        assert_eq!(count(&app, ship, "AlloyPlate"), 1);
+        assert_eq!(count(&app, ship, "ArmorPlate"), 1);
         assert_eq!(
             app.world().get::<ShipCredits>(station),
             Some(&ShipCredits(1_000))
@@ -960,7 +964,7 @@ mod tests {
     #[test]
     fn a_queue_a_make_could_not_push_has_faults() {
         let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 4)]);
-        make(&mut app, ship, "base/section_panel", 1);
+        make(&mut app, ship, "base/panel", 1);
         let recipes = recipes();
         let good = queue(&app, ship).unwrap().clone();
         assert_eq!(good.faults(&recipes), Vec::<String>::new());

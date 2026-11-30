@@ -69,11 +69,7 @@ const HURT_SHARE: f32 = 0.4;
 /// Hull plates in the hold.
 const PLATES: u32 = 6;
 /// The docking port's recipe parts, in the hold.
-const PORT_PARTS: [(&str, u32); 3] = [
-    ("DockingCollar", 1),
-    ("ActuatorPack", 1),
-    ("SectionPanel", 2),
-];
+const PORT_PARTS: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 1)];
 
 /// The intro line.
 const INTRO: &str =

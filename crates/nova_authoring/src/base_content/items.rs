@@ -16,13 +16,13 @@
 //! its ask, so buying and selling back loses credits. A PDC round prices by
 //! the lot of 100: one round is worth less than a credit.
 //!
-//! The section parts below have no role: no system spends them by id. Section
-//! build recipes name them, so a lost section is rebuilt from them at a
-//! station, and the recipe lint holds each recipe above its strip value.
-//!
-//! Recipes (`super::recipes`) turn mined ore into rounds, plates, panels,
-//! alloy plates and torpedoes, so mined ore has a use besides the sell
-//! button.
+//! The materials and parts below have no role: no system spends them by
+//! id. A station refines ore into materials (`super::recipes`), a ship
+//! assembles materials into parts, and section build recipes name the
+//! parts, so a lost section is rebuilt from them and the recipe lint holds
+//! each recipe above its strip value. A material's or a part's price is
+//! derived from its recipe ([`derived_price`]), so a retune of an ore moves
+//! every price above it.
 //!
 //! The repair kit is usable from the Inventory pane: it has a consumable
 //! (`super::consumables`) and a ship recipe.
@@ -30,39 +30,81 @@
 //! The unmarked cores are the one contraband item: a lawful station's
 //! market neither buys nor sells them (`nova_gameplay`'s `market_deals_in`).
 
-use nova_gameplay::prelude::{ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType};
+use nova_gameplay::prelude::{
+    ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType, RecipeDesign,
+};
 
-/// Light structural panel: every section recipe spends some.
-pub(crate) const SECTION_PANEL: &str = "SectionPanel";
-/// Load-bearing frame member for large sections.
-pub(crate) const FRAME_SPAR: &str = "FrameSpar";
-/// Motor and gearing for anything that moves.
-pub(crate) const ACTUATOR_PACK: &str = "ActuatorPack";
-/// Turret housing and traverse ring.
-pub(crate) const TURRET_BODY: &str = "TurretBody";
-/// One gun barrel.
-pub(crate) const TURRET_BARREL: &str = "TurretBarrel";
-/// Thrust chamber and nozzle.
-pub(crate) const DRIVE_BELL: &str = "DriveBell";
-/// Flight computer core for a controller.
-pub(crate) const FLIGHT_CORE: &str = "FlightCore";
-/// Energy store for railguns and beams.
-pub(crate) const CAPACITOR_BANK: &str = "CapacitorBank";
-/// Launch tube for a torpedo bay.
-pub(crate) const TORPEDO_TUBE: &str = "TorpedoTube";
-/// Seal ring and latches for a docking port.
-pub(crate) const DOCKING_COLLAR: &str = "DockingCollar";
-/// Station-crafted plate every second-tier section recipe spends one of.
-pub(crate) const ALLOY_PLATE: &str = "AlloyPlate";
+/// Iron ore refined at a station: the base of frames, plates and steel.
+pub(crate) const IRON_PLATE: &str = "IronPlate";
+/// Carbon ore refined at a station.
+pub(crate) const GRAPHITE: &str = "Graphite";
+/// Water ice melted at a station.
+pub(crate) const WATER: &str = "Water";
+/// Stone ore fired with water at a station.
+pub(crate) const CERAMIC: &str = "Ceramic";
+/// Stone ore reduced with graphite at a station.
+pub(crate) const SILICON: &str = "Silicon";
+/// Iron plate alloyed with graphite at a T2 station.
+pub(crate) const STEEL: &str = "Steel";
+/// Graphite spun at a T3 station.
+pub(crate) const CARBON_FIBRE: &str = "CarbonFibre";
+/// Structure: every large section spends some.
+pub(crate) const FRAME: &str = "Frame";
+/// Skin: nearly every section and the repair kit spend some.
+pub(crate) const PANEL: &str = "Panel";
+/// Moving parts: turrets, bays, ports, intakes, beams and torpedoes.
+pub(crate) const MECHANISM: &str = "Mechanism";
+/// Control electronics: controllers, bays, solar panels and torpedoes.
+pub(crate) const CIRCUIT: &str = "Circuit";
+/// Thrust chambers: thrusters and torpedoes.
+pub(crate) const NOZZLE: &str = "Nozzle";
+/// Energy store: mining beams and railguns.
+pub(crate) const CAPACITOR: &str = "Capacitor";
+/// The T2 mark: every second-tier section spends one.
+pub(crate) const ARMOR_PLATE: &str = "ArmorPlate";
+/// The T3 mark: every third-tier section spends some.
+pub(crate) const COMPOSITE: &str = "Composite";
 /// Flight cores with no registry marks: the base game's one contraband item.
 pub(crate) const UNMARKED_CORES: &str = "UnmarkedCores";
 /// The repair consumable (`super::consumables`).
 pub(crate) const REPAIR_KIT: &str = "RepairKit";
 
-/// The base game's items, in the order the file carries them.
+/// A material or a part with no role, as the catalog authors it: id, name,
+/// about, category and mass in grams. Its price comes from its recipe
+/// ([`derived_price`]).
+type CraftedRow = (
+    &'static str,
+    &'static str,
+    &'static str,
+    ItemCategoryType,
+    u32,
+);
+
+/// The base game's items, in the order the file carries them: the role
+/// items, the materials and parts in tree order, then the contraband and the
+/// repair kit.
 pub(crate) fn item_catalog() -> Vec<ItemDesign> {
-    use ItemCategoryType::{Ammo, Contraband, Food, Parts, Raw, Repair};
-    [
+    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair};
+    let authored = |(id, name, about, category, mass_g, price_lot, ask_cr, bid_cr): (
+        &str,
+        &str,
+        &str,
+        ItemCategoryType,
+        u32,
+        u32,
+        u32,
+        u32,
+    )| ItemDesign {
+        id: ItemDesignId::from(id),
+        name: name.to_string(),
+        about: about.to_string(),
+        category,
+        mass_g,
+        price_lot,
+        ask_cr,
+        bid_cr,
+    };
+    let mut catalog: Vec<ItemDesign> = [
         (
             ItemRoleType::HullPlate.id(),
             "Hull plate",
@@ -173,116 +215,133 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             60,
             45,
         ),
+    ]
+    .into_iter()
+    .map(authored)
+    .collect();
+    let crafted: [CraftedRow; 15] = [
         (
-            SECTION_PANEL,
-            "Section panel",
-            "Light structural panel. Every section build spends some.",
-            Parts,
+            IRON_PLATE,
+            "Iron plate",
+            "Rolled iron, refined from iron ore at a station. Frames, panels, mechanisms and hull plates take it.",
+            Material,
+            16_000,
+        ),
+        (
+            GRAPHITE,
+            "Graphite",
+            "Pure carbon, refined from carbon ore at a station.",
+            Material,
+            16_000,
+        ),
+        (
+            WATER,
+            "Water",
+            "Melted and filtered water ice, from a station.",
+            Material,
             10_000,
-            1,
-            20,
-            15,
         ),
         (
-            FRAME_SPAR,
-            "Frame spar",
-            "Load-bearing frame member for large sections.",
-            Parts,
-            40_000,
-            1,
-            60,
-            45,
-        ),
-        (
-            ACTUATOR_PACK,
-            "Actuator pack",
-            "Motor and gearing for mounts, doors and intakes.",
-            Parts,
-            15_000,
-            1,
-            80,
-            60,
-        ),
-        (
-            TURRET_BODY,
-            "Turret body",
-            "Turret housing and traverse ring.",
-            Parts,
-            60_000,
-            1,
-            200,
-            150,
-        ),
-        (
-            TURRET_BARREL,
-            "Turret barrel",
-            "One gun barrel for a point-defense mount.",
-            Parts,
+            CERAMIC,
+            "Ceramic",
+            "Stone ore fired with water at a station. Panels, nozzles and capacitors take it.",
+            Material,
             20_000,
-            1,
-            60,
-            45,
         ),
         (
-            DRIVE_BELL,
-            "Drive bell",
-            "Thrust chamber and nozzle for a drive section.",
-            Parts,
-            80_000,
-            1,
-            160,
-            120,
+            SILICON,
+            "Silicon",
+            "Stone ore reduced with graphite at a station. Circuits take it.",
+            Material,
+            12_000,
         ),
         (
-            FLIGHT_CORE,
-            "Flight computer core",
-            "Flight computer for a controller section.",
-            Parts,
-            10_000,
-            1,
-            400,
-            300,
-        ),
-        (
-            CAPACITOR_BANK,
-            "Capacitor bank",
-            "Energy store for railguns and mining beams.",
-            Parts,
+            STEEL,
+            "Steel",
+            "Iron plate alloyed with graphite at a T2 station.",
+            Material,
             40_000,
-            1,
-            240,
-            180,
         ),
         (
-            TORPEDO_TUBE,
-            "Torpedo tube",
-            "Launch tube for a torpedo bay.",
-            Parts,
-            80_000,
-            1,
-            240,
-            180,
+            CARBON_FIBRE,
+            "Carbon fibre",
+            "Graphite spun into fibre at a T3 station.",
+            Material,
+            20_000,
         ),
         (
-            DOCKING_COLLAR,
-            "Docking collar",
-            "Seal ring and latches for a docking port.",
-            Parts,
-            80_000,
-            1,
-            200,
-            150,
-        ),
-        (
-            ALLOY_PLATE,
-            "Alloy plate",
-            "Alloy plate crafted from iron and carbon ore at a station. Every second-tier section recipe spends one.",
+            FRAME,
+            "Frame",
+            "Structural members. Most sections take some.",
             Parts,
             30_000,
-            1,
-            90,
-            68,
         ),
+        (
+            PANEL,
+            "Panel",
+            "Skin plating. Nearly every section and the repair kit take it.",
+            Parts,
+            30_000,
+        ),
+        (
+            MECHANISM,
+            "Mechanism",
+            "Motors and gearing for turrets, bays, ports, intakes and beams.",
+            Parts,
+            40_000,
+        ),
+        (
+            CIRCUIT,
+            "Circuit",
+            "Control electronics for controllers, bays and solar panels.",
+            Parts,
+            10_000,
+        ),
+        (
+            NOZZLE,
+            "Nozzle",
+            "Thrust chamber and bell for thrusters and torpedoes.",
+            Parts,
+            50_000,
+        ),
+        (
+            CAPACITOR,
+            "Capacitor",
+            "Energy store for mining beams and railguns.",
+            Parts,
+            40_000,
+        ),
+        (
+            ARMOR_PLATE,
+            "Armor plate",
+            "Steel and ceramic plate from a T2 station. Every second-tier section takes one.",
+            Parts,
+            50_000,
+        ),
+        (
+            COMPOSITE,
+            "Composite",
+            "Carbon fibre over steel from a T3 station. Every third-tier section takes some.",
+            Parts,
+            60_000,
+        ),
+    ];
+    let recipes = super::recipes::recipe_catalog();
+    for (id, name, about, category, mass_g) in crafted {
+        let (ask_cr, bid_cr) = derived_price(id, &catalog, &recipes);
+        catalog.push(ItemDesign {
+            id: ItemDesignId::from(id),
+            name: name.to_string(),
+            about: about.to_string(),
+            category,
+            mass_g,
+            price_lot: 1,
+            ask_cr,
+            bid_cr,
+        });
+    }
+    catalog.extend(
+        [
         (
             UNMARKED_CORES,
             "Unmarked cores",
@@ -303,21 +362,44 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             120,
             90,
         ),
-    ]
-    .into_iter()
-    .map(
-        |(id, name, about, category, mass_g, price_lot, ask_cr, bid_cr)| ItemDesign {
-            id: ItemDesignId::from(id),
-            name: name.to_string(),
-            about: about.to_string(),
-            category,
-            mass_g,
-            price_lot,
-            ask_cr,
-            bid_cr,
-        },
-    )
-    .collect()
+        ]
+        .into_iter()
+        .map(authored),
+    );
+    catalog
+}
+
+/// The `(ask, bid)` of the crafted item `id`, from the recipe that makes it
+/// and the bids of its inputs in `priced`: the bid is 1.25 times the summed
+/// bids of one batch's inputs per unit made, rounded down, and the ask 4/3 of
+/// the bid, rounded up. Each craft step adds a quarter at bid, so crafting
+/// one's own ore pays and buying inputs to craft and sell loses, and a
+/// recipe's inputs at ask always cover its output at bid.
+///
+/// # Panics
+///
+/// When no recipe makes `id`, or an input is not yet in `priced` or is not
+/// priced by the unit: a builder bug, since the catalog lists the crafted
+/// items in tree order.
+fn derived_price(id: &str, priced: &[ItemDesign], recipes: &[RecipeDesign]) -> (u32, u32) {
+    let recipe = recipes
+        .iter()
+        .find(|recipe| recipe.output_item().as_str() == id)
+        .unwrap_or_else(|| panic!("no base recipe makes '{id}'"));
+    let inputs_bid: u32 = recipe
+        .inputs
+        .iter()
+        .map(|(input, count)| {
+            let design = priced
+                .iter()
+                .find(|design| design.id == *input)
+                .unwrap_or_else(|| panic!("'{id}' takes '{input}', which is not priced before it"));
+            assert_eq!(design.price_lot, 1, "'{input}' is not priced by the unit");
+            design.bid_cr * count
+        })
+        .sum();
+    let bid_cr = inputs_bid * 5 / (4 * recipe.output_count());
+    ((bid_cr * 4).div_ceil(3), bid_cr)
 }
 
 #[cfg(test)]

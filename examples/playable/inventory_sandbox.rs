@@ -67,16 +67,17 @@ use ships_stations_void::{staged, Staging, HOME_ID};
 struct Cli;
 
 /// The fixture hold, put aboard once docked, each stack as far as it fits:
-/// 280 kg of the tender's 300 kg, in every category but Contraband, so the
+/// 272 kg of the tender's 300 kg, in every category but Contraband, so the
 /// hold summary's Categories table shows both counts and a dim zero row.
-/// Twelve Iron ore cover the walk's two Hull plate batches and the Give.
+/// Two Iron plate cover the walk's two Hull plate batches; twelve Iron ore
+/// cover the Give.
 const HOLD: [(&str, u32); 8] = [
     ("IronOre", 12),
-    ("CarbonOre", 4),
+    ("IronPlate", 2),
     ("WaterIce", 3),
     ("HullPlate", 2),
     ("Medkit", 3),
-    ("SectionPanel", 2),
+    ("Circuit", 2),
     ("PdcRound", 100),
     ("Rations", 12),
 ];
@@ -585,7 +586,7 @@ mod smoke {
                 when(|world| world.resource::<CraftRuntime>().batches() > 1),
                 BEAT_SECS,
             )
-            // Inputs leave at Make, so Max would take every iron ore the HOME
+            // Inputs leave at Make, and Max may refine the iron ore the HOME
             // beats move: the wheel over the amount row turns it down to 2.
             .step("inventory sandbox: wheel the batches down to 2")
             .on_enter(|world: &mut World| {

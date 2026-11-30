@@ -6,17 +6,17 @@
 //! lists the DISCLOSED FIXTURE STATE, with this example's slots on top:
 //!
 //! - HOME, a station you own 4 km off, buys two slots past its first from
-//!   your balance at the price table's first two prices: slot 1 makes Alloy
-//!   plate, slot 2 Torpedo (its hold has no Actuator pack, so it is
-//!   Blocked), slot 3 is empty;
+//!   your balance at the price table's first two prices: slot 1 makes
+//!   Graphite, slot 2 Torpedo (its hold has no Steel, so it is Blocked),
+//!   slot 3 is empty;
 //! - OUTPOST, a station you own 7 km off, takes [`OUTPOST_IRON`] Iron ore
-//!   into its hold and its one slot makes Rail slug.
+//!   into its hold and its one slot makes Iron plate.
 //!
 //! What to try:
 //!
 //! 1. `Tab`, then the Production tab: one row per slot, station then slot.
 //!    A Running slot fills its bar and counts down; Torpedo is Blocked with
-//!    Actuator pack in red; slot 3 reads Empty and Idle;
+//!    Steel in red; slot 3 reads Empty and Idle;
 //! 2. the Station select and the State filter narrow the rows; the columns
 //!    stay;
 //! 3. pick a row: the detail's recipe select and Stop sit above the slot's
@@ -62,11 +62,11 @@ use ships_stations_void::{body_id, books, staged, Staging, HOME_ID, OUTPOST_ID};
 )]
 struct Cli;
 
-/// The recipe HOME's second slot runs: its hold has no Actuator pack.
+/// The recipe HOME's second slot runs: its hold has no Steel.
 const HOME_BLOCKED_RECIPE: &str = "base/torpedo";
 /// The recipe OUTPOST's slot runs.
-const OUTPOST_RECIPE: &str = "base/rail_slug";
-/// The Iron ore OUTPOST takes into its hold for its Rail slug.
+const OUTPOST_RECIPE: &str = "base/iron_plate";
+/// The Iron ore OUTPOST takes into its hold for its Iron plate.
 const OUTPOST_IRON: u32 = 20;
 /// The slots HOME runs once staged.
 const HOME_SLOTS: usize = 3;
@@ -180,7 +180,7 @@ mod smoke {
     /// Frames a theme switch gets to repaint.
     const THEME_FRAMES: u32 = 30;
     /// The recipe the walk picks for HOME's empty slot.
-    const PICKED_RECIPE: &str = "base/docking_collar";
+    const PICKED_RECIPE: &str = "base/frame";
     /// The frames the walk shoots.
     const PHOSPHOR_SHOT: &str = "production-game.png";
     const HARDWARE_SHOT: &str = "production-game-hardware.png";
@@ -262,7 +262,7 @@ mod smoke {
     }
 
     /// The rows read HOME's three slots then OUTPOST's one, Torpedo
-    /// Blocked on Actuator pack and slot 3 Empty and Idle.
+    /// Blocked on Steel and slot 3 Empty and Idle.
     fn assert_the_rows(world: &mut World) {
         let rows = rows_named(world, PRODUCTION_ROW_PREFIX);
         assert_eq!(
@@ -271,7 +271,7 @@ mod smoke {
             "production_sandbox: one row per slot, station then slot"
         );
         let torpedo = texts_under(world, &format!("{PRODUCTION_ROW_PREFIX}HOME-2"));
-        for word in ["Torpedo", "Blocked", "Actuator pack"] {
+        for word in ["Torpedo", "Blocked", "Steel"] {
             assert!(
                 torpedo.iter().any(|text| text == word),
                 "production_sandbox: HOME slot 2 reads {word}: {torpedo:?}"
@@ -284,10 +284,10 @@ mod smoke {
                 "production_sandbox: HOME slot 3 reads {word}: {empty:?}"
             );
         }
-        let rail = texts_under(world, &format!("{PRODUCTION_ROW_PREFIX}OUTPOST-1"));
+        let plate = texts_under(world, &format!("{PRODUCTION_ROW_PREFIX}OUTPOST-1"));
         assert!(
-            rail.iter().any(|text| text == "Running"),
-            "production_sandbox: OUTPOST's Rail slug runs: {rail:?}"
+            plate.iter().any(|text| text == "Running"),
+            "production_sandbox: OUTPOST's Iron plate runs: {plate:?}"
         );
         info!("production_sandbox: PASS one row per slot with its state and missing input");
     }
@@ -303,7 +303,7 @@ mod smoke {
             world,
             nova_protocol::nova_interface::production::prelude::PRODUCTION_DETAIL,
         );
-        for word in ["Torpedo", "Actuator pack", "Makes"] {
+        for word in ["Torpedo", "Steel", "Makes"] {
             assert!(
                 detail.iter().any(|text| text == word),
                 "production_sandbox: the detail reads {word}: {detail:?}"
@@ -359,12 +359,12 @@ mod smoke {
             .click_named(
                 "production sandbox: open the empty slot's recipe list",
                 PRODUCTION_RECIPE,
-                ui_node_present(option("Docking collar")),
+                ui_node_present(option("Frame")),
                 BEAT_SECS,
             )
             .click_named(
-                "production sandbox: run Docking collar in slot 3",
-                &option("Docking collar"),
+                "production sandbox: run Frame in slot 3",
+                &option("Frame"),
                 when(|world| home_slot_makes(world, 2, PICKED_RECIPE)),
                 BEAT_SECS,
             )

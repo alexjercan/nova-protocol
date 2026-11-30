@@ -181,29 +181,30 @@ const FIXTURE_PROFILE: &str = "fixture_profile";
 
 /// The recipe catalog every opened world is checked against: the ship
 /// recipe [`FIXTURE_RECIPE`], 8 s a batch, and the station recipe
-/// [`FIXTURE_STATION_RECIPE`], 10 s a batch with no fee at a station of
-/// advancement 0.25 or more. Both make a hull plate from an iron ore.
+/// [`FIXTURE_STATION_RECIPE`], a T2 recipe of 10 s a batch with no fee at a
+/// station of advancement 0.25 or more. Both make a hull plate from an iron
+/// ore.
 fn recipes() -> GameRecipes {
-    let recipe = |id: &str, duration_secs, site| nova_gameplay::prelude::RecipeDesign {
+    let recipe = |id: &str, duration_secs, site, tier| nova_gameplay::prelude::RecipeDesign {
         id: id.into(),
         inputs: vec![(ItemRoleType::IronOre.into(), 1)],
         output: (ItemRoleType::HullPlate.into(), 1),
         duration_secs,
         site,
+        tier,
     };
     GameRecipes::new([
         recipe(
             FIXTURE_RECIPE,
             8.0,
             nova_gameplay::prelude::CraftSiteType::Ship,
+            nova_gameplay::prelude::CraftTierType::T1,
         ),
         recipe(
             FIXTURE_STATION_RECIPE,
             10.0,
-            nova_gameplay::prelude::CraftSiteType::Station {
-                fee_cr: 0,
-                advancement: 0.25,
-            },
+            nova_gameplay::prelude::CraftSiteType::Station { fee_cr: 0 },
+            nova_gameplay::prelude::CraftTierType::T2,
         ),
     ])
 }

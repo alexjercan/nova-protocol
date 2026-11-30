@@ -163,10 +163,10 @@
                                                 build: (
                                                     credits: 150,
                                                     parts: {
-                                                        "ActuatorPack": 1,
-                                                        "FrameSpar": 1,
-                                                        "SectionPanel": 4,
-                                                        "TorpedoTube": 1,
+                                                        "Circuit": 1,
+                                                        "Frame": 2,
+                                                        "Mechanism": 1,
+                                                        "Panel": 2,
                                                     },
                                                     strip_yield: 0.5,
                                                 ),

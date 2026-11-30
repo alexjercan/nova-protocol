@@ -10,9 +10,9 @@
 //! hull's 2,000-round load, so 3,000 in the hold is two such fights or more
 //! before the first station Buy.
 //!
-//! Every kit carries three repair kits, hull plates and six section
-//! panels, so each start can patch its hull and rebuild one small lost
-//! section before it can craft.
+//! Every kit carries three repair kits, hull plates, a frame and two
+//! panels, so each start can patch its hull and rebuild one light hull
+//! section before it reaches a station that refines.
 //!
 //! Goals are the roles' finite chains of steps over saved facts. Every
 //! role's chain opens with its own count and closes with the same step,
@@ -29,7 +29,7 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{RoleGoal, RoleGoalStep, RoleGoalType, StartKit, StartRole};
 
 use super::{
-    items::{REPAIR_KIT, SECTION_PANEL},
+    items::{FRAME, PANEL, REPAIR_KIT},
     ships::{
         INTERCEPTOR_SHIP_ID, LIGHT_FREIGHTER_SHIP_ID, MINING_TUG_SHIP_ID, PATROL_PICKET_SHIP_ID,
         RAIDER_SHIP_ID, SALVAGE_HAULER_SHIP_ID,
@@ -77,7 +77,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             &[
                 (ItemRoleType::HullPlate.id(), 15),
                 (ItemRoleType::Rations.id(), 25),
-                (SECTION_PANEL, 6),
+                (FRAME, 1),
+                (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
             JobMixType::Mining,
@@ -96,7 +97,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             &[
                 (ItemRoleType::PdcRound.id(), 3_000),
                 (ItemRoleType::HullPlate.id(), 10),
-                (SECTION_PANEL, 6),
+                (FRAME, 1),
+                (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
             JobMixType::Salvage,
@@ -115,7 +117,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
                 (ItemRoleType::Rations.id(), 50),
                 (ItemRoleType::WaterIce.id(), 50),
                 (ItemRoleType::HullPlate.id(), 10),
-                (SECTION_PANEL, 6),
+                (FRAME, 1),
+                (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
             JobMixType::Trade,
@@ -134,7 +137,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             &[
                 (ItemRoleType::PdcRound.id(), 3_000),
                 (ItemRoleType::HullPlate.id(), 10),
-                (SECTION_PANEL, 6),
+                (FRAME, 1),
+                (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
             JobMixType::Bounty,
@@ -153,7 +157,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
                 (ItemRoleType::Torpedo.id(), 2),
                 (ItemRoleType::PdcRound.id(), 3_000),
                 (ItemRoleType::HullPlate.id(), 10),
-                (SECTION_PANEL, 6),
+                (FRAME, 1),
+                (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
             JobMixType::Patrol,
@@ -171,7 +176,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             &[
                 (ItemRoleType::PdcRound.id(), 3_000),
                 (ItemRoleType::HullPlate.id(), 10),
-                (SECTION_PANEL, 6),
+                (FRAME, 1),
+                (PANEL, 2),
                 (REPAIR_KIT, 3),
             ],
             JobMixType::Raid,

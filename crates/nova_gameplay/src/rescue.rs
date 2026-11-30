@@ -162,8 +162,8 @@ mod tests {
         BuildRecipe {
             credits: 50,
             parts: [
-                (ItemDesignId::from("DockingCollar"), 1),
-                (ItemDesignId::from("SectionPanel"), 2),
+                (ItemDesignId::from("Composite"), 1),
+                (ItemDesignId::from("Panel"), 2),
             ]
             .into(),
             strip_yield: 0.5,
@@ -174,8 +174,8 @@ mod tests {
         BuildRecipe {
             credits: 30,
             parts: [
-                (ItemDesignId::from("DriveBell"), 1),
-                (ItemDesignId::from("SectionPanel"), 2),
+                (ItemDesignId::from("Nozzle"), 1),
+                (ItemDesignId::from("Panel"), 2),
             ]
             .into(),
             strip_yield: 0.5,
@@ -232,8 +232,8 @@ mod tests {
             &items,
             1_000_000,
             [
-                (ItemDesignId::from("SectionPanel"), 3),
-                (ItemDesignId::from("DockingCollar"), 1),
+                (ItemDesignId::from("Panel"), 3),
+                (ItemDesignId::from("Composite"), 1),
             ],
         );
         let (port, drive) = (port_recipe(), drive_recipe());
@@ -241,8 +241,8 @@ mod tests {
         assert_eq!(
             bill.from_hold,
             [
-                (ItemDesignId::from("DockingCollar"), 1),
-                (ItemDesignId::from("SectionPanel"), 3),
+                (ItemDesignId::from("Composite"), 1),
+                (ItemDesignId::from("Panel"), 3),
             ]
             .into()
         );
@@ -253,13 +253,12 @@ mod tests {
                 .reference_price()
                 .buy_cr(count)
         };
-        let owed =
-            u64::from(RESCUE_FEE_CR) + 50 + 30 + ask("SectionPanel", 1) + ask("DriveBell", 1);
+        let owed = u64::from(RESCUE_FEE_CR) + 50 + 30 + ask("Panel", 1) + ask("Nozzle", 1);
         assert_eq!(bill.owed_cr, owed);
         assert_eq!(u64::from(bill.charged_cr), owed);
         assert_eq!(
             bill.sections.iter().map(|s| s.owed_cr).collect::<Vec<_>>(),
-            [50, 30 + ask("SectionPanel", 1) + ask("DriveBell", 1)],
+            [50, 30 + ask("Panel", 1) + ask("Nozzle", 1)],
             "the port takes its parts from the hold; the drive buys the rest"
         );
         assert_eq!(

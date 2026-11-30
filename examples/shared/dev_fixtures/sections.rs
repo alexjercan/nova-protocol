@@ -61,10 +61,7 @@ pub fn siege_railgun_lance() -> SectionConfig {
             advancement: 1.0,
             draw_weight: 1.0,
             // The catalog lance's row: the same casing and rails.
-            build: recipe(
-                300,
-                &[("CapacitorBank", 3), ("FrameSpar", 3), ("SectionPanel", 6)],
-            ),
+            build: recipe(300, &[("Capacitor", 3), ("Frame", 3), ("Panel", 6)]),
             destroy_sound: Some(sound("explosion")),
             // Three cells long, and the collider has to claim all of it.
             collider: Some(SectionCollider::Cuboid { size: LANCE_CELLS }),
@@ -124,10 +121,10 @@ pub fn siege_torpedo_bay() -> SectionConfig {
             build: recipe(
                 150,
                 &[
-                    ("TorpedoTube", 1),
-                    ("ActuatorPack", 1),
-                    ("SectionPanel", 4),
-                    ("FrameSpar", 1),
+                    ("Composite", 1),
+                    ("Mechanism", 1),
+                    ("Panel", 4),
+                    ("Frame", 1),
                 ],
             ),
             destroy_sound: Some(sound("explosion")),

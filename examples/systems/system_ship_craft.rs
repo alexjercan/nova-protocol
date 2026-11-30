@@ -3,16 +3,16 @@
 //!
 //! The player's hull floats alone in a void: a controller over a hull block
 //! (the hold), a port on its nose and a drive on its tail. THE HOLD AND THE
-//! BALANCE ARE DISCLOSED FIXTURE STATE: two iron ore, one stone ore and
+//! BALANCE ARE DISCLOSED FIXTURE STATE: two iron plate, one graphite and
 //! 100 cr. The walk makes one batch of the base `base/pdc_round` recipe
 //! through the Craft view's command, lets the flight clock run it, then asks
-//! for the base `base/rail_slug` Station recipe, pushes a Station step onto
+//! for the base `base/steel` Station recipe, pushes a Station step onto
 //! the undocked ship's queue and finally cancels it.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: a ship recipe crafts in flight` | the Make queued a one-batch step holding one iron ore and one stone ore, taken from the hold; when the batch ended the hold had gained 100 PDC rounds, the balance did not move and the step ended `Crafted { batches: 1 }` |
-//! | 1 | `outcome: a station recipe refuses undocked` | the Make was refused and queued nothing; a Station step pushed onto the queue with two iron ore held waited over more than one batch of game time with no progress (a ship with no Craft dock waits, the Load gap), and a cancel refunded the two iron ore and ended it `Cancelled { batches: 0 }` |
+//! | 0 | `outcome: a ship recipe crafts in flight` | the Make queued a one-batch step holding one iron plate and one graphite, taken from the hold; when the batch ended the hold had gained 150 PDC rounds, the balance did not move and the step ended `Crafted { batches: 1 }` |
+//! | 1 | `outcome: a station recipe refuses undocked` | the Make was refused and queued nothing; a Station step pushed onto the queue with two iron plate and a graphite held waited over more than one batch of game time with no progress (a ship with no Craft dock waits, the Load gap), and a cancel refunded them and ended it `Cancelled { batches: 0 }` |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -39,12 +39,12 @@ const PLAYER_ID: &str = "player_spaceship";
 
 /// The base Ship recipe and the base Station recipe the walk runs.
 const SHIP_RECIPE: &str = "base/pdc_round";
-const STATION_RECIPE: &str = "base/rail_slug";
+const STATION_RECIPE: &str = "base/steel";
 
-/// Item ids of the base PDC round recipe: one iron ore and one stone ore
-/// make 100 rounds. The base rail slug takes two iron ore.
-const IRON: &str = "IronOre";
-const STONE: &str = "StoneOre";
+/// Item ids of the base PDC round recipe: one iron plate and one graphite
+/// make 150 rounds. The base steel takes two iron plate and a graphite.
+const IRON: &str = "IronPlate";
+const STONE: &str = "Graphite";
 const ROUNDS: &str = "PdcRound";
 
 /// The disclosed fixture hold and balance.
@@ -52,9 +52,9 @@ const HOLD_IRON: u32 = 2;
 const HOLD_STONE: u32 = 1;
 const PLAYER_CREDITS: u32 = 100;
 
-/// Game seconds the pushed Station step must wait: above the base rail
-/// slug's 10 s batch, so a batch would have ended had the step run.
-const HOLD_SECS: f32 = 12.0;
+/// Game seconds the pushed Station step must wait: above the base steel's
+/// 12 s batch, so a batch would have ended had the step run.
+const HOLD_SECS: f32 = 14.0;
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -203,7 +203,7 @@ mod walk {
         player_root(world).expect("ship craft probe: the player is up")
     }
 
-    /// The player's iron ore, stone ore and PDC rounds.
+    /// The player's iron plate, graphite and PDC rounds.
     fn hold(world: &World) -> (u32, u32, u32) {
         let hold = world
             .get::<ShipInventory>(player(world))
@@ -277,7 +277,7 @@ mod walk {
                 RecipeDesignId::from(SHIP_RECIPE),
                 1,
                 0,
-                vec![(IRON.into(), 1), (STONE.into(), 1)]
+                vec![(STONE.into(), 1), (IRON.into(), 1)]
             )],
             "ship craft probe: one batch of PDC rounds is queued with its inputs"
         );
@@ -293,8 +293,8 @@ mod walk {
     fn assert_the_craft(world: &mut World) {
         assert_eq!(
             hold(world),
-            (HOLD_IRON - 1, HOLD_STONE - 1, 100),
-            "ship craft probe: one batch spent one iron and one stone ore for 100 rounds"
+            (HOLD_IRON - 1, HOLD_STONE - 1, 150),
+            "ship craft probe: one batch spent one iron plate and one graphite for 150 rounds"
         );
         assert_eq!(credits(world), PLAYER_CREDITS, "ship craft probe: no fee");
         assert!(steps(world).is_empty(), "ship craft probe: the step ended");
@@ -315,7 +315,7 @@ mod walk {
         nova_probe::probe_marker(
             world,
             "outcome: a ship recipe crafts in flight",
-            serde_json::json!({ "t": elapsed, "rounds": 100 }),
+            serde_json::json!({ "t": elapsed, "rounds": 150 }),
         );
     }
 
@@ -334,7 +334,7 @@ mod walk {
             batches: 1,
             parent: None,
             feeds: 0,
-            held: [(IRON.into(), 2)].into(),
+            held: [(IRON.into(), 2), (STONE.into(), 1)].into(),
         }
     }
 
@@ -367,14 +367,19 @@ mod walk {
         );
         assert_eq!(
             steps(world),
-            [(STATION_RECIPE.into(), 1, 0, vec![(IRON.into(), 2)])]
+            [(
+                STATION_RECIPE.into(),
+                1,
+                0,
+                vec![(STONE.into(), 1), (IRON.into(), 2)]
+            )]
         );
         assert_eq!(
             ends(world),
             1,
             "ship craft probe: the waiting step did not end"
         );
-        assert_eq!(hold(world), (HOLD_IRON - 1, HOLD_STONE - 1, 100));
+        assert_eq!(hold(world), (HOLD_IRON - 1, HOLD_STONE - 1, 150));
         assert_eq!(credits(world), PLAYER_CREDITS);
     }
 
@@ -406,8 +411,8 @@ mod walk {
         );
         assert_eq!(
             hold(world),
-            (HOLD_IRON + 1, HOLD_STONE - 1, 100),
-            "ship craft probe: the cancel refunds the two held iron ore"
+            (HOLD_IRON + 1, HOLD_STONE, 150),
+            "ship craft probe: the cancel refunds the held iron plate and graphite"
         );
         assert_eq!(credits(world), PLAYER_CREDITS);
         info!("ship craft probe: PASS a station recipe refused and its step waited undocked");

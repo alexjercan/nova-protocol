@@ -1,13 +1,13 @@
-//! craft_sandbox: start docked at a station that offers Craft, with ore and
-//! credits aboard, and run recipes from the Craft view of the Inventory tab.
+//! craft_sandbox: start docked at a station that offers Craft, with
+//! materials and credits aboard, and run recipes from the Craft view of the Inventory tab.
 //!
 //! The shipped waystation (`block_waystation`) stands in a void; Craft is
-//! one of its services, so its Station recipes at or below its advancement
-//! (0.25) run here as well as the Ship recipes; rail slugs (0.5) have no
-//! row. The player's hull is the tender from `shared/docking_pair.rs`.
-//! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 12 iron ore, 6
-//! stone ore, 6 carbon ore and 300 cr, and no alloy plate, so the torpedo
-//! row can make 0.
+//! one of its services, so its T1 and T2 Station recipes (its advancement
+//! is 0.25) run here as well as the Ship recipes; rail slugs (T3, 0.5) have
+//! no row. The player's hull is the tender from `shared/docking_pair.rs`.
+//! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 8 iron plate, 4
+//! graphite, 2 ceramic and 300 cr, and no silicon, so the circuit row can
+//! make 0.
 //!
 //! What to do:
 //!
@@ -23,9 +23,9 @@
 //! 5. close Tab: the queue runs only while you fly, front step first, and
 //!    the speed chip shows the front step as a diamond in a ring.
 //!
-//! A recipe the stocks cannot cover, the torpedo here, reads `0 / 0` with
+//! A recipe the stocks cannot cover, the circuit here, reads `0 / 0` with
 //! an empty meter, and Max and Make are disabled. A repair kit with only
-//! ore aboard queues its hull plates and section panel first. Press D to
+//! materials aboard queues its hull plates and panel first. Press D to
 //! undock: the Station recipes leave the table, and a queued Station step
 //! waits and shows Dock. Cancel on a step the player asked for refunds what
 //! its chain holds, not the fee. The diagnostics layer (F3) is on at start:
@@ -40,9 +40,9 @@
 //! the recipe rows, sets two batches of PDC rounds on the slider and makes
 //! them, picks the repair kit and makes it, presses Esc back to the Items
 //! view, closes the interface until the whole chain is done, reopens the
-//! Craft view, makes an alloy plate, undocks, checks that only Ship recipes
-//! show and the alloy step shows Dock, and cancels it. `NOVA_CAPTURE=1`
-//! shoots the Items view, then in Phosphor and Hardware the torpedo at
+//! Craft view, makes a steel, undocks, checks that only Ship recipes show
+//! and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
+//! shoots the Items view, then in Phosphor and Hardware the circuit at
 //! `0 / 0`, the repair kit card with its Takes, the queued chain and the
 //! undocked view.
 
@@ -66,15 +66,15 @@ const STATION_NAME: &str = "WAYSTATION";
 /// The player's ship name.
 const PLAYER_NAME: &str = "Tender";
 /// The fixture hold.
-const HOLD: [(&str, u32); 3] = [("IronOre", 12), ("StoneOre", 6), ("CarbonOre", 6)];
+const HOLD: [(&str, u32); 3] = [("IronPlate", 8), ("Graphite", 4), ("Ceramic", 2)];
 /// The fixture balance.
 const CREDITS: u32 = 300;
 
 /// The intro line.
 const INTRO: &str =
-    "Docked with ore: Tab, Inventory, Craft, click a recipe, set the batches, Make, close Tab.";
-// The fixture covers a repair kit from ore: 4 iron ore make 2 hull plates
-// and 2 carbon ore a section panel.
+    "Docked with materials: Tab, Inventory, Craft, click a recipe, set the batches, Make, close Tab.";
+// The fixture covers a repair kit from materials: 2 iron plate make 2 hull
+// plates and an iron plate and a ceramic a panel.
 
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new().with_game_plugins(craft_plugin).build();
@@ -222,7 +222,7 @@ mod smoke {
     const LOAD_SECS: f32 = 120.0;
     /// Seconds any later beat may stall before the walk fails it.
     const BEAT_SECS: f32 = 60.0;
-    /// Real seconds the 50 s chain may take under a software renderer.
+    /// Real seconds the 44 s chain may take under a software renderer.
     const CHAIN_SECS: f32 = 900.0;
     /// Frames the Craft view gets to build its rows and card.
     const SETTLE_FRAMES: u32 = 10;
@@ -230,15 +230,16 @@ mod smoke {
     const PDC_RECIPE: &str = "base/pdc_round";
     /// The batches the walk sets on the slider and starts.
     const BATCHES: u32 = 2;
-    const TORPEDO_RECIPE: &str = "base/torpedo";
-    /// Takes 2 hull plates and a section panel, which the walk has none of.
+    /// Takes a silicon, which no stock holds.
+    const CIRCUIT_RECIPE: &str = "base/circuit";
+    /// Takes 2 hull plates and a panel, which the walk has none of.
     const REPAIR_KIT_RECIPE: &str = "base/repair_kit";
-    /// A Station recipe the waystation runs, for a fee of 30 cr.
-    const ALLOY_RECIPE: &str = "base/alloy_plate";
-    /// The id the alloy step takes: the done chain left no queue, so the
+    /// A T2 Station recipe the waystation runs, for a fee of 8 cr.
+    const STEEL_RECIPE: &str = "base/steel";
+    /// The id the steel step takes: the done chain left no queue, so the
     /// next Make starts a new one at 0.
-    const ALLOY_STEP: u32 = 0;
-    /// Needs station advancement 0.5, above the waystation's 0.25.
+    const STEEL_STEP: u32 = 0;
+    /// T3: needs station advancement 0.5, above the waystation's 0.25.
     const RAIL_SLUG_RECIPE: &str = "base/rail_slug";
 
     /// The frames the capture path writes.
@@ -353,22 +354,22 @@ mod smoke {
         info!("craft_sandbox: PASS staged docked with the fixture hold");
     }
 
-    /// The recipe rows: PDC rounds can make 6 batches and torpedoes 0, for
-    /// want of alloy plate, and every base recipe the docked station's
-    /// advancement runs has a row: at the waystation's 0.25 the rail slug,
-    /// at 0.5, has none.
+    /// The recipe rows: PDC rounds can make 4 batches and circuits 0, for
+    /// want of silicon, and every base recipe the docked station's
+    /// advancement runs has a row: at the waystation's 0.25 the T3 rail
+    /// slug has none.
     fn assert_the_rows(world: &mut World) {
         let rounds = texts_under(world, &row(PDC_RECIPE));
         assert_eq!(
             rounds.last().map(String::as_str),
-            Some("6"),
-            "craft_sandbox: the hold covers 6 batches of PDC rounds: {rounds:?}"
+            Some("4"),
+            "craft_sandbox: the hold covers 4 batches of PDC rounds: {rounds:?}"
         );
-        let torpedo = texts_under(world, &row(TORPEDO_RECIPE));
+        let circuit = texts_under(world, &row(CIRCUIT_RECIPE));
         assert_eq!(
-            torpedo.last().map(String::as_str),
+            circuit.last().map(String::as_str),
             Some("0"),
-            "craft_sandbox: no alloy plate, no torpedo: {torpedo:?}"
+            "craft_sandbox: no silicon, no circuit: {circuit:?}"
         );
         let shown = world
             .query::<&Name>()
@@ -384,7 +385,7 @@ mod smoke {
             .resource::<GameRecipes>()
             .0
             .values()
-            .filter(|recipe| recipe.site.runs_at(Some(advancement)))
+            .filter(|recipe| recipe.runs_at(Some(advancement)))
             .count();
         assert_eq!(
             shown, runs,
@@ -397,7 +398,7 @@ mod smoke {
                 .all(|name| name.as_str() != row(RAIL_SLUG_RECIPE)),
             "craft_sandbox: the waystation at {advancement} shows no rail slug row"
         );
-        info!("craft_sandbox: PASS the rows: {rounds:?}, {torpedo:?}");
+        info!("craft_sandbox: PASS the rows: {rounds:?}, {circuit:?}");
     }
 
     /// The batch amount row's [`Amount`], on the row that holds the
@@ -420,7 +421,7 @@ mod smoke {
         }
     }
 
-    /// The torpedo, short of alloy plate, reads `0 / 0`: a short amount row,
+    /// The circuit, short of silicon, reads `0 / 0`: a short amount row,
     /// and Make disabled.
     fn assert_the_zero_state(world: &mut World) {
         let amount = batch_amount(world);
@@ -431,7 +432,7 @@ mod smoke {
                 min: 1,
                 max: 0
             },
-            "craft_sandbox: no alloy plate reads 0 / 0"
+            "craft_sandbox: no silicon reads 0 / 0"
         );
         let make = world
             .query::<(&Name, &VerbGate)>()
@@ -443,7 +444,7 @@ mod smoke {
             Some(VerbGate::Disabled),
             "craft_sandbox: Make is disabled at 0"
         );
-        info!("craft_sandbox: PASS the torpedo reads 0 / 0 with Make disabled");
+        info!("craft_sandbox: PASS the circuit reads 0 / 0 with Make disabled");
     }
 
     /// Undocked, only Ship recipes have a row.
@@ -508,8 +509,8 @@ mod smoke {
     }
 
     /// Put the pointer on the batch slider's track where it reads
-    /// [`BATCHES`], from the slider's laid-out box and its range: 12 iron ore
-    /// and 6 stone ore cover 6 batches of PDC rounds.
+    /// [`BATCHES`], from the slider's laid-out box and its range: 8 iron
+    /// plate and 4 graphite cover 4 batches of PDC rounds.
     fn aim_the_slider(world: &mut World) {
         let rect =
             ui_node_rect(world, CRAFT_SLIDER).expect("craft_sandbox: the slider is laid out");
@@ -562,23 +563,23 @@ mod smoke {
             "craft_sandbox: two batches of PDC rounds are queued"
         );
         assert_eq!(
-            (held(world, "IronOre"), held(world, "StoneOre")),
-            (10, 4),
+            (held(world, "IronPlate"), held(world, "Graphite")),
+            (6, 2),
             "craft_sandbox: the inputs leave at Make"
         );
         info!("craft_sandbox: PASS the view queued 2 batches of PDC rounds");
     }
 
     /// The repair kit card: the Takes table lists the hull plates and the
-    /// section panel made first and the ore they take from the ship.
+    /// panel made first and the materials they take from the ship.
     fn assert_the_takes(world: &mut World) {
         let card = texts_under(world, "CraftCardPanel");
         for line in [
             "2 crafts first",
             "Hull plate",
-            "Section panel",
-            "Iron ore",
-            "Carbon ore",
+            "Panel",
+            "Iron plate",
+            "Ceramic",
         ] {
             assert!(
                 card.contains(&line.to_string()),
@@ -588,8 +589,8 @@ mod smoke {
         info!("craft_sandbox: PASS the repair kit takes 2 crafts first: {card:?}");
     }
 
-    /// One Make queued the repair kit's hull plates and section panel before
-    /// it, behind the PDC rounds, and their ore left the hold.
+    /// One Make queued the repair kit's hull plates and panel before it,
+    /// behind the PDC rounds, and their materials left the hold.
     fn assert_the_chain(world: &mut World) {
         let queue: Vec<(RecipeDesignId, u32, Option<u32>)> = steps(world)
             .into_iter()
@@ -600,15 +601,15 @@ mod smoke {
             [
                 (RecipeDesignId::from(PDC_RECIPE), BATCHES, None),
                 (RecipeDesignId::from("base/hull_plate"), 2, Some(3)),
-                (RecipeDesignId::from("base/section_panel"), 1, Some(3)),
+                (RecipeDesignId::from("base/panel"), 1, Some(3)),
                 (RecipeDesignId::from(REPAIR_KIT_RECIPE), 1, None),
             ],
             "craft_sandbox: the repair kit queues its plates and panel first"
         );
         assert_eq!(
-            (held(world, "IronOre"), held(world, "CarbonOre")),
-            (6, 4),
-            "craft_sandbox: the chain's ore left at Make"
+            (held(world, "IronPlate"), held(world, "Ceramic")),
+            (3, 1),
+            "craft_sandbox: the chain's materials left at Make"
         );
         for id in 0..4 {
             assert!(
@@ -631,15 +632,15 @@ mod smoke {
             "PdcRound",
             "RepairKit",
             "HullPlate",
-            "SectionPanel",
-            "IronOre",
-            "CarbonOre",
+            "Panel",
+            "IronPlate",
+            "Ceramic",
         ]
         .map(|id| held(world, id));
         assert_eq!(
             hold,
-            [200, 1, 0, 0, 6, 4],
-            "craft_sandbox: the chain made 200 rounds and a repair kit"
+            [300, 1, 0, 0, 3, 1],
+            "craft_sandbox: the chain made 300 rounds and a repair kit"
         );
         assert_eq!(
             credits(world),
@@ -649,47 +650,47 @@ mod smoke {
         info!("craft_sandbox: PASS the queued chain completed: {hold:?}");
     }
 
-    /// The alloy plate queued at the waystation for its fee.
-    fn assert_the_alloy(world: &mut World) {
+    /// The steel queued at the waystation for its fee.
+    fn assert_the_steel(world: &mut World) {
         assert_eq!(
             steps(world),
-            [(RecipeDesignId::from(ALLOY_RECIPE), 1, 0, None)],
-            "craft_sandbox: one alloy plate is queued"
+            [(RecipeDesignId::from(STEEL_RECIPE), 1, 0, None)],
+            "craft_sandbox: one steel is queued"
         );
         assert_eq!(
             (
-                held(world, "IronOre"),
-                held(world, "CarbonOre"),
+                held(world, "IronPlate"),
+                held(world, "Graphite"),
                 credits(world)
             ),
-            (4, 3, CREDITS - 30),
-            "craft_sandbox: the alloy plate took its ore and its fee at Make"
+            (1, 1, CREDITS - 8),
+            "craft_sandbox: the steel took its materials and its fee at Make"
         );
-        info!("craft_sandbox: PASS the alloy plate queued for 30 cr");
+        info!("craft_sandbox: PASS the steel queued for 8 cr");
     }
 
-    /// Undocked, the alloy step waits and shows Dock.
+    /// Undocked, the steel step waits and shows Dock.
     fn assert_the_dock_chip(world: &mut World) {
-        let row = texts_under(world, &craft_step_name(ALLOY_STEP));
+        let row = texts_under(world, &craft_step_name(STEEL_STEP));
         assert!(
             row.contains(&"Dock".to_string()),
             "craft_sandbox: the undocked Station step shows Dock: {row:?}"
         );
-        info!("craft_sandbox: PASS the undocked alloy step shows Dock: {row:?}");
+        info!("craft_sandbox: PASS the undocked steel step shows Dock: {row:?}");
     }
 
-    /// Cancel refunded the alloy plate's ore and kept the fee.
+    /// Cancel refunded the steel's materials and kept the fee.
     fn assert_the_cancel(world: &mut World) {
         assert_eq!(
             (
-                held(world, "IronOre"),
-                held(world, "CarbonOre"),
+                held(world, "IronPlate"),
+                held(world, "Graphite"),
                 credits(world)
             ),
-            (6, 4, CREDITS - 30),
+            (3, 2, CREDITS - 8),
             "craft_sandbox: Cancel refunds items, not credits"
         );
-        info!("craft_sandbox: PASS Cancel refunded the alloy plate's ore");
+        info!("craft_sandbox: PASS Cancel refunded the steel's materials");
     }
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
@@ -730,7 +731,7 @@ mod smoke {
                 BEAT_SECS,
             )
             .step("craft sandbox: the Craft view shows")
-            .until(ui_node_present(row(TORPEDO_RECIPE)))
+            .until(ui_node_present(row(CIRCUIT_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
             .step("craft sandbox: settle the view")
@@ -741,15 +742,15 @@ mod smoke {
             .until(frames(1))
             .add()
             .click_named(
-                "craft sandbox: pick the torpedo row",
-                &row(TORPEDO_RECIPE),
-                picked(TORPEDO_RECIPE),
+                "craft sandbox: pick the circuit row",
+                &row(CIRCUIT_RECIPE),
+                picked(CIRCUIT_RECIPE),
                 BEAT_SECS,
             )
-            .step("craft sandbox: settle the torpedo card")
+            .step("craft sandbox: settle the circuit card")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("craft sandbox: the torpedo reads 0 / 0")
+            .step("craft sandbox: the circuit reads 0 / 0")
             .on_enter(assert_the_zero_state)
             .until(frames(1))
             .add();
@@ -884,7 +885,7 @@ mod smoke {
                 BEAT_SECS,
             )
             .step("craft sandbox: the Craft view is back")
-            .until(ui_node_present(row(ALLOY_RECIPE)))
+            .until(ui_node_present(row(STEEL_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
             .step("craft sandbox: check the done chain")
@@ -892,22 +893,22 @@ mod smoke {
             .until(frames(1))
             .add()
             .click_named(
-                "craft sandbox: pick the alloy plate row",
-                &row(ALLOY_RECIPE),
-                picked(ALLOY_RECIPE),
+                "craft sandbox: pick the steel row",
+                &row(STEEL_RECIPE),
+                picked(STEEL_RECIPE),
                 BEAT_SECS,
             )
-            .step("craft sandbox: settle the alloy card")
+            .step("craft sandbox: settle the steel card")
             .until(frames(SETTLE_FRAMES))
             .add()
             .click_named(
-                "craft sandbox: make the alloy plate",
+                "craft sandbox: make the steel",
                 CRAFT_BUTTON,
                 when(|world| !steps(world).is_empty()),
                 BEAT_SECS,
             )
-            .step("craft sandbox: check the alloy plate")
-            .on_enter(assert_the_alloy)
+            .step("craft sandbox: check the steel")
+            .on_enter(assert_the_steel)
             .until(frames(1))
             .add()
             .step("craft sandbox: undock")
@@ -929,14 +930,14 @@ mod smoke {
             .on_enter(assert_undocked_rows)
             .until(frames(1))
             .add()
-            .step("craft sandbox: the alloy step shows Dock")
+            .step("craft sandbox: the steel step shows Dock")
             .on_enter(assert_the_dock_chip)
             .until(frames(1))
             .add();
         shots(script, "craft-undocked")
             .click_named(
-                "craft sandbox: cancel the alloy plate",
-                &craft_cancel_name(ALLOY_STEP),
+                "craft sandbox: cancel the steel",
+                &craft_cancel_name(STEEL_STEP),
                 when(|world| steps(world).is_empty()),
                 BEAT_SECS,
             )

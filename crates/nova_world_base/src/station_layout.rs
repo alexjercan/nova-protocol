@@ -170,7 +170,7 @@ const fn visitor(radius: f32, front: f32, back: f32, reach: f32) -> PortExtent {
 /// at advancement 1, read linearly between. Half is goods, half is the parts
 /// every section its civilization builds is built from. The parts half is
 /// never below one recipe of each part: a 100 m station's share rounds a
-/// turret body to nothing, and a station that lists a part must sell it.
+/// composite to nothing, and a station that lists a part must sell it.
 const STOCK_SHARE: (f32, f32) = (0.04, 0.08);
 
 /// The goods a station stocks, by weight. Ammunition for the weapons of the
@@ -2373,10 +2373,10 @@ mod tests {
         };
         for section in &mut packs[0].sections {
             section.base.build = match section.base.id.as_str() {
-                "cube" | "heavy_cube" => recipe(&[("SectionPanel", 2)]),
-                "small_drive" => recipe(&[("DriveBell", 1)]),
+                "cube" | "heavy_cube" => recipe(&[("Panel", 2)]),
+                "small_drive" => recipe(&[("Nozzle", 1)]),
                 "wide_drive" => recipe(&[("WideBell", 4)]),
-                _ => recipe(&[("FrameSpar", 1)]),
+                _ => recipe(&[("Frame", 1)]),
             };
         }
         let parts = ShipPartSnapshot::build(&packs, &crate::ship_layout::fixture::palettes())
@@ -2394,7 +2394,7 @@ mod tests {
                 .iter()
                 .map(|role| (role.id(), ItemCategoryType::Raw))
                 .chain(
-                    ["SectionPanel", "DriveBell", "WideBell", "FrameSpar"]
+                    ["Panel", "Nozzle", "WideBell", "Frame"]
                         .into_iter()
                         .map(|id| (id, ItemCategoryType::Parts)),
                 )
@@ -2454,7 +2454,7 @@ mod tests {
                 "{role:?} is stocked: {stocked:?}"
             );
         }
-        assert!(stocked.contains("DriveBell"), "{stocked:?}");
+        assert!(stocked.contains("Nozzle"), "{stocked:?}");
         assert!(!stocked.contains("WideBell"), "{stocked:?}");
     }
 
@@ -2479,9 +2479,9 @@ mod tests {
         };
         for section in &mut packs[0].sections {
             section.base.build = match section.base.id.as_str() {
-                "cube" | "heavy_cube" => recipe(&[("SectionPanel", 2)]),
-                "small_drive" | "wide_drive" => recipe(&[("DriveBell", 3)]),
-                _ => recipe(&[("FrameSpar", 1)]),
+                "cube" | "heavy_cube" => recipe(&[("Panel", 2)]),
+                "small_drive" | "wide_drive" => recipe(&[("Nozzle", 3)]),
+                _ => recipe(&[("Frame", 1)]),
             };
         }
         let parts = ShipPartSnapshot::build(&packs, &crate::ship_layout::fixture::palettes())
@@ -2501,9 +2501,9 @@ mod tests {
                 .iter()
                 .map(|role| (role.id(), ItemCategoryType::Raw, 1_000))
                 .chain([
-                    ("SectionPanel", ItemCategoryType::Parts, 1_000),
-                    ("FrameSpar", ItemCategoryType::Parts, 1_000),
-                    ("DriveBell", ItemCategoryType::Parts, 500_000),
+                    ("Panel", ItemCategoryType::Parts, 1_000),
+                    ("Frame", ItemCategoryType::Parts, 1_000),
+                    ("Nozzle", ItemCategoryType::Parts, 500_000),
                 ])
                 .map(|(id, category, mass_g)| ItemDesign {
                     id: id.into(),
@@ -2564,7 +2564,7 @@ mod tests {
             .map(|(item, count)| (item.as_str(), count))
             .collect();
         assert_eq!(
-            stock.get("DriveBell"),
+            stock.get("Nozzle"),
             Some(&3),
             "the share rounds to nothing, the floor is one drive: {stock:?}"
         );
@@ -2599,7 +2599,7 @@ mod tests {
         for section in &mut packs[0].sections {
             section.base.build = BuildRecipe {
                 credits: 10,
-                parts: [("SectionPanel", 2), ("UnmarkedCores", 1)]
+                parts: [("Panel", 2), ("UnmarkedCores", 1)]
                     .into_iter()
                     .map(|(item, count)| (ItemDesignId::from(item), count))
                     .collect(),
@@ -2618,7 +2618,7 @@ mod tests {
             .iter()
             .map(|role| (role.id(), ItemCategoryType::Raw))
             .chain([
-                ("SectionPanel", ItemCategoryType::Parts),
+                ("Panel", ItemCategoryType::Parts),
                 ("UnmarkedCores", ItemCategoryType::Contraband),
             ])
             .map(|(id, category)| ItemDesign {
@@ -2659,7 +2659,7 @@ mod tests {
                     .find(|(stocked, _)| stocked.as_str() == item)
                     .map_or(0, |(_, count)| count)
             };
-            (count("SectionPanel") > 0, count("UnmarkedCores") > 0)
+            (count("Panel") > 0, count("UnmarkedCores") > 0)
         };
 
         assert_eq!(stocked(true), (true, false));

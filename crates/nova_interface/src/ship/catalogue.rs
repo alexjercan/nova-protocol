@@ -1021,9 +1021,9 @@ mod tests {
                 build: BuildRecipe {
                     credits: 100,
                     parts: [
-                        ("TurretBody".into(), 1),
-                        ("TurretBarrel".into(), 1),
-                        ("SectionPanel".into(), 2),
+                        ("Composite".into(), 1),
+                        ("Capacitor".into(), 1),
+                        ("Panel".into(), 2),
                     ]
                     .into(),
                     strip_yield: 0.5,
@@ -1049,10 +1049,7 @@ mod tests {
     #[test]
     fn a_part_the_hold_covers_is_in_hold() {
         let items = test_items();
-        let own = hold(
-            &items,
-            &[("TurretBody", 1), ("TurretBarrel", 1), ("SectionPanel", 2)],
-        );
+        let own = hold(&items, &[("Composite", 1), ("Capacitor", 1), ("Panel", 2)]);
         let stock = hold(&items, &[]);
         let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
 
@@ -1066,33 +1063,33 @@ mod tests {
     #[test]
     fn a_part_the_station_completes_is_bought() {
         let items = test_items();
-        let own = hold(&items, &[("SectionPanel", 2), ("TurretBarrel", 1)]);
-        let stock = hold(&items, &[("TurretBody", 3)]);
+        let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
+        let stock = hold(&items, &[("Composite", 3)]);
         let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
 
         assert_eq!(row.source, PartSourceType::Buy);
-        assert_eq!(row.price_cr, Some(300));
+        assert_eq!(row.price_cr, Some(100 + 342));
         assert!(row.ready());
         assert_eq!(
             row.needs,
             [
                 (
-                    "Section panel".to_string(),
-                    items.design(&"SectionPanel".into()).category,
-                    2,
-                    2
-                ),
-                (
-                    "Turret barrel".to_string(),
-                    items.design(&"TurretBarrel".into()).category,
+                    "Capacitor".to_string(),
+                    items.design(&"Capacitor".into()).category,
                     1,
                     1
                 ),
                 (
-                    "Turret body".to_string(),
-                    items.design(&"TurretBody".into()).category,
+                    "Composite".to_string(),
+                    items.design(&"Composite".into()).category,
                     1,
                     3
+                ),
+                (
+                    "Panel".to_string(),
+                    items.design(&"Panel".into()).category,
+                    2,
+                    2
                 ),
             ]
         );
@@ -1102,8 +1099,8 @@ mod tests {
     #[test]
     fn a_part_neither_hold_covers_is_out_of_stock() {
         let items = test_items();
-        let own = hold(&items, &[("SectionPanel", 1)]);
-        let stock = hold(&items, &[("TurretBody", 1), ("TurretBarrel", 1)]);
+        let own = hold(&items, &[("Panel", 1)]);
+        let stock = hold(&items, &[("Composite", 1), ("Capacitor", 1)]);
         let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
 
         assert_eq!(row.source, PartSourceType::OutOfStock);
@@ -1116,12 +1113,12 @@ mod tests {
     #[test]
     fn a_part_past_the_balance_shows_its_price_and_is_not_ready() {
         let items = test_items();
-        let own = hold(&items, &[("SectionPanel", 2), ("TurretBarrel", 1)]);
-        let stock = hold(&items, &[("TurretBody", 1)]);
+        let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
+        let stock = hold(&items, &[("Composite", 1)]);
         let row = part_row(&items, &pdc(), &stock, 0, &own, 50);
 
         assert_eq!(row.source, PartSourceType::Buy);
-        assert_eq!(row.price_cr, Some(300));
+        assert_eq!(row.price_cr, Some(100 + 342));
         assert!(row.short);
         assert!(!row.ready());
     }
@@ -1132,10 +1129,7 @@ mod tests {
     fn the_filter_only_filters_and_price_sorts_out_of_stock_last() {
         let items = test_items();
         let stock = hold(&items, &[]);
-        let full = hold(
-            &items,
-            &[("TurretBody", 1), ("TurretBarrel", 1), ("SectionPanel", 2)],
-        );
+        let full = hold(&items, &[("Composite", 1), ("Capacitor", 1), ("Panel", 2)]);
         let mut hull = pdc();
         hull.base.id = "hull".to_string();
         hull.kind = SectionKind::Hull(default());

@@ -2731,7 +2731,7 @@ mod smoke {
                     && delete_gate(world) == Some(VerbGate::Ready)
                     && salvage_texts(world).is_some_and(|texts| {
                         texts.iter().any(|text| text == "+1")
-                            && texts.iter().any(|text| text == "Section panel")
+                            && texts.iter().any(|text| text == "Mechanism")
                     })
             }))
             .diagnose(|world| {

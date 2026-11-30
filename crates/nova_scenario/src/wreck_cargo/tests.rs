@@ -59,11 +59,11 @@ fn wreck_app() -> App {
 }
 
 /// The recipe every test section carries: a 0.3 strip yield, so three panels
-/// return none, seven spars two and four bells one.
+/// return none, seven armor plates two and four composites one.
 fn recipe() -> BuildRecipe {
     BuildRecipe {
         credits: 100,
-        parts: [("SectionPanel", 3), ("FrameSpar", 7), ("DriveBell", 4)]
+        parts: [("Panel", 3), ("ArmorPlate", 7), ("Composite", 4)]
             .into_iter()
             .map(|(item, count)| (ItemDesignId::from(item), count))
             .collect(),
@@ -207,12 +207,12 @@ fn a_ship_destroyed_whole_drops_its_hold_and_its_sections_parts_in_one_drop() {
     };
     assert_eq!(*parent, Some(sector), "the drop stays in the root's sector");
     assert!(at.distance(Vec3::new(102.0, 0.0, 0.0)) < 1e-3, "{at}");
-    // Six sections: 6 bells and 12 spars, 960 kg, then the hold's 30 kg of
+    // Six sections: 6 composites and 12 armor plates, 960 kg, then the hold's 30 kg of
     // plates and the one 10 kg ore that still fits.
     let expected = vec![
         vec![
-            ("DriveBell".to_string(), 6),
-            ("FrameSpar".to_string(), 12),
+            ("ArmorPlate".to_string(), 12),
+            ("Composite".to_string(), 6),
             ("HullPlate".to_string(), 3),
             ("IronOre".to_string(), 1),
         ],
@@ -304,11 +304,11 @@ fn pool(app: &App, root: Entity) -> BTreeMap<String, u32> {
 }
 
 /// `count` sections' parts share, `floor(0.3 * count)` of each part: no
-/// panel, two spars and one bell a section.
+/// panel, two armor plates and one composite a section.
 fn parts(count: u32) -> BTreeMap<String, u32> {
     [
-        ("DriveBell".to_string(), count),
-        ("FrameSpar".to_string(), 2 * count),
+        ("Composite".to_string(), count),
+        ("ArmorPlate".to_string(), 2 * count),
     ]
     .into()
 }
@@ -480,8 +480,8 @@ fn a_neutralized_ship_with_no_dock_section_pays_out_once_and_its_kill_pays_the_r
     // Sections at x 0..2 from the root at 102: the centre of mass is at 103.
     assert!(at.distance(Vec3::new(103.0, 2.0, 0.0)) < 1e-3, "{at}");
     let expected = vec![vec![
-        ("DriveBell".to_string(), 1),
-        ("FrameSpar".to_string(), 2),
+        ("ArmorPlate".to_string(), 2),
+        ("Composite".to_string(), 1),
         ("IronOre".to_string(), 25),
         ("PdcRound".to_string(), 300),
     ]];

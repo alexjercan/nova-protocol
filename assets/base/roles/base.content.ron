@@ -8,10 +8,11 @@
         kit: (
             credits: 2200,
             stock: {
+                "Frame": 1,
                 "HullPlate": 15,
+                "Panel": 2,
                 "Rations": 25,
                 "RepairKit": 3,
-                "SectionPanel": 6,
             },
         ),
         jobs: Mining,
@@ -43,10 +44,11 @@
         kit: (
             credits: 1500,
             stock: {
+                "Frame": 1,
                 "HullPlate": 10,
+                "Panel": 2,
                 "PdcRound": 3000,
                 "RepairKit": 3,
-                "SectionPanel": 6,
             },
         ),
         jobs: Salvage,
@@ -78,10 +80,11 @@
         kit: (
             credits: 2200,
             stock: {
+                "Frame": 1,
                 "HullPlate": 10,
+                "Panel": 2,
                 "Rations": 50,
                 "RepairKit": 3,
-                "SectionPanel": 6,
                 "WaterIce": 50,
             },
         ),
@@ -114,10 +117,11 @@
         kit: (
             credits: 1800,
             stock: {
+                "Frame": 1,
                 "HullPlate": 10,
+                "Panel": 2,
                 "PdcRound": 3000,
                 "RepairKit": 3,
-                "SectionPanel": 6,
             },
         ),
         jobs: Bounty,
@@ -149,10 +153,11 @@
         kit: (
             credits: 1800,
             stock: {
+                "Frame": 1,
                 "HullPlate": 10,
+                "Panel": 2,
                 "PdcRound": 3000,
                 "RepairKit": 3,
-                "SectionPanel": 6,
                 "Torpedo": 2,
             },
         ),
@@ -185,10 +190,11 @@
         kit: (
             credits: 1800,
             stock: {
+                "Frame": 1,
                 "HullPlate": 10,
+                "Panel": 2,
                 "PdcRound": 3000,
                 "RepairKit": 3,
-                "SectionPanel": 6,
             },
         ),
         jobs: Raid,

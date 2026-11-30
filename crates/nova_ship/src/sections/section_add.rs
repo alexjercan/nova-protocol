@@ -683,7 +683,7 @@ mod tests {
         let mut gun = hull();
         gun.base.build = BuildRecipe {
             credits: 100,
-            parts: [("SectionPanel".into(), 2), ("TurretBody".into(), 1)].into(),
+            parts: [("Panel".into(), 2), ("Composite".into(), 1)].into(),
             strip_yield: 0.5,
         };
         let hold = |stacks: &[(&str, u32)]| {
@@ -695,17 +695,14 @@ mod tests {
                     .map(|&(item, count)| (ItemDesignId::from(item), count)),
             )
         };
-        let own = hold(&[("SectionPanel", 1)]);
-        let stock = hold(&[("SectionPanel", 5), ("TurretBody", 5)]);
-        let bare = hold(&[("SectionPanel", 5)]);
+        let own = hold(&[("Panel", 1)]);
+        let stock = hold(&[("Panel", 5), ("Composite", 5)]);
+        let bare = hold(&[("Panel", 5)]);
         let built = vec![gun.base.id.clone()];
         let price = u32::try_from(
-            100 + items
-                .design(&"SectionPanel".into())
-                .reference_price()
-                .buy_cr(1)
+            100 + items.design(&"Panel".into()).reference_price().buy_cr(1)
                 + items
-                    .design(&"TurretBody".into())
+                    .design(&"Composite".into())
                     .reference_price()
                     .buy_cr(1),
         )
@@ -730,10 +727,10 @@ mod tests {
         let payment = plan(&stock, price)
             .expect("the ship pays the exact price")
             .payment;
-        assert_eq!(payment.from_hold, [("SectionPanel".into(), 1)].into());
+        assert_eq!(payment.from_hold, [("Panel".into(), 1)].into());
         assert_eq!(
             payment.bought,
-            [("SectionPanel".into(), 1), ("TurretBody".into(), 1)].into()
+            [("Panel".into(), 1), ("Composite".into(), 1)].into()
         );
         assert_eq!(payment.price_cr, price);
 
@@ -750,7 +747,7 @@ mod tests {
             plan(&bare, price),
             Err(SectionAddRefusalType::Payment(
                 RecipePaymentRefusalType::MissingParts {
-                    item: "TurretBody".into(),
+                    item: "Composite".into(),
                     short: 1,
                 }
             ))
@@ -766,11 +763,7 @@ mod tests {
 
         let items = test_items();
         let gun = hull();
-        let stocked = ShipInventory::new(
-            &items,
-            10_000_000,
-            [(ItemDesignId::from("SectionPanel"), 50)],
-        );
+        let stocked = ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("Panel"), 50)]);
         let other = vec!["drive".to_string()];
         let refused = plan_section_add(
             &items,

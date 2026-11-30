@@ -33,6 +33,7 @@ fn rounds_recipe() -> RecipeDesign {
         output: (rounds(), 100),
         duration_secs: 90.0,
         site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
     }
 }
 
@@ -44,6 +45,7 @@ fn stone_rounds_recipe() -> RecipeDesign {
         output: (rounds(), 100),
         duration_secs: 60.0,
         site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
     }
 }
 
