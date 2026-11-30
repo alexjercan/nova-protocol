@@ -19,6 +19,18 @@
   the same with a station, you should be able to "swap" to a station if
   you own it; that way you should be able to "refit" with catalog items a
   station (e.g add sections to it)"
+- Owner, 2026-11-30, page comments: research packs are craft-only, never
+  in a market; T2 -> T3 needs an "advanced" pack with T2 prerequisites;
+  a pack is a plain authored item that carries research data, so a mod
+  can add packs.
+- Owner, 2026-11-30, new direction: "something more interesting like a
+  "skill" tree similar to factorio" - a tree with a T1 -> T2 -> T3 spine
+  and nodes between, branches for crafting sections, ammo, better ammo,
+  bonuses; "it needs to be made such that it's station specific and not
+  global"; "when you buy a station you buy it with the advancements done,
+  so if it's a 5% maybe it has some things researched already from T1,
+  but not T2 yet"; "research packs unlock these T's and skills". Same
+  design document.
 - Design first: a page in this folder. No build before approval.
 - A raised advancement changes only what a station can craft. It does not
   change the station's look, sections or ships; those change by hand or
