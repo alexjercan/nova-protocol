@@ -382,8 +382,8 @@ pub(crate) fn manage_hull_scene(
     // Read every frame, so a despawn from before the pane opened is not
     // taken for a change to the open scene.
     let tree_changed = removed.read().count() > 0 || !q_coded.is_empty();
-    // A new subject on the open pane (the station helm taken, handed back or
-    // lost) builds the scene afresh, as an open does.
+    // A new subject on the open pane (a Switch, or the subject lost) builds
+    // the scene afresh, as an open does.
     let resubject = active && runtime.active && sections.subject_changed();
     if active == runtime.active && !resubject {
         if active && tree_changed {

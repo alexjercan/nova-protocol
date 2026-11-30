@@ -23,11 +23,11 @@ use crate::terminal::section_kind_from_markers;
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct SectionCode(pub String);
 
-/// What the Hull view shows: the player ship, a hull the Ships pane's Info
-/// shows read-only, or the owned station whose helm the player holds.
+/// What the Hull view shows: the hull the player controls, or a hull the
+/// Ships pane's Info shows read-only.
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HullSubjectType {
-    /// The player ship, with every edit.
+    /// The hull the player controls, ship or station, with every edit.
     #[default]
     Player,
     /// A hull for hire the Ships pane's Info shows read-only. Info sets it
@@ -36,13 +36,6 @@ pub enum HullSubjectType {
     /// every edit is off: no Catalogue, no part in hand, no Delete, Rebind
     /// or Repair, no rebuild list and no station outlines.
     Info(Entity),
-    /// The owned station of the [`StationHelm`]: the subject follows the
-    /// helm ([`follow_station_helm`]).
-    // TODO(20261130-091537): the refit site (catalogue, place, delete,
-    // repair) reads the player ship only, so a station subject edits
-    // nothing yet, as Info. Remove this note and let the Station arm edit
-    // when slice 6 makes the site resolve the subject.
-    Station(Entity),
 }
 
 /// The Hull view's subject ([`HullSubjectType`]).
@@ -50,37 +43,19 @@ pub enum HullSubjectType {
 pub struct HullViewSubject(pub HullSubjectType);
 
 impl HullViewSubject {
-    /// The subject the helm gives when no Info shows: its station, else the
-    /// player ship.
-    pub fn of_helm(helm: &StationHelm) -> Self {
-        Self(
-            helm.0
-                .map_or(HullSubjectType::Player, HullSubjectType::Station),
-        )
-    }
-
-    /// The hull shown in place of the player ship, if any.
+    /// The hull shown in place of the controlled hull, if any.
     pub fn hull(&self) -> Option<Entity> {
         match self.0 {
             HullSubjectType::Player => None,
-            HullSubjectType::Info(hull) | HullSubjectType::Station(hull) => Some(hull),
+            HullSubjectType::Info(hull) => Some(hull),
         }
     }
 }
 
-/// Run condition: the Hull view shows the player ship, so its edits apply.
+/// Run condition: the Hull view shows the controlled hull, so its edits
+/// apply.
 pub(crate) fn hull_view_editable(subject: Res<HullViewSubject>) -> bool {
     subject.0 == HullSubjectType::Player
-}
-
-/// Keep the Hull view's subject on the helm's: the station while the player
-/// holds its helm, else the player ship. An Info subject stays until its
-/// pane closes.
-pub(crate) fn follow_station_helm(helm: Res<StationHelm>, mut subject: ResMut<HullViewSubject>) {
-    if matches!(subject.0, HullSubjectType::Info(_)) {
-        return;
-    }
-    subject.set_if_neq(HullViewSubject::of_helm(&helm));
 }
 
 /// The code prefix for a section kind (`HULL`, `THR`, `CTL`, `PDC` for turrets,
@@ -127,6 +102,21 @@ pub fn design_section_code(design: &ShipDesignSections, id: &str) -> Option<Stri
     design
         .class_index(id)
         .map(|(class, index)| format!("{}-{index}", code_prefix(class)))
+}
+
+/// A hull the player leaves gives up its section codes: they label the
+/// player's hull, and [`assign_section_codes`] codes a shown hull again.
+pub(crate) fn drop_section_codes_of_hull_left(
+    remove: On<Remove<PlayerSpaceshipMarker>>,
+    mut commands: Commands,
+    q_children: Query<&Children>,
+    q_coded: Query<(), With<SectionCode>>,
+) {
+    for section in q_children.iter_descendants(remove.entity) {
+        if q_coded.contains(section) {
+            commands.entity(section).try_remove::<SectionCode>();
+        }
+    }
 }
 
 /// Assign a stable [`SectionCode`] to every section of the player ship, and of
@@ -355,6 +345,7 @@ pub struct HullSections<'w, 's> {
     >,
     subject: Res<'w, HullViewSubject>,
     roots: Query<'w, 's, (Entity, Option<&'static Name>), With<SpaceshipRootMarker>>,
+    stations: Query<'w, 's, (), With<StationMarker>>,
     pub(crate) sections: Query<
         'w,
         's,
@@ -414,9 +405,10 @@ impl HullSections<'_, '_> {
         self.subject.0 != HullSubjectType::Player
     }
 
-    /// The view's subject.
-    pub(crate) fn subject(&self) -> HullSubjectType {
-        self.subject.0
+    /// Whether the shown hull is a station.
+    pub(crate) fn shows_station(&self) -> bool {
+        self.ship()
+            .is_some_and(|(hull, _)| self.stations.contains(hull))
     }
 
     /// Whether the subject changed since this system last ran.

@@ -772,8 +772,6 @@ impl Plugin for ShipsPanePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ShipsRuntime>();
         app.init_resource::<HullInfoLine>();
-        // Info ends on the helm's subject; nova_ship's section plugin keeps it.
-        app.init_resource::<nova_ship::prelude::StationHelm>();
         app.add_message::<FleetOrderCommand>();
         app.add_message::<HireContractCommand>();
         app.add_message::<StationLedgerCommand>();

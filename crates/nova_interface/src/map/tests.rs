@@ -227,6 +227,33 @@ fn map_contact_codes_are_unique_and_stable() {
     assert_eq!(code(&world, streamed), "NEU-2");
 }
 
+/// A Switch moves the own ship: the hull taken reads `SELF` and the hull
+/// left takes the next index of its kind, so `SELF` stays one contact.
+#[test]
+fn a_switch_moves_self_to_the_hull_taken() {
+    let mut world = crowded_world();
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    let left = world
+        .run_system_once(|c: MapContacts| c.player_frame().unwrap().0)
+        .unwrap();
+    let taken = world
+        .spawn((
+            SpaceshipRootMarker,
+            Allegiance::Neutral,
+            GlobalTransform::default(),
+        ))
+        .id();
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    let code = |world: &World, entity| world.get::<MapContactCode>(entity).unwrap().0.clone();
+    assert_eq!(code(&world, taken), "NEU-1");
+
+    world.entity_mut(left).remove::<PlayerSpaceshipMarker>();
+    world.entity_mut(taken).insert(PlayerSpaceshipMarker);
+    world.run_system_once(assign_map_contact_codes).unwrap();
+    assert_eq!(code(&world, taken), "SELF");
+    assert_ne!(code(&world, left), "SELF", "the hull left gives up SELF");
+}
+
 /// A ship, a rock and a station that wear an objective marker are each one
 /// Objective contact that keeps its body icon: the ship and the rock read
 /// `OBJ-n`, the station its chart code. A marked own ship stays the one

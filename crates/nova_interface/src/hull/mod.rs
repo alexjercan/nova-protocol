@@ -61,11 +61,11 @@
 //! click on a block selects its section. Esc in Catalogue returns to
 //! Sections.
 //!
-//! While [`HullViewSubject`] names a hull (an offer's Info on the Ships
-//! pane, or the owned station whose helm the player holds), the view draws
-//! that hull in place of the player ship, read-only: it turns, zooms and
-//! selects, and every edit above is off. The head tag reads Station for the
-//! station helm.
+//! The Hull view shows the hull the player controls, ship or station, with
+//! every edit; its head tag reads Station on a station. While
+//! [`HullViewSubject`] names a hull (an offer's Info on the Ships pane), the
+//! view draws that hull in its place, read-only: it turns, zooms and
+//! selects, and every edit above is off.
 //!
 //! The player's fleet and its orders are in the Ships pane (`crate::ships`);
 //! what the station sells as a whole is in the Ships and Stations panes
@@ -112,7 +112,7 @@ mod tests;
 
 use bevy::prelude::*;
 use nova_hud::prelude::PreviewPlugin;
-use nova_ship::prelude::{HeldPart, StationHelm};
+use nova_ship::prelude::HeldPart;
 use nova_ui::input_mode::prelude::{in_input_mode, InputMode};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -199,8 +199,7 @@ impl Plugin for HullPanePlugin {
         app.init_resource::<HullRuntime>();
         app.init_resource::<HullPartPreview>();
         app.init_resource::<HullViewSubject>();
-        // The subject follows the helm; nova_ship's section plugin keeps it.
-        app.init_resource::<StationHelm>();
+        app.add_observer(drop_section_codes_of_hull_left);
         app.init_resource::<HullPlacementPreview>();
         app.add_message::<SectionRepairCommand>();
         app.add_message::<SectionRebuildCommand>();
@@ -212,7 +211,6 @@ impl Plugin for HullPanePlugin {
             (
                 // Split in two: one tuple holds at most twenty systems.
                 (
-                    follow_station_helm,
                     assign_section_codes,
                     apply_hull_section_commands,
                     apply_hull_rebuild_commands,

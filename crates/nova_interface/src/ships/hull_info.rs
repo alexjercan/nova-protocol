@@ -8,13 +8,12 @@
 //! Info is the subject (see [`HullViewSubject`]). A header over the Hull panel
 //! holds the offer's line and Close, which goes back to the Ships pane.
 //! Leaving the Hull pane by any way ends Info, so the Hull tab shows the
-//! player ship again, or the station whose helm the player holds.
+//! controlled hull again.
 //!
 //! Touch this module when changing what Info shows or how it closes.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
-use nova_ship::prelude::StationHelm;
 use nova_ui::{
     prelude::{button, control_row, text, TextRole},
     widget::{ButtonCueType, ButtonSpec},
@@ -64,12 +63,11 @@ pub(crate) fn close_hull_info(pane: &mut InterfacePaneType) {
 }
 
 /// End the Info subject once the Hull pane is not on screen, or once its
-/// hull no longer exists: the view goes back to the helm's subject.
+/// hull no longer exists: the view goes back to the controlled hull.
 pub(crate) fn end_hull_info(
     pause: Res<State<PauseStates>>,
     close: Res<NovaOsCloseTransition>,
     pane: Res<InterfacePaneType>,
-    helm: Res<StationHelm>,
     mut subject: ResMut<HullViewSubject>,
     q_hulls: Query<(), With<SpaceshipRootMarker>>,
 ) {
@@ -78,7 +76,7 @@ pub(crate) fn end_hull_info(
     };
     let shown = interface_shown(&pause, &close) && *pane == InterfacePaneType::Hull;
     if !shown || !q_hulls.contains(hull) {
-        *subject = HullViewSubject::of_helm(&helm);
+        *subject = HullViewSubject::default();
     }
 }
 

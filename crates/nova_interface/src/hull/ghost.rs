@@ -390,10 +390,12 @@ pub(crate) fn update_hull_placement(
                     hit,
                 );
                 if let Some(free) = free {
-                    let partner = resolved
-                        .partner
-                        .and_then(|(partner, ..)| q_holds.get(partner).ok())
-                        .map(|(stock, credits)| (stock, credits.0));
+                    let partner = resolved.site_stock(|site| {
+                        q_holds
+                            .get(site)
+                            .ok()
+                            .map(|(stock, credits)| (stock, credits.0))
+                    });
                     let (anchor, normal) =
                         link_point_pose(target.position, target.rotation, &sockets[free]);
                     let mount = runtime.mount;

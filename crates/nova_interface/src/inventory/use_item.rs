@@ -4,7 +4,7 @@
 //! The click writes a [`ConsumableUseRequest`], which passes or refuses by
 //! `use_consumables`. The verb sits in the detail's verb row, hidden (and
 //! taking no space) unless the picked row is the player's own row of a
-//! consumable item and no station helm holds, and disabled while that rule would refuse, read off the
+//! consumable item, and disabled while that rule would refuse, read off the
 //! same facts ([`ConsumableFactsQuery`]), so a press never does nothing. The
 //! row's count drops by one on a use. The interface holds the game clock, so
 //! a repair started here runs once the interface closes.
@@ -13,7 +13,7 @@ use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::{
     plan_consumable_use, GameConsumables, ItemDesignId, PlayerSpaceshipMarker, ShipInventory,
 };
-use nova_ship::prelude::{ConsumableFactsQuery, ConsumableUseRequest, StationHelm};
+use nova_ship::prelude::{ConsumableFactsQuery, ConsumableUseRequest};
 use nova_ui::prelude::{ButtonSpec, VerbGate};
 
 use super::{InventoryRuntime, InventorySideType};
@@ -56,12 +56,8 @@ pub(crate) fn update_inventory_use_button(
     consumables: Option<Res<GameConsumables>>,
     player: Option<Single<(Entity, &ShipInventory), With<PlayerSpaceshipMarker>>>,
     q_facts: ConsumableFactsQuery,
-    helm: Res<StationHelm>,
     mut q_button: Query<&mut VerbGate, With<InventoryUseButton>>,
 ) {
-    // Under the station helm the own rows are the station's hold, and a
-    // consumable acts on a ship.
-    let consumables = consumables.filter(|_| helm.0.is_none());
     let usable = consumables.as_deref().and_then(|consumables| {
         let item = selected_consumable(&runtime, consumables)?;
         let design = consumables.design(item);

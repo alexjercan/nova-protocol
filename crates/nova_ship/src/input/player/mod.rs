@@ -40,8 +40,8 @@ use intent::{
     update_turret_target_input,
 };
 use weapons::{
-    on_mining_input, on_mining_input_binding, on_mining_input_completed, on_railgun_input,
-    on_railgun_input_binding, on_railgun_input_completed, on_thruster_input,
+    on_key_binding_removed, on_mining_input, on_mining_input_binding, on_mining_input_completed,
+    on_railgun_input, on_railgun_input_binding, on_railgun_input_completed, on_thruster_input,
     on_thruster_input_binding, on_thruster_input_binding_removed, on_thruster_input_completed,
     on_torpedo_input, on_torpedo_input_binding, on_torpedo_input_completed, on_turret_input,
     on_turret_input_binding, on_turret_input_completed, MiningInputMarker, RailgunInputMarker,
@@ -51,7 +51,10 @@ use wheel::{on_wheel_step, on_wheel_zoom, WheelDownInput, WheelUpInput};
 
 pub(crate) use self::flight_rig::{FlightInputMarker, RollLeftInput, RollRightInput};
 pub use self::{
-    control::{resume_player_control, suspend_player_control, PlayerControlSuspended},
+    control::{
+        release_player_control, resume_player_control, suspend_player_control,
+        PlayerControlSuspended,
+    },
     hints::{FlightVerbHints, StopVerbType, VerbHint},
     weapons::{
         SectionInputBindingChanged, SpaceshipMiningInputBinding, SpaceshipRailgunInputBinding,
@@ -67,10 +70,11 @@ use crate::{
 /// `SpaceshipPlayerInputPlugin`.
 pub mod prelude {
     pub use super::{
-        resume_player_control, suspend_player_control, FlightVerbHintSystems, FlightVerbHints,
-        PlayerControlSuspended, SectionInputBindingChanged, SpaceshipMiningInputBinding,
-        SpaceshipPlayerInputPlugin, SpaceshipRailgunInputBinding, SpaceshipThrusterInputBinding,
-        SpaceshipTorpedoInputBinding, SpaceshipTurretInputBinding, StopVerbType, VerbHint,
+        release_player_control, resume_player_control, suspend_player_control,
+        FlightVerbHintSystems, FlightVerbHints, PlayerControlSuspended, SectionInputBindingChanged,
+        SpaceshipMiningInputBinding, SpaceshipPlayerInputPlugin, SpaceshipRailgunInputBinding,
+        SpaceshipThrusterInputBinding, SpaceshipTorpedoInputBinding, SpaceshipTurretInputBinding,
+        StopVerbType, VerbHint,
     };
 }
 
@@ -152,6 +156,14 @@ impl Plugin for SpaceshipPlayerInputPlugin {
         app.add_input_context::<ThrusterInputMarker>();
         app.add_observer(on_thruster_input_binding);
         app.add_observer(on_thruster_input_binding_removed);
+        app.add_observer(on_key_binding_removed::<SpaceshipTurretInputBinding, TurretInputMarker>);
+        app.add_observer(
+            on_key_binding_removed::<SpaceshipTorpedoInputBinding, TorpedoInputMarker>,
+        );
+        app.add_observer(
+            on_key_binding_removed::<SpaceshipRailgunInputBinding, RailgunInputMarker>,
+        );
+        app.add_observer(on_key_binding_removed::<SpaceshipMiningInputBinding, MiningInputMarker>);
         app.add_observer(on_thruster_input);
         app.add_observer(on_thruster_input_completed);
 
@@ -177,8 +189,6 @@ impl Plugin for SpaceshipPlayerInputPlugin {
 
         app.init_resource::<FlightVerbHints>();
         app.register_type::<FlightVerbHints>();
-        // DOCK reads the station helm: the ship it keeps docked never undocks.
-        app.init_resource::<crate::sections::prelude::StationHelm>();
 
         app.add_systems(
             Update,

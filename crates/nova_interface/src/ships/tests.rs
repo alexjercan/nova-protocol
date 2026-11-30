@@ -245,6 +245,8 @@ fn worker_kind(homes: Vec<HomeOption>) -> ShipRowKindType {
         jobs: Vec::new(),
         ores: None,
         targets: None,
+        hull: None,
+        switch: VerbGate::Hidden,
     }
 }
 

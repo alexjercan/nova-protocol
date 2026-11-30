@@ -34,9 +34,10 @@ pub(super) fn update_chase_camera_input(
         ),
         (With<ChaseCamera>, With<SpaceshipCameraController>),
     >,
-    player: Single<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
-    helm: Res<StationHelm>,
-    subjects: Query<(&Transform, Option<&ComputedCenterOfMass>), With<SpaceshipRootMarker>>,
+    player: Single<
+        (&Transform, Option<&ComputedCenterOfMass>),
+        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
+    >,
     point_rotation: Single<
         &PointRotationOutput,
         (
@@ -46,11 +47,8 @@ pub(super) fn update_chase_camera_input(
     >,
 ) {
     let (camera_entity, mut camera_input, blend) = camera.into_inner();
-    // The station helm's station, else the player's ship: the camera
-    // orbits the root the player's view follows.
-    let Ok((spaceship_transform, center_of_mass)) = subjects.get(helm.subject(*player)) else {
-        return;
-    };
+    // The root the player controls, ship or station.
+    let (spaceship_transform, center_of_mass) = player.into_inner();
     let point_rotation = point_rotation.into_inner();
 
     // Anchor on the live center of mass, not the root origin: a camera anchored
@@ -387,22 +385,19 @@ pub(super) fn update_camera_rig(
     mut zoom: ResMut<ChaseZoom>,
     camera: Single<(&mut ChaseCamera, &ChaseCameraInput), With<SpaceshipCameraController>>,
     spaceship: Single<
-        (Entity, &BurnPush),
+        (
+            Entity,
+            &BurnPush,
+            Option<&LinearVelocity>,
+            Option<&HullEnvelopeRadius>,
+        ),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
-    >,
-    helm: Res<StationHelm>,
-    subjects: Query<
-        (Option<&LinearVelocity>, Option<&HullEnvelopeRadius>),
-        With<SpaceshipRootMarker>,
     >,
     q_autopilot: Query<&Autopilot>,
 ) {
-    let (ship, burn_push) = spaceship.into_inner();
-    // The station helm's station sizes the rig from its own envelope: a
-    // station is 100 to 1,500 m, so a ship's offset would stand inside it.
-    let Ok((ship_velocity, envelope)) = subjects.get(helm.subject(ship)) else {
-        return;
-    };
+    // The rig sizes from the controlled root's own envelope: a station is
+    // 100 to 1,500 m, so a ship's offset would stand inside it.
+    let (ship, burn_push, ship_velocity, envelope) = spaceship.into_inner();
     let (mut camera, camera_input) = camera.into_inner();
 
     let envelope = envelope.map_or(0.0, |envelope| **envelope);
@@ -448,7 +443,6 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.add_plugins(ChaseCameraPlugin);
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_systems(Update, update_chase_camera_input);
 
         let position = Vec3::new(10.0, 0.0, 5.0);
@@ -478,18 +472,17 @@ mod tests {
         assert_eq!(input.anchor_pos, position + local_com);
     }
 
-    /// While the player holds a station's helm, the chase rig anchors on the
-    /// station and stands clear of the station's hull envelope, not the
-    /// docked ship's; with the helm back, it frames the ship again.
+    /// The chase rig anchors on the root the player controls and stands
+    /// clear of that root's own hull envelope: a station's when the marker
+    /// is on the station, the ship's once it moves back.
     #[test]
-    fn the_station_helm_moves_the_chase_rig_onto_the_station() {
+    fn the_chase_rig_frames_the_controlled_root_by_its_own_envelope() {
         const STATION_ENVELOPE: f32 = 60.0;
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.add_plugins(ChaseCameraPlugin);
         app.init_resource::<SpaceshipCameraControlMode>();
         app.init_resource::<ChaseZoom>();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_systems(
             Update,
             (update_chase_camera_input, update_camera_rig).chain(),
@@ -497,18 +490,22 @@ mod tests {
 
         let ship_at = Vec3::new(10.0, 0.0, 5.0);
         let station_at = Vec3::new(10.0, 0.0, 80.0);
-        app.world_mut().spawn((
-            SpaceshipRootMarker,
-            PlayerSpaceshipMarker,
-            Transform::from_translation(ship_at),
-            BurnPush::default(),
-        ));
+        let ship = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                Transform::from_translation(ship_at),
+                BurnPush::default(),
+            ))
+            .id();
         let station = app
             .world_mut()
             .spawn((
                 SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
                 Transform::from_translation(station_at),
                 HullEnvelopeRadius(STATION_ENVELOPE),
+                BurnPush::default(),
             ))
             .id();
         app.world_mut().spawn((
@@ -519,9 +516,6 @@ mod tests {
         let camera = app.world_mut().spawn(SpaceshipCameraController).id();
         let (base, _) = mode_camera_rig(&SpaceshipCameraControlMode::Normal);
 
-        app.world_mut()
-            .resource_mut::<crate::sections::prelude::StationHelm>()
-            .0 = Some(station);
         app.update();
         app.update();
         let input = app.world().get::<ChaseCameraInput>(camera).unwrap();
@@ -535,8 +529,11 @@ mod tests {
         assert!(offset.length() > base.length());
 
         app.world_mut()
-            .resource_mut::<crate::sections::prelude::StationHelm>()
-            .0 = None;
+            .entity_mut(station)
+            .remove::<PlayerSpaceshipMarker>();
+        app.world_mut()
+            .entity_mut(ship)
+            .insert(PlayerSpaceshipMarker);
         app.update();
         let input = app.world().get::<ChaseCameraInput>(camera).unwrap();
         assert_eq!(input.anchor_pos, ship_at);
@@ -555,7 +552,6 @@ mod tests {
         app.add_plugins(ChaseCameraPlugin);
         app.init_resource::<SpaceshipCameraControlMode>();
         app.init_resource::<ChaseZoom>();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_systems(Update, update_camera_rig);
 
         let ship = app
@@ -744,7 +740,6 @@ mod tests {
         let settings = FlightSettings::default();
         for (hz, debounce_ticks) in [(30.0, 15), (64.0, 32), (120.0, 60)] {
             let mut app = App::new();
-            app.init_resource::<crate::sections::prelude::StationHelm>();
             app.add_plugins(MinimalPlugins);
             let fixed = Time::<Fixed>::from_hz(hz);
             let step = fixed.timestep();
@@ -870,7 +865,6 @@ mod tests {
         app.add_plugins(ChaseCameraPlugin);
         app.init_resource::<SpaceshipCameraControlMode>();
         app.init_resource::<ChaseZoom>();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_systems(Update, update_camera_rig);
 
         let ship = app
@@ -939,7 +933,6 @@ mod tests {
             manual: 4.0,
             ..default()
         });
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_systems(Update, update_camera_rig);
         app.world_mut().spawn((
             SpaceshipRootMarker,
@@ -1005,7 +998,6 @@ mod tests {
             app.add_plugins((ChaseCameraPlugin, CameraAuthorityPlugin));
             app.init_resource::<SpaceshipCameraControlMode>();
             app.init_resource::<ChaseZoom>();
-            app.init_resource::<crate::sections::prelude::StationHelm>();
             app.add_systems(Update, (drive_camera_input, update_camera_rig).chain());
             app.finish();
 

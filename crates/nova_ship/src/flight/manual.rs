@@ -241,8 +241,7 @@ pub(super) fn manual_burn_system(
 /// suppressed root's intent - a held partner, a hub that does not drive its
 /// group - is not spent and does not hold its magazine off recovery, and a
 /// driver with no assembly pushes no root. A refused command costs nothing.
-/// A station root pushes at [`FlightSettings::station_rcs_accel`], from the
-/// same magazine.
+/// Every root, ship or station, pushes at [`FlightSettings::rcs_accel`].
 /// Deliberately NOT gated on `Without<Autopilot>`: the autopilot follow-up
 /// drives this very primitive while engaged.
 #[expect(
@@ -262,7 +261,6 @@ pub(super) fn rcs_burn_system(
             Option<&DockedStation>,
             Option<&StationDocks>,
             Option<&DockedAssembly>,
-            Has<StationMarker>,
             Forces,
         ),
         With<SpaceshipRootMarker>,
@@ -296,13 +294,11 @@ pub(super) fn rcs_burn_system(
     missing_assembly.retain(|ship| {
         q_ship
             .get(*ship)
-            .is_ok_and(|(.., docked, hub, _, assembly, _, _)| {
+            .is_ok_and(|(.., docked, hub, _, assembly, _)| {
                 (docked.is_some() || hub.is_some()) && assembly.is_none()
             })
     });
-    for (ship, intent, mut budget, mass, docked, hub, docks, assembly, station, force) in
-        &mut q_ship
-    {
+    for (ship, intent, mut budget, mass, docked, hub, docks, assembly, force) in &mut q_ship {
         let command = intent.map_or(Vec3::ZERO, |intent| intent.0);
         let suppressed =
             docked.is_some_and(|docked| !docked.drives) || hub.is_some_and(|hub| !hub.drives);
@@ -360,11 +356,7 @@ pub(super) fn rcs_burn_system(
             partners.truncate(first);
             continue;
         }
-        let accel = if station {
-            settings.station_rcs_accel
-        } else {
-            settings.rcs_accel
-        };
+        let accel = settings.rcs_accel;
         requests.push((
             ship,
             first..partners.len(),
@@ -392,7 +384,7 @@ pub(super) fn rcs_burn_system(
     }
 
     for &(root, delta_v) in pushes.iter() {
-        let Ok((.., mass, _, _, _, _, _, mut force)) = q_ship.get_mut(root) else {
+        let Ok((.., mass, _, _, _, _, mut force)) = q_ship.get_mut(root) else {
             continue;
         };
         // Scale by this root's mass so the 1/mass inside

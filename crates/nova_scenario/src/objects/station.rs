@@ -546,7 +546,7 @@ fn station_type_name(living: bool) -> EntityTypeName {
 /// The AI a living station is driven by. No leash: the leash measures how far
 /// the hull has moved from its spawn, and an orbiting station moves all the
 /// time without leaving its post.
-fn station_ai() -> SpaceshipController {
+pub(crate) fn station_ai() -> SpaceshipController {
     SpaceshipController::AI(AIControllerConfig {
         leash: None,
         ..default()
@@ -598,7 +598,7 @@ pub(crate) fn on_station_neutralized_turn_derelict(
 /// `living` defend itself and hold its post on its RCS; nothing a hull under
 /// way does. The RCS flag gates `rcs_burn_system` alone: no helm reaches a
 /// living station, and a dead one is towed, never pushed.
-fn station_capabilities(living: bool) -> ShipCapabilities {
+pub(crate) fn station_capabilities(living: bool) -> ShipCapabilities {
     ShipCapabilities {
         stop_enabled: false,
         goto_enabled: false,

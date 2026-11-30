@@ -1133,7 +1133,10 @@ mod walk {
             "station round trip: the save keeps the storage"
         );
         assert!(
-            state.player.ship.has_section(LOST_SECTION),
+            state
+                .player
+                .controlled_ship()
+                .is_some_and(|(_, ship)| ship.has_section(LOST_SECTION)),
             "station round trip: the saved player carries '{LOST_SECTION}'"
         );
         nova_probe::probe_marker(

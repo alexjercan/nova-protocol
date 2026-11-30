@@ -19,7 +19,6 @@ const STEP_SECS: f32 = 0.25;
 /// stand-in for `nova_ship`'s section removal that records what came off.
 fn strip_app() -> App {
     let mut app = App::new();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_plugins(MinimalPlugins);
     app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
         STEP_SECS,

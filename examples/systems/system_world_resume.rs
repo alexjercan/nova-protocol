@@ -1283,9 +1283,9 @@ fn fixture_transients_expired() -> std::sync::Arc<nova_protocol::nova_debug::har
 /// carries them. This stable order is what lets the load phase pair each
 /// thaw-time entry against its saved record by index.
 ///
-/// `saved_player` holds the player's pose (`state.player.transform`),
+/// `saved_player` holds the player's pose (the controlled ship's `transform`),
 /// credits (`header.credits`) and every stock entry
-/// (`state.player.ship`'s own `Serialize`, since `FrozenShip`'s fields are
+/// (the controlled ship's own `Serialize`, since `FrozenShip`'s fields are
 /// private to `nova_scenario` - read through the trait, not a new
 /// accessor). This, not the live pre-click sample `write_expected_state`
 /// wrote earlier (`expected["player"]`/`expected["stock"]`), is the
@@ -1433,13 +1433,18 @@ fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
     // The player's saved pose, credits and stock, read straight off
     // `state.player`/`header` - not the live pre-click sample. `FrozenShip`'s
     // fields (`credits`, `state.inventory`) are private to `nova_scenario`
-    // (only `has_section` is public), so `state.player.ship`'s stock is read
+    // (only `has_section` is public), so the controlled ship's stock is read
     // through its own `Serialize` impl rather than a new accessor: that impl
     // runs inside `nova_scenario`, where the fields are visible, and exposes
     // them through the public `serde_json::to_value` call here, not through
     // any new API surface. `header.credits` is already a public field, the
     // simpler path for credits.
-    let saved_ship = serde_json::to_value(&state.player.ship)
+    let nova_protocol::nova_world_base::prelude::SavedControlledType::Ship(flown) =
+        &state.player.controlled
+    else {
+        panic!("world_resume: the player saves in a ship");
+    };
+    let saved_ship = serde_json::to_value(&flown.ship)
         .expect("world_resume: the saved player's ship encodes to JSON");
     let mut saved_stock: Vec<_> = saved_ship["state"]["inventory"]["stacks"]
         .as_object()
@@ -1448,7 +1453,7 @@ fn record_transient_fixture_state(world: &mut World) -> serde_json::Value {
         .map(|(item, count)| serde_json::json!({ "item": item, "count": count }))
         .collect();
     saved_stock.sort_by(|a, b| a["item"].as_str().cmp(&b["item"].as_str()));
-    let saved_pose = state.player.transform.translation;
+    let saved_pose = flown.transform.translation;
     let saved_player = serde_json::json!({
         "pose": [saved_pose.x, saved_pose.y, saved_pose.z],
         "credits": header.credits,
@@ -2529,7 +2534,7 @@ fn run_load() -> bevy::app::AppExit {
     // `Transform` in `FixedPostUpdate`, which does not run while
     // `WorldResume` holds the clocks, so `Position` would still be the
     // player's pre-thaw default here - `Transform` is also what the save
-    // itself records (`SavedPlayer.transform`).
+    // itself records (`SavedControlledShip.transform`).
     let player_snapshot: std::sync::Arc<
         std::sync::Mutex<Option<(Vec3, u32, Vec<(ItemDesignId, u32)>)>>,
     > = std::sync::Arc::new(std::sync::Mutex::new(None));

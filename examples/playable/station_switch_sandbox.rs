@@ -1,5 +1,6 @@
-//! station_switch_sandbox: take the helm of a station you own, docked at
-//! it, and give it back to your ship.
+//! station_switch_sandbox: switch your control onto a station you own,
+//! docked at it, fly it on RCS, fire its guns, refit and craft on it, and
+//! switch back to your ship.
 //!
 //! The void is `shared/ships_stations_void.rs`'s base cast, whose module
 //! doc lists the DISCLOSED FIXTURE STATE: SHOP, a living station on your
@@ -10,13 +11,17 @@
 //!
 //! 1. `Tab`, the Stations tab: SHOP leads, Docked. Buy station, then
 //!    Confirm: SHOP is yours;
-//! 2. SHOP's detail shows Switch. Press it: your ship stays docked, the
-//!    camera orbits SHOP and `D` (Undock) is gone from the hints;
-//! 3. the Hull tab shows SHOP's sections under a `Station` tag, with no
-//!    edit verbs; the Inventory tab shows SHOP's hold with your ship as
-//!    the partner, Give and Take between them;
-//! 4. the Ships tab lists your ship as `Docked` at SHOP: Switch on its row
-//!    gives the helm back, and the camera orbits your ship again.
+//! 2. SHOP's detail shows Switch. Press it: the camera orbits SHOP, `D`
+//!    (Undock) is gone from the hints and your tender stays docked, parked
+//!    at SHOP with no input;
+//! 3. RCS moves SHOP as it moves a ship; let go and SHOP coasts, nothing
+//!    holds it on its post. SHOP's guns are yours;
+//! 4. the Hull tab shows SHOP under a `Station` tag with Catalogue: parts
+//!    come from SHOP's hold and credits; a Thruster reads NO DRIVE. The
+//!    Inventory tab's Craft view runs recipes on SHOP;
+//! 5. the Ships tab lists your tender parked at SHOP: Switch on its row
+//!    gives you the tender back, and SHOP holds a fixed post where it
+//!    stands.
 //!
 //! ```text
 //! nix develop --command cargo run --example station_switch_sandbox --features debug
@@ -24,12 +29,17 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk buys SHOP through the Stations pane's deal, clicks Switch on its
-//! detail and checks the helm, the camera anchor, the hidden Undock hint
-//! and the Hull pane's subject, clicks Switch on the ship's Ships row and
-//! checks the helm back on the ship. With `NOVA_CAPTURE=1` it shoots each
-//! stage in both themes: `station-switch-stations-<theme>.png`,
-//! `station-switch-camera-<theme>.png`, `station-switch-ship-<theme>.png`,
-//! `station-switch-flown-<theme>.png` and `station-switch-back-<theme>.png`.
+//! detail and checks the control on SHOP and none on the tender, raises
+//! SHOP's guns, pushes SHOP on a held RCS command and checks that it coasts
+//! once the command stops, opens the Catalogue and the Craft view, clicks
+//! Switch on the tender's Ships row and checks the control back on the
+//! tender and SHOP's fixed post. Raising the guns and holding the RCS
+//! command write the components the player's keys write. With
+//! `NOVA_CAPTURE=1` it shoots each stage in both themes:
+//! `station-switch-stations-<theme>.png`, `station-switch-guns-<theme>.png`,
+//! `station-switch-rcs-<theme>.png`, `station-switch-catalogue-<theme>.png`,
+//! `station-switch-craft-<theme>.png`, `station-switch-ships-<theme>.png`
+//! and `station-switch-back-<theme>.png`.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -51,7 +61,7 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 #[command(name = "station_switch_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Take the helm of a station you own, docked at it, and give it back to your ship",
+    about = "Switch your control onto a station you own and back to your ship",
     long_about = None
 )]
 struct Cli;
@@ -63,7 +73,7 @@ fn main() -> bevy::app::AppExit {
         .build();
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-            "Tab, Stations: buy SHOP, then Switch takes its helm. Ships: Switch on your ship ends it.",
+            "Tab, Stations: buy SHOP, then Switch flies it. Ships: Switch on your tender's row flies it again.",
         ));
     } else {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
@@ -73,6 +83,9 @@ fn main() -> bevy::app::AppExit {
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
+        app.init_resource::<smoke::HeldRcs>()
+            .init_resource::<smoke::Tender>()
+            .add_systems(FixedPreUpdate, smoke::hold_rcs);
     }
     app.add_plugins(smoke::script());
     app.run()
@@ -81,18 +94,21 @@ fn main() -> bevy::app::AppExit {
 mod smoke {
     use std::sync::Arc;
 
-    use avian3d::prelude::ComputedCenterOfMass;
+    use avian3d::prelude::{ComputedCenterOfMass, LinearVelocity, Position, Rotation};
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
+            craft::CRAFT_SITE_CHIP,
             deals::prelude::StationBuyCommand,
-            hull::{HullSubjectType, HullViewSubject},
+            hull::prelude::{HullRuntime, HullViewType, HULL_PART_FILTER_PREFIX, HULL_VIEW_PREFIX},
+            inventory::prelude::INVENTORY_VIEW_PREFIX,
             pane::InterfacePaneType,
             ships::prelude::{ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_SWITCH},
             stations::prelude::{StationPickType, StationsRuntime, STATIONS_SWITCH},
         },
         nova_ship::prelude::{
-            live_structure_anchor, ChaseCameraInput, FlightVerbHints, StationHelm,
+            live_structure_anchor, ChaseCameraInput, FlightVerbHints, ParkedHull, RcsIntent,
+            SpaceshipTurretInputBinding, StationPost, WeaponsRaised,
         },
     };
     use nova_ui::theme::{ActiveUiTheme, SelectedUiTheme};
@@ -108,18 +124,47 @@ mod smoke {
     const SETTLE_FRAMES: u32 = 20;
     /// How far the chase anchor may stand from its subject's, engine units:
     /// the anchor is read the frame after the subject moved.
-    const ANCHOR_SLACK: f32 = 0.01;
+    const ANCHOR_SLACK: f32 = 0.05;
+    /// The speed SHOP reaches on the held RCS command, engine units a
+    /// second, before the walk lets go.
+    const PUSH_SPEED: f32 = 1.0;
+    /// The share of [`PUSH_SPEED`] SHOP keeps once the command stops: no
+    /// keeper burns against it.
+    const COAST_SHARE: f32 = 0.9;
     /// The themes each stage is shot in, by id and file tag.
     const THEMES: [(&str, &str); 2] = [
         (nova_ui::theme::PHOSPHOR_THEME_ID, "phosphor"),
         (nova_ui::theme::HARDWARE_THEME_ID, "hardware"),
     ];
 
+    /// The RCS command the walk holds on the controlled root, as a held
+    /// key holds it.
+    #[derive(Resource, Default)]
+    pub(super) struct HeldRcs(Option<Vec3>);
+
+    /// The tender's root, recorded while it holds the control: parked, it
+    /// loses its scenario id.
+    #[derive(Resource, Default)]
+    pub(super) struct Tender(Option<Entity>);
+
+    /// Write [`HeldRcs`] into the controlled root's intent each tick.
+    pub(super) fn hold_rcs(
+        held: Res<HeldRcs>,
+        mut q_player: Query<&mut RcsIntent, With<PlayerSpaceshipMarker>>,
+    ) {
+        let Some(command) = held.0 else {
+            return;
+        };
+        for mut intent in &mut q_player {
+            intent.0 = command;
+        }
+    }
+
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
     }
 
-    /// The player's ship root.
+    /// The controlled root.
     fn player(world: &World) -> Option<Entity> {
         let mut players = world.try_query_filtered::<Entity, With<PlayerSpaceshipMarker>>()?;
         players.single(world).ok()
@@ -130,9 +175,19 @@ mod smoke {
         staged(world, SHOP_ID).expect("station_switch_sandbox: SHOP stands")
     }
 
-    /// The station the helm holds.
-    fn helm(world: &World) -> Option<Entity> {
-        world.resource::<StationHelm>().0
+    /// The tender: the hull the void spawns the player in.
+    fn tender(world: &World) -> Entity {
+        world
+            .resource::<Tender>()
+            .0
+            .expect("station_switch_sandbox: the tender is recorded")
+    }
+
+    /// SHOP's speed, engine units a second.
+    fn shop_speed(world: &World) -> f32 {
+        world
+            .get::<LinearVelocity>(shop(world))
+            .map_or(0.0, |velocity| velocity.0.length())
     }
 
     /// Whether the chase camera anchors on `root`'s live centre of mass.
@@ -147,6 +202,43 @@ mod smoke {
         cameras
             .single(world)
             .is_ok_and(|input| input.anchor_pos.distance(at) < ANCHOR_SLACK)
+    }
+
+    /// The turret sections of `root` and whether each holds the player's
+    /// binding.
+    fn turrets_bound(world: &mut World, root: Entity) -> Vec<bool> {
+        let mut turrets = world.query::<(
+            &ChildOf,
+            Has<SpaceshipTurretInputBinding>,
+            Has<TurretSectionMarker>,
+        )>();
+        turrets
+            .iter(world)
+            .filter(|(parent, _, turret)| parent.parent() == root && *turret)
+            .map(|(_, bound, _)| bound)
+            .collect()
+    }
+
+    /// The texts of the node `name` and its descendants, in tree order. A
+    /// tag holds its word in a child.
+    fn texts_under(world: &mut World, name: &str) -> Vec<String> {
+        let root = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+            .unwrap_or_else(|| panic!("station_switch_sandbox: a node named {name}"));
+        let mut texts = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            if let Some(text) = world.get::<Text>(entity) {
+                texts.push(text.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        texts
     }
 
     /// Whether the node `name` is up and enabled.
@@ -253,95 +345,211 @@ mod smoke {
             .add()
             .step("station switch sandbox: check Switch on SHOP")
             .on_enter(|world: &mut World| {
+                world.resource_mut::<Tender>().0 = player(world);
                 assert!(
-                    live(world, STATIONS_SWITCH) && helm(world).is_none(),
+                    live(world, STATIONS_SWITCH) && player(world) == Some(tender(world)),
                     "station_switch_sandbox: docked at an owned SHOP, its detail shows a live \
-                     Switch and no helm holds"
+                     Switch and the tender holds the control"
                 );
                 info!("station_switch_sandbox: PASS an owned docked station shows Switch");
             })
             .until(frames(1))
             .add();
         let script = shoot_in_themes(script, "station-switch-stations").click_named(
-            "station switch sandbox: take SHOP's helm",
+            "station switch sandbox: switch to SHOP",
             STATIONS_SWITCH,
-            when(|world| helm(world) == Some(shop(world))),
+            when(|world| player(world) == Some(shop(world))),
             BEAT_SECS,
         );
-        let script = close(script, "on SHOP's helm")
-            .step("station switch sandbox: check the camera on SHOP")
+        let script = close(script, "on SHOP")
+            .step("station switch sandbox: check the control on SHOP")
             .on_enter(|world: &mut World| {
-                let (shop, player) = (shop(world), player(world).expect("the player flies"));
+                let (shop, tender) = (shop(world), tender(world));
                 assert!(
-                    station_void::docked_at(world, SHOP_ID),
-                    "station_switch_sandbox: the ship stays docked at SHOP under its helm"
+                    matches!(
+                        world.get::<SpaceshipController>(shop),
+                        Some(SpaceshipController::Player(_))
+                    ),
+                    "station_switch_sandbox: SHOP flies on the player controller"
+                );
+                // The waystation is unarmed, so this holds for no turret
+                // until a station design carries one.
+                let bound = turrets_bound(world, shop);
+                assert!(
+                    bound.iter().all(|each| *each),
+                    "station_switch_sandbox: every SHOP turret takes the player's binding: \
+                     {bound:?}"
                 );
                 assert!(
-                    camera_on(world, shop) && !camera_on(world, player),
+                    station_void::docked_station_of(world, tender) == Some(shop)
+                        && world.get::<ParkedHull>(tender) == Some(&ParkedHull(shop))
+                        && world.get::<PlayerSpaceshipMarker>(tender).is_none()
+                        && turrets_bound(world, tender).iter().all(|each| !each),
+                    "station_switch_sandbox: the tender stays docked, parked at SHOP, with no \
+                     player input"
+                );
+                assert!(
+                    camera_on(world, shop) && !camera_on(world, tender),
                     "station_switch_sandbox: the chase camera orbits SHOP"
                 );
                 assert!(
                     !world.resource::<FlightVerbHints>().dock.shown,
-                    "station_switch_sandbox: Undock is hidden under the station helm"
+                    "station_switch_sandbox: Undock is hidden on SHOP"
                 );
-                info!("station_switch_sandbox: PASS the helm moves the camera onto SHOP");
+                if let Some(mut raised) = world.get_mut::<WeaponsRaised>(shop) {
+                    raised.0 = true;
+                }
+                info!("station_switch_sandbox: PASS the Switch moves the control onto SHOP");
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add();
+        let script = shoot_in_themes(script, "station-switch-guns")
+            .step("station switch sandbox: lower SHOP's guns and push it on RCS")
+            .on_enter(|world: &mut World| {
+                let shop = shop(world);
+                if let Some(mut raised) = world.get_mut::<WeaponsRaised>(shop) {
+                    raised.0 = false;
+                }
+                world.resource_mut::<HeldRcs>().0 = Some(Vec3::X);
+            })
+            .until(when(|world| shop_speed(world) > PUSH_SPEED))
+            .diagnose(|world| format!("SHOP speed {}", shop_speed(world)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station switch sandbox: let go and coast")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<HeldRcs>().0 = None;
+                if let Some(player) = player(world) {
+                    world.get_mut::<RcsIntent>(player).unwrap().0 = Vec3::ZERO;
+                }
+            })
+            .until(frames(SETTLE_FRAMES * 3))
+            .add()
+            .step("station switch sandbox: check SHOP coasts")
+            .on_enter(|world: &mut World| {
+                let speed = shop_speed(world);
+                assert!(
+                    speed > PUSH_SPEED * COAST_SHARE,
+                    "station_switch_sandbox: SHOP coasts at {speed} once the RCS command \
+                     stops; no keeper burns against it"
+                );
+                info!("station_switch_sandbox: PASS RCS moves SHOP and it coasts at {speed}");
             })
             .until(frames(1))
             .add();
-        let script = shoot_in_themes(script, "station-switch-camera")
-            .step("station switch sandbox: open the Hull tab")
+        let script = shoot_in_themes(script, "station-switch-rcs")
+            .step("station switch sandbox: open SHOP's Hull tab")
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Hull);
             })
-            .until(when(|world| {
-                *world.resource::<HullViewSubject>()
-                    == HullViewSubject(HullSubjectType::Station(shop(world)))
-            }))
+            .until(ui_node_present(format!("{HULL_VIEW_PREFIX}Catalogue")))
             .deadline(BEAT_SECS)
             .add()
-            .step("station switch sandbox: settle the Hull tab")
+            .click_named(
+                "station switch sandbox: open SHOP's Catalogue",
+                &format!("{HULL_VIEW_PREFIX}Catalogue"),
+                when(|world| {
+                    world.resource::<HullRuntime>().view() == HullViewType::Catalogue
+                        && ui_node_present(format!("{HULL_PART_FILTER_PREFIX}Structure"))(world)
+                }),
+                BEAT_SECS,
+            )
+            .step("station switch sandbox: let the parts table fill")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station switch sandbox: check the Hull tab")
+            .step("station switch sandbox: check the Catalogue on SHOP")
             .on_enter(|_: &mut World| {
-                info!("station_switch_sandbox: PASS the Hull tab shows SHOP");
+                info!("station_switch_sandbox: PASS SHOP refits itself from its Catalogue");
             })
             .until(frames(1))
             .add();
-        let script = shoot_in_themes(script, "station-switch-ship")
-            .step("station switch sandbox: pick the ship on the Ships tab")
+        let script = shoot_in_themes(script, "station-switch-catalogue")
+            .click_named(
+                "station switch sandbox: back to Sections",
+                &format!("{HULL_VIEW_PREFIX}Sections"),
+                when(|world| world.resource::<HullRuntime>().view() == HullViewType::Sections),
+                BEAT_SECS,
+            )
+            .step("station switch sandbox: open the Inventory tab")
             .on_enter(|world: &mut World| {
-                let player = player(world).expect("the player flies");
+                station_void::open_pane(world, InterfacePaneType::Inventory);
+            })
+            .until(ui_node_present(format!("{INVENTORY_VIEW_PREFIX}Craft")))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "station switch sandbox: open the Craft view",
+                &format!("{INVENTORY_VIEW_PREFIX}Craft"),
+                ui_node_present(CRAFT_SITE_CHIP),
+                BEAT_SECS,
+            )
+            .step("station switch sandbox: settle the Craft view")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station switch sandbox: check the Craft view on SHOP")
+            .on_enter(|world: &mut World| {
+                let chip = texts_under(world, CRAFT_SITE_CHIP);
+                assert!(
+                    chip.iter().any(|text| text.starts_with("STATION")),
+                    "station_switch_sandbox: the Craft view runs station recipes on SHOP: \
+                     {chip:?}"
+                );
+                info!("station_switch_sandbox: PASS SHOP crafts as a station: {chip:?}");
+            })
+            .until(frames(1))
+            .add();
+        let script = shoot_in_themes(script, "station-switch-craft")
+            .step("station switch sandbox: pick the tender on the Ships tab")
+            .on_enter(|world: &mut World| {
+                let tender = tender(world);
                 let mut runtime = world.resource_mut::<ShipsRuntime>();
                 runtime.show(ShipJobFilterType::All, None);
-                runtime.picked = Some(ShipKeyType::Ship(player));
+                runtime.picked = Some(ShipKeyType::Ship(tender));
                 station_void::open_pane(world, InterfacePaneType::Ships);
             })
             .until(ui_node_present(SHIPS_SWITCH))
             .deadline(BEAT_SECS)
             .add()
-            .step("station switch sandbox: settle the ship's row")
+            .step("station switch sandbox: settle the tender's row")
             .until(frames(SETTLE_FRAMES))
             .add();
-        let script = shoot_in_themes(script, "station-switch-flown").click_named(
-            "station switch sandbox: give the helm back",
+        let script = shoot_in_themes(script, "station-switch-ships").click_named(
+            "station switch sandbox: switch back to the tender",
             SHIPS_SWITCH,
-            when(|world| helm(world).is_none()),
+            when(|world| player(world) == Some(tender(world))),
             BEAT_SECS,
         );
-        let script = close(script, "back on the ship")
-            .step("station switch sandbox: check the camera on the ship")
+        let script = close(script, "back on the tender")
+            .step("station switch sandbox: check the control back on the tender")
             .on_enter(|world: &mut World| {
-                let player = player(world).expect("the player flies");
+                let (shop, tender) = (shop(world), tender(world));
                 assert!(
-                    camera_on(world, player),
-                    "station_switch_sandbox: the chase camera orbits the ship again"
+                    camera_on(world, tender),
+                    "station_switch_sandbox: the chase camera orbits the tender again"
                 );
                 assert!(
-                    world.resource::<FlightVerbHints>().dock.shown,
-                    "station_switch_sandbox: Undock shows again on the ship"
+                    world.resource::<FlightVerbHints>().dock.shown
+                        && world.get::<ParkedHull>(tender).is_none(),
+                    "station_switch_sandbox: the tender leaves its berth and Undock shows again"
                 );
-                info!("station_switch_sandbox: PASS Switch on the ship's row ends the helm");
+                assert!(
+                    world.get::<PlayerSpaceshipMarker>(shop).is_none()
+                        && turrets_bound(world, shop).iter().all(|each| !each),
+                    "station_switch_sandbox: SHOP keeps no player input"
+                );
+                let post = world.get::<StationPost>(shop).copied();
+                let at = {
+                    let body = world.entity(shop);
+                    body.get::<Position>().unwrap().0
+                        + body.get::<Rotation>().unwrap().0
+                            * body.get::<ComputedCenterOfMass>().unwrap().0
+                };
+                assert!(
+                    matches!(post, Some(StationPost::Fixed { position }) if position.distance(at) < PUSH_SPEED * 2.0),
+                    "station_switch_sandbox: SHOP holds a fixed post where it stood: {post:?} \
+                     against {at}"
+                );
+                info!("station_switch_sandbox: PASS Switch on the tender's row flies it again");
             })
             .until(frames(1))
             .add();

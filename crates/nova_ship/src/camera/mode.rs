@@ -345,7 +345,6 @@ mod tests {
         app.add_plugins(MinimalPlugins);
         app.add_plugins(ChaseCameraPlugin);
         app.init_resource::<SpaceshipCameraControlMode>();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.init_resource::<ChaseZoom>();
         app.add_systems(
             Update,

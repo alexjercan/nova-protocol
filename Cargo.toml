@@ -223,10 +223,10 @@ name = "ships_stations_sandbox"
 path = "examples/playable/ships_stations_sandbox.rs"
 required-features = ["debug"]
 
-# A station's helm by hand: docked at SHOP, buy it, Switch to its helm, see
-# the camera orbit it and the Hull tab show it, and Switch back on the
-# ship's Ships row. Nothing ends it; under NOVA_AUTOPILOT a smoke walk checks
-# the helm, the camera and the Hull tab and shoots each stage.
+# Switch by hand: docked at SHOP, buy it, Switch onto it, fly it on RCS,
+# fire its guns, craft and refit on it, and Switch back on the tender's Ships
+# row. Nothing ends it; under NOVA_AUTOPILOT a smoke walk checks the control
+# on each hull and shoots each stage.
 [[example]]
 name = "station_switch_sandbox"
 path = "examples/playable/station_switch_sandbox.rs"

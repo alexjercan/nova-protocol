@@ -49,7 +49,7 @@ pub mod prelude {
 /// player, or an [`AIControllerConfig`] bot. Authored in [`SpaceshipConfig`] and
 /// carried on the ship root; `insert_spaceship_sections` reads it at spawn to
 /// wire input bindings or AI directives and to tag the player/AI marker.
-#[derive(Component, Clone, Debug, Default, Reflect)]
+#[derive(Component, Clone, Debug, Default, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SpaceshipController {
     /// Nobody drives this ship; it station-keeps with no bindings or AI.
@@ -70,7 +70,7 @@ pub enum SpaceshipController {
 /// still carrying the removed `speed_cap:` is asking for a governor the flight
 /// code no longer has; the author gets a refusal naming the key rather than a
 /// run that flies uncapped without saying so.
-#[derive(Clone, Debug, Default, Reflect)]
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct PlayerControllerConfig {
@@ -100,7 +100,7 @@ pub struct PlayerControllerConfig {
 /// in the scenario RON and consumed at spawn by
 /// `insert_spaceship_sections`, which inserts the derived directive components
 /// on the ship root (see the per-field docs).
-#[derive(Clone, Debug, Default, Reflect)]
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct AIControllerConfig {
     /// Waypoint loop the ship patrols while nothing hostile is in detection
@@ -877,8 +877,9 @@ impl FrozenShip {
 
     /// This record as a parked hull keeps it: nobody drives it, it is
     /// Neutral, every capability is off, it is neither derelict nor
-    /// lootable, and it holds no credits and no AI progress. Its sections,
-    /// hold, damage and outcome markers stay.
+    /// lootable, and it has no AI progress. Its sections, hold, balance,
+    /// jobs, damage and outcome markers stay: a Switch parks a hull in
+    /// place, all of it.
     #[must_use]
     pub(crate) fn parked(self) -> Self {
         Self {
@@ -887,41 +888,14 @@ impl FrozenShip {
             allegiance: Some(Allegiance::Neutral),
             derelict: false,
             lootable: false,
-            credits: 0,
             // Nobody flies a parked hull.
             helm_order: None,
             orbit_echo: None,
             cruise_cap: None,
-            // Nobody runs a parked hull's jobs. Nothing a job holds was
-            // spent yet, so dropping them loses nothing. A running
-            // consumable took its item at the use and ends here.
             state: FrozenShipState {
                 ai: None,
-                repairs: Vec::new(),
-                rescue: None,
-                craft: None,
-                consumable: None,
                 ..self.state
             },
-            ..self
-        }
-    }
-
-    /// This record as the hull a Switch leaves in the place of `held`, the
-    /// ship the player switched into: on `held`'s station roster (its
-    /// assignment and market, none for a ship that is no hired worker), and
-    /// with no credits, since the player's balance stays with its root.
-    #[must_use]
-    pub(crate) fn left_in_place(self, held: &FrozenShip) -> Self {
-        Self {
-            credits: 0,
-            market: held.market.clone(),
-            assignment: held.assignment.clone(),
-            // A new worker on `held`'s roster place starts its run fresh.
-            worker_run: held
-                .assignment
-                .as_ref()
-                .map(|_| WorkerRunProgress::default()),
             ..self
         }
     }
@@ -976,139 +950,6 @@ pub(crate) fn parked_capabilities() -> ShipCapabilities {
     }
 }
 
-/// Rebuild the live ship root `ship` as the hull `frozen` records: its
-/// design, surviving sections with their state, hold, pinned pool, dents
-/// and outcome markers. The root keeps its identity, side, capabilities and
-/// credits; its driver becomes what `controller` makes of the resolved
-/// design. Every old section despawns first. [`RcsBudget`] resets to the new
-/// hull's [`RcsBudget::capacity_for_sections`], full, like the pool it rebuilds
-/// beside.
-///
-/// The station hull swap runs it, so the player keeps the root everything
-/// keys on (the HUD, the world observer, the fleet, the scenario id).
-///
-/// # Panics
-///
-/// On a design that does not resolve, or a frozen section the design does
-/// not name: the record froze from a spawned ship of that design.
-pub(crate) fn rehull_ship(
-    world: &mut World,
-    ship: Entity,
-    frozen: FrozenShip,
-    controller: impl FnOnce(&ResolvedShipDesign) -> SpaceshipController,
-) {
-    let FrozenShip {
-        design, mut state, ..
-    } = frozen;
-    let (resolved, errors) = resolve_ship_design(
-        &design,
-        world.resource::<GameShipDesigns>(),
-        world.resource::<GameSections>(),
-    );
-    assert!(
-        errors.is_empty(),
-        "rehull_ship: ship {ship:?}: the new hull does not resolve: {errors:?}"
-    );
-    let controller = controller(&resolved);
-    let sections: Vec<DesignSection> = resolved
-        .sections
-        .iter()
-        .map(|section| DesignSection {
-            id: section.id.clone(),
-            position: section.position,
-            rotation: section.rotation,
-            config: section.config.clone(),
-        })
-        .collect();
-    let old: Vec<Entity> = world
-        .entity(ship)
-        .get::<Children>()
-        .into_iter()
-        .flatten()
-        .copied()
-        .filter(|child| world.entity(*child).contains::<SectionMarker>())
-        .collect();
-    for section in old {
-        world.entity_mut(section).despawn();
-    }
-    // After the despawns: a section leaving writes its binding into the
-    // controller table, and the new table replaces what those wrote.
-    // The old hull's jobs name its sections and design ids, which the new
-    // hull does not have. Nothing a repair job holds was spent yet, so
-    // dropping them loses nothing. The craft queue holds the inputs it
-    // took at Make and names no section, so it stays and adds its output
-    // to the new hold. A running consumable took its item at the use; it
-    // ends with the old hull.
-    let mut root = world.entity_mut(ship);
-    root.remove::<(
-        Health,
-        NeutralizedMarker,
-        DefeatedMarker,
-        WasArmedCombatant,
-        HadFlightComputer,
-        HadThruster,
-        ShipRepairJobs,
-        ShipRescueCall,
-        ShipConsumableEffect,
-        SalvageReleasedMarker,
-    )>();
-    root.insert((
-        SpaceshipDesign(design),
-        controller.clone(),
-        hull_components(&resolved),
-        std::mem::take(&mut state.inventory),
-        std::mem::take(&mut state.salvage),
-        std::mem::take(&mut state.marks),
-        ShipSkinRestored,
-        ShipDesignSections(sections.clone()),
-        RcsBudget {
-            capacity: RcsBudget::capacity_for_sections(sections.len()),
-            ..default()
-        },
-    ));
-    if let Some(health) = state.health.take() {
-        root.insert(health);
-    }
-    if state.salvage_released {
-        root.insert(SalvageReleasedMarker);
-    }
-    if state.neutralized {
-        root.insert(NeutralizedMarker);
-    }
-    if state.defeated {
-        root.insert(DefeatedMarker);
-    }
-    if state.was_armed {
-        root.insert(WasArmedCombatant);
-    }
-    if state.had_flight_computer {
-        root.insert(HadFlightComputer);
-    }
-    if state.had_thruster {
-        root.insert(HadThruster);
-    }
-    let mut mining_sources = Vec::new();
-    world.commands().entity(ship).with_children(|parent| {
-        for section in &sections {
-            let Some(frozen) = state.sections.remove(&section.id) else {
-                continue;
-            };
-            spawn_design_section(
-                parent,
-                section,
-                &controller,
-                false,
-                &mut mining_sources,
-                Some(frozen),
-            );
-        }
-    });
-    world.flush();
-    if let Some(id) = state.sections.keys().next() {
-        panic!("rehull_ship: ship {ship:?} took a frozen section '{id}' its design does not name");
-    }
-}
-
 /// The ship a scenario's spawn of [`ResumedSpaceship::id`] thaws instead of
 /// building it fresh from the authored config: a saved world's player.
 ///
@@ -1122,7 +963,7 @@ pub struct ResumedSpaceship {
     /// The scenario object id whose spawn takes this record.
     pub id: EntityId,
     /// The name the ship shows, which replaces the authored one: a Switch
-    /// gives the player's ship the name of the hull it took.
+    /// moves the player into a hull of another name.
     pub name: String,
     /// Where the ship stood, in engine units, from its physics pose.
     pub transform: Transform,
@@ -1132,6 +973,8 @@ pub struct ResumedSpaceship {
     pub ship: FrozenShip,
     /// The escorts the ship's spawn thaws beside it, following it.
     pub fleet: Vec<crate::objects::fleet::FleetEscort>,
+    /// What the ship returns to when the player leaves it.
+    pub terms: crate::objects::switch::FlownTermsType,
 }
 
 /// Carries a thawing ship's record onto its root in the bundle that adds
@@ -1145,8 +988,7 @@ struct ThawingShip(Option<FrozenShipState>);
 /// # Errors
 ///
 /// [`UnsettledBody`] while its structure is collapsing, being destroyed or
-/// mid-sever, while a section or plate is mid-destruction, or while the
-/// redock of a Switch runs.
+/// mid-sever, or while a section or plate is mid-destruction.
 ///
 /// # Panics
 ///
@@ -1159,11 +1001,6 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
     };
     if let Some(unsettled) = unsettled_structure(world, ship) {
         return Err(unsettled);
-    }
-    if root.contains::<super::station_hulls::SwitchRedock>() {
-        return Err(UnsettledBody {
-            reason: "the redock of its Switch is running",
-        });
     }
     let mut sections = BTreeMap::new();
     for child in root.get::<Children>().into_iter().flatten() {
@@ -2214,133 +2051,12 @@ fn insert_spaceship_sections(
             commands.entity(entity).insert(PlayerSpaceshipMarker);
         }
         SpaceshipController::AI(config) => {
-            commands.entity(entity).insert(AISpaceshipMarker);
-            // An unarmed AI ship (no weapon section) cannot fight, so
-            // it flies its patrol/orbit/idle routine and never chases - a
-            // convoy hauler or civilian escort. It stays targetable by
-            // hostiles, so a Player-aligned convoy is still hunted and must be
-            // defended.
-            //
-            // `non_combatant` is the same standing-down, ASKED FOR: an armed
-            // hull that flies itself and takes no part in the fight. One
-            // component either way, so nothing downstream has to know which of
-            // the two reasons applied.
-            if !has_weapon || config.non_combatant {
-                commands.entity(entity).insert(AINonCombatant);
-            }
-            if let Some(fault) = patrol_stops_fault(config) {
-                panic!("spaceship: {fault}");
-            }
-            if !config.patrol.is_empty() {
-                // Engine boundary: the route is steered against avian
-                // positions, so the waypoints cross once, at the spawn that
-                // authored them. Every AI directive below does the same.
-                commands.entity(entity).insert(AIPatrolRoute {
-                    stops: config.patrol_stops.clone(),
-                    ..AIPatrolRoute::new(
-                        config
-                            .patrol
-                            .iter()
-                            .map(|point| point.to_engine())
-                            .collect(),
-                    )
-                });
-            }
-            if let Some(well) = &config.orbit {
-                commands
-                    .entity(entity)
-                    .insert(AIOrbitDirective { well: well.clone() });
-            }
-            if let Some(radius) = config.leash {
-                // Anchor on the patrol centroid: the route IS the
-                // territory. A routeless ship tethers to where it spawned.
-                let center = if config.patrol.is_empty() {
-                    spawn_position
-                } else {
-                    config
-                        .patrol
-                        .iter()
-                        .map(|point| point.to_engine())
-                        .sum::<Vec3>()
-                        / config.patrol.len() as f32
-                };
-                commands.entity(entity).insert(AILeash {
-                    center,
-                    radius: radius.to_engine(),
-                });
-            }
-            // Absent means never, so an uninterruptible ship carries no
-            // policy component at all and the mission systems skip it.
-            if let Some(interruption) = config.order_interruption {
-                commands.entity(entity).insert(interruption);
-            }
-            // Non-positive delays are "no grace" (documented on the field):
-            // a zero timer would be born finished anyway, so the guard just
-            // keeps the component off ships that never asked for one.
-            if let Some(delay) = config.engage_delay {
-                if delay > 0.0 {
-                    commands.entity(entity).insert(AIEngageGrace::new(delay));
-                }
-            }
-            // Same guard shape: a non-positive range would make the ship
-            // blind, which no author means; the default range needs no
-            // component at all.
-            if let Some(range) = config.engage_range {
-                if range > Meters::ZERO {
-                    commands
-                        .entity(entity)
-                        .insert(AIEngageRange(range.to_engine()));
-                }
-            }
-            // NOT the guard shape above: zero is meaningful here. A ship
-            // that wants no clearance at all is a boarder or a rammer, and
-            // it is the one authored value this field exists to make
-            // sayable.
-            if let Some(clearance) = config.standoff_clearance {
-                commands
-                    .entity(entity)
-                    .insert(AIStandoffClearance(clearance.to_engine().max(0.0)));
-            }
-            if let Some(range) = config.pd_range {
-                if range > Meters::ZERO {
-                    commands
-                        .entity(entity)
-                        .insert(AIPointDefenseRange(range.to_engine()));
-                }
-            }
-            // NOT the guard shape above: zero is meaningful here. A blind ship
-            // is a thing an author asks for on purpose (a decoy, a derelict),
-            // and the default reach arrives as the marker's own requirement,
-            // so an authored value simply replaces it.
-            if let Some(range) = config.sensor_range {
-                commands
-                    .entity(entity)
-                    .insert(SensorRange(range.to_engine().max(0.0)));
-            }
-            if let Some(slack) = config.waypoint_slack {
-                if slack > Meters::ZERO {
-                    commands
-                        .entity(entity)
-                        .insert(AIWaypointSlack(slack.to_engine()));
-                }
-            }
-            // NOT the guard shape above: zero is meaningful here. A patrol
-            // that wants no daylight past its own skin is a miner who knows
-            // the belt, and the hull's own radius still keeps the rock off
-            // the plating.
-            if let Some(margin) = config.avoid_margin {
-                commands
-                    .entity(entity)
-                    .insert(FlightAvoidMargin(margin.to_engine().max(0.0)));
-            }
-            // NOT the guard shape above: zero is a meaningful margin here (the
-            // hull's face on the mark), and it means the same thing on a spawn
-            // as it does on a `MoveShipTo`. None inherits, Some(x) is used.
-            if let Some(standoff) = config.arrival_standoff {
-                commands
-                    .entity(entity)
-                    .insert(FlightArrivalStandoff(standoff.to_engine()));
-            }
+            insert_ai_directives(
+                &mut commands.entity(entity),
+                config,
+                has_weapon,
+                spawn_position,
+            );
         }
     }
 
@@ -2429,6 +2145,131 @@ fn insert_spaceship_sections(
     // replaces the fresh route, grace and leash it seeded.
     if let Some(ai) = thawing.and_then(|state| state.ai) {
         thaw_ai(&mut commands.entity(entity), ai);
+    }
+}
+
+/// Give the AI root `root` the directives its [`AIControllerConfig`] asks
+/// for: the AI marker, a non-combatant stand-down for an unarmed or asked-for
+/// non-combatant, the patrol, orbit and leash, and every tuning the config
+/// overrides. `armed` says the hull has a weapon section; `spawn_position` is
+/// where a routeless leash anchors. The spawn runs it, and a Switch runs it
+/// on the root the player leaves.
+pub(crate) fn insert_ai_directives(
+    root: &mut EntityCommands,
+    config: &AIControllerConfig,
+    armed: bool,
+    spawn_position: Vec3,
+) {
+    root.insert(AISpaceshipMarker);
+    // An unarmed AI ship (no weapon section) cannot fight, so
+    // it flies its patrol/orbit/idle routine and never chases - a
+    // convoy hauler or civilian escort. It stays targetable by
+    // hostiles, so a Player-aligned convoy is still hunted and must be
+    // defended.
+    //
+    // `non_combatant` is the same standing-down, ASKED FOR: an armed
+    // hull that flies itself and takes no part in the fight. One
+    // component either way, so nothing downstream has to know which of
+    // the two reasons applied.
+    if !armed || config.non_combatant {
+        root.insert(AINonCombatant);
+    }
+    if let Some(fault) = patrol_stops_fault(config) {
+        panic!("spaceship: {fault}");
+    }
+    if !config.patrol.is_empty() {
+        // Engine boundary: the route is steered against avian
+        // positions, so the waypoints cross once, at the spawn that
+        // authored them. Every AI directive below does the same.
+        root.insert(AIPatrolRoute {
+            stops: config.patrol_stops.clone(),
+            ..AIPatrolRoute::new(
+                config
+                    .patrol
+                    .iter()
+                    .map(|point| point.to_engine())
+                    .collect(),
+            )
+        });
+    }
+    if let Some(well) = &config.orbit {
+        root.insert(AIOrbitDirective { well: well.clone() });
+    }
+    if let Some(radius) = config.leash {
+        // Anchor on the patrol centroid: the route IS the
+        // territory. A routeless ship tethers to where it spawned.
+        let center = if config.patrol.is_empty() {
+            spawn_position
+        } else {
+            config
+                .patrol
+                .iter()
+                .map(|point| point.to_engine())
+                .sum::<Vec3>()
+                / config.patrol.len() as f32
+        };
+        root.insert(AILeash {
+            center,
+            radius: radius.to_engine(),
+        });
+    }
+    // Absent means never, so an uninterruptible ship carries no
+    // policy component at all and the mission systems skip it.
+    if let Some(interruption) = config.order_interruption {
+        root.insert(interruption);
+    }
+    // Non-positive delays are "no grace" (documented on the field):
+    // a zero timer would be born finished anyway, so the guard just
+    // keeps the component off ships that never asked for one.
+    if let Some(delay) = config.engage_delay {
+        if delay > 0.0 {
+            root.insert(AIEngageGrace::new(delay));
+        }
+    }
+    // Same guard shape: a non-positive range would make the ship
+    // blind, which no author means; the default range needs no
+    // component at all.
+    if let Some(range) = config.engage_range {
+        if range > Meters::ZERO {
+            root.insert(AIEngageRange(range.to_engine()));
+        }
+    }
+    // NOT the guard shape above: zero is meaningful here. A ship
+    // that wants no clearance at all is a boarder or a rammer, and
+    // it is the one authored value this field exists to make
+    // sayable.
+    if let Some(clearance) = config.standoff_clearance {
+        root.insert(AIStandoffClearance(clearance.to_engine().max(0.0)));
+    }
+    if let Some(range) = config.pd_range {
+        if range > Meters::ZERO {
+            root.insert(AIPointDefenseRange(range.to_engine()));
+        }
+    }
+    // NOT the guard shape above: zero is meaningful here. A blind ship
+    // is a thing an author asks for on purpose (a decoy, a derelict),
+    // and the default reach arrives as the marker's own requirement,
+    // so an authored value simply replaces it.
+    if let Some(range) = config.sensor_range {
+        root.insert(SensorRange(range.to_engine().max(0.0)));
+    }
+    if let Some(slack) = config.waypoint_slack {
+        if slack > Meters::ZERO {
+            root.insert(AIWaypointSlack(slack.to_engine()));
+        }
+    }
+    // NOT the guard shape above: zero is meaningful here. A patrol
+    // that wants no daylight past its own skin is a miner who knows
+    // the belt, and the hull's own radius still keeps the rock off
+    // the plating.
+    if let Some(margin) = config.avoid_margin {
+        root.insert(FlightAvoidMargin(margin.to_engine().max(0.0)));
+    }
+    // NOT the guard shape above: zero is a meaningful margin here (the
+    // hull's face on the mark), and it means the same thing on a spawn
+    // as it does on a `MoveShipTo`. None inherits, Some(x) is used.
+    if let Some(standoff) = config.arrival_standoff {
+        root.insert(FlightArrivalStandoff(standoff.to_engine()));
     }
 }
 

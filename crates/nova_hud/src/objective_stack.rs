@@ -897,22 +897,28 @@ fn breathe_objective_chips(
 pub(super) fn setup_objective_stack(
     add: On<Add<PlayerSpaceshipMarker>>,
     mut commands: Commands,
+    switch: Option<Res<PlayerControlSwitch>>,
     q_spaceship: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
 ) {
-    if q_spaceship.get(add.entity).is_err() {
+    if switch.is_some_and(|switch| switch.active()) || q_spaceship.get(add.entity).is_err() {
         return;
     }
     commands.spawn((HudTier::Chrome, objective_stack_hud()));
 }
 
 /// Despawn the stack with the player ship, and reset the notifications so a
-/// respawned HUD does not inherit the last ship's unread chips.
+/// respawned HUD does not inherit the last ship's unread chips. A Switch
+/// keeps both: the player is the same.
 pub(super) fn remove_objective_stack(
     _remove: On<Remove<PlayerSpaceshipMarker>>,
     mut commands: Commands,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut notifications: ResMut<ObjectiveNotifications>,
     q_stack: Query<Entity, With<ObjectiveStackHudMarker>>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     for stack in &q_stack {
         commands.entity(stack).despawn();
     }

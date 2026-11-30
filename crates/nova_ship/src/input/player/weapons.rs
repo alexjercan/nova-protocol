@@ -112,6 +112,29 @@ pub(super) fn on_thruster_input_binding_removed(
     }
 }
 
+/// Take a weapon or emitter's key away with its binding `B`: its key
+/// action `M` goes, so the key fires it no more. A Switch takes the bindings
+/// off every section of the root the player leaves; its section inputs are
+/// zeroed there. Also runs as the section leaves the world, where the `try_`
+/// commands find nothing left to do.
+pub(super) fn on_key_binding_removed<B: Component, M: Component>(
+    remove: On<Remove<B>>,
+    mut commands: Commands,
+    q_actions: Query<&Actions<M>>,
+) {
+    let entity = remove.entity;
+    if let Ok(actions) = q_actions.get(entity) {
+        for action in actions {
+            commands.entity(action).try_despawn();
+        }
+    }
+    // The context's own components go with its marker: a hull that no
+    // longer takes the player's keys holds no input context.
+    commands
+        .entity(entity)
+        .try_remove::<(M, Actions<M>, ContextActivity<M>, ContextPriority<M>)>();
+}
+
 pub(super) fn on_thruster_input(
     fire: On<Start<ThrusterInput>>,
     mut commands: Commands,

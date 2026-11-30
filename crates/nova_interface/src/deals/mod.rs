@@ -1,10 +1,10 @@
 //! The docked station's deals: buy the station, hire a worker, Switch to a
-//! fleet or owned ship, and the one cue each result plays.
+//! hull of your own, and the one cue each result plays.
 //!
 //! The Ships pane (`crate::ships`) raises [`WorkerDealCommand`] and
 //! [`ShipSwitchCommand`] from a row's detail; the Stations pane
-//! (`crate::stations`) raises [`StationBuyCommand`] and, with the Ships
-//! pane's row of the docked ship, [`StationHelmCommand`]. The handlers here plan
+//! (`crate::stations`) raises [`StationBuyCommand`] and
+//! [`ShipSwitchCommand`]. The handlers here plan
 //! each deal with its rule, move the credits and raise the request the
 //! scenario crate acts on. Every result (bought, hired, switched or refused)
 //! plays one cue: the interface click for a result, the deny buzz for a
@@ -15,7 +15,7 @@
 //! | Module | Concern |
 //! | --- | --- |
 //! | `station_buy` | Buy station: its two-press confirm and its handler. |
-//! | `switch` | Switch to a fleet or owned ship or an owned station's helm, and the handlers. |
+//! | `switch` | Switch to a hull of your own, and its handler. |
 //! | `worker_deal` | Hire a worker on offer, and the handler. |
 
 mod station_buy;
@@ -30,7 +30,7 @@ use nova_sound::prelude::*;
 pub(crate) use self::{station_buy::*, switch::*, worker_deal::*};
 pub use self::{
     station_buy::{StationBuyCommand, STATION_BUY_ASK, STATION_BUY_BUTTON},
-    switch::{ShipSwitchCommand, StationHelmCommand},
+    switch::ShipSwitchCommand,
     worker_deal::WorkerDealCommand,
 };
 use crate::pane::ActionCue;
@@ -38,8 +38,8 @@ use crate::pane::ActionCue;
 /// Glob-import surface: `use nova_interface::deals::prelude::*`.
 pub mod prelude {
     pub use super::{
-        DealsRuntime, ShipSwitchCommand, StationBuyCommand, StationDealSystems, StationHelmCommand,
-        WorkerDealCommand, STATION_BUY_ASK, STATION_BUY_BUTTON,
+        DealsRuntime, ShipSwitchCommand, StationBuyCommand, StationDealSystems, WorkerDealCommand,
+        STATION_BUY_ASK, STATION_BUY_BUTTON,
     };
 }
 
@@ -94,9 +94,7 @@ pub(crate) struct StationDealsPlugin;
 impl Plugin for StationDealsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<DealsRuntime>();
-        app.init_resource::<StationHelm>();
         app.add_message::<ShipSwitchCommand>();
-        app.add_message::<StationHelmCommand>();
         app.add_message::<WorkerDealCommand>();
         app.add_message::<HireContractCommand>();
         app.add_message::<StationBuyCommand>();
@@ -108,7 +106,6 @@ impl Plugin for StationDealsPlugin {
                 apply_station_buy_commands,
                 apply_station_worker_deal_commands,
                 apply_ship_switch_commands,
-                apply_station_helm_commands,
                 play_deal_cue,
             )
                 .chain()

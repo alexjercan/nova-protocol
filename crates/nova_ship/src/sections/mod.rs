@@ -45,7 +45,6 @@ pub mod section_strip;
 pub mod shell_shape;
 pub mod shell_skin;
 pub mod ship_measure;
-pub mod ship_switch;
 pub mod signature;
 pub mod skin_decor;
 pub mod skin_reading;
@@ -53,7 +52,6 @@ pub mod skin_report;
 pub mod skin_style;
 pub mod skin_surface;
 pub mod station_buy;
-pub mod station_helm;
 pub mod thruster_section;
 pub mod torpedo_section;
 pub mod turret_section;
@@ -76,11 +74,10 @@ pub mod prelude {
         repair_jobs::prelude::*, rescue_call::prelude::*, section_add::prelude::*,
         section_animation::prelude::*, section_preview::prelude::*, section_strip::prelude::*,
         shell_shape::prelude::*, shell_skin::prelude::*, ship_measure::prelude::*,
-        ship_switch::prelude::*, signature::prelude::*, skin_decor::prelude::*,
-        skin_reading::prelude::*, skin_report::prelude::*, skin_style::prelude::*,
-        skin_surface::prelude::*, station_buy::prelude::*, station_helm::prelude::*,
-        thruster_section::prelude::*, torpedo_section::prelude::*, turret_section::prelude::*,
-        SpaceshipSectionPlugin, SpaceshipSectionSystems,
+        signature::prelude::*, skin_decor::prelude::*, skin_reading::prelude::*,
+        skin_report::prelude::*, skin_style::prelude::*, skin_surface::prelude::*,
+        station_buy::prelude::*, thruster_section::prelude::*, torpedo_section::prelude::*,
+        turret_section::prelude::*, SpaceshipSectionPlugin, SpaceshipSectionSystems,
     };
 }
 
@@ -301,14 +298,6 @@ impl Plugin for SpaceshipSectionPlugin {
         app.register_type::<parked_hull::ParkedHull>();
         app.register_type::<parked_hull::ParkedHulls>();
         app.register_type::<nova_gameplay::prelude::OwnedShipMarker>();
-        // The helm is checked once a frame, after the fixed step docks and
-        // undocks, and before the chase camera and the panes read it.
-        app.init_resource::<station_helm::StationHelm>();
-        app.register_type::<station_helm::StationHelm>();
-        app.add_systems(
-            Update,
-            station_helm::clear_lost_station_helm.before(crate::camera::prelude::NovaCameraSystems),
-        );
         app.add_observer(section_strip::strip_section);
         // Repair jobs run on the game clock in Update, so the TAB interface
         // and the pause menu hold them; a ship flies on while they run.

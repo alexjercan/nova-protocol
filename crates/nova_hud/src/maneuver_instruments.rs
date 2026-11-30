@@ -45,7 +45,7 @@ pub struct ManeuverInstrumentsHudMarker;
 
 /// The ship whose maneuver these instruments show.
 #[derive(Component, Debug, Clone, Deref, DerefMut, Reflect)]
-struct ManeuverInstrumentsShipEntity(Entity);
+pub(crate) struct ManeuverInstrumentsShipEntity(Entity);
 
 /// Marker for the radius-spoke chip.
 #[derive(Component, Debug, Clone, Reflect)]

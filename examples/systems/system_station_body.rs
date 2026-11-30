@@ -756,7 +756,7 @@ fn assert_thawed_station(world: &mut World) {
     // time played since the thaw, and allow the return's pull over that time
     // on top.
     let since_thaw = world.resource::<Time<Physics>>().elapsed_secs() - thawed_at;
-    let return_accel = world.resource::<FlightSettings>().station_rcs_accel;
+    let return_accel = world.resource::<FlightSettings>().rcs_accel;
     assert_ne!(
         Some(station),
         spawned,

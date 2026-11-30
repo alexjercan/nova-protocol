@@ -34,7 +34,7 @@ use nova_ui::prelude::VerbGate;
 
 use super::{
     delete::build_fault_tag,
-    rebuild::{ResolvedSite, StationSite},
+    rebuild::{ResolvedSite, SiteHolds, StationSite},
     scene::HullRuntime,
     sections::{code_prefix, design_section_code},
 };
@@ -70,6 +70,7 @@ pub(crate) fn swap_refusal_gate(refusal: &SectionSwapRefusalType) -> VerbGate {
         SectionSwapRefusalType::NotDocked
         | SectionSwapRefusalType::NoRefitService
         | SectionSwapRefusalType::NotBuilt
+        | SectionSwapRefusalType::NoDrive
         | SectionSwapRefusalType::Family(_) => VerbGate::Hidden,
     }
 }
@@ -94,17 +95,7 @@ impl ResolvedSite<'_> {
         own_cr: u32,
         partner: Option<(&ShipInventory, u32)>,
     ) -> Result<RecipePayment, SectionSwapRefusalType> {
-        let partner =
-            self.partner
-                .zip(partner)
-                .map(
-                    |((_, offers, builds), (stock, credits_cr))| StationPartner {
-                        offers,
-                        builds,
-                        stock,
-                        credits_cr,
-                    },
-                );
+        let partner = self.station_partner(partner);
         plan_section_swap(items, &section.config, offered, partner, own, own_cr)
     }
 
@@ -165,11 +156,7 @@ pub(crate) fn apply_hull_swap_commands(
     items: Option<Res<GameItems>>,
     sections: Option<Res<GameSections>>,
     site: StationSite,
-    mut q_holds: Query<(
-        &mut ShipInventory,
-        &mut ShipCredits,
-        &mut ShipInventoryReports,
-    )>,
+    mut q_holds: SiteHolds,
     bank: Option<Res<SoundBank<UiSfx>>>,
 ) {
     if messages.is_empty() {
@@ -206,10 +193,12 @@ pub(crate) fn apply_hull_swap_commands(
             let (own, own_cr, _) = q_holds
                 .get(resolved.player)
                 .expect("the player ship carries a ShipInventory and ShipCredits");
-            let partner = resolved
-                .partner
-                .and_then(|(partner, ..)| q_holds.get(partner).ok())
-                .map(|(stock, credits, _)| (stock, credits.0));
+            let partner = resolved.site_stock(|site| {
+                q_holds
+                    .get(site)
+                    .ok()
+                    .map(|(stock, credits, _)| (stock, credits.0))
+            });
             resolved
                 .plan_swap(&items, section, offered, own, own_cr.0, partner)
                 .and_then(|payment| match resolved.swap_fault(section, offered) {
@@ -224,25 +213,10 @@ pub(crate) fn apply_hull_swap_commands(
                 continue;
             }
         };
-        let (station, ..) = resolved
-            .partner
-            .expect("a planned swap has a docked partner");
-        let Ok(
-            [(mut own, mut own_cr, mut own_reports), (mut stock, mut station_cr, mut station_reports)],
-        ) = q_holds.get_many_mut([resolved.player, station])
-        else {
-            panic!("swap: the player ship and station {station:?} each carry a hold");
-        };
-        for (item, &count) in &payment.from_hold {
-            own.remove(item, count);
-        }
-        for (item, &count) in &payment.bought {
-            stock.remove(item, count);
-        }
-        let paid_cr = own_cr.0 - payment.price_cr;
-        let earned_cr = station_cr.0 + payment.price_cr;
-        own_reports.change_credits(&mut own_cr, paid_cr, CreditChangeCauseType::Swap);
-        station_reports.change_credits(&mut station_cr, earned_cr, CreditChangeCauseType::Swap);
+        resolved.pay(&mut q_holds, &payment, CreditChangeCauseType::Swap);
+        let (.., mut own_reports) = q_holds
+            .get_mut(resolved.player)
+            .expect("the controlled hull carries a hold");
         let parts: BTreeMap<ItemDesignId, u32> = offered.base.build.parts.clone();
         own_reports.0.push(ShipInventoryReport::Swapped {
             section: code.clone(),
@@ -350,6 +324,7 @@ pub(crate) fn add_refusal_tag(refusal: &SectionAddRefusalType) -> String {
             "NO REFIT".to_string()
         }
         SectionAddRefusalType::NotBuilt => "NOT BUILT".to_string(),
+        SectionAddRefusalType::NoDrive => "NO DRIVE".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::Occupied) => "TAKEN".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::NoSockets) => "NO SOCKET".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::Overlap) => "OVERLAP".to_string(),
@@ -434,17 +409,7 @@ impl ResolvedSite<'_> {
         own_cr: u32,
         partner: Option<(&ShipInventory, u32)>,
     ) -> Result<SectionAddPlan, SectionAddRefusalType> {
-        let partner =
-            self.partner
-                .zip(partner)
-                .map(
-                    |((_, offers, builds), (stock, credits_cr))| StationPartner {
-                        offers,
-                        builds,
-                        stock,
-                        credits_cr,
-                    },
-                );
+        let partner = self.station_partner(partner);
         plan_section_add(
             items,
             offered,
@@ -476,11 +441,7 @@ pub(crate) fn apply_hull_add_commands(
     sections: Option<Res<GameSections>>,
     site: StationSite,
     q_bindings: Query<SectionBindingRow, With<SectionMarker>>,
-    mut q_holds: Query<(
-        &mut ShipInventory,
-        &mut ShipCredits,
-        &mut ShipInventoryReports,
-    )>,
+    mut q_holds: SiteHolds,
     bank: Option<Res<SoundBank<UiSfx>>>,
 ) {
     if messages.is_empty() {
@@ -540,10 +501,12 @@ pub(crate) fn apply_hull_add_commands(
             let (own, own_cr, _) = q_holds
                 .get(resolved.player)
                 .expect("the player ship carries a ShipInventory and ShipCredits");
-            let partner = resolved
-                .partner
-                .and_then(|(partner, ..)| q_holds.get(partner).ok())
-                .map(|(stock, credits, _)| (stock, credits.0));
+            let partner = resolved.site_stock(|site| {
+                q_holds
+                    .get(site)
+                    .ok()
+                    .map(|(stock, credits, _)| (stock, credits.0))
+            });
             resolved.plan_add(&items, offered, fit, &bound, own, own_cr.0, partner)
         };
         let plan = match planned {
@@ -553,26 +516,11 @@ pub(crate) fn apply_hull_add_commands(
                 continue;
             }
         };
-        let (station, ..) = resolved
-            .partner
-            .expect("a planned add has a docked partner");
-        let Ok(
-            [(mut own, mut own_cr, mut own_reports), (mut stock, mut station_cr, mut station_reports)],
-        ) = q_holds.get_many_mut([resolved.player, station])
-        else {
-            panic!("add: the player ship and station {station:?} each carry a hold");
-        };
         let payment = &plan.payment;
-        for (item, &count) in &payment.from_hold {
-            own.remove(item, count);
-        }
-        for (item, &count) in &payment.bought {
-            stock.remove(item, count);
-        }
-        let paid_cr = own_cr.0 - payment.price_cr;
-        let earned_cr = station_cr.0 + payment.price_cr;
-        own_reports.change_credits(&mut own_cr, paid_cr, CreditChangeCauseType::Add);
-        station_reports.change_credits(&mut station_cr, earned_cr, CreditChangeCauseType::Add);
+        resolved.pay(&mut q_holds, payment, CreditChangeCauseType::Add);
+        let (.., mut own_reports) = q_holds
+            .get_mut(resolved.player)
+            .expect("the controlled hull carries a hold");
         let class = offered.kind.class();
         let id = added_section_id(resolved.design, class);
         let new_code = added_section_code(resolved.design, class);

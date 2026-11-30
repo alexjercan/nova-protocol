@@ -126,12 +126,13 @@ pub mod prelude {
         cancel_ship_order, capability::prelude::*, decimate_path, interrupt_ship_order,
         orbit_radius_band, plan_leg, resolved_arrival_standoff, resolved_avoid_margin,
         restore_flight_prediction, resume_ship_order, retire_ship_order_execution,
-        save_flight_prediction, AIOrderInterrupted, Autopilot, AutopilotAction, AutopilotPhase,
-        BodyRadius, DetourPolicy, DockCorridors, DockForecast, DockForecastPlugin, DockForecasts,
-        DockPlan, FlightArrivalStandoff, FlightAuthority, FlightAvoidMargin, FlightCruiseCap,
-        FlightIntent, FlightPrediction, FlightPredictionEndType, FlightSettings, ForecastPath,
-        FrozenHelmOrder, LegPlan, MainDriveCommanded, ManeuverTelemetry, MatchRefusal,
-        MatchRefusalType, NeutralizedBrakeType, NovaFlightPlugin, NovaFlightSystems, OrbitPlan,
+        save_flight_prediction, station_keeping::approach_holds_station, AIOrderInterrupted,
+        Autopilot, AutopilotAction, AutopilotPhase, BodyRadius, DetourPolicy, DockCorridors,
+        DockForecast, DockForecastPlugin, DockForecasts, DockPlan, FlightArrivalStandoff,
+        FlightAuthority, FlightAvoidMargin, FlightCruiseCap, FlightIntent, FlightPrediction,
+        FlightPredictionEndType, FlightSettings, ForecastPath, FrozenHelmOrder, LegPlan,
+        MainDriveCommanded, ManeuverTelemetry, MatchRefusal, MatchRefusalType,
+        NeutralizedBrakeType, NovaFlightPlugin, NovaFlightSystems, OrbitPlan,
         PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent, RcsPuffMarker, RcsPuffPlugin,
         SavedFlightPrediction, ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder, ShipMining,
         ShipMiningPhaseType, ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority,
@@ -264,6 +265,9 @@ impl Plugin for NovaFlightPlugin {
                 // `FixedPostUpdate` integrates the settled spin this tick.
                 settle_dead_hull_spin,
                 manual_burn_system,
+                // After the player's command and before the burn, so a
+                // controlled station holds still under a final approach.
+                station_keeping::hold_controlled_station_for_approach,
                 rcs_burn_system,
                 decay_player_rcs_intent,
             )

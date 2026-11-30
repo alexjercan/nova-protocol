@@ -12,10 +12,10 @@ use crate::prelude::*;
 /// The well of `spawn_strong_well` and the ring the station is posted on.
 const MU: f32 = 43_350.0;
 const RADIUS: f32 = 140.0;
-/// The tangential kick, as a fraction of orbital speed: what a ram leaves
-/// behind, and a four percent swing of the radius, well past the post
-/// deadband.
-const KICK_FRACTION: f32 = 0.01;
+/// The tangential kick, as a fraction of orbital speed: what a hard ram
+/// leaves behind. Against the station's RCS, at the one rate of every hull,
+/// it still swings the radius well past the post deadband.
+const KICK_FRACTION: f32 = 0.6;
 /// Fixed ticks in one lap of the ring at 64 Hz: a 50 s period.
 const LAP_TICKS: usize = 3200;
 /// How far past the post deadband the return may overshoot while settling
@@ -72,11 +72,11 @@ fn budget_of(app: &App, station: Entity) -> RcsBudget {
     *app.world().get::<RcsBudget>(station).unwrap()
 }
 
-/// The post is held, not the kick: shoved along its orbit by a percent of
-/// its speed the station swings off the ring, rides back inside the post
-/// deadband on its RCS, then holds the ring for a lap within the deadband
-/// plus the return's overshoot with its magazine never emptied and idle
-/// long enough to refill.
+/// The post is held, not the kick: shoved along its orbit by
+/// [`KICK_FRACTION`] of its speed the station swings off the ring, rides
+/// back inside the post deadband on its RCS, then holds the ring for a lap
+/// within the deadband plus the return's overshoot with its magazine never
+/// emptied and idle long enough to refill.
 #[test]
 fn a_kicked_station_rides_back_onto_its_orbit_post_and_idles_its_rcs() {
     let mut app = orbit_app();

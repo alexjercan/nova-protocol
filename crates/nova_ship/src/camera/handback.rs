@@ -142,7 +142,6 @@ mod tests {
         app.add_plugins(MinimalPlugins);
         app.add_plugins(ChaseCameraPlugin);
         app.add_observer(on_autopilot_disengaged);
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_systems(Update, update_chase_camera_input);
         // The blend advances on `Time`, so a wall clock would make this
         // assertion depend on how loaded the machine running it is: one slow

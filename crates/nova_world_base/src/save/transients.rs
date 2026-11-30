@@ -29,14 +29,14 @@ use bevy::{
     prelude::*,
 };
 use bevy_rand::prelude::{GlobalRng, WyRand};
-use nova_events::prelude::{EntityId, GeneratedBodyId};
+use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
     resumed_lifetime, walk_collider_path, CargoCanisterRuntimeId, CarvedChunkMarker, Clocks,
-    DerelictShipMarker, DetachedPieceMarker, FreezeOwner, FrozenRake, HealthZeroedBy,
-    ImpactSparkMarker, NovaBlast, OwnedStationMarker, RailgunSlugProjectileMarker, RoundRake,
-    RoundVelocity, SavedBodyRef, SavedColliderRef, SavedLifetime, SavedOwner, SavedPathFault,
-    SavedPathStep, SavedSectionRef, SavedTargetRef, SpaceshipRootMarker, StationMarker, TempEntity,
-    TorpedoProjectileMarker, TransientFreezeFault, TurretBulletProjectileMarker, UnsettledBody,
+    DetachedPieceMarker, FreezeOwner, FrozenRake, HealthZeroedBy, ImpactSparkMarker, NovaBlast,
+    RailgunSlugProjectileMarker, RoundRake, RoundVelocity, SavedBodyRef, SavedColliderRef,
+    SavedLifetime, SavedOwner, SavedPathFault, SavedPathStep, SavedSectionRef, SavedTargetRef,
+    SpaceshipRootMarker, TempEntity, TorpedoProjectileMarker, TransientFreezeFault,
+    TurretBulletProjectileMarker, UnsettledBody,
 };
 use nova_scenario::prelude::{
     freeze_rock_chunk, restore_music, thaw_rock_chunk, AsteroidSurfaceMaterial, FrozenRockChunk,
@@ -46,8 +46,8 @@ use nova_ship::prelude::{
     freeze_detached_piece, freeze_round, freeze_shed_fixture, freeze_torpedo,
     publish_resumed_hull_radii, resolve_thawed_ship_refs, thaw_detached_piece, thaw_round,
     thaw_shed_fixture, thaw_torpedo, DamageSparkMarker, FrozenDetachedPiece, FrozenRound,
-    FrozenShedFixture, FrozenTorpedo, FrozenZeroedByType, PlaceholderArt, SavedTorpedoTarget,
-    ShedFixtureMarker, SkinAssets, StationHelm, TorpedoTargetEntity,
+    FrozenShedFixture, FrozenTorpedo, FrozenZeroedByType, ParkedHulls, PlaceholderArt,
+    SavedTorpedoTarget, ShedFixtureMarker, SkinAssets, TorpedoTargetEntity,
 };
 use nova_sound::prelude::SoundLoudness;
 use nova_world::prelude::{
@@ -222,8 +222,6 @@ pub struct WorldResumeRefused {
 pub(crate) struct ResumedTransients {
     pub(super) transients: Vec<FrozenTransient>,
     pub(super) controls: SavedControls,
-    /// The owned station whose helm the player held, by id.
-    pub(super) station_helm: Option<GeneratedBodyId>,
     pub(super) fleet_orders: Vec<SavedFleetOrder>,
     pub(super) combat: Vec<SavedShipCombat>,
     pub(super) ship_orders: Vec<SavedShipOrder>,
@@ -244,14 +242,14 @@ pub(crate) struct ResumedTransients {
     started: Duration,
 }
 
-/// Keep `transients`, `controls` with the station helm, `fleet_orders`,
+/// Keep `transients`, `controls`, `fleet_orders`,
 /// `ship_orders`, `ship_legs`, `combat`, `dock_forecasts`, `rng` and `music`
 /// for the window this Load streams, and hold the clocks until they are
 /// back.
 pub(crate) fn hold_resumed_transients(
     world: &mut World,
     transients: Vec<FrozenTransient>,
-    (controls, station_helm): (SavedControls, Option<GeneratedBodyId>),
+    controls: SavedControls,
     (fleet_orders, (ship_orders, ship_legs), combat, dock_forecasts): (
         Vec<SavedFleetOrder>,
         (Vec<SavedShipOrder>, Vec<SavedShipLeg>),
@@ -270,7 +268,6 @@ pub(crate) fn hold_resumed_transients(
     world.insert_resource(ResumedTransients {
         transients,
         controls,
-        station_helm,
         fleet_orders,
         combat,
         ship_orders,
@@ -485,68 +482,6 @@ pub(super) fn live_by_id<F: QueryFilter>(
     }
 }
 
-/// Resolve the saved station helm: the one live station of the id, owned
-/// by the player, alive, and the partner of the saved dock.
-///
-/// # Errors
-///
-/// [`Resolve::Wait`] while the station is not live. [`Resolve::Refuse`]
-/// for two stations of the id, a station that is not the player's or is
-/// dead, or a dock that does not hold the player ship at it.
-fn resolve_station_helm(
-    world: &mut World,
-    helm: Option<&GeneratedBodyId>,
-    controls: &SavedControls,
-) -> Result<Option<Entity>, Resolve> {
-    let Some(id) = helm else {
-        return Ok(None);
-    };
-    let matches: Vec<(Entity, Option<EntityId>, bool, bool)> = world
-        .query_filtered::<(
-            Entity,
-            &GeneratedBodyId,
-            Option<&EntityId>,
-            Has<OwnedStationMarker>,
-            Has<DerelictShipMarker>,
-        ), With<StationMarker>>()
-        .iter(world)
-        .filter(|(_, live, ..)| *live == id)
-        .map(|(entity, _, scenario_id, owned, derelict)| {
-            (entity, scenario_id.cloned(), owned, derelict)
-        })
-        .collect();
-    let (station, scenario_id, owned, derelict) = match matches.as_slice() {
-        [one] => one.clone(),
-        [] => {
-            return Err(Resolve::Wait(vec![format!(
-                "the station helm's station '{id}' is not live"
-            )]));
-        }
-        many => {
-            return Err(Resolve::Refuse(format!(
-                "{} live stations have the station helm's id '{id}'",
-                many.len()
-            )));
-        }
-    };
-    if !owned || derelict {
-        return Err(Resolve::Refuse(format!(
-            "the station helm's station '{id}' is not the player's living station"
-        )));
-    }
-    let docked_there = controls.dock.as_ref().is_some_and(|dock| {
-        scenario_id
-            .as_ref()
-            .is_some_and(|scenario_id| dock.partner.0 .0 == scenario_id.0)
-    });
-    if !docked_there {
-        return Err(Resolve::Refuse(format!(
-            "the station helm's station '{id}' is not the player ship's dock partner"
-        )));
-    }
-    Ok(Some(station))
-}
-
 /// The desired sectors of the armed window that are not live, and the size
 /// of the window. `None` while the world is not armed or its saved ledger is
 /// not restored yet.
@@ -627,7 +562,6 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
         Some(_) => {
             let resumed = world.resource::<ResumedTransients>();
             let interface = resumed.interface.clone();
-            let station_helm = resumed.station_helm.clone();
             let (controls, (orders, ship_orders, legs), (combat, forecasts), rng) = (
                 resumed.controls.clone(),
                 (
@@ -642,10 +576,7 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                 resolve_all(world),
                 both(
                     resolve_controls(world, &controls),
-                    both(
-                        resolve_interface(world, &interface),
-                        resolve_station_helm(world, station_helm.as_ref(), &controls),
-                    ),
+                    resolve_interface(world, &interface),
                 ),
                 both(
                     resolve_saved_fleet_orders(world, &orders),
@@ -661,7 +592,7 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
             ) {
                 (
                     Ok(refs),
-                    Ok((controls, (interface, station_helm))),
+                    Ok((controls, interface)),
                     Ok((orders, (ship_orders, legs))),
                     Ok((combat, forecasts)),
                 ) => {
@@ -676,9 +607,6 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                         }
                     };
                     apply_controls(world, controls, &spawned);
-                    // After the dock: the helm's rule reads the ship docked
-                    // at its station.
-                    world.insert_resource(StationHelm(station_helm));
                     apply_saved_fleet_orders(world, orders);
                     apply_ship_orders(world, ship_orders);
                     // After every order: a leg the AI flies over an order
@@ -834,6 +762,22 @@ fn resolve_anchor(world: &mut World, target: &SavedTargetRef) -> Result<Anchor, 
                     id.0
                 ))),
             }
+        }
+        SavedTargetRef::Parked { station, index } => {
+            let Anchor::Live(live) = resolve_anchor(world, &SavedTargetRef::Body(station.clone()))?
+            else {
+                unreachable!("a body id resolves to a live body");
+            };
+            world
+                .get::<ParkedHulls>(live)
+                .and_then(|hulls| hulls.iter().nth(*index))
+                .map(Anchor::Live)
+                .ok_or_else(|| {
+                    Resolve::Wait(vec![format!(
+                        "hull {index} parked at '{}' is not parked yet",
+                        station.0 .0
+                    )])
+                })
         }
     }
 }
@@ -1248,7 +1192,9 @@ fn spawn_resumed(world: &mut World, mut refs: Vec<ResolvedRefs>) -> Result<Vec<E
         };
         let target = match target {
             SavedTargetRef::Transient(index) => spawned[*index],
-            SavedTargetRef::Body(_) | SavedTargetRef::Canister(_) => refs
+            SavedTargetRef::Body(_)
+            | SavedTargetRef::Canister(_)
+            | SavedTargetRef::Parked { .. } => refs
                 .target
                 .expect("resolve_all resolves every live target before the spawn"),
         };

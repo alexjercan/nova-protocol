@@ -13,8 +13,8 @@
 //!
 //! A hire raises a [`FleetJoinRequest`]: the scenario crate makes the worker
 //! the player's escort where it stands, following the player, under its own
-//! id and name. The player flies another fleet ship only by a Switch
-//! ([`ShipSwitchRequest`]).
+//! id and name. The player takes control of another fleet ship only by a
+//! Switch (`nova_scenario`'s `ShipSwitchRequest`).
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{GeneratedBodyId, Meters};

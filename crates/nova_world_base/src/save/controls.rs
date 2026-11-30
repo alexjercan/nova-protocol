@@ -40,8 +40,8 @@ use nova_ship::prelude::{
     restore_docking_connection, restore_flight_prediction, save_flight_prediction, Autopilot,
     AutopilotAction, AutopilotPhase, CombatLock, ComponentLock, ComponentLockMode, DockedHelmType,
     DockedPort, DockedShip, DockingConnection, DockingSectionMarker, HullStripJob, HullStripStep,
-    LockFocus, ManeuverTelemetry, OrbitPlan, RadarSlot, RadarState, SavedFlightPrediction,
-    SavedJointFrame, SensorContacts, TravelLock,
+    LockFocus, ManeuverTelemetry, OrbitPlan, ParkedHull, ParkedHulls, RadarSlot, RadarState,
+    SavedFlightPrediction, SavedJointFrame, SensorContacts, TravelLock,
 };
 use nova_sound::prelude::{SoundRepeat, VoiceGroup};
 use nova_world::prelude::{
@@ -465,6 +465,10 @@ impl SavedControls {
                 "{what} transient {index} is not one of the {} saved",
                 saved.transients
             )),
+            SavedTargetRef::Parked {
+                station: SavedBodyRef(id),
+                ..
+            } => body(what, id),
         };
         match self.autopilot.as_ref().map(|autopilot| &autopilot.action) {
             None | Some(SavedAutopilotAction::Stop) => {}
@@ -665,6 +669,19 @@ pub(super) fn saved_target(
     }
     if let Some(id) = body.get::<EntityId>() {
         Ok(SavedTargetRef::Body(SavedBodyRef(id.clone())))
+    } else if let Some(&ParkedHull(station)) = body.get::<ParkedHull>() {
+        let index = world
+            .get::<ParkedHulls>(station)
+            .and_then(|hulls| hulls.iter().position(|hull| hull == entity))
+            .expect("a parked hull is in its station's park order");
+        let Some(SavedTargetRef::Body(station)) =
+            saved_target(world, transients, what, station).ok()
+        else {
+            return Err(SectorSnapshotError::NoDurableId {
+                label: format!("{what}: the station of a parked hull"),
+            });
+        };
+        Ok(SavedTargetRef::Parked { station, index })
     } else if let Some(&id) = body.get::<CargoCanisterRuntimeId>() {
         Ok(SavedTargetRef::Canister(id))
     } else if let Some(&index) = transients.get(&entity) {
@@ -718,6 +735,22 @@ pub(super) fn resolve_target(
             }
         }
         SavedTargetRef::Transient(index) => Some(LiveRef::Transient(*index)),
+        SavedTargetRef::Parked {
+            station: SavedBodyRef(id),
+            index,
+        } => {
+            let station = faults.by_id(what, id, live_by_id::<With<RigidBody>>(world, id))?;
+            let hull = world
+                .get::<ParkedHulls>(station)
+                .and_then(|hulls| hulls.iter().nth(*index));
+            if hull.is_none() {
+                faults.wait(format!(
+                    "{what}: hull {index} parked at {} is not parked yet",
+                    id.0
+                ));
+            }
+            hull.map(LiveRef::Entity)
+        }
     }
 }
 
@@ -752,11 +785,11 @@ pub(crate) fn freeze_controls(
     let target = |what: &str, entity: Entity| saved_target(world, transients, what, entity);
     let body = |what: &str, entity: Entity| match target(what, entity)? {
         SavedTargetRef::Body(body) => Ok(body),
-        SavedTargetRef::Canister(_) | SavedTargetRef::Transient(_) => {
-            Err(SectorSnapshotError::NoDurableId {
-                label: format!("{what}: {entity} has no id"),
-            })
-        }
+        SavedTargetRef::Canister(_)
+        | SavedTargetRef::Transient(_)
+        | SavedTargetRef::Parked { .. } => Err(SectorSnapshotError::NoDurableId {
+            label: format!("{what}: {entity} has no id"),
+        }),
     };
     let root = world.entity(player);
     let contacts = root.get::<SensorContacts>();

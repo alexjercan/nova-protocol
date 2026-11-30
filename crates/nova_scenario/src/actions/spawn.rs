@@ -278,14 +278,26 @@ impl EventAction<NovaEventWorld> for StartRoleSpawnConfig {
         world.push_command(move |commands| {
             commands.queue(
                 move |world: &mut World| match start_role_ship(world, &config) {
-                    Ok((base, ship)) => {
-                        let fresh = world
+                    // A Load of a world where the player controls a station:
+                    // the station thaws with its cell and takes the control.
+                    Ok(_) if world.contains_resource::<ResumedStationControl>() => {
+                        debug!("SpawnStartRole: the player controls a station; no ship spawns");
+                    }
+                    Ok((mut base, ship)) => {
+                        // A Load thaws the ship the player controlled, under
+                        // its own id: a Switch moves control between hulls.
+                        let resumed = world
                             .get_resource::<ResumedSpaceship>()
-                            .is_none_or(|resumed| resumed.id.0 != config.id);
+                            .map(|resumed| resumed.id.0.clone());
+                        let fresh = resumed.is_none();
+                        if let Some(id) = resumed {
+                            base.id = id;
+                        }
                         let station = world
                             .get_resource::<OpenWorldSession>()
                             .map(|session| session.start.id.clone());
-                        let root = spawn_scenario_spaceship(world, &base, &config.id, ship);
+                        let id = base.id.clone();
+                        let root = spawn_scenario_spaceship(world, &base, &id, ship);
                         if let (true, Some(station)) = (fresh, station) {
                             world.entity_mut(root).insert(StationBerth {
                                 station,
@@ -476,9 +488,14 @@ pub(crate) fn spawn_scenario_spaceship(
             motion: (linear, angular),
             ship,
             fleet,
+            terms,
             ..
         }) => {
             debug!("SpawnScenarioObject: '{id}' thaws its saved ship");
+            if let Ok(generated) = id.parse::<GeneratedBodyId>() {
+                entity_commands.insert(generated);
+            }
+            entity_commands.insert(FlownTerms(terms));
             // The saved pose before the thaw: the body's `Rotation` and the
             // helm seed read the root `Transform` when the ship is added, and
             // the authored pose there swung the hull on Load. The motion
@@ -492,6 +509,10 @@ pub(crate) fn spawn_scenario_spaceship(
             }
         }
         None => {
+            // A player ship a scenario spawns is the player's own hull.
+            if matches!(config.controller, SpaceshipController::Player(_)) {
+                entity_commands.insert(FlownTerms(FlownTermsType::Own));
+            }
             entity_commands.insert(spaceship_scenario_object(config.clone()));
         }
     }
@@ -1207,6 +1228,7 @@ mod tests {
             motion,
             ship: frozen,
             fleet: Vec::new(),
+            terms: FlownTermsType::Own,
         });
         let ship = spawn_player(&mut resumed);
         let world = resumed.world_mut();

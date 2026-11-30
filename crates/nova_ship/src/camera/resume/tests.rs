@@ -27,7 +27,6 @@ use crate::{
 
 fn camera_app(with_shake: bool) -> App {
     let mut app = App::new();
-    app.init_resource::<crate::sections::prelude::StationHelm>();
     app.add_plugins((
         MinimalPlugins,
         TransformPlugin,

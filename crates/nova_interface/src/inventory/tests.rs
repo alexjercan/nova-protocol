@@ -166,7 +166,6 @@ fn confirm_moves_items_between_docked_ships_and_a_refusal_changes_nothing() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(test_items());
     app.init_resource::<InventoryRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_message::<InventoryActionCommand>();
     app.add_systems(Update, apply_inventory_action_commands);
     hear_ui_cues(&mut app);
@@ -267,7 +266,6 @@ fn a_moved_take_or_give_reports_its_partner_and_units_and_a_refusal_reports_none
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(test_items());
     app.init_resource::<InventoryRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.init_resource::<HeardTransfers>();
     app.add_message::<InventoryActionCommand>();
     app.add_systems(Update, apply_inventory_action_commands);
@@ -319,7 +317,6 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(test_items());
     app.init_resource::<InventoryRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_message::<InventoryActionCommand>();
     app.add_systems(Update, apply_inventory_action_commands);
     hear_ui_cues(&mut app);
@@ -403,7 +400,6 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(test_items());
     app.init_resource::<InventoryRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_message::<InventoryActionCommand>();
     app.add_systems(Update, apply_inventory_action_commands);
     hear_ui_cues(&mut app);
@@ -609,7 +605,6 @@ fn take_credits_moves_the_whole_balance_once_and_a_refusal_changes_nothing() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(test_items());
     app.init_resource::<InventoryRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_message::<CreditTakeCommand>();
     app.add_systems(Update, apply_credit_take_commands);
     hear_ui_cues(&mut app);
@@ -663,7 +658,6 @@ fn take_all_app(
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(test_items());
     app.init_resource::<InventoryRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_message::<TakeAllCommand>();
     app.add_systems(Update, apply_take_all_commands);
     hear_ui_cues(&mut app);
@@ -752,7 +746,6 @@ fn confirm_jettisons_through_the_intake_and_a_refusal_changes_nothing() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(test_items());
     app.init_resource::<InventoryRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_message::<InventoryActionCommand>();
     app.add_systems(Update, apply_inventory_action_commands);
     hear_ui_cues(&mut app);
@@ -921,7 +914,6 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.insert_resource(items.clone());
     app.init_resource::<InventoryRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     app.add_message::<InventoryActionCommand>();
     app.add_systems(Update, apply_inventory_action_commands);
     hear_ui_cues(&mut app);
@@ -1220,7 +1212,6 @@ mod generated_wreck {
         app.insert_resource(test_items());
         app.init_resource::<nova_gameplay::inventory::CargoCanisterIdAllocator>();
         app.init_resource::<InventoryRuntime>();
-        app.init_resource::<nova_ship::prelude::StationHelm>();
         app.add_message::<InventoryActionCommand>();
         app.add_systems(Update, apply_inventory_action_commands);
         hear_ui_cues(&mut app);

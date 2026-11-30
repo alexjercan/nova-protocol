@@ -663,10 +663,15 @@ pub(crate) fn spawn_nova_os_footer(parent: &mut ChildSpawnerCommands, font: Hand
 }
 
 /// Forget the ship-scoped flight log when the player ship goes away. The modal
-/// itself and its command session stay: they are app-global.
+/// itself and its command session stay: they are app-global. A Switch keeps
+/// the log: the player only changes hulls.
 pub(crate) fn reset_nova_os_for_new_ship(
     _remove: On<Remove<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut log: ResMut<NovaOsFlightLog>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     log.clear();
 }

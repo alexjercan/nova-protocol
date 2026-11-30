@@ -357,10 +357,15 @@ pub(super) fn orbit_ring_offset(r_vec: Vec3, plan: &OrbitPlan) -> Vec3 {
 /// contribution is swamped - the hull spins up unbraked, overshoots, and
 /// limit-cycles ("tweaks out"). Slewing the command keeps the PD's tracking
 /// error small, where its damping actually works. Reaching the target
-/// exactly (instead of asymptotically) keeps fine aiming crisp. Pure for
-/// unit testing.
+/// exactly (instead of asymptotically) keeps fine aiming crisp. No step (a
+/// paused frame) leaves `current` as it is: a slerp by zero still
+/// renormalizes it, and the command then flips by an ulp each paused frame.
+/// Pure for unit testing.
 pub(crate) fn slew_rotation(current: Quat, target: Quat, max_step: f32) -> Quat {
     let step = max_step.max(0.0);
+    if step == 0.0 {
+        return current;
+    }
     let angle = current.angle_between(target);
     if angle <= step || angle <= f32::EPSILON {
         target
@@ -644,6 +649,10 @@ mod tests {
             slew_rotation(Quat::IDENTITY, target, -1.0).angle_between(Quat::IDENTITY),
             0.0
         );
+        // A paused frame keeps the command bit for bit. This attitude, from a
+        // controlled station's save, came back an ulp off from a zero slerp.
+        let held = Quat::from_xyzw(2.2383574e-8, 0.9834197, -1.0541605e-8, 0.1813439);
+        assert_eq!(slew_rotation(held, held, 0.0), held);
     }
 
     #[test]

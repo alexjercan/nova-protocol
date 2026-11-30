@@ -43,7 +43,7 @@ use crate::prelude::*;
 /// is `None`): nothing to ride, nothing to fight.
 ///
 /// The return toward the post is the arrival curve from the post deadband's
-/// edge at [`FlightSettings::station_rcs_accel`], capped at
+/// edge at [`FlightSettings::rcs_accel`], the one RCS rate of every hull, capped at
 /// [`FlightSettings::station_return_speed`]; inside the deadband it is zero
 /// and only the velocity error is trimmed. Pure for unit testing.
 pub(super) fn station_keeping_command(
@@ -105,14 +105,8 @@ fn return_speed(to_post: Vec3, settings: &FlightSettings) -> Vec3 {
         return Vec3::ZERO;
     }
     direction
-        * arrival_speed_limit(
-            outside,
-            settings.station_rcs_accel,
-            settings.decel_margin,
-            0.0,
-            0.0,
-        )
-        .min(settings.station_return_speed)
+        * arrival_speed_limit(outside, settings.rcs_accel, settings.decel_margin, 0.0, 0.0)
+            .min(settings.station_return_speed)
 }
 
 /// The strength of the well an `Orbit` post rides: the nearest well whose
@@ -138,7 +132,9 @@ fn post_well_mu(
 ///
 /// A living station holds its post. A dead station, a station under a
 /// scenario order and a hub that does not drive its group get a zero
-/// command: whoever moves them is not fought. An `Orbit` post whose well is
+/// command: whoever moves them is not fought. A station the player controls
+/// is not kept at all: the keeper is its AI's hold, as follow or hold is a
+/// ship's, and the player's RCS writes its intent. An `Orbit` post whose well is
 /// not up gets zero too, logged once per loss: a cell still materializing
 /// is a valid wait, and the ECS proof asserts it never fires in a rig.
 #[expect(
@@ -161,7 +157,7 @@ pub(super) fn station_keeping_system(
             Has<ShipOrderHelmAuthority>,
             Option<&mut RcsIntent>,
         ),
-        With<StationMarker>,
+        (With<StationMarker>, Without<PlayerSpaceshipMarker>),
     >,
     q_wells: Query<(&Position, &GravityWell), Without<SpaceshipRootMarker>>,
     // Orbit posts whose well is missing and already logged.
@@ -222,6 +218,44 @@ pub(super) fn station_keeping_system(
                 commands.entity(station).insert(RcsIntent(command));
             }
             None => {}
+        }
+    }
+}
+
+/// Whether a hull is on the final approach to `station` or being captured
+/// at it: an engaged DOCK approach with its pair selected and its deadline
+/// armed. While it is, the player controlling the station has no RCS and
+/// no turn, so the port the hull flies at holds still.
+pub fn approach_holds_station<'a>(
+    station: Entity,
+    autopilots: impl IntoIterator<Item = &'a Autopilot>,
+) -> bool {
+    autopilots.into_iter().any(|autopilot| {
+        matches!(
+            autopilot.action,
+            AutopilotAction::DockApproach {
+                station: target,
+                plan: Some(_),
+                deadline: Some(_),
+                ..
+            } if target == station
+        )
+    })
+}
+
+/// Zero the player's RCS command on a controlled station while a hull is
+/// on its final approach ([`approach_holds_station`]). Runs after the
+/// player's command is written and before `rcs_burn_system` spends it.
+pub(super) fn hold_controlled_station_for_approach(
+    mut q_station: Query<
+        (Entity, &mut RcsIntent),
+        (With<StationMarker>, With<PlayerSpaceshipMarker>),
+    >,
+    q_autopilots: Query<&Autopilot>,
+) {
+    for (station, mut intent) in &mut q_station {
+        if intent.0 != Vec3::ZERO && approach_holds_station(station, &q_autopilots) {
+            intent.0 = Vec3::ZERO;
         }
     }
 }

@@ -818,6 +818,7 @@ pub(super) struct DockPress<'w, 's> {
             Entity,
             Option<&'static TravelLock>,
             Option<&'static DockedShip>,
+            Has<StationMarker>,
         ),
         With<PlayerSpaceshipMarker>,
     >,
@@ -826,7 +827,6 @@ pub(super) struct DockPress<'w, 's> {
     admission: DockAdmission<'w, 's>,
     ports: DockingPorts<'w, 's>,
     refusals: MessageWriter<'w, DockPressRefusal>,
-    station_helm: Res<'w, StationHelm>,
 }
 
 impl DockPress<'_, '_> {
@@ -840,7 +840,7 @@ impl DockPress<'_, '_> {
     /// be the pair that is built.
     ///
     /// A press with no candidate writes why ([`DockPressRefusal`]). That stays
-    /// here, not in the request: world start and a Switch redock send
+    /// here, not in the request: world start sends
     /// the same request for the player with no key pressed. A target that
     /// refuses, or one that is no ship root (an asteroid or planet lock),
     /// writes nothing.
@@ -850,11 +850,11 @@ impl DockPress<'_, '_> {
     /// deliberately ahead of the capability gate: a `dock_enabled` withdrawn
     /// while a hull is clamped to something must never be able to strand it.
     fn press(&mut self) {
-        let (entity, travel, docked) = *self.ship;
-        // The station helm keeps the ship docked at its port: Switch on the
-        // ship's row hands the helm back first.
-        if self.station_helm.0.is_some() {
-            debug!("DockPress: the station helm keeps the ship docked");
+        let (entity, travel, docked, hub) = *self.ship;
+        // A hub is never docked and never docks: ships dock at it. The
+        // player leaves a station it controls by Switch.
+        if hub {
+            debug!("DockPress: a hub neither docks nor undocks");
             return;
         }
         if docked.is_some() {
@@ -1102,7 +1102,6 @@ mod tests {
         use nova_input::prelude::BindingSpec;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1206,7 +1205,6 @@ mod tests {
         use nova_input::prelude::BindingSpec;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1273,7 +1271,6 @@ mod tests {
         use nova_input::prelude::BindingSpec;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1344,7 +1341,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1406,7 +1402,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1582,7 +1577,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         // The autopilot observers are pause-gated.
         app.add_plugins(bevy::state::app::StatesPlugin);
@@ -1653,7 +1647,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1719,7 +1712,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1792,7 +1784,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1831,7 +1822,6 @@ mod tests {
         use bevy::input::{mouse::MouseMotion, InputPlugin};
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -1908,7 +1898,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();
@@ -2024,7 +2013,6 @@ mod tests {
         use nova_input::prelude::{MousePath, MouseSensitivity, MouseSensitivityPlugin};
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.add_plugins(MouseSensitivityPlugin);
@@ -2106,7 +2094,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
             std::time::Duration::ZERO,
@@ -2402,7 +2389,6 @@ mod tests {
         use bevy::input::InputPlugin;
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();

@@ -27,10 +27,10 @@
 //!   the station picked.
 //! - Jobs, docked there: how many jobs its board offers; Show in Jobs opens
 //!   the Jobs pane.
-//! - Switch, docked there while it lives: the player takes its helm
-//!   ([`StationHelmCommand`](crate::deals::StationHelmCommand)). The ship
-//!   stays docked; the camera, the Hull page and the Inventory show the
-//!   station. Switch on the ship's row in the Ships pane hands it back.
+//! - Switch, while it lives and is together with the hull the player
+//!   controls: the control moves to it
+//!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)). The ship left
+//!   parks in place at it.
 //!
 //! The docked station the player does not own shows its civilization and
 //! services, Buy station while a civilization sells it, and Open in: its
@@ -400,7 +400,6 @@ impl Plugin for StationsPanePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<StationsRuntime>();
         // Owned by `nova_ship`: the docked station's Switch reads the helm.
-        app.init_resource::<nova_ship::prelude::StationHelm>();
         app.add_message::<StationLedgerCommand>();
         app.add_systems(
             Update,

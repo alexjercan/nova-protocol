@@ -314,6 +314,9 @@ pub enum SectionSwapRefusalType {
     /// The station does not build the offered part, whatever parts the
     /// holds carry.
     NotBuilt,
+    /// The offered part is a Thruster and the hull is a station, which
+    /// carries no drive.
+    NoDrive,
     /// The offered part is not of the section's family.
     Family(SectionFamilyFaultType),
     /// The offered part's recipe cannot be paid, see [`plan_recipe_payment`].
@@ -347,6 +350,9 @@ pub fn plan_section_swap(
     }
     if !partner.builds.contains(&offered.base.id) {
         return Err(SectionSwapRefusalType::NotBuilt);
+    }
+    if partner.station_hull && offered.kind.class() == SectionClass::Thruster {
+        return Err(SectionSwapRefusalType::NoDrive);
     }
     section_swap_family(current, offered).map_err(SectionSwapRefusalType::Family)?;
     plan_recipe_payment(
@@ -879,6 +885,7 @@ mod tests {
         let other = vec![current.base.id.clone()];
         let partner = |builds| {
             Some(StationPartner {
+                station_hull: false,
                 offers: true,
                 builds,
                 stock: &empty,

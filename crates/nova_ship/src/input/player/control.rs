@@ -123,6 +123,69 @@ fn clear_player_control_intent(world: &mut World) {
     }
 }
 
+/// Take the player's control off `root`, the root a Switch leaves: its held
+/// intent and section inputs zero, and it loses the marker, the flight
+/// intent and drive latch, the targeting state, an engaged maneuver, every
+/// section's key binding and every turret's point-defense mount. What the
+/// root runs next (an AI, a berth) is its own terms' to install.
+///
+/// The marker goes with the rest in one removal, so its observers take down
+/// the flight rig and the HUD before the next root takes the marker: two
+/// roots never hold it at once.
+pub fn release_player_control(world: &mut World, root: Entity) {
+    if let Some(mut intent) = world.get_mut::<RcsIntent>(root) {
+        intent.0 = Vec3::ZERO;
+    }
+    clear_section_inputs(world, root);
+    // A stale `FlightIntent` would drive the root's unbound thrusters
+    // (`manual_burn_system` keys on it, not on the marker), and the
+    // targeting state carries the player's sensor reach.
+    world.entity_mut(root).remove::<(
+        PlayerSpaceshipMarker,
+        FlightIntent,
+        MainDriveCommanded,
+        RcsActive,
+        RadarState,
+        Autopilot,
+        TravelLock,
+        CombatLock,
+        LockFocus,
+        ComponentLock,
+        ThreatContacts,
+        WeaponsHot,
+        SensorRange,
+        SensorContacts,
+    )>();
+    // The player's camera, guns and magazine readouts: a hull the AI flies
+    // writes its own stance, and an idle hull none.
+    world
+        .entity_mut(root)
+        .remove::<(WeaponsRaised, BurnPush, AmmoReserveWarnings)>();
+    let sections: Vec<Entity> = world
+        .get::<Children>(root)
+        .into_iter()
+        .flatten()
+        .copied()
+        .collect();
+    for section in sections {
+        world.entity_mut(section).remove::<(
+            SpaceshipThrusterInputBinding,
+            SpaceshipTurretInputBinding,
+            SpaceshipTorpedoInputBinding,
+            SpaceshipRailgunInputBinding,
+            SpaceshipMiningInputBinding,
+            PointDefenseMount,
+        )>();
+        // The player's aim leaves with the player.
+        if let Some(mut target) = world.get_mut::<TurretSectionTargetInput>(section) {
+            target.0 = None;
+        }
+        if let Some(mut aim) = world.get_mut::<TurretSectionAimPoint>(section) {
+            aim.0 = None;
+        }
+    }
+}
+
 fn clear_section_inputs(world: &mut World, player: Entity) {
     for mut input in world
         .query::<(&ChildOf, &mut ThrusterSectionInput)>()

@@ -387,7 +387,9 @@ impl Plugin for NovaHudPlugin {
         app.add_observer(remove_screen_indicator_camera);
 
         // The player-scoped HUD: every widget below spawns when the player ship
-        // appears and despawns when it goes. The ones whose bundle needs
+        // appears and despawns when it goes. A Switch (`PlayerControlSwitch`)
+        // keeps it, and `retarget_player_hud` points the widgets that track a
+        // ship at the hull taken. The ones whose bundle needs
         // nothing at spawn time are registered whole by `add_player_hud`; the
         // rest keep a setup observer for their resource and pair it with
         // `despawn_player_hud` for the teardown.
@@ -416,10 +418,13 @@ impl Plugin for NovaHudPlugin {
         app.add_observer(despawn_player_hud::<KeybindDockMarker>);
         app.add_observer(despawn_player_hud::<VerbCuesHudMarker>);
         app.add_observer(despawn_player_hud::<ManeuverInstrumentsHudMarker>);
-        app.add_observer(despawn_player_hud::<OrbitRingMarker>);
-        app.add_observer(despawn_player_hud::<RadiusSpokeMarker>);
-        app.add_observer(despawn_player_hud::<TrajectoryRibbonSegment>);
-        app.add_observer(despawn_player_hud::<FlipGateMarker>);
+        // The holo pieces draw the left hull's own maneuver: a Switch drops
+        // them too, and they redraw from the hull taken's plan.
+        app.add_observer(despawn_ship_holo::<OrbitRingMarker>);
+        app.add_observer(despawn_ship_holo::<RadiusSpokeMarker>);
+        app.add_observer(despawn_ship_holo::<TrajectoryRibbonSegment>);
+        app.add_observer(despawn_ship_holo::<FlipGateMarker>);
+        app.add_observer(retarget_player_hud);
 
         // The inset owns three entity kinds (panel, camera, highlight) that no
         // single marker covers.
@@ -602,11 +607,14 @@ fn add_player_hud<M: Component, B: Bundle>(app: &mut App, tier: HudTier, build: 
     app.add_observer(
         move |add: On<Add<PlayerSpaceshipMarker>>,
               mut commands: Commands,
+              switch: Option<Res<PlayerControlSwitch>>,
               q_spaceship: Query<
             Entity,
             (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
         >| {
-            if !is_player_ship_root(add.entity, &q_spaceship) {
+            if switch.is_some_and(|switch| switch.active())
+                || !is_player_ship_root(add.entity, &q_spaceship)
+            {
                 return;
             }
             commands.spawn((tier, build()));
@@ -623,6 +631,19 @@ fn add_player_hud<M: Component, B: Bundle>(app: &mut App, tier: HudTier, build: 
 /// or a second player ship's HUD goes with the first one's.
 fn despawn_player_hud<M: Component>(
     remove: On<Remove<PlayerSpaceshipMarker>>,
+    commands: Commands,
+    switch: Option<Res<PlayerControlSwitch>>,
+    q_hud: Query<Entity, With<M>>,
+) {
+    if !switch.is_some_and(|switch| switch.active()) {
+        despawn_ship_holo::<M>(remove, commands, q_hud);
+    }
+}
+
+/// Despawn every entity carrying `M` when the player leaves a ship, by a
+/// Switch too: the widget draws that ship's own state.
+fn despawn_ship_holo<M: Component>(
+    remove: On<Remove<PlayerSpaceshipMarker>>,
     mut commands: Commands,
     q_hud: Query<Entity, With<M>>,
 ) {
@@ -637,6 +658,46 @@ fn despawn_player_hud<M: Component>(
         core::any::type_name::<M>(),
         remove.entity
     );
+}
+
+/// Point the widgets that track the player's ship at the hull a Switch takes.
+#[expect(
+    clippy::type_complexity,
+    reason = "one query per widget back-pointer the Switch moves"
+)]
+fn retarget_player_hud(
+    _add: On<Add<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
+    mut q_targets: ParamSet<(
+        Query<&mut VelocityHudTargetEntity>,
+        Query<&mut FlightStatusHudTargetEntity>,
+        Query<&mut flight_status::AutopilotDestinationShipEntity>,
+        Query<&mut maneuver_instruments::ManeuverInstrumentsShipEntity>,
+    )>,
+) {
+    let Some(SwitchedHulls { from, to }) = switch.and_then(|switch| switch.0) else {
+        return;
+    };
+    for mut target in &mut q_targets.p0() {
+        if **target == from {
+            **target = to;
+        }
+    }
+    for mut target in &mut q_targets.p1() {
+        if target.0 == from {
+            target.0 = to;
+        }
+    }
+    for mut target in &mut q_targets.p2() {
+        if **target == from {
+            **target = to;
+        }
+    }
+    for mut target in &mut q_targets.p3() {
+        if **target == from {
+            **target = to;
+        }
+    }
 }
 
 /// The guard every `On<Add<PlayerSpaceshipMarker>>` HUD setup shares: the marker
@@ -680,9 +741,13 @@ fn remove_screen_indicator_camera(
 
 fn setup_hud_velocity(
     add: On<Add<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_spaceship: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = add.entity;
     trace!("setup_hud_velocity: entity {:?}", entity);
 
@@ -728,9 +793,13 @@ fn setup_hud_velocity(
 
 fn remove_hud_velocity(
     remove: On<Remove<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_hud: Query<(Entity, &VelocityHudTargetEntity), With<VelocityHudMarker>>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = remove.entity;
     trace!("remove_hud_velocity: entity {:?}", entity);
 
@@ -743,11 +812,15 @@ fn remove_hud_velocity(
 
 fn setup_hud_flight_status(
     add: On<Add<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_spaceship: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     q_existing_dock: Query<(), With<KeybindDockMarker>>,
     assets: Res<NovaHudAssets>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = add.entity;
     trace!("setup_hud_flight_status: entity {:?}", entity);
 
@@ -790,9 +863,13 @@ fn setup_hud_flight_status(
 /// carry no back-pointer and tear down through `despawn_player_hud` instead.
 fn remove_hud_flight_status(
     remove: On<Remove<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_hud: Query<(Entity, &FlightStatusHudTargetEntity), With<FlightStatusHudMarker>>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = remove.entity;
     trace!("remove_hud_flight_status: entity {:?}", entity);
 
@@ -805,11 +882,15 @@ fn remove_hud_flight_status(
 
 fn setup_hud_lock_dwell_ring(
     add: On<Add<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_spaceship: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     mut materials: ResMut<Assets<LockDwellRingMaterial>>,
     theme: Res<nova_ui::theme::ActiveUiTheme>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = add.entity;
     trace!("setup_hud_lock_dwell_ring: entity {:?}", entity);
 
@@ -823,10 +904,14 @@ fn setup_hud_lock_dwell_ring(
 
 fn setup_hud_lock_crosshairs(
     add: On<Add<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_spaceship: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     assets: Res<NovaHudAssets>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = add.entity;
     trace!("setup_hud_lock_crosshairs: entity {:?}", entity);
 
@@ -846,6 +931,7 @@ fn setup_hud_lock_crosshairs(
 /// (`target_inset::drive_inset_camera`), not with the player.
 fn setup_hud_target_inset(
     add: On<Add<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_spaceship: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     mut images: ResMut<Assets<Image>>,
@@ -853,6 +939,9 @@ fn setup_hud_target_inset(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut render_target: ResMut<TargetInsetRenderTarget>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = add.entity;
     trace!("setup_hud_target_inset: entity {:?}", entity);
 
@@ -871,12 +960,16 @@ fn setup_hud_target_inset(
 
 fn remove_hud_target_inset(
     remove: On<Remove<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_panel: Query<Entity, With<TargetInsetHudMarker>>,
     q_camera: Query<Entity, With<TargetInsetCameraMarker>>,
     q_highlights: Query<Entity, With<TargetInsetHighlightMarker>>,
     mut render_target: ResMut<TargetInsetRenderTarget>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = remove.entity;
     trace!("remove_hud_target_inset: entity {:?}", entity);
 
@@ -895,10 +988,14 @@ fn remove_hud_target_inset(
 
 fn setup_hud_torpedo_target(
     add: On<Add<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
     mut commands: Commands,
     q_spaceship: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     assets: Res<NovaHudAssets>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     let entity = add.entity;
     trace!("setup_hud_torpedo_target: entity {:?}", entity);
 

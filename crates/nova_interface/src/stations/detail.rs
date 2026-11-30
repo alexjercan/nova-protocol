@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     deals::{
-        on_station_buy_button, StationHelmCommand, BUY_BOX_PX, STATION_BUY_ASK, STATION_BUY_BUTTON,
+        on_station_buy_button, ShipSwitchCommand, BUY_BOX_PX, STATION_BUY_ASK, STATION_BUY_BUTTON,
         STATION_BUY_CANCEL_BUTTON,
     },
     icons::InterfaceIcons,
@@ -197,9 +197,7 @@ fn spawn_owned(
                 ButtonSpec::control("Switch").primary(),
                 VerbGate::Ready,
             )
-            .observe(raise(StationHelmCommand {
-                station: Some(station),
-            }));
+            .observe(raise(ShipSwitchCommand { target: station }));
         });
     }
 }

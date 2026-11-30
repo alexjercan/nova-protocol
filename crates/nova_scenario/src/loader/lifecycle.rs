@@ -917,8 +917,13 @@ pub(super) fn on_player_spaceship_spawned(
     add: On<Add<PlayerSpaceshipMarker>>,
     mut commands: Commands,
     camera: Single<Entity, With<ScenarioCameraMarker>>,
+    switching: Option<Res<PlayerControlSwitch>>,
 ) {
     trace!("on_player_spaceship_spawned: {:?}", add.entity);
+    // A Switch keeps the chase camera: it follows the hull taken.
+    if switching.is_some_and(|switch| switch.active()) {
+        return;
+    }
 
     let camera = camera.into_inner();
 
@@ -932,8 +937,12 @@ pub(super) fn on_player_spaceship_destroyed(
     _remove: On<Remove<PlayerSpaceshipMarker>>,
     mut commands: Commands,
     camera: Single<Entity, With<SpaceshipCameraController>>,
+    switching: Option<Res<PlayerControlSwitch>>,
 ) {
     trace!("on_player_spaceship_destroyed: switching camera back to WASD");
+    if switching.is_some_and(|switch| switch.active()) {
+        return;
+    }
 
     let camera = camera.into_inner();
 

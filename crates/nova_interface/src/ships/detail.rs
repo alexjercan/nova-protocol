@@ -20,11 +20,9 @@
 //! - A hired ship, in the fleet or homed: From, Shift left, Next shift; Hire
 //!   with Repeat and Dismiss ([`HireContractCommand`] in the fleet,
 //!   [`StationLedgerCommand::Hire`] homed).
-//! - A fleet ship, hired or owned, or an owned hull parked at a station,
-//!   while docked to the player's ship or at the station the player is
-//!   docked at: Switch ([`ShipSwitchCommand`]).
-//! - The player's own ship, listed while the player holds a station's helm:
-//!   Switch hands the helm back ([`StationHelmCommand`]).
+//! - A fleet ship, hired or owned, an owned hull parked at a station, or a
+//!   station's ship, while together with the hull the player controls:
+//!   Switch ([`ShipSwitchCommand`]).
 //! - A worker for hire: Hire with the fee per shift, the shift length and
 //!   Repeat ([`WorkerDealCommand`]), and Info.
 
@@ -41,7 +39,7 @@ use super::{
     ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, HULL_SHORT,
 };
 use crate::{
-    deals::{ShipSwitchCommand, StationHelmCommand, WorkerDealCommand},
+    deals::{ShipSwitchCommand, WorkerDealCommand},
     icons::InterfaceIcons,
     pane::gated_verb,
 };
@@ -63,8 +61,7 @@ pub const SHIPS_DISMISS: &str = "ShipsDismiss";
 pub const SHIPS_HIRE_REPEAT: &str = "ShipsHireRepeat";
 /// The name of an offer's Hire.
 pub const SHIPS_HIRE: &str = "ShipsHire";
-/// The name of a fleet or owned ship's Switch, and of the flown ship's
-/// Switch that hands a station helm back.
+/// The name of a row's Switch.
 pub const SHIPS_SWITCH: &str = "ShipsSwitch";
 /// The name of an offer's Info.
 pub const SHIPS_INFO: &str = "ShipsInfo";
@@ -73,7 +70,7 @@ pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
 /// The name of a miner's Ore select.
 pub const SHIPS_ORE: &str = "ShipsOre";
 
-/// The Switch to the fleet or owned ship `target`, while the rule allows it: no
+/// The Switch to the hull `target`, while the rule allows it: no
 /// verb row at all while it is hidden.
 fn spawn_switch(panel: &mut ChildSpawnerCommands, target: Entity, switch: &VerbGate) {
     if matches!(switch, VerbGate::Hidden) {
@@ -123,9 +120,7 @@ pub(crate) fn spawn_detail(
                 head.spawn(tag("Hired", UiColorType::Accent));
                 head.spawn(state_chip(row.state, row.chip));
             }
-            ShipRowKindType::Fleet { .. }
-            | ShipRowKindType::Parked { .. }
-            | ShipRowKindType::Flown => {
+            ShipRowKindType::Fleet { .. } | ShipRowKindType::Parked { .. } => {
                 head.spawn(tag("No station", UiColorType::TextSecondary));
                 head.spawn(state_chip(row.state, row.chip));
             }
@@ -177,22 +172,6 @@ pub(crate) fn spawn_detail(
             if let Some(hull) = *hull {
                 spawn_switch(panel, hull, switch);
             }
-        }
-        ShipRowKindType::Flown => {
-            panel.spawn(kv_list()).with_children(|kv| {
-                spawn_hull_kv(kv, row);
-                spawn_where_kv(kv, row);
-                spawn_cargo_kv(kv, row);
-            });
-            panel.spawn(detail_verbs()).with_children(|verbs| {
-                gated_verb(
-                    verbs,
-                    SHIPS_SWITCH.to_string(),
-                    ButtonSpec::control("Switch").primary(),
-                    VerbGate::Ready,
-                )
-                .observe(raise(StationHelmCommand { station: None }));
-            });
         }
         ShipRowKindType::Hire {
             worker,
@@ -361,6 +340,8 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
         jobs,
         ores,
         targets,
+        hull,
+        switch,
     } = &row.kind
     else {
         return;
@@ -439,6 +420,9 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     }
     if let Some(targets) = targets {
         spawn_targets(panel, targets, icons);
+    }
+    if let Some(hull) = *hull {
+        spawn_switch(panel, hull, switch);
     }
 }
 

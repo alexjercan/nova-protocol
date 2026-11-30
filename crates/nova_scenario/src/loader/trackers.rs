@@ -25,7 +25,7 @@ pub const ORBIT_LAP_GRACE_SECS: f32 = 5.0;
 /// Last reported ORBIT state for one ship.
 #[derive(Component, Clone, Debug, Reflect)]
 #[reflect(Component)]
-pub(super) struct OrbitEcho {
+pub(crate) struct OrbitEcho {
     /// Well named by the active ORBIT maneuver.
     pub well: Entity,
     /// Scenario id retained so a despawned well can still produce an end edge.
@@ -290,7 +290,7 @@ struct LockTargetEcho {
 /// Last reported player lock state.
 #[derive(Component, Clone, Debug, Default, Reflect)]
 #[reflect(Component)]
-pub(super) struct LockEcho {
+pub(crate) struct LockEcho {
     travel: Option<LockTargetEcho>,
     combat: Option<LockTargetEcho>,
 }
@@ -428,9 +428,9 @@ pub(super) fn track_player_locks(
 /// gone, the same reason [`OrbitEcho`] keeps its well's id.
 #[derive(Component, Clone, Debug, Reflect)]
 #[reflect(Component)]
-pub(super) struct DockEcho {
+pub(crate) struct DockEcho {
     /// Connection entity this echo reports.
-    pub connection: Entity,
+    pub(crate) connection: Entity,
     /// The pair, in the roles it docked in.
     pub info: DockingEventInfo,
 }

@@ -32,7 +32,6 @@ pub(crate) fn spawn_flight_rig_from(app: &mut App, bindings: InputBindings) -> E
 pub(super) fn hint_world() -> World {
     let mut world = World::new();
     world.init_resource::<FlightVerbHints>();
-    world.init_resource::<crate::sections::prelude::StationHelm>();
     world.insert_resource(InputDeviceType::default());
     // The hints read their LABELS off this table and their EXISTENCE off the
     // rig below, so a fixture missing either draws nothing. The camera rig's

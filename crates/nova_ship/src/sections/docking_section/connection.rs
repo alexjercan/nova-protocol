@@ -1062,8 +1062,10 @@ pub(super) fn on_station_derelict_release_helm(
 /// was would be a stale order its PD snaps to the instant the root drives
 /// again - on taking or handing back the helm, and on undock. Re-parking it on
 /// the root's live attitude every tick means the command a root resumes is
-/// the direction it already points. The driver is left alone: its command is
-/// its pilot's.
+/// the direction it already points. The driver's command is its pilot's, and
+/// its helm reads that command: a Load seeds a restored helm from the
+/// command, and a root that took the helm mid-dock (a station the player
+/// switched onto) would otherwise keep the attitude it held on.
 pub(super) fn park_suppressed_docked_helms(
     mut q_ships: Query<(
         Entity,
@@ -1080,13 +1082,25 @@ pub(super) fn park_suppressed_docked_helms(
     >,
 ) {
     for (root, rotation, ship, station) in &mut q_ships {
-        let helm = match (ship, station) {
-            (Some(ship), _) if !ship.drives => ship.map_unchanged(|ship| &mut ship.helm),
-            (_, Some(station)) if !station.drives => {
-                station.map_unchanged(|station| &mut station.helm)
+        let (helm, drives) = match (ship, station) {
+            (Some(ship), _) => {
+                let drives = ship.drives;
+                (ship.map_unchanged(|ship| &mut ship.helm), drives)
+            }
+            (_, Some(station)) => {
+                let drives = station.drives;
+                (station.map_unchanged(|station| &mut station.helm), drives)
             }
             _ => continue,
         };
+        if drives {
+            let mut helm = helm;
+            if let Some((_, command)) = q_controllers.iter().find(|(mount, _)| mount.0 == root) {
+                let command = command.0;
+                helm.set_if_neq(command);
+            }
+            continue;
+        }
         for (mount, mut command) in &mut q_controllers {
             if mount.0 == root {
                 **command = rotation.0;

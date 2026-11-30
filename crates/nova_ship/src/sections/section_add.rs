@@ -380,6 +380,9 @@ pub enum SectionAddRefusalType {
     NoRefitService,
     /// The station does not build the part, whatever parts the holds carry.
     NotBuilt,
+    /// The part is a Thruster and the hull is a station, which carries no
+    /// drive.
+    NoDrive,
     /// The part does not fit at the point, see [`section_add_fit`].
     Fit(SectionAddFaultType),
     /// The part is a mining emitter and every mining key is held, see
@@ -427,6 +430,9 @@ pub fn plan_section_add<'a>(
     }
     if !partner.builds.contains(&offered.base.id) {
         return Err(SectionAddRefusalType::NotBuilt);
+    }
+    if partner.station_hull && offered.kind.class() == SectionClass::Thruster {
+        return Err(SectionAddRefusalType::NoDrive);
     }
     let (position, rotation) = fit.map_err(SectionAddRefusalType::Fit)?;
     let bindings = added_section_binds(offered.kind.class(), bound)?;
@@ -711,6 +717,7 @@ mod tests {
                 Ok((Vec3::Y, Quat::IDENTITY)),
                 [],
                 Some(StationPartner {
+                    station_hull: false,
                     offers: true,
                     builds: &built,
                     stock,
@@ -768,6 +775,7 @@ mod tests {
             Err(SectionAddFaultType::Occupied),
             [],
             Some(StationPartner {
+                station_hull: false,
                 offers: true,
                 builds: &other,
                 stock: &stocked,
@@ -777,6 +785,50 @@ mod tests {
             u32::MAX,
         );
         assert_eq!(refused.err(), Some(SectionAddRefusalType::NotBuilt));
+    }
+
+    /// A station carries no drive: a Thruster added to a station refitting
+    /// at itself is refused before the fit, and the same part on a ship
+    /// passes that check.
+    #[test]
+    fn a_thruster_added_to_a_station_is_refused() {
+        use nova_gameplay::{prelude::ItemDesignId, test_support::test_items};
+
+        let items = test_items();
+        let drive = part(
+            "drive",
+            SectionKind::Thruster(ThrusterSectionConfig {
+                magnitude: 10.0,
+                ..default()
+            }),
+            Vec3::ONE,
+            unit_cube_link_points(),
+        );
+        let stocked = ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("Panel"), 50)]);
+        let builds = vec![drive.base.id.clone()];
+        let plan = |station_hull| {
+            plan_section_add(
+                &items,
+                &drive,
+                Err(SectionAddFaultType::Occupied),
+                [],
+                Some(StationPartner {
+                    offers: true,
+                    builds: &builds,
+                    stock: &stocked,
+                    credits_cr: 0,
+                    station_hull,
+                }),
+                &stocked,
+                u32::MAX,
+            )
+            .err()
+        };
+        assert_eq!(plan(true), Some(SectionAddRefusalType::NoDrive));
+        assert_eq!(
+            plan(false),
+            Some(SectionAddRefusalType::Fit(SectionAddFaultType::Occupied))
+        );
     }
 
     /// The generator's floors judge the ship the add leaves: one more tonne

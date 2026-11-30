@@ -46,9 +46,8 @@ pub mod start_role;
 /// The STATION content kind and object: a parked hull with a docking port,
 /// authored once and spawned by id.
 pub mod station;
-/// The Switch that moves the player into another hull of its own or one it
-/// hires.
-pub mod station_hulls;
+/// The Switch that hands the player's control to another hull of its own.
+pub mod switch;
 
 /// Every scenario object submodule's prelude plus `ScenarioObjectsPlugin`.
 pub mod prelude {
@@ -57,8 +56,8 @@ pub mod prelude {
         asteroid_kind::prelude::*, asteroid_surface::prelude::*, beacon::prelude::*,
         fleet::prelude::*, light::prelude::*, parked_hulls::prelude::*, planet::prelude::*,
         planet_surface::prelude::*, planet_type::prelude::*, ship_design::prelude::*,
-        spaceship::prelude::*, start_role::prelude::*, station::prelude::*,
-        station_hulls::prelude::*, ScenarioObjectsPlugin,
+        spaceship::prelude::*, start_role::prelude::*, station::prelude::*, switch::prelude::*,
+        ScenarioObjectsPlugin,
     };
 }
 
@@ -94,7 +93,7 @@ impl Plugin for ScenarioObjectsPlugin {
             render: self.render,
         });
         app.add_plugins(spaceship::SpaceshipPlugin);
-        app.add_plugins(station_hulls::StationHullsPlugin);
+        app.add_plugins(switch::SwitchPlugin);
         app.add_plugins(parked_hulls::ParkedHullsPlugin);
         app.add_plugins(fleet::FleetPlugin);
         app.add_plugins(area::ScenarioAreaPlugin);

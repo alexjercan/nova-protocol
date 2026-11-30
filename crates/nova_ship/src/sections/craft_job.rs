@@ -14,9 +14,10 @@
 //! gives the steps it feeds the units it owes them, the earliest queued
 //! first ([`CraftQueueStep::feeds`]), and adds the rest of the output to
 //! the hold. A Make queues one step per recipe, so a step may feed several. A batch whose rest does not fit the
-//! hold waits at its end until room frees. A station step runs only while
-//! the ship is docked at a living station that offers Craft and reaches the
-//! recipe's advancement floor ([`CraftStations`]); at any other time it
+//! hold waits at its end until room frees. Every hull runs its queue, ship
+//! or station. A station step runs only while the hull is docked at, or is,
+//! a living station that offers Craft and reaches the recipe's advancement
+//! floor ([`CraftStations`]); at any other time it
 //! waits, and the steps behind it wait with it. A Load spawns the ship
 //! before it rebuilds the dock, so a station step waits over those frames
 //! and runs on once the dock is back.
@@ -291,7 +292,8 @@ impl ShipCraftQueue {
     }
 }
 
-/// The living stations that offer Craft, as a docked ship sees them.
+/// The living stations that offer Craft, as a hull sees them: the one it
+/// is docked at, or itself.
 #[derive(SystemParam)]
 pub struct CraftStations<'w, 's> {
     connections: Query<'w, 's, &'static DockingConnection>,
@@ -309,20 +311,24 @@ pub struct CraftStations<'w, 's> {
 }
 
 impl CraftStations<'_, '_> {
-    /// The station `ship` is docked at, with its advancement and whether the
-    /// player owns it, when it is a living station that offers Craft.
-    /// `docked` is the ship's [`DockedShip`].
+    /// The craft site of the hull `ship`, with its advancement and whether
+    /// the player owns it, when it is a living station that offers Craft:
+    /// the root it is docked at, or the hull itself while it is a station.
+    /// `docked` is the hull's [`DockedShip`].
     ///
     /// # Panics
     ///
     /// When that station carries no [`StationAdvancement`]: every station
     /// root spawns and thaws with one.
-    pub fn docked_at(
+    pub fn site(
         &self,
         ship: Entity,
         docked: Option<&DockedShip>,
     ) -> Option<(Entity, CraftStationAt)> {
-        let partner = self.partner(ship, docked?)?;
+        let partner = match docked {
+            Some(docked) => self.partner(ship, docked)?,
+            None => ship,
+        };
         let (services, advancement, derelict, owned) = self.stations.get(partner).ok()?;
         if !station_offers(Some(services), derelict, StationServiceType::Craft) {
             return None;
@@ -414,7 +420,7 @@ pub fn advance_ship_craft_queues(
             &mut ShipInventory,
             Option<&DockedShip>,
         ),
-        (With<SpaceshipRootMarker>, Without<StationMarker>),
+        With<SpaceshipRootMarker>,
     >,
     sites: CraftStations,
     mut ended: MessageWriter<CraftJobEnded>,
@@ -427,7 +433,7 @@ pub fn advance_ship_craft_queues(
         let items = items
             .as_deref()
             .expect("craft queue: a step runs only after the item catalog loads");
-        let advancement = sites.docked_at(ship, docked).map(|(_, at)| at.advancement);
+        let advancement = sites.site(ship, docked).map(|(_, at)| at.advancement);
         let mut budget = dt;
         while let Some(front) = queue.steps.first() {
             let recipe = recipes.design(&front.recipe);

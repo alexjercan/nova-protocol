@@ -1,9 +1,10 @@
 //! The ships the player owns and left at a station, and the pose rules a
 //! hull docked at a station port follows.
 //!
-//! A ship the player leaves by a Switch at a station ([`ShipSwitchRequest`])
-//! parks there as the player's own ([`ParkedHull`], [`OwnedShipMarker`](nova_gameplay::prelude::OwnedShipMarker)),
-//! docked at the port it held, its hold whole. [`parked_hull_pose`] and
+//! A ship of the player's own that the player leaves by a Switch while it
+//! is docked at a station parks there in place ([`ParkedHull`],
+//! [`OwnedShipMarker`](nova_gameplay::prelude::OwnedShipMarker)), docked at
+//! the port it holds, its hold whole. [`parked_hull_pose`] and
 //! [`parked_hull_clear_pose`] place a hull at a station port;
 //! [`outward_berth`] picks a fresh player ship's berth at its start station.
 //! [`hull_price_cr`] prices a hull by its recipes: a worker's hire fee and a
@@ -26,15 +27,15 @@ pub mod prelude {
 }
 
 /// A ship root the player owns, parked at the station it names, docked at
-/// one of its ports: a Switch from a ship docked at the same station takes
-/// the player back into it. It carries
+/// one of its ports: a Switch from a hull docked at the same station, or
+/// from the station itself, gives the player control of it again. It carries
 /// [`OwnedShipMarker`](nova_gameplay::prelude::OwnedShipMarker).
 ///
 /// A parked hull is inert: nobody drives it, it is Neutral, every
 /// capability is off, and it is neither lootable nor a body of any cell. It
 /// freezes and thaws inside the station's record, and it despawns with the
-/// station ([`ParkedHulls`]). A Switch swaps it with the player's hull
-/// ([`ShipSwitchRequest`]).
+/// station ([`ParkedHulls`]). A Switch to it moves the player's control
+/// onto it, and it leaves the station's parked list.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[relationship(relationship_target = ParkedHulls)]
 pub struct ParkedHull(pub Entity);

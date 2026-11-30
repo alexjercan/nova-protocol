@@ -434,7 +434,7 @@ pub struct AutopilotDestinationUIMarker;
 
 /// The ship whose engaged GOTO destination this marker projects.
 #[derive(Component, Debug, Clone, Deref, DerefMut, Reflect)]
-struct AutopilotDestinationShipEntity(Entity);
+pub(crate) struct AutopilotDestinationShipEntity(Entity);
 
 /// Spawn-time settings for an [`autopilot_destination_hud`] layer: the ship
 /// whose engaged destination the pip projects, and the marker sprite to draw.

@@ -127,7 +127,6 @@ fn craft_app() -> App {
         ship_panel(),
     ]));
     app.init_resource::<CraftRuntime>();
-    app.init_resource::<nova_ship::prelude::StationHelm>();
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_message::<CraftStartCommand>();
     app.add_systems(

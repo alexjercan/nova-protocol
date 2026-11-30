@@ -49,9 +49,15 @@ pub(super) fn update_controller_target_rotation_torque(
             Without<SectionInactiveMarker>,
         ),
     >,
+    q_autopilots: Query<&Autopilot>,
 ) {
     let point_rotation = point_rotation.into_inner();
     let (spaceship, docked) = spaceship.into_inner();
+    // A controlled station holds its heading while a hull flies its final
+    // approach: the port it flies at must not swing away.
+    if approach_holds_station(spaceship, &q_autopilots) {
+        return;
+    }
     // A docked hull that does not drive its pair holds: the mouse still
     // swings the camera. Writing a command here would only fight the parked
     // helm that taking the helm resumes from.

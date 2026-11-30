@@ -29,6 +29,20 @@ use super::{
     },
     AIEngageGrace, AISpaceshipMarker,
 };
+// The rest of what `release_ai_control` takes off.
+use super::{
+    acquisition::{AIPointDefenseTarget, AIPrey, AITarget},
+    behavior::AIOrbitDirective,
+    follow::AIFollow,
+    maneuver::AIStandoffClearance,
+    mission::AIOrderInterruption,
+    passive::AIWaypointSlack,
+    AINonCombatant,
+};
+use crate::{
+    flight::prelude::{FlightArrivalStandoff, FlightAvoidMargin},
+    input::targeting::prelude::{SensorContacts, SensorRange},
+};
 
 /// An AI-controlled ship's behavior-state progress when its body froze: not
 /// the config it was built from, which the fresh spawn already reapplies.
@@ -184,6 +198,46 @@ pub fn thaw_ai(ship: &mut EntityCommands, frozen: FrozenAI) {
     if !frozen.refs.is_empty() {
         ship.insert(ThawedAIRefs(frozen.refs));
     }
+}
+
+/// Take the AI off `root`: its marker, everything the marker requires but
+/// the side, every directive the spawn wires, and the state the AI systems
+/// keep on it. A Switch runs it on the root the player takes control of,
+/// before the player marker goes on, so no AI system reads that root again
+/// and the player's targeting state replaces the AI's sensing.
+pub fn release_ai_control(world: &mut World, root: Entity) {
+    let Ok(mut entity) = world.get_entity_mut(root) else {
+        return;
+    };
+    entity.remove::<(
+        AISpaceshipMarker,
+        RetaliationTarget,
+        AIBehaviorState,
+        AITarget,
+        AIPointDefenseTarget,
+        AIThreat,
+        AIProvocation,
+        AIEvade,
+        SensorRange,
+        SensorContacts,
+    )>();
+    entity.remove::<(
+        AINonCombatant,
+        AIPatrolRoute,
+        AIOrbitDirective,
+        AILeash,
+        AIOrderInterruption,
+        AIEngageGrace,
+        AIEngageRange,
+        AIStandoffClearance,
+        AIPointDefenseRange,
+        AIWaypointSlack,
+        AIPrey,
+        AIFollow,
+        FollowFeed,
+        ThawedAIRefs,
+    )>();
+    entity.remove::<(FlightAvoidMargin, FlightArrivalStandoff)>();
 }
 
 /// Name the ships every thawed ship root's record names by id: its

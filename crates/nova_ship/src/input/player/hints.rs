@@ -289,6 +289,7 @@ pub(super) fn update_flight_verb_hints(
             Option<&DominantWell>,
             Option<&TravelLock>,
             Option<&DockedShip>,
+            Has<StationMarker>,
         ),
         With<PlayerSpaceshipMarker>,
     >,
@@ -304,11 +305,7 @@ pub(super) fn update_flight_verb_hints(
     ports: DockingPorts,
     admission: DockAdmission,
     sections: SectionHintQuery,
-    (bindings, features, station_helm): (
-        Option<Res<InputBindings>>,
-        Option<Res<InterfaceFeatures>>,
-        Res<StationHelm>,
-    ),
+    (bindings, features): (Option<Res<InputBindings>>, Option<Res<InterfaceFeatures>>),
     device: Res<InputDeviceType>,
 ) {
     // The rig is the gate, not the source: a row is drawn only while the rig
@@ -355,11 +352,11 @@ pub(super) fn update_flight_verb_hints(
     let (helm_key, helm_modifier) = chord("dock_helm", "autopilot_orbit");
 
     // Exactly one player ship, same rule as the Single-based observers.
-    let (ship, autopilot, dominant, travel, docked) = match q_ship.single() {
-        Ok((entity, autopilot, dominant, travel, docked)) => {
-            (Some(entity), autopilot, dominant, travel, docked)
+    let (ship, autopilot, dominant, travel, docked, hub) = match q_ship.single() {
+        Ok((entity, autopilot, dominant, travel, docked, hub)) => {
+            (Some(entity), autopilot, dominant, travel, docked, hub)
         }
-        Err(_) => (None, None, None, None, None),
+        Err(_) => (None, None, None, None, None, false),
     };
     let connection = docked.and_then(|docked| q_connections.get(docked.connection).ok());
     let helm_held = ship.is_some_and(|ship| {
@@ -569,9 +566,10 @@ pub(super) fn update_flight_verb_hints(
             key: dock_key,
             modifier: dock_modifier,
             pair: None,
-            // The station helm keeps the ship docked: no undock to offer.
-            shown: (docked.is_some() || lock_has_port) && station_helm.0.is_none(),
-            available: station_helm.0.is_none()
+            // A hub is never docked and never docks: DOCK does nothing on
+            // it, so it shows no chip.
+            shown: (docked.is_some() || lock_has_port) && !hub,
+            available: !hub
                 && (docked.is_some()
                     || ship.is_some_and(|ship| {
                         capabilities.dock_enabled
@@ -1263,7 +1261,6 @@ mod tests {
         };
 
         let mut app = App::new();
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
         app.add_plugins(bevy::state::app::StatesPlugin);
         app.init_state::<nova_gameplay::PauseStates>();

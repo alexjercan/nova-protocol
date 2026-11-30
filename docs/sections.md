@@ -227,8 +227,10 @@ dock, so a waiting step resumes. The step the player asked for writes one
 top step, removes it and every step that feeds it, keeps finished batches
 and refunds the items they hold, not the fees. The queue is saved as is on
 the ship's frozen state; a save is refused when its queue fails
-`ShipCraftQueue::faults` (`check_saved_jobs`). A Switch (`rehull_ship`)
-keeps the queue.
+`ShipCraftQueue::faults` (`check_saved_jobs`). Every hull runs its queue,
+ship or station: its craft site (`CraftStations::site`) is the station it is
+docked at, or the hull itself while it is a station. A Switch moves no queue:
+each hull keeps its own.
 
 ### Swapping a section
 
@@ -573,68 +575,72 @@ rebuild list and the station outlines. A header over the Hull panel holds the
 hull's line and Close, back to the Ships pane; leaving the Hull pane any
 other way clears the subject too.
 
-`plan_switch` (`nova_ship/src/sections/ship_switch.rs`) is the one rule for
-which ship the player may fly. The target is the player's: its own ship
-(`OwnedShipMarker`) or a ship it hires (`HireContract`), else `NotYours`. It
-is docked to the player's ship (`SwitchPlaceType::DockedPair`), or docked at
-the station the player's ship is docked at (`SwitchPlaceType::Station`),
+A station is a hull that cannot carry thrusters. The player controls one
+hull at a time, ship or station: the root with `PlayerSpaceshipMarker`.
+`plan_switch` (`nova_scenario/src/objects/switch.rs`) is the one rule for
+which hull the player may take. The target is the player's: a ship it owns
+(`OwnedShipMarker`: in the fleet or parked), a ship it hires
+(`HireContract`), a worker on its side (`StationAssignment` with
+`Allegiance::Player`) or a station it owns (`OwnedStationMarker`), else
+`NotYours`; a dead one is `Derelict`. The two are together: docked to each
+other, either way (`SwitchPlaceType::DockedPair`, a station being the hub of
+every dock at it), or both docked at one station (`SwitchPlaceType::Station`),
 else `Apart`. `SwitchTargets` reads it off the world. A Switch moves no
-credit and fires no buy event; it triggers `ShipSwitchRequest`, and
-`swap_hulls` (`nova_scenario/src/objects/station_hulls.rs`) keeps the
-player's ship root, so the HUD, the camera and the scenario id keep their
-owner: it freezes both hulls, rebuilds the root as the target
-(`rehull_ship`) at its pose with the start-role bindings for the new hull
-(`start_role_bindings`, each section's `section_default_bindings`: turrets
-LMB and RT, railguns R and View, torpedoes F and LB, the first emitter V and
-RT and each later one the next `MINING_KEYS` key; no old binding carries
-over). The root keeps its identity and credits and takes no job of the
-target: no `HireContract` and no station roster. The hull the player leaves
-takes the target's place, its hold whole, with 0 credits
-(`FrozenShip::left_in_place`). A fleet target's place is its fleet slot: the
-old hull spawns as that escort (`spawn_fleet_escort`) under the same
-generated id, side and `HireContract`, and with the target's
-`StationAssignment` and market, so a hired one is on the station's roster.
-On a docked pair it stays docked to the player; at a station it flies with
-the fleet from where it stood. When the hire ends, the ship in that place
-goes back to the station's run. A target that is no fleet ship, docked at
-the station, leaves its port to the old hull, which parks there as the
-player's own (`FrozenShip::parked`, `OwnedShipMarker`), docked again by
-`dock_parked_hulls`. `redock_switched_hull` docks the player's root with
-the partner, giving up with a warning after `REDOCK_FRAMES`.
-The Inventory pane lists the hold of a docked `OwnedShipMarker` ship as
-storage. `OwnedShipMarker` (`nova_gameplay`) is the one record that a ship
-is the player's: a parked hull and an escort the player owns carry it; a
-hired escort does not, as its hold stays its station's; a neutralized escort
-loses it with `PlayerFleetMarker`. The root takes the target's name. A
-docked ship that is neither the station's own parked hull nor a plain AI
-hull with an id, which freezes inside the station's record, keeps the
-station from retiring, so the player undocks a switched-to hull normally.
+credit, part or body; it triggers `ShipSwitchRequest`, and `switch_control`
+moves the control in place:
 
-### Station helm
+- The root left loses every part of it (`release_player_control`,
+  `nova_ship/src/input/player/control.rs`): the marker, the player
+  controller, every section binding, the point-defence mounts, the RCS and
+  weapon intents. Its guns stay its own and fire only under its AI.
+- The target loses its AI (`release_ai_control`), takes the start-role
+  bindings for its sections (`section_start_bindings`: turrets LMB and RT,
+  railguns R and View, torpedoes F and LB, the first emitter V and RT and
+  each later one the next `MINING_KEYS` key), the player's side and the
+  marker last. Every escort that followed the root left follows it.
+  `sync_open_world` moves the `WorldObserver` to it.
+- The root left takes up its own terms. A station gets its AI back and a
+  `StationPost::Fixed` at its centre of mass. A ship carries `FlownTerms`
+  while controlled: a worker flies its run again; a fleet ship returns to
+  its slot and hire; a ship of your own parks where it lies at the station
+  it is docked at (`ParkedHull`), or, docked to the target, joins the fleet.
+  A Switch that needs a fleet slot and finds none is refused (`FleetFull`).
 
-A station Switch moves no body. `StationHelm`
-(`nova_ship/src/sections/station_helm.rs`) names the owned station whose helm
-the player holds; the player's ship stays docked and keeps
-`PlayerSpaceshipMarker`. `plan_station_switch` (`ship_switch.rs`) is the
-rule: the station is the player's (`OwnedStationMarker`), not derelict, and
-the player's ship is docked at it, else `NotYours`, `Derelict` or `Apart`.
-The Stations pane offers Switch (`STATIONS_SWITCH`) on the docked station's
-detail only while the rule holds; `apply_station_helm_commands`
-(`nova_interface/src/deals/switch.rs`) panics on a command the rule refuses.
-While the helm holds, the chase camera anchors on the station and scales its
-offset by the station's `HullEnvelopeRadius`; `HullViewSubject` follows the
-helm as `HullSubjectType::Station`, read-only until refit takes it;
-`InventoryShips::pair` turns the pair round, the station's hold as own side
-and the player ship as an owned partner (Give and Take); the craft queue and
-the strip keep the ship's pair (`ship_pair`); `DockPress` and the dock hint
-hold off. The Ships pane adds a `Flown` row for the player's ship, whose
-Switch sets the helm to `None`; a ship Switch also clears it.
-`clear_lost_station_helm` sets it to `None` once the rule stops holding
-(station gone, sold, dead, or the ship undocked). The save keeps it as
-`SavedPlayer.station_helm`, the station's `GeneratedBodyId`;
-`resolve_station_helm` (`nova_world_base/src/save/transients.rs`) waits for
-the station to be live and refuses one that is not the player's, is dead, or
-is not the saved dock's partner.
+Each hull keeps its name, id, hold, balance, craft queue and jobs. A
+controlled ship belongs to no cell: the save keeps it in the player's record
+(`SavedControlledType::Ship`, with its `FlownTermsType`). A controlled
+station stays a body of its cell: the save keeps it in its cell's record
+and names it (`SavedControlledType::Station`); a Load arms the world around a
+bare observer at its saved pose, the station thaws with its Player
+controller and takes the marker, and the fleet thaws to follow it
+(`ResumedStationControl`).
+
+The Ships pane offers Switch (`SHIPS_SWITCH`) on fleet, parked and worker
+rows, and the Stations pane (`STATIONS_SWITCH`) on an owned station's
+detail, each while the rule holds; both raise `ShipSwitchCommand`
+(`nova_interface/src/deals/switch.rs`). The Inventory pane lists the hold
+of a docked `OwnedShipMarker` ship as storage. `OwnedShipMarker`
+(`nova_gameplay`) is the one record that a ship is the player's: a parked
+hull and an escort the player owns carry it; a hired escort does not, as its
+hold stays its station's; a neutralized escort loses it with
+`PlayerFleetMarker`.
+
+### The controlled hull
+
+Flight reads the controlled root, ship or station. RCS and turning work on
+any controlled root at the ship's `rcs_accel`; the station keeper stands
+down on a controlled station, and holds RCS and turn during a DOCK final
+approach at it. A D press on a hub does nothing, and its hint hides.
+
+The refit site (`StationSite`, `nova_interface/src/ship/rebuild.rs`) is the
+living station the controlled root is docked at, or the root itself while
+it is an owned, living station. Catalogue lists the site's `StationBuilds`.
+At another hull's site the parts come from the hull's hold first and the
+rest are bought from the station; the price goes to the station. A station
+at its own site pays from its own books: parts from its hold, the recipe's
+credits spent from its balance, nothing bought. A Thruster is refused on a
+station (`SectionAddRefusalType::NoDrive`, `SectionSwapRefusalType::NoDrive`).
+The fit counts the sections of every ship docked at the station.
 
 The Ships pane lists the docked station's own workers on offer as rows with
 Job `For hire` (`nova_interface/src/ships/view.rs`; the deal is
@@ -2266,11 +2272,10 @@ per contact. A symmetric rule - ram damage - wants both.
   `outward_berth`, `parked_hull_pose` -
   `crates/nova_ship/src/sections/parked_hull.rs`; the park and dock,
   `park_pending_hulls`, `dock_parked_hulls` -
-  `crates/nova_scenario/src/objects/parked_hulls.rs`; `swap_hulls` and
-  `redock_switched_hull` -
-  `crates/nova_scenario/src/objects/station_hulls.rs`; the Switch rule,
-  `plan_switch`, `SwitchTargets`, `ShipSwitchRequest` -
-  `crates/nova_ship/src/sections/ship_switch.rs`; the Ships pane:
+  `crates/nova_scenario/src/objects/parked_hulls.rs`; the Switch rule and
+  move, `plan_switch`, `SwitchTargets`, `ShipSwitchRequest`,
+  `switch_control`, `FlownTerms` -
+  `crates/nova_scenario/src/objects/switch.rs`; the Ships pane:
   `crates/nova_interface/src/ships/view.rs` and
   `crates/nova_interface/src/deals/switch.rs`; proof:
   `crates/nova_scenario/src/tests/station_switch.rs`.

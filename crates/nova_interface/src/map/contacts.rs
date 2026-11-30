@@ -563,9 +563,10 @@ pub(crate) fn body_jobs<'a>(
 /// Mint a stable [`MapContactCode`] for every contact that lacks one. Runs as a
 /// system (like `assign_section_codes`) so it sees entities spawned this frame;
 /// a new contact takes the next free index for its prefix. An existing code
-/// changes only across the objective boundary: an Objective contact whose code
-/// is not `OBJ-n`, or another contact whose code is, takes the next free index
-/// of its kind. The own ship is always the bare `SELF` prefix (exactly one);
+/// changes only across the objective and own-ship boundaries: an Objective
+/// contact whose code is not `OBJ-n`, or another contact whose code is, takes
+/// the next free index of its kind, and so does a hull left by a Switch that
+/// still reads `SELF`. The own ship is always the bare `SELF` prefix (exactly one);
 /// every other kind gets `PREFIX-n`.
 pub(crate) fn assign_map_contact_codes(mut commands: Commands, contacts: MapContacts) {
     // The highest index already handed out per prefix, so new contacts continue
@@ -574,11 +575,18 @@ pub(crate) fn assign_map_contact_codes(mut commands: Commands, contacts: MapCont
     let mut next: HashMap<&str, u32> = HashMap::new();
     let mut unassigned: Vec<(Entity, MapContactKind, String)> = Vec::new();
     let objective = MapContactKind::Objective.code_prefix();
+    let own = MapContactKind::OwnShip.code_prefix();
     for (entity, kind, sort_key) in contacts.classified() {
         let Ok(existing) = contacts.codes.get(entity) else {
             unassigned.push((entity, kind, sort_key));
             continue;
         };
+        // A Switch moves the own ship: the hull taken and the hull left
+        // each cross the own-ship boundary.
+        if (kind == MapContactKind::OwnShip) != (existing.0 == own) {
+            unassigned.push((entity, kind, sort_key));
+            continue;
+        }
         if let Some((prefix, index)) = existing
             .0
             .rsplit_once('-')

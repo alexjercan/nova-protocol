@@ -52,12 +52,15 @@
 
 use bevy::prelude::*;
 use nova_assets::prelude::LoadedSectionPacks;
-use nova_events::prelude::Meters;
+use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::{
     Chart, GameConsumables, GameItems, GameRecipes, GameTradeProfiles, JobPostings, Jobs,
     PlayerSpaceshipMarker, PresentationClock, StationVisits,
 };
-use nova_scenario::prelude::{CurrentScenario, MusicSystems, OpenWorldSession, ScenarioWorldType};
+use nova_scenario::prelude::{
+    thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
+    ScenarioWorldType,
+};
 use nova_ship::prelude::{FlightVerbHintSystems, GameStyles};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_ship::prelude::{
@@ -105,19 +108,19 @@ pub use crate::save::{
     write_world, FrozenTransient, FrozenTransientType, InterfaceRecord, RegisteredScenarios,
     ResumedInterface, ResumedWorld, SaveReason, SavedAICombat, SavedAutopilot,
     SavedAutopilotAction, SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark,
-    SavedChartMarkType, SavedComponentLock, SavedControls, SavedCraftPane, SavedDock,
-    SavedDockForecast, SavedDockHelm, SavedDockPlan, SavedFactionsPane, SavedFleet,
-    SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane,
-    SavedInterface, SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft,
-    SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
-    SavedJobsPickType, SavedLock, SavedMiningPhaseType, SavedObjective, SavedObjectiveLine,
-    SavedObjectiveType, SavedOrderStandoff, SavedPaneType, SavedPlayer, SavedProductionPane,
-    SavedShipAutopilot, SavedShipCombat, SavedShipJobFilterType, SavedShipKeyType,
-    SavedShipLegType, SavedShipOrder, SavedShipOrderType, SavedShipsPane, SavedSlotKey,
-    SavedSlotStateType, SavedStationBerth, SavedStationBerthType, SavedStationPickType,
-    SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint, WorldFolder, WorldListing,
-    WorldLock, WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader,
-    WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
+    SavedChartMarkType, SavedComponentLock, SavedControlledShip, SavedControlledType,
+    SavedControls, SavedCraftPane, SavedDock, SavedDockForecast, SavedDockHelm, SavedDockPlan,
+    SavedFactionsPane, SavedFleet, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder,
+    SavedFleetOrderType, SavedHullPane, SavedInterface, SavedInterfaceState,
+    SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
+    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedLock, SavedMiningPhaseType,
+    SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedOrderStandoff, SavedPaneType,
+    SavedPlayer, SavedProductionPane, SavedShipAutopilot, SavedShipCombat, SavedShipJobFilterType,
+    SavedShipKeyType, SavedShipLegType, SavedShipOrder, SavedShipOrderType, SavedShipsPane,
+    SavedSlotKey, SavedSlotStateType, SavedStationBerth, SavedStationBerthType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint,
+    WorldFolder, WorldListing, WorldLock, WorldRefusal, WorldResumeProgress, WorldResumeRefused,
+    WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
     WORLD_SAVE_VERSION,
 };
 pub use crate::{
@@ -217,19 +220,20 @@ pub mod prelude {
         write_world, FrozenTransient, FrozenTransientType, InterfaceRecord, RegisteredScenarios,
         ResumedInterface, ResumedWorld, SaveReason, SavedAICombat, SavedAutopilot,
         SavedAutopilotAction, SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark,
-        SavedChartMarkType, SavedComponentLock, SavedControls, SavedCraftPane, SavedDock,
-        SavedDockHelm, SavedDockPlan, SavedFactionsPane, SavedFleet, SavedFleetAutopilot,
-        SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType, SavedHullPane, SavedInterface,
-        SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
-        SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType,
-        SavedLock, SavedMiningPhaseType, SavedObjective, SavedObjectiveLine, SavedObjectiveType,
-        SavedOrderStandoff, SavedPaneType, SavedPlayer, SavedProductionPane, SavedShipAutopilot,
-        SavedShipCombat, SavedShipJobFilterType, SavedShipKeyType, SavedShipLegType,
-        SavedShipOrder, SavedShipOrderType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
-        SavedStationBerth, SavedStationBerthType, SavedStationPickType, SavedStationsPane,
-        SavedTableSort, SavedTurretAim, SavedWaypoint, WorldFolder, WorldListing, WorldLock,
-        WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession,
-        WorldSaveState, WorldSaveStatus, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
+        SavedChartMarkType, SavedComponentLock, SavedControlledShip, SavedControlledType,
+        SavedControls, SavedCraftPane, SavedDock, SavedDockHelm, SavedDockPlan, SavedFactionsPane,
+        SavedFleet, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType,
+        SavedHullPane, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
+        SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType,
+        SavedJobsPane, SavedJobsPickType, SavedLock, SavedMiningPhaseType, SavedObjective,
+        SavedObjectiveLine, SavedObjectiveType, SavedOrderStandoff, SavedPaneType, SavedPlayer,
+        SavedProductionPane, SavedShipAutopilot, SavedShipCombat, SavedShipJobFilterType,
+        SavedShipKeyType, SavedShipLegType, SavedShipOrder, SavedShipOrderType, SavedShipsPane,
+        SavedSlotKey, SavedSlotStateType, SavedStationBerth, SavedStationBerthType,
+        SavedStationPickType, SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint,
+        WorldFolder, WorldListing, WorldLock, WorldRefusal, WorldResumeProgress,
+        WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus,
+        WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
     };
 }
 
@@ -315,7 +319,6 @@ impl Plugin for NovaWorldBasePlugin {
     fn build(&self, app: &mut App) {
         trace!("NovaWorldBasePlugin: build");
         // Owned by `nova_ship`; the save snapshots and restores it.
-        app.init_resource::<nova_ship::prelude::StationHelm>();
 
         app.add_plugins(NovaWorldPlugin::<NovaLayeredWorld>::default());
         app.add_plugins(EncounterPlugin);
@@ -598,11 +601,14 @@ fn sync_open_world(world: &mut World) {
         .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
         .iter(world)
         .collect();
-    let player = match players.as_slice() {
-        [] => {
-            disarm(world);
-            return;
-        }
+    let observer = match players.as_slice() {
+        [] => match station_resume_observer(world) {
+            Some(observer) => observer,
+            None => {
+                disarm(world);
+                return;
+            }
+        },
         [player] => *player,
         many => panic!(
             "nova_world_base: a generated-world scenario holds {} player ships {many:?}; the \
@@ -621,8 +627,24 @@ fn sync_open_world(world: &mut World) {
             resumed.id.0
         );
     }
-    if !world.entity(player).contains::<WorldObserver>() {
-        world.entity_mut(player).insert(WorldObserver);
+    // The observer is the hull the player controls: a Switch moves it.
+    let others: Vec<Entity> = world
+        .query_filtered::<Entity, With<WorldObserver>>()
+        .iter(world)
+        .filter(|entity| *entity != observer)
+        .collect();
+    for other in others {
+        if world.get::<StationResumeObserver>(other).is_some() {
+            world.entity_mut(other).despawn();
+        } else {
+            world.entity_mut(other).remove::<WorldObserver>();
+        }
+    }
+    if !world.entity(observer).contains::<WorldObserver>() {
+        world.entity_mut(observer).insert(WorldObserver);
+    }
+    if players.len() == 1 {
+        resume_station_fleet(world, observer);
     }
     let Some(loaded) = world.get_resource::<LoadedSectionPacks>() else {
         panic!(
@@ -698,6 +720,81 @@ fn sync_open_world(world: &mut World) {
     if armed != Some(&config) {
         world.insert_resource(config);
     }
+}
+
+/// The bare observer a Load of a world where the player controls a station
+/// arms around until the station's cell thaws it: no body, at the station's
+/// saved pose.
+#[derive(Component)]
+struct StationResumeObserver;
+
+/// The bare observer of a Load that resumes control of a station
+/// ([`ResumedStationControl`]), spawned at the station's saved pose on the
+/// first call; `None` for any other world.
+///
+/// # Panics
+///
+/// On a station the saved ledger does not keep: the save checks it first.
+fn station_resume_observer(world: &mut World) -> Option<Entity> {
+    let id = world
+        .get_resource::<ResumedStationControl>()?
+        .station
+        .to_string();
+    if let Some(observer) = world
+        .query_filtered::<Entity, With<StationResumeObserver>>()
+        .iter(world)
+        .next()
+    {
+        return Some(observer);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let resumed = world
+        .get_resource::<save::ResumedWorld>()
+        .map(|resumed| &resumed.sectors);
+    #[cfg(target_arch = "wasm32")]
+    let resumed = None;
+    let sectors = resumed.unwrap_or_else(|| world.resource::<FrozenSectors>());
+    let pose = sectors
+        .iter()
+        .flat_map(|(_, record)| record.each_body())
+        .find(|body| body.id() == Some(id.as_str()))
+        .map(|body| body.transform())
+        .unwrap_or_else(|| {
+            panic!("nova_world_base: the controlled station '{id}' is in no saved sector")
+        });
+    info!("nova_world_base: the world arms around the controlled station '{id}'");
+    Some(
+        world
+            .spawn((
+                StationResumeObserver,
+                WorldObserver,
+                pose,
+                GlobalTransform::from(pose),
+            ))
+            .id(),
+    )
+}
+
+/// Once the controlled station of a Load stands with the control, thaw the
+/// fleet that follows it and end the resume of its control.
+fn resume_station_fleet(world: &mut World, player: Entity) {
+    let Some(resumed) = world.get_resource::<ResumedStationControl>() else {
+        return;
+    };
+    let id = resumed.station.clone();
+    assert_eq!(
+        world.get::<GeneratedBodyId>(player),
+        Some(&id),
+        "nova_world_base: a Load resumed control of the station '{id}' and another hull took it"
+    );
+    let ResumedStationControl { fleet, .. } = world
+        .remove_resource::<ResumedStationControl>()
+        .expect("checked above");
+    let mut commands = world.commands();
+    for escort in fleet {
+        thaw_fleet_escort(&mut commands, escort, player);
+    }
+    world.flush();
 }
 
 /// Remove the config, if one is armed. `nova_world`'s `Cleanup` sees the

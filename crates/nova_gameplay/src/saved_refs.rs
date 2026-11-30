@@ -89,6 +89,14 @@ pub enum SavedTargetRef {
     /// Another saved transient (a torpedo, rock chunk, detached piece or
     /// shed fixture), by its index in the same save's transient list.
     Transient(usize),
+    /// A hull parked at a station, which has no id: the station's id and
+    /// the hull's place in its park order, which the station's record keeps.
+    Parked {
+        /// The station the hull is parked at.
+        station: SavedBodyRef,
+        /// The hull's index in the station's park order.
+        index: usize,
+    },
 }
 
 /// A live collider a saved transient points at: the body it hangs off, and

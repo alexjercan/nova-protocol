@@ -76,8 +76,9 @@ use nova_gameplay::prelude::{
     PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
-    FleetEscort, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns, GameStartRoles,
-    SavedMusic, SavedScenario, ScenarioId, ShipDesignSource, StartRoleDesignId, StartingStation,
+    FleetEscort, FlownTermsType, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns,
+    GameStartRoles, SavedMusic, SavedScenario, ScenarioId, ShipDesignSource, StartRoleDesignId,
+    StartingStation,
 };
 use nova_ship::prelude::{
     CameraView, RcsBudget, SavedRepairWorkType, SavedTorpedoTarget, FLEET_SIDES,
@@ -405,14 +406,64 @@ pub struct WorldSaveState {
     pub interface: SavedInterface,
 }
 
-/// The player ship as it was saved.
+/// The player as it was saved: the hull it controls, its camera, its fleet
+/// and its controls.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedPlayer {
-    /// The scenario id the player ship is spawned by.
+    /// The hull the player controls.
+    pub controlled: SavedControlledType,
+    /// The player's camera: the chase anchor, looks, zoom and burn push.
+    pub view: CameraView,
+    /// The escorts that follow the controlled hull, in id order. They
+    /// belong to no sector: they cross cells with the player, so the
+    /// player's record keeps them.
+    pub fleet: Vec<FleetEscort>,
+    /// The autopilot order, locks, RCS command and dock of the controlled
+    /// hull.
+    pub controls: SavedControls,
+    /// The Hold and Dock orders of the escorts in `fleet`, in escort id
+    /// order. An escort on Follow has none.
+    pub fleet_orders: Vec<SavedFleetOrder>,
+}
+
+impl SavedPlayer {
+    /// The id of the hull the player controls.
+    pub fn controlled_id(&self) -> String {
+        match &self.controlled {
+            SavedControlledType::Ship(ship) => ship.id.0.clone(),
+            SavedControlledType::Station(station) => station.to_string(),
+        }
+    }
+
+    /// The controlled ship's id and record; `None` while the player
+    /// controls a station, which its cell's record keeps.
+    pub fn controlled_ship(&self) -> Option<(&str, &FrozenShip)> {
+        match &self.controlled {
+            SavedControlledType::Ship(ship) => Some((&ship.id.0, &ship.ship)),
+            SavedControlledType::Station(_) => None,
+        }
+    }
+}
+
+/// The hull the player controls, as it was saved.
+#[derive(Debug, Serialize, Deserialize)]
+pub enum SavedControlledType {
+    /// A ship: it belongs to no cell, so the player's record keeps it.
+    Ship(SavedControlledShip),
+    /// An owned station: its cell's record keeps it, under this id. The
+    /// Load refuses a station the save does not keep, one that is not the
+    /// player's, and a dead one.
+    Station(GeneratedBodyId),
+}
+
+/// A ship the player controls, as it was saved.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedControlledShip {
+    /// The scenario id the ship is spawned by.
     pub id: EntityId,
-    /// The name the ship shows. A Switch gives the player's ship the name of
-    /// the hull it took, so the authored name of the spawn is not it.
+    /// The name the ship shows.
     pub name: String,
     /// Its pose, in engine units.
     pub transform: Transform,
@@ -420,22 +471,8 @@ pub struct SavedPlayer {
     pub motion: (Vec3, Vec3),
     /// The ship itself.
     pub ship: FrozenShip,
-    /// The player's camera: the chase anchor, looks, zoom and burn push.
-    pub view: CameraView,
-    /// The escorts that follow the player ship, in id order. They belong to
-    /// no sector: they cross cells with the player, so the player's record
-    /// keeps them.
-    pub fleet: Vec<FleetEscort>,
-    /// The autopilot order, locks, RCS magazine and dock of the ship.
-    pub controls: SavedControls,
-    /// The Hold and Dock orders of the escorts in `fleet`, in escort id
-    /// order. An escort on Follow has none.
-    pub fleet_orders: Vec<SavedFleetOrder>,
-    /// The owned station whose helm the player holds while the ship stays
-    /// docked there (`StationHelm`), or `None` while it flies its ship. The
-    /// Load refuses a station that is not live, not the player's, dead, or
-    /// not the ship's dock partner.
-    pub station_helm: Option<GeneratedBodyId>,
+    /// What it returns to when the player leaves it.
+    pub terms: FlownTermsType,
 }
 
 /// One world folder under the worlds root.
@@ -812,8 +849,11 @@ fn read_state(
 /// Load checks on open, so a save whose lock, order or dock lost its target
 /// refuses rather than drop it.
 fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
-    let mut ships: BTreeMap<&str, &FrozenShip> =
-        BTreeMap::from([(state.player.id.0.as_str(), &state.player.ship)]);
+    let mut ships: BTreeMap<&str, &FrozenShip> = state
+        .player
+        .controlled_ship()
+        .into_iter()
+        .collect::<BTreeMap<_, _>>();
     ships.extend(
         state
             .player
@@ -850,8 +890,9 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
     let canister = |id: CargoCanisterRuntimeId| canisters.contains(&id);
     let section =
         |ship: &str, section: &str| ships.get(ship).map(|frozen| frozen.has_section(section));
+    let controlled = state.player.controlled_id();
     state.player.controls.validate(
-        &state.player.id.0,
+        &controlled,
         &controls::SavedReferents {
             body: &body,
             canister: &canister,
@@ -880,12 +921,12 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
             section: &section,
         },
     )?;
-    let flown = |id: &str| ship(id) || state.player.id.0 == id || escort(id);
+    let flown = |id: &str| ship(id) || controlled == id || escort(id);
     dock_forecasts::validate_dock_forecasts(&state.dock_forecasts, &flown)?;
     let own = |id: &str| ship(id) || escort(id);
     let target = |what: &str, target: &SavedTargetRef| match target {
         SavedTargetRef::Body(SavedBodyRef(id))
-            if body(&id.0) || state.player.id.0 == id.0 || escort(&id.0) =>
+            if body(&id.0) || controlled == id.0 || escort(&id.0) =>
         {
             Ok(())
         }
@@ -1368,10 +1409,9 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
                 .map_err(|fault| format!("{owner} prices by {fault}"))
         })
     };
-    check_market(
-        &state.player.ship,
-        &format!("the player ship '{}'", state.player.id.0),
-    )?;
+    if let Some((id, ship)) = state.player.controlled_ship() {
+        check_market(ship, &format!("the player ship '{id}'"))?;
+    }
     for escort in &state.player.fleet {
         check_market(&escort.ship, &format!("the escort '{}'", escort.id.0))?;
     }
@@ -1422,11 +1462,12 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
     let unknown = |mut ids: &mut dyn Iterator<Item = &ItemDesignId>| {
         Iterator::find(&mut ids, |item| items.get(item).is_none()).cloned()
     };
-    if let Some(item) = unknown(&mut state.player.ship.item_ids()) {
-        return Err(format!(
-            "unknown item '{item}' held by the player ship '{}'",
-            state.player.id.0
-        ));
+    if let Some((id, ship)) = state.player.controlled_ship() {
+        if let Some(item) = unknown(&mut ship.item_ids()) {
+            return Err(format!(
+                "unknown item '{item}' held by the player ship '{id}'"
+            ));
+        }
     }
     if let Some(item) = unknown(&mut state.player.controls.item_ids()) {
         return Err(format!(
@@ -1503,10 +1544,9 @@ fn check_saved_stock(state: &WorldSaveState, items: &GameItems) -> Result<(), St
         }
         Ok(())
     };
-    check_hold(
-        &state.player.ship,
-        &format!("the player ship '{}'", state.player.id.0),
-    )?;
+    if let Some((id, ship)) = state.player.controlled_ship() {
+        check_hold(ship, &format!("the player ship '{id}'"))?;
+    }
     for escort in &state.player.fleet {
         check_hold(&escort.ship, &format!("the escort '{}'", escort.id.0))?;
     }
@@ -1727,10 +1767,9 @@ fn check_saved_jobs(
         }
         Ok(())
     };
-    check(
-        &state.player.ship,
-        &format!("the player ship '{}'", state.player.id.0),
-    )?;
+    if let Some((id, ship)) = state.player.controlled_ship() {
+        check(ship, &format!("the player ship '{id}'"))?;
+    }
     for escort in &state.player.fleet {
         check(&escort.ship, &format!("the escort '{}'", escort.id.0))?;
     }
@@ -1785,10 +1824,9 @@ fn check_saved_rcs(state: &WorldSaveState, designs: &GameShipDesigns) -> Result<
         }
         Ok(())
     };
-    check_rcs(
-        &state.player.ship,
-        &format!("the player ship '{}'", state.player.id.0),
-    )?;
+    if let Some((id, ship)) = state.player.controlled_ship() {
+        check_rcs(ship, &format!("the player ship '{id}'"))?;
+    }
     for escort in &state.player.fleet {
         check_rcs(&escort.ship, &format!("the escort '{}'", escort.id.0))?;
     }
@@ -1885,8 +1923,11 @@ impl std::fmt::Display for SavedIdFault {
 /// and a Load checks before it opens.
 fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
     let mut ids = BTreeSet::new();
-    let mut ships: BTreeMap<&str, &FrozenShip> =
-        BTreeMap::from([(state.player.id.0.as_str(), &state.player.ship)]);
+    let mut ships: BTreeMap<&str, &FrozenShip> = state
+        .player
+        .controlled_ship()
+        .into_iter()
+        .collect::<BTreeMap<_, _>>();
     ships.extend(
         state
             .player
@@ -1918,6 +1959,26 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
                 }
             }
             _ => {}
+        }
+    }
+    if let SavedControlledType::Station(controlled) = &state.player.controlled {
+        let id = controlled.to_string();
+        let kept = bodies.iter().find_map(|body| match body.body() {
+            FrozenBodyType::Station(frozen, _) if body.id() == Some(id.as_str()) => Some(frozen),
+            _ => None,
+        });
+        match kept {
+            None => {
+                return Err(SavedIdFault::Dangling(format!(
+                    "the controlled station '{controlled}' is not saved"
+                )))
+            }
+            Some(frozen) if !frozen.owned() || frozen.ship().is_derelict() => {
+                return Err(SavedIdFault::Dangling(format!(
+                    "the controlled station '{controlled}' is not a living station of the player"
+                )))
+            }
+            Some(_) => {}
         }
     }
     for station in &bodies {
@@ -1980,7 +2041,11 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
             }
         }
     }
-    let ids_saved = std::iter::once(state.player.id.0.as_str())
+    let ids_saved = state
+        .player
+        .controlled_ship()
+        .map(|(id, _)| id)
+        .into_iter()
         .chain(state.player.fleet.iter().map(|escort| escort.id.0.as_str()))
         .chain(bodies.iter().filter_map(|body| body.id()));
     for id in ids_saved {
@@ -2057,6 +2122,17 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
                 );
             }
             Some(SavedTargetRef::Transient(_)) => {}
+            Some(SavedTargetRef::Parked {
+                station: SavedBodyRef(id),
+                ..
+            }) => {
+                if !ids.contains(id.0.as_str()) {
+                    return dangling(
+                        index,
+                        format!("its target's station '{}' is not saved", id.0),
+                    );
+                }
+            }
         }
     }
     Ok(())

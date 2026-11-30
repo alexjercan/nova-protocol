@@ -59,7 +59,7 @@ pub use self::{
     acquisition::{AIPointDefenseRange, AIPointDefenseTarget, AIPrey, AITarget},
     behavior::{AIBehaviorState, AIEngageRange, AILeash, AIOrbitDirective, AIPatrolRoute},
     follow::{formation_goal, AIFollow, AI_FOLLOW_CLOSING_SPEED, AI_FOLLOW_GAP},
-    frozen::{freeze_ai, resolve_thawed_ship_refs, thaw_ai, FrozenAI},
+    frozen::{freeze_ai, release_ai_control, resolve_thawed_ship_refs, thaw_ai, FrozenAI},
     guns::AI_FIRE_RANGE_FACTOR,
     maneuver::{AIStandoffClearance, AI_STANDOFF_OUTER_EDGE},
     mission::AIOrderInterruption,
@@ -115,15 +115,16 @@ pub(super) fn sense_and_pick(world: &mut World) {
 /// The AI behaviour, threat, patrol and target components and `SpaceshipAIInputPlugin`.
 pub mod prelude {
     pub use super::{
-        formation_goal, freeze_ai, freeze_last_attacker, resolve_damage_attacker,
-        resolve_thawed_ship_refs, thaw_ai, thaw_last_attacker, AIBehaviorState, AIEngageGrace,
-        AIEngageRange, AIEvade, AIFollow, AILeash, AINonCombatant, AIOrbitDirective,
-        AIOrderInterruption, AIPatrolRoute, AIPointDefenseRange, AIPointDefenseTarget, AIPrey,
-        AIProvocation, AIRailgun, AISpaceshipMarker, AIStandoffClearance, AITarget, AIThreat,
-        AIWaypointSlack, DamageAttacker, FrozenAI, FrozenLastAttacker, FrozenProvocationTally,
-        LastAttacker, ShipProvoked, SpaceshipAIInputPlugin, AI_FIRE_RANGE_FACTOR,
-        AI_FOLLOW_CLOSING_SPEED, AI_FOLLOW_GAP, AI_STANDOFF_OUTER_EDGE, AI_TORPEDO_MAX_RANGE,
-        LAST_ATTACKER_WINDOW, NEUTRAL_RETALIATION_THRESHOLD,
+        formation_goal, freeze_ai, freeze_last_attacker, release_ai_control,
+        resolve_damage_attacker, resolve_thawed_ship_refs, thaw_ai, thaw_last_attacker,
+        AIBehaviorState, AIEngageGrace, AIEngageRange, AIEvade, AIFollow, AILeash, AINonCombatant,
+        AIOrbitDirective, AIOrderInterruption, AIPatrolRoute, AIPointDefenseRange,
+        AIPointDefenseTarget, AIPrey, AIProvocation, AIRailgun, AISpaceshipMarker,
+        AIStandoffClearance, AITarget, AIThreat, AIWaypointSlack, DamageAttacker, FrozenAI,
+        FrozenLastAttacker, FrozenProvocationTally, LastAttacker, ShipProvoked,
+        SpaceshipAIInputPlugin, AI_FIRE_RANGE_FACTOR, AI_FOLLOW_CLOSING_SPEED, AI_FOLLOW_GAP,
+        AI_STANDOFF_OUTER_EDGE, AI_TORPEDO_MAX_RANGE, LAST_ATTACKER_WINDOW,
+        NEUTRAL_RETALIATION_THRESHOLD,
     };
 }
 

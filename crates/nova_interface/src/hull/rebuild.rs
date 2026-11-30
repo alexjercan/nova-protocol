@@ -23,7 +23,10 @@
 //! Touch this module when changing what the Missing table or the Rebuild
 //! block shows or what Rebuild takes.
 
-use std::collections::{BTreeMap, HashSet};
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::LazyLock,
+};
 
 use bevy::{ecs::system::SystemParam, prelude::*, ui_widgets::Activate};
 use nova_events::prelude::{CreditChangeCauseType, EntityId};
@@ -132,6 +135,7 @@ pub(crate) struct StationSite<'w, 's> {
             Option<&'static StationServices>,
             Option<&'static StationBuilds>,
             Has<DerelictShipMarker>,
+            Has<OwnedStationMarker>,
         ),
         With<StationMarker>,
     >,
@@ -170,51 +174,137 @@ pub(crate) struct StationSite<'w, 's> {
 /// past the largest catalogue part.
 pub(crate) const PARTNER_REACH_MARGIN: f32 = 4.0;
 
-/// What [`StationSite::resolve`] found: the player ship, its design, its
-/// live sections, and the partner it is docked with, whether that partner
-/// is a living station offering the service asked about, and the section
+/// What [`StationSite::resolve`] found: the controlled hull, its design,
+/// its live sections, and its site: the root it is docked with, or the hull
+/// itself while it is an owned, living station, with whether that site is a
+/// living station offering the service asked about, and the section
 /// prototypes it builds.
 pub(crate) struct ResolvedSite<'a> {
     pub(crate) player: Entity,
     pub(crate) design: &'a ShipDesignSections,
     pub(crate) live: Vec<LiveSection>,
     pub(crate) partner: Option<(Entity, bool, &'a [String])>,
-    /// The player ship's port the dock holds by, while it is docked.
+    /// The controlled hull's port the dock holds by, while it is docked.
     pub(crate) port: Option<Entity>,
 }
 
+/// The holds a site payment reads and moves: every hull's hold, balance and
+/// reports.
+pub(crate) type SiteHolds<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static mut ShipInventory,
+        &'static mut ShipCredits,
+        &'static mut ShipInventoryReports,
+    ),
+>;
+
+/// The stock a station refitting at itself buys from: none. Its parts come
+/// from its own hold.
+static NO_STOCK: LazyLock<ShipInventory> = LazyLock::new(ShipInventory::default);
+
+impl ResolvedSite<'_> {
+    /// Whether the controlled hull is its own site: an owned, living station.
+    pub(crate) fn own_site(&self) -> bool {
+        self.partner.is_some_and(|(site, ..)| site == self.player)
+    }
+
+    /// The site's stock and balance a plan reads: the docked station's, or
+    /// at the hull's own site none, as it pays from its own books.
+    /// `hold` reads a hull's hold and balance.
+    pub(crate) fn site_stock<'h>(
+        &self,
+        hold: impl FnOnce(Entity) -> Option<(&'h ShipInventory, u32)>,
+    ) -> Option<(&'h ShipInventory, u32)> {
+        let (site, ..) = self.partner?;
+        if site == self.player {
+            return Some((&NO_STOCK, 0));
+        }
+        hold(site)
+    }
+
+    /// The [`StationPartner`] a plan reads from the site and its `stock`.
+    pub(crate) fn station_partner<'a>(
+        &'a self,
+        stock: Option<(&'a ShipInventory, u32)>,
+    ) -> Option<StationPartner<'a>> {
+        let station_hull = self.own_site();
+        self.partner.zip(stock).map(
+            |((_, offers, builds), (stock, credits_cr))| StationPartner {
+                offers,
+                builds,
+                stock,
+                credits_cr,
+                station_hull,
+            },
+        )
+    }
+
+    /// Pay a planned `payment` at the site: the parts from the controlled
+    /// hull's hold, the bought parts from the station's, and the price from
+    /// the hull to the station. At its own site a station spends the price
+    /// from its balance.
+    ///
+    /// # Panics
+    ///
+    /// With no site, or a hold missing: a planned payment has both.
+    pub(crate) fn pay(
+        &self,
+        holds: &mut SiteHolds<'_, '_>,
+        payment: &RecipePayment,
+        cause: CreditChangeCauseType,
+    ) {
+        let (station, ..) = self.partner.expect("a planned payment has a site");
+        if station == self.player {
+            let (mut own, mut own_cr, mut reports) = holds
+                .get_mut(self.player)
+                .expect("the controlled hull carries a hold");
+            assert!(
+                payment.bought.is_empty(),
+                "a station refitting at itself buys nothing"
+            );
+            for (item, &count) in &payment.from_hold {
+                own.remove(item, count);
+            }
+            let spent_cr = own_cr.0 - payment.price_cr;
+            reports.change_credits(&mut own_cr, spent_cr, cause);
+            return;
+        }
+        let Ok(
+            [(mut own, mut own_cr, mut own_reports), (mut stock, mut station_cr, mut station_reports)],
+        ) = holds.get_many_mut([self.player, station])
+        else {
+            panic!("the controlled hull and station {station:?} each carry a hold");
+        };
+        for (item, &count) in &payment.from_hold {
+            own.remove(item, count);
+        }
+        for (item, &count) in &payment.bought {
+            stock.remove(item, count);
+        }
+        let paid_cr = own_cr.0 - payment.price_cr;
+        let earned_cr = station_cr.0 + payment.price_cr;
+        own_reports.change_credits(&mut own_cr, paid_cr, cause);
+        station_reports.change_credits(&mut station_cr, earned_cr, cause);
+    }
+}
+
 impl StationSite<'_, '_> {
-    /// The partner the player ship `player` is docked with through `docked`,
-    /// whether it is a living station that offers `service`, and the section
-    /// prototypes it builds: its [`StationBuilds`], none for a partner that
-    /// is no station.
+    /// Whether `site` is a living station that offers `service`, and the
+    /// section prototypes it builds: its [`StationBuilds`], none for a site
+    /// that is no station.
     ///
     /// # Panics
     ///
     /// On a station that carries [`StationServices`] without
     /// [`StationBuilds`]: every station root spawns and thaws with both.
-    fn partner(
-        &self,
-        player: Entity,
-        docked: &DockedShip,
-        service: StationServiceType,
-    ) -> (Entity, bool, &[String]) {
-        let connection = self.connections.get(docked.connection).unwrap_or_else(|_| {
-            panic!(
-                "player ship {player:?} is docked through {:?}, which has no DockingConnection",
-                docked.connection
-            )
-        });
-        let other = if connection.first_ship == player {
-            connection.second_ship
-        } else {
-            connection.first_ship
-        };
-        let (offers, builds) = match self.stations.get(other) {
-            Ok((services, builds, derelict)) => {
+    fn offers(&self, site: Entity, service: StationServiceType) -> (bool, &[String]) {
+        match self.stations.get(site) {
+            Ok((services, builds, derelict, _)) => {
                 let builds = match (services, builds) {
                     (Some(_), None) => {
-                        panic!("station {other:?} carries StationServices but no StationBuilds")
+                        panic!("station {site:?} carries StationServices but no StationBuilds")
                     }
                     (_, Some(builds)) => builds.0.as_slice(),
                     (None, None) => &[],
@@ -227,23 +317,64 @@ impl StationSite<'_, '_> {
                 (shown && station_offers(services, derelict, service), builds)
             }
             Err(_) => (false, &[][..]),
-        };
-        (other, offers, builds)
+        }
     }
 
-    /// Whether the `service` gate holds: the player ship has a design and is
-    /// docked with a living station that offers `service`. Reads no
+    /// The site of the controlled hull `player` for `service`: the root it
+    /// is docked with through `docked`, else, for a refit or a rebuild, the
+    /// hull itself while it is an owned, living station.
+    fn site(
+        &self,
+        player: Entity,
+        docked: Option<&DockedShip>,
+        service: StationServiceType,
+    ) -> Option<(Entity, bool, &[String])> {
+        let site = match docked {
+            Some(docked) => {
+                let connection = self.connections.get(docked.connection).unwrap_or_else(|_| {
+                    panic!(
+                        "hull {player:?} is docked through {:?}, which has no DockingConnection",
+                        docked.connection
+                    )
+                });
+                if connection.first_ship == player {
+                    connection.second_ship
+                } else {
+                    connection.first_ship
+                }
+            }
+            None => {
+                let own = matches!(
+                    service,
+                    StationServiceType::Refit | StationServiceType::Rebuild
+                ) && self
+                    .stations
+                    .get(player)
+                    .is_ok_and(|(.., derelict, owned)| owned && !derelict);
+                if !own {
+                    return None;
+                }
+                player
+            }
+        };
+        let (offers, builds) = self.offers(site, service);
+        Some((site, offers, builds))
+    }
+
+    /// Whether the `service` gate holds: the controlled hull has a design
+    /// and its site is a living station that offers `service`. Reads no
     /// sections, so a list can ask every frame.
     pub(crate) fn gate(&self, service: StationServiceType) -> bool {
         self.player
             .single()
             .ok()
-            .and_then(|(player, design, docked, _)| design.and(docked).map(|d| (player, d)))
-            .is_some_and(|(player, docked)| self.partner(player, docked, service).1)
+            .filter(|(_, design, ..)| design.is_some())
+            .and_then(|(player, _, docked, _)| self.site(player, docked, service))
+            .is_some_and(|(_, offers, _)| offers)
     }
 
-    /// The player ship and its facts for `service`, or `None` when there is
-    /// no player ship or it has no design to plan from.
+    /// The controlled hull and its facts for `service`, or `None` when there
+    /// is no controlled hull or it has no design to plan from.
     pub(crate) fn resolve(&self, service: StationServiceType) -> Option<ResolvedSite<'_>> {
         let (player, design, docked, children) = self.player.single().ok()?;
         let design = design?;
@@ -260,7 +391,7 @@ impl StationSite<'_, '_> {
                 working: !inactive,
             })
             .collect();
-        let partner = docked.map(|docked| self.partner(player, docked, service));
+        let partner = self.site(player, docked, service);
         let port = docked
             .and_then(|docked| self.connections.get(docked.connection).ok())
             .map(|connection| {
@@ -317,7 +448,10 @@ impl StationSite<'_, '_> {
             .collect();
         self.outside
             .iter()
-            .filter(|(root, ..)| root.parent() == partner || berthed.contains(&root.parent()))
+            .filter(|(root, ..)| {
+                (root.parent() == partner && partner != resolved.player)
+                    || berthed.contains(&root.parent())
+            })
             .map(|(_, pose, collider)| {
                 let local = pose.reparented_to(ship);
                 PlacedSectionCollider {
@@ -371,21 +505,15 @@ impl ResolvedSite<'_> {
             })
             .collect();
         let facts = lost_section_facts(section, &live);
-        let site = match self.partner {
-            None => RebuildSiteType::Field,
-            Some((_, offers, builds)) => {
-                let (stock, credits_cr) =
-                    partner.expect("a docked partner carries a ShipInventory and ShipCredits");
-                RebuildSiteType::Station {
-                    partner: StationPartner {
-                        offers,
-                        builds,
-                        stock,
-                        credits_cr,
-                    },
-                    own_cr,
-                }
+        let site = match self.station_partner(partner) {
+            None => {
+                assert!(
+                    self.partner.is_none(),
+                    "a site carries a ShipInventory and ShipCredits"
+                );
+                RebuildSiteType::Field
             }
+            Some(partner) => RebuildSiteType::Station { partner, own_cr },
         };
         plan_section_rebuild(
             items,
@@ -688,11 +816,7 @@ pub(crate) fn apply_hull_rebuild_commands(
     mut commands: Commands,
     items: Option<Res<GameItems>>,
     site: StationSite,
-    mut q_holds: Query<(
-        &mut ShipInventory,
-        &mut ShipCredits,
-        &mut ShipInventoryReports,
-    )>,
+    mut q_holds: SiteHolds,
     mut q_jobs: Query<&mut ShipRepairJobs>,
     bank: Option<Res<SoundBank<UiSfx>>>,
 ) {
@@ -730,10 +854,12 @@ pub(crate) fn apply_hull_rebuild_commands(
                 .get(resolved.player)
                 .expect("the player ship carries a ShipInventory and ShipCredits");
             let free = jobs.cloned().unwrap_or_default().free_hold(own);
-            let partner = resolved
-                .partner
-                .and_then(|(partner, ..)| q_holds.get(partner).ok())
-                .map(|(stock, credits, _)| (stock, credits.0));
+            let partner = resolved.site_stock(|site| {
+                q_holds
+                    .get(site)
+                    .ok()
+                    .map(|(stock, credits, _)| (stock, credits.0))
+            });
             resolved.plan(&items, section, &free, own_cr.0, partner)
         };
         let rebuild = match planned {
@@ -745,7 +871,7 @@ pub(crate) fn apply_hull_rebuild_commands(
         };
         rebuilt = true;
         play_menu_select(&mut commands, bank.as_deref());
-        let Some((station, ..)) = resolved.partner else {
+        if resolved.partner.is_none() {
             let job = RepairJob::field_rebuild(
                 section.id.clone(),
                 code.clone(),
@@ -761,23 +887,11 @@ pub(crate) fn apply_hull_rebuild_commands(
                 }
             }
             continue;
-        };
-        let Ok(
-            [(mut own, mut own_cr, mut own_reports), (mut stock, mut station_cr, mut station_reports)],
-        ) = q_holds.get_many_mut([resolved.player, station])
-        else {
-            panic!("rebuild: the player ship and station {station:?} each carry a hold");
-        };
-        for (item, &count) in &rebuild.from_hold {
-            own.remove(item, count);
         }
-        for (item, &count) in &rebuild.bought {
-            stock.remove(item, count);
-        }
-        let paid_cr = own_cr.0 - rebuild.price_cr;
-        let earned_cr = station_cr.0 + rebuild.price_cr;
-        own_reports.change_credits(&mut own_cr, paid_cr, CreditChangeCauseType::Rebuild);
-        station_reports.change_credits(&mut station_cr, earned_cr, CreditChangeCauseType::Rebuild);
+        resolved.pay(&mut q_holds, &rebuild, CreditChangeCauseType::Rebuild);
+        let (.., mut own_reports) = q_holds
+            .get_mut(resolved.player)
+            .expect("the controlled hull carries a hold");
         let parts: BTreeMap<ItemDesignId, u32> = section.config.base.build.parts.clone();
         own_reports.0.push(ShipInventoryReport::Rebuilt {
             section: code.clone(),

@@ -7,9 +7,9 @@
 //! [`AIFollow`] order on the player. It keeps its [`StationAssignment`] and
 //! carries its [`HireContract`], whose shifts `nova_world_base` runs. An
 //! escort the player owns ([`OwnedShipMarker`]) is a hull it left by a
-//! Switch or a worker of a station it bought. The player stays in the ship
-//! it flies: it takes another one only by a Switch
-//! (`crate::objects::station_hulls`).
+//! Switch or a worker of a station it bought. The player keeps control of
+//! the hull it controls: it takes another one only by a Switch
+//! (`crate::objects::switch`).
 //!
 //! A fleet escort belongs to no sector. The streaming layer never adopts or
 //! freezes it, and the world save keeps it in the player's record as a

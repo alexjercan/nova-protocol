@@ -281,8 +281,13 @@ fn station_rows(
     }
     let resolved = site.resolve(StationServiceType::Refit)?;
     let (own, own_cr) = q_holds.get(resolved.player).ok()?;
-    let (partner, _, builds) = resolved.partner?;
-    let (stock, stock_cr) = q_holds.get(partner).ok()?;
+    let (_, _, builds) = resolved.partner?;
+    let (stock, stock_cr) = resolved.site_stock(|site| {
+        q_holds
+            .get(site)
+            .ok()
+            .map(|(stock, credits)| (stock, credits.0))
+    })?;
     Some(
         builds
             .iter()
@@ -294,7 +299,7 @@ fn station_rows(
                 })
             })
             .filter(|offered| !offered.base.hide_in_editor)
-            .map(|offered| part_row(items, offered, stock, stock_cr.0, own, own_cr.0))
+            .map(|offered| part_row(items, offered, stock, stock_cr, own, own_cr.0))
             .collect(),
     )
 }
@@ -547,10 +552,12 @@ fn against_view(
     section_swap_family(&section.config, offered).ok()?;
     let code = design_section_code(resolved.design, &section.id)?;
     let (own, own_cr) = q_holds.get(resolved.player).ok()?;
-    let partner = resolved
-        .partner
-        .and_then(|(partner, ..)| q_holds.get(partner).ok())
-        .map(|(stock, credits)| (stock, credits.0));
+    let partner = resolved.site_stock(|site| {
+        q_holds
+            .get(site)
+            .ok()
+            .map(|(stock, credits)| (stock, credits.0))
+    });
     let gate = match resolved.plan_swap(items, section, offered, own, own_cr.0, partner) {
         Ok(_) => VerbGate::Ready,
         Err(refusal) => swap_refusal_gate(&refusal),

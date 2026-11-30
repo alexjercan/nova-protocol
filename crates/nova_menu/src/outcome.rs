@@ -489,6 +489,9 @@ pub(crate) fn sync_outcome_pause(
 /// F11 inspector reclaims it via nova_debug's `sync_inspector_cursor`.
 pub(crate) fn regrab_cursor_on_player_spawn(
     _add: On<Add<PlayerSpaceshipMarker>>,
+    // A Switch is no spawn: it is made from the interface, which keeps the
+    // cursor.
+    switch: Option<Res<PlayerControlSwitch>>,
     game_state: Res<State<GameStates>>,
     pause: Res<State<PauseStates>>,
     outcome: Option<Res<CurrentOutcome>>,
@@ -497,6 +500,9 @@ pub(crate) fn regrab_cursor_on_player_spawn(
     // guarantee; not verified for observers, so don't lean on it here).
     mut q_cursor: Query<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
+    if switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
     if *game_state.get() != GameStates::Playing || pause.get().is_frozen() {
         return;
     }

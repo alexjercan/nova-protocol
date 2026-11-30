@@ -150,7 +150,12 @@ pub fn player_root(world: &mut World) -> Option<Entity> {
 /// The station the player is docked with, among the living stations.
 pub fn docked_station(world: &mut World) -> Option<Entity> {
     let player = player_root(world)?;
-    let connection = world.get::<DockedShip>(player)?.connection;
+    docked_station_of(world, player)
+}
+
+/// The station the ship `root` is docked with, among the living stations.
+pub fn docked_station_of(world: &World, root: Entity) -> Option<Entity> {
+    let connection = world.get::<DockedShip>(root)?.connection;
     let connection = world.get::<DockingConnection>(connection)?;
     [connection.first_ship, connection.second_ship]
         .into_iter()

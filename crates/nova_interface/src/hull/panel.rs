@@ -55,7 +55,7 @@ pub(crate) struct HullSummary(Option<SummaryView>);
 /// What the Hull panel's summary shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SummaryView {
-    /// The head tag: Station for the station helm, else Ship.
+    /// The head tag: Station for a station hull, else Ship.
     kind: &'static str,
     name: String,
     sections: usize,
@@ -291,9 +291,10 @@ pub(crate) fn update_hull_summary(
             .map_or(0, |resolved| resolved.lost().count())
     });
     let view = SummaryView {
-        kind: match sections.subject() {
-            HullSubjectType::Station(_) => "Station",
-            HullSubjectType::Player | HullSubjectType::Info(_) => "Ship",
+        kind: if sections.shows_station() {
+            "Station"
+        } else {
+            "Ship"
         },
         name: name.unwrap_or_default(),
         sections: views.len(),

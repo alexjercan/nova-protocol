@@ -25,14 +25,14 @@ use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationStances,
     Encounters, GameEncounters, GameTradeProfiles, GoalProgress, GoalRecord, JobPostings, Jobs,
     OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerSpaceshipMarker, RunCheats,
-    ShipCredits, StationVisits, UnsettledBody,
+    ShipCredits, StationMarker, StationVisits, UnsettledBody,
 };
 use nova_scenario::prelude::{
-    freeze_fleet, freeze_ship, save_music, CurrentScenario, GameShipDesigns, GameStartRoles,
-    OpenWorldSession, ResumedScenario, ResumedSpaceship, SavedScenario, ShipDesignSource,
-    StartRoleDesignId,
+    freeze_fleet, freeze_ship, save_music, CurrentScenario, FlownTerms, GameShipDesigns,
+    GameStartRoles, OpenWorldSession, ResumedScenario, ResumedSpaceship, ResumedStationControl,
+    SavedScenario, ShipDesignSource, StartRoleDesignId,
 };
-use nova_ship::prelude::{CameraView, ResumedCameraView, StationHelm};
+use nova_ship::prelude::{CameraView, ResumedCameraView};
 use nova_world::prelude::{
     snapshot_sectors, CurrentSector, FrozenBodyType, FrozenSectors, SectorSnapshotError,
     WorldClock, WorldConfig,
@@ -50,9 +50,9 @@ use super::{
     ship_legs::freeze_ship_legs,
     ship_orders::freeze_ship_orders,
     transients::{freeze_transients, hold_resumed_transients},
-    write_world, SavedChart, SavedFleet, SavedIdFault, SavedObjective, SavedObjectiveLine,
-    SavedObjectiveType, SavedPlayer, WorldFolder, WorldLock, WorldSaveHeader, WorldSaveState,
-    WORLD_SAVE_VERSION,
+    write_world, SavedChart, SavedControlledShip, SavedControlledType, SavedFleet, SavedIdFault,
+    SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedPlayer, WorldFolder, WorldLock,
+    WorldSaveHeader, WorldSaveState, WORLD_SAVE_VERSION,
 };
 use crate::{station_ledger::StationLedgers, NovaLayeredWorld};
 
@@ -337,14 +337,21 @@ pub fn resume_world(
     });
     world.insert_resource(ResumedScenario(scenario));
     world.insert_resource(ResumedCameraView(player.view));
-    world.insert_resource(ResumedSpaceship {
-        id: player.id,
-        name: player.name,
-        transform: player.transform,
-        motion: player.motion,
-        ship: player.ship,
-        fleet: player.fleet,
-    });
+    match player.controlled {
+        SavedControlledType::Ship(ship) => world.insert_resource(ResumedSpaceship {
+            id: ship.id,
+            name: ship.name,
+            transform: ship.transform,
+            motion: ship.motion,
+            ship: ship.ship,
+            fleet: player.fleet,
+            terms: ship.terms,
+        }),
+        SavedControlledType::Station(station) => world.insert_resource(ResumedStationControl {
+            station,
+            fleet: player.fleet,
+        }),
+    }
     world.insert_resource(OpenWorldSession {
         seed: header.seed,
         role: header.role.clone(),
@@ -356,7 +363,7 @@ pub fn resume_world(
     hold_resumed_transients(
         world,
         transients,
-        (player.controls, player.station_helm),
+        player.controls,
         (
             player.fleet_orders,
             (ship_orders, ship_legs),
@@ -467,35 +474,6 @@ pub(crate) fn request_world_save(
 /// stays. A body that cannot freeze yet holds the request to a later frame,
 /// for at most [`SAVE_SETTLING_FRAMES_MAX`] frames on which virtual time
 /// advanced.
-/// The id of the station whose helm the player holds, if any.
-///
-/// # Errors
-///
-/// [`SectorSnapshotError::Unsettled`] while the helm names a station that
-/// is gone: the helm clears on the next frame. [`SectorSnapshotError::InvalidSavedState`]
-/// for a station with no generated id, which no buy sells.
-fn freeze_station_helm(world: &World) -> Result<Option<GeneratedBodyId>, SectorSnapshotError> {
-    let Some(station) = world.resource::<StationHelm>().0 else {
-        return Ok(None);
-    };
-    let Ok(entity) = world.get_entity(station) else {
-        return Err(SectorSnapshotError::Unsettled {
-            label: "the station helm".to_string(),
-            coord: world.resource::<CurrentSector>().0,
-            reason: UnsettledBody {
-                reason: "its station is gone",
-            },
-        });
-    };
-    entity
-        .get::<GeneratedBodyId>()
-        .cloned()
-        .map(Some)
-        .ok_or_else(|| SectorSnapshotError::InvalidSavedState {
-            reason: format!("the station helm's station {station} has no generated id"),
-        })
-}
-
 pub(crate) fn snapshot_world(world: &mut World) {
     // The chain's run condition is read once, before the request. A leave
     // that ends the session queues its removal, and the command flush before
@@ -568,7 +546,6 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let music = save_music(world)
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
             let interface = freeze_interface(world, player)?;
-            let station_helm = freeze_station_helm(world)?;
             Ok((
                 sectors,
                 transients,
@@ -577,7 +554,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 ship,
                 fleet,
                 controls,
-                (fleet_orders, station_helm),
+                fleet_orders,
                 view,
                 (music, interface),
             ))
@@ -590,7 +567,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         ship,
         fleet,
         controls,
-        (fleet_orders, station_helm),
+        fleet_orders,
         view,
         (music, interface),
     ) = match snapshot {
@@ -649,14 +626,30 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .get::<ShipCredits>()
         .expect("a scenario ship has credits")
         .0;
-    let id = body
-        .get::<nova_events::prelude::EntityId>()
-        .cloned()
-        .expect("the open world's player ship is a scenario object with an id");
     let name = body
         .get::<Name>()
         .expect("a scenario ship has a name")
         .to_string();
+    // A controlled station is its cell's body: its record keeps it, and the
+    // player's names it. A controlled ship belongs to no cell.
+    let controlled = match body.get::<GeneratedBodyId>() {
+        Some(id) if body.contains::<StationMarker>() => SavedControlledType::Station(id.clone()),
+        _ => SavedControlledType::Ship(SavedControlledShip {
+            id: body
+                .get::<nova_events::prelude::EntityId>()
+                .cloned()
+                .expect("the open world's controlled ship is a scenario object with an id"),
+            name: name.clone(),
+            transform,
+            motion,
+            ship: ship.clone(),
+            terms: body
+                .get::<FlownTerms>()
+                .expect("a controlled ship carries its terms")
+                .0
+                .clone(),
+        }),
+    };
     let catalog = world
         .resource::<WorldConfig<NovaLayeredWorld>>()
         .generator
@@ -774,16 +767,11 @@ pub(crate) fn snapshot_world(world: &mut World) {
         format: WORLD_SAVE_VERSION.to_string(),
         generation,
         player: SavedPlayer {
-            id,
-            name,
-            transform,
-            motion,
-            ship,
+            controlled,
             view,
             fleet,
             controls,
             fleet_orders,
-            station_helm,
         },
         sectors,
         canister_ids_next,

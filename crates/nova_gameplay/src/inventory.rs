@@ -2159,6 +2159,9 @@ pub struct StationPartner<'a> {
     pub stock: &'a ShipInventory,
     /// The partner's credits.
     pub credits_cr: u32,
+    /// The refitted hull is a station refitting at itself: it carries no
+    /// drive, so a Thruster is refused.
+    pub station_hull: bool,
 }
 
 /// A planned [`BuildRecipe`] payment: the parts to take from each hold and
@@ -3427,6 +3430,7 @@ mod rebuild_tests {
         let station = hold(&items, &[("Frame", 1), ("Mechanism", 3)]);
         let built = vec!["pdc".to_string()];
         let partner = StationPartner {
+            station_hull: false,
             offers: true,
             builds: &built,
             stock: &station,
@@ -3467,6 +3471,7 @@ mod rebuild_tests {
         let built = vec!["pdc".to_string()];
         let other: Vec<String> = vec!["hull".to_string()];
         let station = |offers, builds, stock, credits_cr| StationPartner {
+            station_hull: false,
             offers,
             builds,
             stock,

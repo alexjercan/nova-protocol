@@ -31,7 +31,7 @@ use std::{
 
 use avian3d::{
     dynamics::joints::joint_graph::JointComponentId,
-    prelude::{ComputedCenterOfMass, Position, RigidBody},
+    prelude::{ComputedCenterOfMass, LinearVelocity, Position, RigidBody},
 };
 use bevy::{
     ecs::{component::ComponentId, resource::IsResource, system::SystemIdMarker},
@@ -52,19 +52,14 @@ use nova_gameplay::prelude::{
     StationMarker, StationVisits,
 };
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
-use nova_interface::{
-    deals::StationHelmCommand,
-    hull::{HullSubjectType, HullViewSubject},
-    jobs::JobAcceptCommand,
-};
+use nova_interface::{deals::ShipSwitchCommand, jobs::JobAcceptCommand};
 use nova_menu::prelude::NewGameScenario;
 use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession};
 use nova_ship::prelude::{
     live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
     ChaseCameraInput, DockedShip, DockingReleaseRequest, FleetJoinRequest, FlightPrediction,
     GameStyles, NovaFlightSystems, RadarSlot, RadarState, ShipHelmOrder, ShipOrderDirective,
-    ShipOrderHelmAuthority, ShipOrderReports, SpaceshipSectionSystems, StationHelm, TakenStack,
-    FLEET_SIDES,
+    ShipOrderHelmAuthority, ShipOrderReports, SpaceshipSectionSystems, TakenStack, FLEET_SIDES,
 };
 use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
@@ -1708,16 +1703,11 @@ fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
     );
 }
 
-/// The station whose helm the player holds, by generated id, with the Hull
-/// pane's subject and the chase camera's anchor against the station's own.
-fn helm_view(app: &mut App) -> (Option<GeneratedBodyId>, bool, Vec3, Vec3) {
-    let helm = app.world().resource::<StationHelm>().0;
-    let Some(station) = helm else {
-        return (None, false, Vec3::NAN, Vec3::NAN);
-    };
-    let id = app.world().get::<GeneratedBodyId>(station).cloned();
-    let subject = *app.world().resource::<HullViewSubject>()
-        == HullViewSubject(HullSubjectType::Station(station));
+/// The controlled root's generated id, with the chase camera's anchor
+/// against the root's own.
+fn control_view(app: &mut App) -> (Option<GeneratedBodyId>, Vec3, Vec3) {
+    let root = player(app).expect("one root holds the control");
+    let id = app.world().get::<GeneratedBodyId>(root).cloned();
     let anchor = app
         .world_mut()
         .query::<&ChaseCameraInput>()
@@ -1725,58 +1715,72 @@ fn helm_view(app: &mut App) -> (Option<GeneratedBodyId>, bool, Vec3, Vec3) {
         .expect("the player has one chase camera")
         .anchor_pos;
     let at = live_structure_anchor(
-        app.world().get::<Transform>(station).unwrap(),
-        app.world().get::<ComputedCenterOfMass>(station),
+        app.world().get::<Transform>(root).unwrap(),
+        app.world().get::<ComputedCenterOfMass>(root),
     );
-    (id, subject, anchor, at)
+    (id, anchor, at)
+}
+
+/// The live start station of the session.
+fn start_station(app: &mut App) -> Entity {
+    let start_id = app.world().resource::<OpenWorldSession>().start.id.clone();
+    app.world_mut()
+        .query_filtered::<(Entity, &GeneratedBodyId), With<StationMarker>>()
+        .iter(app.world())
+        .find(|(_, id)| **id == start_id)
+        .map(|(entity, _)| entity)
+        .expect("the start station is live")
 }
 
 /// Branch A of a docked save: a New Game docked at its start station, with
-/// `helm` the station made the player's and its helm taken, a leave save
-/// made while the player is still docked and copied to `loads`, and more
-/// play past it.
-fn branch_a_docked(worlds: &Path, loads: &Path, helm: bool) -> BranchA {
+/// `station` the station made the player's, the control switched onto it
+/// and the station pushed off its post, a leave save made while the ship is
+/// still docked and copied to `loads`, and more play past it.
+fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
     let mut a = boot();
     new_game(&mut a, worlds);
     update_until(&mut a, "the armed world and its board", |app| {
         armed(app) && player(app).is_some() && start_board_posted(app)
     });
     play_to(&mut a, 4.0);
-    if helm {
-        let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
-        let start = a
-            .world_mut()
-            .query_filtered::<(Entity, &GeneratedBodyId), With<StationMarker>>()
-            .iter(a.world())
-            .find(|(_, id)| **id == start_id)
-            .map(|(entity, _)| entity)
-            .expect("the start station is live");
-        // A New Game starts docked at its start station: the helm command
-        // panics on a station the ship is not docked at.
-        // Disclosed fixture state: the buy's world change (`owned_station`);
-        // the price and the sale are the Stations pane's tests'.
+    let ship = player(&mut a).unwrap();
+    if station {
+        let start = start_station(&mut a);
+        // A New Game starts docked at its start station, so the Switch rule
+        // holds. Disclosed fixture state: the buy's world change
+        // (`owned_station`); the price and the sale are the Stations pane's
+        // tests'.
         a.world_mut().entity_mut(start).insert(owned_station());
         a.update();
         a.world_mut()
-            .resource_mut::<Messages<StationHelmCommand>>()
-            .write(StationHelmCommand {
-                station: Some(start),
-            });
+            .resource_mut::<Messages<ShipSwitchCommand>>()
+            .write(ShipSwitchCommand { target: start });
+        play_to(&mut a, 5.0);
+        assert_eq!(
+            player(&mut a),
+            Some(start),
+            "the Switch hands the control to the start station"
+        );
+        // The keeper stands down on a controlled station: the push carries
+        // the docked pair on, and the save holds it mid-drift.
+        let drift = a.world().get::<LinearVelocity>(start).unwrap().0 + Vec3::new(0.0, 0.0, 0.3);
+        for root in [start, ship] {
+            a.world_mut().entity_mut(root).insert(LinearVelocity(drift));
+        }
     }
     play_to(&mut a, 6.0);
-    if helm {
+    if station {
         let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
-        let (id, subject, anchor, at) = helm_view(&mut a);
+        let (id, anchor, at) = control_view(&mut a);
         assert!(
-            id.as_ref() == Some(&start_id) && subject && anchor.distance(at) < 1e-3,
-            "the helm holds the start station, the Hull pane shows it and the camera orbits \
-             it: {id:?}, subject {subject}, anchor {anchor} against {at}"
+            id.as_ref() == Some(&start_id) && anchor.distance(at) < 1e-3,
+            "the start station holds the control and the camera orbits it: {id:?}, anchor \
+             {anchor} against {at}"
         );
     }
-    let me = player(&mut a).unwrap();
     assert!(
-        a.world().get::<DockedShip>(me).is_some(),
-        "the player is still docked at the save"
+        a.world().get::<DockedShip>(ship).is_some(),
+        "the ship is still docked at the save"
     );
     pause(&mut a, true);
     let saved_at = leave_save(&mut a);
@@ -1885,7 +1889,7 @@ fn a_loaded_docked_save_plays_on_exactly_as_the_world_that_never_exited() {
 }
 
 #[test]
-fn a_loaded_save_keeps_the_station_helm() {
+fn a_loaded_save_keeps_the_controlled_station_drifting() {
     let root = tempfile::tempdir().unwrap();
     set_env(root.path());
     let worlds = root.path().join("worlds");
@@ -1894,15 +1898,11 @@ fn a_loaded_save_keeps_the_station_helm() {
     let a = branch_a_docked(&worlds, &loads, true);
     let (first_b, digest_b, mut b) = branch_b(&loads, &a);
     let start_id = b.world().resource::<OpenWorldSession>().start.id.clone();
-    let (id, subject, anchor, at) = helm_view(&mut b);
+    let (id, anchor, at) = control_view(&mut b);
     assert!(
-        id.as_ref() == Some(&start_id) && subject && anchor.distance(at) < 1e-3,
-        "the Load gives the helm back on the start station, the Hull pane shows it and the \
-         camera orbits it: {id:?}, subject {subject}, anchor {anchor} against {at}"
+        id.as_ref() == Some(&start_id) && anchor.distance(at) < 1e-3,
+        "the Load gives the control back on the start station and the camera orbits it: \
+         {id:?}, anchor {anchor} against {at}"
     );
-    assert!(
-        digest_b.keys().any(|key| key.contains("StationHelm")),
-        "the digest reads the station helm"
-    );
-    assert_docked_match("helm", &a, &first_b, &digest_b);
+    assert_docked_match("station", &a, &first_b, &digest_b);
 }

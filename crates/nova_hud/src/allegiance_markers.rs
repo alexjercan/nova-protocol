@@ -262,6 +262,7 @@ impl Plugin for AllegianceMarkerHudPlugin {
 
         app.add_observer(setup_allegiance_marker);
         app.add_observer(remove_allegiance_marker);
+        app.add_observer(restore_left_hull_allegiance_marker);
         app.add_systems(
             Update,
             (
@@ -298,6 +299,25 @@ fn remove_allegiance_marker(
             trace!("remove_allegiance_marker: despawning layer {:?}", layer);
             commands.entity(layer).despawn();
         }
+    }
+}
+
+/// The hull a Switch leaves shows a marker again, as every ship but the
+/// player's does. Its colour is fixed up by `recolor_allegiance_markers`,
+/// which reads the allegiance marked changed here.
+fn restore_left_hull_allegiance_marker(
+    remove: On<Remove<PlayerSpaceshipMarker>>,
+    switch: Option<Res<PlayerControlSwitch>>,
+    mut q_allegiance: Query<&mut Allegiance>,
+    mut commands: Commands,
+) {
+    if !switch.is_some_and(|switch| switch.active()) {
+        return;
+    }
+    let ship = remove.entity;
+    commands.spawn(allegiance_marker_hud(ship, NEUTRAL_GREY));
+    if let Ok(mut allegiance) = q_allegiance.get_mut(ship) {
+        allegiance.set_changed();
     }
 }
 

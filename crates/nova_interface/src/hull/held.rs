@@ -155,14 +155,17 @@ pub(crate) fn update_hull_held_block(
         let items = items.as_ref()?;
         let resolved = site.resolve(StationServiceType::Refit)?;
         let (own, own_cr) = q_holds.get(resolved.player).ok()?;
-        let (stock, stock_cr) = resolved
-            .partner
-            .and_then(|(partner, ..)| q_holds.get(partner).ok())?;
+        let (stock, stock_cr) = resolved.site_stock(|site| {
+            q_holds
+                .get(site)
+                .ok()
+                .map(|(stock, credits)| (stock, credits.0))
+        })?;
         Some(plan_recipe_payment(
             items,
             &offered.base.build,
             stock,
-            stock_cr.0,
+            stock_cr,
             own,
             own_cr.0,
         ))

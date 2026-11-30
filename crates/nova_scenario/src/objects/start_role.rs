@@ -21,7 +21,7 @@ use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, Meters3};
 use nova_gameplay::prelude::{JobMixType, RoleIconType, SectionClass, ShipInventoryStock};
 use nova_input::prelude::InputSource;
-use nova_ship::prelude::{section_default_bindings, MINING_KEYS};
+use nova_ship::prelude::{section_default_bindings, SectionKind, MINING_KEYS};
 
 use crate::objects::{
     ship_design::prelude::{ResolvedShipDesign, ShipDesignId},
@@ -31,9 +31,9 @@ use crate::objects::{
 /// Glob-import surface for the start role content kind.
 pub mod prelude {
     pub use super::{
-        start_role_bindings, GameStartRoles, OpenWorldSession, RoleGoal, RoleGoalStep,
-        RoleGoalType, StartKit, StartRole, StartRoleDesignId, StartingStation, StationBerth,
-        StationBerthType,
+        section_start_bindings, start_role_bindings, GameStartRoles, OpenWorldSession, RoleGoal,
+        RoleGoalStep, RoleGoalType, StartKit, StartRole, StartRoleDesignId, StartingStation,
+        StationBerth, StationBerthType,
     };
 }
 
@@ -128,11 +128,28 @@ pub enum StationBerthType {
 /// On a hull with more mining emitters than [`MINING_KEYS`]: the spawn
 /// refuses two emitters on one key, and a generated hull carries at most two.
 pub fn start_role_bindings(hull: &ResolvedShipDesign) -> BTreeMap<SectionId, Vec<InputSource>> {
+    section_start_bindings(
+        hull.sections
+            .iter()
+            .map(|section| (section.id.as_str(), &section.config.kind)),
+    )
+}
+
+/// [`start_role_bindings`] over `(section id, kind)` pairs in design order:
+/// the bindings a hull takes when the player takes control of it by a
+/// Switch, read off its placed sections.
+///
+/// # Panics
+///
+/// As [`start_role_bindings`].
+pub fn section_start_bindings<'a>(
+    sections: impl IntoIterator<Item = (&'a str, &'a SectionKind)>,
+) -> BTreeMap<SectionId, Vec<InputSource>> {
     let mut mining_taken = Vec::new();
-    hull.sections
-        .iter()
-        .filter_map(|section| {
-            let class = section.config.kind.class();
+    sections
+        .into_iter()
+        .filter_map(|(id, kind)| {
+            let class = kind.class();
             match class {
                 SectionClass::Turret
                 | SectionClass::Torpedo
@@ -146,15 +163,14 @@ pub fn start_role_bindings(hull: &ResolvedShipDesign) -> BTreeMap<SectionId, Vec
             }
             let Some(sources) = section_default_bindings(class, &mining_taken) else {
                 panic!(
-                    "start_role_bindings: emitter '{}' is past the {} mining keys",
-                    section.id,
+                    "start_role_bindings: emitter '{id}' is past the {} mining keys",
                     MINING_KEYS.len()
                 );
             };
             if class == SectionClass::Mining {
                 mining_taken.extend(sources.iter().copied());
             }
-            Some((section.id.clone(), sources))
+            Some((id.to_string(), sources))
         })
         .collect()
 }

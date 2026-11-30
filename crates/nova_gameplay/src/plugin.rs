@@ -60,6 +60,7 @@ impl Plugin for NovaGameplayPlugin {
         // The mode the main menu hands off to Playing with; defaults to Sandbox so
         // menu-less apps (all the examples) keep the pre-menu editor behavior.
         app.init_resource::<crate::GameMode>();
+        app.init_resource::<crate::markers::PlayerControlSwitch>();
         app.register_type::<crate::GameMode>();
 
         // Escape is a back gesture before it is a pause gesture; whichever

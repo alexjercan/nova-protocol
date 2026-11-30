@@ -27,12 +27,13 @@ use crate::{
 pub mod prelude {
     pub use super::{
         station_offers, ControllerSectionMarker, DerelictShipMarker, GunRoundMarker,
-        LawfulStationMarker, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
-        PlayerSpaceshipMarker, RailgunSectionMarker, RailgunSlugProjectileMarker,
-        SectionInactiveMarker, SectionMarker, SpaceshipRootMarker, StationAdvancement,
-        StationBuilds, StationDesignId, StationKeptPort, StationMarker, StationServiceType,
-        StationServices, ThrusterSectionMarker, TorpedoProjectileMarker, TorpedoSectionMarker,
-        TurretBulletProjectileMarker, TurretSectionMarker,
+        LawfulStationMarker, OwnedShipMarker, OwnedStationMarker, PlayerControlSwitch,
+        PlayerFleetMarker, PlayerSpaceshipMarker, RailgunSectionMarker,
+        RailgunSlugProjectileMarker, SectionInactiveMarker, SectionMarker, SpaceshipRootMarker,
+        StationAdvancement, StationBuilds, StationDesignId, StationKeptPort, StationMarker,
+        StationServiceType, StationServices, SwitchedHulls, ThrusterSectionMarker,
+        TorpedoProjectileMarker, TorpedoSectionMarker, TurretBulletProjectileMarker,
+        TurretSectionMarker,
     };
 }
 
@@ -68,6 +69,32 @@ pub struct SpaceshipRootMarker;
 #[derive(Component, Debug, Clone, Reflect)]
 #[require(SpaceshipRootMarker, Allegiance = Allegiance::Player)]
 pub struct PlayerSpaceshipMarker;
+
+/// The Switch under way, while one moves [`PlayerSpaceshipMarker`] from one
+/// live hull to another. The marker's remove and add then mean a change of
+/// hull, not a player ship that died or spawned: the player's camera, HUD,
+/// objective chips and flight log stay and follow the hull taken.
+///
+/// Always present and cleared after, not inserted and removed: a removed
+/// resource leaves its empty resource entity, which a Load does not have.
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct PlayerControlSwitch(pub Option<SwitchedHulls>);
+
+impl PlayerControlSwitch {
+    /// Whether a Switch is under way.
+    pub fn active(&self) -> bool {
+        self.0.is_some()
+    }
+}
+
+/// The two hulls of a Switch.
+#[derive(Clone, Copy, Debug)]
+pub struct SwitchedHulls {
+    /// The hull the player leaves.
+    pub from: Entity,
+    /// The hull the player takes.
+    pub to: Entity,
+}
 
 /// Marks a ship root in the player's fleet: an escort that follows the
 /// player ship from sector to sector, hired from a station or the player's

@@ -60,9 +60,9 @@ pub use trackers::{
 };
 use trackers::{
     track_docking_transitions, track_orbit_transitions, track_player_autopilot_completions,
-    track_player_locks, track_ship_inventory_reports, track_ship_order_reports, DockEcho, LockEcho,
-    OrbitEcho,
+    track_player_locks, track_ship_inventory_reports, track_ship_order_reports,
 };
+pub(crate) use trackers::{DockEcho, LockEcho, OrbitEcho};
 pub(crate) use wake::{configure_scenario_shape, WakeProfile};
 
 /// Glob-import surface: `use nova_scenario::loader::prelude::*` brings the

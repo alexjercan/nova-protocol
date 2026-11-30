@@ -27,12 +27,12 @@ const GAP: f32 = 0.5;
 /// post, before the test calls it lost.
 const TICK_CAP: usize = 60 * 120;
 /// The sideways shove a ram leaves a station with, engine units per second:
-/// 20 m/s, which carries the assembly 20 u out before the station's 1 m/s^2
-/// RCS stops it.
-const SHOVE: Vec3 = Vec3::new(2.0, 0.0, 0.0);
+/// 60 m/s, which carries the assembly some 35 m off its post before the
+/// station's RCS, at the one rate of every hull, stops it.
+const SHOVE: Vec3 = Vec3::new(6.0, 0.0, 0.0);
 /// How far a shoved dead station must coast in a hundred ticks to show
 /// nothing pushed it back: a tenth of the shove's unhindered travel.
-const DEAD_COAST: f32 = 100.0 / 64.0 * 2.0 * 0.9;
+const DEAD_COAST: f32 = 100.0 / 64.0 * 6.0 * 0.9;
 
 #[derive(Deserialize)]
 enum Entry {

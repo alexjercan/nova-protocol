@@ -109,7 +109,6 @@ impl Plugin for SpaceshipCameraControllerPlugin {
         app.init_resource::<ChaseZoom>();
         // The rig follows the helm's subject; the sections plugin also keeps
         // it, and a camera-only app has the ship's helm only.
-        app.init_resource::<crate::sections::prelude::StationHelm>();
         // Before any hull spawns: every commanded hull carries its own push
         // state, so a respawn starts disengaged.
         app.register_required_components::<MainDriveCommanded, BurnPush>();

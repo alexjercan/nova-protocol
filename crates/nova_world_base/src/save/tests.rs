@@ -37,10 +37,10 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
     save_music, spaceship_scenario_object, AsteroidKind, AsteroidKindId, AsteroidMarker,
-    AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, GameShipDesigns,
-    GameStartRoles, MinedCanisterQueue, MinedOre, MinedOreDrop, SavedMusic, SpaceshipConfig,
-    StartingStation, StationAdvancement, StationBuilds, StationKeptPort, StationMarker,
-    StationServices, StationStorage,
+    AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, FlownTermsType,
+    GameShipDesigns, GameStartRoles, MinedCanisterQueue, MinedOre, MinedOreDrop, SavedMusic,
+    SpaceshipConfig, StartingStation, StationAdvancement, StationBuilds, StationKeptPort,
+    StationMarker, StationServices, StationStorage,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, freeze_canister, freeze_wreck_fragment,
@@ -68,15 +68,15 @@ use super::{
     resume_world, write_world, FrozenTransient, FrozenTransientType, InterfaceRecord,
     RegisteredScenarios, ResumedInterface, ResumedTransients, SavedAutopilot, SavedAutopilotAction,
     SavedBodyPickType, SavedChart, SavedChartCell, SavedChartMark, SavedChartMarkType,
-    SavedComponentLock, SavedControls, SavedCraftPane, SavedDock, SavedDockHelm, SavedFactionsPane,
-    SavedFleet, SavedHullPane, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
-    SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType,
-    SavedJobsPane, SavedJobsPickType, SavedLock, SavedObjective, SavedObjectiveLine,
-    SavedObjectiveType, SavedPaneType, SavedPlayer, SavedProductionPane, SavedScenario,
-    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
-    SavedStationPickType, SavedStationsPane, SavedTableSort, SavedWaypoint, WorldRefusal,
-    WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
-    WorldSaveStatus, WORLD_SAVE_VERSION,
+    SavedComponentLock, SavedControlledShip, SavedControlledType, SavedControls, SavedCraftPane,
+    SavedDock, SavedDockHelm, SavedFactionsPane, SavedFleet, SavedHullPane, SavedInterface,
+    SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
+    SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedLock,
+    SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedPaneType, SavedPlayer,
+    SavedProductionPane, SavedScenario, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane,
+    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
+    SavedWaypoint, WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader,
+    WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_SAVE_VERSION,
 };
 use crate::{
     test_support::{fixture_roles, FIXTURE_ROLE_ID, FIXTURE_SCENARIO_ID},
@@ -218,6 +218,31 @@ const FIXTURE_STATION_RECIPE: &str = "fixture_station_recipe";
 
 /// A craft queue of one top step of `queued` batches of `recipe`, holding
 /// the iron ore every [`recipes`] batch takes.
+/// The controlled ship of a saved player that flies one.
+fn flown(player: &SavedPlayer) -> &SavedControlledShip {
+    match &player.controlled {
+        SavedControlledType::Ship(ship) => ship,
+        SavedControlledType::Station(id) => panic!("the player controls the station {id}"),
+    }
+}
+
+/// `player` with its controlled ship's record swapped for `ship`.
+fn with_ship(mut player: SavedPlayer, ship: nova_scenario::prelude::FrozenShip) -> SavedPlayer {
+    match &mut player.controlled {
+        SavedControlledType::Ship(flown) => flown.ship = ship,
+        SavedControlledType::Station(id) => panic!("the player controls the station {id}"),
+    }
+    player
+}
+
+/// [`flown`], by value.
+fn into_flown(player: SavedPlayer) -> SavedControlledShip {
+    match player.controlled {
+        SavedControlledType::Ship(ship) => ship,
+        SavedControlledType::Station(id) => panic!("the player controls the station {id}"),
+    }
+}
+
 fn fixture_queue(recipe: &str, queued: u32) -> nova_ship::prelude::ShipCraftQueue {
     nova_ship::prelude::ShipCraftQueue {
         steps: vec![nova_ship::prelude::CraftQueueStep {
@@ -288,12 +313,15 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         format: WORLD_SAVE_VERSION.to_string(),
         generation,
         player: SavedPlayer {
-            id: EntityId("player".to_string()),
-            name: "Player".to_string(),
-            transform: Transform::from_xyz(1.5, -2.25, 3.0)
-                .with_rotation(Quat::from_rotation_y(0.3)),
-            motion: (Vec3::new(0.1, 0.0, -4.0), Vec3::new(0.0, 0.02, 0.0)),
-            ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
+            controlled: SavedControlledType::Ship(SavedControlledShip {
+                id: EntityId("player".to_string()),
+                name: "Player".to_string(),
+                transform: Transform::from_xyz(1.5, -2.25, 3.0)
+                    .with_rotation(Quat::from_rotation_y(0.3)),
+                motion: (Vec3::new(0.1, 0.0, -4.0), Vec3::new(0.0, 0.02, 0.0)),
+                ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
+                terms: FlownTermsType::Own,
+            }),
             view: CameraView {
                 anchor: Vec3::new(1.5, 1.75, 15.0),
                 steer: Quat::from_rotation_y(0.4),
@@ -305,7 +333,6 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
             fleet: Vec::new(),
             controls: free_flight(),
             fleet_orders: Vec::new(),
-            station_helm: None,
         },
         sectors: FrozenSectors::default(),
         canister_ids_next: 12,
@@ -634,7 +661,10 @@ fn a_written_world_opens_as_it_was_saved() {
     assert_eq!(read, header("Round Trip", 2));
     assert_eq!(saved.generation, 2);
     assert_eq!(saved.canister_ids_next, 12);
-    assert_eq!(saved.player.transform, state(2, 990).player.transform);
+    assert_eq!(
+        flown(&saved.player).transform,
+        flown(&state(2, 990).player).transform
+    );
     assert_eq!(
         ron::to_string(&saved).unwrap(),
         std::fs::read_to_string(folder.path.join("state.2.ron")).unwrap()
@@ -1064,7 +1094,7 @@ fn the_first_frame_and_a_leave_each_write_a_save() {
     )
     .unwrap();
     assert_eq!((header.generation, header.credits), (2, 410));
-    assert_eq!(state.player.id.0, "player");
+    assert_eq!(flown(&state.player).id.0, "player");
 }
 
 /// The body `id` a saved control points at, standing where the window
@@ -5125,7 +5155,7 @@ fn a_load_whose_piece_wears_an_unknown_style_or_palette_is_refused() {
 /// It is built through the record's RON form, which is the only way to make
 /// a ledger body outside `nova_world`.
 fn ledger(cells: &[(SectorCoord, &[&str])]) -> FrozenSectors {
-    let ship = ron::to_string(&state(1, 0).player.ship).unwrap();
+    let ship = ron::to_string(&flown(&state(1, 0).player).ship).unwrap();
     let transform = ron::to_string(&Transform::IDENTITY).unwrap();
     let cells: Vec<String> = cells
         .iter()
@@ -5657,10 +5687,10 @@ fn state_with_player_item(generation: u64, item: &ItemDesignId) -> WorldSaveStat
         ))
         .id();
     WorldSaveState {
-        player: SavedPlayer {
-            ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
-            ..state(generation, 750).player
-        },
+        player: with_ship(
+            state(generation, 750).player,
+            freeze_ship(&world, ship).expect("a bare ship is settled"),
+        ),
         ..state(generation, 750)
     }
 }
@@ -6462,10 +6492,10 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
                 RcsBudget::default(),
             ))
             .id();
-        SavedPlayer {
-            ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
-            ..state(1, 750).player
-        }
+        with_ship(
+            state(1, 750).player,
+            freeze_ship(&world, ship).expect("a bare ship is settled"),
+        )
     };
     let canister_holding = |ore: u32| {
         let mut world = World::new();
@@ -6747,7 +6777,7 @@ fn a_world_whose_body_froze_ahead_of_the_clock_is_refused_on_open() {
     let (folder, lock) = create_world(root.path(), "Stamp").unwrap();
     drop(lock);
     let east = SectorCoord::new(1, 0, 0);
-    let ship = FrozenBodyType::Ship(Box::new(state(1, 0).player.ship));
+    let ship = FrozenBodyType::Ship(Box::new(into_flown(state(1, 0).player).ship));
     for (generation, frozen_at) in (1..).zip([5.0, f64::NAN, -1.0]) {
         let saved_state = WorldSaveState {
             sectors: ledger_holding_at(east, Some("hauler"), &ship, frozen_at),
@@ -7042,10 +7072,10 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             ship.insert(craft);
         }
         let ship = ship.id();
-        SavedPlayer {
-            ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
-            ..state(1, 750).player
-        }
+        with_ship(
+            state(1, 750).player,
+            freeze_ship(&world, ship).expect("a bare ship is settled"),
+        )
     };
     let call = nova_ship::prelude::ShipRescueCall::new(
         GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_station", 0),
@@ -7174,10 +7204,10 @@ fn a_saved_consumable_effect_unknown_or_past_its_duration_is_refused_on_open() {
                 },
             ))
             .id();
-        SavedPlayer {
-            ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
-            ..state(1, 750).player
-        }
+        with_ship(
+            state(1, 750).player,
+            freeze_ship(&world, ship).expect("a bare ship is settled"),
+        )
     };
     let cases = [
         (
@@ -7246,10 +7276,10 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
                 },
             ))
             .id();
-        SavedPlayer {
-            ship: freeze_ship(&world, ship).expect("a bare ship is settled"),
-            ..state(1, 750).player
-        }
+        with_ship(
+            state(1, 750).player,
+            freeze_ship(&world, ship).expect("a bare ship is settled"),
+        )
     };
     let cases = [
         (
@@ -7320,7 +7350,10 @@ fn a_saved_ships_rcs_magazine_overspent_negative_non_finite_or_brakeless_is_refu
     )
     .unwrap();
     assert_eq!(
-        (saved.player.ship.rcs_spent(), saved.player.ship.rcs_idle()),
+        (
+            flown(&saved.player).ship.rcs_spent(),
+            flown(&saved.player).ship.rcs_idle(),
+        ),
         (capacity - 1.0, 2.0),
         "an RCS magazine within capacity opens as it froze"
     );

@@ -808,13 +808,6 @@ pub struct FlightSettings {
     /// command pushes. A full magazine lasts about six seconds of held input -
     /// fine adjust, not a second main drive.
     pub rcs_accel: f32,
-    /// A station's RCS push as an acceleration (u/s^2), in place of
-    /// `rcs_accel` on a station root. Authored at 1 m/s^2: a 5 g shove on a
-    /// hub with tenders docked is a ram, not a trim. Kills a one percent
-    /// orbital kick in about a second and a 10 m/s ram in ten, and sits
-    /// under every generated orbit's pull on purpose: the keeper never
-    /// fights gravity, the ring velocity carries the hull.
-    pub station_rcs_accel: f32,
     /// The fastest a station rides back onto its post, u/s. Authored at
     /// 5 m/s: a post 100 m off is regained in about half a minute, and the
     /// return stays under the idle AI's 1 u/s drift reading.
@@ -875,7 +868,6 @@ impl Default for FlightSettings {
             rcs_recovery_rate: MetersPerSecondSquared(100.0).to_engine(),
             rcs_handoff_speed: MetersPerSecond(100.0).to_engine(),
             rcs_accel: MetersPerSecondSquared(5.0 * 9.81).to_engine(),
-            station_rcs_accel: MetersPerSecondSquared(1.0).to_engine(),
             station_return_speed: MetersPerSecond(5.0).to_engine(),
             station_hold_deadband: MetersPerSecond(0.5).to_engine(),
             station_post_deadband: Meters(5.0).to_engine(),

@@ -860,8 +860,8 @@ fn player_site(
     q_player: &PlayerCraftQuery,
     stations: &CraftStations,
 ) -> Option<CraftSite> {
-    // The ship's own pair: the craft queue is the player ship's, under the
-    // station helm too.
+    // The controlled hull's own pair: the craft queue is the hull the player
+    // controls, a station too.
     let pair = ships.ship_pair()?;
     let (repairs, queue, docked) = q_player.get(pair.own).ok()?;
     let items = ships.items();
@@ -906,7 +906,7 @@ fn player_site(
         partner: pair.partner,
         sources,
         stocks: CraftStocks {
-            station: stations.docked_at(pair.own, docked).map(|(_, at)| at),
+            station: stations.site(pair.own, docked).map(|(_, at)| at),
             stocks,
             market,
             station_cr: pair.partner.map(|partner| ships.ship(partner).3),

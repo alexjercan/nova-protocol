@@ -1327,7 +1327,9 @@ pub(crate) type PersistentBody = (
 /// The [`WorldObserver`], every escort of the player's fleet
 /// ([`PlayerFleetMarker`]) and every authored, addressable object stay
 /// top-level and are never adopted: the world streams around the first, the
-/// fleet travels with it, and a scenario owns the last. A body parented to
+/// fleet travels with it, and a scenario owns the last. An observer that is
+/// a cell's body (a station the player controls) moves to the live root of
+/// the cell it stands in. A body parented to
 /// anything but a sector root belongs to that parent. A ship docked at a
 /// station ([`station_dock`]) takes its station's parent, wherever its own
 /// pose stands, and freezes with the station.
@@ -1358,6 +1360,32 @@ pub fn adopt_moving_bodies<G: SectorGenerator>(world: &mut World) {
         .copied()
         .filter(|coord| world.resource::<FrozenSectors>().get(*coord).is_some())
         .collect();
+
+    // An observer that is a cell's body - a station the player controls -
+    // moves to the live root of the cell it stands in, as any body does, so
+    // the cell it left never freezes it. The window is centred on it, so
+    // its cell is always desired; one not live yet keeps the old parent
+    // until it is.
+    let observers: Vec<(Entity, Vec3, Entity)> = world
+        .query_filtered::<(Entity, &Transform, Option<&Position>, &ChildOf), With<WorldObserver>>()
+        .iter(world)
+        .map(|(entity, transform, position, parent)| {
+            let translation = position.map_or(transform.translation, |position| position.0);
+            (entity, translation, parent.parent())
+        })
+        .collect();
+    for (entity, translation, parent) in observers {
+        if !cells.contains_key(&parent) {
+            continue;
+        }
+        let coord = SectorCoord::containing(Meters3::from_engine(translation), edge);
+        if let Some(&root) = live.get(&coord) {
+            if root != parent {
+                debug!("nova_world: the observer {entity} moved into {coord}");
+                world.entity_mut(entity).insert(ChildOf(root));
+            }
+        }
+    }
 
     // A physics body's cell is read from its avian `Position`, the pose it
     // freezes with: an interpolated `Transform` trails it by part of a fixed
