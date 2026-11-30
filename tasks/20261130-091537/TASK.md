@@ -1,7 +1,7 @@
-# Station research tree; Switch to and refit owned stations
+# Station research tree
 
 - STATUS: OPEN
-- PRIORITY: 35
+- PRIORITY: 38
 - TAGS: v0.19.0
 
 ## User facts
@@ -63,7 +63,13 @@
   in the tree); interface page decisions 37 to 49 (Research tab after
   Production, station select, queue with Research, Cancel, First, Up,
   Down, Effects section, prerequisites move with a node).
-- Build order: the 8 slices in section 7 of the page. The Research tab is
+- Split 2026-11-30 (owner: "these are 2 thing IMO"): this task owns the
+  research tree only - slices 1 to 4, 7 and 8 of the page. Slice 5 (station
+  Switch, landed 492b73ce2 as a helm) and slice 6 (station refit) moved to
+  20261130-125739 (full control swap), which replaces the helm. Also split
+  out: 20261130-125738 (Ship tab name), 20261130-125740 (call ships back),
+  20261130-125741 (rename ships and stations).
+- Build order: the research slices in section 7 of the page. The Research tab is
   interface slice 11 (`tasks/20261126-124741/DESIGN-ui-overhaul.html`)
   and lands with slice 4.
 
@@ -85,5 +91,5 @@
 
 ## Done when
 - The owner approves the page (done 2026-11-30).
-- Slices 1 to 8 land with their proofs; the playable example runs in
-  both themes; docs and changelog ship with the code.
+- Research slices 1 to 4, 7 and 8 land with their proofs; the playable
+  example runs in both themes; docs and changelog ship with the code.
