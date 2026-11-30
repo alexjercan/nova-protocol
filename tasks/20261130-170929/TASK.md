@@ -1,6 +1,6 @@
 # Craft view: recipe chain, no queue cap, hold-limited amount
 
-- STATUS: CLOSED
+- STATUS: OPEN
 - PRIORITY: 35
 - TAGS: v0.19.0
 
@@ -28,6 +28,18 @@
     held counts, Ship renamed Hull ("maybe hull is better") and Storage:
     "basically showing the "raw" costs".
 
+- Owner, 2026-11-30, round 2 (on the slice 3 Craft frame):
+  - No separate "RECIPE" title: "the recipe is part of the CRAFT". The
+    chain scales with the selected amount.
+  - "TAKES" becomes "RAW", and it also shows the final item (Hull plate,
+    Make 1).
+  - Cost: show the non-zero parts of the split ("fees 2 cr") even when
+    only one part is non-zero; skip zero parts.
+  - "we don't want to show the uncraftable (due to tier T3 > T2 > T1)
+    items".
+  - "IN PROGRESS 2": remove the count, "no point in counting".
+  - The Cancel button in the queue is cut off on its left edge.
+
 ## Agent findings
 - The queue cap is `CRAFT_QUEUE_MAX = 12`
   (`crates/nova_gameplay/src/crafting.rs:60`); the head shows `n / 12`.
@@ -51,6 +63,11 @@
 5. Stats: Total time, Cost with breakdown; drop Weight after and You have.
 6. Takes table: Item, Hull, Storage, Make, Buy; drop "N craft first".
 7. Rename Needs to Recipe in docs and wiki.
+
+8. Round 2: the chain sits in the CRAFT block with no RECIPE head; RAW
+   (was Takes) with the final item row; Cost lists every non-zero part;
+   the Recipes table lists only what the station's research opens; no
+   count on the In progress head; Cancel drawn whole.
 
 ## Verification
 - Unit test: the batch maximum stops at the hold's free weight.
