@@ -1,6 +1,6 @@
 # Rename the Ship tab so it does not clash with Ships
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 37
 - TAGS: v0.19.0
 
