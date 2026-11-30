@@ -305,7 +305,7 @@ fn the_station_and_recipe_selects_click_when_they_open() {
         row,
         range: String::new(),
         slots: (3, 3),
-        recipes: vec![(rounds_recipe().id, "PDC round".to_string())],
+        recipes: vec![(rounds_recipe().id, "PDC round".to_string(), None)],
         needs: Vec::new(),
         makes: None,
         stock: 1,

@@ -10,7 +10,9 @@
 //!   Graphite, slot 2 Torpedo (its hold has no Steel, so it is Blocked),
 //!   slot 3 is empty;
 //! - OUTPOST, a station you own 7 km off, takes [`OUTPOST_IRON`] Iron ore
-//!   into its hold and its one slot makes Iron plate.
+//!   into its hold and its one slot makes Iron plate. Its advancement drops
+//!   to [`OUTPOST_ADVANCEMENT`], the T1 floor, so its recipe select shows
+//!   every T2 and T3 recipe dim with its tier chip.
 //!
 //! What to try:
 //!
@@ -21,7 +23,9 @@
 //!    stay;
 //! 3. pick a row: the detail's recipe select and Stop sit above the slot's
 //!    recipe card, which counts what HOME holds against what a batch needs.
-//!    Pick a recipe for the empty slot; Stop empties a slot again;
+//!    Pick a recipe for the empty slot; Stop empties a slot again. On
+//!    OUTPOST's slot the select lists Steel and the other T2 and T3
+//!    recipes dim, with the tier chip, and they take no pick;
 //! 4. Open in: Stations opens HOME on the Stations tab, whose Production
 //!    block lists the slots, Show in Production comes back with HOME's
 //!    slots only, and Buy slot buys slot 4 of 4.
@@ -34,7 +38,10 @@
 //! walk waits for the slots, checks the rows, the filters and a recipe pick
 //! on the empty slot, buys HOME's fourth slot from the Stations tab, and
 //! shoots `production-game.png` and, in the Hardware theme,
-//! `production-game-hardware.png` with `NOVA_CAPTURE=1`, and exits.
+//! `production-game-hardware.png` with `NOVA_CAPTURE=1`. Then it opens
+//! OUTPOST's recipe select, checks that Steel is dim and takes no pick, and
+//! shoots `production-picker-hardware.png` and `production-picker.png`, and
+//! exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -70,6 +77,8 @@ const OUTPOST_RECIPE: &str = "base/iron_plate";
 const OUTPOST_IRON: u32 = 20;
 /// The slots HOME runs once staged.
 const HOME_SLOTS: usize = 3;
+/// OUTPOST's advancement once staged: the T1 floor.
+const OUTPOST_ADVANCEMENT: f32 = 0.0;
 
 /// The slot staging's progress.
 #[derive(Resource, Default, Debug)]
@@ -148,6 +157,9 @@ fn stage_the_slots(world: &mut World) {
         if let Some(mut hold) = world.get_mut::<ShipInventory>(outpost) {
             hold.add(&items, &ItemRoleType::IronOre.into(), OUTPOST_IRON);
         }
+        world
+            .entity_mut(outpost)
+            .insert(StationAdvancement(OUTPOST_ADVANCEMENT));
     }
 }
 
@@ -167,7 +179,7 @@ mod smoke {
             },
         },
     };
-    use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID};
+    use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID};
 
     use super::*;
 
@@ -184,6 +196,8 @@ mod smoke {
     /// The frames the walk shoots.
     const PHOSPHOR_SHOT: &str = "production-game.png";
     const HARDWARE_SHOT: &str = "production-game-hardware.png";
+    const PICKER_HARDWARE_SHOT: &str = "production-picker-hardware.png";
+    const PICKER_PHOSPHOR_SHOT: &str = "production-picker.png";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -333,6 +347,33 @@ mod smoke {
             slot,
         });
         station_void::open_pane(world, InterfacePaneType::Production);
+    }
+
+    /// OUTPOST's open recipe select at the T1 floor: Iron plate is live,
+    /// Steel is dim with its T2 chip and its button takes no pick.
+    fn assert_the_dim_options(world: &mut World) {
+        assert!(
+            live(world, &option("Iron plate")),
+            "production_sandbox: OUTPOST's select offers Iron plate"
+        );
+        let steel = option("Steel");
+        let disabled = world
+            .query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
+            .iter(world)
+            .find(|(name, _)| name.as_str() == steel)
+            .map(|(_, disabled)| disabled);
+        assert_eq!(
+            disabled,
+            Some(true),
+            "production_sandbox: OUTPOST's select lists Steel, disabled"
+        );
+        let texts = texts_under(world, &steel);
+        assert_eq!(
+            texts,
+            ["Steel", "T2"],
+            "production_sandbox: the dim Steel option carries its tier chip"
+        );
+        info!("production_sandbox: PASS OUTPOST's select lists Steel dim with {texts:?}");
     }
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
@@ -488,6 +529,43 @@ mod smoke {
                 );
             })
             .until(frames(1))
+            .add()
+            .step("production sandbox: open OUTPOST's slot")
+            .on_enter(|world: &mut World| pick(world, OUTPOST_ID, 0))
+            .until(ui_node_present(PRODUCTION_RECIPE))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: settle OUTPOST's slot")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "production sandbox: open OUTPOST's recipe list",
+                PRODUCTION_RECIPE,
+                ui_node_present(option("Steel")),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the recipe list")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the dim options")
+            .on_enter(assert_the_dim_options)
+            .until(frames(1))
+            .add()
+            .step("production sandbox: shoot the picker in Hardware")
+            .on_enter(|world: &mut World| shoot(world, PICKER_HARDWARE_SHOT))
+            .until(shot_written(PICKER_HARDWARE_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("production sandbox: switch to the Phosphor theme")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = PHOSPHOR_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+            .step("production sandbox: shoot the picker in Phosphor")
+            .on_enter(|world: &mut World| shoot(world, PICKER_PHOSPHOR_SHOT))
+            .until(shot_written(PICKER_PHOSPHOR_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
             .add()
     }
 }

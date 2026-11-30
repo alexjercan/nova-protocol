@@ -3,21 +3,23 @@
 //! The list is a [`popup`](super::spawn_popup). A pick writes [`Select::chosen`]
 //! and the button label, and triggers [`SelectChanged`] on the select. A
 //! [`select_icons`] select also draws each option's icon, in the list and on
-//! the button.
+//! the button. A [`SelectDimmed`] select draws an option the player cannot
+//! pick now dim, with a chip that says what it lacks; that row takes no
+//! pick.
 
 use bevy::{
     picking::hover::Hovered,
     prelude::*,
-    ui::UiScale,
+    ui::{InteractionDisabled, UiScale},
     ui_widgets::{Activate, Button},
 };
 
 use super::{
     metrics::{CONTROL_H, ROW_H, TEXT},
-    popup_icon_row, popup_row, spawn_popup, ThemedImageTint, ThemedRadius, ThemedText, UiText,
+    popup_icon_row, popup_row, spawn_popup, tag, ThemedImageTint, ThemedRadius, ThemedText, UiText,
     POPUP_ICON_PX,
 };
-use crate::theme::{ActiveUiTheme, FieldState, UiColorType, BORDER_W};
+use crate::theme::{density, ActiveUiTheme, FieldState, UiColorType, BORDER_W};
 
 /// The state of a [`select`].
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
@@ -48,6 +50,20 @@ pub struct SelectIcon {
 /// option with no icon.
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct SelectIcons(pub Vec<Option<SelectIcon>>);
+
+/// The options of a select the player cannot pick now, by option index:
+/// `Some` chip word draws the option dim with that chip, in the accent, and
+/// the row takes no pick; `None` is a live option. Insert it beside a
+/// [`select`].
+#[derive(Component, Clone, Debug, Default, PartialEq)]
+pub struct SelectDimmed(pub Vec<Option<String>>);
+
+impl SelectDimmed {
+    /// The chip of option `index`, when it is dim.
+    pub fn chip(&self, index: usize) -> Option<&str> {
+        self.0.get(index).and_then(|chip| chip.as_deref())
+    }
+}
 
 /// The icon on a [`select_icons`] button: the shown option's.
 #[derive(Component)]
@@ -242,14 +258,16 @@ pub(super) fn open_select(
     selects: Query<(
         &Select,
         Option<&SelectIcons>,
+        Option<&SelectDimmed>,
         &ComputedNode,
         &UiGlobalTransform,
     )>,
 ) {
-    let Ok((select, icons, computed, at)) = selects.get(activate.entity) else {
+    let Ok((select, icons, dimmed, computed, at)) = selects.get(activate.entity) else {
         return;
     };
     let icons = icons.cloned();
+    let dimmed = dimmed.cloned().unwrap_or_default();
     let scale = scale.map_or(1.0, |scale| scale.0);
     let bottom_left = at.translation + computed.size() * Vec2::new(-0.5, 0.5);
     let owner = activate.entity;
@@ -265,6 +283,10 @@ pub(super) fn open_select(
                     index,
                 };
                 let name = Name::new(format!("Select Option {option}"));
+                if let Some(chip) = dimmed.chip(index) {
+                    rows.spawn((name, dim_option_row(option, chip), row));
+                    continue;
+                }
                 match &icons {
                     Some(icons) => {
                         let icon = icons
@@ -284,13 +306,40 @@ pub(super) fn open_select(
     );
 }
 
+/// A dim row of an open list: the label in the muted ink and the chip in
+/// the accent. It is no list row, so it takes no hover fill, and its
+/// button is disabled, so it takes no pick.
+fn dim_option_row(label: &str, chip: &str) -> impl Bundle {
+    (
+        Button,
+        InteractionDisabled,
+        Node {
+            min_height: px(density::ROW_H),
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            column_gap: px(18),
+            padding: UiRect::axes(px(8), px(0)),
+            border: UiRect::all(px(BORDER_W)),
+            ..default()
+        },
+        ThemedRadius::control(),
+        BorderColor::all(Color::NONE),
+        BackgroundColor(Color::NONE),
+        children![
+            select_text(label.to_string(), UiColorType::TextMuted),
+            tag(chip, UiColorType::Accent),
+        ],
+    )
+}
+
 /// Commit a pick from an open list: the label, and a [`select_icons`]
-/// button's icon.
+/// button's icon. A [`SelectDimmed`] option takes no pick.
 pub(super) fn pick_select_option(
     activate: On<Activate>,
     mut commands: Commands,
     options: Query<&SelectOption>,
-    mut selects: Query<(&mut Select, Option<&SelectIcons>)>,
+    mut selects: Query<(&mut Select, Option<&SelectIcons>, Option<&SelectDimmed>)>,
     children: Query<&Children>,
     mut labels: Query<&mut Text, With<SelectLabel>>,
     mut icons: Query<(&mut ImageNode, &mut Node, &mut ThemedImageTint), With<SelectLabelIcon>>,
@@ -298,9 +347,12 @@ pub(super) fn pick_select_option(
     let Ok(option) = options.get(activate.entity) else {
         return;
     };
-    let Ok((mut select, shown)) = selects.get_mut(option.select) else {
+    let Ok((mut select, shown, dimmed)) = selects.get_mut(option.select) else {
         return;
     };
+    if dimmed.is_some_and(|dimmed| dimmed.chip(option.index).is_some()) {
+        return;
+    }
     select.chosen = option.index;
     let shown = shown.and_then(|icons| icons.0.get(option.index).cloned().flatten());
     for child in children.iter_descendants(option.select) {
@@ -329,8 +381,8 @@ mod tests {
     use bevy::{prelude::*, ui_widgets::Activate};
 
     use super::{
-        select, select_icons, Select, SelectChanged, SelectIcon, SelectLabel, SelectLabelIcon,
-        SelectOption,
+        select, select_icons, Select, SelectChanged, SelectDimmed, SelectIcon, SelectLabel,
+        SelectLabelIcon, SelectOption,
     };
     use crate::{
         theme::UiColorType,
@@ -371,6 +423,36 @@ mod tests {
             .single(world)
             .expect("the select draws one label");
         assert_eq!(label.0, "Hulls");
+    }
+
+    #[test]
+    fn a_dim_option_takes_no_pick() {
+        let mut app = themed_app(crate::theme::config::PHOSPHOR_THEME_ID);
+        app.init_resource::<Picked>();
+        app.add_observer(|change: On<SelectChanged>, mut picked: ResMut<Picked>| {
+            picked.0 = Some(change.chosen);
+        });
+        let owner = app
+            .world_mut()
+            .spawn((
+                select(vec!["Iron plate".into(), "Steel".into()], 0, 1),
+                SelectDimmed(vec![None, Some("T2".into())]),
+            ))
+            .id();
+        app.update();
+        let row = app
+            .world_mut()
+            .spawn(SelectOption {
+                select: owner,
+                index: 1,
+            })
+            .id();
+
+        app.world_mut().trigger(Activate { entity: row });
+        app.world_mut().flush();
+
+        assert_eq!(app.world().resource::<Picked>().0, None);
+        assert_eq!(app.world().get::<Select>(owner).unwrap().chosen, 0);
     }
 
     #[test]

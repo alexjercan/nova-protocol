@@ -117,12 +117,17 @@ fn spawn_recipe(
             .with_children(|line| {
                 let mut options = Vec::new();
                 let mut picks: Vec<Option<RecipeDesignId>> = Vec::new();
+                let mut dimmed = Vec::new();
                 if current.is_none() {
                     options.push(PICK_RECIPE.to_string());
                     picks.push(None);
+                    dimmed.push(None);
                 }
-                options.extend(view.recipes.iter().map(|(_, label)| label.clone()));
-                picks.extend(view.recipes.iter().map(|(id, _)| Some(id.clone())));
+                for (id, label, above) in &view.recipes {
+                    options.push(label.clone());
+                    picks.push(Some(id.clone()));
+                    dimmed.push(above.map(|tier| tier.tag().to_string()));
+                }
                 let chosen = picks
                     .iter()
                     .position(|pick| pick.is_some() && *pick == current)
@@ -131,6 +136,7 @@ fn spawn_recipe(
                 line.spawn((
                     Name::new(PRODUCTION_RECIPE),
                     select(options, chosen, MENU_POPUP_Z),
+                    SelectDimmed(dimmed),
                 ))
                 .entry::<Node>()
                 .and_modify(|mut node| node.flex_grow = 1.0)

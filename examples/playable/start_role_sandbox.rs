@@ -50,14 +50,15 @@
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the window,
 //! checks the player is the role's hull with the role's kit and an intake,
 //! waits for the start to dock it at its starting station, lets go of the
-//! dock, jettisons one unit of the kit's first item as the Inventory pane's
+//! dock, jettisons one unit of the kit's last item as the Inventory pane's
 //! Jettison applies its plan, waits for the panel to log it, and shoots
 //! `start-role-<role>.png` with `NOVA_CAPTURE=1`. The `military` walk, while
 //! still docked, also prices a kinetic PDC against the station's stock as the
 //! Catalogue does, adds one at a free socket through the Ship pane's add
-//! command, and checks the 480 cr and the four parts moved from the start
-//! station: the station stocks one recipe of every part it builds, and the
-//! poorest start can buy one. Unset, no walk and no deadline run.
+//! command, and checks that the kit's frame and a panel left the hold and
+//! the 348 cr and the two mechanisms moved from the start station: the
+//! station stocks one recipe of every part it builds, and the poorest start
+//! can buy one. Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -554,12 +555,15 @@ mod smoke {
     /// The role whose walk buys a kinetic PDC at the start: its 1000 cr are
     /// the least of the six roles.
     const REFIT_ROLE: &str = "military";
-    /// The kinetic PDC's add price at the start: 100 cr of work, a 100 cr
-    /// frame, two 124 cr mechanisms and an 84 cr panel, every part bought
-    /// from the station at ask.
-    const KINETIC_PDC_PRICE_CR: u32 = 532;
-    /// The parts the add buys from the station: the start kit carries none.
-    const KINETIC_PDC_BOUGHT: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 1)];
+    /// The kinetic PDC's add price at the start: 100 cr of work and two
+    /// 124 cr mechanisms bought from the station at ask; the frame and the
+    /// panel come from the start kit.
+    const KINETIC_PDC_PRICE_CR: u32 = 348;
+    /// The parts the add takes from the hold: every start kit carries a
+    /// frame and two panels.
+    const KINETIC_PDC_FROM_HOLD: [(&str, u32); 2] = [("Frame", 1), ("Panel", 1)];
+    /// The parts the add buys from the station: what the kit lacks.
+    const KINETIC_PDC_BOUGHT: [(&str, u32); 1] = [("Mechanism", 2)];
     /// Seconds the add gets to report.
     const ADD_SECS: f32 = 120.0;
     /// Frames an asked add gets to put its section in the design before the
@@ -634,8 +638,9 @@ mod smoke {
         );
     }
 
-    /// What the refit beat recorded: both balances and the station's stock of
-    /// the bought parts before the add, the kinetic PDCs the design had, the
+    /// What the refit beat recorded: both balances, the station's stock of
+    /// the bought parts and the hold's count of the kit parts before the
+    /// add, the kinetic PDCs the design had, the
     /// free sockets the kinetic PDC fits at as (section id, socket id) with
     /// how many were asked and the step frame of the last ask, and the
     /// `OnAdded` event payload the add fired.
@@ -644,6 +649,7 @@ mod smoke {
         player_cr: u32,
         station_cr: u32,
         stocked: BTreeMap<ItemDesignId, u32>,
+        held: BTreeMap<ItemDesignId, u32>,
         pdcs: usize,
         sockets: Vec<(String, String)>,
         asked: usize,
@@ -805,10 +811,15 @@ mod smoke {
                 own.stacks().collect::<Vec<_>>()
             )
         });
-        assert!(
-            payment.from_hold.is_empty(),
-            "start role sandbox: the start kit carries no recipe part: {:?}",
-            payment.from_hold
+        let from_hold: BTreeMap<&str, u32> = payment
+            .from_hold
+            .iter()
+            .map(|(item, count)| (item.as_str(), *count))
+            .collect();
+        assert_eq!(
+            from_hold,
+            BTreeMap::from(KINETIC_PDC_FROM_HOLD),
+            "start role sandbox: the add takes the kit's frame and a panel"
         );
         let bought: BTreeMap<&str, u32> = payment
             .bought
@@ -842,6 +853,11 @@ mod smoke {
             .bought
             .keys()
             .map(|item| (item.clone(), stock.count(item)))
+            .collect();
+        log.held = payment
+            .from_hold
+            .keys()
+            .map(|item| (item.clone(), own.count(item)))
             .collect();
         log.pdcs = pdcs;
         log.sockets = sockets;
@@ -923,6 +939,20 @@ mod smoke {
             );
             moved.push((item.to_string(), before, after));
         }
+        let hold = world
+            .get::<ShipInventory>(player)
+            .expect("start role sandbox: the player carries a hold");
+        for (item, count) in KINETIC_PDC_FROM_HOLD {
+            let item = ItemDesignId::from(item);
+            let before = log.held[&item];
+            let after = hold.count(&item);
+            assert_eq!(
+                after + count,
+                before,
+                "start role sandbox: the hold gave {count} {item}: {before} -> {after}"
+            );
+            moved.push((item.to_string(), before, after));
+        }
         assert_eq!(
             kinetic_pdcs(world, player),
             log.pdcs + 1,
@@ -955,17 +985,18 @@ mod smoke {
         world.trigger(DockingReleaseRequest { entity: player });
     }
 
-    /// The kit's first item: the one the smoke jettisons.
-    fn first_kit_item(world: &World) -> ItemDesignId {
+    /// The kit's last item: the one the smoke jettisons. The refit beat
+    /// takes the kit's frame and a panel, and no add takes the last item.
+    fn last_kit_item(world: &World) -> ItemDesignId {
         let id = world.resource::<Sandbox>().role.clone();
         world
             .resource::<GameStartRoles>()
             .get_role(&StartRoleDesignId::from(id.as_str()))
-            .and_then(|role| role.kit.stock.stacks().next().map(|(item, _)| item.clone()))
+            .and_then(|role| role.kit.stock.stacks().last().map(|(item, _)| item.clone()))
             .unwrap_or_else(|| panic!("start role sandbox: '{id}' starts with an empty hold"))
     }
 
-    /// Jettison one unit of the kit's first item through the player's first
+    /// Jettison one unit of the kit's last item through the player's first
     /// intake, as the Inventory pane's Jettison applies its plan.
     fn jettison_one_item(world: &mut World) {
         let player = the_player(world).expect("start role sandbox: one player ship");
@@ -976,7 +1007,7 @@ mod smoke {
             .find(|(_, parent)| parent.parent() == player)
             .map(|(intake, _)| intake)
             .expect("start role sandbox: the player hull has an intake");
-        let item = first_kit_item(world);
+        let item = last_kit_item(world);
         let own = world
             .get::<ShipInventory>(player)
             .expect("start role sandbox: the player carries a hold")
@@ -1000,9 +1031,9 @@ mod smoke {
             .insert(CargoIntakeEjectionQueue(plan.canisters.into()));
     }
 
-    /// The panel logged the jettison: one unit of the kit's first item.
+    /// The panel logged the jettison: one unit of the kit's last item.
     fn jettison_logged(world: &World) -> bool {
-        let item = first_kit_item(world).to_string();
+        let item = last_kit_item(world).to_string();
         world
             .resource::<IntakeLog>()
             .last_jettison

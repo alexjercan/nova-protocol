@@ -225,8 +225,7 @@ fn fixture_queue(recipe: &str, queued: u32) -> nova_ship::prelude::ShipCraftQueu
             queued,
             done: 0,
             elapsed_secs: 0.0,
-            parent: None,
-            feeds: 0,
+            feeds: Default::default(),
             held: [(ItemRoleType::IronOre.into(), queued.max(1))].into(),
         }],
         next_id: 1,
@@ -1872,8 +1871,7 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
     saved_job.push(&[nova_gameplay::prelude::CraftPlanStep {
         recipe: FIXTURE_RECIPE.into(),
         batches: 1,
-        parent: None,
-        feeds: 0,
+        feeds: Default::default(),
         held: [(iron.clone(), 1)].into(),
     }]);
     world.entity_mut(player).insert(saved_job.clone());

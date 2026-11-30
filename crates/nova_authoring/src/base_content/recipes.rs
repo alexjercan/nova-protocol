@@ -239,8 +239,13 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use nova_gameplay::{
-        prelude::{recipe_faults, recipe_output_faults, recipe_tier_faults},
+        prelude::{
+            plan_craft, recipe_faults, recipe_output_faults, recipe_tier_faults, CraftStationAt,
+            CraftStocks, GameRecipes,
+        },
         test_support::test_items,
     };
 
@@ -260,5 +265,63 @@ mod tests {
         let catalog = recipe_catalog();
         assert_eq!(recipe_tier_faults(&catalog), Vec::new());
         assert_eq!(recipe_output_faults(&catalog), Vec::new());
+    }
+
+    /// A torpedo from ore at a T2 station queues ten steps, one per recipe
+    /// of the chain, each after the steps that feed it: every iron plate
+    /// and every graphite the chain takes is one step.
+    #[test]
+    fn a_torpedo_from_ore_plans_one_step_per_recipe_inputs_first() {
+        let recipes = GameRecipes::new(recipe_catalog());
+        let ore = [
+            (ItemRoleType::IronOre, 14),
+            (ItemRoleType::CarbonOre, 10),
+            (ItemRoleType::StoneOre, 6),
+            (ItemRoleType::WaterIce, 2),
+        ];
+        let stocks = CraftStocks {
+            station: Some(CraftStationAt {
+                advancement: CraftTierType::T2.floor(),
+                owned: false,
+            }),
+            stocks: vec![ore
+                .iter()
+                .map(|(role, count)| ((*role).into(), *count))
+                .collect()],
+            market: BTreeMap::new(),
+            station_cr: Some(0),
+            own_cr: 1_000,
+            queued: 0,
+        };
+        let torpedo = recipes.design(&RecipeDesignId::from("base/torpedo"));
+        let plan = plan_craft(&recipes, torpedo, 1, &stocks).expect("the ore covers a torpedo");
+        let steps: Vec<(&str, u32)> = plan
+            .steps
+            .iter()
+            .map(|step| (step.recipe.as_str(), step.batches))
+            .collect();
+        assert_eq!(
+            steps,
+            [
+                ("base/iron_plate", 7),
+                ("base/graphite", 5),
+                ("base/steel", 2),
+                ("base/water", 2),
+                ("base/ceramic", 2),
+                ("base/nozzle", 1),
+                ("base/silicon", 1),
+                ("base/circuit", 1),
+                ("base/mechanism", 1),
+                ("base/torpedo", 1),
+            ]
+        );
+        for (index, step) in plan.steps.iter().enumerate() {
+            assert!(
+                step.feeds.keys().all(|taker| *taker > index),
+                "{} feeds an earlier step",
+                step.recipe
+            );
+        }
+        assert!(plan.takes.iter().all(|take| take.bought == 0));
     }
 }

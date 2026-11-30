@@ -11,7 +11,7 @@
 //! | - | - |
 //! | `bow`, `shoulder_port`, `shoulder_starboard` | at 40 % of their max integrity |
 //! | `dock_bow` (`DOCK-1`) | lost: put to zero the way the damage path does |
-//! | hold | 6 hull plates and the port's recipe: 1 docking collar, 1 actuator pack, 2 section panels |
+//! | hold | 6 hull plates and the port's recipe: 1 frame, 2 mechanisms, 1 panel |
 //!
 //! What to do:
 //!

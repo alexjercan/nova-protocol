@@ -21,12 +21,17 @@
 //! `ShipCraftQueue`, at most [`CRAFT_QUEUE_MAX`] entries). [`plan_craft`]
 //! plans it: each input comes from the own stocks in source order, then
 //! from a step of the recipe that makes it where the ship is (queued
-//! first, as in Factorio), then from the docked market at its quote. Every
-//! input leaves at Make, and the fees and buys are paid then; a step only
-//! turns held inputs into its output over game time. Each output has one
-//! recipe ([`recipe_output_faults`]), so a sub-craft is never a choice.
+//! first, as in Factorio), then from the docked market at its quote. The
+//! chain holds one step per recipe: the batches every input of the recipe's
+//! output needs, summed, after every step that feeds it. Every input
+//! leaves at Make, and the fees and buys are paid then; a step only turns
+//! held inputs into its output over game time. Each output has one recipe
+//! ([`recipe_output_faults`]), so a sub-craft is never a choice.
 
-use std::{collections::BTreeMap, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
 use bevy::prelude::*;
 
@@ -528,11 +533,12 @@ fn price_fault(
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CraftRefusalType {
-    /// A batch count of zero, or above [`CRAFT_BATCHES_MAX`].
+    /// A batch count of zero, or a step of the chain above
+    /// [`CRAFT_BATCHES_MAX`] batches.
     BadBatches,
     /// A station recipe, and the ship is not docked at a living station that
     /// offers Craft and whose advancement reaches the recipe's tier. The
-    /// view hides such a recipe.
+    /// view shows such a recipe dim, with Make disabled.
     NotAtCraftStation,
     /// Neither the own stocks, nor a recipe that runs here, nor the docked
     /// market cover an input.
@@ -605,20 +611,21 @@ pub struct CraftStocks {
     pub queued: usize,
 }
 
-/// One step a Make queues: `batches` batches of `recipe`.
+/// One step a Make queues: `batches` batches of `recipe`, the only step of
+/// that recipe in the chain.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CraftPlanStep {
     /// The recipe.
     pub recipe: RecipeDesignId,
-    /// Batches, above zero.
+    /// Batches, above zero: what every step it feeds takes, summed.
     pub batches: u32,
-    /// The index in [`CraftPlan::steps`] of the step whose input this one
-    /// makes; `None` for the step the player asked for.
-    pub parent: Option<usize>,
-    /// Units of the output the parent takes; the rest goes to the hold.
-    pub feeds: u32,
+    /// The steps whose inputs this one makes, by index in
+    /// [`CraftPlan::steps`], each with the units of the output it takes; the
+    /// rest goes to the hold. Empty for the step the player asked for.
+    pub feeds: BTreeMap<usize, u32>,
     /// The inputs that leave the stocks and the market into this step at
-    /// Make, by item. A sub-step's output joins its parent's at run time.
+    /// Make, by item. A sub-step's output joins the steps it feeds at run
+    /// time.
     pub held: BTreeMap<ItemDesignId, u32>,
 }
 
@@ -639,8 +646,8 @@ pub struct CraftTake {
 /// what it pays.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CraftPlan {
-    /// The steps in run order: every step after the steps that feed it, the
-    /// asked step last.
+    /// The steps in run order, one per recipe: every step after the steps
+    /// that feed it, the asked step last.
     pub steps: Vec<CraftPlanStep>,
     /// Every item the chain takes, by item id.
     pub takes: Vec<CraftTake>,
@@ -667,6 +674,21 @@ impl CraftPlan {
     }
 }
 
+/// One step of a chain as [`CraftPlanner`] sources it: the batches of one
+/// recipe that one input of one parent step needs. [`merge_steps`] merges
+/// the steps of each recipe into one [`CraftPlanStep`].
+#[derive(Clone)]
+struct SourcedStep {
+    recipe: RecipeDesignId,
+    batches: u32,
+    /// The index of the step whose input this one makes; `None` for the
+    /// asked step.
+    parent: Option<usize>,
+    /// Units of the output the parent takes.
+    feeds: u32,
+    held: BTreeMap<ItemDesignId, u32>,
+}
+
 /// The working state of one [`plan_craft`].
 #[derive(Clone)]
 struct CraftPlanner<'a> {
@@ -674,37 +696,33 @@ struct CraftPlanner<'a> {
     station: Option<CraftStationAt>,
     stocks: Vec<BTreeMap<ItemDesignId, u32>>,
     market: BTreeMap<ItemDesignId, CraftOffer>,
-    steps: Vec<CraftPlanStep>,
+    /// The steps in source order: every step after the steps that feed it.
+    steps: Vec<SourcedStep>,
+    /// Every `(maker, taker)` pair of recipes where a step of the maker
+    /// feeds a step of the taker, so a merged chain keeps an order.
+    feeds: BTreeSet<(RecipeDesignId, RecipeDesignId)>,
     takes: BTreeMap<ItemDesignId, CraftTake>,
     fee_cr: u64,
 }
 
 impl CraftPlanner<'_> {
     /// Queue `batches` of `recipe` after the steps that make what the own
-    /// stocks lack; returns its index. `making` holds the recipes above it,
-    /// so a recipe loop buys instead of recursing.
-    fn step(
-        &mut self,
-        recipe: &RecipeDesign,
-        batches: u32,
-        making: &mut Vec<RecipeDesignId>,
-    ) -> Result<usize, CraftRefusalType> {
-        making.push(recipe.id.clone());
+    /// stocks lack; returns its index.
+    fn step(&mut self, recipe: &RecipeDesign, batches: u32) -> Result<usize, CraftRefusalType> {
         let mut held = BTreeMap::new();
         let mut children = Vec::new();
         for (item, count) in &recipe.inputs {
             let need = count.saturating_mul(batches);
-            let (direct, child) = self.source(item, need, making)?;
+            let (direct, child) = self.source(&recipe.id, item, need)?;
             if direct > 0 {
                 held.insert(item.clone(), direct);
             }
             children.extend(child);
         }
-        making.pop();
         let owned = self.station.is_some_and(|at| at.owned);
         self.fee_cr += u64::from(recipe.site.fee_at(owned)) * u64::from(batches);
         let index = self.steps.len();
-        self.steps.push(CraftPlanStep {
+        self.steps.push(SourcedStep {
             recipe: recipe.id.clone(),
             batches,
             parent: None,
@@ -717,14 +735,38 @@ impl CraftPlanner<'_> {
         Ok(index)
     }
 
-    /// Cover `need` of `item`: the own stocks in order, then a step of the
-    /// recipe that makes it here, then the market. Returns the units that
-    /// leave the stocks and the market, and the feeding step.
+    /// Whether `from` is `into`, or a step of `from` already feeds a step of
+    /// `into` at any depth. A step of `into` that fed `from` then would
+    /// close a loop, which one step per recipe cannot run.
+    fn feeds_into(&self, from: &RecipeDesignId, into: &RecipeDesignId) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut open = vec![from];
+        while let Some(at) = open.pop() {
+            if at == into {
+                return true;
+            }
+            if seen.insert(at) {
+                open.extend(
+                    self.feeds
+                        .iter()
+                        .filter(|(from, _)| from == at)
+                        .map(|(_, to)| to),
+                );
+            }
+        }
+        false
+    }
+
+    /// Cover `need` of `item` for a step of `taker`: the own stocks in
+    /// order, then a step of the recipe that makes it here, then the market.
+    /// Returns the units that leave the stocks and the market, and the
+    /// feeding step. A maker that `taker` already feeds is not crafted, so a
+    /// recipe loop buys instead of recursing.
     fn source(
         &mut self,
+        taker: &RecipeDesignId,
         item: &ItemDesignId,
         need: u32,
-        making: &mut Vec<RecipeDesignId>,
     ) -> Result<(u32, Option<usize>), CraftRefusalType> {
         let columns = self.stocks.len();
         let mut left = need;
@@ -755,12 +797,13 @@ impl CraftPlanner<'_> {
         let maker = self.recipes.iter().find(|recipe| {
             recipe.output_item() == item
                 && recipe.runs_at(advancement)
-                && !making.contains(&recipe.id)
+                && !self.feeds_into(taker, &recipe.id)
         });
         if let Some(maker) = maker {
             let before = self.clone();
+            self.feeds.insert((maker.id.clone(), taker.clone()));
             let batches = left.div_ceil(maker.output_count().max(1));
-            match self.step(maker, batches, making) {
+            match self.step(maker, batches) {
                 Ok(child) => {
                     self.steps[child].feeds = left;
                     if let Some(take) = self.takes.get_mut(item) {
@@ -794,12 +837,84 @@ impl CraftPlanner<'_> {
     }
 }
 
+/// Merge the sourced steps of each recipe into one step: the batches, the
+/// held inputs and the units fed to each step summed. The steps run in
+/// the order their recipes were first sourced, each after every step that
+/// feeds it; the asked step, which feeds none, runs last.
+///
+/// # Panics
+///
+/// When the recipes feed each other in a loop: [`CraftPlanner::source`]
+/// crafts no maker its taker already feeds.
+fn merge_steps(sourced: &[SourcedStep]) -> Vec<CraftPlanStep> {
+    let mut recipes: Vec<&RecipeDesignId> = Vec::new();
+    let group: Vec<usize> = sourced
+        .iter()
+        .map(|step| {
+            recipes
+                .iter()
+                .position(|recipe| **recipe == step.recipe)
+                .unwrap_or_else(|| {
+                    recipes.push(&step.recipe);
+                    recipes.len() - 1
+                })
+        })
+        .collect();
+    let mut merged: Vec<CraftPlanStep> = recipes
+        .iter()
+        .map(|recipe| CraftPlanStep {
+            recipe: (*recipe).clone(),
+            batches: 0,
+            feeds: BTreeMap::new(),
+            held: BTreeMap::new(),
+        })
+        .collect();
+    for (index, step) in sourced.iter().enumerate() {
+        let into = &mut merged[group[index]];
+        into.batches = into.batches.saturating_add(step.batches);
+        for (item, count) in &step.held {
+            *into.held.entry(item.clone()).or_insert(0) += count;
+        }
+        if let Some(parent) = step.parent {
+            *into.feeds.entry(group[parent]).or_insert(0) += step.feeds;
+        }
+    }
+    let mut order: Vec<usize> = Vec::with_capacity(merged.len());
+    while order.len() < merged.len() {
+        let next = (0..merged.len())
+            .find(|candidate| {
+                !order.contains(candidate)
+                    && merged.iter().enumerate().all(|(feeder, step)| {
+                        order.contains(&feeder) || !step.feeds.contains_key(candidate)
+                    })
+            })
+            .expect("plan_craft: the recipes of a chain feed each other in no loop");
+        order.push(next);
+    }
+    let mut position = vec![0; merged.len()];
+    for (at, group) in order.iter().enumerate() {
+        position[*group] = at;
+    }
+    order
+        .into_iter()
+        .map(|group| {
+            let mut step = merged[group].clone();
+            step.feeds = step
+                .feeds
+                .into_iter()
+                .map(|(taker, units)| (position[taker], units))
+                .collect();
+            step
+        })
+        .collect()
+}
+
 /// Plan a Make of `batches` batches of `recipe` with `stocks`: the steps it
-/// queues (craftable prerequisites first), where each input comes from and
-/// what it pays. Inputs come from the own stocks in order, then from a
-/// step of the recipe that makes them here, then from the docked market at
-/// its quote. Checks run in [`CraftRefusalType`] order; planning changes
-/// nothing.
+/// queues (craftable prerequisites first, one step per recipe), where each
+/// input comes from and what it pays. Inputs come from the own stocks in
+/// order, then from a step of the recipe that makes them here, then from
+/// the docked market at its quote. Checks run in [`CraftRefusalType`]
+/// order; planning changes nothing.
 pub fn plan_craft(
     recipes: &GameRecipes,
     recipe: &RecipeDesign,
@@ -818,14 +933,19 @@ pub fn plan_craft(
         stocks: stocks.stocks.clone(),
         market: stocks.market.clone(),
         steps: Vec::new(),
+        feeds: BTreeSet::new(),
         takes: BTreeMap::new(),
         fee_cr: 0,
     };
-    planner.step(recipe, batches, &mut Vec::new())?;
+    planner.step(recipe, batches)?;
+    let steps = merge_steps(&planner.steps);
+    if steps.iter().any(|step| step.batches > CRAFT_BATCHES_MAX) {
+        return Err(CraftRefusalType::BadBatches);
+    }
     let free = CRAFT_QUEUE_MAX.saturating_sub(stocks.queued);
-    if planner.steps.len() > free {
+    if steps.len() > free {
         return Err(CraftRefusalType::QueueFull {
-            need: planner.steps.len(),
+            need: steps.len(),
             free,
         });
     }
@@ -848,13 +968,12 @@ pub fn plan_craft(
     {
         return Err(CraftRefusalType::CreditOverflow);
     }
-    let secs = planner
-        .steps
+    let secs = steps
         .iter()
         .map(|step| recipes.design(&step.recipe).duration_secs * step.batches as f32)
         .sum();
     Ok(CraftPlan {
-        steps: planner.steps,
+        steps,
         takes: planner.takes.into_values().collect(),
         fee_cr: planner.fee_cr,
         buy_cr,
@@ -1248,11 +1367,11 @@ mod tests {
     }
 
     /// One Make of a kit with ore and a ceramic aboard, docked at a T1
-    /// station, queues the iron plates, the hull plates, the plate for the
-    /// panel, the panel, then the kit, each after the steps that feed it,
-    /// and every input leaves at Make.
+    /// station, queues one step per recipe, each after the steps that feed
+    /// it: the iron plates for the hull plates and the panel in one step,
+    /// the hull plates, the panel, then the kit. Every input leaves at Make.
     #[test]
-    fn a_make_queues_the_craftable_prerequisites_first() {
+    fn a_make_queues_the_craftable_prerequisites_first_one_step_per_recipe() {
         let recipes = chain();
         let stocks = CraftStocks {
             station: Some(at_station(0.0)),
@@ -1268,29 +1387,54 @@ mod tests {
             &stocks,
         )
         .expect("ore covers the chain");
-        let order: Vec<(&str, u32, Option<usize>, u32)> = plan
+        let order: Vec<(&str, u32, Vec<(usize, u32)>)> = plan
             .steps
             .iter()
-            .map(|step| (step.recipe.as_str(), step.batches, step.parent, step.feeds))
+            .map(|step| {
+                let feeds = step.feeds.iter().map(|(at, units)| (*at, *units));
+                (step.recipe.as_str(), step.batches, feeds.collect())
+            })
             .collect();
         assert_eq!(
             order,
             vec![
-                ("base/iron_plate", 2, Some(1), 2),
-                ("base/hull_plate", 2, Some(4), 2),
-                ("base/iron_plate", 1, Some(3), 1),
-                ("base/panel", 1, Some(4), 1),
-                ("base/repair_kit", 1, None, 0),
+                ("base/iron_plate", 3, vec![(1, 2), (2, 1)]),
+                ("base/hull_plate", 2, vec![(3, 2)]),
+                ("base/panel", 1, vec![(3, 1)]),
+                ("base/repair_kit", 1, vec![]),
             ]
         );
-        assert_eq!(plan.steps[0].held, stock(&[("IronOre", 4)]));
+        assert_eq!(plan.steps[0].held, stock(&[("IronOre", 6)]));
         assert_eq!(plan.steps[1].held, BTreeMap::new());
-        assert_eq!(plan.steps[3].held, stock(&[("Ceramic", 1)]));
-        assert_eq!(plan.steps[4].held, BTreeMap::new());
+        assert_eq!(plan.steps[2].held, stock(&[("Ceramic", 1)]));
+        assert_eq!(plan.steps[3].held, BTreeMap::new());
         assert_eq!(take(&plan, "IronOre").from, vec![6]);
         assert_eq!(take(&plan, "IronPlate").made, 3);
         assert_eq!(take(&plan, "HullPlate").made, 2);
         assert_eq!((plan.cost_cr(), plan.secs), (6, 56.0));
+    }
+
+    /// A merged step may not pass the batch cap: a Make whose chain needs
+    /// more batches of one recipe than [`CRAFT_BATCHES_MAX`] is refused, and
+    /// the max stops below it.
+    #[test]
+    fn a_merged_step_past_the_batch_cap_is_refused() {
+        let recipes = chain();
+        let kit = recipes.design(&"base/repair_kit".into());
+        let stocks = CraftStocks {
+            station: Some(CraftStationAt {
+                advancement: 0.0,
+                owned: true,
+            }),
+            stocks: vec![stock(&[("IronOre", 10_000), ("Ceramic", 1_000)])],
+            station_cr: Some(0),
+            ..default()
+        };
+        assert_eq!(
+            plan_craft(&recipes, kit, 334, &stocks),
+            Err(CraftRefusalType::BadBatches)
+        );
+        assert_eq!(craft_max(&recipes, kit, &stocks), 333);
     }
 
     /// An input comes from the ship, then Storage, then an own docked ship,

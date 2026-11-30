@@ -11,8 +11,9 @@
 //! stop `Time<Virtual>`, hold it. A ship flies and fights while it crafts.
 //!
 //! At each batch end the front step takes one batch from its held inputs,
-//! gives its parent the units it owes ([`CraftQueueStep::feeds`]) and adds
-//! the rest of the output to the hold. A batch whose rest does not fit the
+//! gives the steps it feeds the units it owes them, the earliest queued
+//! first ([`CraftQueueStep::feeds`]), and adds the rest of the output to
+//! the hold. A Make queues one step per recipe, so a step may feed several. A batch whose rest does not fit the
 //! hold waits at its end until room frees. A station step runs only while
 //! the ship is docked at a living station that offers Craft and reaches the
 //! recipe's advancement floor ([`CraftStations`]); at any other time it
@@ -69,12 +70,10 @@ pub struct CraftQueueStep {
     /// Game seconds run in the current batch, at most the recipe's
     /// `duration_secs`; at it, the batch waits for hold room.
     pub elapsed_secs: f32,
-    /// The id of the step whose input this one makes; `None` for a top step,
-    /// one the player asked for.
-    pub parent: Option<u32>,
-    /// Units of the output the parent is still owed; the rest goes to the
-    /// hold.
-    pub feeds: u32,
+    /// The steps whose inputs this one makes, by id, each with the units of
+    /// the output it is still owed; the rest goes to the hold. A paid step
+    /// stays at zero. Empty for a top step, one the player asked for.
+    pub feeds: BTreeMap<u32, u32>,
     /// The inputs the step holds for its unfinished batches: what left at
     /// Make, and what its feeding steps made since.
     pub held: BTreeMap<ItemDesignId, u32>,
@@ -95,7 +94,12 @@ impl CraftQueueStep {
 
     /// Whether the step is a top step: one the player asked for.
     pub fn is_top(&self) -> bool {
-        self.parent.is_none()
+        self.feeds.is_empty()
+    }
+
+    /// Units of the output the steps it feeds are still owed.
+    pub fn owed(&self) -> u32 {
+        self.feeds.values().sum()
     }
 }
 
@@ -119,8 +123,8 @@ impl ShipCraftQueue {
     ///
     /// # Panics
     ///
-    /// When the chain does not fit the free entries or a parent index does
-    /// not point later in the chain: the planner refuses both.
+    /// When the chain does not fit the free entries or a fed step does not
+    /// stand later in the chain: the planner refuses both.
     pub fn push(&mut self, chain: &[CraftPlanStep]) {
         assert!(
             self.steps.len() + chain.len() <= CRAFT_QUEUE_MAX,
@@ -130,21 +134,24 @@ impl ShipCraftQueue {
         );
         let base = self.next_id;
         for (index, step) in chain.iter().enumerate() {
-            let parent = step.parent.map(|parent| {
-                assert!(
-                    parent > index && parent < chain.len(),
-                    "craft queue: step {index} feeds step {parent}, not a later one"
-                );
-                base + parent as u32
-            });
+            let feeds = step
+                .feeds
+                .iter()
+                .map(|(&taker, &units)| {
+                    assert!(
+                        taker > index && taker < chain.len(),
+                        "craft queue: step {index} feeds step {taker}, not a later one"
+                    );
+                    (base + taker as u32, units)
+                })
+                .collect();
             self.steps.push(CraftQueueStep {
                 id: base + index as u32,
                 recipe: step.recipe.clone(),
                 queued: step.batches,
                 done: 0,
                 elapsed_secs: 0.0,
-                parent,
-                feeds: step.feeds,
+                feeds,
                 held: step.held.clone(),
             });
         }
@@ -162,7 +169,7 @@ impl ShipCraftQueue {
         // Steps run after the steps that feed them, so one back-to-front
         // pass sees every parent before its children.
         for step in self.steps.iter().rev() {
-            if step.parent.is_some_and(|parent| chain.contains(&parent)) {
+            if step.feeds.keys().any(|taker| chain.contains(taker)) {
                 chain.insert(step.id);
             }
         }
@@ -192,9 +199,9 @@ impl ShipCraftQueue {
 
     /// Every way this queue breaks the rules a Make and the tick keep, for
     /// the save check: the entry cap, unique ids below `next_id`, a known
-    /// recipe and batch range per step, parents queued after their
-    /// children, held items that are inputs, and enough held and owed
-    /// input for every unfinished batch.
+    /// recipe and batch range per step, every fed step queued after the
+    /// steps that feed it and taking their output, held items that are
+    /// inputs, and enough held and owed input for every unfinished batch.
     pub fn faults(&self, recipes: &GameRecipes) -> Vec<String> {
         let mut faults = Vec::new();
         if self.steps.is_empty() {
@@ -234,26 +241,20 @@ impl ShipCraftQueue {
                     step.elapsed_secs, recipe.duration_secs
                 ));
             }
-            match step.parent {
-                Some(parent) => {
-                    let feeds_parent = self.steps[index + 1..].iter().find(|p| p.id == parent);
-                    match feeds_parent.and_then(|parent| recipes.get(&parent.recipe)) {
-                        Some(parent_recipe)
-                            if parent_recipe
-                                .inputs
-                                .iter()
-                                .any(|(item, _)| item == recipe.output_item()) => {}
-                        _ => faults.push(format!(
-                            "craft step {id} feeds step {parent}, which is not a later step \
-                             taking '{}'",
-                            recipe.output_item()
-                        )),
-                    }
+            for taker in step.feeds.keys() {
+                let later = self.steps[index + 1..].iter().find(|p| p.id == *taker);
+                match later.and_then(|taker| recipes.get(&taker.recipe)) {
+                    Some(taker_recipe)
+                        if taker_recipe
+                            .inputs
+                            .iter()
+                            .any(|(item, _)| item == recipe.output_item()) => {}
+                    _ => faults.push(format!(
+                        "craft step {id} feeds step {taker}, which is not a later step taking \
+                         '{}'",
+                        recipe.output_item()
+                    )),
                 }
-                None if step.feeds > 0 => {
-                    faults.push(format!("craft top step {id} feeds {} units", step.feeds));
-                }
-                None => {}
             }
             let left = step.queued.saturating_sub(step.done);
             for (item, count) in &recipe.inputs {
@@ -261,13 +262,13 @@ impl ShipCraftQueue {
                 let owed: u64 = self
                     .steps
                     .iter()
-                    .filter(|child| child.parent == Some(id))
                     .filter(|child| {
                         recipes
                             .get(&child.recipe)
                             .is_some_and(|child| child.output_item() == item)
                     })
-                    .map(|child| u64::from(child.feeds))
+                    .filter_map(|child| child.feeds.get(&id))
+                    .map(|units| u64::from(*units))
                     .sum();
                 let held = u64::from(step.held.get(item).copied().unwrap_or(0));
                 if held + owed < need {
@@ -473,8 +474,7 @@ fn run_front_step(
             return (0.0, None);
         }
         let made = recipe.output_count();
-        let to_parent = made.min(front.feeds);
-        let rest = made - to_parent;
+        let rest = made - made.min(front.owed());
         if rest > 0 && items.design(output).stack_mass_g(rest) > u64::from(hold.free_g(items)) {
             front.elapsed_secs = duration;
             return (0.0, None);
@@ -493,21 +493,29 @@ fn run_front_step(
                 front.held.remove(item);
             }
         }
-        front.feeds -= to_parent;
+        // The earliest queued taker runs first, so it is paid first.
+        let mut left = made - rest;
+        let mut paid = Vec::new();
+        for (taker, owed) in &mut front.feeds {
+            let units = left.min(*owed);
+            if units > 0 {
+                *owed -= units;
+                left -= units;
+                paid.push((*taker, units));
+            }
+        }
         front.done += 1;
-        let parent = front.parent;
         let finished = front.done >= front.queued;
         if rest > 0 {
             hold.add(items, output, rest);
         }
-        if to_parent > 0 {
-            let parent = parent.expect("craft queue: only a feeding step owes units");
-            let parent = queue
+        for (taker, units) in paid {
+            let taker = queue
                 .steps
                 .iter_mut()
-                .find(|step| step.id == parent)
-                .expect("craft queue: a feeding step's parent is queued after it");
-            *parent.held.entry(output.clone()).or_insert(0) += to_parent;
+                .find(|step| step.id == taker)
+                .expect("craft queue: a feeding step's taker is queued after it");
+            *taker.held.entry(output.clone()).or_insert(0) += units;
         }
         if finished {
             let step = queue.steps.remove(0);
@@ -615,6 +623,14 @@ mod tests {
                 "base/panel",
                 &[("HullPlate", 2)],
                 ("Panel", 1),
+                8.0,
+                CraftSiteType::Ship,
+                CraftTierType::T1,
+            ),
+            recipe(
+                "base/repair_kit",
+                &[("HullPlate", 1), ("Panel", 1)],
+                ("RepairKit", 1),
                 8.0,
                 CraftSiteType::Ship,
                 CraftTierType::T1,
@@ -792,6 +808,59 @@ mod tests {
         );
     }
 
+    /// One step of hull plates feeds both the panel and the kit: each batch
+    /// pays the earliest queued step still owed, so the panel gets two and
+    /// the kit one, and no plate reaches the hold.
+    #[test]
+    fn a_merged_step_feeds_each_step_it_owes_in_queue_order() {
+        let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 6)]);
+        make(&mut app, ship, "base/repair_kit", 1);
+        let feeds = |app: &App| -> Vec<(String, Vec<(u32, u32)>)> {
+            queue(app, ship).map_or_else(Vec::new, |queue| {
+                queue
+                    .steps
+                    .iter()
+                    .map(|step| {
+                        let feeds = step.feeds.iter().map(|(id, units)| (*id, *units));
+                        (step.recipe.to_string(), feeds.collect())
+                    })
+                    .collect()
+            })
+        };
+        assert_eq!(
+            feeds(&app),
+            [
+                ("base/hull_plate".to_string(), vec![(1, 2), (2, 1)]),
+                ("base/panel".to_string(), vec![(2, 1)]),
+                ("base/repair_kit".to_string(), vec![]),
+            ]
+        );
+        for _ in 0..3 {
+            app.update();
+        }
+        let steps = &queue(&app, ship).unwrap().steps;
+        assert_eq!(
+            (steps[0].recipe.as_str(), &steps[0].held),
+            (
+                "base/panel",
+                &BTreeMap::from([(ItemDesignId::from("HullPlate"), 2)])
+            )
+        );
+        assert_eq!(
+            steps[1].held,
+            BTreeMap::from([(ItemDesignId::from("HullPlate"), 1)])
+        );
+        assert_eq!(count(&app, ship, "HullPlate"), 0);
+        app.update();
+        app.update();
+        assert_eq!(count(&app, ship, "RepairKit"), 1);
+        assert_eq!(
+            (count(&app, ship, "HullPlate"), count(&app, ship, "Panel")),
+            (0, 0)
+        );
+        assert!(queue(&app, ship).is_none());
+    }
+
     /// A cancel of the asked step takes it and its feeders off the queue
     /// and refunds every item they hold, made plates included; the batches
     /// already in the hold stay, credits stay paid, and a cancel of a
@@ -899,8 +968,7 @@ mod tests {
                 queued: 1,
                 done: 0,
                 elapsed_secs: 7.0,
-                parent: None,
-                feeds: 0,
+                feeds: BTreeMap::new(),
                 held,
             }],
             next_id: 1,

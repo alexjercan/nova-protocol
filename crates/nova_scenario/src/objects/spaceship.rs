@@ -3116,8 +3116,7 @@ mod tests {
                 queued: 2,
                 done: 1,
                 elapsed_secs: recipe.duration_secs - PLATE_REPAIR_SECS,
-                parent: None,
-                feeds: 0,
+                feeds: Default::default(),
                 held: [
                     (ItemRoleType::IronOre.into(), 1),
                     (ItemRoleType::StoneOre.into(), 1),

@@ -332,8 +332,7 @@ mod walk {
         CraftPlanStep {
             recipe: STATION_RECIPE.into(),
             batches: 1,
-            parent: None,
-            feeds: 0,
+            feeds: Default::default(),
             held: [(IRON.into(), 2), (STONE.into(), 1)].into(),
         }
     }

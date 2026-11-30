@@ -5,15 +5,18 @@
 //! head (`crate::inventory`); Esc returns to the Items view. The page splits
 //! into the recipe panel and a side column:
 //!
-//! - The recipe panel's head holds the switch and the category filter (All,
-//!   then each category a shown recipe's output is in). A filter changes
-//!   the rows, never the columns.
-//! - The Recipes table lists only the recipes that run where the ship is
-//!   ([`runs_here`]): every ship recipe, and a station recipe only while the
-//!   ship is docked at a living station that offers Craft and reaches the
-//!   recipe's floor. Columns: Makes, Needs, Time (of one batch), Cost (the
-//!   fee of a batch, dim `-` for a ship recipe or at a station the player
-//!   owns), and Can make: the batches [`craft_max`] covers, red at zero.
+//! - The recipe panel's head holds the switch, the site chip (`SHIP`, or
+//!   `STATION T1` with the tier the docked station reaches) and the
+//!   category filter (All, then each category a recipe's output is in). A
+//!   filter changes the rows, never the columns.
+//! - The Recipes table lists every recipe. One that does not run where the
+//!   ship is ([`runs_here`]) is dim, after the live rows: a station recipe
+//!   while the ship is not docked at a living station that offers Craft and
+//!   reaches the recipe's tier. Columns: Makes, Needs, Time (of one batch),
+//!   Tier (the recipe's chip), Cost (the fee of a batch, dim `-` for a ship
+//!   recipe or at a station the player owns), and Can make: the batches
+//!   [`craft_max`] covers, red at zero, dim `-` on a dim row. A dim row
+//!   still picks; its Make is disabled.
 //! - In progress, on top of the side column: the craft queue, at most
 //!   [`CRAFT_QUEUE_MAX`] steps in run order, a step that feeds another
 //!   indented under the steps before it. The front step shows its bar; a
@@ -72,7 +75,8 @@ pub mod prelude {
     pub use super::{
         craft_cancel_name, craft_row_name, craft_step_name, CraftRuntime, CraftStartCommand,
         CRAFT_BATCHES, CRAFT_BUTTON, CRAFT_COST, CRAFT_DONE_IN, CRAFT_FILTER_PREFIX, CRAFT_MAX,
-        CRAFT_PAGE, CRAFT_RECIPES, CRAFT_SLIDER, CRAFT_TAKES, CRAFT_WEIGHT_AFTER,
+        CRAFT_PAGE, CRAFT_RECIPES, CRAFT_SITE_CHIP, CRAFT_SLIDER, CRAFT_TAKES, CRAFT_TIER_CHIP,
+        CRAFT_WEIGHT_AFTER,
     };
 }
 
@@ -82,6 +86,11 @@ pub const CRAFT_PAGE: &str = "CraftPage";
 pub const CRAFT_RECIPES: &str = "CraftRecipes";
 /// The name of the Takes table.
 pub const CRAFT_TAKES: &str = "CraftTakes";
+/// The name of the head's site chip: `SHIP`, or `STATION` and the tier the
+/// docked station reaches.
+pub const CRAFT_SITE_CHIP: &str = "CraftSiteChip";
+/// The name of a Recipes row's tier chip.
+pub const CRAFT_TIER_CHIP: &str = "CraftTierChip";
 /// The name of the Craft panel's Cost figure.
 pub const CRAFT_COST: &str = "CraftCost";
 /// The name of the In progress head's Done in figure.
@@ -124,6 +133,7 @@ const RECIPE_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Time", ColumnWidthType::Px(64.0))
         .sortable()
         .end(),
+    TableColumn::new("Tier", ColumnWidthType::Px(48.0)).sortable(),
     TableColumn::new("Cost", ColumnWidthType::Px(64.0))
         .sortable()
         .end(),
@@ -339,6 +349,8 @@ impl CraftSite {
 /// The head as built.
 #[derive(Clone, Debug, PartialEq)]
 struct HeadView {
+    /// The tier the docked station reaches; `None` off a Craft station.
+    station: Option<CraftTierType>,
     categories: Vec<ItemCategoryType>,
     filter: Option<ItemCategoryType>,
 }
@@ -354,6 +366,10 @@ pub(crate) struct RecipeRow {
     needs: String,
     /// The game seconds of one batch.
     secs: u32,
+    /// The recipe's tier.
+    tier: CraftTierType,
+    /// Whether the recipe runs here ([`runs_here`]); a dim row when not.
+    live: bool,
     /// The fee of one batch here; `None` for none.
     fee_cr: Option<u32>,
     /// The batches [`craft_max`] covers here.
@@ -516,25 +532,37 @@ pub(crate) struct CraftBatchAmount;
 #[derive(Component)]
 pub(crate) struct CraftStartButton;
 
-/// Whether `recipe` runs where the ship is, so the view lists it: a ship
+/// Whether `recipe` runs where the ship is, so its row is live: a ship
 /// recipe always; a station recipe only while the ship is docked at a living
 /// station that offers Craft and whose advancement reaches the recipe's
-/// tier. A missing capability hides a recipe; a missing input shows it at
-/// Can make 0.
+/// tier. A recipe that does not run here shows dim; a missing input shows
+/// it at Can make 0.
 pub(crate) fn runs_here(recipe: &RecipeDesign, site: &CraftSite) -> bool {
     recipe.runs_at(site.stocks.station.map(|at| at.advancement))
 }
 
-/// The categories, in filter order, the outputs of the `recipes` shown at
-/// `site` are in.
-fn craft_categories(
-    recipes: &GameRecipes,
-    items: &GameItems,
-    site: &CraftSite,
-) -> Vec<ItemCategoryType> {
+/// The tier the docked station reaches, as the head's chip shows it;
+/// `None` off a Craft station.
+fn station_tier(site: &CraftSite) -> Option<CraftTierType> {
+    site.stocks
+        .station
+        .map(|at| CraftTierType::of(at.advancement))
+}
+
+/// The tone of a tier chip: the ink at T1, the accent at T2, the nav tone
+/// at T3. A dim row's chip takes the accent, as a tier the site lacks.
+fn tier_tone(tier: CraftTierType, live: bool) -> UiColorType {
+    match (live, tier) {
+        (false, _) | (true, CraftTierType::T2) => UiColorType::Accent,
+        (true, CraftTierType::T1) => UiColorType::Text,
+        (true, CraftTierType::T3) => UiColorType::Nav,
+    }
+}
+
+/// The categories, in filter order, the outputs of the `recipes` are in.
+fn craft_categories(recipes: &GameRecipes, items: &GameItems) -> Vec<ItemCategoryType> {
     let present: BTreeSet<usize> = recipes
         .iter()
-        .filter(|recipe| runs_here(recipe, site))
         .filter_map(|recipe| {
             let category = items.design(recipe.output_item()).category;
             FILTER_ORDER.iter().position(|each| *each == category)
@@ -546,8 +574,8 @@ fn craft_categories(
         .collect()
 }
 
-/// The recipes the rows show at `site`, ship recipes first, each by id:
-/// those that run here and whose output is in `filter`.
+/// The recipes the rows show at `site`: those whose output is in `filter`,
+/// the live ones first, then ship recipes first, each by id.
 fn shown_recipes<'a>(
     recipes: &'a GameRecipes,
     items: &GameItems,
@@ -556,12 +584,17 @@ fn shown_recipes<'a>(
 ) -> Vec<&'a RecipeDesign> {
     let mut shown: Vec<&RecipeDesign> = recipes
         .iter()
-        .filter(|recipe| runs_here(recipe, site))
         .filter(|recipe| {
             filter.is_none_or(|category| items.design(recipe.output_item()).category == category)
         })
         .collect();
-    shown.sort_by_key(|recipe| (recipe.site.fee_cr() > 0, recipe.id.clone()));
+    shown.sort_by_key(|recipe| {
+        (
+            !runs_here(recipe, site),
+            recipe.site.fee_cr() > 0,
+            recipe.id.clone(),
+        )
+    });
     shown
 }
 
@@ -594,6 +627,8 @@ fn recipe_row(
         category: items.design(recipe.output_item()).category,
         needs,
         secs: recipe.duration_secs.ceil() as u32,
+        tier: recipe.tier,
+        live: runs_here(recipe, site),
         fee_cr: (fee > 0).then_some(fee),
         can_make: craft_max(recipes, recipe, &site.stocks),
     }
@@ -609,8 +644,13 @@ fn sorted_rows(rows: Vec<RecipeRow>, sort: Option<TableSort>) -> Vec<RecipeRow> 
         .map(|row| {
             let key = match sort.column {
                 2 => i64::from(row.secs),
-                3 => row.fee_cr.map_or(-1, i64::from),
-                4 => i64::from(row.can_make),
+                3 => CraftTierType::ALL
+                    .iter()
+                    .position(|tier| *tier == row.tier)
+                    .map_or(0, |index| index as i64),
+                4 => row.fee_cr.map_or(-1, i64::from),
+                5 if row.live => i64::from(row.can_make),
+                5 => -1,
                 _ => 0,
             };
             (key, row.makes.clone())
@@ -730,18 +770,26 @@ fn queue_view(
     items: &GameItems,
     site: &CraftSite,
 ) -> QueueView {
+    // A step stands one deeper than the deepest step it feeds; every fed
+    // step is queued after its feeders, so a pass from the back sees it.
+    let mut depths: std::collections::BTreeMap<u32, usize> = default();
+    for step in queue.steps.iter().rev() {
+        let depth = step
+            .feeds
+            .keys()
+            .filter_map(|taker| depths.get(taker))
+            .map(|depth| depth + 1)
+            .max()
+            .unwrap_or(0);
+        depths.insert(step.id, depth);
+    }
     let steps = queue
         .steps
         .iter()
         .enumerate()
         .map(|(index, step)| {
             let recipe = recipes.design(&step.recipe);
-            let mut depth = 0;
-            let mut parent = step.parent;
-            while let Some(id) = parent {
-                depth += 1;
-                parent = queue.step(id).and_then(|step| step.parent);
-            }
+            let depth = depths.get(&step.id).copied().unwrap_or(0);
             let state = if !runs_here(recipe, site) {
                 StepStateType::Dock
             } else if index == 0 {
@@ -1043,6 +1091,15 @@ fn spawn_head(head: &mut ChildSpawnerCommands, view: &HeadView) {
     head.spawn(head_row()).with_children(|row| {
         spawn_view_switch(row, true);
         row.spawn(Node {
+            width: px(metrics::GAP),
+            ..default()
+        });
+        let (word, tone) = match view.station {
+            Some(tier) => (format!("STATION {}", tier.tag()), tier_tone(tier, true)),
+            None => ("SHIP".to_string(), UiColorType::Text),
+        };
+        row.spawn((Name::new(CRAFT_SITE_CHIP), tag(&word, tone)));
+        row.spawn(Node {
             width: px(metrics::GAP_L),
             ..default()
         });
@@ -1094,6 +1151,9 @@ fn spawn_table(scroll: &mut ChildSpawnerCommands, view: &TableView, icons: &Inte
                     table_row(),
                     ButtonCueType::Owned,
                 ));
+                if !row.live {
+                    entity.insert(TableRow { muted: true });
+                }
                 if view.picked.as_ref() == Some(&row.recipe) {
                     entity.insert(Selected);
                 }
@@ -1125,8 +1185,12 @@ fn spawn_table(scroll: &mut ChildSpawnerCommands, view: &TableView, icons: &Inte
                         value_unit_toned(row.secs.to_string(), "s", UiColorType::TextBody),
                         CellInkType::Body,
                     ));
+                    cells.spawn(table_cell(&cols[3])).with_child((
+                        Name::new(CRAFT_TIER_CHIP),
+                        tag(row.tier.tag(), tier_tone(row.tier, row.live)),
+                    ));
                     cells
-                        .spawn(table_cell(&cols[3]))
+                        .spawn(table_cell(&cols[4]))
                         .with_children(|cell| match row.fee_cr {
                             Some(fee) => {
                                 cell.spawn((
@@ -1142,8 +1206,10 @@ fn spawn_table(scroll: &mut ChildSpawnerCommands, view: &TableView, icons: &Inte
                                 cell.spawn(cell_text("-", CellInkType::Dim));
                             }
                         });
-                    cells.spawn(table_cell(&cols[4])).with_children(|cell| {
-                        if row.can_make == 0 {
+                    cells.spawn(table_cell(&cols[5])).with_children(|cell| {
+                        if !row.live {
+                            cell.spawn(cell_text("-", CellInkType::Dim));
+                        } else if row.can_make == 0 {
                             cell.spawn(text_toned("0", TextRole::Value, UiColorType::Danger));
                         } else {
                             cell.spawn(cell_text(
@@ -1440,7 +1506,7 @@ pub(crate) fn update_craft_view(
         return;
     };
     let runtime = &mut *runtime;
-    let categories = craft_categories(recipes, items, &site);
+    let categories = craft_categories(recipes, items);
     if runtime
         .filter
         .is_some_and(|filter| !categories.contains(&filter))
@@ -1471,6 +1537,7 @@ pub(crate) fn update_craft_view(
     runtime.batches = craft_amount(runtime.batches.max(1), runtime.max_batches).value;
 
     let head_view = HeadView {
+        station: station_tier(&site),
         categories,
         filter: runtime.filter,
     };

@@ -32,11 +32,12 @@ fn station_slug() -> RecipeDesign {
     }
 }
 
-/// Craft lists only the recipes that run where the ship is: a ship recipe
-/// always; a station recipe only docked at a Craft station that reaches its
-/// floor. Below the floor and undocked it has no row.
+/// Craft lists every recipe, the ones that run where the ship is first: a
+/// ship recipe always runs; a station recipe only docked at a Craft station
+/// that reaches its tier. Below the tier and undocked it is a dim row after
+/// the live ones.
 #[test]
-fn a_station_recipe_shows_only_docked_at_a_craft_station_that_reaches_its_floor() {
+fn a_station_recipe_below_its_tier_or_undocked_is_dim_after_the_live_rows() {
     let items = test_items();
     let recipes = GameRecipes::new([ship_rounds(), station_slug()]);
     let site = |station: Option<f32>| CraftSite {
@@ -55,16 +56,19 @@ fn a_station_recipe_shows_only_docked_at_a_craft_station_that_reaches_its_floor(
         load_g: (0, 400_000),
         free_g: 400_000,
     };
-    let ids = |site: &CraftSite| -> Vec<RecipeDesignId> {
+    let ids = |site: &CraftSite| -> Vec<(RecipeDesignId, bool)> {
         shown_recipes(&recipes, &items, site, None)
             .into_iter()
-            .map(|recipe| recipe.id.clone())
+            .map(|recipe| (recipe.id.clone(), runs_here(recipe, site)))
             .collect()
     };
-    assert_eq!(ids(&site(Some(0.25))), [ship_rounds().id]);
-    assert_eq!(ids(&site(Some(0.5))), [ship_rounds().id, station_slug().id]);
-    assert_eq!(ids(&site(Some(0.9))), [ship_rounds().id, station_slug().id]);
-    assert_eq!(ids(&site(None)), [ship_rounds().id]);
+    let (rounds, slug) = (ship_rounds().id, station_slug().id);
+    let dim = [(rounds.clone(), true), (slug.clone(), false)];
+    let live = [(rounds, true), (slug, true)];
+    assert_eq!(ids(&site(Some(0.25))), dim);
+    assert_eq!(ids(&site(Some(0.5))), live);
+    assert_eq!(ids(&site(Some(0.9))), live);
+    assert_eq!(ids(&site(None)), dim);
 }
 
 /// An undocked player ship with 4 iron ore, 2 stone ore and 100 cr.
@@ -180,11 +184,11 @@ fn texts_of(world: &mut World, root: Entity) -> Vec<String> {
     texts
 }
 
-/// Undocked, the ship recipe's row reads the batches the hold covers, the
-/// station recipe has no row, and the first row is picked. The columns
-/// carry no Where.
+/// Undocked, a ship recipe's row reads the batches the hold covers, the
+/// station recipe's row is dim with Can make `-` after them, the head's
+/// chip reads SHIP, and the first row is picked.
 #[test]
-fn undocked_only_ship_recipes_show_and_the_first_is_picked() {
+fn undocked_every_station_recipe_is_dim_and_the_first_live_row_is_picked() {
     let mut app = craft_app();
     spawn_player(app.world_mut());
     app.update();
@@ -196,20 +200,135 @@ fn undocked_only_ship_recipes_show_and_the_first_is_picked() {
             ("Hull plate".to_string(), "2".to_string()),
             ("PDC round x100".to_string(), "2".to_string()),
             ("Panel".to_string(), "1".to_string()),
+            ("Rail slug".to_string(), "-".to_string()),
         ]
     );
+    assert_eq!(muted(world, &station_slug().id), Some(true));
+    assert_eq!(muted(world, &ship_plate().id), Some(false));
+    let chip = named(world, CRAFT_SITE_CHIP);
+    assert_eq!(texts_of(world, chip), ["SHIP"]);
     assert_eq!(
         world.resource::<CraftRuntime>().selected(),
         Some(&ship_plate().id),
     );
 }
 
-/// The queue's step of `ship`, in order: recipe, batches, parent and
-/// held inputs.
-fn steps(
-    world: &World,
-    ship: Entity,
-) -> Vec<(RecipeDesignId, u32, Option<u32>, Vec<(String, u32)>)> {
+/// Whether the Recipes row of `recipe` is dim; `None` with no row.
+fn muted(world: &mut World, recipe: &RecipeDesignId) -> Option<bool> {
+    let name = craft_row_name(recipe);
+    world
+        .query::<(&Name, &TableRow)>()
+        .iter(world)
+        .find(|(each, _)| each.as_str() == name)
+        .map(|(_, row)| row.muted)
+}
+
+/// A T2 station recipe: 2 iron plates and 1 graphite make 1 steel in 12 s
+/// for an 8 cr fee.
+fn station_steel() -> RecipeDesign {
+    RecipeDesign {
+        id: RecipeDesignId::from("test/steel"),
+        inputs: vec![
+            (ItemDesignId::from("IronPlate"), 2),
+            (ItemDesignId::from("Graphite"), 1),
+        ],
+        output: (ItemDesignId::from("Steel"), 1),
+        duration_secs: 12.0,
+        site: CraftSiteType::Station { fee_cr: 8 },
+        tier: CraftTierType::T2,
+    }
+}
+
+/// Dock `ship` at a station of `advancement` that offers Craft.
+fn dock_at_craft_station(world: &mut World, ship: Entity, advancement: f32) -> Entity {
+    let station = world
+        .spawn((
+            SpaceshipRootMarker,
+            StationMarker,
+            StationServices(vec![StationServiceType::Craft]),
+            StationAdvancement(advancement),
+            StationStorage::new(0),
+            ShipInventory::new(&test_items(), 400_000, []),
+            ShipCredits(0),
+        ))
+        .id();
+    let connection = world
+        .spawn(DockingConnection {
+            first_ship: ship,
+            first_section: Entity::PLACEHOLDER,
+            second_ship: station,
+            second_section: Entity::PLACEHOLDER,
+            helm: DockedHelmType::Station(station),
+            measurement_fault: false,
+        })
+        .id();
+    world.entity_mut(ship).insert(DockedShip {
+        connection,
+        helm: Quat::IDENTITY,
+        drives: false,
+    });
+    station
+}
+
+/// Docked at a T1 station with the plates and graphite for steel aboard,
+/// the Steel row is dim with its T2 chip and Can make `-`, the head reads
+/// STATION T1, and a pick of it keeps Make disabled. At a T2 station the
+/// same row is live and Make is ready.
+#[test]
+fn a_t1_dock_shows_steel_dim_with_make_disabled_and_a_t2_dock_makes_it() {
+    let mut app = craft_app();
+    app.insert_resource(GameRecipes::new([ship_plate(), station_steel()]));
+    let ship = spawn_player(app.world_mut());
+    let world = app.world_mut();
+    world.entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [
+            (ItemDesignId::from("IronPlate"), 2),
+            (ItemDesignId::from("Graphite"), 1),
+        ],
+    ));
+    let station = dock_at_craft_station(world, ship, 0.0);
+    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(station_steel().id);
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(muted(world, &station_steel().id), Some(true));
+    let row = named(world, &craft_row_name(&station_steel().id));
+    assert_eq!(
+        texts_of(world, row),
+        ["Steel", "2 Iron plate, 1 Graphite", "12", "T2", "8", "-"]
+    );
+    let chip = named(world, CRAFT_SITE_CHIP);
+    assert_eq!(texts_of(world, chip), ["STATION T1"]);
+    assert_eq!(
+        world.resource::<CraftRuntime>().selected(),
+        Some(&station_steel().id)
+    );
+    let make = named(world, CRAFT_BUTTON);
+    assert_eq!(world.get::<VerbGate>(make), Some(&VerbGate::Disabled));
+
+    app.world_mut()
+        .entity_mut(station)
+        .insert(StationAdvancement(0.25));
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    assert_eq!(muted(world, &station_steel().id), Some(false));
+    let row = named(world, &craft_row_name(&station_steel().id));
+    assert_eq!(texts_of(world, row).last().map(String::as_str), Some("1"));
+    let chip = named(world, CRAFT_SITE_CHIP);
+    assert_eq!(texts_of(world, chip), ["STATION T2"]);
+    let make = named(world, CRAFT_BUTTON);
+    assert_eq!(world.get::<VerbGate>(make), Some(&VerbGate::Ready));
+}
+
+/// A queue step as a test reads it: recipe, batches, the steps it feeds
+/// with the units each is owed, and the held inputs.
+type StepRead = (RecipeDesignId, u32, Vec<(u32, u32)>, Vec<(String, u32)>);
+
+/// The queue's steps of `ship`, in order.
+fn steps(world: &World, ship: Entity) -> Vec<StepRead> {
     world
         .get::<ShipCraftQueue>(ship)
         .map_or_else(Vec::new, |queue| {
@@ -220,7 +339,7 @@ fn steps(
                     (
                         step.recipe.clone(),
                         step.queued,
-                        step.parent,
+                        step.feeds.iter().map(|(id, units)| (*id, *units)).collect(),
                         step.held
                             .iter()
                             .map(|(item, count)| (item.to_string(), *count))
@@ -264,7 +383,7 @@ fn make_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() {
         [(
             ship_rounds().id,
             2,
-            None,
+            vec![],
             vec![("IronOre".to_string(), 2), ("StoneOre".to_string(), 2)]
         )]
     );
@@ -314,10 +433,10 @@ fn one_make_queues_the_craftable_prerequisites_first() {
             (
                 ship_plate().id,
                 2,
-                Some(1),
+                vec![(1, 2)],
                 vec![("IronOre".to_string(), 4)]
             ),
-            (ship_panel().id, 1, None, vec![]),
+            (ship_panel().id, 1, vec![], vec![]),
         ]
     );
     assert_eq!(count(app.world(), ship, "IronOre"), 0);
@@ -336,6 +455,83 @@ fn one_make_queues_the_craftable_prerequisites_first() {
         .query::<&Name>()
         .iter(app.world())
         .any(|name| name.as_str() == craft_cancel_name(0)));
+}
+
+/// A ship recipe: 2 hull plates and 1 panel make 1 repair kit in 12 s.
+fn ship_kit() -> RecipeDesign {
+    RecipeDesign {
+        id: RecipeDesignId::from("test/repair_kit"),
+        inputs: vec![
+            (ItemDesignId::from(ItemRoleType::HullPlate), 2),
+            (ItemDesignId::from("Panel"), 1),
+        ],
+        output: (ItemDesignId::from("RepairKit"), 1),
+        duration_secs: 12.0,
+        site: CraftSiteType::Ship,
+        tier: CraftTierType::T1,
+    }
+}
+
+/// A kit takes hull plates twice, itself and through its panel: one Make
+/// with only ore aboard queues one plate step of four batches that feeds
+/// both. The Takes table names each item once, the plates made 4, and the
+/// card counts two crafts first.
+#[test]
+fn a_merged_step_reads_once_in_the_takes_table_with_its_summed_make() {
+    let mut app = craft_app();
+    app.insert_resource(GameRecipes::new([ship_plate(), ship_panel(), ship_kit()]));
+    let ship = spawn_player(app.world_mut());
+    app.world_mut().entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [(ItemDesignId::from(ItemRoleType::IronOre), 8)],
+    ));
+    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_kit().id);
+    app.update();
+    app.update();
+    let takes = named(app.world_mut(), CRAFT_TAKES);
+    assert_eq!(
+        texts_of(app.world_mut(), takes),
+        [
+            "Item",
+            "Ship",
+            "Make",
+            "Buy",
+            "Hull plate",
+            "-",
+            "4",
+            "-",
+            "Iron ore",
+            "8",
+            "-",
+            "-",
+            "Panel",
+            "-",
+            "1",
+            "-",
+        ]
+    );
+    let card = named(app.world_mut(), "CraftCardPanel");
+    let card = texts_of(app.world_mut(), card);
+    assert!(card.contains(&"2 crafts first".to_string()), "{card:?}");
+    app.world_mut().write_message(CraftStartCommand {
+        recipe: ship_kit().id,
+        batches: 1,
+    });
+    app.update();
+    assert_eq!(
+        steps(app.world(), ship),
+        [
+            (
+                ship_plate().id,
+                4,
+                vec![(1, 2), (2, 2)],
+                vec![("IronOre".to_string(), 8)]
+            ),
+            (ship_panel().id, 1, vec![(2, 1)], vec![]),
+            (ship_kit().id, 1, vec![], vec![]),
+        ]
+    );
 }
 
 /// Docked at a trader that offers Craft, a Make buys what the own stocks
@@ -393,7 +589,7 @@ fn a_make_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
         [(
             ship_rounds().id,
             2,
-            None,
+            vec![],
             vec![("IronOre".to_string(), 2), ("StoneOre".to_string(), 2)]
         )]
     );

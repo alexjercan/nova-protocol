@@ -396,6 +396,15 @@ name = "craft_sandbox"
 path = "examples/playable/craft_sandbox.rs"
 required-features = ["debug"]
 
+# The crafting tree by hand: refine ore at a T1 station, assemble a Panel and
+# a Frame on the ship, then dock at a T2 station and refit a light hull from
+# them. Nothing ends it; under NOVA_AUTOPILOT a smoke walk checks the dim T2
+# rows at T1, the chains, the live rows at T2 and the refit.
+[[example]]
+name = "crafting_tree"
+path = "examples/playable/crafting_tree.rs"
+required-features = ["debug"]
+
 # The Ship page by hand: the Sections view, Repair as a recipe card and the
 # Catalogue view, docked at the waystation with two hurt plates. Nothing ends
 # it; under NOVA_AUTOPILOT a smoke walk checks the Ship panel, a Repair at

@@ -257,8 +257,9 @@ pub(crate) struct SlotDetail {
     pub(crate) range: String,
     /// The slots the station runs, and the most it may.
     pub(crate) slots: (usize, usize),
-    /// The recipes the station runs, by output name.
-    pub(crate) recipes: Vec<(RecipeDesignId, String)>,
+    /// Every recipe, by output name: the ones the station runs first, then
+    /// the ones above its tier, each with that tier.
+    pub(crate) recipes: Vec<(RecipeDesignId, String, Option<CraftTierType>)>,
     pub(crate) needs: Vec<NeedView>,
     /// What one batch makes.
     pub(crate) makes: Option<(String, ItemCategoryType, u32)>,
@@ -332,17 +333,27 @@ impl StationsReads<'_, '_> {
             .map_or(1, |table| table.0.stations.max_slots())
     }
 
-    /// The recipes a station at `advancement` runs, by output name.
-    pub(crate) fn station_recipes(&self, advancement: f32) -> Vec<(RecipeDesignId, String)> {
+    /// Every recipe for a station at `advancement`, by output name: the ones
+    /// it runs first, then the ones above its tier, each with that tier.
+    pub(crate) fn station_recipes(
+        &self,
+        advancement: f32,
+    ) -> Vec<(RecipeDesignId, String, Option<CraftTierType>)> {
         let (Some(recipes), Some(items)) = (self.recipes.as_deref(), self.items.as_deref()) else {
             return Vec::new();
         };
-        let mut list: Vec<(RecipeDesignId, String)> = recipes
+        let mut list: Vec<(RecipeDesignId, String, Option<CraftTierType>)> = recipes
             .iter()
-            .filter(|recipe| recipe.runs_at(Some(advancement)))
-            .map(|recipe| (recipe.id.clone(), item_name(items, recipe.output_item())))
+            .map(|recipe| {
+                let above = (!recipe.runs_at(Some(advancement))).then_some(recipe.tier);
+                (
+                    recipe.id.clone(),
+                    item_name(items, recipe.output_item()),
+                    above,
+                )
+            })
             .collect();
-        list.sort_by(|a, b| a.1.cmp(&b.1));
+        list.sort_by(|a, b| (a.2.is_some(), &a.1).cmp(&(b.2.is_some(), &b.1)));
         list
     }
 
