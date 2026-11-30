@@ -1,6 +1,6 @@
 # Switch hands over full control of any owned hull
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 36
 - TAGS: v0.19.0
 
