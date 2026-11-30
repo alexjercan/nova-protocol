@@ -1,6 +1,6 @@
 # Crafting tree: items, intermediates, advancement unlocks
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 50
 - TAGS: v0.19.0
 
@@ -71,3 +71,14 @@ All 14 recommended picks on DESIGN-crafting-tree.html are approved:
 ## Done when
 - All six slices are on master, content lint is clean, the example mod
   loads, and the playable example passes with frames in both themes.
+
+## Result
+- Slices 1+2 9f112c7ba, slice 3 40117786a, slices 4+5 5c624da1e,
+  slice 6 301d98576.
+- Content lint 0 errors on base, example and the-ledger. crafting_tree
+  passes (10 PASS lines); frames at T1 and T2 in both themes checked.
+- Section values match the page (light hull 120 -> 264 cr). Whole ships
+  rise 1.5x to 1.8x (mining tug 5060 -> 8413 cr).
+- Open, owner call: the hull value balance pass (decision 3) after
+  play; a selected dim Craft row shows selection colours, not muted.
+
