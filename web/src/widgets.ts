@@ -13641,8 +13641,9 @@ function initStanceLedger(host: HTMLElement): void {
 // ADVANCEMENT_VARIATION :67, the draw `curve * (1 + offset)` :257-259 and
 // `advancement_curve` :460, a smoothstep (`ramp`, clusters.rs:1207). A New
 // Game starts at a station of the 3x3x3 block of civilizations round the
-// origin (start.rs:48 START_CIVILIZATION_SEARCH). A station offers Craft
-// from CRAFT_ADVANCEMENT (station_layout.rs:143, :568) and builds the parts
+// origin (start.rs:48 START_CIVILIZATION_SEARCH). A station offered Refine
+// from REFINE_ADVANCEMENT (station_layout.rs:143 at tag v0.18.0; every
+// living station offers Craft since) and builds the parts
 // its civilization knows (:495, :565): the parts its advancement opens, each
 // part above advancement 0 on one KNOWN_CHANCE draw (ship_parts.rs:51,
 // `known` :524).
@@ -13651,7 +13652,7 @@ export const ADVANCEMENT_VARIATION = 0.1; // civilizations.rs:67
 export const CIVILIZATION_LATTICE_KM = 240; // civilizations.rs:42
 export const CIVILIZATION_JITTER_KM = 40; // civilizations.rs:45
 export const INFLUENCE_REACH_KM = 320; // civilizations.rs:51
-export const CRAFT_ADVANCEMENT = 0.25; // station_layout.rs:143
+export const V0180_REFINE_ADVANCEMENT = 0.25; // station_layout.rs:143 at v0.18.0
 export const PART_KNOWN_CHANCE = 0.5; // ship_parts.rs:51
 /**
  * The farthest a civilization of the New Game start block can have its
@@ -13662,7 +13663,7 @@ export const START_BLOCK_KM =
 
 /** One thing v0.18.0 added that a civilization's advancement opens. */
 export interface AdvancementGate {
-    /** The section id, or `Craft` for the station service. */
+    /** The section id, or `Refine` for the station service. */
     id: string;
     name: string;
     kind: "service" | "section";
@@ -13672,10 +13673,10 @@ export interface AdvancementGate {
 /** In gate order. Each section gate is its builder's `advancement` field. */
 export const ADVANCEMENT_GATES: AdvancementGate[] = [
     {
-        id: "Craft",
-        name: "Craft service",
+        id: "Refine",
+        name: "Refine service",
         kind: "service",
-        advancement: CRAFT_ADVANCEMENT,
+        advancement: V0180_REFINE_ADVANCEMENT,
     },
     {
         id: "dart_torpedo_section", // sections/torpedo_bay.rs:398
@@ -13793,7 +13794,7 @@ function initAdvancementGates(host: HTMLElement): void {
         "aria-label":
             "Civilization advancement against distance from the world " +
             "origin, with the band each civilization varies in and the " +
-            "advancements that open Craft, the Dart, the second-tier " +
+            "advancements that open Refine, the Dart, the second-tier " +
             "sections and the Heavy Lance.",
     });
     // The block a New Game starts in.
@@ -13874,7 +13875,7 @@ function initAdvancementGates(host: HTMLElement): void {
     // curve is far above it. The two lowest lines are close, so one name
     // hangs under its line and the other stands on its own.
     const gateWords: [number, string, boolean][] = [
-        [0.25, "0.25 Craft, Dart", true],
+        [0.25, "0.25 Refine, Dart", true],
         [0.3, "0.30 second tier", false],
         [0.6, "0.60 Heavy Lance", false],
     ];
@@ -14009,7 +14010,7 @@ function initAdvancementGates(host: HTMLElement): void {
                 document.createTextNode(
                     reach === "All"
                         ? service
-                            ? "every living station this far out crafts"
+                            ? "every living station this far out refines"
                             : "open to every civilization this far out; half of them know it"
                         : reach === "Some"
                           ? `only where the civilization reads high; all of them from ${opensAt(gate, 1 - ADVANCEMENT_VARIATION)}`
@@ -14034,7 +14035,7 @@ function initAdvancementGates(host: HTMLElement): void {
         if (at <= START_BLOCK_KM)
             words.push(
                 "A New Game starts in this block, so the start station " +
-                    "neither crafts nor builds any of these."
+                    "neither refines nor builds any of these."
             );
         if (open.All.length === ADVANCEMENT_GATES.length)
             words.push("Everything here is open.");
@@ -14049,7 +14050,7 @@ function initAdvancementGates(host: HTMLElement): void {
             );
         else if (at > START_BLOCK_KM)
             words.push(
-                "Nothing new opens yet: the first Craft station is about " +
+                "Nothing new opens yet: the first refinery is about " +
                     `${opensAt(ADVANCEMENT_GATES[0], 1 + ADVANCEMENT_VARIATION)} out.`
             );
         readout.textContent = words.join(" ");
@@ -14070,7 +14071,7 @@ function initAdvancementGates(host: HTMLElement): void {
                 `centre is within ${km(Math.round(START_BLOCK_KM))} of the origin. ` +
                 "An open section is not a known one: each civilization " +
                 "knows an open section on one even draw, so about half of " +
-                "them build it. Craft has no draw."
+                "them build it. Refine has no draw."
         )
     );
     update();
@@ -14750,6 +14751,624 @@ function initSoundLevels(host: HTMLElement): void {
     update();
 }
 
+// ---- crafting-tree --------------------------------------------------------
+
+// The base crafting tree as content generation writes it: the recipes of
+// assets/base/recipes/base.content.ron (from
+// crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`) and the
+// names and categories of their items in assets/base/items/base.content.ron.
+// tests/widgets.test.ts reads both files and checks every field. The tier
+// floors are crates/nova_gameplay/src/crafting.rs `CraftTierType::floor` and
+// the queue cap its CRAFT_QUEUE_MAX. A Make plans one step per recipe of its
+// chain, each step after the steps that make its inputs (`plan_craft`).
+
+/** A recipe tier: T1, T2 or T3. */
+export type CraftTier = 1 | 2 | 3;
+/** The lowest station advancement that crafts a recipe of each tier. */
+export const CRAFT_TIER_FLOORS: Record<CraftTier, number> = {
+    1: 0,
+    2: 0.25,
+    3: 0.5,
+};
+/** The most steps one ship's craft queue holds. */
+export const CRAFT_QUEUE_MAX = 12;
+
+/** One base recipe. */
+export interface CraftRecipe {
+    id: string;
+    /** `[item, count]` one batch takes, in authored order. */
+    inputs: [string, number][];
+    /** `[item, count]` one batch makes. */
+    output: [string, number];
+    /** Game seconds one batch runs. */
+    secs: number;
+    /** The fee a batch pays the station; `null` for a ship recipe. */
+    feeCr: number | null;
+    tier: CraftTier;
+}
+
+/** The base recipes, in the builder's tree order. */
+export const CRAFT_RECIPES: CraftRecipe[] = [
+    {
+        id: "base/iron_plate",
+        inputs: [["IronOre", 2]],
+        output: ["IronPlate", 1],
+        secs: 6,
+        feeCr: 2,
+        tier: 1,
+    },
+    {
+        id: "base/graphite",
+        inputs: [["CarbonOre", 2]],
+        output: ["Graphite", 1],
+        secs: 6,
+        feeCr: 2,
+        tier: 1,
+    },
+    {
+        id: "base/water",
+        inputs: [["WaterIce", 1]],
+        output: ["Water", 1],
+        secs: 4,
+        feeCr: 2,
+        tier: 1,
+    },
+    {
+        id: "base/ceramic",
+        inputs: [
+            ["StoneOre", 2],
+            ["Water", 1],
+        ],
+        output: ["Ceramic", 1],
+        secs: 8,
+        feeCr: 2,
+        tier: 1,
+    },
+    {
+        id: "base/silicon",
+        inputs: [
+            ["StoneOre", 2],
+            ["Graphite", 1],
+        ],
+        output: ["Silicon", 1],
+        secs: 8,
+        feeCr: 2,
+        tier: 1,
+    },
+    {
+        id: "base/steel",
+        inputs: [
+            ["IronPlate", 2],
+            ["Graphite", 1],
+        ],
+        output: ["Steel", 1],
+        secs: 12,
+        feeCr: 8,
+        tier: 2,
+    },
+    {
+        id: "base/carbon_fibre",
+        inputs: [["Graphite", 3]],
+        output: ["CarbonFibre", 1],
+        secs: 16,
+        feeCr: 20,
+        tier: 3,
+    },
+    {
+        id: "base/frame",
+        inputs: [["IronPlate", 2]],
+        output: ["Frame", 1],
+        secs: 8,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/panel",
+        inputs: [
+            ["IronPlate", 1],
+            ["Ceramic", 1],
+        ],
+        output: ["Panel", 1],
+        secs: 8,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/mechanism",
+        inputs: [
+            ["IronPlate", 2],
+            ["Graphite", 1],
+        ],
+        output: ["Mechanism", 1],
+        secs: 10,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/circuit",
+        inputs: [
+            ["Silicon", 1],
+            ["IronPlate", 1],
+        ],
+        output: ["Circuit", 1],
+        secs: 10,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/nozzle",
+        inputs: [
+            ["Ceramic", 2],
+            ["Graphite", 1],
+        ],
+        output: ["Nozzle", 1],
+        secs: 10,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/capacitor",
+        inputs: [
+            ["Graphite", 2],
+            ["Ceramic", 1],
+        ],
+        output: ["Capacitor", 1],
+        secs: 10,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/armor_plate",
+        inputs: [
+            ["Steel", 1],
+            ["Ceramic", 1],
+        ],
+        output: ["ArmorPlate", 1],
+        secs: 15,
+        feeCr: 8,
+        tier: 2,
+    },
+    {
+        id: "base/composite",
+        inputs: [
+            ["CarbonFibre", 2],
+            ["Steel", 1],
+        ],
+        output: ["Composite", 1],
+        secs: 20,
+        feeCr: 20,
+        tier: 3,
+    },
+    {
+        id: "base/hull_plate",
+        inputs: [["IronPlate", 1]],
+        output: ["HullPlate", 1],
+        secs: 4,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/pdc_round",
+        inputs: [
+            ["IronPlate", 1],
+            ["Graphite", 1],
+        ],
+        output: ["PdcRound", 150],
+        secs: 8,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/repair_kit",
+        inputs: [
+            ["HullPlate", 2],
+            ["Panel", 1],
+        ],
+        output: ["RepairKit", 1],
+        secs: 12,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/medkit",
+        inputs: [
+            ["Water", 2],
+            ["Graphite", 1],
+        ],
+        output: ["Medkit", 1],
+        secs: 8,
+        feeCr: null,
+        tier: 1,
+    },
+    {
+        id: "base/torpedo",
+        inputs: [
+            ["Steel", 2],
+            ["Nozzle", 1],
+            ["Circuit", 1],
+            ["Mechanism", 1],
+        ],
+        output: ["Torpedo", 1],
+        secs: 30,
+        feeCr: 8,
+        tier: 2,
+    },
+    {
+        id: "base/rail_slug",
+        inputs: [["Steel", 1]],
+        output: ["RailSlug", 2],
+        secs: 10,
+        feeCr: 20,
+        tier: 3,
+    },
+];
+
+/** The name and category of every item a base recipe names. */
+export const CRAFT_ITEMS: Record<string, { name: string; category: string }> = {
+    IronOre: { name: "Iron ore", category: "Raw" },
+    CarbonOre: { name: "Carbon ore", category: "Raw" },
+    StoneOre: { name: "Stone ore", category: "Raw" },
+    WaterIce: { name: "Water ice", category: "Raw" },
+    IronPlate: { name: "Iron plate", category: "Material" },
+    Graphite: { name: "Graphite", category: "Material" },
+    Water: { name: "Water", category: "Material" },
+    Ceramic: { name: "Ceramic", category: "Material" },
+    Silicon: { name: "Silicon", category: "Material" },
+    Steel: { name: "Steel", category: "Material" },
+    CarbonFibre: { name: "Carbon fibre", category: "Material" },
+    Frame: { name: "Frame", category: "Parts" },
+    Panel: { name: "Panel", category: "Parts" },
+    Mechanism: { name: "Mechanism", category: "Parts" },
+    Circuit: { name: "Circuit", category: "Parts" },
+    Nozzle: { name: "Nozzle", category: "Parts" },
+    Capacitor: { name: "Capacitor", category: "Parts" },
+    ArmorPlate: { name: "Armor plate", category: "Parts" },
+    Composite: { name: "Composite", category: "Parts" },
+    HullPlate: { name: "Hull plate", category: "Repair" },
+    PdcRound: { name: "PDC round", category: "Ammo" },
+    Medkit: { name: "Medkit", category: "Repair" },
+    RepairKit: { name: "Repair kit", category: "Repair" },
+    Torpedo: { name: "Torpedo", category: "Ammo" },
+    RailSlug: { name: "Rail slug", category: "Ammo" },
+};
+
+/** Where the ship is: undocked, or docked at a station of that tier. */
+export type CraftSite = "ship" | CraftTier;
+
+/**
+ * Whether `recipe` runs at `site`: a ship recipe anywhere, a station recipe
+ * only docked at a station whose tier reaches the recipe's.
+ */
+export function craftRunsAt(recipe: CraftRecipe, site: CraftSite): boolean {
+    if (recipe.feeCr === null) return true;
+    return site !== "ship" && site >= recipe.tier;
+}
+
+/** One step of a planned chain: a recipe and the batches it runs. */
+export interface CraftStep {
+    recipe: CraftRecipe;
+    batches: number;
+}
+
+/** What one Make of a recipe queues when the hold carries only ore. */
+export interface CraftChain {
+    /** One step per recipe, in run order: a step runs after its inputs. */
+    steps: CraftStep[];
+    /** The items no recipe makes that the chain takes, `[item, count]`. */
+    raw: [string, number][];
+    /** Game seconds the steps run, one at a time. */
+    secs: number;
+    /** The fees of every station batch, at a station the player does not own. */
+    feeCr: number;
+}
+
+/** The recipe that makes `item`, if one does: each output has one. */
+function craftMaker(item: string): CraftRecipe | undefined {
+    return CRAFT_RECIPES.find((recipe) => recipe.output[0] === item);
+}
+
+/**
+ * The chain one Make of `batches` of the recipe that makes `output` queues
+ * from ore alone: every recipe under it once, with the batches its parents
+ * need, rounded up to whole batches.
+ */
+export function craftChain(output: string, batches: number): CraftChain {
+    const top = craftMaker(output);
+    if (!top) throw new Error(`craftChain: no recipe makes ${output}`);
+    // The longest path from the top: every recipe that takes an output is
+    // planned before the recipe that makes it.
+    const depth = new Map<CraftRecipe, number>();
+    const walk = (recipe: CraftRecipe, at: number): void => {
+        if ((depth.get(recipe) ?? -1) >= at) return;
+        depth.set(recipe, at);
+        for (const [item] of recipe.inputs) {
+            const maker = craftMaker(item);
+            if (maker) walk(maker, at + 1);
+        }
+    };
+    walk(top, 0);
+    const index = (recipe: CraftRecipe): number =>
+        CRAFT_RECIPES.indexOf(recipe);
+    const planned = [...depth.keys()].sort(
+        (a, b) =>
+            (depth.get(a) ?? 0) - (depth.get(b) ?? 0) || index(a) - index(b)
+    );
+    const units = new Map<string, number>();
+    const raw = new Map<string, number>();
+    const steps: CraftStep[] = [];
+    for (const recipe of planned) {
+        const count =
+            recipe === top
+                ? batches
+                : Math.ceil(
+                      (units.get(recipe.output[0]) ?? 0) / recipe.output[1]
+                  );
+        steps.push({ recipe, batches: count });
+        for (const [item, each] of recipe.inputs) {
+            const into = craftMaker(item) ? units : raw;
+            into.set(item, (into.get(item) ?? 0) + each * count);
+        }
+    }
+    steps.sort(
+        (a, b) =>
+            (depth.get(b.recipe) ?? 0) - (depth.get(a.recipe) ?? 0) ||
+            index(a.recipe) - index(b.recipe)
+    );
+    return {
+        steps,
+        raw: [...raw.entries()].sort(
+            (a, b) =>
+                Object.keys(CRAFT_ITEMS).indexOf(a[0]) -
+                Object.keys(CRAFT_ITEMS).indexOf(b[0])
+        ),
+        secs: steps.reduce((sum, s) => sum + s.recipe.secs * s.batches, 0),
+        feeCr: steps.reduce(
+            (sum, s) => sum + (s.recipe.feeCr ?? 0) * s.batches,
+            0
+        ),
+    };
+}
+
+function craftItemName(item: string): string {
+    return CRAFT_ITEMS[item]?.name ?? item;
+}
+
+function craftSecsText(secs: number): string {
+    const whole = Math.round(secs);
+    if (whole < 60) return `${whole} s`;
+    const rest = whole % 60;
+    return rest
+        ? `${Math.floor(whole / 60)} min ${rest} s`
+        : `${whole / 60} min`;
+}
+
+function initCraftingTree(host: HTMLElement): void {
+    header(
+        host,
+        "Craft view: the tree from ore",
+        "Pick where the ship is, then a recipe. A recipe above the station's " +
+            "tier stays in the table, dim and after the live rows, and Make is " +
+            "disabled. The chain is what one Make queues when the hold " +
+            "carries only ore."
+    );
+
+    const sites: CraftSite[] = ["ship", 1, 2, 3];
+    const siteWords = ["UNDOCKED", "T1 STATION", "T2 STATION", "T3 STATION"];
+    const categories = ["Material", "Parts", "Repair", "Ammo"];
+    let site: CraftSite = 2;
+    let category: string | null = null;
+    let picked =
+        CRAFT_RECIPES.find((recipe) => recipe.output[0] === "Torpedo") ??
+        CRAFT_RECIPES[0];
+    let batches = 1;
+
+    const siteKeys = keyRow(siteWords, sites.indexOf(site), (at) => {
+        site = sites[at];
+        update();
+    });
+    siteKeys.row.prepend(el("span", "widget__keys-label", "ship"));
+    const filterKeys = keyRow(
+        ["ALL", ...categories.map((word) => word.toUpperCase())],
+        0,
+        (at) => {
+            category = at === 0 ? null : categories[at - 1];
+            update();
+        }
+    );
+    filterKeys.row.prepend(el("span", "widget__keys-label", "show"));
+    const batchControl = control(
+        "Batches",
+        1,
+        10,
+        1,
+        batches,
+        (value) => String(value),
+        () => {
+            batches = Number(batchControl.input.value);
+            update();
+        }
+    );
+    const controls = el("div", "widget__controls");
+    controls.appendChild(batchControl.row);
+
+    // The head's site chip, as crates/nova_interface/src/craft.rs
+    // CRAFT_SITE_CHIP draws it: SHIP, or STATION and the docked tier.
+    const siteChip = el("span", "widget__recipe-site");
+    const table = el("div", "widget__recipes");
+    const head = el("div", "widget__recipe widget__recipe--head");
+    for (const [word, cls] of [
+        ["Makes", "widget__recipe-makes"],
+        ["Needs", "widget__recipe-needs"],
+        ["Time", ""],
+        ["Tier", ""],
+        ["Cost", ""],
+    ]) {
+        head.appendChild(el("span", cls || undefined, word));
+    }
+    table.appendChild(head);
+    const rows = CRAFT_RECIPES.map((recipe) => {
+        const row = el("button", "widget__recipe");
+        row.type = "button";
+        const [item, count] = recipe.output;
+        row.appendChild(
+            el(
+                "span",
+                "widget__recipe-makes",
+                count > 1
+                    ? `${count} ${craftItemName(item)}`
+                    : craftItemName(item)
+            )
+        );
+        row.appendChild(
+            el(
+                "span",
+                "widget__recipe-needs",
+                recipe.inputs
+                    .map(([input, n]) => `${n} ${craftItemName(input)}`)
+                    .join(", ")
+            )
+        );
+        row.appendChild(el("span", undefined, `${recipe.secs} s`));
+        row.appendChild(el("span", "widget__recipe-tier", `T${recipe.tier}`));
+        row.appendChild(
+            el(
+                "span",
+                undefined,
+                recipe.feeCr === null ? "SHIP" : `${recipe.feeCr} cr`
+            )
+        );
+        row.addEventListener("click", () => {
+            picked = recipe;
+            update();
+        });
+        table.appendChild(row);
+        return row;
+    });
+
+    const chain = el("div", "widget__chain");
+    const stats = el("div", "widget__stats");
+    const stepsStat = stat(stats, "steps");
+    const timeStat = stat(stats, "time");
+    const feeStat = stat(stats, "fees");
+    const oreStat = stat(stats, "ore");
+    const makeStat = stat(stats, "Make");
+    const readout = el("p", "widget__readout");
+
+    const update = (): void => {
+        siteChip.textContent = site === "ship" ? "SHIP" : `STATION T${site}`;
+        // The live rows first, then the dim ones, as the game sorts them;
+        // the game orders each group by id, the widget keeps tree order.
+        const live: HTMLElement[] = [];
+        const dim: HTMLElement[] = [];
+        for (const [at, recipe] of CRAFT_RECIPES.entries()) {
+            const row = rows[at];
+            const runs = craftRunsAt(recipe, site);
+            row.hidden =
+                category !== null &&
+                CRAFT_ITEMS[recipe.output[0]]?.category !== category;
+            row.classList.toggle("is-dim", !runs);
+            row.classList.toggle("is-on", recipe === picked);
+            row.setAttribute("aria-pressed", String(recipe === picked));
+            (runs ? live : dim).push(row);
+        }
+        table.replaceChildren(head, ...live, ...dim);
+
+        const plan = craftChain(picked.output[0], batches);
+        chain.replaceChildren();
+        for (const step of plan.steps) {
+            const line = el("div", "widget__chain-step");
+            line.classList.toggle("is-dim", !craftRunsAt(step.recipe, site));
+            const [item, count] = step.recipe.output;
+            line.appendChild(
+                el(
+                    "span",
+                    "widget__chain-make",
+                    `${step.batches * count} ${craftItemName(item)}`
+                )
+            );
+            line.appendChild(
+                el(
+                    "span",
+                    "widget__recipe-tier",
+                    step.recipe.feeCr === null ? "SHIP" : `T${step.recipe.tier}`
+                )
+            );
+            line.appendChild(
+                el(
+                    "span",
+                    undefined,
+                    craftSecsText(step.recipe.secs * step.batches)
+                )
+            );
+            chain.appendChild(line);
+        }
+
+        const topRuns = craftRunsAt(picked, site);
+        const blocked = plan.steps.filter(
+            (step) => !craftRunsAt(step.recipe, site)
+        );
+        const tooLong = plan.steps.length > CRAFT_QUEUE_MAX;
+        stepsStat.textContent = `${plan.steps.length} / ${CRAFT_QUEUE_MAX}`;
+        timeStat.textContent = craftSecsText(plan.secs);
+        feeStat.textContent = `${plan.feeCr} cr`;
+        oreStat.textContent = plan.raw
+            .map(([item, n]) => `${n} ${craftItemName(item)}`)
+            .join(", ");
+        const enabled = topRuns && blocked.length === 0 && !tooLong;
+        makeStat.textContent = enabled ? "enabled" : "disabled";
+
+        readout.classList.remove("is-warn", "is-fault");
+        const name = craftItemName(picked.output[0]);
+        if (!topRuns) {
+            readout.classList.add("is-warn");
+            readout.textContent =
+                site === "ship"
+                    ? `${name} is a station recipe. Undocked, every station ` +
+                      "row is dim and its Make is disabled."
+                    : `${name} is T${picked.tier}: it needs a station at ` +
+                      `advancement ${CRAFT_TIER_FLOORS[picked.tier]} or more. ` +
+                      "Here its row is dim and Make is disabled.";
+            return;
+        }
+        if (blocked.length) {
+            readout.classList.add("is-warn");
+            const names = [
+                ...new Set(
+                    blocked.map((step) => craftItemName(step.recipe.output[0]))
+                ),
+            ].join(", ");
+            readout.textContent =
+                `With only ore aboard, ${name} needs ${names} first, and ` +
+                (site === "ship"
+                    ? "undocked no station refines it. "
+                    : "this station's tier does not reach it. ") +
+                "Carry it, or buy it at a station that stocks it.";
+            return;
+        }
+        if (tooLong) {
+            readout.classList.add("is-fault");
+            readout.textContent =
+                `The chain is ${plan.steps.length} steps, past the ` +
+                `${CRAFT_QUEUE_MAX} the queue holds: the Make is refused whole.`;
+            return;
+        }
+        readout.textContent =
+            `One Make queues ${plan.steps.length} steps, inputs first, and ` +
+            `runs them one at a time in ${craftSecsText(plan.secs)} of game ` +
+            "time. Inputs and fees leave at Make; a station you own takes no fee.";
+    };
+
+    host.appendChild(siteKeys.row);
+    host.appendChild(filterKeys.row);
+    host.appendChild(siteChip);
+    host.appendChild(table);
+    host.appendChild(controls);
+    host.appendChild(chain);
+    host.appendChild(stats);
+    host.appendChild(readout);
+    update();
+}
+
 const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "aim-decay": initAimDecay,
     "round-travel": initRoundTravel,
@@ -14795,6 +15414,7 @@ const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "advancement-gates": initAdvancementGates,
     "key-row": initKeyRow,
     "sound-levels": initSoundLevels,
+    "crafting-tree": initCraftingTree,
 };
 
 // Hydrate every declared widget on the page. The static fallback content is

@@ -2423,6 +2423,110 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
         gap: 0.2rem;
     }
 }
+/* Crafting tree: the Craft view's recipe table and the chain one Make
+   queues. A row the ship cannot craft where it is stays, dim, with its tier
+   chip in amber, as the game draws it. */
+.widget__recipes,
+.widget__chain {
+    display: grid;
+    gap: 2px;
+    margin: 0.5rem 0;
+}
+.widget__recipe {
+    display: grid;
+    grid-template-columns: minmax(7rem, 1.2fr) 2.4fr 3rem 2.6rem 3.6rem;
+    gap: 0.6rem;
+    align-items: baseline;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--edge-faint);
+    border-radius: var(--radius);
+    background: var(--recess);
+    font: inherit;
+    font-size: 0.8rem;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+}
+.widget__recipe[hidden] {
+    display: none;
+}
+.widget__recipe:hover {
+    border-color: var(--phosphor-dim);
+}
+.widget__recipe:focus-visible {
+    outline: 1px solid var(--phosphor);
+    outline-offset: 1px;
+}
+.widget__recipe.is-on {
+    border-color: var(--phosphor);
+}
+.widget__recipe--head {
+    background: none;
+    border-color: transparent;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--phosphor-dim);
+    cursor: default;
+}
+.widget__recipe-makes {
+    color: var(--phosphor);
+}
+.widget__recipe-site {
+    display: inline-block;
+    margin-top: 0.4rem;
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--phosphor-dim);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--phosphor);
+}
+.widget__recipe-tier {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--phosphor);
+}
+.widget__recipe.is-dim,
+.widget__chain-step.is-dim {
+    opacity: 0.5;
+}
+.widget__recipe.is-dim .widget__recipe-tier,
+.widget__chain-step.is-dim .widget__recipe-tier {
+    color: var(--amber);
+}
+.widget__chain-step {
+    display: grid;
+    grid-template-columns: 1fr 3rem 5rem;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.15rem 0.5rem;
+    border-left: 2px solid var(--phosphor-dim);
+    font-size: 0.78rem;
+    color: var(--text);
+}
+.widget__chain-step.is-dim {
+    border-left-color: var(--amber);
+}
+@media (max-width: 560px) {
+    .widget__recipe {
+        grid-template-columns: 1fr 3rem 2.6rem 3.6rem;
+        row-gap: 0.1rem;
+    }
+    .widget__recipe-makes {
+        grid-row: 1;
+    }
+    .widget__recipe-needs {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        color: var(--phosphor-dim);
+    }
+    .widget__recipe--head .widget__recipe-needs {
+        display: none;
+    }
+}
 /* Scope furniture on the glass: range rings, the bearing ray, and the blast
    shadow a surviving layer casts over the sector behind it. */
 .widget-mark--ring {

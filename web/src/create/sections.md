@@ -43,7 +43,7 @@ shared `base` block and one kind-specific block:
             draw_weight: 1.0,
             build: (
                 credits: 60,
-                parts: {"DriveBell": 1, "SectionPanel": 2},
+                parts: {"Nozzle": 1, "Frame": 1, "Panel": 1},
                 strip_yield: 0.5,
             ),
         ),
@@ -107,8 +107,8 @@ when the ship is neutralized, destroyed or stripped.
 
 ```ron
 build: (
-    credits: 160,
-    parts: {"SectionPanel": 6, "FrameSpar": 2},
+    credits: 80,
+    parts: {"Frame": 1, "Panel": 1},
     strip_yield: 0.5,
 ),
 ```
@@ -134,32 +134,52 @@ the new part's recipe the same way; see [Swap](../stations/#swap) and
 [Add](../stations/#add).
 
 Content lint rejects a recipe that names an unknown item or an item outside
-`Parts`, a count of 0, `credits: 0`, or a `strip_yield` outside `(0, 1]`. It
-also rejects a recipe whose strip pays as much as the build: the yielded parts
-at bid must be worth less than `credits` plus every part at ask. An inline
-section in a ship design is checked the same way.
+`Parts` (a `Material` such as `Steel` is not a build part), a count of 0,
+`credits: 0`, or a `strip_yield` outside `(0, 1]`. It also rejects a recipe
+whose strip pays as much as the build: the yielded parts at bid must be worth
+less than `credits` plus every part at ask. An inline section in a ship design
+is checked the same way.
 
-Base recipes, from the [item table](../objects/#inventory):
+Lint, then load, also refuse a section whose `advancement` is below the floor
+of the tier of a [recipe](../mod-files/#recipes) that makes one of its parts
+(T1 from 0, T2 from 0.25, T3 from 0.5): a station that builds the section
+must be able to craft its parts. A section at 0.3 may take `ArmorPlate`
+(T2), not `Composite` (T3). The refused pack is the one that last set the
+section or the recipe.
 
-| sections | credits | parts | strip_yield |
-|---|---|---|---|
-| reinforced, cargo and tank hull | 160 | 6 SectionPanel, 2 FrameSpar | 0.5 |
-| light hull | 80 | 2 SectionPanel | 0.5 |
-| basic thruster | 60 | 1 DriveBell, 2 SectionPanel | 0.5 |
-| vector thruster | 400 | 4 DriveBell, 8 SectionPanel, 4 FrameSpar | 0.3 |
-| capital thruster | 1200 | 10 DriveBell, 20 SectionPanel, 10 FrameSpar | 0.3 |
-| controller | 100 | 1 FlightCore, 2 SectionPanel | 0.5 |
-| PDC turret | 100 | 1 TurretBody, 1 TurretBarrel per muzzle, 1 ActuatorPack, 2 SectionPanel | 0.5 |
-| Serpent and Lance torpedo bay | 150 | 1 TorpedoTube, 1 ActuatorPack, 4 SectionPanel, 1 FrameSpar | 0.5 |
-| railgun lance | 300 | 3 CapacitorBank, 3 FrameSpar, 6 SectionPanel | 0.5 |
-| docking port | 80 | 1 DockingCollar, 1 ActuatorPack, 2 SectionPanel | 0.5 |
-| cargo intake | 60 | 2 ActuatorPack, 4 SectionPanel, 1 FrameSpar | 0.5 |
-| mining beam | 100 | 1 CapacitorBank, 1 ActuatorPack, 2 SectionPanel | 0.5 |
+Base recipes, from the [item table](../objects/#inventory). The
+advancement is the section's; the parts of a first-tier section are all
+ship-made (T1), a second-tier section adds `ArmorPlate` (T2) and a
+third-tier section takes `Composite` (T3).
 
-A second-tier section costs its base row plus one `AlloyPlate`, at 1.5 times
-the credits and the same `strip_yield`: the armoured controller (150), the
-heavy lance (450), the wide-gate docking port (120), the wide intake (90), the
-long mining beam (150) and the Dart torpedo bay (225).
+<!-- assets/base/sections/base.content.ron, from
+     crates/nova_authoring/src/base_content/sections/. -->
+
+| section | advancement | credits | parts | strip_yield |
+|---|---|---|---|---|
+| light hull | 0 | 80 | 1 Frame, 1 Panel | 0.5 |
+| truss | 0.2 | 60 | 2 Frame | 0.5 |
+| reinforced, cargo and tank hull | 0.3 | 160 | 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 |
+| solar panel | 0.5 | 40 | 2 Circuit, 1 Frame, 1 Composite | 0.5 |
+| basic thruster | 0 | 60 | 1 Nozzle, 1 Frame, 1 Panel | 0.5 |
+| vector thruster | 0.25 | 400 | 4 Nozzle, 2 Frame, 2 Panel, 1 ArmorPlate | 0.3 |
+| capital thruster | 0.5 | 1200 | 10 Nozzle, 6 Frame, 4 Panel, 2 Composite | 0.3 |
+| basic controller | 0 | 100 | 2 Circuit, 1 Panel | 0.5 |
+| armoured controller | 0.3 | 150 | 2 Circuit, 1 Panel, 1 ArmorPlate | 0.5 |
+| PDC turret (Kinetic) | 0 | 100 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 |
+| twin PDC turret (Kinetic) | 0 | 100 | 3 Mechanism, 1 Frame, 1 Panel | 0.5 |
+| PDC turret (Pierce) | 0.25 | 100 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 |
+| twin PDC turret (Pierce) | 0.25 | 100 | 3 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 |
+| Serpent and Lance torpedo bay | 0 | 150 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel | 0.5 |
+| Dart torpedo bay | 0.25 | 225 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 ArmorPlate | 0.5 |
+| railgun lance | 0.5 | 300 | 3 Capacitor, 2 Frame, 2 Panel, 1 Composite | 0.5 |
+| heavy lance | 0.6 | 450 | 3 Capacitor, 2 Frame, 2 Panel, 2 Composite | 0.5 |
+| docking port | 0 | 80 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 |
+| wide-gate docking port | 0.3 | 120 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 |
+| cargo intake | 0 | 60 | 2 Mechanism, 1 Frame, 2 Panel | 0.5 |
+| wide intake | 0.3 | 90 | 2 Mechanism, 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 |
+| mining beam | 0 | 100 | 1 Capacitor, 1 Mechanism, 1 Panel | 0.5 |
+| long mining beam | 0.3 | 150 | 1 Capacitor, 1 Mechanism, 1 Panel, 1 ArmorPlate | 0.5 |
 
 ### Stats that content lint checks
 
@@ -451,7 +471,7 @@ Section((
         draw_weight: 1.0,
         build: (
             credits: 160,
-            parts: {"SectionPanel": 6, "FrameSpar": 2},
+            parts: {"Frame": 1, "Panel": 2, "ArmorPlate": 1},
             strip_yield: 0.5,
         ),
     ),
@@ -1389,7 +1409,7 @@ Section((
         draw_weight: 1.0,
         build: (
             credits: 160,
-            parts: {"SectionPanel": 6, "FrameSpar": 2},
+            parts: {"Frame": 1, "Panel": 2},
             strip_yield: 0.5,
         ),
     ),

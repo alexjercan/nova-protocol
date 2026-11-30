@@ -320,29 +320,34 @@ trade of a count that is not a whole lot pays its share, rounded up for a
 Buy and down for a Sell; a Sell whose share rounds to 0 cr is refused. A
 lot of 1 prices each item, like every item but the PDC round.
 
-Base also ships eleven `Parts` items that section build recipes spend (see
+Base also ships seven `Material` items and eight `Parts` items. A station
+refines or combines a `Material` from ore; a ship assembles most `Parts`
+from materials, and section build recipes spend them (see
 [Build recipe](../sections/#build-recipe)). They are not role ids: a mod may
-replace or skip them, and its own recipes may name its own `Parts` items.
-Every one has a lot of 1.
+replace or skip them, and its own recipes may name its own items. Every one
+has a lot of 1. The tier is the tier of the base recipe that makes the item,
+see [Recipes](../mod-files/#recipes) for the format.
 
-| Item | Mass | Category | Ask | Bid |
-| --- | --- | --- | --- | --- |
-| `SectionPanel` | 10 kg | Parts | 20 | 15 |
-| `FrameSpar` | 40 kg | Parts | 60 | 45 |
-| `ActuatorPack` | 15 kg | Parts | 80 | 60 |
-| `TurretBody` | 60 kg | Parts | 200 | 150 |
-| `TurretBarrel` | 20 kg | Parts | 60 | 45 |
-| `DriveBell` | 80 kg | Parts | 160 | 120 |
-| `FlightCore` | 10 kg | Parts | 400 | 300 |
-| `CapacitorBank` | 40 kg | Parts | 240 | 180 |
-| `TorpedoTube` | 80 kg | Parts | 240 | 180 |
-| `DockingCollar` | 80 kg | Parts | 200 | 150 |
-| `AlloyPlate` | 30 kg | Parts | 90 | 68 |
+| Item | Mass | Category | Ask | Bid | Made by |
+| --- | --- | --- | --- | --- | --- |
+| `IronPlate` | 16 kg | Material | 40 | 30 | 2 `IronOre`, Station T1 |
+| `Graphite` | 16 kg | Material | 20 | 15 | 2 `CarbonOre`, Station T1 |
+| `Water` | 10 kg | Material | 15 | 11 | 1 `WaterIce`, Station T1 |
+| `Ceramic` | 20 kg | Material | 28 | 21 | 2 `StoneOre`, 1 `Water`, Station T1 |
+| `Silicon` | 12 kg | Material | 35 | 26 | 2 `StoneOre`, 1 `Graphite`, Station T1 |
+| `Steel` | 40 kg | Material | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, Station T2 |
+| `CarbonFibre` | 20 kg | Material | 75 | 56 | 3 `Graphite`, Station T3 |
+| `Frame` | 30 kg | Parts | 100 | 75 | 2 `IronPlate`, Ship |
+| `Panel` | 30 kg | Parts | 84 | 63 | 1 `IronPlate`, 1 `Ceramic`, Ship |
+| `Mechanism` | 40 kg | Parts | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, Ship |
+| `Circuit` | 10 kg | Parts | 94 | 70 | 1 `Silicon`, 1 `IronPlate`, Ship |
+| `Nozzle` | 50 kg | Parts | 95 | 71 | 2 `Ceramic`, 1 `Graphite`, Ship |
+| `Capacitor` | 40 kg | Parts | 84 | 63 | 2 `Graphite`, 1 `Ceramic`, Ship |
+| `ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `Steel`, 1 `Ceramic`, Station T2 |
+| `Composite` | 60 kg | Parts | 342 | 256 | 2 `CarbonFibre`, 1 `Steel`, Station T3 |
 
-`AlloyPlate` is made, not mined: the base `base/alloy_plate` recipe crafts
-one from 2 `IronOre` and 1 `CarbonOre` for a 30 cr fee, docked at a station
-that offers `Craft`. See [Craft](../stations/#craft) for the rule and
-[Recipes](../mod-files/#recipes) for the format.
+A generated station stocks the `Material` and `Parts` items whose recipe tier
+its advancement reaches, see [Craft](../stations/#craft).
 
 Base ships one [consumable](../mod-files/#consumables) item. It is not a
 role id: a mod may replace it, or replace its consumable. It has a lot of 1.

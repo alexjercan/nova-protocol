@@ -190,7 +190,7 @@ seventeen item kinds:
             health: 150.0,
             build: (
                 credits: 80,
-                parts: {"SectionPanel": 2},
+                parts: {"Frame": 1, "Panel": 1},
                 strip_yield: 0.5,
             ),
         ),
@@ -262,6 +262,7 @@ seventeen item kinds:
         output: ("my_mod/survey_core", 1),
         duration_secs: 12.0,
         site: Ship,
+        tier: T1,
     )),
     Consumable((
         item: "RepairKit",
@@ -293,9 +294,11 @@ seventeen item kinds:
 
 An `Item` adds a new entry to the item catalog, or replaces one your mod
 depends on. Every field is required: `id`, `name` and `about` are not blank;
-`category` is one of `Raw`, `Repair`, `Ammo`, `Food`, `Parts`, `Contraband`;
-the market of a living lawful station does not buy or sell a `Contraband`
-item, see [Stations](../stations/). `mass_g` is
+`category` is one of `Raw`, `Material`, `Repair`, `Ammo`, `Food`, `Parts`,
+`Contraband`. `Raw` is mined ore; a `Material` is what a station refines or
+combines from it, and a section build takes only `Parts`, never a
+`Material`. The market of a living lawful station does not buy or sell a
+`Contraband` item, see [Stations](../stations/). `mass_g` is
 above 0; `price_lot` is above 0; `bid_cr` is at most `ask_cr`. `ask_cr` and
 `bid_cr` price one lot of `price_lot` items, not one item: a trade pays its
 share, rounded up for a Buy and down for a Sell, see
@@ -323,8 +326,19 @@ Large mods can use one scenario per file and list all of them in `content`.
 
 ### Recipes
 
-A `Recipe` is one tile of the Craft view, see [Craft](../stations/#craft).
-Every field is required.
+A `Recipe` is one row of the Craft view, see [Craft](../stations/#craft).
+Every field is required. The base iron plate:
+
+```ron
+Recipe((
+    id: "base/iron_plate",
+    inputs: [("IronOre", 2)],
+    output: ("IronPlate", 1),
+    duration_secs: 6.0,
+    site: Station(fee_cr: 2),
+    tier: T1,
+)),
+```
 
 | field | meaning |
 |---|---|
@@ -332,7 +346,8 @@ Every field is required.
 | `inputs` | `(item, count)` pairs one batch takes, in the order the pane shows them |
 | `output` | the `(item, count)` one batch makes |
 | `duration_secs` | game seconds one batch runs |
-| `site` | `Ship`: runs anywhere, in flight too. `Station(fee_cr: n, advancement: a)`: runs only docked at a living station that offers `Craft` and whose `advancement` is at least `a` (in [0, 1]), and pays it `n` credits a batch. A docked station below `a` has no tile for the recipe |
+| `site` | `Ship`: runs anywhere, in flight too. `Station(fee_cr: n)`: runs only docked at a living station that offers `Craft` and whose `advancement` reaches the recipe's `tier`, and pays it `n` credits a batch |
+| `tier` | `T1`, `T2` or `T3`: a station crafts the recipe only when its `advancement` is at least 0, 0.25 or 0.5. The Craft view shows a recipe above the docked station's tier dim, with its tier chip and Make disabled. A `Ship` recipe is `T1` |
 
 Lint, then load, refuse a recipe that:
 
@@ -349,14 +364,23 @@ Lint, then load, refuse a recipe that:
   `price_lot`. Otherwise a player buys the inputs, crafts and sells at a
   profit from reference prices alone;
 - makes an output heavier than its inputs, so a batch always fits the hold;
-- has a `Station` `advancement` outside [0, 1], or below the lowest
-  `advancement` of a section that reloads its output from the hold. A station
-  that cannot build a railgun must not make rail slugs: the base rail slug
-  needs 0.5, the railgun lance's advancement.
+- is a `Ship` recipe above `T1`, or a `Ship` recipe that takes a `Raw`
+  item: ore refines at a station;
+- has a tier below the tier of the recipe that makes one of its inputs, so a
+  station that crafts a recipe can craft its whole chain. The base steel is
+  `T2`, so armor plate, torpedoes and rail slugs, which take it, are `T2` or
+  more;
+- is a `Station` recipe whose tier floor is below the lowest `advancement` of
+  a section that reloads its output from the hold. A station that cannot
+  build a railgun must not make rail slugs: the base rail slug is `T3`, with
+  the railgun lance at 0.5.
 
-The price, mass and advancement rules read the merged catalog. When a mod
-replaces an input, the output or a section that fires the output and breaks a
-rule, that mod is refused, not the pack it depends on.
+A section whose `advancement` is below the floor of a part's recipe tier is
+refused too, see [Build recipe](../sections/#build-recipe).
+
+The price, mass and tier rules read the merged catalog. When a mod replaces
+an input, the output, an input's recipe or a section that fires the output and
+breaks a rule, that mod is refused, not the pack it depends on.
 
 ### Consumables
 

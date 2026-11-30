@@ -9,6 +9,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
     ADVANCEMENT_GATES,
+    CRAFT_ITEMS,
+    CRAFT_QUEUE_MAX,
+    CRAFT_RECIPES,
+    CRAFT_TIER_FLOORS,
+    craftChain,
+    craftRunsAt,
+    type CraftRecipe,
+    type CraftTier,
     ADVANCEMENT_SATURATION_KM,
     ADVANCEMENT_VARIATION,
     advancementBand,
@@ -22,7 +30,7 @@ import {
     KEY_ROW_VERBS,
     keyRowChips,
     PART_KNOWN_CHANCE,
-    CRAFT_ADVANCEMENT,
+    V0180_REFINE_ADVANCEMENT,
     START_BLOCK_KM,
     ARRIVAL_STANDOFF,
     CHIPS_PER_WIDE_CRATER,
@@ -1443,6 +1451,108 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.deepEqual(stances(fined.world), ["Ally", "Ally", "Neutral"]);
 }
 
+// ---- crafting-tree --------------------------------------------------------
+
+// The tree scope's recipes and items are the generated base content, and its
+// tiers and queue cap are the crafting model's.
+{
+    const RECIPES = "assets/base/recipes/base.content.ron";
+    const ITEMS = "assets/base/items/base.content.ron";
+    const MODEL = "crates/nova_gameplay/src/crafting.rs";
+    const text = readFileSync(join(REPO, RECIPES), "utf8");
+    const authored: CraftRecipe[] = [
+        ...text.matchAll(/Recipe\(\(([\s\S]*?)\)\),/g),
+    ].map((hit) => {
+        const body = hit[1];
+        const [inputText, outputText] = body.split("output:");
+        const pairs = (part: string): [string, number][] =>
+            [...part.matchAll(/\(\s*"(\w+)",\s*(\d+),\s*\)/g)].map((pair) => [
+                pair[1],
+                Number(pair[2]),
+            ]);
+        const fee = body.match(/fee_cr: (\d+)/);
+        return {
+            id: (body.match(/id: "([^"]+)"/) ?? [])[1] ?? "",
+            inputs: pairs(inputText),
+            output: pairs(outputText)[0],
+            secs: Number((body.match(/duration_secs: ([\d.]+)/) ?? [])[1]),
+            feeCr: fee ? Number(fee[1]) : null,
+            tier: Number((body.match(/tier: T(\d)/) ?? [])[1]) as CraftTier,
+        };
+    });
+    assert.deepEqual(CRAFT_RECIPES, authored);
+    const items = readFileSync(join(REPO, ITEMS), "utf8");
+    for (const [id, item] of Object.entries(CRAFT_ITEMS)) {
+        const body = items.match(
+            new RegExp(`Item\\(\\(\\s*id: "${id}",([\\s\\S]*?)\\)\\),`)
+        );
+        assert.ok(body, `${id} is a base item`);
+        assert.equal(item.name, (body[1].match(/name: "([^"]+)"/) ?? [])[1]);
+        assert.equal(
+            item.category,
+            (body[1].match(/category: (\w+)/) ?? [])[1],
+            `${id} category`
+        );
+    }
+    for (const recipe of CRAFT_RECIPES)
+        for (const [item] of [...recipe.inputs, recipe.output])
+            assert.ok(CRAFT_ITEMS[item], `${item} is named`);
+    for (const [tier, floor] of Object.entries(CRAFT_TIER_FLOORS))
+        assert.equal(
+            floor,
+            rustNumber(MODEL, new RegExp(`Self::T${tier} => ([\\d.]+),`)),
+            `T${tier} floor`
+        );
+    assert.equal(
+        CRAFT_QUEUE_MAX,
+        rustNumber(MODEL, /pub const CRAFT_QUEUE_MAX: usize = (\d+);/)
+    );
+}
+
+// A torpedo from ore plans 10 merged steps at a T2 station, one per recipe,
+// each after the steps that make its inputs; at a T1 station its row is dim.
+{
+    const torpedo = craftChain("Torpedo", 1);
+    assert.equal(torpedo.steps.length, 10);
+    const ran = new Set<string>();
+    for (const step of torpedo.steps) {
+        for (const [item] of step.recipe.inputs)
+            if (CRAFT_RECIPES.some((recipe) => recipe.output[0] === item))
+                assert.ok(
+                    ran.has(item),
+                    `${item} runs before ${step.recipe.id}`
+                );
+        ran.add(step.recipe.output[0]);
+    }
+    const torpedoRecipe = torpedo.steps[torpedo.steps.length - 1].recipe;
+    assert.equal(torpedoRecipe.id, "base/torpedo");
+    assert.deepEqual(torpedo.raw, [
+        ["IronOre", 14],
+        ["CarbonOre", 10],
+        ["StoneOre", 6],
+        ["WaterIce", 2],
+    ]);
+    assert.equal(craftRunsAt(torpedoRecipe, 2), true);
+    assert.equal(craftRunsAt(torpedoRecipe, 1), false);
+    assert.equal(craftRunsAt(torpedoRecipe, "ship"), false);
+    // A ship recipe runs undocked; its station inputs do not.
+    const frame = craftChain("Frame", 3);
+    assert.deepEqual(
+        frame.steps.map((step) => [step.recipe.id, step.batches]),
+        [
+            ["base/iron_plate", 6],
+            ["base/frame", 3],
+        ]
+    );
+    assert.equal(craftRunsAt(frame.steps[1].recipe, "ship"), true);
+    assert.equal(craftRunsAt(frame.steps[0].recipe, "ship"), false);
+    // Rounds come 150 a batch: one batch takes one plate and one graphite.
+    assert.deepEqual(craftChain("PdcRound", 1).raw, [
+        ["IronOre", 2],
+        ["CarbonOre", 2],
+    ]);
+}
+
 // ---- advancement-gates ----------------------------------------------------
 
 // The chart scope's constants and gates are the world generator's and the
@@ -1469,13 +1579,6 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         )
     );
     assert.equal(
-        CRAFT_ADVANCEMENT,
-        rustNumber(
-            "crates/nova_world_base/src/station_layout.rs",
-            /const CRAFT_ADVANCEMENT: f32 = ([\d.]+);/
-        )
-    );
-    assert.equal(
         PART_KNOWN_CHANCE,
         rustNumber(
             "crates/nova_world_base/src/ship_parts.rs",
@@ -1491,7 +1594,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         1
     );
     assert.equal(Math.round(START_BLOCK_KM), 485);
-    assert.equal(ADVANCEMENT_GATES[0].advancement, CRAFT_ADVANCEMENT);
+    assert.equal(ADVANCEMENT_GATES[0].advancement, V0180_REFINE_ADVANCEMENT);
     const builders: Record<string, string> = {
         dart_torpedo_section: "torpedo_bay.rs",
         wide_intake_section: "cargo_intake.rs",
@@ -1551,12 +1654,12 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     for (const gate of ADVANCEMENT_GATES)
         assert.equal(gateReach(START_BLOCK_KM, gate.advancement), "None");
     // A gate opens to some civilizations first, then to all of them.
-    const first = advancementRadiusKm(CRAFT_ADVANCEMENT / 1.1);
-    const every = advancementRadiusKm(CRAFT_ADVANCEMENT / 0.9);
-    assert.equal(gateReach(first - 1, CRAFT_ADVANCEMENT), "None");
-    assert.equal(gateReach(first + 1, CRAFT_ADVANCEMENT), "Some");
-    assert.equal(gateReach(every - 1, CRAFT_ADVANCEMENT), "Some");
-    assert.equal(gateReach(every + 1, CRAFT_ADVANCEMENT), "All");
+    const first = advancementRadiusKm(V0180_REFINE_ADVANCEMENT / 1.1);
+    const every = advancementRadiusKm(V0180_REFINE_ADVANCEMENT / 0.9);
+    assert.equal(gateReach(first - 1, V0180_REFINE_ADVANCEMENT), "None");
+    assert.equal(gateReach(first + 1, V0180_REFINE_ADVANCEMENT), "Some");
+    assert.equal(gateReach(every - 1, V0180_REFINE_ADVANCEMENT), "Some");
+    assert.equal(gateReach(every + 1, V0180_REFINE_ADVANCEMENT), "All");
     assert.equal(gateReach(4000, 0.6), "All");
 }
 

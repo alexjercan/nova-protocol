@@ -73,7 +73,7 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
 | `services` | list | what a docked ship may do here, from the closed set `Rebuild`, `Refit`, `Trade`, `Storage`, `Craft`, `Jobs`, `Roster`. At least one |
 | `builds` | list | the section prototype ids this station crafts, each listed once. Nonempty exactly when `services` lists `Refit` or `Rebuild`, empty otherwise |
-| `advancement` | number | the station's tier, in [0, 1]. It runs a `Station` recipe only when this is at least the recipe's `advancement` (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25 |
+| `advancement` | number | the station's advancement, in [0, 1]. It runs a `Station` recipe only when this reaches the floor of the recipe's `tier`: 0 for `T1`, 0.25 for `T2`, 0.5 for `T3` (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25, `T2` |
 | `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero exactly when `services` lists `Storage` |
 | `stock` | stock | what the hull's own hold opens with, in the [stock format](../objects/#inventory). It must fit the hull's hold (100 kg per hull section) |
 | `credits` | whole number | the credits the station trades with at spawn |
@@ -164,19 +164,38 @@ A ship runs recipes from the **Craft** view of the TAB interface's Inventory
 pane. A recipe is content, see [Content files](../mod-files/#recipes). A
 `Ship` recipe runs anywhere, in flight too. A `Station` recipe runs only while
 the ship is docked to a living station whose `services` list `Craft` and whose
-`advancement` is at least the recipe's, and pays that station its fee a batch.
-Docked at a Craft station below a recipe's advancement, the recipe has no
-tile. The base game authors nine recipes: PDC rounds, hull plates, section
-panels, repair kits, docking collars and actuator packs on the ship; alloy
-plates (0.25), rail slugs (0.5) and torpedoes (0.25) at a station.
+`advancement` reaches the floor of the recipe's tier, and pays that station
+its fee a batch. A station recipe takes ore or a material; a `Ship` recipe is
+`T1` and takes no `Raw` item, so ore always refines at a station. The Craft
+view lists every recipe, and its head chip reads `STATION T1` to `STATION T3`
+for the docked station, or `SHIP`. A recipe that does not run there, above
+the station's tier or a station recipe undocked, shows dim after the live
+rows, with its tier chip, Can make `-` and Make disabled. The Production
+slot select lists the recipes above the station's tier the same way, after
+the live ones, and they cannot be picked.
+
+| tier | floor | base station recipes | base fee a batch |
+|---|---|---|---|
+| `T1` | 0 | `IronPlate`, `Graphite`, `Water`, `Ceramic`, `Silicon` | 2 cr |
+| `T2` | 0.25 | `Steel`, `ArmorPlate`, `Torpedo` | 8 cr |
+| `T3` | 0.5 | `CarbonFibre`, `Composite`, `RailSlug` | 20 cr |
+
+The base game authors 21 recipes. Its ten ship recipes assemble `Frame`,
+`Panel`, `Mechanism`, `Circuit`, `Nozzle` and `Capacitor` from materials, and
+`HullPlate`, `PdcRound`, `RepairKit` and `Medkit` for field supply. See
+[Crafting](../../wiki/crafting/#recipes) for every recipe.
+
+A generated station stocks every `Material` and `Parts` item whose recipe tier
+its advancement reaches, at least one of each, so a `Make` there can buy a
+short input. A `T1` station sells `IronPlate` and no `Steel`.
 
 | rule | what happens |
 |---|---|
-| a Make | the pane plans the chain and checks, in this order: batches outside 1 to 999, a `Station` recipe not docked at a Craft station of its advancement, an input no stock, recipe or market covers, a chain past 8 queued steps, too few credits for the fees and the buys. A refused Make is disabled. A Make takes every input and pays every fee and buy at once |
-| sources | each input comes first from the ship's hold, the docked station's Storage, the hold of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it, queued first; then bought from the docked market at its quote |
-| the queue | at most 8 steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
+| a Make | the pane plans the chain and checks, in this order: batches outside 1 to 999, a `Station` recipe not docked at a Craft station of its tier, an input no stock, recipe or market covers, a chain past 12 queued steps, too few credits for the fees and the buys. A refused Make is disabled. A Make takes every input and pays every fee and buy at once |
+| sources | each input comes first from the ship's hold, the docked station's Storage, the hold of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a `T2` station is 10 steps |
+| the queue | at most 12 steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
 | a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the hold. A batch whose output does not fit the hold waits at its end |
-| a Station step | it waits while the ship is not docked at a Craft station of its advancement |
+| a Station step | it waits while the ship is not docked at a Craft station of its tier |
 | a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the fees or the buys |
 | hold use | inputs that running repair jobs hold back are not counted |
 | events | a fee raises one `OnCreditsChanged` per party with `cause: Craft`, see [Hold events](../events/#hold-events) |
@@ -503,17 +522,18 @@ nothing of the station, no rim, deck, turret or hull plate, stands in that
 hull's way in: no port sits in a recess. A layout that breaks either rule
 is drawn again.
 
-Every generated station offers Rebuild, Refit, Trade, Storage and Jobs, and
-Craft when its civilization's advancement is 0.25 or more. Its stock
-is half goods and half the recipe parts of every section its civilization
-builds: every part at advancement 0, and of the parts above 0 that its
-advancement opens, each with chance 0.5 keyed to the civilization and the
-part id. The parts hold at least one recipe of every part it builds: for each
-item, the largest count any one of those recipes asks, so the Catalogue can
-sell every part it lists from the station's own stock. Its goods are hull
+Every generated station offers Rebuild, Refit, Trade, Storage, Jobs and
+Craft. Its stock is half goods and half parts: the recipe parts of every
+section its civilization builds, and every `Material` and `Parts` item whose
+recipe tier its advancement reaches. It builds every section at advancement
+0, and of the sections above 0 that its advancement opens, each with chance
+0.5 keyed to the civilization and the part id. The parts hold at least one
+recipe of every section it builds: for each item, the largest count any one
+of those recipes asks, so the Catalogue can sell every part it lists from the
+station's own stock. Each item of its tier has at least one unit. Its goods are hull
 plates, medkits, rations, salvaged parts and ammunition, by fixed weights. They hold
 ammunition only for the reloading weapons its civilization knows
-(`PdcRound`, `RailSlug`, `Torpedo`): at least 2,000 `PdcRound` when one of
+(`PdcRound`, `RailSlug`, `Torpedo`): at least 4,000 `PdcRound` when one of
 those weapons reloads from it, and at least one unit of each other such
 item. It draws the parts its civilization knows at its advancement, by draw
 weight, those within 0.25 below its advancement first, and carries

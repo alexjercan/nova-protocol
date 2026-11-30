@@ -161,16 +161,18 @@ A kit's worth at ask is its credits plus its items at their `ask_cr` per
 1,800 cr and the scavenger, whose hull is the dearest, with 1,500 cr. A
 PDC-armed hull also carries 3,000 `PdcRound` in its shared hold, not per
 mount: 30 whole lots of 100 at 10 cr each, so 300 cr at ask. Every kit also
-carries 3 `RepairKit`, 360 cr at ask, and 6 `SectionPanel`, 120 cr at ask.
+carries 3 `RepairKit`, 360 cr at ask, and 1 `Frame` and 2 `Panel`, 268 cr
+at ask, so each start can rebuild one light hull section before it reaches a
+station that refines.
 
 | id | hull | kit |
 |---|---|---|
-| `industrial` | `mining_tug` | 2,200 cr, 15 `HullPlate`, 25 `Rations`, 6 `SectionPanel`, 3 `RepairKit` |
-| `scavenger` | `salvage_hauler` | 1,500 cr, 3,000 `PdcRound`, 10 `HullPlate`, 6 `SectionPanel`, 3 `RepairKit` |
-| `transport` | `light_freighter` | 2,200 cr, 50 `Rations`, 50 `WaterIce`, 10 `HullPlate`, 6 `SectionPanel`, 3 `RepairKit` |
-| `bounty_hunter` | `interceptor` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 6 `SectionPanel`, 3 `RepairKit` |
-| `military` | `patrol_picket` | 1,800 cr, 2 `Torpedo`, 3,000 `PdcRound`, 10 `HullPlate`, 6 `SectionPanel`, 3 `RepairKit` |
-| `pirate` | `raider` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 6 `SectionPanel`, 3 `RepairKit` |
+| `industrial` | `mining_tug` | 2,200 cr, 15 `HullPlate`, 25 `Rations`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `scavenger` | `salvage_hauler` | 1,500 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `transport` | `light_freighter` | 2,200 cr, 50 `Rations`, 50 `WaterIce`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `bounty_hunter` | `interceptor` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `military` | `patrol_picket` | 1,800 cr, 2 `Torpedo`, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
+| `pirate` | `raider` | 1,800 cr, 3,000 `PdcRound`, 10 `HullPlate`, 1 `Frame`, 2 `Panel`, 3 `RepairKit` |
 
 The roles are generated into `assets/base/roles/base.content.ron`.
 

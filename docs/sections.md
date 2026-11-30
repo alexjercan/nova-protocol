@@ -196,22 +196,31 @@ against the merged item catalog by `item_pack_faults`
 (`nova_assets/src/items.rs`), which refuses the pack that owns a broken
 recipe, the pack that last priced an item until a recipe pays, and the pack
 of a second recipe for an output another recipe makes
-(`recipe_output_faults`). The Craft view (`nova_interface/src/craft.rs`)
-queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
+(`recipe_output_faults`). Every recipe carries a `CraftTierType` (`T1` to
+`T3`, floors 0, 0.25 and 0.5): `recipe_shape_faults` refuses a `Ship` recipe
+above `T1` or one that takes a `Raw` item, `recipe_tier_faults` a recipe below
+the tier of an input's recipe, `recipe_floor_fault` a station ammo recipe
+below the lowest section that fires it, and `build_part_tier_fault` a section
+whose `advancement` is below the floor of a part's recipe. The two-sided
+rules refuse the pack that last set either definition. The Craft view (`nova_interface/src/craft.rs`)
+lists every recipe; one that does not run where the ship is (`runs_here`)
+is dim, after the live rows, with Make disabled. It queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
 against the live stocks (the hold less what repair jobs hold back, the
 docked station's Storage, the hold of a docked station the player owns, own
 ships docked with it, then the docked market at its quote), takes every
 input out at Make, pays the fees and the buys to the docked partner, and
 pushes the steps onto the `ShipCraftQueue`
 (`nova_ship/src/sections/craft_job.rs`) on the ship root. An input no stock
-covers is made by the one recipe that outputs it, child steps first; the
-queue holds at most `CRAFT_QUEUE_MAX` (8) steps and a Make that passes it is
-refused whole. `advance_ship_craft_queues` (`CraftJobSystems`, after
+covers is made by the one recipe that outputs it where the ship is
+(`RecipeDesign::runs_at`), one step per recipe in the chain, child steps
+first; the queue holds at most `CRAFT_QUEUE_MAX` (12) steps and a Make that
+passes it is refused whole. `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
 so the TAB interface holds it. A step turns its held inputs into output per
-batch; the output feeds its parent step, and the rest enters the hold. A
+batch; the output gives each step it feeds (`CraftQueueStep::feeds`) the
+units it owes, the earliest queued first, and the rest enters the hold. A
 batch whose output does not fit waits at its end. A `Station` step waits
-while the ship has no Craft station dock that reaches its floor
+while the ship has no Craft station dock that reaches its tier floor
 (`CraftStations::docked_at`); a Load thaws the ship before it rebuilds the
 dock, so a waiting step resumes. The step the player asked for writes one
 `CraftJobEnded` (the HUD notice reads it); `CraftJobCancelRequest` names a

@@ -1,6 +1,6 @@
 # Crafting and consumables
 
-Ore and salvage become parts, ammunition and repair kits. You craft on the ship or at a station, use a repair kit from the Inventory pane, and fix the hull with plates, kits and parts. Nothing here needs a station except the Station recipes.
+Four ores become materials at a station. Your ship assembles the materials into parts, ammunition and repair stock, anywhere. Parts build and rebuild sections. Each recipe has a tier, T1 to T3, and a station crafts a recipe only when its advancement reaches that tier.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-crafting-loop.png -->
@@ -18,14 +18,133 @@ Ore and salvage become parts, ammunition and repair kits. You craft on the ship 
     </div>
 </figure>
 
+## The tree
+
+<!-- Widget data: web/src/widgets.ts CRAFT_RECIPES and CRAFT_ITEMS, checked
+     against assets/base/recipes/base.content.ron and
+     assets/base/items/base.content.ron by web/tests/widgets.test.ts. -->
+
+<div class="widget" data-widget="crafting-tree">
+<p>Ore refines at a station into iron plate, graphite and water. Stone ore combines with water into ceramic and with graphite into silicon. Steel (T2) is iron plate with graphite, and carbon fibre (T3) is graphite again. The ship assembles frames, panels, mechanisms, circuits, nozzles and capacitors from those materials. Armor plate (T2) and composite (T3) are station work. A torpedo from ore is 10 steps: torpedo, steel, nozzle, circuit, mechanism, iron plate, graphite, ceramic, silicon and water.</p>
+</div>
+
 ## The loop
 
 | Step | Where | How |
 | --- | --- | --- |
-| Get material | anywhere | Cut ore with a [mining beam](../sections/mining-beam/), [buy](../interface/#buy-and-sell) it, or [take](../interface/#take-and-give) it from a wreck. |
-| Craft | Ship recipe: anywhere. Station recipe: docked at a station that offers Craft and is advanced enough | The [Craft view](../interface/#crafting) of the Inventory pane. A queue of up to 8 steps, on the game clock. |
+| Get ore | anywhere | Cut it with a [mining beam](../sections/mining-beam/), [buy](../interface/#buy-and-sell) it, or [take](../interface/#take-and-give) it from a wreck. |
+| Refine | docked at any living station | Station recipes in the [Craft view](../interface/#crafting): ore to materials, for a fee a batch. |
+| Assemble | anywhere, in flight too | Ship recipes: materials to parts, hull plates, PDC rounds, repair kits and medkits. No fee. |
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
 | Repair and rebuild | in flight, or docked | Hull plates, repair kits and [field rebuilds](../interface/#the-ship) from hold parts. |
+
+A Make queues the whole chain of what you lack, one step for each recipe in it, up to 12 steps. The steps run one at a time on the game clock.
+
+| Ore | Mined from | Ask / bid |
+| --- | --- | --- |
+| Iron ore | metal asteroids | 16 / 12 cr |
+| Carbon ore | carbon asteroids | 8 / 6 cr |
+| Stone ore | rock asteroids | 4 / 3 cr |
+| Water ice | ice asteroids | 12 / 9 cr |
+
+## Tiers
+
+<!-- Floors: crates/nova_gameplay/src/crafting.rs `CraftTierType::floor`.
+     Fees: crates/nova_authoring/src/base_content/recipes.rs T1_FEE_CR,
+     T2_FEE_CR, T3_FEE_CR. Craft at every station: crates/nova_world_base/src/station_layout.rs
+     SERVICES. Stock by tier: station_layout.rs `generated_station` (the
+     Material and Parts outputs of each recipe whose tier the station
+     reaches). Base waystation: assets/base/stations/base.content.ron
+     (advancement 0.25). -->
+
+| Tier | Station advancement | Fee a batch | Station recipes it opens |
+| --- | --- | --- | --- |
+| T1 | 0 or more | 2 cr | iron plate, graphite, water, ceramic, silicon |
+| T2 | 0.25 or more | 8 cr | steel, armor plate, torpedo |
+| T3 | 0.5 or more | 20 cr | carbon fibre, composite, rail slug |
+
+Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists every recipe, and its head chip reads `STATION T2` with the tier of the docked station, or `SHIP` undocked. A recipe above the station's tier shows dim, after the live rows, with its tier chip in amber: its **Can make** reads `-`, and you can pick it but **Make** is disabled. Undocked, every station recipe is dim the same way. A station you own takes no fee.
+
+A generated station stocks the materials and parts of its tier, so a T1 station sells iron plate and no steel. A **Make** buys an input you lack from the docked market, so you can craft from what the station sells.
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+A station's advancement is its civilization's: it grows with the distance from the world origin, and a New Game starts in the T1 rings. The base waystation is at 0.25, T2.
+
+A recipe is never below the tier of a recipe that makes one of its inputs, so a station that crafts a recipe crafts its whole chain. Ammunition sits at or above the lowest section that fires it: the railgun opens at 0.5, so rail slugs are T3. A section takes only parts that a station which builds it can craft. The second-tier sections, from 0.25 to 0.3, take one armor plate. The third-tier sections, from 0.5, take composite.
+
+</details>
+
+## Recipes
+
+<!-- assets/base/recipes/base.content.ron, from
+     crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`.
+     "From ore" sums each chain down to ore for one batch, as
+     web/src/widgets.ts `craftChain` does. -->
+
+### Materials
+
+Station recipes. Stone ore enters the tree only in ceramic and silicon.
+
+| Recipe | One batch takes | Makes | Time | Tier | From ore |
+| --- | --- | --- | --- | --- | --- |
+| Iron plate | 2 iron ore | 1 iron plate | 6 s | T1 | 2 iron |
+| Graphite | 2 carbon ore | 1 graphite | 6 s | T1 | 2 carbon |
+| Water | 1 water ice | 1 water | 4 s | T1 | 1 ice |
+| Ceramic | 2 stone ore, 1 water | 1 ceramic | 8 s | T1 | 2 stone, 1 ice |
+| Silicon | 2 stone ore, 1 graphite | 1 silicon | 8 s | T1 | 2 stone, 2 carbon |
+| Steel | 2 iron plates, 1 graphite | 1 steel | 12 s | T2 | 4 iron, 2 carbon |
+| Carbon fibre | 3 graphite | 1 carbon fibre | 16 s | T3 | 6 carbon |
+
+### Parts
+
+The ship assembles six parts anywhere. Armor plate and composite are station work, and they are what marks a second-tier and a third-tier section.
+
+| Recipe | One batch takes | Makes | Time | Where | From ore |
+| --- | --- | --- | --- | --- | --- |
+| Frame | 2 iron plates | 1 frame | 8 s | Ship | 4 iron |
+| Panel | 1 iron plate, 1 ceramic | 1 panel | 8 s | Ship | 2 iron, 2 stone, 1 ice |
+| Mechanism | 2 iron plates, 1 graphite | 1 mechanism | 10 s | Ship | 4 iron, 2 carbon |
+| Circuit | 1 silicon, 1 iron plate | 1 circuit | 10 s | Ship | 2 iron, 2 carbon, 2 stone |
+| Nozzle | 2 ceramic, 1 graphite | 1 nozzle | 10 s | Ship | 2 carbon, 4 stone, 2 ice |
+| Capacitor | 2 graphite, 1 ceramic | 1 capacitor | 10 s | Ship | 4 carbon, 2 stone, 1 ice |
+| Armor plate | 1 steel, 1 ceramic | 1 armor plate | 15 s | Station, T2 | 4 iron, 2 carbon, 2 stone, 1 ice |
+| Composite | 2 carbon fibre, 1 steel | 1 composite | 20 s | Station, T3 | 4 iron, 14 carbon |
+
+### Supply
+
+| Recipe | One batch takes | Makes | Time | Where | From ore |
+| --- | --- | --- | --- | --- | --- |
+| Hull plate | 1 iron plate | 1 hull plate | 4 s | Ship | 2 iron |
+| PDC round | 1 iron plate, 1 graphite | 150 PDC rounds | 8 s | Ship | 2 iron, 2 carbon |
+| Repair kit | 2 hull plates, 1 panel | 1 repair kit | 12 s | Ship | 6 iron, 2 stone, 1 ice |
+| Medkit | 2 water, 1 graphite | 1 medkit | 8 s | Ship | 2 carbon, 2 ice |
+| Torpedo | 2 steel, 1 nozzle, 1 circuit, 1 mechanism | 1 torpedo | 30 s | Station, T2 | 14 iron, 10 carbon, 6 stone, 2 ice |
+| Rail slug | 1 steel | 2 rail slugs | 10 s | Station, T3 | 4 iron, 2 carbon |
+
+Rations and salvaged parts have no recipe: buy them, or take them from a wreck.
+
+## What sections take
+
+<!-- assets/base/sections/base.content.ron build.parts and build.credits,
+     from crates/nova_authoring/src/base_content/sections/. -->
+
+A section's parts are what a rebuild, a swap or an add spends, and what a strip gives back. The first-tier row of each family takes only ship-made parts.
+
+| Family | First tier | Higher tiers |
+| --- | --- | --- |
+| Hull | light hull: 1 frame, 1 panel | reinforced, cargo and tank hull (0.3): 1 frame, 2 panels, 1 armor plate |
+| Truss | truss (0.2): 2 frames | |
+| Solar panel | | solar panel (0.5): 2 circuits, 1 frame, 1 composite |
+| Thruster | basic: 1 nozzle, 1 frame, 1 panel | vector (0.25): 4 nozzles, 2 frames, 2 panels, 1 armor plate; capital (0.5): 10 nozzles, 6 frames, 4 panels, 2 composite |
+| Controller | basic: 2 circuits, 1 panel | armoured (0.3): adds 1 armor plate |
+| PDC turret | Kinetic: 2 mechanisms, 1 frame, 1 panel; twin: 3 mechanisms | Pierce and twin Pierce (0.25): add 1 armor plate |
+| Torpedo bay | Serpent and Lance: 1 mechanism, 1 circuit, 2 frames, 2 panels | Dart (0.25): adds 1 armor plate |
+| Railgun | | lance (0.5): 3 capacitors, 2 frames, 2 panels, 1 composite; heavy lance (0.6): the same with 2 composite |
+| Docking port | 2 mechanisms, 1 frame, 1 panel | wide-gate (0.3): adds 1 armor plate |
+| Cargo intake | 2 mechanisms, 1 frame, 2 panels | wide (0.3): adds 1 armor plate |
+| Mining beam | 1 capacitor, 1 mechanism, 1 panel | long (0.3): adds 1 armor plate |
 
 ## Consumables
 
@@ -58,32 +177,13 @@ The kit gives its health evenly over its 10 s. Each moment's share goes to the l
 
 </details>
 
-## Recipes
-
-<!-- assets/base/recipes/base.content.ron, from
-     crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`. -->
-
-| Recipe | One batch takes | Makes | Time | Where |
-| --- | --- | --- | --- | --- |
-| PDC round | 1 iron ore, 1 stone ore | 100 PDC rounds | 8 s | Ship |
-| Hull plate | 2 iron ore | 1 hull plate | 8 s | Ship |
-| Section panel | 2 carbon ore | 1 section panel | 6 s | Ship |
-| Repair kit | 2 hull plates, 1 section panel | 1 repair kit | 12 s | Ship |
-| Docking collar | 1 alloy plate, 5 iron ore | 1 docking collar | 20 s | Ship |
-| Actuator pack | 4 iron ore | 1 actuator pack | 10 s | Ship |
-| Alloy plate | 2 iron ore, 1 carbon ore, 30 cr | 1 alloy plate | 10 s | Station, advancement 0.25 |
-| Rail slug | 2 iron ore, 10 cr | 1 rail slug | 10 s | Station, advancement 0.5 |
-| Torpedo | 2 alloy plates, 1 actuator pack, 9 carbon ore, 40 cr | 1 torpedo | 30 s | Station, advancement 0.25 |
-
-A station crafts a Station recipe only at or above its advancement. Rail slugs need 0.5, where railguns open: a station that cannot build a railgun cannot make its slugs. Undocked, or docked at a station below it, the Craft view hides the recipe. Every Craft station is at 0.25 or more, so alloy plates and torpedoes craft at all of them.
-
 ## Fixing the ship
 
 <!-- Plates: HULL_PLATE_HEALTH 20, PLATE_REPAIR_SECS 4; field rebuild:
      FIELD_REBUILD_SECS_PER_PART 5, FIELD_REBUILD_MIN_SECS 20, all in
      crates/nova_gameplay/src/inventory.rs. Docking port build parts:
-     assets/base/sections/base.content.ron docking_port_section (1
-     ActuatorPack, 1 DockingCollar, 2 SectionPanel). -->
+     assets/base/sections/base.content.ron docking_port_section (2
+     Mechanism, 1 Frame, 1 Panel). -->
 
 | Fix | Takes | Speed | Where |
 | --- | --- | --- | --- |
@@ -93,7 +193,7 @@ A station crafts a Station recipe only at or above its advancement. Rail slugs n
 | Station rebuild | the recipe's credits and parts | at once | Ship pane, docked at a station that rebuilds |
 | SOS | a station's bill | 20 s | Ship pane, when stranded |
 
-A lost docking port rebuilds in the field from 1 docking collar, 1 actuator pack and 2 section panels, in 20 s. The collar needs an alloy plate, and an alloy plate needs a Craft station: carry one.
+A lost docking port rebuilds in the field from 2 mechanisms, 1 frame and 1 panel, in 20 s. Your ship assembles all three in flight from iron plate, graphite and ceramic, but only a station refines those: carry them.
 
 ## Where repair kits come from
 
@@ -103,8 +203,8 @@ A lost docking port rebuilds in the field from 1 docking collar, 1 actuator pack
 
 | Source | Repair kits |
 | --- | --- |
-| Start kit: every base role | 3 |
+| Start kit: every base role | 3, with 1 frame and 2 panels |
 | Generated station | stocked where its market deals in them |
-| Craft | Ship recipe |
+| Craft | Ship recipe: 2 hull plates and 1 panel |
 
 A bought-out station restocks while its sector is unloaded. A dead station keeps its stock as loot. A mod consumable is stocked the same way.
