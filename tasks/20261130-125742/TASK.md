@@ -1,6 +1,6 @@
 # Plan paths around ships and stations
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 32
 - TAGS: v0.19.0
 
