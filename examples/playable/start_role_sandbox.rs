@@ -798,7 +798,8 @@ mod smoke {
             .collect();
         let payment = plan_recipe_payment(
             world.resource::<GameItems>(),
-            &offered.base.build,
+            // The start station holds no refit-cost research.
+            (&offered.base.build, 0),
             &stock,
             station_cr,
             &own,

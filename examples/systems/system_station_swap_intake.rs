@@ -506,7 +506,8 @@ mod walk {
         }
         let payment = plan_recipe_payment(
             world.resource::<GameItems>(),
-            &recipe,
+            // The station holds no refit-cost research.
+            (&recipe, 0),
             world
                 .get::<ShipInventory>(station)
                 .expect("station swap intake probe: the station carries a hold"),

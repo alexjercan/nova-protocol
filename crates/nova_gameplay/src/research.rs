@@ -38,10 +38,11 @@ use crate::{
 /// Glob-import surface: `use nova_gameplay::research::prelude::*`.
 pub mod prelude {
     pub use super::{
-        research_pack_faults, research_tree_faults, GameResearchPacks, GameResearchTree,
-        ResearchEffectType, ResearchFault, ResearchGenerationType, ResearchNodeDesign,
-        ResearchNodeDesignId, ResearchNodePlace, ResearchPackDesign, ResearchSectionFacts,
-        ResearchStatType, StationResearch, KNOWN_CHANCE,
+        research_pack_faults, research_queue_adds, research_queue_cancel, research_queue_fault,
+        research_queue_move, research_tree_faults, GameResearchPacks, GameResearchTree,
+        ResearchEffectType, ResearchFault, ResearchGenerationType, ResearchMoveType,
+        ResearchNodeDesign, ResearchNodeDesignId, ResearchNodePlace, ResearchPackDesign,
+        ResearchSectionFacts, ResearchStatType, StationResearch, KNOWN_CHANCE,
     };
 }
 
@@ -417,6 +418,25 @@ impl GameResearchTree {
             .unwrap_or(CraftTierType::T1)
     }
 
+    /// The sum of the `stat` bonuses of `set`, in percent: 0 for a set
+    /// with none.
+    ///
+    /// # Panics
+    ///
+    /// On a node the tree does not hold: lint and Load refuse it first.
+    pub fn bonus(&self, set: &BTreeSet<ResearchNodeDesignId>, stat: ResearchStatType) -> i32 {
+        self.held(set)
+            .flat_map(|node| &node.effects)
+            .filter_map(|effect| match effect {
+                ResearchEffectType::Bonus {
+                    stat: each,
+                    percent,
+                } if *each == stat => Some(*percent),
+                _ => None,
+            })
+            .sum()
+    }
+
     /// The node that opens `section`, if one does.
     pub fn section_node(&self, section: &str) -> Option<&ResearchNodeDesign> {
         self.nodes
@@ -576,6 +596,152 @@ pub struct ResearchSectionFacts<'a> {
     pub advancement: f32,
     /// Its build parts.
     pub parts: Vec<&'a ItemDesignId>,
+}
+
+/// Where a [`research_queue_move`] puts a queued node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum ResearchMoveType {
+    /// To the head, its queued prerequisites ahead of it in their order.
+    First,
+    /// Ahead of the nearest node ahead of it that it does not need, its
+    /// queued prerequisites in between with it.
+    Up,
+    /// Behind the nearest node behind it that does not need it, the queued
+    /// nodes in between that need it with it.
+    Down,
+}
+
+/// The nodes Research on `node` adds to the end of `queue` at a station
+/// that holds `done`: each node of its closure that is neither done nor
+/// queued, its prerequisites first and otherwise in tree order, then
+/// `node`. Empty when `node` is done or queued. Every queued node's
+/// prerequisites stay done or ahead of it.
+///
+/// # Panics
+///
+/// On a node the tree does not hold: the ledger refuses it first.
+pub fn research_queue_adds(
+    tree: &GameResearchTree,
+    done: &BTreeSet<ResearchNodeDesignId>,
+    queue: &[ResearchNodeDesignId],
+    node: &ResearchNodeDesignId,
+) -> Vec<ResearchNodeDesignId> {
+    assert!(
+        tree.contains(node),
+        "the research node '{node}' is not in the research tree"
+    );
+    let mut missing: BTreeSet<ResearchNodeDesignId> = tree
+        .closure(node)
+        .into_iter()
+        .filter(|id| !done.contains(id) && !queue.contains(id))
+        .collect();
+    let mut adds = Vec::with_capacity(missing.len());
+    while !missing.is_empty() {
+        let next = tree
+            .iter()
+            .find(|each| {
+                missing.contains(&each.id) && each.needs.iter().all(|need| !missing.contains(need))
+            })
+            .expect("a closure of an acyclic tree always has a node whose needs are met");
+        missing.remove(&next.id);
+        adds.push(next.id.clone());
+    }
+    adds
+}
+
+/// The nodes Cancel on `node` takes out of `queue`: `node` and every queued
+/// node that needs it, directly or through others, in queue order. Empty
+/// when `node` is not queued.
+pub fn research_queue_cancel(
+    tree: &GameResearchTree,
+    queue: &[ResearchNodeDesignId],
+    node: &ResearchNodeDesignId,
+) -> Vec<ResearchNodeDesignId> {
+    if !queue.contains(node) {
+        return Vec::new();
+    }
+    queue
+        .iter()
+        .filter(|each| *each == node || tree.closure(each).contains(node))
+        .cloned()
+        .collect()
+}
+
+/// `queue` with `node` moved `to`, or `None` when the move has no place to
+/// go: `node` is not queued, or the order would not change. A move changes
+/// only the order and keeps every queued node's prerequisites ahead of it.
+pub fn research_queue_move(
+    tree: &GameResearchTree,
+    queue: &[ResearchNodeDesignId],
+    node: &ResearchNodeDesignId,
+    to: ResearchMoveType,
+) -> Option<Vec<ResearchNodeDesignId>> {
+    let at = queue.iter().position(|each| each == node)?;
+    let needs = tree.closure(node);
+    let moved: Vec<ResearchNodeDesignId> = match to {
+        ResearchMoveType::First => {
+            let (ahead, rest): (Vec<_>, Vec<_>) =
+                queue.iter().cloned().partition(|each| needs.contains(each));
+            ahead.into_iter().chain(rest).collect()
+        }
+        ResearchMoveType::Up => {
+            // Every node between the jumped one and `node` is a need.
+            let jumped = queue[..at].iter().rposition(|each| !needs.contains(each))?;
+            let mut moved = queue[..jumped].to_vec();
+            moved.extend_from_slice(&queue[jumped + 1..=at]);
+            moved.push(queue[jumped].clone());
+            moved.extend_from_slice(&queue[at + 1..]);
+            moved
+        }
+        ResearchMoveType::Down => {
+            // Every node between `node` and the passed one needs it.
+            let passed = at
+                + 1
+                + queue[at + 1..]
+                    .iter()
+                    .position(|each| !tree.closure(each).contains(node))?;
+            let mut moved = queue[..at].to_vec();
+            moved.push(queue[passed].clone());
+            moved.extend_from_slice(&queue[at..passed]);
+            moved.extend_from_slice(&queue[passed + 1..]);
+            moved
+        }
+    };
+    (moved != queue).then_some(moved)
+}
+
+/// The first fault of a research `queue` at a station that holds `done`:
+/// a node the tree does not hold, a done node, a node listed twice, or a
+/// node ahead of a prerequisite that is neither done nor ahead of it.
+pub fn research_queue_fault(
+    tree: &GameResearchTree,
+    done: &BTreeSet<ResearchNodeDesignId>,
+    queue: &[ResearchNodeDesignId],
+) -> Option<String> {
+    for (at, id) in queue.iter().enumerate() {
+        let Some(node) = tree.get(id) else {
+            return Some(format!(
+                "queues the research node '{id}', which is not in the tree"
+            ));
+        };
+        if done.contains(id) {
+            return Some(format!("queues the research node '{id}', which it holds"));
+        }
+        if queue[..at].contains(id) {
+            return Some(format!("queues the research node '{id}' twice"));
+        }
+        if let Some(need) = node
+            .needs
+            .iter()
+            .find(|need| !done.contains(*need) && !queue[..at].contains(*need))
+        {
+            return Some(format!(
+                "queues the research node '{id}' ahead of '{need}', which it needs"
+            ));
+        }
+    }
+    None
 }
 
 /// One fault of the merged research tree, with what set it: the merge

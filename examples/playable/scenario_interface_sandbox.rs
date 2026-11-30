@@ -212,7 +212,7 @@ mod smoke {
     }
 
     /// Every tab label, in title-row order.
-    const TAB_LABELS: [&str; 8] = [
+    const TAB_LABELS: [&str; 9] = [
         "Map",
         "Hull",
         "Inventory",
@@ -220,6 +220,7 @@ mod smoke {
         "Ships",
         "Stations",
         "Production",
+        "Research",
         "Factions",
     ];
 

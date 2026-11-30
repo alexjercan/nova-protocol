@@ -2,8 +2,8 @@
 //! state every pane keeps while the interface is closed. That is the Jobs
 //! pane's pick and asks, the Hull pane's Catalogue filter and sort and its
 //! SOS refusal, the Inventory and Craft views' filters, sorts, picks and
-//! drafts, and the picks, filters and sorts of Ships, Stations, Production
-//! and Factions. The Map keeps nothing: a close resets it, and entering
+//! drafts, the picks, filters and sorts of Ships, Stations, Production and
+//! Factions, and the Research pane's station and pick. The Map keeps nothing: a close resets it, and entering
 //! Sectors sets the layer from the player's cell.
 //!
 //! `nova_interface` owns that state and writes it to [`InterfaceRecord`]
@@ -17,9 +17,9 @@
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
-    CivilizationId, CivilizationStances, GameItems, GameRecipes, ItemCategoryType, ItemDesignId,
-    JobId, PlayerSpaceshipMarker, RecipeDesignId, SavedBodyRef, SavedTargetRef, StanceType,
-    UnsettledBody,
+    CivilizationId, CivilizationStances, GameItems, GameRecipes, GameResearchTree,
+    ItemCategoryType, ItemDesignId, JobId, PlayerSpaceshipMarker, RecipeDesignId,
+    ResearchNodeDesignId, SavedBodyRef, SavedTargetRef, StanceType, UnsettledBody,
 };
 use nova_ship::prelude::GalleryCategory;
 use nova_world::prelude::{CurrentSector, SectorSnapshotError};
@@ -49,6 +49,8 @@ pub enum SavedPaneType {
     Stations,
     /// The owned stations' production slots.
     Production,
+    /// One owned station's research.
+    Research,
     /// The met civilizations.
     Factions,
 }
@@ -307,6 +309,16 @@ pub struct SavedProductionPane {
     pub sort: Option<SavedTableSort>,
 }
 
+/// The Research pane: its station and its pick.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedResearchPane {
+    /// The owned station it shows; `None` shows the default station.
+    pub station: Option<GeneratedBodyId>,
+    /// The picked node; `None` shows the station's research.
+    pub picked: Option<ResearchNodeDesignId>,
+}
+
 /// The Factions pane: its pick, Standing filter and sort.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -339,6 +351,8 @@ pub struct SavedInterfaceState<P> {
     pub stations: SavedStationsPane,
     /// The Production pane.
     pub production: SavedProductionPane,
+    /// The Research pane.
+    pub research: SavedResearchPane,
     /// The Factions pane.
     pub factions: SavedFactionsPane,
 }
@@ -405,6 +419,7 @@ impl<P> Default for SavedInterfaceState<P> {
             ships: SavedShipsPane::default(),
             stations: SavedStationsPane::default(),
             production: SavedProductionPane::default(),
+            research: SavedResearchPane::default(),
             factions: SavedFactionsPane::default(),
         }
     }
@@ -496,6 +511,7 @@ impl<P> SavedInterfaceState<P> {
             ships,
             stations,
             production,
+            research,
             factions,
         } = self;
         let source = match inventory.source {
@@ -543,6 +559,7 @@ impl<P> SavedInterfaceState<P> {
             },
             stations,
             production,
+            research,
             factions,
         })
     }
@@ -591,6 +608,14 @@ impl<P> SavedInterfaceState<P> {
         }
         if production.station.as_ref().is_some_and(|id| !is_owned(id)) {
             production.station = None;
+        }
+        if self
+            .research
+            .station
+            .as_ref()
+            .is_some_and(|id| !is_owned(id))
+        {
+            self.research = SavedResearchPane::default();
         }
         if self.factions.picked.as_ref().is_some_and(|civ| !met(civ)) {
             self.factions.picked = None;
@@ -717,6 +742,9 @@ pub(super) fn validate_interface(
     if let Some(id) = &production.station {
         owned("the Production station filter", id)?;
     }
+    if let Some(id) = &interface.research.station {
+        owned("the Research station", id)?;
+    }
     if let Some(civ) = &interface.factions.picked {
         if !saved.stances.met().contains(civ) {
             return Err(format!("the Factions pick {civ:?} is not met"));
@@ -725,7 +753,7 @@ pub(super) fn validate_interface(
     Ok(())
 }
 
-/// The record's item and recipe designs are in the catalogs.
+/// The record's item, recipe and research designs are in the catalogs.
 ///
 /// # Errors
 ///
@@ -734,6 +762,7 @@ pub(super) fn validate_interface_designs(
     interface: &SavedInterface,
     items: &GameItems,
     recipes: &GameRecipes,
+    research: &GameResearchTree,
 ) -> Result<(), String> {
     let inventory = &interface.inventory;
     let named = inventory
@@ -753,6 +782,13 @@ pub(super) fn validate_interface_designs(
             return Err(format!(
                 "the Craft pick '{}' is not in the recipe catalog",
                 recipe.0
+            ));
+        }
+    }
+    if let Some(node) = &interface.research.picked {
+        if !research.contains(node) {
+            return Err(format!(
+                "the Research pick '{node}' is not in the research tree"
             ));
         }
     }

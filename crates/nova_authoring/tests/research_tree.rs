@@ -1,6 +1,7 @@
 //! The real station research tree: the base tree and the example mod's
 //! node, read from the generated and authored content on disk, give the
-//! sets and places the design names, and every generated set is closed.
+//! sets and places the design names, every generated set is closed, and
+//! the research queue verbs keep every queued node runnable.
 
 use std::collections::BTreeSet;
 
@@ -9,8 +10,9 @@ use nova_authoring::{
     lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
 use nova_gameplay::prelude::{
+    research_queue_adds, research_queue_cancel, research_queue_fault, research_queue_move,
     CivilizationId, CraftSiteType, CraftStationAt, CraftTierType, GameResearchTree,
-    ResearchGenerationType, ResearchNodeDesignId, StationResearch,
+    ResearchGenerationType, ResearchMoveType, ResearchNodeDesignId, StationResearch,
 };
 use nova_world_base::prelude::ShipPartSnapshot;
 
@@ -187,4 +189,147 @@ fn the_example_mod_node_lands_at_t1_depth_one_and_t2_metallurgy_needs_it() {
         let set = tree.generated(civilization, 0.31);
         assert!(set.contains(&plated), "{civilization:?}: {set:?}");
     }
+}
+
+fn queue(ids: &[&str]) -> Vec<ResearchNodeDesignId> {
+    ids.iter()
+        .map(|id| ResearchNodeDesignId::from(format!("base/{id}").as_str()))
+        .collect()
+}
+
+/// HOME of the interface page: it holds the root and Twin PDC and queues
+/// Torpedo bays and Ammo time I. Research on the Locked T2 metallurgy adds
+/// Line speed I, then the node, at the end.
+fn home_queue(
+    tree: &GameResearchTree,
+) -> (BTreeSet<ResearchNodeDesignId>, Vec<ResearchNodeDesignId>) {
+    let done = ids(&["base/t1_core", "base/twin_pdc"]);
+    let mut queued = queue(&["torpedo_bays", "ammo_time_1"]);
+    let adds = research_queue_adds(tree, &done, &queued, &"base/t2_metallurgy".into());
+    assert_eq!(adds, queue(&["line_speed_1", "t2_metallurgy"]), "Queue +2");
+    queued.extend(adds);
+    (done, queued)
+}
+
+/// First, Up and Down on the HOME queue move a node with its queued
+/// prerequisites (First, Up) or the queued nodes that need it (Down), and
+/// every order the three verbs reach from it keeps each queued node behind
+/// its queued prerequisites.
+#[test]
+fn every_queue_move_keeps_each_node_behind_its_queued_prerequisites() {
+    let tree = repo_research_tree(&["base"]);
+    let (done, home) = home_queue(&tree);
+    let moved = |queued: &[ResearchNodeDesignId], node: &str, to| {
+        research_queue_move(&tree, queued, &format!("base/{node}").as_str().into(), to)
+    };
+
+    let first = queue(&[
+        "torpedo_bays",
+        "line_speed_1",
+        "t2_metallurgy",
+        "ammo_time_1",
+    ]);
+    assert_eq!(
+        moved(&home, "t2_metallurgy", ResearchMoveType::First),
+        Some(first.clone()),
+        "the two nodes it needs move up with it; the head stays"
+    );
+    assert_eq!(
+        moved(&home, "t2_metallurgy", ResearchMoveType::Up),
+        Some(first.clone()),
+        "Up jumps Ammo time I and takes Line speed I along"
+    );
+    assert_eq!(
+        moved(&first, "torpedo_bays", ResearchMoveType::Down),
+        Some(queue(&[
+            "line_speed_1",
+            "torpedo_bays",
+            "t2_metallurgy",
+            "ammo_time_1"
+        ])),
+        "Down drops behind Line speed I, which does not need it"
+    );
+    assert_eq!(
+        moved(&home, "torpedo_bays", ResearchMoveType::Down),
+        Some(queue(&[
+            "ammo_time_1",
+            "torpedo_bays",
+            "line_speed_1",
+            "t2_metallurgy"
+        ]))
+    );
+
+    let mut seen = BTreeSet::from([home.clone()]);
+    let mut pending = vec![home];
+    while let Some(queued) = pending.pop() {
+        assert_eq!(
+            research_queue_fault(&tree, &done, &queued),
+            None,
+            "{queued:?}"
+        );
+        for node in &queued {
+            for to in [
+                ResearchMoveType::First,
+                ResearchMoveType::Up,
+                ResearchMoveType::Down,
+            ] {
+                if let Some(next) = research_queue_move(&tree, &queued, node, to) {
+                    if seen.insert(next.clone()) {
+                        pending.push(next);
+                    }
+                }
+            }
+        }
+    }
+    assert!(seen.len() > 4, "the verbs reach {} orders", seen.len());
+}
+
+/// A move with no place to go is refused: First and Up on the head, Down on
+/// the last node, Up when every node ahead is a prerequisite, Down when
+/// every node behind needs it, and any move of a node not queued.
+#[test]
+fn a_queue_move_with_no_place_to_go_is_refused() {
+    let tree = repo_research_tree(&["base"]);
+    let (_, home) = home_queue(&tree);
+    let moved = |queued: &[ResearchNodeDesignId], node: &str, to| {
+        research_queue_move(&tree, queued, &format!("base/{node}").as_str().into(), to)
+    };
+    assert_eq!(moved(&home, "torpedo_bays", ResearchMoveType::First), None);
+    assert_eq!(moved(&home, "torpedo_bays", ResearchMoveType::Up), None);
+    assert_eq!(moved(&home, "t2_metallurgy", ResearchMoveType::Down), None);
+    assert_eq!(
+        moved(&home, "line_speed_1", ResearchMoveType::Down),
+        None,
+        "T2 metallurgy, the only node behind it, needs it"
+    );
+    let needs_only = queue(&["torpedo_bays", "line_speed_1", "t2_metallurgy"]);
+    assert_eq!(
+        moved(&needs_only, "t2_metallurgy", ResearchMoveType::Up),
+        None,
+        "both nodes ahead are its prerequisites"
+    );
+    assert_eq!(moved(&home, "railgun", ResearchMoveType::First), None);
+}
+
+/// Research on Heavy railgun at a station with only the root queues the
+/// ten nodes it needs first, then the node, in a runnable order; Cancel
+/// on Torpedo bays takes every queued node that needs it.
+#[test]
+fn research_on_a_locked_node_queues_its_prerequisites_first_and_cancel_takes_its_dependents() {
+    let tree = repo_research_tree(&["base"]);
+    let done = ids(&["base/t1_core"]);
+    let adds = research_queue_adds(&tree, &done, &[], &"base/heavy_railgun".into());
+    assert_eq!(adds.len(), 11, "{adds:?}");
+    assert_eq!(adds.last(), Some(&"base/heavy_railgun".into()));
+    assert_eq!(research_queue_fault(&tree, &done, &adds), None);
+
+    let taken = research_queue_cancel(&tree, &adds, &"base/torpedo_bays".into());
+    let left: Vec<_> = adds
+        .iter()
+        .filter(|id| !taken.contains(id))
+        .cloned()
+        .collect();
+    assert!(taken.contains(&"base/heavy_railgun".into()));
+    assert!(!taken.contains(&"base/twin_pdc".into()));
+    assert_eq!(research_queue_fault(&tree, &done, &left), None);
 }

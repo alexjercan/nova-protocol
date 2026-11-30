@@ -52,8 +52,9 @@ use nova_events::prelude::{
 use nova_gameplay::prelude::{
     circular_orbit_speed, well_accel, Allegiance, DerelictShipMarker, GameResearchTree,
     GravitySettings, GravityWell, ItemDesignId, LootableShipMarker, NeutralizedMarker,
-    OwnedStationMarker, ResearchNodeDesignId, RetaliationTarget, SectionInactiveMarker,
-    SectionMarker, ShipInventoryStock, StationResearch, UnsettledBody,
+    OwnedStationMarker, ResearchNodeDesignId, ResearchStatType, RetaliationTarget,
+    SectionInactiveMarker, SectionMarker, ShipInventory, ShipInventoryStock, StationResearch,
+    UnsettledBody,
 };
 pub use nova_gameplay::prelude::{
     StationAdvancement, StationBuilds, StationDesignId, StationKeptPort, StationMarker,
@@ -507,6 +508,7 @@ pub fn station_scenario_object(
     let living = !config.derelict;
     let held = StationResearch(design.research.iter().cloned().collect());
     queue_station_builds(entity, &held);
+    queue_station_storage(entity, design.storage_cap_g, &held);
     entity.insert((
         spaceship_scenario_object(SpaceshipConfig {
             design: ShipDesignSource::Inline(design.hull.clone()),
@@ -531,7 +533,6 @@ pub fn station_scenario_object(
         held,
         StationAdvancement(design.advancement),
         StationKeptPort(design.kept_port.clone()),
-        StationStorage::new(design.storage_cap_g),
         StationPdcReserve::full(),
     ));
     // Its own insert: the spaceship bundle above already names the hull
@@ -563,6 +564,23 @@ pub fn queue_station_builds(entity: &mut EntityCommands, held: &StationResearch)
             }
         };
         station.insert(StationBuilds(builds));
+    });
+}
+
+/// Queue the empty [`StationStorage`] of a station spawned from its design
+/// with `cap_g` as authored: the cap moves by the
+/// [`ResearchStatType::StorageCap`] bonus of the set it holds (`held`) in
+/// the merged [`GameResearchTree`]. A rig with no tree holds no node.
+fn queue_station_storage(entity: &mut EntityCommands, cap_g: u32, held: &StationResearch) {
+    let held = held.0.clone();
+    entity.queue(move |mut station: EntityWorldMut| {
+        let percent = station
+            .world()
+            .get_resource::<GameResearchTree>()
+            .map_or(0, |tree| tree.bonus(&held, ResearchStatType::StorageCap));
+        let mut storage = StationStorage::new(cap_g);
+        storage.rescale_cap(0, percent);
+        station.insert(storage);
     });
 }
 
@@ -705,6 +723,21 @@ impl FrozenStation {
     /// The store the station froze with.
     pub fn storage(&self) -> &StationStorage {
         &self.storage
+    }
+
+    /// The hold, the balance, the research set and the store, to change:
+    /// an owned station's ledger settles them while it stands frozen, and
+    /// its research adds nodes to the set.
+    pub fn books_mut(
+        &mut self,
+    ) -> (
+        &mut ShipInventory,
+        &mut u32,
+        &mut StationResearch,
+        &mut StationStorage,
+    ) {
+        let (hold, credits) = self.ship.books_mut();
+        (hold, credits, &mut self.research, &mut self.storage)
     }
 
     /// The player's hulls parked at the station's ports.

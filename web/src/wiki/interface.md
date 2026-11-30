@@ -1,6 +1,6 @@
 # Interface
 
-Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</kbd> in flight and a full-screen panel opens over the frozen world with eight panes: **Map**, **Hull**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** and **Factions**. Ships lists and orders every ship you own or hire and, docked at a living station, its ships for hire. Stations runs the stations you own from anywhere and, docked, sells the station itself. Production runs every production slot of the stations you own. Factions lists every civilization you have met and sells a Ceasefire with an Enemy. Flight resumes the moment you close it. The open world shows every pane; a [scenario](#in-a-scenario) shows only the ones it uses.
+Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</kbd> in flight and a full-screen panel opens over the frozen world with nine panes: **Map**, **Hull**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production**, **Research** and **Factions**. Ships lists and orders every ship you own or hire and, docked at a living station, its ships for hire. Stations runs the stations you own from anywhere and, docked, sells the station itself. Production runs every production slot of the stations you own. Research queues the research of one station you own. Factions lists every civilization you have met and sells a Ceasefire with an Enemy. Flight resumes the moment you close it. The open world shows every pane; a [scenario](#in-a-scenario) shows only the ones it uses.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-interface-map.png -->
@@ -35,8 +35,8 @@ Every ship carries a second seat of control: the **interface**. Press <kbd>Tab</
 | <kbd>Tab</kbd> (or click the right stick) | The interface opens on the Map pane, or on the pane you last used. It needs a live ship, and it does not open over the pause menu. |
 | <kbd>Tab</kbd> again, or click **Close** in the card's head | Close it and return to flight. The **Close** button and the **Next** hint beside it show the keys or pad buttons you would press now. Under 1120 px wide the **Next** hint hides, so the tabs and the docked station's name keep their room. |
 | <kbd>Esc</kbd> or gamepad Start | Back out one level: put away a held part, leave the Hull pane's Catalogue view for Sections, close the hull **Info**, cancel a Jobs confirm, leave the Inventory pane's Craft view for Items or cancel an armed station buy. With none of those open, close the interface. In a text field, <kbd>Esc</kbd> only leaves the field. |
-| <kbd>M</kbd> (or gamepad <kbd>Y</kbd>) | Step to the next pane: Map, Hull, Inventory, Jobs, Ships, Stations, Production, Factions, then Map again. While a text field has the caret, such as the Inventory quantity, <kbd>M</kbd> types instead. |
-| Click **Map**, **Hull**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production** or **Factions** | Switch to that pane. Every tab shows, docked or not. The lit tab names the open pane. |
+| <kbd>M</kbd> (or gamepad <kbd>Y</kbd>) | Step to the next pane: Map, Hull, Inventory, Jobs, Ships, Stations, Production, Research, Factions, then Map again. While a text field has the caret, such as the Inventory quantity, <kbd>M</kbd> types instead. |
+| Click **Map**, **Hull**, **Inventory**, **Jobs**, **Ships**, **Stations**, **Production**, **Research** or **Factions** | Switch to that pane. Every tab shows, docked or not. The lit tab names the open pane. |
 | <kbd>;</kbd> | Open the [command shell](../commands/) over the pane. Close it and you are back on the same pane, with its camera and selection as you left them. |
 
 A saved Open World keeps the interface as you left it: after a Load, <kbd>Tab</kbd> opens the same pane, and every pane but the Map has the picks, filters, sorts, views and drafts it had when you closed it. The Map keeps none of them across a close, saved or not: it opens on the Local view, framed on your ship, with nothing picked, and **Sectors** opens on your own layer.
@@ -342,7 +342,7 @@ Pick a station you own to run it from anywhere:
 
 A station is a hull that cannot carry thrusters. **Switch** on a station you own, while your ship is docked at it, hands your control to the station: you turn it and move it with RCS, at the same rate as a ship, and fire its guns. The camera orbits it and the [Hull](#the-hull) pane shows it under a `Station` tag. The station refits at itself: Catalogue lists what it builds, and a part takes its parts from the station's hold and its credits from the station's balance. A Thruster is refused. The station runs its own craft queue. Undock (<kbd>D</kbd>) does nothing and its hint hides. The ship you leave parks at its port. **Switch** on any of your ships docked at the station takes you there; the station holds its new place and fires its own guns again.
 
-Docked at a living station you do not own, its detail shows its civilization, your stance with it, its services and its price, then **Buy station** and **Open in**. Open in counts what it offers and jumps to the pane that owns it: **Market** in Inventory, **Jobs here** in Jobs, **For hire** and **Your ships here** in Ships. A row with nothing in it is muted. **Buy station** plays one sound for its result: the interface click, or the deny buzz for a refusal. **Open in** clicks as it jumps. Refit (rebuild, swap and add) stays in the Hull pane, beside the ship it changes. The wreck strip is in the Inventory pane, over its tables. Goods, ammo and hull plates are not sold here: trade them in the [Inventory](#the-inventory) pane against a docked partner that trades (see [Buy and sell](#buy-and-sell)). The Ships, Stations, [Production](#production) and [Jobs](#jobs) buttons have no key or gamepad button of their own, so click them.
+Docked at a living station you do not own, its detail shows its civilization, your stance with it, its services and its price, then **Buy station** and **Open in**. Open in counts what it offers and jumps to the pane that owns it: **Market** in Inventory, **Jobs here** in Jobs, **For hire** and **Your ships here** in Ships. A row with nothing in it is muted. **Buy station** plays one sound for its result: the interface click, or the deny buzz for a refusal. **Open in** clicks as it jumps. Refit (rebuild, swap and add) stays in the Hull pane, beside the ship it changes. The wreck strip is in the Inventory pane, over its tables. Goods, ammo and hull plates are not sold here: trade them in the [Inventory](#the-inventory) pane against a docked partner that trades (see [Buy and sell](#buy-and-sell)). The Ships, Stations, [Production](#production), [Research](#research) and [Jobs](#jobs) buttons have no key or gamepad button of their own, so click them.
 
 ### Buying a station
 
@@ -370,6 +370,37 @@ The **Production** pane lists every production slot of every station you own, fr
 The head's **Station** select and **State** filter narrow the rows; the columns stay. Click a row to pick it. Its detail shows the station and its range, the slot number of how many the station may run, then **Recipe**: a select of every station recipe, with **Stop** beside it, over the recipe card. The recipes the station's research opens come first; the others follow, dim with their tier chip, and cannot be picked. The card counts what the station holds against what one batch needs, red where it is short, and what the batch makes. **Stop** empties the slot; it is disabled on an empty slot. **Open in** opens the station on the Stations pane, or its stock as a source of the Inventory pane; away from it, that stock reads only.
 
 All slots of a station take from its one hold, the first slot first. A new recipe starts its batch from zero. A slot runs for free at its station, apart from your ship's own [Craft](#crafting) queue. The pane holds the clock, so the bars stand still while it is open. In a saved Open World the slots and their recipes stay across a Load.
+
+## Research
+
+<!-- Pane: crates/nova_interface/src/research/mod.rs; node states and the
+     station's research: research/view.rs; detail: research/detail.rs.
+     Queue, units, Research, Cancel and Move: crates/nova_world_base/src/station_ledger.rs
+     and crates/nova_gameplay/src/research.rs. Nodes:
+     crates/nova_authoring/src/base_content/research.rs. -->
+
+The **Research** pane shows the research tree of one station you own. The **Station** select in the head picks it: the station you are docked at comes first, then your other stations in the Stations order, each with its tier and its nodes done, as `HOME T1 2 / 24`. The pane opens on the station you fly, else the one you are docked at, else the last one you viewed, else your first station.
+
+The tree draws the nodes in T1, T2 and T3 bands. Each node chip shows its state; a node with units done has a bar under it.
+
+| State | Meaning |
+| --- | --- |
+| `Done` | The station holds the node. |
+| `Running` | The head of the queue. One unit runs on the station's own clock. |
+| `Blocked` | The head of the queue, and the hold has fewer packs than one unit takes. It waits and banks no time. |
+| `Queued n` | In the queue at place `n`. |
+| `Ready` | Not queued, and the station holds every node it needs. |
+| `Locked` | Not queued, and a node it needs is not done. |
+
+Each station has one research queue with no limit, and it runs beside the production slots: research takes no slot. The head runs one unit at a time; each unit eats its packs from the station's hold when it ends. A done node joins the station's research at once: its recipes, sections, tier and bonuses apply. The **Queue** strip under the tree lists the queue, head first, with the share each node has done, and **Time**, the whole queue at one unit at a time.
+
+Click a node to pick it; click it again to clear the pick. With nothing picked, the detail shows the station: **Done**, **Queue**, **Time**, its **Bonuses** (a zero is dim) and its **Packs**, what it holds against what its whole queue needs, red where it is short. A picked node shows its state, place, units and time, its **Effects** (a craft tier, a recipe, a section or a bonus), then **Research** with a share bar:
+
+- **Research** adds the node to the end of the queue. A `Locked` node first adds each node it needs that is not done or queued; the head reads `Queue +2` when one press adds two.
+- **Cancel** takes a queued node out with every queued node that needs it. The units stay: a later **Research** resumes from them.
+- **First**, **Up** and **Down** move a queued node. A node never goes ahead of a node it needs: First and Up take its queued prerequisites along, and Down takes the nodes that need it along. A move with no place to go is disabled.
+
+A change of the head drops only the time toward the old head's next unit, never a unit or a pack. A bonus changes recipe time, ammo recipe time, refit credits or storage cap at that station; no bonus changes research time. The pane holds the clock, as Production does. In a saved Open World the queue, its units and the time toward the next unit stay across a Load.
 
 ## Factions
 

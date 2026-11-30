@@ -73,10 +73,11 @@ use super::{
     SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
     SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedLock,
     SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedPaneType, SavedPlayer,
-    SavedProductionPane, SavedScenario, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane,
-    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
-    SavedWaypoint, WorldRefusal, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader,
-    WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_SAVE_VERSION,
+    SavedProductionPane, SavedResearchPane, SavedScenario, SavedShipJobFilterType,
+    SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationPickType,
+    SavedStationsPane, SavedTableSort, SavedWaypoint, WorldRefusal, WorldResumeProgress,
+    WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus,
+    WORLD_SAVE_VERSION,
 };
 use crate::{
     test_support::{fixture_research, fixture_roles, FIXTURE_ROLE_ID, FIXTURE_SCENARIO_ID},
@@ -9476,6 +9477,7 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
             state: Some(SavedSlotStateType::Blocked),
             sort: sort(5),
         },
+        research: SavedResearchPane::default(),
         factions: SavedFactionsPane {
             picked: Some(civilization),
             standing: Some(StanceType::Enemy),

@@ -22,6 +22,17 @@ pub struct TabLabel;
 /// pages and not as verbs.
 const TAB_PAD_X: f32 = 14.0;
 
+/// The side padding of a tab in a [`tab_padding`] tight row.
+const TAB_PAD_X_TIGHT: f32 = 6.0;
+
+/// The padding of a [`tab`]; `tight` for a row too narrow for the full
+/// padding. A caller with a layout breakpoint writes it into the tab's
+/// `Node`.
+pub fn tab_padding(tight: bool) -> UiRect {
+    let side = if tight { TAB_PAD_X_TIGHT } else { TAB_PAD_X };
+    UiRect::axes(px(side), px(0))
+}
+
 /// One tab: a [`CONTROL_H`] button as wide as its label. The caller adds a
 /// [`Name`], its own value marker and an observer. With `fill`, the tabs of a
 /// strip share its width equally.
@@ -37,7 +48,7 @@ pub fn tab(label: &str, fill: bool) -> impl Bundle {
             min_width: px(0),
             height: px(CONTROL_H),
             min_height: px(CONTROL_H),
-            padding: UiRect::axes(px(TAB_PAD_X), px(0)),
+            padding: tab_padding(false),
             border: UiRect::all(px(BORDER_W)),
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,

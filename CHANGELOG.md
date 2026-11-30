@@ -56,7 +56,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, and a hired escort's Repeat and Dismiss. A save keeps each order and dock.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
-- Research packs: craft a research pack on your ship, or an advanced (T2) or expert (T3) pack at a station. They are craft-only: no market buys, sells or stocks them, and no job asks for one.
+- Research packs are craft-only; T2 and T3 packs need a station. An owned station spends them on its own research queue, one unit at a time beside its slots, for recipes, sections and bonuses.
 - GOTO, AI legs, DOCK approaches and escorts now route round ships, stations and wrecks with the 200 m margin; head-on ships pass on their right. Before, only rocks and planets were avoided.
 
 ### Combat & Weapons
@@ -192,6 +192,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.
+- Research pane after Production: one owned station's tree in a station select, its queue and detail with Research, Cancel, First, Up and Down. A Locked node queues its prerequisites.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory Items view: your ship and a Target table: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own, else Give and Take. No pick shows the hold.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.

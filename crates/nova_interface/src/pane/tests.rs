@@ -767,6 +767,10 @@ fn the_next_tab_key_steps_through_every_pane_from_jobs_to_factions() {
     );
     assert_eq!(
         next(InterfacePaneType::Production),
+        InterfacePaneType::Research
+    );
+    assert_eq!(
+        next(InterfacePaneType::Research),
         InterfacePaneType::Factions
     );
     assert_eq!(next(InterfacePaneType::Factions), InterfacePaneType::Map);
@@ -972,6 +976,7 @@ fn close_and_the_tabs_fit_the_head_from_1024_px_and_the_docked_name_from_1280_px
             "InterfaceTabShips",
             "InterfaceTabStations",
             "InterfaceTabProduction",
+            "InterfaceTabResearch",
             "InterfaceTabFactions",
         ] {
             let rect = rect_named(world, name);

@@ -1,8 +1,11 @@
+use std::sync::LazyLock;
+
 use nova_events::prelude::{OnDestroyedEventInfo, SectorCoord};
 use nova_gameplay::{
     prelude::{
         CivilizationId, ClusterType, CraftSiteType, CraftTierType, ItemRoleType, JobOfferRule,
-        PriceClamp, PriceFactor, RestockRule, ScarcityRule, WorkerRunType,
+        PriceClamp, PriceFactor, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
+        RestockRule, ScarcityRule, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -10,6 +13,9 @@ use nova_gameplay::{
 use super::*;
 
 const FEE: u32 = 100;
+
+/// An empty research tree: a ledger test with no queue reads no node.
+static NO_TREE: LazyLock<GameResearchTree> = LazyLock::new(GameResearchTree::default);
 
 fn rule() -> StationEconomyRule {
     StationEconomyRule {
@@ -145,6 +151,7 @@ fn a_frozen_miner_on_repeat_pays_one_fee_per_run_and_brings_each_load_home() {
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
@@ -156,6 +163,7 @@ fn a_frozen_miner_on_repeat_pays_one_fee_per_run_and_brings_each_load_home() {
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         3_600.0,
         world,
         SettleModeType::Frozen,
@@ -179,6 +187,7 @@ fn a_frozen_miner_whose_balance_runs_short_waits_and_repeat_off_stops_after_one_
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
@@ -193,6 +202,7 @@ fn a_frozen_miner_whose_balance_runs_short_waits_and_repeat_off_stops_after_one_
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         3_600.0,
         world,
         SettleModeType::Frozen,
@@ -219,6 +229,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
@@ -230,6 +241,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         600.0,
         world,
         SettleModeType::Live,
@@ -253,6 +265,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         660.0,
         world,
         SettleModeType::Live,
@@ -262,6 +275,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         720.0,
         world,
         SettleModeType::Live,
@@ -287,6 +301,7 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
@@ -300,6 +315,7 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         180.0,
         world,
         SettleModeType::Live,
@@ -318,7 +334,12 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
         "slot 1 names the first input it is short of"
     );
     assert_eq!(
-        ledger.slot_progress(1, &station, 180.0, &recipes, &items),
+        ledger.slot_progress(
+            1,
+            (&station, &StationResearch::default()),
+            180.0,
+            (&recipes, &items, &NO_TREE)
+        ),
         0.0,
         "a blocked slot shows no progress"
     );
@@ -364,6 +385,7 @@ fn a_live_settle_starts_no_run_and_settles_to_the_exact_play_second() {
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     let mut ledger = StationLedger::open(10.0, BTreeMap::new());
@@ -375,6 +397,7 @@ fn a_live_settle_starts_no_run_and_settles_to_the_exact_play_second() {
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         200.0,
         world,
         SettleModeType::Live,
@@ -433,10 +456,13 @@ fn a_live_station_makes_each_batch_when_its_duration_ends() {
         );
         let progress = books(&app, &station_id()).slot_progress(
             0,
-            station_hold,
+            (station_hold, &StationResearch::default()),
             now,
-            app.world().resource::<GameRecipes>(),
-            app.world().resource::<GameItems>(),
+            (
+                app.world().resource::<GameRecipes>(),
+                app.world().resource::<GameItems>(),
+                &NO_TREE,
+            ),
         );
         assert_eq!(
             f64::from(progress),
@@ -456,6 +482,7 @@ fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     let open = || {
@@ -469,6 +496,7 @@ fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
         &mut frozen,
         &mut frozen_hold,
         &mut 0,
+        &mut StationResearch::default(),
         660.0,
         world,
         SettleModeType::Frozen,
@@ -482,6 +510,7 @@ fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
             &mut live,
             &mut live_hold,
             &mut 0,
+            &mut StationResearch::default(),
             f64::from(frame) / 60.0,
             world,
             SettleModeType::Live,
@@ -510,10 +539,12 @@ fn a_settle_with_a_clock_that_ran_backwards_panics() {
         &mut ledger,
         &mut hold(1_000, &[]),
         &mut 0,
+        &mut StationResearch::default(),
         99.0,
         SettleWorld {
             items: &items,
             recipes: &recipes,
+            tree: &NO_TREE,
             table: &table,
         },
         SettleModeType::Live,
@@ -528,6 +559,7 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     // The station keeps 5 iron and 10 rations; it holds 25 iron and none.
@@ -558,6 +590,7 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         780.0,
         world,
         SettleModeType::Frozen,
@@ -587,6 +620,7 @@ fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     // The list holds iron at 5 only. The station holds 25 iron and 30
@@ -617,6 +651,7 @@ fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         780.0,
         world,
         SettleModeType::Frozen,
@@ -652,6 +687,7 @@ fn a_run_in_flight_at_the_thaw_yields_at_once() {
     let world = SettleWorld {
         items: &items,
         recipes: &recipes,
+        tree: &NO_TREE,
         table: &table,
     };
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
@@ -662,6 +698,7 @@ fn a_run_in_flight_at_the_thaw_yields_at_once() {
         &mut ledger,
         &mut station,
         &mut credits,
+        &mut StationResearch::default(),
         120.0,
         world,
         SettleModeType::Frozen,
@@ -718,6 +755,7 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
             station_id(),
             StationMarker,
             StationResearch::default(),
+            StationStorage::new(0),
             market(&[(iron(), 7)]),
             hold(1_000_000, &[(stone(), 3)]),
             ShipCredits(0),
@@ -874,6 +912,7 @@ fn a_bought_station_hands_its_workers_to_its_books_and_the_player() {
             station_id(),
             StationMarker,
             StationResearch::default(),
+            StationStorage::new(0),
             market(&[]),
             hold(1_000_000, &[]),
             ShipCredits(0),
@@ -1329,6 +1368,7 @@ fn spawn_owned_station(app: &mut App, id: GeneratedBodyId, credits: u32) -> Enti
             id,
             StationMarker,
             StationResearch::default(),
+            StationStorage::new(0),
             market(&[]),
             hold(1_000_000, &[]),
             ShipCredits(credits),
@@ -2273,4 +2313,463 @@ fn every_assignment_and_job_change_saves_and_loads_exactly() {
             .map(|hire| hire.contract.ends_at),
         Some(121.0)
     );
+}
+
+/// A research node of [`research_tree`]: `units` units of `unit_secs`
+/// seconds, each spending one Research pack.
+fn research_node(
+    id: &str,
+    needs: &[&str],
+    (units, unit_secs): (u32, f32),
+    effects: Vec<ResearchEffectType>,
+) -> ResearchNodeDesign {
+    ResearchNodeDesign {
+        id: ResearchNodeDesignId::from(id),
+        name: id.to_string(),
+        about: format!("{id} for tests."),
+        tier: CraftTierType::T1,
+        needs: needs
+            .iter()
+            .map(|need| ResearchNodeDesignId::from(*need))
+            .collect(),
+        units,
+        unit_secs,
+        packs: if needs.is_empty() {
+            BTreeMap::new()
+        } else {
+            [(pack(), 1)].into()
+        },
+        effects,
+        generation: ResearchGenerationType::Always { threshold: 0.0 },
+    }
+}
+
+fn pack() -> ItemDesignId {
+    ItemDesignId::from("ResearchPack")
+}
+
+/// The root; Torpedo bays, 3 units of 25 s, opens the `torpedo_bay`
+/// section; Line speed I, 2 units of 20 s, takes 10 % off a station
+/// recipe's time; T2 needs both.
+fn research_tree() -> GameResearchTree {
+    GameResearchTree::new([
+        research_node(
+            "t1_core",
+            &[],
+            (0, 0.0),
+            vec![ResearchEffectType::UnlockTier(CraftTierType::T1)],
+        ),
+        research_node(
+            "torpedo_bays",
+            &["t1_core"],
+            (3, 25.0),
+            vec![ResearchEffectType::UnlockSection("torpedo_bay".into())],
+        ),
+        research_node(
+            "line_speed_1",
+            &["t1_core"],
+            (2, 20.0),
+            vec![ResearchEffectType::Bonus {
+                stat: ResearchStatType::CraftTime,
+                percent: -10,
+            }],
+        ),
+        research_node(
+            "t2",
+            &["torpedo_bays", "line_speed_1"],
+            (2, 30.0),
+            vec![ResearchEffectType::UnlockTier(CraftTierType::T2)],
+        ),
+    ])
+}
+
+fn node(id: &str) -> ResearchNodeDesignId {
+    ResearchNodeDesignId::from(id)
+}
+
+fn held(ids: &[&str]) -> StationResearch {
+    StationResearch(ids.iter().map(|id| node(id)).collect())
+}
+
+/// The ledger app with [`research_tree`] and a live owned station `id`
+/// holding `research` with `packs` Research packs, 10 iron and 10 stone
+/// ore, and the sections its set opens.
+fn research_station(app: &mut App, id: GeneratedBodyId, research: &[&str], packs: u32) -> Entity {
+    let station = spawn_owned_station(app, id, 0);
+    let research = held(research);
+    let builds = research_tree().sections(&research.0);
+    app.world_mut().entity_mut(station).insert((
+        hold(1_000_000, &[(iron(), 10), (stone(), 10), (pack(), packs)]),
+        research,
+        StationBuilds(builds),
+    ));
+    station
+}
+
+fn yard_id() -> GeneratedBodyId {
+    GeneratedBodyId::new(SectorCoord::new(2, 0, 0), "station", 0)
+}
+
+/// Step the play clock to `now` in quarter-second frames, exact in binary.
+fn run_to(app: &mut App, now: f64) {
+    let mut at = app.world().resource::<WorldClock>().play_seconds;
+    while at < now {
+        at = (at + 0.25).min(now);
+        app.world_mut().resource_mut::<WorldClock>().play_seconds = at;
+        app.update();
+    }
+}
+
+fn research_cmd(station: GeneratedBodyId, id: &str) -> StationLedgerCommand {
+    StationLedgerCommand::Research {
+        station,
+        node: node(id),
+    }
+}
+
+/// A root-only station with Research packs researches a queued Torpedo
+/// bays on its own clock while its one slot runs a recipe: each unit eats
+/// one pack at its end, the node joins the set at 75 s and its section the
+/// catalogue on that frame, and the slot makes its batches beside it.
+/// YARD, another owned station, keeps its set and its packs.
+#[test]
+fn a_station_researches_its_queued_head_on_its_own_clock_beside_a_running_slot() {
+    let mut app = ledger_app(0.0);
+    app.insert_resource(research_tree());
+    app.insert_resource(GameRecipes::new([quick_rounds_recipe()]));
+    let station = research_station(&mut app, station_id(), &["t1_core"], 10);
+    let yard = research_station(&mut app, yard_id(), &["t1_core", "line_speed_1"], 10);
+    app.update();
+    app.world_mut()
+        .resource_mut::<StationLedgers>()
+        .get_mut(&station_id())
+        .expect("the station keeps books")
+        .slots[0]
+        .make = Some(quick_rounds_recipe().id);
+    send(&mut app, [research_cmd(station_id(), "torpedo_bays")]);
+    assert_eq!(
+        books(&app, &station_id()).research_queue,
+        [node("torpedo_bays")]
+    );
+
+    run_to(&mut app, 74.75);
+    let ledger = books(&app, &station_id());
+    assert_eq!(ledger.research_units[&node("torpedo_bays")], 2);
+    let hold_at = |app: &App, station| {
+        app.world()
+            .get::<ShipInventory>(station)
+            .unwrap()
+            .count(&pack())
+    };
+    assert_eq!(hold_at(&app, station), 8, "a unit eats its pack at its end");
+    assert!(!app
+        .world()
+        .get::<StationResearch>(station)
+        .unwrap()
+        .0
+        .contains(&node("torpedo_bays")));
+
+    run_to(&mut app, 75.0);
+    let ledger = books(&app, &station_id());
+    assert!(ledger.research_queue.is_empty());
+    assert!(
+        ledger.research_units.is_empty(),
+        "a done node keeps no units"
+    );
+    assert_eq!(ledger.research_banked_seconds, 0.0);
+    assert_eq!(hold_at(&app, station), 7);
+    assert_eq!(
+        *app.world().get::<StationResearch>(station).unwrap(),
+        held(&["t1_core", "torpedo_bays"])
+    );
+    assert_eq!(
+        app.world().get::<StationBuilds>(station).unwrap().0,
+        vec!["torpedo_bay".to_string()],
+        "the section joins the catalogue on the frame the node ends"
+    );
+    assert_eq!(
+        app.world()
+            .get::<ShipInventory>(station)
+            .unwrap()
+            .count(&rounds()),
+        100 * 9,
+        "the slot made a batch every 8 s beside the research"
+    );
+    assert_eq!(
+        *app.world().get::<StationResearch>(yard).unwrap(),
+        held(&["t1_core", "line_speed_1"])
+    );
+    assert_eq!(hold_at(&app, yard), 10);
+}
+
+/// The research step of a settle over `stretch` seconds of `ledger`, live
+/// in quarter-second frames or frozen in whole settle steps: the play
+/// second its node ended.
+fn research_ends_at(mode: SettleModeType, start: f64, stretch: f64) -> Option<f64> {
+    let items = test_items();
+    let recipes = GameRecipes::default();
+    let tree = research_tree();
+    let table = table();
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        tree: &tree,
+        table: &table,
+    };
+    let mut ledger = StationLedger::open(start, BTreeMap::new());
+    ledger.research_queue = vec![node("torpedo_bays")];
+    let mut station = hold(1_000_000, &[(pack(), 10)]);
+    let mut research = held(&["t1_core"]);
+    let mut ended = None;
+    let mut settle = |now| {
+        let report = settle_ledger(
+            &mut ledger,
+            &mut station,
+            &mut 0,
+            &mut research,
+            now,
+            world,
+            mode,
+        );
+        ended = ended.or(report.node_done_at);
+    };
+    match mode {
+        SettleModeType::Live => {
+            let mut now = start;
+            while now < start + stretch {
+                now += 0.25;
+                settle(now);
+            }
+        }
+        SettleModeType::Frozen => settle(start + stretch),
+    }
+    assert!(research.0.contains(&node("torpedo_bays")));
+    ended
+}
+
+/// A frozen settle in 60 s steps and a live one in frames end Torpedo bays
+/// at the same play second, 75 s after the queue started, though the
+/// node ends inside the second frozen step.
+#[test]
+fn a_frozen_and_a_live_settle_end_a_research_node_at_the_same_play_second() {
+    assert_eq!(
+        research_ends_at(SettleModeType::Live, 10.0, 120.0),
+        Some(85.0)
+    );
+    assert_eq!(
+        research_ends_at(SettleModeType::Frozen, 10.0, 120.0),
+        Some(85.0)
+    );
+}
+
+/// Research on the Locked T2 queues Torpedo bays and Line speed I first.
+/// Cancel on Torpedo bays two units in keeps its two units, takes T2,
+/// which needs it, and leaves Line speed I as the head with a fresh clock;
+/// Research on Torpedo bays again queues it behind and runs its last unit
+/// only.
+#[test]
+fn cancel_keeps_the_units_takes_the_dependents_and_research_resumes_from_them() {
+    let mut app = ledger_app(0.0);
+    app.insert_resource(research_tree());
+    let station = research_station(&mut app, station_id(), &["t1_core"], 10);
+    app.update();
+    send(&mut app, [research_cmd(station_id(), "t2")]);
+    assert_eq!(
+        books(&app, &station_id()).research_queue,
+        [node("torpedo_bays"), node("line_speed_1"), node("t2")],
+        "a Locked node queues its prerequisites first"
+    );
+
+    run_to(&mut app, 60.0);
+    send(
+        &mut app,
+        [StationLedgerCommand::CancelResearch {
+            station: station_id(),
+            node: node("torpedo_bays"),
+        }],
+    );
+    let ledger = books(&app, &station_id());
+    assert_eq!(ledger.research_queue, [node("line_speed_1")]);
+    assert_eq!(
+        ledger.research_units[&node("torpedo_bays")],
+        2,
+        "Cancel keeps the units"
+    );
+    assert_eq!(
+        ledger.research_banked_seconds, 0.0,
+        "the new head starts afresh"
+    );
+    assert_eq!(
+        app.world()
+            .get::<ShipInventory>(station)
+            .unwrap()
+            .count(&pack()),
+        8
+    );
+
+    send(&mut app, [research_cmd(station_id(), "torpedo_bays")]);
+    // Line speed I: 40 s to 100 s; Torpedo bays' last unit: 25 s to 125 s.
+    run_to(&mut app, 124.75);
+    assert!(!app
+        .world()
+        .get::<StationResearch>(station)
+        .unwrap()
+        .0
+        .contains(&node("torpedo_bays")));
+    run_to(&mut app, 125.0);
+    assert_eq!(
+        *app.world().get::<StationResearch>(station).unwrap(),
+        held(&["t1_core", "line_speed_1", "torpedo_bays"])
+    );
+    assert_eq!(
+        app.world()
+            .get::<ShipInventory>(station)
+            .unwrap()
+            .count(&pack()),
+        5
+    );
+}
+
+/// A move that changes the head drops the time banked toward the old
+/// head's next unit and keeps its units; a move behind the head keeps the
+/// clock.
+#[test]
+fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
+    let mut app = ledger_app(0.0);
+    app.insert_resource(research_tree());
+    research_station(&mut app, station_id(), &["t1_core"], 10);
+    app.update();
+    send(
+        &mut app,
+        [
+            research_cmd(station_id(), "torpedo_bays"),
+            research_cmd(station_id(), "line_speed_1"),
+        ],
+    );
+    run_to(&mut app, 35.0);
+    let ledger = books(&app, &station_id());
+    assert_eq!(ledger.research_units[&node("torpedo_bays")], 1);
+    assert_eq!(ledger.research_banked_seconds, 10.0);
+
+    send(
+        &mut app,
+        [StationLedgerCommand::MoveResearch {
+            station: station_id(),
+            node: node("line_speed_1"),
+            to: ResearchMoveType::First,
+        }],
+    );
+    let ledger = books(&app, &station_id());
+    assert_eq!(
+        ledger.research_queue,
+        [node("line_speed_1"), node("torpedo_bays")]
+    );
+    assert_eq!(ledger.research_banked_seconds, 0.0);
+    assert_eq!(ledger.research_units[&node("torpedo_bays")], 1);
+
+    run_to(&mut app, 45.0);
+    send(
+        &mut app,
+        [StationLedgerCommand::MoveResearch {
+            station: station_id(),
+            node: node("torpedo_bays"),
+            to: ResearchMoveType::Down,
+        }],
+    );
+    let ledger = books(&app, &station_id());
+    assert_eq!(
+        ledger.research_queue,
+        [node("line_speed_1"), node("torpedo_bays")],
+        "Down on the last node has no place to go"
+    );
+    assert_eq!(
+        ledger.research_banked_seconds, 10.0,
+        "a refused move keeps the clock"
+    );
+}
+
+/// A head the hold has no pack for waits: its clock banks nothing, and the
+/// unit runs its whole time once a pack arrives.
+#[test]
+fn a_short_research_head_waits_and_banks_nothing() {
+    let items = test_items();
+    let recipes = GameRecipes::default();
+    let tree = research_tree();
+    let table = table();
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        tree: &tree,
+        table: &table,
+    };
+    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    ledger.research_queue = vec![node("torpedo_bays")];
+    let mut station = hold(1_000_000, &[]);
+    let mut research = held(&["t1_core"]);
+    let mut settle = |ledger: &mut StationLedger, station: &mut ShipInventory, now| {
+        settle_ledger(
+            ledger,
+            station,
+            &mut 0,
+            &mut research,
+            now,
+            world,
+            SettleModeType::Live,
+        )
+    };
+
+    assert_eq!(settle(&mut ledger, &mut station, 100.0).units, 0);
+    assert_eq!(ledger.research_banked_seconds, 0.0);
+    station.add(&items, &pack(), 1);
+    assert_eq!(settle(&mut ledger, &mut station, 124.0).units, 0);
+    assert_eq!(settle(&mut ledger, &mut station, 125.0).units, 1);
+    assert_eq!(station.count(&pack()), 0);
+}
+
+/// Line speed I takes 10 % off a station recipe's batch time and leaves a
+/// ship recipe's and every research unit's time as they are.
+#[test]
+fn line_speed_one_moves_station_batches_and_leaves_the_unit_time() {
+    let items = test_items();
+    let tree = research_tree();
+    let fast = held(&["t1_core", "line_speed_1"]);
+    let station_recipe = RecipeDesign {
+        site: CraftSiteType::Station { fee_cr: 0 },
+        ..rounds_recipe()
+    };
+    assert_eq!(batch_seconds(&station_recipe, &fast, &items, &tree), 81.0);
+    assert_eq!(batch_seconds(&rounds_recipe(), &fast, &items, &tree), 90.0);
+
+    let recipes = GameRecipes::default();
+    let table = table();
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        tree: &tree,
+        table: &table,
+    };
+    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    ledger.research_queue = vec![node("torpedo_bays")];
+    let mut station = hold(1_000_000, &[(pack(), 3)]);
+    let mut research = fast;
+    let report = settle_ledger(
+        &mut ledger,
+        &mut station,
+        &mut 0,
+        &mut research,
+        24.9,
+        world,
+        SettleModeType::Live,
+    );
+    assert_eq!(report.units, 0, "a unit still takes 25 s");
+    let report = settle_ledger(
+        &mut ledger,
+        &mut station,
+        &mut 0,
+        &mut research,
+        25.0,
+        world,
+        SettleModeType::Live,
+    );
+    assert_eq!(report.units, 1);
 }

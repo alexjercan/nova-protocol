@@ -163,7 +163,7 @@ pub(crate) fn update_hull_held_block(
         })?;
         Some(plan_recipe_payment(
             items,
-            &offered.base.build,
+            (&offered.base.build, resolved.refit_percent),
             stock,
             stock_cr,
             own,

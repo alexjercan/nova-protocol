@@ -105,6 +105,7 @@ impl InterfaceLevels<'_> {
             InterfacePaneType::Map
             | InterfacePaneType::Ships
             | InterfacePaneType::Production
+            | InterfacePaneType::Research
             | InterfacePaneType::Factions => false,
         }
     }

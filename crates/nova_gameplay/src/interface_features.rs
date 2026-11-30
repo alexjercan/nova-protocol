@@ -40,13 +40,15 @@ pub enum InterfaceFeatureType {
     Stations,
     /// The Production tab.
     Production,
+    /// The Research tab.
+    Research,
     /// The Factions tab.
     Factions,
 }
 
 impl InterfaceFeatureType {
     /// Every feature, in the order the interface lays them out.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Map,
         Self::Sectors,
         Self::Hull,
@@ -57,6 +59,7 @@ impl InterfaceFeatureType {
         Self::Ships,
         Self::Stations,
         Self::Production,
+        Self::Research,
         Self::Factions,
     ];
 
@@ -77,6 +80,7 @@ impl InterfaceFeatureType {
             Self::Ships => "Ships",
             Self::Stations => "Stations",
             Self::Production => "Production",
+            Self::Research => "Research",
             Self::Factions => "Factions",
         }
     }
@@ -95,6 +99,7 @@ impl InterfaceFeatureType {
             | Self::Ships
             | Self::Stations
             | Self::Production
+            | Self::Research
             | Self::Factions => None,
         }
     }

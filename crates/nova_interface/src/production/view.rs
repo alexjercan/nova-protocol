@@ -4,7 +4,9 @@
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::StateChipType;
-use nova_world_base::prelude::{slot_block, SlotBlockType, StationLedger, StationLedgers};
+use nova_world_base::prelude::{
+    batch_seconds, slot_block, SlotBlockType, StationLedger, StationLedgers,
+};
 
 use crate::stations::StationsReads;
 
@@ -99,6 +101,8 @@ pub(crate) struct StationSlots<'a> {
     pub(crate) id: &'a GeneratedBodyId,
     pub(crate) name: String,
     pub(crate) hold: &'a ShipInventory,
+    /// The station's research set, read for its batch-time bonuses.
+    pub(crate) research: &'a StationResearch,
     pub(crate) ledger: &'a StationLedger,
 }
 
@@ -144,13 +148,13 @@ pub(crate) fn slot_rows(
     rows
 }
 
-/// The run of slot `slot` of `station` at play second `now`.
+/// The run of slot `slot` of `station` at play second `now`, its batch
+/// time moved by the station's research bonuses in `tree`.
 pub(crate) fn slot_run(
     station: &StationSlots<'_>,
     slot: usize,
     now: f64,
-    recipes: &GameRecipes,
-    items: &GameItems,
+    (recipes, items, tree): (&GameRecipes, &GameItems, &GameResearchTree),
 ) -> SlotRun {
     let Some(recipe) = station
         .ledger
@@ -161,11 +165,14 @@ pub(crate) fn slot_run(
     else {
         return SlotRun::default();
     };
-    let duration = recipe.duration_secs;
+    let duration = batch_seconds(recipe, station.research, items, tree) as f32;
     let running = slot_block(recipe, station.hold, items).is_none();
-    let progress = station
-        .ledger
-        .slot_progress(slot, station.hold, now, recipes, items);
+    let progress = station.ledger.slot_progress(
+        slot,
+        (station.hold, station.research),
+        now,
+        (recipes, items, tree),
+    );
     SlotRun {
         progress,
         left_secs: running.then(|| (duration * (1.0 - progress)).ceil().max(0.0) as u32),
@@ -282,6 +289,7 @@ impl StationsReads<'_, '_> {
                     id,
                     name: station.name,
                     hold: station.hold,
+                    research: station.research,
                     ledger,
                 })
             })
@@ -302,6 +310,8 @@ impl StationsReads<'_, '_> {
             return Vec::new();
         };
         let now = self.now();
+        let no_tree = GameResearchTree::default();
+        let tree = self.research.as_deref().unwrap_or(&no_tree);
         self.station_slots()
             .iter()
             .flat_map(|station| {
@@ -311,7 +321,7 @@ impl StationsReads<'_, '_> {
                             station: station.id.clone(),
                             slot,
                         },
-                        slot_run(station, slot, now, recipes, items),
+                        slot_run(station, slot, now, (recipes, items, tree)),
                     )
                 })
             })

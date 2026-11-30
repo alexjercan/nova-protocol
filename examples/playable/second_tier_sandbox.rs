@@ -502,7 +502,8 @@ mod smoke {
             );
             let payment = plan_recipe_payment(
                 items,
-                &offered.base.build,
+                // The yard holds no refit-cost research.
+                (&offered.base.build, 0),
                 yard_hold,
                 yard_cr,
                 hold,

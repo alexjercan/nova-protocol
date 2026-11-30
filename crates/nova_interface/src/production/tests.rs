@@ -1,13 +1,16 @@
 //! The Production rows read off owned stations' books: one row per slot,
 //! the state and the missing input, the filter and the slot's run.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::{prelude::*, test_support::test_items};
 use nova_world_base::prelude::{ProductionSlot, StationLedger};
 
 use super::*;
+
+/// A station that holds no research: no bonus moves a batch time.
+static NO_RESEARCH: StationResearch = StationResearch(BTreeSet::new());
 
 fn body(name: &str) -> GeneratedBodyId {
     GeneratedBodyId::new(SectorCoord::new(1, 0, 0), name, 0)
@@ -102,6 +105,7 @@ impl Fixture {
                 id,
                 name: name.to_string(),
                 hold,
+                research: &NO_RESEARCH,
                 ledger,
             })
             .collect()
@@ -178,6 +182,7 @@ fn a_slot_whose_batch_does_not_fit_the_hold_is_blocked_on_a_full_hold() {
             id: &id,
             name: "HOME".into(),
             hold: &full,
+            research: &NO_RESEARCH,
             ledger: &books,
         }],
         &recipes,
@@ -242,9 +247,19 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
         id: &fixture.outpost.0,
         name: "OUTPOST".into(),
         hold: &fixture.outpost.1,
+        research: &NO_RESEARCH,
         ledger: &outpost,
     };
-    let run = slot_run(&station, 0, 15.0, &fixture.recipes, &fixture.items);
+    let run = slot_run(
+        &station,
+        0,
+        15.0,
+        (
+            &fixture.recipes,
+            &fixture.items,
+            &GameResearchTree::default(),
+        ),
+    );
     assert!((run.progress - 0.5).abs() < 1e-6, "45 of 90 s");
     assert_eq!(run.left_secs, Some(45));
     assert_eq!(run.duration_secs, Some(90.0));
@@ -254,12 +269,30 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
     );
 
     let stations = fixture.stations();
-    let blocked = slot_run(&stations[0], 0, 15.0, &fixture.recipes, &fixture.items);
+    let blocked = slot_run(
+        &stations[0],
+        0,
+        15.0,
+        (
+            &fixture.recipes,
+            &fixture.items,
+            &GameResearchTree::default(),
+        ),
+    );
     assert_eq!(blocked.left_secs, None);
     assert_eq!(blocked.progress, 0.0);
     assert_eq!(arrow_words(&blocked), ("90 s".to_string(), String::new()));
     assert_eq!(
-        slot_run(&stations[0], 2, 15.0, &fixture.recipes, &fixture.items),
+        slot_run(
+            &stations[0],
+            2,
+            15.0,
+            (
+                &fixture.recipes,
+                &fixture.items,
+                &GameResearchTree::default()
+            )
+        ),
         SlotRun::default(),
         "an empty slot has no run"
     );

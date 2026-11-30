@@ -357,7 +357,7 @@ pub fn plan_section_swap(
     section_swap_family(current, offered).map_err(SectionSwapRefusalType::Family)?;
     plan_recipe_payment(
         items,
-        &offered.base.build,
+        (&offered.base.build, partner.refit_percent),
         partner.stock,
         partner.credits_cr,
         own,
@@ -890,6 +890,7 @@ mod tests {
                 builds,
                 stock: &empty,
                 credits_cr: 0,
+                refit_percent: 0,
             })
         };
 

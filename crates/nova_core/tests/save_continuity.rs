@@ -48,8 +48,9 @@ use nova_gameplay::prelude::{
     Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
     GameItems, GameMode, GameRecipes, GameResearchTree, GameStates, GameTradeProfiles, GoalRecord,
     HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, PauseStates, PlayerFleetMarker,
-    PlayerSpaceshipMarker, RunCheats, ShipCredits, SpaceshipRootMarker, StationAssignment,
-    StationMarker, StationVisits,
+    PlayerSpaceshipMarker, ResearchMoveType, ResearchNodeDesignId, RunCheats, ShipCredits,
+    ShipInventory, SpaceshipRootMarker, StationAssignment, StationMarker, StationResearch,
+    StationVisits,
 };
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
 use nova_interface::{deals::ShipSwitchCommand, jobs::JobAcceptCommand};
@@ -68,9 +69,10 @@ use nova_world_base::prelude::{
     HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, RegisteredScenarios, ResumedInterface,
     SavedCraftPane, SavedFactionsPane, SavedHullPane, SavedInterfaceState,
     SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
-    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedShipJobFilterType,
-    SavedShipKeyType, SavedShipsPane, SavedSlotStateType, SavedStationPickType, SavedStationsPane,
-    SavedTableSort, WorldSaveSession, WorldSaveStatus,
+    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedResearchPane,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotStateType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort, StationLedgerCommand, StationLedgers,
+    WorldSaveSession, WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -478,6 +480,10 @@ fn stage_interface(app: &mut App) {
                 station: None,
                 state: Some(SavedSlotStateType::Blocked),
                 sort: sort(4),
+            },
+            research: SavedResearchPane {
+                station: None,
+                picked: Some(ResearchNodeDesignId::from("base/twin_pdc")),
             },
             factions: SavedFactionsPane {
                 picked: met,
@@ -1289,6 +1295,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_interface::ships::ShipsRuntime,
         nova_interface::hull::HullViewSubject,
         nova_interface::production::ProductionRuntime,
+        nova_interface::research::ResearchRuntime,
         nova_interface::pane::InterfacePaneType,
         nova_interface::pane::BalanceCountUp,
         nova_interface::jobs::JobsRuntime,
@@ -1488,7 +1495,123 @@ struct BranchA {
     first: BTreeMap<String, String>,
     /// The world `PLAY_AFTER` fixed ticks past the save.
     digest: BTreeMap<String, String>,
+    /// The owned start station's research books one fixed tick past the
+    /// save, when the branch owns it.
+    research: Option<ResearchBooks>,
 }
+
+/// A station's research queue, kept units and banked seconds.
+type ResearchBooks = (
+    Vec<ResearchNodeDesignId>,
+    BTreeMap<ResearchNodeDesignId, u32>,
+    f64,
+);
+
+/// The start station's research books.
+fn research_books(app: &App) -> ResearchBooks {
+    let id = app.world().resource::<OpenWorldSession>().start.id.clone();
+    let ledger = app
+        .world()
+        .resource::<StationLedgers>()
+        .get(&id)
+        .expect("the owned start station keeps books");
+    (
+        ledger.research_queue.clone(),
+        ledger.research_units.clone(),
+        ledger.research_banked_seconds,
+    )
+}
+
+/// Write `command` and run one frame.
+fn ledger_command(app: &mut App, command: StationLedgerCommand) {
+    app.world_mut()
+        .resource_mut::<Messages<StationLedgerCommand>>()
+        .write(command);
+    app.update();
+}
+
+/// Queue three nodes the owned start station `start` is ready for, run
+/// [`RESEARCH_RUN_SECS`] of the first, move the third First and Cancel the
+/// old head: the queue the Load must give back, with the new head's banked
+/// seconds. Disclosed fixture state: the Research packs in the station's
+/// hold.
+///
+/// The run is shorter than a unit: saved past about 25 s of play, this
+/// branch differs after a Load with no research at all, at the start
+/// station's miner and the rock it works (`PositionCarry`), so a kept unit
+/// across Cancel is proven by the ledger tests and not here.
+fn queue_research(app: &mut App, start: Entity) {
+    let id = app.world().resource::<OpenWorldSession>().start.id.clone();
+    let pack = ItemDesignId::from("ResearchPack");
+    let held = app.world().get::<StationResearch>(start).unwrap().0.clone();
+    let tree = app.world().resource::<GameResearchTree>();
+    let ready: Vec<(ResearchNodeDesignId, f32)> = tree
+        .iter()
+        .filter(|node| {
+            !held.contains(&node.id)
+                && node.needs.iter().all(|need| held.contains(need))
+                && node.packs.keys().all(|item| *item == pack)
+        })
+        .map(|node| (node.id.clone(), node.unit_secs))
+        .take(3)
+        .collect();
+    assert_eq!(ready.len(), 3, "the start station is ready for three nodes");
+    app.world_mut()
+        .resource_scope(|world, items: Mut<GameItems>| {
+            world
+                .get_mut::<ShipInventory>(start)
+                .unwrap()
+                .add(&items, &pack, 50);
+        });
+    for (node, _) in &ready {
+        ledger_command(
+            app,
+            StationLedgerCommand::Research {
+                station: id.clone(),
+                node: node.clone(),
+            },
+        );
+    }
+    let nodes: Vec<ResearchNodeDesignId> = ready.iter().map(|(node, _)| node.clone()).collect();
+    assert_eq!(
+        research_books(app).0,
+        nodes,
+        "Research queues in press order"
+    );
+    let ran = play_seconds(app) + RESEARCH_RUN_SECS;
+    play_to(app, ran);
+    let banked = research_books(app).2;
+    assert!(
+        banked > 0.0 && banked < f64::from(ready[0].1),
+        "the head banks part of a unit: {banked}"
+    );
+    ledger_command(
+        app,
+        StationLedgerCommand::MoveResearch {
+            station: id.clone(),
+            node: nodes[2].clone(),
+            to: ResearchMoveType::First,
+        },
+    );
+    let moved = research_books(app).2;
+    assert!(
+        moved < banked,
+        "a head change drops the banked time: {moved} after {banked}"
+    );
+    ledger_command(
+        app,
+        StationLedgerCommand::CancelResearch {
+            station: id.clone(),
+            node: nodes[0].clone(),
+        },
+    );
+    let (queue, _, _) = research_books(app);
+    assert_eq!(queue, [nodes[2].clone(), nodes[1].clone()]);
+}
+
+/// Play seconds the start station runs its first queued node before the
+/// move: part of one unit.
+const RESEARCH_RUN_SECS: f64 = 0.5;
 
 /// Write the leave save of the paused `app` and return the play clock it
 /// saved at.
@@ -1590,6 +1713,7 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
         target,
         first,
         digest,
+        research: None,
     }
 }
 
@@ -1599,6 +1723,15 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
 fn branch_b(
     loads: &Path,
     a: &BranchA,
+) -> (BTreeMap<String, String>, BTreeMap<String, String>, App) {
+    branch_b_with(loads, a, |_| {})
+}
+
+/// [`branch_b`], with `at_first` run on the world one tick past the save.
+fn branch_b_with(
+    loads: &Path,
+    a: &BranchA,
+    at_first: impl FnOnce(&App),
 ) -> (BTreeMap<String, String>, BTreeMap<String, String>, App) {
     // Its own copy: the loaded world saves into its folder as it plays.
     let own = tempfile::tempdir().unwrap();
@@ -1614,6 +1747,7 @@ fn branch_b(
         "the Load plays on from the saved tick"
     );
     let first = digest(b.world_mut());
+    at_first(&b);
     // The pause takes one more tick, as it did in A.
     let last = a.target - STEP.as_secs_f64();
     update_until(&mut b, "the compare clock", |app| play_seconds(app) >= last);
@@ -1743,7 +1877,8 @@ const SHIP_NAME: &str = "Kestrel";
 
 /// Branch A of a docked save: a New Game docked at its start station, with
 /// `station` the station made the player's, the control switched onto it,
-/// the station and the ship renamed and the station pushed off its post, a
+/// the station and the ship renamed, research queued, moved and cancelled
+/// at the station ([`queue_research`]) and the station pushed off its post, a
 /// leave save made while the ship is still docked and copied to `loads`,
 /// and more play past it.
 fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
@@ -1789,6 +1924,7 @@ fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
                 "Rename names the station and the ship"
             );
         }
+        queue_research(&mut a, start);
         // The keeper stands down on a controlled station: the push carries
         // the docked pair on, and the save holds it mid-drift.
         let drift = a.world().get::<LinearVelocity>(start).unwrap().0 + Vec3::new(0.0, 0.0, 0.3);
@@ -1796,7 +1932,8 @@ fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
             a.world_mut().entity_mut(root).insert(LinearVelocity(drift));
         }
     }
-    play_to(&mut a, 6.0);
+    let save_at = (play_seconds(&a) + 1.0).max(6.0);
+    play_to(&mut a, save_at);
     if station {
         let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
         let (id, anchor, at) = control_view(&mut a);
@@ -1821,6 +1958,7 @@ fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
     });
     assert_eq!(play_seconds(&a), saved_at + STEP.as_secs_f64());
     let first = digest(a.world_mut());
+    let research = station.then(|| research_books(&a));
     play(&mut a, PLAY_AFTER);
     pause(&mut a, true);
     let target = play_seconds(&a);
@@ -1830,6 +1968,7 @@ fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
         target,
         first,
         digest,
+        research,
     }
 }
 
@@ -1917,14 +2056,24 @@ fn a_loaded_docked_save_plays_on_exactly_as_the_world_that_never_exited() {
 }
 
 #[test]
-fn a_loaded_save_keeps_the_controlled_station_drifting() {
+fn a_loaded_save_keeps_the_controlled_station_drifting_and_its_research_queue() {
     let root = tempfile::tempdir().unwrap();
     set_env(root.path());
     let worlds = root.path().join("worlds");
     let loads = root.path().join("loads");
 
     let a = branch_a_docked(&worlds, &loads, true);
-    let (first_b, digest_b, mut b) = branch_b(&loads, &a);
+    let research = a
+        .research
+        .clone()
+        .expect("the station branch queues research");
+    let (first_b, digest_b, mut b) = branch_b_with(&loads, &a, |b| {
+        assert_eq!(
+            research_books(b),
+            research,
+            "the Load gives the same queue order, kept units and banked seconds one tick on"
+        );
+    });
     let start_id = b.world().resource::<OpenWorldSession>().start.id.clone();
     let (id, anchor, at) = control_view(&mut b);
     assert!(

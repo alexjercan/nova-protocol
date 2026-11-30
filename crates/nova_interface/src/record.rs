@@ -12,8 +12,9 @@ use nova_world_base::prelude::{
     InterfaceRecord, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedHullPane,
     SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
     SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType,
-    SavedPaneType, SavedProductionPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane,
-    SavedSlotKey, SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
+    SavedPaneType, SavedProductionPane, SavedResearchPane, SavedShipJobFilterType,
+    SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationPickType,
+    SavedStationsPane, SavedTableSort,
 };
 
 use crate::{
@@ -27,6 +28,7 @@ use crate::{
     jobs::{JobsPickType, JobsRuntime},
     pane::{interface_shown, InterfacePaneType},
     production::{ProductionFilter, ProductionRuntime, SlotKey, SlotStateType},
+    research::ResearchRuntime,
     ships::{ShipFilter, ShipJobFilterType, ShipKeyType, ShipsRuntime},
     stations::{StationPickType, StationsRuntime},
     terminal::NovaOsCloseTransition,
@@ -42,6 +44,7 @@ impl From<InterfacePaneType> for SavedPaneType {
             InterfacePaneType::Ships => Self::Ships,
             InterfacePaneType::Stations => Self::Stations,
             InterfacePaneType::Production => Self::Production,
+            InterfacePaneType::Research => Self::Research,
             InterfacePaneType::Factions => Self::Factions,
         }
     }
@@ -57,6 +60,7 @@ impl From<SavedPaneType> for InterfacePaneType {
             SavedPaneType::Ships => Self::Ships,
             SavedPaneType::Stations => Self::Stations,
             SavedPaneType::Production => Self::Production,
+            SavedPaneType::Research => Self::Research,
             SavedPaneType::Factions => Self::Factions,
         }
     }
@@ -275,6 +279,7 @@ type PaneReads<'w> = (
     Res<'w, ShipsRuntime>,
     Res<'w, StationsRuntime>,
     Res<'w, ProductionRuntime>,
+    Res<'w, ResearchRuntime>,
     Res<'w, FactionsRuntime>,
 );
 
@@ -286,6 +291,7 @@ type PaneWrites<'w> = (
     ResMut<'w, ShipsRuntime>,
     ResMut<'w, StationsRuntime>,
     ResMut<'w, ProductionRuntime>,
+    ResMut<'w, ResearchRuntime>,
     ResMut<'w, FactionsRuntime>,
 );
 
@@ -298,7 +304,7 @@ pub(crate) fn record_interface(
         Res<InterfacePaneType>,
     ),
     jobs: Res<JobsRuntime>,
-    (ship, inventory, craft, ships, stations, production, factions): PaneReads,
+    (ship, inventory, craft, ships, stations, production, research, factions): PaneReads,
     mut record: ResMut<InterfaceRecord>,
 ) {
     record.set_if_neq(InterfaceRecord {
@@ -354,6 +360,10 @@ pub(crate) fn record_interface(
                 state: production.filter.state.map(SavedSlotStateType::from),
                 sort: saved_sort(production.sort),
             },
+            research: SavedResearchPane {
+                station: research.station.clone(),
+                picked: research.picked.clone(),
+            },
             factions: SavedFactionsPane {
                 picked: factions.picked,
                 standing: factions.filter.0,
@@ -383,6 +393,7 @@ pub(crate) fn apply_resumed_interface(
         mut ships,
         mut stations,
         mut production,
+        mut research,
         mut factions,
     ): PaneWrites,
     features: Option<Res<InterfaceFeatures>>,
@@ -396,6 +407,7 @@ pub(crate) fn apply_resumed_interface(
         ships: saved_ships,
         stations: saved_stations,
         production: saved_production,
+        research: saved_research,
         factions: saved_factions,
     } = resumed.0.clone();
     commands.remove_resource::<ResumedInterface>();
@@ -445,6 +457,8 @@ pub(crate) fn apply_resumed_interface(
         state: saved_production.state.map(SlotStateType::from),
     };
     production.sort = live_sort(saved_production.sort);
+    research.station = saved_research.station;
+    research.picked = saved_research.picked;
     factions.picked = saved_factions.picked;
     factions.filter = FactionsFilter(saved_factions.standing);
     factions.sort = live_sort(saved_factions.sort);

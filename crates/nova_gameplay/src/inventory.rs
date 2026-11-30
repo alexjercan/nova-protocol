@@ -602,6 +602,16 @@ impl StationStorage {
         self.cap_g
     }
 
+    /// Move the cap from a research storage bonus of `before` percent to
+    /// one of `after`: the cap without a bonus, rounded down, times
+    /// `100 + after` percent. A bonus never falls, so the cap never drops
+    /// under what the store holds.
+    pub fn rescale_cap(&mut self, before: i32, after: i32) {
+        let base = u64::from(self.cap_g) * 100 / u64::try_from(100 + before).unwrap_or(100);
+        let cap = base * u64::try_from(100 + after).unwrap_or(100) / 100;
+        self.cap_g = u32::try_from(cap).unwrap_or(u32::MAX);
+    }
+
     /// How many grams the store holds across all stacks.
     pub fn used_g(&self, items: &GameItems) -> u32 {
         // The cap bounds the sum, so each product and the sum fit.
@@ -2162,6 +2172,9 @@ pub struct StationPartner<'a> {
     /// The refitted hull is a station refitting at itself: it carries no
     /// drive, so a Thruster is refused.
     pub station_hull: bool,
+    /// The partner's research bonus to a section's credits, in percent
+    /// ([`ResearchStatType::RefitCost`](crate::research::ResearchStatType)).
+    pub refit_percent: i32,
 }
 
 /// A planned [`BuildRecipe`] payment: the parts to take from each hold and
@@ -2204,12 +2217,13 @@ pub enum RecipePaymentRefusalType {
 ///
 /// Parts come from `own` first; the rest are bought from `stock` at
 /// [`ItemPrice::buy_cr`] of the reference price. The price is the recipe's
-/// credits plus the bought parts. Checks run in [`RecipePaymentRefusalType`]
+/// credits, moved by the station's `refit_percent` research bonus and
+/// rounded down, plus the bought parts. Checks run in [`RecipePaymentRefusalType`]
 /// order. Every part resolves in `items`. The one payment rule a rebuild and
 /// a swap share.
 pub fn plan_recipe_payment(
     items: &GameItems,
-    recipe: &BuildRecipe,
+    (recipe, refit_percent): (&BuildRecipe, i32),
     stock: &ShipInventory,
     stock_cr: u32,
     own: &ShipInventory,
@@ -2217,7 +2231,8 @@ pub fn plan_recipe_payment(
 ) -> Result<RecipePayment, RecipePaymentRefusalType> {
     let mut from_hold = BTreeMap::new();
     let mut bought = BTreeMap::new();
-    let mut price = u64::from(recipe.credits);
+    let mut price =
+        u64::from(recipe.credits) * u64::try_from(100 + refit_percent).unwrap_or(0) / 100;
     for (item, &count) in &recipe.parts {
         let held = own.count(item).min(count);
         let missing = count - held;
@@ -2331,7 +2346,7 @@ pub fn plan_section_rebuild(
         RebuildSiteType::Field => plan_field_parts(recipe, own),
         RebuildSiteType::Station { partner, own_cr } => plan_recipe_payment(
             items,
-            recipe,
+            (recipe, partner.refit_percent),
             partner.stock,
             partner.credits_cr,
             own,
@@ -2437,6 +2452,20 @@ mod tests {
                     cause: CreditChangeCauseType::Take,
                 },
             ]
+        );
+    }
+
+    /// The Storage cap research scales the authored cap: a node done moves
+    /// it from the old bonus to the new one, never by compounding.
+    #[test]
+    fn storage_cap_follows_the_storage_research_bonus() {
+        let mut storage = StationStorage::new(100_000);
+        storage.rescale_cap(0, 25);
+        assert_eq!(storage.cap_g, 125_000);
+        storage.rescale_cap(25, 50);
+        assert_eq!(
+            storage.cap_g, 150_000,
+            "a second node scales the authored cap"
         );
     }
 
@@ -3435,6 +3464,7 @@ mod rebuild_tests {
             builds: &built,
             stock: &station,
             credits_cr: 1_000,
+            refit_percent: 0,
         };
 
         let rebuild = plan_section_rebuild(
@@ -3459,6 +3489,23 @@ mod rebuild_tests {
         assert_eq!(rebuild.price_cr, 100 + 100 + 2 * 124);
     }
 
+    /// A station's Refit cost research takes its percent off the recipe's
+    /// credits, rounded down, and leaves the bought parts' price as it is.
+    #[test]
+    fn refit_cost_research_moves_the_recipe_credits_only() {
+        let items = crate::test_support::test_items();
+        let own = hold(&items, &[("Panel", 1)]);
+        let station = hold(&items, &[("Frame", 1), ("Mechanism", 2)]);
+        let price = |percent| {
+            plan_recipe_payment(&items, (&pdc_recipe(), percent), &station, 0, &own, 10_000)
+                .expect("the holds pay the recipe")
+                .price_cr
+        };
+        assert_eq!(price(0), 100 + 100 + 2 * 124);
+        assert_eq!(price(-15), 85 + 100 + 2 * 124);
+        assert_eq!(price(-30), 70 + 100 + 2 * 124);
+    }
+
     /// Each refusal fires in its documented order: the first failing check
     /// names the refusal, whatever fails after it.
     #[test]
@@ -3476,6 +3523,7 @@ mod rebuild_tests {
             builds,
             stock,
             credits_cr,
+            refit_percent: 0,
         };
         let plan = |partner, lost, anchored, own_cr| {
             plan_section_rebuild(

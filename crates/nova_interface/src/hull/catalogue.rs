@@ -182,25 +182,32 @@ impl PartRow {
 
 /// The row for `offered` against the station's `stock`/`stock_cr` and the
 /// ship's `own`/`own_cr`, by [`plan_recipe_payment`]'s split, the ship's
-/// hold first. The split is planned against an unbounded balance, so a
-/// part the ship cannot pay for still shows its price and its source.
+/// hold first, with the station's `refit_percent` research bonus. The split
+/// is planned against an unbounded balance, so a part the ship cannot pay
+/// for still shows its price and its source.
 pub(crate) fn part_row(
     items: &GameItems,
-    offered: &SectionConfig,
+    (offered, refit_percent): (&SectionConfig, i32),
     stock: &ShipInventory,
     stock_cr: u32,
     own: &ShipInventory,
     own_cr: u32,
 ) -> PartRow {
     let recipe = &offered.base.build;
-    let (price_cr, source) =
-        match plan_recipe_payment(items, recipe, stock, stock_cr, own, u32::MAX) {
-            Ok(payment) if payment.bought.is_empty() => {
-                (Some(payment.price_cr), PartSourceType::InHold)
-            }
-            Ok(payment) => (Some(payment.price_cr), PartSourceType::Buy),
-            Err(_) => (None, PartSourceType::OutOfStock),
-        };
+    let (price_cr, source) = match plan_recipe_payment(
+        items,
+        (recipe, refit_percent),
+        stock,
+        stock_cr,
+        own,
+        u32::MAX,
+    ) {
+        Ok(payment) if payment.bought.is_empty() => {
+            (Some(payment.price_cr), PartSourceType::InHold)
+        }
+        Ok(payment) => (Some(payment.price_cr), PartSourceType::Buy),
+        Err(_) => (None, PartSourceType::OutOfStock),
+    };
     let collider = offered.base.collider.unwrap_or_default();
     PartRow {
         id: offered.base.id.clone(),
@@ -299,7 +306,16 @@ fn station_rows(
                 })
             })
             .filter(|offered| !offered.base.hide_in_editor)
-            .map(|offered| part_row(items, offered, stock, stock_cr, own, own_cr.0))
+            .map(|offered| {
+                part_row(
+                    items,
+                    (offered, resolved.refit_percent),
+                    stock,
+                    stock_cr,
+                    own,
+                    own_cr.0,
+                )
+            })
             .collect(),
     )
 }
@@ -1058,7 +1074,7 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Composite", 1), ("Capacitor", 1), ("Panel", 2)]);
         let stock = hold(&items, &[]);
-        let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
+        let row = part_row(&items, (&pdc(), 0), &stock, 0, &own, 10_000);
 
         assert_eq!(row.source, PartSourceType::InHold);
         assert_eq!(row.price_cr, Some(100));
@@ -1072,7 +1088,7 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
         let stock = hold(&items, &[("Composite", 3)]);
-        let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
+        let row = part_row(&items, (&pdc(), 0), &stock, 0, &own, 10_000);
 
         assert_eq!(row.source, PartSourceType::Buy);
         assert_eq!(row.price_cr, Some(100 + 342));
@@ -1108,7 +1124,7 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 1)]);
         let stock = hold(&items, &[("Composite", 1), ("Capacitor", 1)]);
-        let row = part_row(&items, &pdc(), &stock, 0, &own, 10_000);
+        let row = part_row(&items, (&pdc(), 0), &stock, 0, &own, 10_000);
 
         assert_eq!(row.source, PartSourceType::OutOfStock);
         assert_eq!(row.price_cr, None);
@@ -1122,7 +1138,7 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
         let stock = hold(&items, &[("Composite", 1)]);
-        let row = part_row(&items, &pdc(), &stock, 0, &own, 50);
+        let row = part_row(&items, (&pdc(), 0), &stock, 0, &own, 50);
 
         assert_eq!(row.source, PartSourceType::Buy);
         assert_eq!(row.price_cr, Some(100 + 342));
@@ -1141,8 +1157,8 @@ mod tests {
         hull.base.id = "hull".to_string();
         hull.kind = SectionKind::Hull(default());
         let rows = [
-            part_row(&items, &pdc(), &stock, 0, &hold(&items, &[]), 10_000),
-            part_row(&items, &hull, &stock, 0, &full, 10_000),
+            part_row(&items, (&pdc(), 0), &stock, 0, &hold(&items, &[]), 10_000),
+            part_row(&items, (&hull, 0), &stock, 0, &full, 10_000),
         ];
 
         let sorted = shown_rows(

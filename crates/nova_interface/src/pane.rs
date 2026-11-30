@@ -1,6 +1,7 @@
 //! The TAB interface: one themed full-screen surface over the frozen world,
 //! with a Map pane, a Hull pane, an Inventory pane, a Jobs pane, a Ships
-//! pane, a Stations pane, a Production pane and a Factions pane. The
+//! pane, a Stations pane, a Production pane, a Research pane and a Factions
+//! pane. The
 //! Inventory pane's Craft button opens the Craft view over it
 //! (`crate::craft`).
 //!
@@ -10,7 +11,8 @@
 //!
 //! TAB opens it from flight (`Unpaused -> Interface`) and closes it again.
 //! Keyboard M and gamepad Y step Map -> Hull -> Inventory -> Jobs ->
-//! Ships -> Stations -> Production -> Factions -> Map over the shown panes,
+//! Ships -> Stations -> Production -> Research -> Factions -> Map over the
+//! shown panes,
 //! and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
 //! last pane. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
@@ -53,6 +55,7 @@ use crate::{
         on_map_viewport_click, spawn_map_overlays, spawn_map_panel, MapRuntime, MapViewportMarker,
     },
     production::production_body,
+    research::research_body,
     ships::ships_body,
     stations::stations_body,
     terminal::NovaOsCloseTransition,
@@ -82,6 +85,9 @@ pub enum InterfacePaneType {
     /// Every production slot of every station the player owns, from
     /// anywhere.
     Production,
+    /// One owned station's research tree and research queue, picked in a
+    /// station select.
+    Research,
     /// Every civilization the player has met, and the Ceasefire with an
     /// Enemy.
     Factions,
@@ -89,7 +95,7 @@ pub enum InterfacePaneType {
 
 impl InterfacePaneType {
     /// Every pane, in title-row order, with its button label.
-    const ALL: [(Self, &'static str); 8] = [
+    const ALL: [(Self, &'static str); 9] = [
         (Self::Map, "Map"),
         (Self::Hull, "Hull"),
         (Self::Inventory, "Inventory"),
@@ -97,6 +103,7 @@ impl InterfacePaneType {
         (Self::Ships, "Ships"),
         (Self::Stations, "Stations"),
         (Self::Production, "Production"),
+        (Self::Research, "Research"),
         (Self::Factions, "Factions"),
     ];
 
@@ -110,6 +117,7 @@ impl InterfacePaneType {
             Self::Ships => "ships",
             Self::Stations => "stations",
             Self::Production => "production",
+            Self::Research => "research",
             Self::Factions => "factions",
         }
     }
@@ -124,6 +132,7 @@ impl InterfacePaneType {
             Self::Ships => InterfaceFeatureType::Ships,
             Self::Stations => InterfaceFeatureType::Stations,
             Self::Production => InterfaceFeatureType::Production,
+            Self::Research => InterfaceFeatureType::Research,
             Self::Factions => InterfaceFeatureType::Factions,
         }
     }
@@ -139,7 +148,7 @@ impl InterfacePaneType {
 
     /// The shown pane `interface_next_tab` steps to, in title-row order and
     /// back to the first: Map -> Hull -> Inventory -> Jobs -> Ships ->
-    /// Stations -> Production -> Factions -> Map when all show.
+    /// Stations -> Production -> Research -> Factions -> Map when all show.
     fn next(self, features: Option<&InterfaceFeatures>) -> Self {
         let shown: Vec<Self> = Self::shown(features).map(|(pane, _)| pane).collect();
         let at = shown.iter().position(|pane| *pane == self);
@@ -399,10 +408,11 @@ pub(crate) struct InterfaceNextKey;
 #[derive(Component)]
 pub(crate) struct InterfacePaneClockSlot;
 
-/// The narrowest UI, in logical px, that shows the next-pane hint. Under it
-/// the tabs, the docked tags of a long station name, the balance and
-/// Close fill the row, and the hint gives way first: with it shown, a
-/// 1024 px window leaves the tags short of `DOCKED  KESTREL EXCHANGE`.
+/// The narrowest UI, in logical px, that shows the next-pane hint and the
+/// full tab padding. Under it the nine tabs, the docked tags of a long
+/// station name, the balance and Close fill the row: the hint gives way and
+/// the tabs tighten, or a 1024 px window leaves the gain no room over the
+/// tags and an 853 px one pushes Close out of the row.
 const NEXT_HINT_MIN_PX: f32 = 1120.0;
 
 /// The space between the top row's groups: the mode tags, the balance, the
@@ -553,13 +563,20 @@ pub(crate) fn refresh_card_head_keys(
     }
 }
 
-/// Hide the next-pane hint when the UI is narrower than
-/// [`NEXT_HINT_MIN_PX`] logical px, so the tabs, the tags and the Close
+/// Hide the next-pane hint and tighten the tabs when the UI is narrower
+/// than [`NEXT_HINT_MIN_PX`] logical px, so the tabs, the tags and the Close
 /// button keep their room.
 pub(crate) fn fit_card_head(
     q_window: Query<&Window, With<PrimaryWindow>>,
     scale: Res<UiScale>,
     mut q_hint: Query<&mut Node, With<InterfaceNextHint>>,
+    mut q_tab: Query<
+        &mut Node,
+        (
+            With<ButtonValue<InterfacePaneType>>,
+            Without<InterfaceNextHint>,
+        ),
+    >,
 ) {
     let Ok(window) = q_window.single() else {
         return;
@@ -573,6 +590,12 @@ pub(crate) fn fit_card_head(
     for mut node in &mut q_hint {
         if node.display != display {
             node.display = display;
+        }
+    }
+    let padding = tab_padding(width < NEXT_HINT_MIN_PX);
+    for mut node in &mut q_tab {
+        if node.padding != padding {
+            node.padding = padding;
         }
     }
 }
@@ -1106,6 +1129,7 @@ fn pane_body(body: &mut ChildSpawnerCommands, pane: InterfacePaneType, icons: &I
         InterfacePaneType::Ships => ships_body(body),
         InterfacePaneType::Stations => stations_body(body),
         InterfacePaneType::Production => production_body(body),
+        InterfacePaneType::Research => research_body(body),
         InterfacePaneType::Factions => factions_body(body),
     }
 }

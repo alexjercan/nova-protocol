@@ -2,8 +2,8 @@
 //!
 //! TAB opens a themed full-screen interface with a Map pane, a Hull pane, an
 //! Inventory pane with its Craft view, a Jobs pane, a Ships pane, a
-//! Stations pane, a Production pane and a Factions pane, over the frozen
-//! world. `;` opens `NOVA COMMANDS`, a
+//! Stations pane, a Production pane, a Research pane and a Factions pane,
+//! over the frozen world. `;` opens `NOVA COMMANDS`, a
 //! command-only modal on the retained CRT monitor, over any surface -
 //! including the interface, which it returns to on close. The flight HUD
 //! (`nova_hud`) hides while either is open; the two share only the
@@ -29,6 +29,7 @@
 //! | `ships` | The Ships pane: every ship the player owns or hires, and the docked station's offers. |
 //! | `stations` | The Stations pane: the docked station and every owned station's books. |
 //! | `production` | The Production pane: every production slot of every owned station. |
+//! | `research` | The Research pane: one owned station's research tree and queue. |
 //! | `factions` | The Factions pane: every met civilization and the Ceasefire. |
 //! | `deals` | The docked station's deals the Ships and Stations panes raise, and their handlers. |
 //! | `sector_notice` | The `SECTOR` HUD notice on a sector crossing. |
@@ -50,6 +51,7 @@ pub mod production;
 #[cfg(not(target_arch = "wasm32"))]
 mod record;
 pub mod rename;
+pub mod research;
 pub mod sector_notice;
 pub mod ships;
 pub mod stations;
@@ -90,6 +92,7 @@ pub mod prelude {
         pane::{add_interface_clock_hold, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
         production::prelude::*,
         rename::{HULL_RENAME, HULL_RENAME_FIELD},
+        research::prelude::*,
         sector_notice::{post_sector_crossing_notice, sector_notice, SectorNoticePlugin},
         ships::prelude::*,
         stations::prelude::*,
@@ -125,6 +128,7 @@ use crate::{
         BalanceCountUp, InterfacePaneType,
     },
     production::ProductionPaneSystems,
+    research::ResearchPaneSystems,
     ships::ShipsPaneSystems,
     stations::StationsPaneSystems,
     terminal::CommandsSystems,
@@ -181,6 +185,7 @@ impl Plugin for InterfacePlugin {
                 .before(ShipsPaneSystems)
                 .before(StationsPaneSystems)
                 .before(ProductionPaneSystems)
+                .before(ResearchPaneSystems)
                 .before(FactionsPaneSystems),
         );
         // A hull buy clears the Hull pane's selection before the Hull pane
@@ -192,7 +197,8 @@ impl Plugin for InterfacePlugin {
                 .before(HullPaneSystems)
                 .before(ShipsPaneSystems)
                 .before(StationsPaneSystems)
-                .before(ProductionPaneSystems),
+                .before(ProductionPaneSystems)
+                .before(ResearchPaneSystems),
         );
         // The widget reconcilers paint after `UiThemeSystems`. A body or pane
         // row spawned after them shows one unpainted frame on each open and
@@ -210,6 +216,7 @@ impl Plugin for InterfacePlugin {
                 ShipsPaneSystems,
                 StationsPaneSystems,
                 ProductionPaneSystems,
+                ResearchPaneSystems,
                 FactionsPaneSystems,
             )
                 .before(UiThemeSystems),
@@ -260,6 +267,7 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(ships::ShipsPanePlugin);
         app.add_plugins(stations::StationsPanePlugin);
         app.add_plugins(production::ProductionPanePlugin);
+        app.add_plugins(research::ResearchPanePlugin);
         app.add_plugins(factions::FactionsPanePlugin);
         rename::build(app);
         app.add_plugins(sector_notice::SectorNoticePlugin);

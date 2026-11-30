@@ -481,6 +481,7 @@ impl StationsReads<'_, '_> {
                     id,
                     name: station.name.clone(),
                     hold: station.hold,
+                    research: station.research,
                     ledger,
                 }],
                 recipes,

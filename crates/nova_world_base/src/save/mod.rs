@@ -68,11 +68,11 @@ use bevy_rand::prelude::WyRand;
 use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
-    kg_text, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType, Encounters,
-    GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree, GameTradeProfiles,
-    GoalRecord, ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType, RunCheats,
-    SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits,
-    PLATE_REPAIR_SECS, RESCUE_SECS,
+    kg_text, research_queue_fault, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType,
+    Encounters, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
+    GameTradeProfiles, GoalRecord, ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType,
+    RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef, StationServiceType,
+    StationVisits, PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     FleetEscort, FlownTermsType, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns,
@@ -113,9 +113,9 @@ pub use interface::{
     InterfaceRecord, ResumedInterface, SavedBodyPickType, SavedCraftPane, SavedFactionsPane,
     SavedHullPane, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
     SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType,
-    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedShipJobFilterType,
-    SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationPickType,
-    SavedStationsPane, SavedTableSort,
+    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedResearchPane,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 pub(crate) use session::{restore_resumed_world, save_systems};
 pub use session::{resume_world, ResumedWorld, SaveReason, WorldSaveSession, WorldSaveStatus};
@@ -837,7 +837,7 @@ fn read_state(
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_jobs(&state, designs, recipes, consumables)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    interface::validate_interface_designs(&state.interface, items, recipes)
+    interface::validate_interface_designs(&state.interface, items, recipes, research)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     if !scenarios.0.contains(&state.scenario.scenario_id) {
         return Err(WorldRefusal::Scenario {
@@ -1527,15 +1527,21 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
 
 /// Every saved station's research set is one the merged `research` tree
 /// holds: each node in the tree, the root among them, every node a held one
-/// needs held too. A save checks before it writes; Load checks after the
-/// header's catalog digest has matched, so a set that names the node of a
-/// mod the game no longer loads is refused, never dropped: the thaw derives
-/// the station's catalogue from it.
+/// needs held too. Every ledger's research is one its station can run: a
+/// queue with no unknown, done or twice-listed node and no node ahead of a
+/// prerequisite that is neither done nor ahead of it
+/// ([`research_queue_fault`]), units of known nodes not done, each below
+/// its node's units, and a finite, non-negative clock. A save checks before
+/// it writes; Load checks after the header's catalog digest has matched,
+/// so a set that names the node of a mod the game no longer loads is
+/// refused, never dropped: the thaw derives the station's catalogue from
+/// it.
 pub(crate) fn check_saved_research(
     state: &WorldSaveState,
     research: &GameResearchTree,
 ) -> Result<(), String> {
     let root = research.root().map(|root| &root.id);
+    let mut sets = BTreeMap::new();
     for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {
             let FrozenBodyType::Station(station, _) = body.body() else {
@@ -1554,6 +1560,46 @@ pub(crate) fn check_saved_research(
                     "the station {owner} holds no research root '{root}'; every station holds it"
                 ));
             }
+            if let Some(id) = body.id() {
+                sets.insert(id.to_string(), held);
+            }
+        }
+    }
+    for (station, ledger) in state.ledgers.iter() {
+        // check_saved_ledgers refuses a ledger with no saved station first.
+        let Some(held) = sets.get(&station.to_string()) else {
+            continue;
+        };
+        if let Some(fault) = research_queue_fault(research, held, &ledger.research_queue) {
+            return Err(format!("the ledger of '{station}' {fault}"));
+        }
+        for (node, units) in &ledger.research_units {
+            match research.get(node) {
+                None => {
+                    return Err(format!(
+                        "the ledger of '{station}' keeps units of the research node '{node}', \
+                         which is not in the tree"
+                    ))
+                }
+                Some(_) if held.contains(node) => {
+                    return Err(format!(
+                        "the ledger of '{station}' keeps units of '{node}', which it holds"
+                    ))
+                }
+                Some(design) if *units >= design.units => {
+                    return Err(format!(
+                        "the ledger of '{station}' keeps {units} units of '{node}', which takes {}",
+                        design.units
+                    ))
+                }
+                Some(_) => {}
+            }
+        }
+        let banked = ledger.research_banked_seconds;
+        if !(banked.is_finite() && banked >= 0.0) {
+            return Err(format!(
+                "the ledger of '{station}' banks {banked} s of research"
+            ));
         }
     }
     Ok(())
