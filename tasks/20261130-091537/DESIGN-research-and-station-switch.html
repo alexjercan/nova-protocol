@@ -160,7 +160,6 @@ details > .fold { display: grid; gap: var(--s3); padding-top: var(--s3); }
 .screens { display: grid; gap: var(--s3); }
 
 /* Research widget. */
-.rw-out { display: grid; gap: var(--s3); }
 .band .b0 { fill: color-mix(in srgb, var(--ink-dim) 10%, transparent); }
 .band .gen { stroke: var(--ink-dim); stroke-width: 2; }
 .band .genl { font: 10px var(--mono); fill: var(--ink-dim); }
@@ -174,13 +173,56 @@ details > .fold { display: grid; gap: var(--s3); padding-top: var(--s3); }
 .unl .off { color: var(--ink-dim); opacity: .6; }
 .screen .bar { display: inline-block; width: 120px; height: 8px; border: 1px solid var(--g-dim); vertical-align: middle; position: relative; }
 .screen .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-ink); }
-.screen .kv { display: grid; grid-template-columns: 12em 1fr; gap: 4px 12px; }
+.screen .kv { display: grid; grid-template-columns: 15em 1fr; gap: 4px 12px; }
 .screen .kv .k { color: var(--g-dim); }
+.screen .kv .dim, .screen .kv .dim .chip { color: var(--g-mute); }
+.screen .dim .bar { border-color: var(--g-mute); }
+.screen .dim .bar i { background: var(--g-mute); }
 .screen .tagw { border: 1px solid currentColor; padding: 0 5px; font-size: 11px; }
 .screen .nav { color: var(--g-nav); } .screen .amb { color: var(--g-amber); }
 .screen .dim { color: var(--g-mute); }
-.band#rw-band { min-width: 520px; }
 p code, li code, .verdict code { overflow-wrap: anywhere; }
+
+/* Research tree. */
+.tree { display: block; font-family: var(--mono); }
+.tree .tb { stroke: none; }
+.tree .tb.t1 { fill: color-mix(in srgb, var(--ink-hi) 6%, transparent); }
+.tree .tb.t2 { fill: color-mix(in srgb, var(--accent) 7%, transparent); }
+.tree .tb.t3 { fill: color-mix(in srgb, var(--nav) 7%, transparent); }
+.tree .colh { font: 700 12px var(--mono); letter-spacing: .12em; fill: var(--ink-hi); }
+.tree .edge { fill: none; stroke: var(--rule); stroke-width: 1; opacity: .6; }
+.tree .edge.in { stroke: var(--accent); stroke-width: 2; opacity: 1; }
+.tree .edge.out { stroke: var(--nav); stroke-width: 2; opacity: 1; }
+.tree .node { cursor: pointer; outline: none; }
+.tree .node > rect:first-child { fill: var(--panel); stroke: var(--rule); stroke-width: 1; }
+.tree .node .lbl { font: 600 11.5px var(--mono); fill: var(--ink); }
+.tree .node .spn { fill: var(--ink-dim); }
+.tree .node.done > rect:first-child { fill: color-mix(in srgb, var(--ink-hi) 22%, var(--panel)); stroke: var(--ink-hi); }
+.tree .node.done .lbl { fill: var(--ink-lit); }
+.tree .node.open > rect:first-child { stroke: var(--ink-hi); }
+.tree .node.locked { opacity: .45; }
+.tree .node.locked > rect:first-child { stroke-dasharray: 3 3; }
+.tree .node.sel > rect:first-child { stroke: var(--ink-hi); stroke-width: 3; }
+.tree .node.up > rect:first-child { stroke: var(--accent); stroke-width: 2; }
+.tree .node.down > rect:first-child { stroke: var(--nav); stroke-width: 2; }
+.tree .node:focus-visible > rect:first-child { stroke: var(--nav); stroke-width: 3; }
+.legend .l-done { border-top: 6px solid color-mix(in srgb, var(--ink-hi) 40%, transparent); }
+.legend .l-open { border-color: var(--ink-hi); }
+.legend .l-spn { width: 4px; height: 12px; border: 0; background: var(--ink-dim); vertical-align: -2px; }
+.rt-info { border: 1px solid var(--rule); background: var(--panel); padding: var(--s3); display: grid; gap: var(--s2); font-size: 13.5px; }
+.rt-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-family: var(--mono); }
+.rt-head b { color: var(--ink-lit); }
+.wgt button:disabled { color: var(--ink-dim); opacity: .55; cursor: not-allowed; }
+.rt-dl { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.rt-dl dt { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); padding-top: 2px; }
+.rt-dl dd { margin: 0; overflow-wrap: anywhere; }
+.screen .rgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.screen .rcol { display: grid; gap: 4px; align-content: start; }
+.screen .rcol > .chip { justify-self: start; }
+.screen .rn { border: 1px solid var(--g-dim); padding: 2px 6px; }
+.screen .rn.done { background: var(--g-l15); border-color: var(--g-ink); color: var(--g-lit); }
+.screen .rn.sel { border: 2px solid var(--g-ink); color: var(--g-lit); }
+.screen .rn.lk { border-style: dashed; border-color: var(--g-mute); color: var(--g-mute); }
 </style>
 </head>
 <body>
@@ -188,13 +230,13 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
 
 <header>
   <h1>Research and Station Switch</h1>
-  <p class="lead">A research pack is a T1 product made from iron plate, ceramic and silicon. An owned station consumes packs to raise the advancement that gates its crafting, and only that value. The player switches to an owned station the way they switch to an owned ship, and then refits the station from the catalog.</p>
+  <p class="lead">Every station owns a research tree: a spine T1 to T2 to T3 with nodes between, and branches that open recipes, sections and bonuses. A generated station starts with a set derived from its seed and advancement; a bought station keeps it. Research packs are craft-only items that an owned station's Production slots spend on nodes. Research changes what a station can do, never how it looks. The player switches to an owned station the way they switch to an owned ship, and then refits the station from the catalog.</p>
   <ul class="chips">
     <li>Status <b>Draft for review</b></li>
     <li>Task <b>20261130-091537</b></li>
     <li>Code at <b>95cf2b6d9</b></li>
     <li>Built <b>Nothing</b></li>
-    <li>Version <b>1</b></li>
+    <li>Version <b>3</b></li>
   </ul>
   <p class="note">Design pass, 2026-11-30. Read-only: no build, no test run, no frame. All paths are under <code>crates/</code> unless they start with <code>assets/</code>, <code>examples/</code> or <code>tasks/</code>. Line numbers are at 95cf2b6d9. Every count, step and price is provisional. Each decision shows the options and one recommendation; no recommendation is approved. A claim marked <b>Unverified</b> was not run.</p>
   <div class="spike"><b>OWNER BRIEF 2026-11-30</b>
@@ -203,6 +245,13 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <li>"a consumable crafted (probably from all base resources / or like from plates + ceramic + silicon let's say that increases the advacement, now this doesn't have to modify how the station looks like, only the fact that it will be able to craft more things".</li>
       <li>"you should be able to "swap" to a station if you own it; that way you should be able to "refit" with catalog items a station (e.g add sections to it)".</li>
       <li>Rules that apply: salvage, not blueprints; no ship Buy, Switch by dock; UI implies state with no prose; save and load give the exact state; explicit authoring, no silent defaults; no backwards compatibility; every station port holds a ship at once.</li>
+    </ul>
+  </div>
+  <div class="spike"><b>OWNER REVIEW 2026-11-30</b>
+    <ul class="plain">
+      <li>"yes, but I would make this item only craftable so you cannot find it in market; and I like the idea that for T2->T3 you need an "advanced" research pack, with some T2 prerequesites".</li>
+      <li>"I would say that a research pack is just a simple item, that way a mod can add more research packs let's say, and basically research packs just have extra info on them (like consumables could have some extra "data" on them to help with game logic) in the case of research packs it could be how much advancement it adds and what is the cap for advancement (like from T1 -> T2 etc)".</li>
+      <li>Version 3: "a "skill" tree similar to factorio ... it needs to be made such that it's station specific and not global ... when you buy a station you buy it with the advancements done ... research packs unlock these T's and skills".</li>
     </ul>
   </div>
 </header>
@@ -239,25 +288,25 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr class="group"><td colspan="5">Generation: Civilization.advancement, once per world seed</td></tr>
         <tr><td>Station hull layout</td><td class="n">civ</td><td>Core size 100 to 300 m, ports <code>4 + floor(6a)</code>, turrets <code>4 + floor(12a)</code>, panels from 0.5, size ceiling, visitor extent</td><td class="y">No (looks)</td><td class="ev">nova_world_base/src/station_layout.rs:28-48, :116, :479, :584-608; sector_stations.rs:86-91</td></tr>
         <tr><td>Station count</td><td class="n">civ</td><td><code>1 + floor(a x tiers)</code> living stations per civilization</td><td class="y">No</td><td class="ev">sector_stations.rs:108-118</td></tr>
-        <tr><td>Known parts</td><td class="n">civ</td><td>The parts a civilization draws, and so <code>StationBuilds</code>, the station catalogue</td><td class="mid">Decision 7</td><td class="ev">ship_parts.rs:553-577; station_layout.rs:709, :807</td></tr>
-        <tr><td>Station stock</td><td class="n">civ</td><td>Role goods, the parts kit, the Material and Parts items of its tier, storage cap, start credits</td><td class="y">No</td><td class="ev">station_layout.rs:687-812</td></tr>
+        <tr><td>Known parts</td><td class="n">civ</td><td>The parts a civilization draws, and so <code>StationBuilds</code>, the station catalogue</td><td class="mid">Yes: the generated set (decisions 3, 4)</td><td class="ev">ship_parts.rs:553-577; station_layout.rs:709, :807</td></tr>
+        <tr><td>Station stock</td><td class="n">civ</td><td>Role goods, the parts kit, the Material and Parts items of its tier, storage cap, start credits</td><td class="mid">Kit from the generated set; never after generation</td><td class="ev">station_layout.rs:687-812</td></tr>
         <tr><td>Station roster</td><td class="n">civ</td><td>How many workers a station fields</td><td class="y">No</td><td class="ev">nova_gameplay/src/station_fleet.rs:123-125; clusters.rs:2040</td></tr>
         <tr><td>Ship layouts</td><td class="n">civ</td><td>Weapon slots by size and role; parts a generated ship draws</td><td class="y">No (ships)</td><td class="ev">nova_gameplay/src/market.rs:82-87; ship_layout.rs:1900; nova_gameplay/src/jobs.rs:259</td></tr>
         <tr><td>Role weights</td><td class="n">civ</td><td>Scavenger falls, armored rises with advancement</td><td class="y">No</td><td class="ev">civilizations.rs:187-205</td></tr>
         <tr><td>Stance and Factions views</td><td class="n">civ</td><td>Read-only display of a civilization</td><td class="y">No</td><td class="ev">nova_interface/src/factions/view.rs; map/stance.rs</td></tr>
         <tr class="group"><td colspan="5">Runtime: StationAdvancement, per station, saved</td></tr>
-        <tr><td>Craft gate (docked ship)</td><td class="n">station</td><td>A Station recipe runs only when the station reaches its tier</td><td class="y">Yes: the point</td><td class="ev">nova_gameplay/src/crafting.rs:87-131, :221-228, :575-580, :796-799, :927; nova_ship/src/sections/craft_job.rs:326-336, :430-434</td></tr>
+        <tr><td>Craft gate (docked ship)</td><td class="n">station</td><td>A Station recipe runs only when the station reaches its tier; with the tree, when its node is researched</td><td class="y">Yes: the point</td><td class="ev">nova_gameplay/src/crafting.rs:87-131, :221-228, :575-580, :796-799, :927; nova_ship/src/sections/craft_job.rs:326-336, :430-434</td></tr>
         <tr><td>Production lines (owned)</td><td class="n">station</td><td>A slot runs a recipe only when the station reaches its tier</td><td class="y">Yes</td><td class="ev">station_ledger.rs:1411-1458, :2391-2425, :2494-2505</td></tr>
         <tr><td>Craft and Production views</td><td class="n">station</td><td>Dim rows above the tier, the tier chip in the head</td><td class="y">Yes</td><td class="ev">nova_interface/src/craft.rs:541, :549; production/view.rs:340-348, :387</td></tr>
         <tr><td>Stations page</td><td class="n">station</td><td>The owned station's read, live or frozen</td><td class="y">Yes (chip)</td><td class="ev">nova_interface/src/stations/view.rs:173, :222-238</td></tr>
-        <tr><td>Credit refill while frozen</td><td class="n">station</td><td>Start balance a generated, NOT owned station regains</td><td class="mid">No: owned stations are excluded; decision 6 keeps it on the generation value</td><td class="ev">nova_world_base/src/economy.rs:130-160</td></tr>
+        <tr><td>Credit refill while frozen</td><td class="n">station</td><td>Start balance a generated, NOT owned station regains</td><td class="mid">No: owned stations are excluded; decision 1 keeps it on the generation value</td><td class="ev">nova_world_base/src/economy.rs:130-160</td></tr>
       </tbody>
     </table></div>
     <div class="verdict">FINDING: the split the owner asks for already half exists. Looks, sections and ships read the civilization value at generation. A visited station thaws from its record, so nothing re-derives its hull. At runtime only crafting, its views and one credit refill read the station copy.</div>
     <details><summary>Show explanation</summary><div class="fold">
       <p><b>Source.</b> <code>CivilizationField::civilization</code> draws every trait of a civilization from the world seed and its lattice node (<code>civilizations.rs:236-296</code>). The module is PURE (<code>:25-29</code>), and no save stores it. A raise of the civilization value would therefore need a new saved overlay, and every generation reader would see it. That is the coupling the owner does not want.</p>
       <p><b>The copy.</b> <code>generated_station</code> clamps the civilization value and writes it into <code>StationDesign.advancement</code> (<code>station_layout.rs:695</code>, <code>:808</code>). The spawn puts it on the root as <code>StationAdvancement</code>. <code>freeze_station</code> panics on a root without it and records it; <code>thaw_station</code> puts it back. A cell the player visited keeps a Visited record in <code>FrozenSectors</code>, and the save writes the whole ledger, so a station's copy survives a Load today.</p>
-      <p><b>Credit refill.</b> <code>refill_thawed_station_credits</code> reads <code>StationAdvancement</code> for the start balance a generated station regains. Its query excludes <code>OwnedStationMarker</code>, so a research raise on an owned station cannot reach it. Decision 6 still moves it to the generation value, so the rule is plain: no generation fact reads the research value.</p>
+      <p><b>Credit refill.</b> <code>refill_thawed_station_credits</code> reads <code>StationAdvancement</code> for the start balance a generated station regains. Its query excludes <code>OwnedStationMarker</code>, so a research raise on an owned station cannot reach it. Decision 1 still keeps it on the generation value, so the rule is plain: no generation fact reads the research value.</p>
     </div></details>
 
     <h3>Owned stations</h3>
@@ -309,98 +358,209 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
 </section>
 
 <section id="research" aria-labelledby="h-research">
-  <h2 id="h-research">2. Research packs</h2>
+  <h2 id="h-research">2. Research tree</h2>
   <div class="body">
-    <p>Set the station's generated advancement, the packs it consumes and the step per pack. The thin dim mark is the generation value: it never moves. The bright mark is the craft value. Nothing to the right of the red cap unlocks a recipe.</p>
-    <div class="wgt" id="rw">
-      <div class="row"><span class="lbl"><label for="rw-gen">Generated at</label></span>
-        <input type="range" id="rw-gen" min="0" max="0.6" step="0.01" value="0.08">
-        <span class="ro" id="rw-gen-ro"></span>
+    <p>Each station owns its researched set. Pick a station, set the advancement it was generated at, and click a node: the panel shows what it needs, what it costs and what it opens. Research adds the node to that station only. The other station does not change.</p>
+    <div class="wgt" id="rt">
+      <div class="row" role="group" aria-label="Station"><span class="lbl">Station</span>
+        <button type="button" data-st="0" aria-pressed="true">HOME</button>
+        <button type="button" data-st="1" aria-pressed="false">YARD</button>
       </div>
-      <div class="row"><span class="lbl"><label for="rw-packs">Packs consumed</label></span>
-        <input type="range" id="rw-packs" min="0" max="60" step="1" value="20">
-        <span class="ro" id="rw-packs-ro"></span>
+      <div class="row"><span class="lbl"><label for="rt-gen">Generated at</label></span>
+        <input type="range" id="rt-gen" min="0" max="0.7" step="0.01" value="0.05">
+        <span class="ro" id="rt-gen-ro"></span>
       </div>
-      <div class="row" role="group" aria-label="Step per pack"><span class="lbl">Step per pack</span>
-        <button type="button" data-step="0.005" aria-pressed="false">0.005</button>
-        <button type="button" data-step="0.01" aria-pressed="true">0.01 (rec)</button>
-        <button type="button" data-step="0.02" aria-pressed="false">0.02</button>
+      <div class="row"><span class="lbl">Station set</span>
+        <button type="button" id="rt-reset">Reset to generated</button>
       </div>
-      <div class="scroll" style="background: var(--panel)"><svg id="rw-band" class="band" viewBox="0 0 640 132" role="img" aria-labelledby="rw-band-t"><title id="rw-band-t">Advancement 0 to 1 with tier bands, the fixed generation value, the craft value after research and the cap</title></svg></div>
-      <div class="rw-out" aria-live="polite">
-        <div class="stats" id="rw-stats"></div>
-        <div class="unl" id="rw-unl"></div>
-      </div>
+      <div class="legend"><span><i class="l-done"></i>researched</span><span><i class="l-open"></i>available</span><span><i class="l-lock"></i>locked</span><span><i class="l-spn"></i>spine</span><span><i class="l-in"></i>needs</span><span><i class="l-out"></i>opens</span></div>
+      <div class="scroll" style="background: var(--bg)"><svg id="rt-tree" class="tree" role="img" aria-labelledby="rt-tree-t"><title id="rt-tree-t">Research tree: the T1 core, T1 branches, the T2 node, T2 branches, the T3 node and T3 branches, with the selected station's researched set</title></svg></div>
+      <div class="rt-info" id="rt-info" aria-live="polite"></div>
+      <div class="stats" id="rt-stats"></div>
     </div>
-    <p class="note">Bills per pack: 1 Iron plate, 1 Ceramic, 1 Silicon; from ore 2 iron, 2 carbon, 4 stone and 1 water ice (9 ore, every base ore), 6 craft steps, about 44 s on one line. Credits are at ask (128 cr a pack). Ring values: the first four rings read at most 0.15, ring 8 about 0.47 (<code>civilizations.rs:57-67</code>).</p>
+    <p class="note">Draft tree of 24 nodes from the landed content: every recipe (21 today plus the three pack recipes) and every one of the 26 sections opens at exactly one node. <code>P1</code>, <code>P2</code>, <code>P3</code> are the Research, Advanced and Expert research packs. A cost of <code>10 x (2 P1 + 1 P2), 30 s</code> is ten units, each eating two P1 and one P2 and running 30 s in a Production slot. The whole tree is 330 P1, 325 P2 and 170 P3 (13,765 ore) and about 5 hours of slot time. Generation draws use a stand-in hash, not the game's. Every count, time and bonus is provisional.</p>
 
-    <h3>The recipe</h3>
+    <h3>The first tree</h3>
     <div class="scroll"><table class="wide">
-      <thead><tr><th>Option</th><th>Makes</th><th>Needs</th><th>Site, tier, time</th><th>kg</th><th>Bid / ask cr</th><th>Ore bill</th></tr></thead>
+      <thead><tr><th>#</th><th>Node</th><th>Tier</th><th>Needs</th><th>Cost</th><th>Effect</th><th>Generation</th></tr></thead>
       <tbody>
-        <tr><td class="n">A (rec)</td><td>Research pack <code>ResearchPack</code></td><td>1 Iron plate + 1 Ceramic + 1 Silicon</td><td class="n">Ship, <span class="tier t1">T1</span>, 12 s</td><td class="n">40</td><td class="n">96 / 128</td><td>2 iron, 2 carbon, 4 stone, 1 ice</td></tr>
-        <tr><td class="n">B adds</td><td>Advanced research pack <code>AdvancedResearchPack</code></td><td>1 Steel + 1 Circuit + 1 Panel</td><td class="n">Station, <span class="tier t2">T2</span>, 20 s</td><td class="n">70</td><td class="n">283 / 377</td><td>B is needed for T2 to T3</td></tr>
-        <tr><td class="n">C</td><td>Research pack</td><td>1 of each ore: iron, carbon, stone, water ice</td><td class="n">Station, <span class="tier t1">T1</span>, 12 s</td><td class="n">36</td><td class="n">38 / 51</td><td>4 ore; skips the tree</td></tr>
+        <tr><td class="n">1</td><td>T1 core</td><td><span class="tier t1">T1</span></td><td>-</td><td class="n">-</td><td><span class="tier t1">T1</span>; Recipes: Iron plate, Graphite, Water, Ceramic, Silicon; Ship recipes on lines: Frame, Panel, Mechanism, Circuit, Nozzle, Capacitor, Hull plate, PDC round, Repair kit, Medkit, Research pack; Sections: Light Hull, Basic Thruster, Basic Controller, PDC Turret (Kinetic), Docking Port, Cargo Intake, Mining Beam</td><td class="n">0.00 always</td></tr>
+        <tr><td class="n">2</td><td>Twin PDC</td><td><span class="tier t1">T1</span></td><td>T1 core</td><td class="n">10 x (1 P1), 20 s</td><td>Sections: Twin PDC Turret (Kinetic)</td><td class="n">0.04 always</td></tr>
+        <tr><td class="n">3</td><td>Torpedo bays</td><td><span class="tier t1">T1</span></td><td>T1 core</td><td class="n">15 x (1 P1), 20 s</td><td>Sections: Torpedo Bay (Serpent), Torpedo Bay (Lance)</td><td class="n">0.08 always</td></tr>
+        <tr><td class="n">4</td><td>Line speed I</td><td><span class="tier t1">T1</span></td><td>T1 core</td><td class="n">20 x (1 P1), 20 s</td><td>Station recipe time -10%</td><td class="n">0.10 always</td></tr>
+        <tr><td class="n">5</td><td>Ammo time I</td><td><span class="tier t1">T1</span></td><td>T1 core</td><td class="n">15 x (1 P1), 20 s</td><td>Ammo time on lines -20%</td><td class="n">0.12 drawn</td></tr>
+        <tr><td class="n">6</td><td>Truss frames</td><td><span class="tier t1">T1</span></td><td>T1 core</td><td class="n">20 x (1 P1), 20 s</td><td>Sections: Truss Section</td><td class="n">0.20 drawn</td></tr>
+        <tr><td class="n">7</td><td>T2 metallurgy</td><td><span class="tier t2">T2</span></td><td>Twin PDC, Torpedo bays, Line speed I</td><td class="n">40 x (1 P1), 30 s</td><td><span class="tier t2">T2</span>; Recipes: Steel, Advanced research pack</td><td class="n">0.25 always</td></tr>
+        <tr><td class="n">8</td><td>Pierce PDC</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy</td><td class="n">10 x (2 P1 + 1 P2), 30 s</td><td>Sections: PDC Turret (Pierce), Twin PDC Turret (Pierce)</td><td class="n">0.25 drawn</td></tr>
+        <tr><td class="n">9</td><td>Vector thrust</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy</td><td class="n">10 x (2 P1 + 1 P2), 30 s</td><td>Sections: Vector Thruster</td><td class="n">0.25 drawn</td></tr>
+        <tr><td class="n">10</td><td>Torpedoes</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy, Torpedo bays</td><td class="n">15 x (1 P1 + 1 P2), 30 s</td><td>Recipes: Torpedo; Sections: Torpedo Bay (Dart)</td><td class="n">0.27 drawn</td></tr>
+        <tr><td class="n">11</td><td>Armor plate</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy</td><td class="n">20 x (1 P1 + 1 P2), 30 s</td><td>Recipes: Armor plate; Sections: Reinforced Hull, Armoured Controller</td><td class="n">0.30 always</td></tr>
+        <tr><td class="n">12</td><td>Freight hulls</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy</td><td class="n">20 x (1 P1 + 1 P2), 30 s</td><td>Sections: Cargo Hull, Tank Hull, Wide-Gate Docking Port</td><td class="n">0.30 always</td></tr>
+        <tr><td class="n">13</td><td>Deep mining</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy</td><td class="n">15 x (1 P1 + 1 P2), 30 s</td><td>Sections: Wide Intake, Long Mining Beam</td><td class="n">0.30 drawn</td></tr>
+        <tr><td class="n">14</td><td>Line speed II</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy, Line speed I</td><td class="n">30 x (1 P1 + 1 P2), 30 s</td><td>Station recipe time -10%</td><td class="n">0.35 always</td></tr>
+        <tr><td class="n">15</td><td>Refit cost I</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy</td><td class="n">25 x (1 P2), 30 s</td><td>Refit credits -15%</td><td class="n">0.35 drawn</td></tr>
+        <tr><td class="n">16</td><td>Storage I</td><td><span class="tier t2">T2</span></td><td>T2 metallurgy</td><td class="n">25 x (1 P2), 30 s</td><td>Storage cap +25%</td><td class="n">0.40 drawn</td></tr>
+        <tr><td class="n">17</td><td>T3 composites</td><td><span class="tier t3">T3</span></td><td>Armor plate, Freight hulls, Line speed II</td><td class="n">40 x (1 P1 + 1 P2), 45 s</td><td><span class="tier t3">T3</span>; Recipes: Carbon fibre, Composite, Expert research pack</td><td class="n">0.50 always</td></tr>
+        <tr><td class="n">18</td><td>Railgun</td><td><span class="tier t3">T3</span></td><td>T3 composites, Pierce PDC</td><td class="n">20 x (1 P2 + 1 P3), 45 s</td><td>Recipes: Rail slug; Sections: Railgun Lance</td><td class="n">0.50 drawn</td></tr>
+        <tr><td class="n">19</td><td>Capital thrust</td><td><span class="tier t3">T3</span></td><td>T3 composites, Vector thrust</td><td class="n">20 x (1 P2 + 1 P3), 45 s</td><td>Sections: Capital Thruster</td><td class="n">0.50 drawn</td></tr>
+        <tr><td class="n">20</td><td>Solar panels</td><td><span class="tier t3">T3</span></td><td>T3 composites</td><td class="n">15 x (1 P2 + 1 P3), 45 s</td><td>Sections: Solar Panel</td><td class="n">0.50 drawn</td></tr>
+        <tr><td class="n">21</td><td>Ammo time II</td><td><span class="tier t3">T3</span></td><td>T3 composites, Ammo time I, Torpedoes</td><td class="n">25 x (1 P3), 45 s</td><td>Ammo time on lines -20%</td><td class="n">0.55 drawn</td></tr>
+        <tr><td class="n">22</td><td>Line speed III</td><td><span class="tier t3">T3</span></td><td>T3 composites, Line speed II</td><td class="n">30 x (1 P1 + 1 P2 + 1 P3), 60 s</td><td>Station recipe time -10%</td><td class="n">0.60 drawn</td></tr>
+        <tr><td class="n">23</td><td>Refit cost II</td><td><span class="tier t3">T3</span></td><td>T3 composites, Refit cost I</td><td class="n">30 x (1 P3), 45 s</td><td>Refit credits -15%</td><td class="n">0.60 drawn</td></tr>
+        <tr><td class="n">24</td><td>Heavy railgun</td><td><span class="tier t3">T3</span></td><td>Railgun</td><td class="n">30 x (1 P2 + 1 P3), 60 s</td><td>Sections: Heavy Lance</td><td class="n">0.60 drawn</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Prices follow approved crafting decision 10: bid = 1.25 x the input bids (30 + 21 + 26 = 77 for A), ask = 4/3 bid, written out as plain numbers. The value rule (inputs at ask plus fee at least the output at bid: 103 against 96) and the mass rule (40 kg against 48 kg of inputs) pass (<code>crafting.rs:212-395</code>, approved decision 3). Iron plate, ceramic and silicon between them take all four base ores, so A is the owner's "from all base resources" through the tree.</p>
+    <p class="note">Generation: the authored threshold, then <code>always</code> for the spine (the T2 and T3 nodes and everything they need) or <code>drawn</code> for a branch node (decision 3). A ship recipe runs on any ship, docked or not, so no station tree can gate it; the core lists the ship recipes only so an owned station's Production lines may run them, as today.</p>
 
-    <h3>Where a pack is consumed</h3>
-    <div class="screens">
-      <div class="scroll"><div class="screen" aria-label="Stations page mock: owned station detail with Research">
-        <div class="hd">STATIONS <span class="chip">HOME</span> <span class="tagw nav">OWNED</span> <span class="tagw">DOCKED</span> <span class="chip t1">T1</span></div>
-        <div class="kv">
-          <span class="k">Research pack</span><span>12 / 17 &nbsp; <span class="bar"><i style="width: 41%"></i></span> &nbsp;<span class="chip t1">T1</span> -&gt; <span class="chip t2">T2</span></span>
-          <span class="k">Amount</span><span>12 &nbsp;<span class="btn">MAX</span> <span class="btn">RESEARCH</span></span>
-          <span class="k">Credits</span><span>4 210 cr</span>
-          <span class="k">Production</span><span>2 slots &nbsp;<span class="dim">Show in Production</span></span>
-        </div>
-        <div><span class="btn">SWITCH</span></div>
-      </div></div>
-      <div class="scroll"><div class="screen" aria-label="Stations page mock: owned station at the cap">
-        <div class="hd">STATIONS <span class="chip">YARD</span> <span class="tagw nav">OWNED</span> <span class="chip t3">T3</span></div>
-        <div class="kv">
-          <span class="k">Research pack</span><span>8 &nbsp;<span class="bar"><i style="width: 100%"></i></span> &nbsp;<span class="chip t3">T3</span></span>
-          <span class="k">Amount</span><span class="dim">0 &nbsp;<span class="btn off">MAX</span> <span class="btn off">RESEARCH</span></span>
-        </div>
-      </div></div>
-    </div>
-    <p class="note">Mocks, not frames. <code>12 / 17</code> is packs in the station's hold against packs to the next tier floor. The bar fills toward that floor. The chips show the tier now and the next one. At the cap the row keeps the count and the full bar; Amount and Research disable. No sentence states what the counts show. Research works from anywhere, as Credits and Buy slot do.</p>
-
-    <h3>Whose advancement rises</h3>
+    <h3>Why a station tree is harder than a global one</h3>
     <div class="scroll"><table class="wide">
-      <thead><tr><th>Option</th><th>Stock</th><th>Prices</th><th>AI stations</th><th>Owned stations</th><th>Saves</th><th>Looks, sections, ships</th></tr></thead>
+      <thead><tr><th>Concern</th><th>Global tree</th><th>Station tree</th><th>How this design handles it</th></tr></thead>
       <tbody>
-        <tr><td class="n">A owned station (rec)</td><td class="y">Unchanged: an owned hold restocks nothing</td><td class="y">Unchanged</td><td class="y">Unchanged</td><td class="y">Each station researches on its own</td><td class="y">One f32 per station in its frozen record</td><td class="y">Unchanged by construction</td></tr>
-        <tr><td class="n">B its civilization</td><td class="bad">Every station of the civilization: stock by tier is generation, so either it changes or it disagrees with the tier</td><td class="mid">Craft fees and buys at more stations</td><td class="bad">All of them craft more; the player pays for strangers</td><td class="bad">None: a bought station has left its civilization</td><td class="mid">A new per-civilization table, as stances</td><td class="bad">Civilization value drives layout, count, parts and ships; needs a second civ value to avoid it</td></tr>
-        <tr><td class="n">C the player</td><td class="bad">A T1 station crafts T3 and stocks no T3 input</td><td class="y">Unchanged</td><td class="bad">Every station the player docks at crafts at the player's level</td><td class="y">All at once</td><td class="mid">One f32 on the player</td><td class="y">Unchanged</td></tr>
+        <tr><td>State</td><td>One set on the player</td><td>One set per station: hundreds of stations, most never visited</td><td>A generated station's set is a pure function of seed and advancement, so an unvisited station stores nothing. A visited one keeps its set in its frozen record, as <code>StationAdvancement</code> today.</td></tr>
+        <tr><td>Start state</td><td>Empty</td><td>Every station needs a set that matches the world around it</td><td>The generation rule (decision 3) derives it, so a 5% station holds some T1 nodes and no T2.</td></tr>
+        <tr><td>Catalogue and stock</td><td>Unchanged by research</td><td>What a station sells, builds and stocks follows its own set</td><td>Catalogue, parts kit and craft gate read the set (decision 1). Generated ships read the same set of their civilization (decision 4), so a ship can be rebuilt where it was made.</td></tr>
+        <tr><td>Buying</td><td>-</td><td>A bought station must keep what it knew</td><td>The set is on the station root. A buy changes the side, not the set.</td></tr>
+        <tr><td>Packs</td><td>Spent from anywhere</td><td>Packs must reach the right station's hold</td><td>Research eats packs from that station's hold. Give, Production lines there, or a worker run bring them. That logistics is the game the owner asks for: several stations, each with its own progress.</td></tr>
+        <tr><td>Progress</td><td>One timer</td><td>Research runs at many stations, live or frozen</td><td>Research runs in Production slots (decision 6), which already settle live and frozen and save per station.</td></tr>
+        <tr><td>UI</td><td>One screen</td><td>The screen must say which station it shows</td><td>One Research view, opened from a station's Stations entry or while switched to it (section 3). The head names the station.</td></tr>
+        <tr><td>Bonuses</td><td>Apply everywhere</td><td>Apply only at the station that holds them</td><td>Each bonus reader reads the set of the station it acts at: its lines, its refit, its storage, a Make docked there.</td></tr>
       </tbody>
     </table></div>
 
-    <h3>Two values, never one</h3>
-<pre class="graph"><b>generation advancement</b>  StationAdvancement(f32)  set at generation, NEVER written again
-   reads: hull layout (already fixed in the record), visitor extent for port checks, credit refill
-<b>research</b>                StationResearch(f32)     0 at spawn; only Research adds to it; owned stations only
-<b>craft advancement</b> = min(generation + research, max(generation, <em>CRAFT_RESEARCH_CAP</em> 0.5))
-   reads: Craft gate, Production lines, Craft and Production views, Stations chip, catalogue tier (decision 7)
-<s>no generation reader may read research</s>: a unit test pins the generation readers to StationAdvancement</pre>
+    <h3>Generated and bought stations</h3>
+<pre class="graph"><b>generated_research(civilization, advancement) -> BTreeSet&lt;ResearchNodeDesignId&gt;</b>     <i>pure; seed and node only, as Civilization</i>
+   walk nodes in prerequisite order; a node joins when
+     its threshold &lt;= advancement  AND  every prerequisite joined  AND
+     ( it is on the <b>spine</b>  OR  draw(civilization, node id) &lt; <em>KNOWN_CHANCE</em> 0.5 )
+   spine = the root plus every node the tier nodes need: always joins at its threshold
+<b>StationResearch(set)</b>   copied onto the station root at generation, frozen and thawed with it, saved
+   a buy keeps it; only Research adds to it; AI stations never research (decision 8)
+<b>known(civilization, advancement)</b> = the sections the civilization's generated set opens       <i>decision 4</i></pre>
+    <div class="scroll"><table class="mid-t">
+      <thead><tr><th>Generated at</th><th>Always</th><th>Drawn from</th><th>Craft tier</th></tr></thead>
+      <tbody>
+        <tr><td class="n">0.05 (owner's 5%)</td><td>T1 core, Twin PDC</td><td>-</td><td><span class="tier t1">T1</span></td></tr>
+        <tr><td class="n">0.15 (ring 4)</td><td>+ Torpedo bays, Line speed I</td><td>Ammo time I</td><td><span class="tier t1">T1</span></td></tr>
+        <tr><td class="n">0.31</td><td>+ T2 metallurgy, Armor plate, Freight hulls</td><td>Ammo time I, Truss frames, Pierce PDC, Vector thrust, Torpedoes, Deep mining</td><td><span class="tier t2">T2</span></td></tr>
+        <tr><td class="n">0.47 (ring 8)</td><td>+ Line speed II</td><td>+ Refit cost I, Storage I</td><td><span class="tier t2">T2</span></td></tr>
+        <tr><td class="n">0.55</td><td>+ T3 composites</td><td>+ Railgun, Capital thrust, Solar panels, Ammo time II</td><td><span class="tier t3">T3</span></td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>Packs</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Pack</th><th>Needs</th><th>Site, tier, time</th><th>kg</th><th>Bid / ask cr</th><th>From ore</th></tr></thead>
+      <tbody>
+        <tr><td><code>ResearchPack</code> P1, <span class="tier t1">T1</span></td><td>1 Iron plate + 1 Ceramic + 1 Silicon</td><td class="n">Ship, <span class="tier t1">T1</span>, 12 s</td><td class="n">40</td><td class="n">not sold</td><td>2 iron, 2 carbon, 4 stone, 1 ice (9 ore); 6 steps, 44 s</td></tr>
+        <tr><td><code>AdvancedResearchPack</code> P2, <span class="tier t2">T2</span></td><td>1 Steel + 1 Circuit + 1 Panel</td><td class="n">Station, <span class="tier t2">T2</span>, 20 s</td><td class="n">70</td><td class="n">not sold</td><td>8 iron, 4 carbon, 4 stone, 1 ice (17 ore); 13 steps, 106 s</td></tr>
+        <tr><td><code>ExpertResearchPack</code> P3, <span class="tier t3">T3</span></td><td>1 Composite + 1 Circuit + 1 Capacitor</td><td class="n">Station, <span class="tier t3">T3</span>, 30 s</td><td class="n">90</td><td class="n">not sold</td><td>6 iron, 20 carbon, 4 stone, 1 ice (31 ore); 23 steps, 212 s</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Bills from the landed recipes (<code>nova_authoring/src/base_content/recipes.rs:66-236</code>; same in <code>assets/base/recipes/base.content.ron</code>), one line, no fees. Iron plate is 2 iron ore (6 s), Graphite 2 carbon (6 s), Water 1 ice (4 s), Ceramic 2 stone + 1 Water (8 s), Silicon 2 stone + 1 Graphite (8 s). Steel (2 Iron plate + 1 Graphite, T2 station, 12 s) takes 4 steps and 30 s; Circuit (1 Silicon + 1 Iron plate, 10 s) 4 and 30 s; Panel (1 Iron plate + 1 Ceramic, 8 s) 4 and 26 s; Composite (2 Carbon fibre + 1 Steel, T3, 20 s) 13 and 118 s; Capacitor (2 Graphite + 1 Ceramic, 10 s) 5 and 34 s. The P2 recipe is T2 because Steel is, and the P3 recipe T3 because Composite is: the tier rule refuses a recipe below an input's recipe tier (<code>crafting.rs:378-410</code>). Mass rule: 40 kg against 48, 70 against 80, 90 against 110. A pack is an ordinary authored item with a small data block (decision 5); a mod adds a pack by authoring an item, its recipe and its data.</p>
+
+    <h3>Craft-only: no price, no stock, no market</h3>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Reader</th><th>Today</th><th>For a Research item</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">Price</td></tr>
+        <tr><td>Item price</td><td><code>price_lot</code>, <code>ask_cr</code>, <code>bid_cr</code> are required on every <code>ItemDesign</code> ("Every field is required"); lint refuses a lot of 0 and a bid above the ask.</td><td>A closed, typed form: <code>market: ItemMarketType</code> with <code>Traded(lot, ask_cr, bid_cr)</code> or <code>CraftOnly</code>. <code>CraftOnly</code> means: no market buys or sells it, no stock lists it. Lint: <code>CraftOnly</code> exactly for the Research category. <b>(breaking)</b> for every item file.</td><td class="ev">nova_gameplay/src/inventory.rs:197-225; nova_assets/src/items.rs:384-392</td></tr>
+        <tr><td>Trader price</td><td><code>price</code> scales the reference ask and bid of any item it is given; <code>reference_price</code> reads the three fields.</td><td>Takes the <code>Traded</code> price only; the compiler lists every caller.</td><td class="ev">nova_gameplay/src/market.rs:453-462, :505-548, :677-684</td></tr>
+        <tr><td>Value rule</td><td>Inputs at ask plus the fee must be at least the output at bid.</td><td>Exempt when the output is <code>CraftOnly</code>. A <code>CraftOnly</code> item as a recipe input is a lint fault, because the rule has no ask for it. The mass rule and the tier rule stay.</td><td class="ev">nova_gameplay/src/crafting.rs:435-476, :486-532</td></tr>
+        <tr class="group"><td colspan="4">Market and stock</td></tr>
+        <tr><td>Which markets deal in it</td><td><code>market_deals_in</code>: every market deals in every item; only a lawful station skips Contraband.</td><td>False for a <code>CraftOnly</code> item at every market. Buy and Sell refuse it; the Inventory pane shows no price for it.</td><td class="ev">inventory.rs:357-369, :1030-1046; nova_interface/src/inventory/act.rs:268-275; inventory/items.rs:862-867, :1144-1169</td></tr>
+        <tr><td>Generated stock</td><td>Role goods, consumables, the Material and Parts items of the tier.</td><td>None: no role, no Material or Parts category; the filter on <code>market_deals_in</code> also drops it.</td><td class="ev">nova_world_base/src/station_layout.rs:715-779</td></tr>
+        <tr><td>Visitor trades</td><td>Skip items the station's market does not deal in.</td><td>Skipped.</td><td class="ev">nova_world_base/src/station_visits.rs:669</td></tr>
+        <tr><td>Job pools</td><td>Procure and Supply fall back to every item but Contraband when the wanted pool is empty.</td><td>Must also drop <code>CraftOnly</code> items, or a job asks for a pack.</td><td class="ev">nova_gameplay/src/jobs.rs:2528-2538, :3082-3090</td></tr>
+        <tr class="group"><td colspan="4">How a pack moves between holds</td></tr>
+        <tr><td>Craft</td><td>A batch end adds the output to the crafting hold; an owned station's Production line adds it to the station's.</td><td class="y">Yes: the only source.</td><td class="ev">nova_ship/src/sections/craft_job.rs:13-16; station_ledger.rs:1411-1458</td></tr>
+        <tr><td>Give / Take</td><td>Give to any docked partner; Take needs a lootable or neutralized partner.</td><td class="y">Yes: the way packs reach an owned station.</td><td class="ev">inventory.rs:899-930</td></tr>
+        <tr><td>Strip</td><td>A strip first takes the partner's whole hold and balance (<code>LootTake</code>).</td><td class="y">Yes, if a lootable hull holds packs.</td><td class="ev">inventory.rs:1120-1152, :2035-2071</td></tr>
+        <tr><td>Wreck drop</td><td>A destroyed ship root drops its whole hold, a destroyed station root also its storage; a surrendering Enemy drops its hold.</td><td class="y">Yes, if that hold held packs.</td><td class="ev">nova_scenario/src/wreck_cargo.rs:12-18, :289-303</td></tr>
+        <tr><td>AI holds</td><td>A generated ship draws its hold from a fixed role mix plus Contraband.</td><td class="y">Never a pack: packs exist only where the player made or carried them.</td><td class="ev">nova_world_base/src/sector_ships.rs:605-638, :693-712</td></tr>
+      </tbody>
+    </table></div>
+    <details><summary>Show explanation</summary><div class="fold">
+      <p><b>Why a typed form, not a zero price.</b> A pack priced at 0 would sell for 0 at every market, which is a market listing. A flag beside three required numbers leaves numbers that mean nothing. <code>ItemMarketType</code> makes the absence of a price a stated value, <code>CraftOnly</code>, with one meaning. <code>Option&lt;ItemPrice&gt;</code> would also work, but the name of the variant says what the absence means.</p>
+      <p><b>Why the category too.</b> The Research category gives packs their own filter, color and icon, and lint ties it both ways: a Research item is <code>CraftOnly</code> and has a <code>ResearchPackDesign</code>; an item with one is in Research.</p>
+    </div></details>
+
+    <h3>What research gates</h3>
+<pre class="graph"><b>generation advancement</b>  StationAdvancement(f32)   set at generation, NEVER written again
+   reads: hull layout, station count, visitor extent for port checks, credit refill, the seed of the generated set
+<b>researched set</b>          StationResearch(BTreeSet)  generated (rule above), then only Research adds to it
+   craft tier     = the highest UnlockTier node in the set
+   station recipe runs here    iff  the node that opens it is in the set     <i>replaces tier.reached_by(advancement)</i>
+   catalogue (StationBuilds)   =    the sections the set opens                 <i>derived, no longer stored</i>
+   generated stock kit         =    parts of those sections + Material and Parts of the set's recipes
+   bonuses                     =    the sum of the set's Bonus effects, read at this station only
+<s>no craft reader may read StationAdvancement</s>; <s>no generation reader may read a research change</s></pre>
+    <div class="scroll"><table class="wide">
+      <thead><tr><th>Landed code</th><th>Today</th><th>With the tree</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="4">Dies or changes</td></tr>
+        <tr><td>Craft gate</td><td><code>RecipeDesign::runs_at(Option&lt;f32&gt;)</code>: a station recipe runs where the advancement reaches its tier floor.</td><td class="bad">Takes the station's researched set: the recipe's node is in it.</td><td class="ev">nova_gameplay/src/crafting.rs:217-228</td></tr>
+        <tr><td>Tier from advancement</td><td><code>CraftTierType::reached_by</code>, <code>of</code> turn an advancement into a tier for the gate and the chips.</td><td class="bad">Gate callers go. <code>floor()</code> stays for lint (node thresholds). The chip reads the set's highest tier.</td><td class="ev">crafting.rs:104-129</td></tr>
+        <tr><td>Docked Make</td><td><code>CraftStationAt.advancement</code>; the planner and <code>plan_craft</code> call <code>runs_at</code>.</td><td class="bad">Carries the station's set and its bonuses.</td><td class="ev">crafting.rs:572-580, :796-799, :927; nova_ship/src/sections/craft_job.rs:324-337, :430-434</td></tr>
+        <tr><td>Production lines</td><td><code>make_fault</code> refuses a recipe the advancement does not reach; slots run recipes only.</td><td class="bad">Refuses a recipe outside the set; a slot may run a node (decision 6).</td><td class="ev">nova_world_base/src/station_ledger.rs:252-261, :1411-1458, :2391-2425, :2495-2507</td></tr>
+        <tr><td>Views</td><td>Craft and Production dim rows above the tier; Stations shows the tier chip.</td><td class="bad">Dim rows outside the set; chip from the set.</td><td class="ev">nova_interface/src/craft.rs:541, :549; production/view.rs:340-348, :387; stations/view.rs:222-238</td></tr>
+        <tr><td>Section part lint</td><td><code>build_part_tier_fault</code>: a section's advancement reaches its parts' recipe tiers.</td><td class="bad">The node that opens a section has the nodes of its station-made parts in its closure.</td><td class="ev">crafting.rs:415-433; nova_assets/src/items.rs:293</td></tr>
+        <tr><td>Known parts</td><td><code>known()</code>: every part open at the advancement, kept by a per-part draw at <code>KNOWN_CHANCE</code>, with a turret, a cube hull and one part per family guaranteed.</td><td class="bad">The sections the civilization's generated set opens. The draw moves to nodes; the guarantees become lint on the root.</td><td class="ev">nova_world_base/src/ship_parts.rs:51, :553-609</td></tr>
+        <tr><td>Station catalogue</td><td><code>builds</code>: the known parts, stored in <code>StationDesign</code> and the frozen record.</td><td class="bad">Derived from the set. Authored stations write <code>research: [...]</code> in place of <code>builds</code>. <b>(breaking)</b></td><td class="ev">station_layout.rs:709, :807; nova_scenario/src/objects/station.rs:367-371</td></tr>
+        <tr><td>Generated stock kit</td><td>Material and Parts of every recipe whose tier the advancement reaches.</td><td class="bad">Of every recipe the set opens.</td><td class="ev">station_layout.rs:760-779</td></tr>
+        <tr class="group"><td colspan="4">Stays</td></tr>
+        <tr><td><code>CraftTierType</code> on recipes</td><td>Each recipe's tier; the input-tier rule.</td><td class="y">Unchanged; lint ties each recipe's node to its tier node.</td><td class="ev">crafting.rs:88-102, :378-410</td></tr>
+        <tr><td>Section <code>advancement</code></td><td>Ship and station layouts pick parts by it.</td><td class="y">Unchanged. Lint: a node's threshold is at least the advancement of every section it opens, so a generated known part is still open.</td><td class="ev">ship_layout.rs:958, :1634, :2852; station_layout.rs:1016</td></tr>
+        <tr><td>Generation readers</td><td>Layout, count, roster, role weights, credit refill.</td><td class="y">Read <code>StationAdvancement</code> as today.</td><td class="ev">section 1</td></tr>
+      </tbody>
+    </table></div>
+    <div class="verdict mid">AI STATIONS: a generated station's catalogue, kit and craft gate come from its generated set. At one advancement the spine gives the same tiers as today's floors; branch nodes replace the per-part draw. The same seed therefore makes a different world: some catalogues and kits change. No AI station changes after generation.</div>
+
+    <h3 id="research-view">The Research view</h3>
+    <div class="scroll"><div class="screen" aria-label="Research view mock: an owned T2 station">
+      <div class="hd">RESEARCH <span class="chip">YARD</span> <span class="tagw nav">OWNED</span> <span class="chip t2">T2</span></div>
+      <div class="rgrid">
+        <div class="rcol"><span class="chip t1">T1</span>
+          <span class="rn done">T1 core</span><span class="rn done">Twin PDC</span><span class="rn done">Torpedo bays</span><span class="rn done">Line speed I</span><span class="rn">Ammo time I</span><span class="rn">Truss frames</span></div>
+        <div class="rcol"><span class="chip t2">T2</span>
+          <span class="rn done">T2 metallurgy</span><span class="rn done">Armor plate</span><span class="rn done">Freight hulls</span><span class="rn sel">Pierce PDC</span><span class="rn">Vector thrust</span><span class="rn">Torpedoes</span><span class="rn">Line speed II</span></div>
+        <div class="rcol"><span class="chip t3">T3</span>
+          <span class="rn lk">T3 composites</span><span class="rn lk">Railgun</span><span class="rn lk">Capital thrust</span><span class="rn lk">Solar panels</span></div>
+      </div>
+      <div class="kv">
+        <span class="k">Pierce PDC</span><span><span class="chip t2">T2</span></span>
+        <span class="k">Needs</span><span><span class="tagw">T2 metallurgy</span></span>
+        <span class="k">Research pack</span><span>34 / 12</span>
+        <span class="k">Advanced research pack</span><span class="amb">4 / 6</span>
+        <span class="k">Units</span><span>4 / 10 &nbsp;<span class="bar"><i style="width: 40%"></i></span> &nbsp;30 s</span>
+        <span class="k">Opens</span><span>PDC Turret (Pierce), Twin PDC Turret (Pierce)</span>
+        <span class="k">Slot</span><span>2 &nbsp;<span class="btn">RESEARCH</span> <span class="btn off">STOP</span></span>
+      </div>
+    </div></div>
+    <p class="note">Mock, not a frame. Researched nodes are bright and filled, available ones plain, locked ones dim and dashed; the selected node has the thick border. Pack counts read "in this station's hold / needed for the units left"; a short count turns amber. Research sets the chosen Production slot to the node; Stop clears it. A locked node shows its Needs chips and a disabled Research. The view opens from the station's Stations entry, from anywhere, and from the Ship page while switched to the station (section 3). No sentence states a state.</p>
+
+<pre class="graph"><b>ProductionSlot.make</b>: Option&lt;SlotWorkType&gt;      <i>today Option&lt;RecipeDesignId&gt;, station_ledger.rs:252-261</i>
+   SlotWorkType::Recipe(RecipeDesignId) | SlotWorkType::Research(ResearchNodeDesignId)
+   a Research slot eats one unit of packs at a unit's start, banks unit_secs, then adds one unit
+<b>StationLedger.research_units</b>: BTreeMap&lt;ResearchNodeDesignId, u32&gt;   units done per node, kept if the slot changes
+   units == node.units  ->  node joins StationResearch, slot clears, catalogue and gates update
+   live: the slot runs each frame; frozen: settle_ledger runs it on the frozen books, as recipes today</pre>
 
     <details><summary>Show explanation</summary><div class="fold">
-      <p><b>Why the owned station.</b> The owner wants research to change only what a station can craft. An owned station is the only place where the player owns the hold, the lines and the result. Its stock is the player's own hold and does not restock, so no generation table disagrees with a raised tier. AI stations keep the world gradient that approved crafting decision 5 chose: fly outward to craft more, or research a station you own.</p>
-      <p><b>Why not the civilization.</b> Its value is a pure function of the seed and drives the station hull, the station count, the parts it knows and every generated ship. A raise there either changes looks and ships, which the owner refuses, or needs a second saved civilization value that only crafting reads. That second value is option A spread over stations the player does not own. A bought station has also left its civilization (<code>station_buy.rs:7-9</code>), so the player's own stations would gain nothing.</p>
-      <p><b>Why not the player.</b> A player level is an unlock list: it reads as a blueprint, which the owner refuses, and approved crafting decision 5 already rejected player unlock state. It also lets a T1 station craft T3 recipes whose inputs it never stocks.</p>
-      <p><b>Why a cap at 0.5.</b> T3 is the top tier and opens at 0.5 (<code>crafting.rs:104-111</code>). A pack past 0.5 would buy nothing, so Research disables there. A station generated past 0.5 shows the full bar and never researches. If a T4 ever lands, the cap moves with it.</p>
-      <p><b>Step size.</b> At 0.01 a pack, one tier band (0.25) is 25 packs: 225 ore and about 18 minutes on one line. An inner-ring station at 0.05 needs 20 packs to T2 and 45 to T3. The number is provisional; it is authored in the price table so a balance pass is a content change.</p>
+      <p><b>Why the tree wraps the tiers.</b> Today the craft tier is a band of the station's advancement (<code>crafting.rs:104-129</code>) and the catalogue is what its civilization knew. The tree keeps both ideas and moves them onto one set: the tier nodes are the old floors, and branch nodes open the recipes and sections that each floor opened at once. Advancement keeps every generation job, and seeds the first set.</p>
+      <p><b>Why the owned station.</b> The owner wants research to change only what a station can do. Research runs only at a station the player owns (decision 8); an AI station keeps its generated set, so the world gradient from approved crafting decision 5 stays: fly outward to craft more, or research a station you own.</p>
+      <p><b>Why the root holds a part of every family.</b> Generation guarantees today that every family has a known part, that every station has a turret and every ship spine a cube hull (<code>ship_parts.rs:563-609</code>). The root is in every set, so those guarantees become lint on the root, and the draw can never leave a station without a gun.</p>
+      <p><b>Why units and slots.</b> A node of 40 units at 30 s is 20 minutes on one slot. A player with three slots chooses between crafting and research, as Factorio labs share a base. Slots already settle while frozen and save per station, so no new clock is needed, and the owner's rule (timed jobs save and resume exactly) holds by the same proof as Production.</p>
     </div></details>
 
     <ol class="decisions">
-      <li><span class="q">The pack recipe</span><ul class="opts"><li><b>A one pack</b>: 1 Iron plate + 1 Ceramic + 1 Silicon, T1, for every tier step.</li><li><b>B two packs</b>: A for T1 to T2, an advanced pack from Steel + Circuit + Panel (T2) for T2 to T3.</li><li><b>C straight from ore</b>: one of each of the four ores.</li></ul><span class="rec"><b>Rec</b>A. It is the owner's example and its three inputs already take all four base ores. B makes T3 need a T2 station first, which is a real tree, but it doubles the content and the UI for a step the cap already prices. C skips the tree the owner just approved.</span></li>
-      <li><span class="q">How the game knows a pack, and its category</span><ul class="opts"><li><b>A role item</b>: <code>ItemRoleType::ResearchPack</code>, engine code spends it; a new <code>ItemCategoryType::Research</code> that no generated station stocks; the step <code>research_step</code> a required field of <code>StationEconomyRule</code>.</li><li><b>B role item in Parts</b>: generated stations then stock it with their tier's Parts (<code>station_layout.rs:764-779</code>), so packs are bought anywhere.</li><li><b>C authored catalog</b>: <code>ResearchDesign { item, step }</code> beside consumables, so a mod adds packs.</li></ul><span class="rec"><b>Rec</b>A. One pack needs no catalog. A new category keeps generated stock byte-identical and keeps packs crafted, not bought. It costs a filter entry, a color and an icon mask, as Material did. <b>(breaking)</b> for mods: the role item must exist.</span></li>
-      <li><span class="q">Where a pack is consumed</span><ul class="opts"><li><b>A Research row on the owned station's Stations detail</b>: an amount and Research take packs from the station's hold, from anywhere. A new <code>StationLedgerCommand::Research</code> on live or frozen books.</li><li><b>B Use from the player's Inventory</b> while docked at an owned station, as a consumable.</li><li><b>C Production slot</b> that eats packs over time.</li><li><b>D automatic</b>: each settle spends the packs in the hold.</li></ul><span class="rec"><b>Rec</b>A. One explicit verb, instant, no in-flight state to save. Packs reach the hold by a Production line there or by Give. B ties a station effect to the ship's consumable model (one timed effect per ship). C needs a recipe with no output item. D spends packs the player meant to sell.</span></li>
-      <li><span class="q">Whose advancement rises</span><ul class="opts"><li><b>A owned station</b>.</li><li><b>B its civilization</b>.</li><li><b>C player</b>.</li></ul><span class="rec"><b>Rec</b>A. See the table: it is the only option that changes crafting alone, with no AI station, stock, price, look or ship affected.</span></li>
-      <li><span class="q">Step, cap and curve</span><ul class="opts"><li><b>A linear</b>: each pack adds <code>research_step</code> (0.01); the craft value caps at 0.5.</li><li><b>B packs per tier</b>: a fixed count jumps to the next floor, whatever the start.</li><li><b>C shrinking</b>: each pack adds <code>k x (1 - a)</code>.</li></ul><span class="rec"><b>Rec</b>A. A station near a floor needs fewer packs, which the counts show with no text. B throws away the generated value; C makes the count to the next tier hard to read and never quite reaches a floor.</span></li>
-      <li><span class="q">Keep generation apart from crafting</span><ul class="opts"><li><b>A one value</b>: Research writes <code>StationAdvancement</code> in place.</li><li><b>B two values</b>: <code>StationAdvancement</code> stays the generation value; a new saved <code>StationResearch</code>; <code>craft_advancement()</code> is their capped sum, and only crafting reads it.</li><li><b>C tier</b>: replace the craft f32 with <code>CraftTierType</code> plus a pack counter.</li></ul><span class="rec"><b>Rec</b>B. The generation value stays true for its readers: the visitor extent a port check needs (section 4) and the credit refill. Research is its own saved number. C is clean but rewrites every <code>runs_at(Option&lt;f32&gt;)</code> caller for no player-visible gain.</span></li>
-      <li><span class="q">Does research open catalogue rows</span><ul class="opts"><li><b>A no</b>: <code>StationBuilds</code> stays what the civilization knew at generation.</li><li><b>B yes, by tier</b>: when an owned station's craft tier rises, every catalog section whose own tier (<code>CraftTierType::of(section.advancement)</code>) it reaches joins its <code>StationBuilds</code>. Nothing is added to the hull.</li><li><b>C no gate</b>: an owned station's catalogue lists every section; parts are the only gate.</li></ul><span class="rec"><b>Rec</b>B. "Able to craft more things" includes assembling the sections its new parts build; approved crafting lint already ties each section's advancement to its parts' tiers. Ships refitting there see the same rows. The hull, its look and its sections change only when the player adds one. A keeps T2 sections out of reach at a T2 station; C makes research pointless for sections.</span></li>
+      <li><span class="q">What research gates</span><ul class="opts"><li><b>A the tree replaces the craft tier</b>: tier nodes open <code>CraftTierType</code>; branch nodes open station recipes, section rows and bonuses; advancement only seeds the first set and keeps its generation readers.</li><li><b>B bonuses on top</b>: today's tier gate stays; the tree adds bonuses and section rows only.</li><li><b>C two values</b>: the version 2 model, packs raise a research number added to the advancement.</li></ul><span class="rec"><b>Rec</b>A. It is the owner's tree: T1 to T2 to T3 is a path with nodes between, and the tiers open by research. B keeps tiers on advancement, so packs could not "unlock these T's". C has no branches. Ship recipes stay open on every ship.</span></li>
+      <li><span class="q">Whose tree</span><ul class="opts"><li><b>A each station</b>: <code>StationResearch</code> on the station root, in the frozen record, saved.</li><li><b>B the civilization</b>.</li><li><b>C the player</b>, global.</li></ul><span class="rec"><b>Rec</b>A, owner direction. B changes stations the player does not own and leaves a bought station, which has left its civilization, with nothing. C is the easy global tree the owner turns down.</span></li>
+      <li><span class="q">A generated station's set</span><ul class="opts"><li><b>A threshold only</b>: every node at or below the advancement.</li><li><b>B threshold, spine always, branches drawn</b>: the spine joins at its threshold; a branch node joins with <code>KNOWN_CHANCE</code> drawn from the civilization and the node id; a node joins only after its prerequisites.</li><li><b>C drawn per station</b>: as B, but drawn from the station's body id.</li></ul><span class="rec"><b>Rec</b>B. Deterministic from the seed, prerequisites always hold, and it keeps today's variety between civilizations. A makes every station at one advancement the same. C splits a civilization's ships from its stations, so a ship could not be rebuilt where it was made.</span></li>
+      <li><span class="q">Generated ships and known parts</span><ul class="opts"><li><b>A one source</b>: <code>known()</code> returns the sections the civilization's generated set opens.</li><li><b>B stations only</b>: ships keep today's per-part draw.</li></ul><span class="rec"><b>Rec</b>A. Ships and stations of a civilization then agree, which the stock kit relies on (<code>station_layout.rs:745-748</code>). B is smaller but lets a generated ship carry sections no station of its civilization sells or rebuilds.</span></li>
+      <li><span class="q">Packs: items, data and price</span><ul class="opts"><li><b>A tier packs with a data block</b>: three authored items in the new Research category with <code>market: CraftOnly</code>, each with <code>ResearchPackDesign { item, tier }</code> in its own catalog, the shape of <code>ConsumableDesign</code>.</li><li><b>B category only</b>: no data block; the node costs hold every number.</li><li><b>C role items</b>: <code>ItemRoleType</code> packs that engine code names.</li></ul><span class="rec"><b>Rec</b>A. The tier is the data a pack needs: lint refuses a node that costs a pack above the node's tier, and the view groups and colors packs by it. A mod adds a pack by authoring an item, its recipe and its data. B cannot check a T1 node against a T3 pack. C fixes the pack list in code. Craft-only as above: no market buys or sells a pack, no station stocks one, the value rule exempts it. <b>(breaking)</b>: every item file writes its price as <code>market: Traded(...)</code>.</span></li>
+      <li><span class="q">How research runs</span><ul class="opts"><li><b>A instant</b>: Research takes every pack at once and adds the node.</li><li><b>B Production slot</b>: a slot runs a node unit by unit, eating packs per unit; units done are kept per node.</li><li><b>C a research queue</b>: one node at a time per station on its own clock, beside the slots.</li></ul><span class="rec"><b>Rec</b>B. It is the Factorio shape the owner names, needs no new clock, runs live and frozen, and saves with the ledger. A needs every pack in the hold at once and makes slots irrelevant. C adds a second clock and a second saved job for the same work.</span></li>
+      <li><span class="q">Bonuses</span><ul class="opts"><li><b>A four stats now</b>: <code>ResearchStatType</code> CraftTime (station recipes here), AmmoTime (Ammo outputs on lines here), RefitCost (section credits here), StorageCap; percentages add, lint caps each sum.</li><li><b>B unlocks first</b>: ship the tree with unlock nodes only; bonuses later.</li></ul><span class="rec"><b>Rec</b>A. Bonuses make a researched station better at its job, which the owner asks for ("bonus stuff"). Each stat has one reader at one station. B leaves eight of 24 nodes for later and changes the tree's shape twice.</span></li>
+      <li><span class="q">Do AI stations research</span><ul class="opts"><li><b>A no</b>: a generated set never changes.</li><li><b>B slow drift</b>: frozen stations gain nodes over play time.</li></ul><span class="rec"><b>Rec</b>A. Drift changes catalogues, stock and prices behind the player and adds saved state for every station touched; the owner asked for nothing that needs it.</span></li>
     </ol>
   </div>
 </section>
@@ -439,7 +599,7 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <p><b>Why not move the player marker.</b> <code>PlayerSpaceshipMarker</code> has 443 readers in 131 non-test files: flight input, HUD, camera, the save's <code>SavedPlayer</code>, combat sides, docking. Moving it to a station would make each one meet a hull with no drive.</p>
       <p><b>What Switch means here.</b> The owner's purpose is to refit the station "with catalog items". A helm that points the camera and the Ship page at the station gives exactly that, keeps the physical rule (the player must be there, docked), and changes no ownership or body. The verb word stays Switch so it reads as the ship Switch.</p>
     </div></details>
-    <ol class="decisions" style="counter-reset: d 7">
+    <ol class="decisions" style="counter-reset: d 8">
       <li><span class="q">Switch entry point</span><ul class="opts"><li><b>A docked</b>: the Stations page's Docked row, owned and living, shows Switch.</li><li><b>B from anywhere</b>: every owned row in the Stations page shows Switch.</li><li><b>C Map</b>: an owned station mark has Switch.</li></ul><span class="rec"><b>Rec</b>A. It is the ship rule: two hulls together at one place. B is remote control the ship Switch refuses; C puts a verb on the Map, which the owner keeps for stations and job marks only.</span></li>
       <li><span class="q">What a station Switch moves</span><ul class="opts"><li><b>A hull swap</b> of a ship Switch.</li><li><b>B player marker</b> onto the station root.</li><li><b>C helm subject</b>: <code>StationHelm(Option&lt;Entity&gt;)</code>; the ship stays docked; camera, Ship page and Inventory follow the subject.</li></ul><span class="rec"><b>Rec</b>C. A and B fail as the explanation says. C touches the camera target and the Ship page subject only, and the refit half already takes any ship root.</span></li>
       <li><span class="q">Controls, camera and the way back</span><ul class="opts"><li><b>A orbit and back by Switch</b>: chase orbit about the station; no flight, no aim; Undock hidden; Switch on the ship's row returns.</li><li><b>B free camera</b>: the WASD rig flies round the station; Esc returns.</li><li><b>C turret aim</b> as on a ship, plus A.</li></ul><span class="rec"><b>Rec</b>A. One rig the player knows; the same verb in and out. B adds a second camera mode for one page; C hands the player a station's guns, which no request asks for.</span></li>
@@ -454,8 +614,8 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <thead><tr><th>Rule</th><th>Ship refit today</th><th>Station refit</th><th>Check</th></tr></thead>
       <tbody>
         <tr class="group"><td colspan="4">What the catalogue lists</td></tr>
-        <tr><td>Rows</td><td>The docked station's <code>StationBuilds</code></td><td>The station's own <code>StationBuilds</code>, grown by tier (decision 7); no drive family</td><td class="ev">rebuild.rs:196-231; station_layout.rs:807</td></tr>
-        <tr><td>Advancement gate</td><td>None at refit; the civilization knew the rows</td><td>A section shows when the craft tier reaches its tier; above it, dim with its tier chip, Place disabled, as a Craft row</td><td class="ev">approved crafting decision 7</td></tr>
+        <tr><td>Rows</td><td>The docked station's <code>StationBuilds</code></td><td>The station's own <code>StationBuilds</code>, grown by research (decision 1); no drive family</td><td class="ev">rebuild.rs:196-231; station_layout.rs:807</td></tr>
+        <tr><td>Advancement gate</td><td>None at refit; the civilization knew the rows</td><td>A section shows when the station has researched its node; else dim with its tier chip, Place disabled, as a Craft row</td><td class="ev">approved crafting decision 7; decision 1</td></tr>
         <tr class="group"><td colspan="4">What it costs</td></tr>
         <tr><td>Parts</td><td>Ship's hold first, then bought from the station</td><td>The station's own hold only; no market buys from itself</td><td class="ev">inventory.rs:2170-2177</td></tr>
         <tr><td>Credits</td><td>The recipe's credits, paid to the station</td><td>The recipe's credits from the station's balance, spent (a sink)</td><td class="ev">BuildRecipe: inventory.rs:1818-1840</td></tr>
@@ -483,10 +643,10 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
     <p class="note">Mock, not a frame; parts and credits are illustrative. A ghost that fails a station rule paints red at its socket, as a ship ghost does; no refusal line.</p>
     <details><summary>Show explanation</summary><div class="fold">
       <p><b>The generic half.</b> <code>add_design_section</code> already accepts any ship root, writes the design inline and spawns the section under the root's controller (<code>spaceship.rs:1879-1960</code>). A station root is one. The swap and delete observers are the same kind of code. So the build is the subject, catalogue, payment and station rules, not the apply.</p>
-      <p><b>Port rules.</b> The station generator already holds the geometry: <code>DesignPort::blocked_by</code> and the own-hull corridor test (<code>station_layout.rs:1700-1790</code>), on the shared berth geometry (<code>berth_room.rs</code>). A refit calls the same pure checks on the design after the change. The visitor extent comes from the generation value (decision 6), so research never makes old ports fail.</p>
+      <p><b>Port rules.</b> The station generator already holds the geometry: <code>DesignPort::blocked_by</code> and the own-hull corridor test (<code>station_layout.rs:1700-1790</code>), on the shared berth geometry (<code>berth_room.rs</code>). A refit calls the same pure checks on the design after the change. The visitor extent comes from the generation value (decision 1), so research never makes old ports fail.</p>
       <p><b>Payment.</b> An owned station's hold and balance are the player's, and the books already move items and credits in and out from anywhere (Give/Take, Credits In/Out). Paying from the station alone keeps one source and lets its Production lines feed its own refit. Credits are spent, as a worker's run fee is, so a station cannot refit for free.</p>
     </div></details>
-    <ol class="decisions" style="counter-reset: d 10">
+    <ol class="decisions" style="counter-reset: d 11">
       <li><span class="q">Who pays for a station refit</span><ul class="opts"><li><b>A station's books</b>: parts from its hold, the recipe's credits from its balance, spent.</li><li><b>B docked ship</b>: parts from the ship's hold, credits from the ship's balance.</li><li><b>C parts only</b>: no credits, as an owned station's craft fee is waived.</li></ul><span class="rec"><b>Rec</b>A. One source, the one Production feeds. B splits a station's build across two books; C drops the credit half that a ship refit pays today.</span></li>
       <li><span class="q">Station placement rules</span><ul class="opts"><li><b>A ship rules plus the station rules</b> in the table, checked on the design after the change, only for faults the change makes.</li><li><b>B ship rules only</b>.</li><li><b>C re-run the whole generated-layout check</b> after each change.</li></ul><span class="rec"><b>Rec</b>A. It keeps the owner's port rules (outward, every port holds a ship) for hand-built changes. B lets a turret close a port. C refuses most changes, because a generated layout also counts ports and turrets for its advancement.</span></li>
     </ol>
@@ -499,10 +659,11 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
     <div class="scroll"><table class="wide">
       <thead><tr><th>State</th><th>Live</th><th>Saved in</th><th>Today</th><th>Proof</th></tr></thead>
       <tbody>
-        <tr><td>Research value</td><td><code>StationResearch(f32)</code> on the station root</td><td>New required <code>FrozenStation.research</code>; written through on a frozen record</td><td class="mid">New</td><td>Round trip: research, save, Load, same craft tier and count to next</td></tr>
+        <tr><td>Researched set</td><td><code>StationResearch(BTreeSet&lt;ResearchNodeDesignId&gt;)</code> on the station root</td><td>New required <code>FrozenStation.research</code>; an unvisited station stores nothing, its set is generated</td><td class="mid">New</td><td>Round trip: research a node, save, Load; same set, tier, catalogue</td></tr>
+        <tr><td>Research in progress</td><td>A slot's <code>SlotWorkType::Research</code>, its banked seconds, <code>research_units</code> per node</td><td><code>StationLedger</code> in the save, as Production today</td><td class="mid">Extend</td><td>Continuity: a node half done, save, Load; same units and banked seconds; it completes at the same play time</td></tr>
         <tr><td>Generation value</td><td><code>StationAdvancement</code></td><td><code>FrozenStation.advancement</code></td><td class="y">Saved</td><td>Unchanged by Research (unit)</td></tr>
         <tr><td>Packs</td><td>Item stacks in holds</td><td>Holds and storage</td><td class="y">Saved</td><td>Covered by hold round trips</td></tr>
-        <tr><td>Grown catalogue</td><td><code>StationBuilds</code></td><td><code>FrozenStation.builds</code></td><td class="y">Saved</td><td>Round trip after a tier rise</td></tr>
+        <tr><td>Catalogue</td><td><code>StationBuilds</code>, derived from the set</td><td>Not saved: <code>FrozenStation.builds</code> dies, the set saves</td><td class="mid">Change</td><td>Round trip after a section node</td></tr>
         <tr><td>Refit station hull</td><td><code>SpaceshipDesign</code> inline, sections</td><td><code>FrozenShip</code> inside <code>FrozenStation</code></td><td class="y">Saved</td><td>Round trip: add a turret, save, Load, same sections and codes</td></tr>
         <tr><td>Station Switch</td><td><code>StationHelm</code></td><td>New required field on <code>SavedPlayer</code>: the station's <code>GeneratedBodyId</code> or none</td><td class="mid">New</td><td>Continuity: switched, save, Load; camera target and Ship page subject match</td></tr>
         <tr><td>Camera while switched</td><td>Chase rig state</td><td><code>SavedPlayer.view</code> (<code>CameraView</code>), now about the subject</td><td class="mid">Extend</td><td>Same continuity test</td></tr>
@@ -510,9 +671,9 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
         <tr><td>Format</td><td>-</td><td><code>WORLD_SAVE_VERSION</code> v0.18.0 bumps</td><td class="mid">Old worlds refused at the header</td><td>Header refusal test</td></tr>
       </tbody>
     </table></div>
-    <p class="note">Evidence: <code>nova_world_base/src/save/mod.rs:146</code>, <code>:336-405</code>, <code>:411-430</code>; <code>nova_scenario/src/objects/station.rs:626-641</code>; <code>save/interface.rs:325-347</code>. Research is instant, so no job is in flight to save. A save during the 30-frame Switch redock already waits (<code>station_hulls.rs:56-57</code>); a station Switch moves no body, so it has no such window.</p>
-    <ol class="decisions" style="counter-reset: d 12">
-      <li><span class="q">Saves and mods</span><ul class="opts"><li><b>A break and migrate</b>: new required fields, format bump, old worlds refused; the example mod gains nothing it must name except the role item's category; changelog <b>(breaking)</b>.</li><li><b>B optional fields</b> with a default of 0 research and no helm.</li></ul><span class="rec"><b>Rec</b>A. Owner rules: no backwards compatibility, old saves are never a cost, no <code>serde(default)</code>.</span></li>
+    <p class="note">Evidence: <code>nova_world_base/src/save/mod.rs:146</code>, <code>:336-405</code>, <code>:411-430</code>; <code>nova_scenario/src/objects/station.rs:626-641</code>; <code>save/interface.rs:325-347</code>. Research runs in Production slots, so it saves and settles exactly as Production does. A save during the 30-frame Switch redock already waits (<code>station_hulls.rs:56-57</code>); a station Switch moves no body, so it has no such window.</p>
+    <ol class="decisions" style="counter-reset: d 13">
+      <li><span class="q">Saves and mods</span><ul class="opts"><li><b>A break and migrate</b>: new required fields, format bump, old worlds refused; items write <code>market: Traded(...)</code>, authored stations write <code>research</code> for <code>builds</code>, the example mod migrates; changelog <b>(breaking)</b>.</li><li><b>B optional fields</b> with a default of the generated set and no helm.</li></ul><span class="rec"><b>Rec</b>A. Owner rules: no backwards compatibility, old saves are never a cost, no <code>serde(default)</code>.</span></li>
     </ol>
   </div>
 </section>
@@ -524,21 +685,33 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
       <thead><tr><th>Kind</th><th>Item</th><th>Evidence</th></tr></thead>
       <tbody>
         <tr class="group"><td colspan="3">Dies</td></tr>
-        <tr><td class="bad">Craft reads</td><td>Every crafting read of <code>StationAdvancement</code> moves to <code>craft_advancement()</code>; the raw component stays for generation readers only.</td><td class="ev">craft_job.rs:326-336; station_ledger.rs:2407-2425; craft.rs:541, :549; production/view.rs:387; stations/view.rs:222-238</td></tr>
+        <tr><td class="bad">Tier by advancement</td><td>The craft gate from advancement: <code>runs_at(Option&lt;f32&gt;)</code>, <code>reached_by</code> and <code>of</code> for crafting, <code>CraftStationAt.advancement</code>, <code>make_fault</code>'s advancement. Craft reads the researched set.</td><td class="ev">crafting.rs:104-129, :217-228, :572-580, :796-799, :927; craft_job.rs:324-337; station_ledger.rs:2495-2507</td></tr>
+        <tr><td class="bad">Per-part known draw</td><td><code>known()</code>'s per-part draw and its three guarantees; the draw moves to nodes, the guarantees to lint on the root.</td><td class="ev">ship_parts.rs:563-609</td></tr>
+        <tr><td class="bad">Stored catalogue</td><td><code>StationDesign.builds</code> and <code>FrozenStation.builds</code>: derived from the set. Authored stations write <code>research</code>.</td><td class="ev">station.rs:367-371; station_layout.rs:807</td></tr>
+        <tr><td class="bad">Section part lint</td><td><code>build_part_tier_fault</code>: replaced by the node closure rule.</td><td class="ev">crafting.rs:415-433; nova_assets/src/items.rs:293</td></tr>
+        <tr><td class="bad">Required item prices</td><td><code>price_lot</code>, <code>ask_cr</code>, <code>bid_cr</code> on every item become <code>market: Traded(...)</code> or <code>CraftOnly</code>.</td><td class="ev">inventory.rs:197-225</td></tr>
+        <tr><td class="bad">Every market deals in every item</td><td><code>market_deals_in</code> refuses a <code>CraftOnly</code> item everywhere.</td><td class="ev">inventory.rs:357-369</td></tr>
+        <tr><td class="bad">Slot runs a recipe only</td><td><code>ProductionSlot.make</code> becomes <code>Option&lt;SlotWorkType&gt;</code>.</td><td class="ev">station_ledger.rs:252-261</td></tr>
         <tr><td class="bad">Read-only subject</td><td><code>ShipViewSubject</code> as read-only only: it gains an editable kind for the station helm. Ships page Info keeps the read-only kind.</td><td class="ev">ship/sections.rs:26-37; ships/hull_info.rs</td></tr>
         <tr><td class="bad">Player-only site</td><td><code>StationSite</code>'s player query: refit, rebuild, delete, held part and ghost resolve the subject instead.</td><td class="ev">rebuild.rs:114-125, :436; ship/held.rs:108; ship/refit.rs</td></tr>
         <tr class="group"><td colspan="3">May break</td></tr>
+        <tr><td class="mid">World output</td><td>The same seed makes different catalogues, kits and ship parts: the draw is per node, and a 0.0 section behind a branch node (Twin PDC, Serpent, Lance) is no longer known at every advancement. Probe and example baselines that name parts may move.</td><td class="ev">ship_parts.rs:586; station_layout.rs:745-779</td></tr>
+        <tr><td class="mid">Ship generation</td><td>Layouts pick from <code>known()</code> by section advancement; a thinner known list at low rings may fail a role's slot fill. <b>Unverified</b>.</td><td class="ev">ship_layout.rs:1634, :2852, :3415</td></tr>
+        <tr><td class="mid">Job pools</td><td>Procure and Supply fall back to every non-Contraband item; without a fix a job asks for a pack.</td><td class="ev">nova_gameplay/src/jobs.rs:2528-2538, :3082-3090</td></tr>
+        <tr><td class="mid">Price readers</td><td>13 files read <code>ask_cr</code>, <code>bid_cr</code> or <code>price_lot</code>; the compiler lists them.</td><td class="ev">market.rs:453-462, :505-548; inventory/items.rs:862-867</td></tr>
+        <tr><td class="mid">Bonus readers</td><td>Each stat must read the set of the station it acts at, never the player's or the docked partner's by mistake.</td><td class="ev">-</td></tr>
         <tr><td class="mid">Camera</td><td>The rig reads the player root's hull envelope; a station is 100 to 1,500 m. Offset from the hull, not a ship value.</td><td class="ev">camera/rig.rs:183-184; memory: camera offset scales with hull</td></tr>
         <tr><td class="mid">Station AI</td><td>A turret added to a live station: does the station AI pick it up? <b>Unverified</b>.</td><td class="ev">station.rs:503-511</td></tr>
         <tr><td class="mid">Docking</td><td>An added port while a worker approaches; berth bookkeeping is a relationship and follows sections, but the approach plan is cached per dock. <b>Unverified</b>.</td><td class="ev">docking_section/connection.rs:226-238; flight/dock_corridor.rs</td></tr>
         <tr><td class="mid">Rocks</td><td>Sector clearance is measured at generation only; a grown station can reach a nearby rock unless the fit checks rocks.</td><td class="ev">nova_world/src/generation.rs:449, :598-603</td></tr>
-        <tr><td class="mid">Prices</td><td>Station value rises with each section; the bid of an owned station's hull and the SOS bill read section values.</td><td class="ev">station_buy.rs; parked_hull.rs</td></tr>
         <tr><td class="mid">Stock lint</td><td>A new category touches every match on <code>ItemCategoryType</code> and the Inventory filter.</td><td class="ev">nova_gameplay/src/inventory.rs:337-355</td></tr>
         <tr><td class="mid">Worker Switch</td><td>An owned ship on a station's books shows no ship Switch today; the station helm makes that gap more visible.</td><td class="ev">ships/view.rs:339-357</td></tr>
         <tr class="group"><td colspan="3">Fails loudly</td></tr>
-        <tr><td class="y">Lint, then load</td><td>No <code>ResearchPack</code> item, or one not in Research; <code>research_step</code> missing or outside (0, 0.25]; the pack recipe breaks the tier, value or mass rules.</td><td class="ev">crafting.rs:212-395; nova_authoring/src/lint_walk.rs</td></tr>
-        <tr><td class="y">Load</td><td>An old world: refused at its header. A frozen station without <code>research</code>, a player without the helm field: refused (deny_unknown_fields, required).</td><td class="ev">save/mod.rs:146</td></tr>
-        <tr><td class="y">Runtime</td><td>Research on a station not owned, or past the cap: refused, nothing taken, deny cue. A helm on a non-owned or dead station: panic in the handler; the pane offers Switch only where the rule allows.</td><td class="ev">station_ledger.rs:921-1052</td></tr>
+        <tr><td class="y">Lint, then load: tree</td><td>A duplicate or unknown node, recipe, section or pack id; a cycle; not exactly one root (no prerequisites, threshold 0, no cost, opens T1); a non-root node with no prerequisite, zero units, zero seconds or no packs; a threshold below a prerequisite's, below an opened section's advancement or below an opened recipe's tier floor; a station recipe or section opened by no node or by two; a ship recipe outside the root; a recipe whose tier node or whose station-made inputs' nodes are not in its node's closure; a section whose parts' nodes are not in its node's closure; a tier opened twice; a root that opens no part of some family, no turret or no cube hull; a pack above the node's tier; a bonus out of range or a stat sum past its cap.</td><td class="ev">new; crafting.rs:378-410 stays</td></tr>
+        <tr><td class="y">Lint, then load: packs</td><td>A Research item without <code>CraftOnly</code> or without a <code>ResearchPackDesign</code>; a pack design on an item outside Research; a <code>CraftOnly</code> item outside Research; a Research item with a market price, or listed in a station stock; a <code>CraftOnly</code> item as a recipe input. The value rule skips a Research output; mass and tier rules stay.</td><td class="ev">crafting.rs:435-532; nova_assets/src/items.rs:370-400</td></tr>
+        <tr><td class="y">Lint, then load: stations</td><td>An authored station <code>research</code> list without the root, with an unknown node or not closed under prerequisites.</td><td class="ev">new</td></tr>
+        <tr><td class="y">Load</td><td>An old world: refused at its header. A frozen station without <code>research</code>, a slot in the old form, a player without the helm field: refused (deny_unknown_fields, required).</td><td class="ev">save/mod.rs:146</td></tr>
+        <tr><td class="y">Runtime</td><td>Research on a station not owned, on a node already done or with a prerequisite missing: refused, slot unchanged, deny cue. A slot short of a unit's packs waits, as a recipe slot short of inputs. A helm on a non-owned or dead station: panic in the handler; the pane offers Switch only where the rule allows.</td><td class="ev">station_ledger.rs:921-1052; :270-288</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -550,12 +723,14 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
     <div class="scroll"><table class="wide">
       <thead><tr><th>#</th><th>Slice</th><th>What dies</th><th>Risk</th><th>Proof</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td>Research model: <code>ItemRoleType::ResearchPack</code>, <code>ItemCategoryType::Research</code> (filter, color, mask), the recipe in the builders, <code>research_step</code>, <code>StationResearch</code>, <code>craft_advancement()</code>, the frozen field, the save bump; <code>content gen</code>, lint, example mod.</td><td>Craft reads of the raw value.</td><td>Medium: every craft gate.</td><td>Unit: packs to next tier; generation readers never see research. Round trip of a researched frozen station.</td></tr>
-        <tr><td class="n">2</td><td>Research verb: <code>StationLedgerCommand::Research</code> live and frozen; the Stations detail row; catalogue growth by tier.</td><td>Nothing.</td><td>Low.</td><td>ECS: 17 packs lift a 0.08 station to T2 and the Steel row lights; at the cap Research disables.</td></tr>
-        <tr><td class="n">3</td><td>Station Switch: <code>StationHelm</code>, Switch on the Docked row and back, camera target, Ship page subject, Undock hidden, save field. Press-Switch step for the ship Switch too.</td><td>Read-only-only subject.</td><td>Medium: camera and pane readers.</td><td>ECS plus continuity: switched, save, Load. Example step presses <code>ShipsSwitch</code>.</td></tr>
-        <tr><td class="n">4</td><td>Station refit: subject-aware <code>StationSite</code>; station catalogue; payment from the station's books; station faults; rocks in the fit.</td><td>Player-only site.</td><td>High: refit, rebuild, delete share it.</td><td>Unit: a port into its own corridor refused; a turret in a corridor refused; a turret clear passes. Round trip of a refit station.</td></tr>
-        <tr><td class="n">5</td><td>Playable example <code>station_research_refit</code> (README row): docked at a small owned T1 station with packs aboard; Research to T2; Switch; add a PDC turret; Switch back. Frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Autopilot smoke: assert steps, PASS lines, frames.</td></tr>
-        <tr><td class="n">6</td><td>Docs and changelog: wiki crafting and stations pages; create pages for the role item and <code>research_step</code>; entries under the banner's headings, <b>(breaking)</b> where formats change.</td><td>Old text.</td><td>Low.</td><td>Read the docs back against slices 1 to 4.</td></tr>
+        <tr><td class="n">1</td><td>Packs and price form: <code>ItemMarketType</code>, <code>ItemCategoryType::Research</code> (filter, color, mask), <code>ResearchPackDesign</code> catalog, three pack items and recipes, the value-rule exemption, <code>market_deals_in</code>, job pools; <code>content gen</code>, lint, example mod.</td><td>Required item prices; every market deals in every item.</td><td>Medium: every price reader.</td><td>Unit: a Research output passes without a bid; Buy and Sell refuse a pack; no job pool holds a pack; lint faults for each pack rule.</td></tr>
+        <tr><td class="n">2</td><td>Tree content and generation: <code>ResearchNodeDesign</code>, <code>ResearchEffectType</code>, <code>ResearchStatType</code>, the base tree, tree lint, <code>generated_research</code>, <code>known()</code> from it, <code>StationResearch</code>, frozen field, catalogue and kit from the set, authored <code>research</code>, save bump.</td><td>Per-part draw; stored <code>builds</code>; part tier lint.</td><td>High: world generation.</td><td>Unit: the 0.05 set is the core and Twin PDC; a 0.31 set holds the T2 node; every set is closed under prerequisites; the root guarantees hold. Round trip of a frozen station's set.</td></tr>
+        <tr><td class="n">3</td><td>Craft gate from the set: <code>runs_at</code>, <code>CraftStationAt</code>, <code>make_fault</code>, the views, the tier chip.</td><td>Tier by advancement.</td><td>Medium: every craft gate.</td><td>Unit: at one advancement the generated set crafts exactly the recipes today's floors allow, minus undrawn branch recipes.</td></tr>
+        <tr><td class="n">4</td><td>Research runs: <code>SlotWorkType</code>, <code>research_units</code>, settle live and frozen, the Research view, bonuses at their readers.</td><td>Recipe-only slots.</td><td>Medium.</td><td>ECS: a slot with P1 packs researches Twin PDC at a 0.05 station and its section joins the catalogue; YARD's set is unchanged; a node half done saves and loads and finishes at the same play time; a node with a missing prerequisite is refused.</td></tr>
+        <tr><td class="n">5</td><td>Station Switch: <code>StationHelm</code>, Switch on the Docked row and back, camera target, Ship page subject, Undock hidden, save field. Press-Switch step for the ship Switch too.</td><td>Read-only-only subject.</td><td>Medium: camera and pane readers.</td><td>ECS plus continuity: switched, save, Load. Example step presses <code>ShipsSwitch</code>.</td></tr>
+        <tr><td class="n">6</td><td>Station refit: subject-aware <code>StationSite</code>; station catalogue; payment from the station's books; station faults; rocks in the fit.</td><td>Player-only site.</td><td>High: refit, rebuild, delete share it.</td><td>Unit: a port into its own corridor refused; a turret in a corridor refused; a turret clear passes. Round trip of a refit station.</td></tr>
+        <tr><td class="n">7</td><td>Playable example <code>station_research_refit</code> (README row): a small owned 0.05 station with P1 packs; research Twin PDC in a slot; Switch; add the twin turret; Switch back. Frames in both themes.</td><td>Nothing.</td><td>Low.</td><td>Autopilot smoke: assert steps, PASS lines, frames.</td></tr>
+        <tr><td class="n">8</td><td>Docs and changelog: wiki crafting, research and stations pages; create pages for nodes, packs and the price form; entries under the banner's headings, <b>(breaking)</b> where formats change.</td><td>Old text.</td><td>Low.</td><td>Read the docs back against slices 1 to 6.</td></tr>
       </tbody>
     </table></div>
     <ul class="plain">
@@ -571,19 +746,20 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
     <div class="scroll"><table class="mid-t">
       <thead><tr><th>#</th><th>Decision</th><th>Rec</th></tr></thead>
       <tbody>
-        <tr><td class="n">1</td><td>Pack recipe</td><td>One pack: Iron plate + Ceramic + Silicon, T1, Ship site</td></tr>
-        <tr><td class="n">2</td><td>How the game knows a pack</td><td>Role item <code>ResearchPack</code>, new Research category, <code>research_step</code> in the price table</td></tr>
-        <tr><td class="n">3</td><td>Where packs are consumed</td><td>Research row on the owned station's Stations detail, from its hold, from anywhere</td></tr>
-        <tr><td class="n">4</td><td>Whose advancement rises</td><td>The owned station's</td></tr>
-        <tr><td class="n">5</td><td>Step, cap, curve</td><td>Linear 0.01 a pack, cap 0.5 (T3 floor)</td></tr>
-        <tr><td class="n">6</td><td>Generation apart from crafting</td><td>Two values: generation stays, saved <code>StationResearch</code> adds for crafting only</td></tr>
-        <tr><td class="n">7</td><td>Catalogue rows</td><td>Grow by tier on an owned station; nothing added to the hull</td></tr>
-        <tr><td class="n">8</td><td>Switch entry</td><td>Docked at the owned, living station, Stations page</td></tr>
-        <tr><td class="n">9</td><td>What Switch moves</td><td>A helm subject; ship stays docked; no swap, no marker move</td></tr>
-        <tr><td class="n">10</td><td>Controls and way back</td><td>Chase orbit, no flight or aim, Switch back on the ship's row</td></tr>
-        <tr><td class="n">11</td><td>Refit payment</td><td>The station's own hold and balance; credits spent</td></tr>
-        <tr><td class="n">12</td><td>Placement rules</td><td>Ship rules plus outward ports, every port holds a ship, no drive, kept port, 2 km; new faults only</td></tr>
-        <tr><td class="n">13</td><td>Saves and mods</td><td>Break and migrate <b>(breaking)</b></td></tr>
+        <tr><td class="n">1</td><td>What research gates</td><td>The tree: tier nodes open T2 and T3, branch nodes open station recipes, sections and bonuses; advancement seeds the first set</td></tr>
+        <tr><td class="n">2</td><td>Whose tree</td><td>Each station's own set, saved</td></tr>
+        <tr><td class="n">3</td><td>Generated set</td><td>Threshold; spine always, branch nodes drawn at 0.5 per civilization; prerequisites first</td></tr>
+        <tr><td class="n">4</td><td>Known parts for ships</td><td>From the civilization's generated set</td></tr>
+        <tr><td class="n">5</td><td>Packs</td><td>Three craft-only tier packs, <code>ResearchPackDesign { item, tier }</code>, <code>market: CraftOnly</code> <b>(breaking)</b></td></tr>
+        <tr><td class="n">6</td><td>How research runs</td><td>In Production slots, unit by unit, saved with the ledger</td></tr>
+        <tr><td class="n">7</td><td>Bonuses</td><td>Four stats now: craft time, ammo time, refit cost, storage</td></tr>
+        <tr><td class="n">8</td><td>AI stations research</td><td>No</td></tr>
+        <tr><td class="n">9</td><td>Switch entry</td><td>Docked at the owned, living station, Stations page</td></tr>
+        <tr><td class="n">10</td><td>What Switch moves</td><td>A helm subject; ship stays docked; no swap, no marker move</td></tr>
+        <tr><td class="n">11</td><td>Controls and way back</td><td>Chase orbit, no flight or aim, Switch back on the ship's row</td></tr>
+        <tr><td class="n">12</td><td>Refit payment</td><td>The station's own hold and balance; credits spent</td></tr>
+        <tr><td class="n">13</td><td>Placement rules</td><td>Ship rules plus outward ports, every port holds a ship, no drive, kept port, 2 km; new faults only</td></tr>
+        <tr><td class="n">14</td><td>Saves and mods</td><td>Break and migrate <b>(breaking)</b></td></tr>
       </tbody>
     </table></div>
   </div>
@@ -593,98 +769,192 @@ p code, li code, .verdict code { overflow-wrap: anywhere; }
 <script>
 (function () {
   "use strict";
-  var FLOOR = [0, 0.25, 0.5];
-  var CAP = 0.5;
-  var ORE = { iron: 2, carbon: 2, stone: 4, ice: 1 };
-  var ASK = 128, LINE_S = 44;
-  var UNLOCK = {
-    2: { recipes: ["Steel", "Armor plate", "Torpedo"], sections: "sections at advancement 0.25 to 0.49" },
-    3: { recipes: ["Carbon fibre", "Composite", "Rail slug"], sections: "sections at 0.5 and up (heavy railgun 0.6)" }
-  };
-  var gen = document.getElementById("rw-gen");
-  var packs = document.getElementById("rw-packs");
-  var genRo = document.getElementById("rw-gen-ro");
-  var packsRo = document.getElementById("rw-packs-ro");
-  var band = document.getElementById("rw-band");
-  var stats = document.getElementById("rw-stats");
-  var unl = document.getElementById("rw-unl");
-  var stepButtons = document.querySelectorAll("#rw button[data-step]");
-  var step = 0.01;
+  var D = {"nodes":[{"id":"core","name":"T1 core","col":0,"row":4,"tier":1,"thr":0.0,"req":[],"units":0,"per":{},"secs":0,"eff":[["tier","T1"],["recipes",["Iron plate","Graphite","Water","Ceramic","Silicon"]],["ship",["Frame","Panel","Mechanism","Circuit","Nozzle","Capacitor","Hull plate","PDC round","Repair kit","Medkit","Research pack"]],["sections",["Light Hull","Basic Thruster","Basic Controller","PDC Turret (Kinetic)","Docking Port","Cargo Intake","Mining Beam"]]]},{"id":"twin_pdc","name":"Twin PDC","col":1,"row":2,"tier":1,"thr":0.04,"req":["core"],"units":10,"per":{"P1":1},"secs":20,"eff":[["sections",["Twin PDC Turret (Kinetic)"]]]},{"id":"torpedo_bays","name":"Torpedo bays","col":1,"row":3,"tier":1,"thr":0.08,"req":["core"],"units":15,"per":{"P1":1},"secs":20,"eff":[["sections",["Torpedo Bay (Serpent)","Torpedo Bay (Lance)"]]]},{"id":"line_speed_1","name":"Line speed I","col":1,"row":4,"tier":1,"thr":0.1,"req":["core"],"units":20,"per":{"P1":1},"secs":20,"eff":[["bonus","CraftTime",-10]]},{"id":"ammo_time_1","name":"Ammo time I","col":1,"row":5,"tier":1,"thr":0.12,"req":["core"],"units":15,"per":{"P1":1},"secs":20,"eff":[["bonus","AmmoTime",-20]]},{"id":"truss","name":"Truss frames","col":1,"row":6,"tier":1,"thr":0.2,"req":["core"],"units":20,"per":{"P1":1},"secs":20,"eff":[["sections",["Truss Section"]]]},{"id":"t2","name":"T2 metallurgy","col":2,"row":4,"tier":2,"thr":0.25,"req":["twin_pdc","torpedo_bays","line_speed_1"],"units":40,"per":{"P1":1},"secs":30,"eff":[["tier","T2"],["recipes",["Steel","Advanced research pack"]]]},{"id":"pierce","name":"Pierce PDC","col":3,"row":0,"tier":2,"thr":0.25,"req":["t2"],"units":10,"per":{"P1":2,"P2":1},"secs":30,"eff":[["sections",["PDC Turret (Pierce)","Twin PDC Turret (Pierce)"]]]},{"id":"vector","name":"Vector thrust","col":3,"row":1,"tier":2,"thr":0.25,"req":["t2"],"units":10,"per":{"P1":2,"P2":1},"secs":30,"eff":[["sections",["Vector Thruster"]]]},{"id":"torpedoes","name":"Torpedoes","col":3,"row":2,"tier":2,"thr":0.27,"req":["t2","torpedo_bays"],"units":15,"per":{"P1":1,"P2":1},"secs":30,"eff":[["recipes",["Torpedo"]],["sections",["Torpedo Bay (Dart)"]]]},{"id":"armor","name":"Armor plate","col":3,"row":3,"tier":2,"thr":0.3,"req":["t2"],"units":20,"per":{"P1":1,"P2":1},"secs":30,"eff":[["recipes",["Armor plate"]],["sections",["Reinforced Hull","Armoured Controller"]]]},{"id":"freight","name":"Freight hulls","col":3,"row":4,"tier":2,"thr":0.3,"req":["t2"],"units":20,"per":{"P1":1,"P2":1},"secs":30,"eff":[["sections",["Cargo Hull","Tank Hull","Wide-Gate Docking Port"]]]},{"id":"deep_mining","name":"Deep mining","col":3,"row":5,"tier":2,"thr":0.3,"req":["t2"],"units":15,"per":{"P1":1,"P2":1},"secs":30,"eff":[["sections",["Wide Intake","Long Mining Beam"]]]},{"id":"line_speed_2","name":"Line speed II","col":3,"row":6,"tier":2,"thr":0.35,"req":["t2","line_speed_1"],"units":30,"per":{"P1":1,"P2":1},"secs":30,"eff":[["bonus","CraftTime",-10]]},{"id":"refit_cost_1","name":"Refit cost I","col":3,"row":7,"tier":2,"thr":0.35,"req":["t2"],"units":25,"per":{"P2":1},"secs":30,"eff":[["bonus","RefitCost",-15]]},{"id":"storage","name":"Storage I","col":3,"row":8,"tier":2,"thr":0.4,"req":["t2"],"units":25,"per":{"P2":1},"secs":30,"eff":[["bonus","StorageCap",25]]},{"id":"t3","name":"T3 composites","col":4,"row":4,"tier":3,"thr":0.5,"req":["armor","freight","line_speed_2"],"units":40,"per":{"P1":1,"P2":1},"secs":45,"eff":[["tier","T3"],["recipes",["Carbon fibre","Composite","Expert research pack"]]]},{"id":"railgun","name":"Railgun","col":5,"row":1.5,"tier":3,"thr":0.5,"req":["t3","pierce"],"units":20,"per":{"P2":1,"P3":1},"secs":45,"eff":[["recipes",["Rail slug"]],["sections",["Railgun Lance"]]]},{"id":"capital","name":"Capital thrust","col":5,"row":2.5,"tier":3,"thr":0.5,"req":["t3","vector"],"units":20,"per":{"P2":1,"P3":1},"secs":45,"eff":[["sections",["Capital Thruster"]]]},{"id":"solar","name":"Solar panels","col":5,"row":3.5,"tier":3,"thr":0.5,"req":["t3"],"units":15,"per":{"P2":1,"P3":1},"secs":45,"eff":[["sections",["Solar Panel"]]]},{"id":"ammo_time_2","name":"Ammo time II","col":5,"row":4.5,"tier":3,"thr":0.55,"req":["t3","ammo_time_1","torpedoes"],"units":25,"per":{"P3":1},"secs":45,"eff":[["bonus","AmmoTime",-20]]},{"id":"line_speed_3","name":"Line speed III","col":5,"row":5.5,"tier":3,"thr":0.6,"req":["t3","line_speed_2"],"units":30,"per":{"P1":1,"P2":1,"P3":1},"secs":60,"eff":[["bonus","CraftTime",-10]]},{"id":"refit_cost_2","name":"Refit cost II","col":5,"row":6.5,"tier":3,"thr":0.6,"req":["t3","refit_cost_1"],"units":30,"per":{"P3":1},"secs":45,"eff":[["bonus","RefitCost",-15]]},{"id":"heavy_rail","name":"Heavy railgun","col":6,"row":1.5,"tier":3,"thr":0.6,"req":["railgun"],"units":30,"per":{"P2":1,"P3":1},"secs":60,"eff":[["sections",["Heavy Lance"]]]}],"packs":{"P1":{"name":"Research pack","tier":1,"ore":{"iron":2,"carbon":2,"stone":4,"ice":1},"steps":6,"secs":44},"P2":{"name":"Advanced research pack","tier":2,"ore":{"iron":8,"carbon":4,"stone":4,"ice":1},"steps":13,"secs":106},"P3":{"name":"Expert research pack","tier":3,"ore":{"iron":6,"carbon":20,"stone":4,"ice":1},"steps":23,"secs":212}},"stats":{"CraftTime":"Station recipe time","AmmoTime":"Ammo time on lines","RefitCost":"Refit credits","StorageCap":"Storage cap"}};
   var NS = "http://www.w3.org/2000/svg";
-  var EPS = 1e-9;
+  var CHANCE = 0.5, W = 122, H = 30, CX = 138, RY = 40, TOP = 36;
+  var nodes = D.nodes, packs = D.packs, by = {};
+  nodes.forEach(function (n) { by[n.id] = n; });
+  var order = nodes.slice().sort(function (a, b) { return a.col - b.col || a.row - b.row; });
+  var stations = [
+    { name: "HOME", gen: 0.05, civ: "home-civilization", set: null },
+    { name: "YARD", gen: 0.31, civ: "yard-civilization", set: null }
+  ];
+  var cur = 0, sel = "core";
+  var svg = document.getElementById("rt-tree");
+  var info = document.getElementById("rt-info");
+  var stats = document.getElementById("rt-stats");
+  var gen = document.getElementById("rt-gen");
+  var genRo = document.getElementById("rt-gen-ro");
+  var stButtons = document.querySelectorAll("#rt button[data-st]");
 
-  function tierOf(a) { return a + EPS >= FLOOR[2] ? 3 : a + EPS >= FLOOR[1] ? 2 : 1; }
-  function x(a) { return 40 + a * 560; }
+  function closure(id, acc) {
+    acc = acc || {};
+    if (acc[id]) { return acc; }
+    acc[id] = true;
+    by[id].req.forEach(function (r) { closure(r, acc); });
+    return acc;
+  }
+  var spine = { core: true };
+  nodes.forEach(function (n) {
+    if (n.eff.some(function (e) { return e[0] === "tier"; })) { closure(n.id, spine); }
+  });
+  function draw(civ, id) {
+    var h = 0x811c9dc5, s = civ + "/" + id;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h / 4294967296;
+  }
+  function generated(st) {
+    var set = {};
+    order.forEach(function (n) {
+      var reqs = n.req.every(function (r) { return set[r]; });
+      if (n.thr <= st.gen + 1e-9 && reqs && (spine[n.id] || draw(st.civ, n.id) < CHANCE)) { set[n.id] = true; }
+    });
+    return set;
+  }
+  stations.forEach(function (st) { st.set = generated(st); });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function chip(t) { return '<span class="tier t' + t + '">T' + t + "</span>"; }
+  function state(set, id) {
+    if (set[id]) { return "done"; }
+    return by[id].req.every(function (r) { return set[r]; }) ? "open" : "locked";
+  }
+  function tag(s) {
+    return s === "done" ? '<span class="tag ok">researched</span>' : s === "open" ? '<span class="tag nav">available</span>' : '<span class="tag bad">locked</span>';
+  }
   function el(name, attrs, text) {
     var e = document.createElementNS(NS, name);
     for (var k in attrs) { e.setAttribute(k, attrs[k]); }
     if (text !== undefined) { e.textContent = text; }
     return e;
   }
-  function chip(t) { return '<span class="tier t' + t + '">T' + t + "</span>"; }
-  function stat(k, v, s, cls) {
-    return '<div class="stat"><span class="k">' + k + '</span><span class="v' + (cls ? " " + cls : "") + '">' + v + '</span><span class="s">' + s + "</span></div>";
-  }
+  function px(n) { return 10 + n.col * CX; }
+  function py(n) { return TOP + n.row * RY; }
 
-  function render() {
-    var g = parseFloat(gen.value);
-    var p = parseInt(packs.value, 10);
-    var room = Math.max(0, CAP - g);
-    var maxUse = room <= EPS ? 0 : Math.ceil(room / step - EPS);
-    var used = Math.min(p, maxUse);
-    var craft = Math.min(g + used * step, Math.max(g, CAP));
-    var tg = tierOf(g), tc = tierOf(craft);
-    var toNext = "-";
-    if (tc < 3) {
-      toNext = String(Math.ceil((FLOOR[tc] - craft) / step - EPS));
-    }
-    genRo.textContent = g.toFixed(2) + "  ports " + (4 + Math.floor(6 * g)) + "  turrets " + (4 + Math.floor(12 * g));
-    packsRo.textContent = p + (p > used ? "  (" + used + " used)" : "");
-
-    while (band.lastChild && band.lastChild.nodeName !== "title") { band.removeChild(band.lastChild); }
-    [[0, 0.25, 1], [0.25, 0.5, 2], [0.5, 1, 3]].forEach(function (b) {
-      band.appendChild(el("rect", { "class": "b0", x: x(b[0]), y: 30, width: x(b[1]) - x(b[0]) - 2, height: 40 }));
-      band.appendChild(el("text", { "class": "genl", x: x(b[0]) + 6, y: 46 }, "T" + b[2]));
-    });
-    band.appendChild(el("rect", { "class": "fill", x: x(g), y: 30, width: Math.max(0, x(craft) - x(g)), height: 40 }));
-    [0, 0.25, 0.5, 0.75, 1].forEach(function (a) {
-      band.appendChild(el("text", { "class": "genl", x: x(a), y: 88, "text-anchor": "middle" }, a.toFixed(2)));
-    });
-    var capA = Math.max(g, CAP);
-    band.appendChild(el("line", { "class": "cap", x1: x(capA), y1: 22, x2: x(capA), y2: 78 }));
-    band.appendChild(el("text", { "class": "capl", x: x(capA) + 4, y: 20 }, "cap " + capA.toFixed(2)));
-    band.appendChild(el("line", { "class": "gen", x1: x(g), y1: 26, x2: x(g), y2: 108 }));
-    band.appendChild(el("text", { "class": "genl", x: Math.min(x(g), 470), y: 122 }, "generation " + g.toFixed(2) + ": looks, ports, turrets fixed"));
-    band.appendChild(el("line", { "class": "craft", x1: x(craft), y1: 26, x2: x(craft), y2: 74 }));
-    band.appendChild(el("text", { "class": "craftl", x: Math.min(x(craft) + 4, 560), y: 104 }, "craft " + craft.toFixed(2)));
-
-    var oreTotal = used * (ORE.iron + ORE.carbon + ORE.stone + ORE.ice);
-    stats.innerHTML =
-      stat("Generated tier", "T" + tg, "hull, stock, roster: never change") +
-      stat("Craft tier", "T" + tc, "value " + craft.toFixed(3), tc > tg ? "" : "mid") +
-      stat("Packs used", String(used), p > used ? (p - used) + " stay in the hold" : "of " + p) +
-      stat("Packs to next tier", toNext, tc < 3 ? "to " + FLOOR[tc].toFixed(2) : "at the cap") +
-      stat("Ore", String(oreTotal), (used * ORE.iron) + " iron, " + (used * ORE.carbon) + " carbon, " + (used * ORE.stone) + " stone, " + (used * ORE.ice) + " ice") +
-      stat("At ask", (used * ASK).toLocaleString("en-US") + " cr", Math.round(used * LINE_S / 60) + " min on one line");
-
-    var rows = "";
-    [2, 3].forEach(function (t) {
-      var on = tc >= t;
-      var from = tg >= t ? " (generated)" : on ? " (research)" : "";
-      rows += '<div class="row' + (on ? "" : " off") + '">' + chip(t) + " " + UNLOCK[t].recipes.join(", ") + "; " + UNLOCK[t].sections + from + "</div>";
-    });
-    unl.innerHTML = rows;
-  }
-
-  stepButtons.forEach(function (b) {
-    b.addEventListener("click", function () {
-      step = parseFloat(b.getAttribute("data-step"));
-      stepButtons.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
-      render();
+  var maxRow = Math.max.apply(null, nodes.map(function (n) { return n.row; }));
+  var maxCol = Math.max.apply(null, nodes.map(function (n) { return n.col; }));
+  var VW = 20 + maxCol * CX + W, VH = TOP + maxRow * RY + H + 10;
+  svg.setAttribute("viewBox", "0 0 " + VW + " " + VH);
+  svg.setAttribute("width", VW);
+  svg.setAttribute("height", VH);
+  [[0, 1, 1], [2, 3, 2], [4, maxCol, 3]].forEach(function (b) {
+    var x0 = 4 + b[0] * CX, x1 = 16 + b[1] * CX + W;
+    svg.appendChild(el("rect", { "class": "tb t" + b[2], x: x0, y: 4, width: x1 - x0, height: VH - 8 }));
+    svg.appendChild(el("text", { "class": "colh", x: x0 + 6, y: 20 }, "T" + b[2]));
+  });
+  var edgeEls = [];
+  nodes.forEach(function (n) {
+    n.req.forEach(function (r) {
+      var a = by[r], x1 = px(a) + W, y1 = py(a) + H / 2, x2 = px(n), y2 = py(n) + H / 2, mx = (x1 + x2) / 2;
+      var p = el("path", { "class": "edge", d: "M" + x1 + "," + y1 + " C" + mx + "," + y1 + " " + mx + "," + y2 + " " + x2 + "," + y2 });
+      p.dataset.from = r; p.dataset.to = n.id;
+      svg.appendChild(p);
+      edgeEls.push(p);
     });
   });
-  gen.addEventListener("input", render);
-  packs.addEventListener("input", render);
+  var nodeEls = {};
+  nodes.forEach(function (n) {
+    var g = el("g", { "class": "node", tabindex: "0", role: "button", "data-tier": n.tier, "aria-label": n.name + ", T" + n.tier });
+    g.appendChild(el("rect", { x: px(n), y: py(n), width: W, height: H }));
+    g.appendChild(el("text", { "class": "lbl", x: px(n) + 8, y: py(n) + 19 }, n.name));
+    if (spine[n.id]) { g.appendChild(el("rect", { "class": "spn", x: px(n), y: py(n), width: 4, height: H })); }
+    g.addEventListener("click", function () { sel = n.id; render(); });
+    g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); sel = n.id; render(); } });
+    svg.appendChild(g);
+    nodeEls[n.id] = g;
+  });
+
+  function effText(e) {
+    if (e[0] === "tier") { return "Craft tier " + chip(e[1].slice(1)); }
+    if (e[0] === "recipes") { return "Station recipes: " + esc(e[1].join(", ")); }
+    if (e[0] === "ship") { return "Ship recipes on lines: " + esc(e[1].join(", ")); }
+    if (e[0] === "sections") { return "Sections: " + esc(e[1].join(", ")); }
+    return esc(D.stats[e[1]]) + " " + (e[2] > 0 ? "+" : "") + e[2] + "%";
+  }
+  function nodePacks(n) {
+    var out = {};
+    Object.keys(n.per).forEach(function (p) { out[p] = n.per[p] * n.units; });
+    return out;
+  }
+  function ore(counts) {
+    var o = { iron: 0, carbon: 0, stone: 0, ice: 0 };
+    Object.keys(counts).forEach(function (p) { Object.keys(o).forEach(function (k) { o[k] += packs[p].ore[k] * counts[p]; }); });
+    return o;
+  }
+  function oreText(o) { return o.iron + " iron, " + o.carbon + " carbon, " + o.stone + " stone, " + o.ice + " ice"; }
+  function oreSum(o) { return o.iron + o.carbon + o.stone + o.ice; }
+  function mins(s) { return s >= 3600 ? (s / 3600).toFixed(1) + " h" : Math.round(s / 60) + " min"; }
+
+  function render() {
+    var st = stations[cur], set = st.set;
+    gen.value = st.gen;
+    genRo.textContent = st.gen.toFixed(2);
+    stButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(+b.getAttribute("data-st") === cur)); });
+    var up = closure(sel, {});
+    nodes.forEach(function (n) {
+      var g = nodeEls[n.id], s = state(set, n.id);
+      g.setAttribute("class", "node " + s + (n.id === sel ? " sel" : up[n.id] ? " up" : by[n.id].req.indexOf(sel) >= 0 ? " down" : ""));
+    });
+    edgeEls.forEach(function (p) {
+      var c = "edge";
+      if (up[p.dataset.to] && up[p.dataset.from]) { c += " in"; }
+      if (p.dataset.from === sel) { c += " out"; }
+      p.setAttribute("class", c);
+    });
+
+    var n = by[sel], s = state(set, sel), np = nodePacks(n), o = ore(np);
+    var needs = n.req.length ? n.req.map(function (r) { return esc(by[r].name) + " " + tag(state(set, r)); }).join("<br>") : "-";
+    var cost = n.units ? Object.keys(np).map(function (p) { return np[p] + " " + esc(packs[p].name) + " " + chip(packs[p].tier); }).join("<br>") : "-";
+    var time = n.units ? n.units + " units x " + n.secs + " s = " + mins(n.units * n.secs) + " on one slot" : "-";
+    var genTxt = n.thr.toFixed(2) + (spine[n.id] ? " always" : " drawn") + " / " + (draw(st.civ, n.id) < CHANCE || spine[n.id] ? "in" : "out") + " for " + st.name;
+    info.innerHTML = '<div class="rt-head"><b>' + esc(n.name) + "</b> " + chip(n.tier) + " " + tag(s) +
+      ' <button type="button" id="rt-do"' + (s === "open" ? "" : " disabled") + ">Research at " + st.name + "</button></div>" +
+      '<dl class="rt-dl"><dt>Needs</dt><dd>' + needs + "</dd><dt>Cost</dt><dd>" + cost + "</dd><dt>Time</dt><dd>" + time +
+      "</dd><dt>Ore</dt><dd>" + (n.units ? oreSum(o) + ": " + oreText(o) : "-") + "</dd><dt>Effect</dt><dd>" + n.eff.map(effText).join("<br>") +
+      "</dd><dt>Generation</dt><dd>" + genTxt + "</dd></dl>";
+    var btn = document.getElementById("rt-do");
+    btn.addEventListener("click", function () { st.set[sel] = true; render(); });
+
+    var base = generated(st), spent = { P1: 0, P2: 0, P3: 0 }, slot = 0, count = 0, secN = 0, recN = 0, tier = 1;
+    nodes.forEach(function (m) {
+      if (!set[m.id]) { return; }
+      count++;
+      m.eff.forEach(function (e) {
+        if (e[0] === "sections") { secN += e[1].length; }
+        if (e[0] === "recipes") { recN += e[1].length; }
+        if (e[0] === "tier") { tier = Math.max(tier, +e[1].slice(1)); }
+      });
+      if (!base[m.id]) {
+        var mp = nodePacks(m);
+        Object.keys(mp).forEach(function (p) { spent[p] += mp[p]; });
+        slot += m.units * m.secs;
+      }
+    });
+    var so = ore(spent);
+    function stat(k, v, sub) { return '<div class="stat"><span class="k">' + k + '</span><span class="v">' + v + '</span><span class="s">' + sub + "</span></div>"; }
+    stats.innerHTML =
+      stat("Craft tier", chip(tier), st.name) +
+      stat("Nodes", count + " / " + nodes.length, "researched here") +
+      stat("Sections", secN + " / 26", "catalogue here") +
+      stat("Station recipes", recN + " / 13", "run here") +
+      stat("Packs since generated", spent.P1 + " / " + spent.P2 + " / " + spent.P3, "P1 / P2 / P3") +
+      stat("Ore", String(oreSum(so)), oreText(so)) +
+      stat("Slot time", mins(slot), "one slot, research only");
+  }
+
+  stButtons.forEach(function (b) {
+    b.addEventListener("click", function () { cur = +b.getAttribute("data-st"); render(); });
+  });
+  gen.addEventListener("input", function () {
+    var st = stations[cur];
+    st.gen = parseFloat(gen.value);
+    st.set = generated(st);
+    render();
+  });
+  document.getElementById("rt-reset").addEventListener("click", function () {
+    stations[cur].set = generated(stations[cur]);
+    render();
+  });
   render();
 })();
 </script>
