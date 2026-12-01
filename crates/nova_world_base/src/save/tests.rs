@@ -342,6 +342,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         ship_orders: Vec::new(),
         ship_legs: Vec::new(),
         dock_forecasts: Vec::new(),
+        contacts: super::SavedContacts::default(),
         rng: <WyRand as rand::SeedableRng>::from_seed(7u64.to_ne_bytes()),
         scenario: saved_scenario(),
         chart: Chart::default(),

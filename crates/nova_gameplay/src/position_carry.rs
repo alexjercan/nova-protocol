@@ -329,15 +329,33 @@ struct ThawedSleep {
 /// `FixedUpdate`. A loaded ship's first tick then read a wrong mass and centre
 /// of mass, and flew that tick on another thrust authority and hull radius
 /// than the saved world. The same arithmetic as avian keeps the two equal bit
-/// for bit.
+/// for bit, down to the sign of a zero: avian copies the pose of a root
+/// body's direct child as it stands and composes only below it, so an
+/// identity product here turned a saved `-0.0` into `0.0`. The write
+/// compares bits, not values: a spawn can place a collider at `0.0` where
+/// the frame product reads `-0.0`, which `==` takes as equal, and avian
+/// then keeps the spawn's sign where the saved world kept the product's.
 fn place_thawed_colliders(
     q_thawed: Query<(&Transform, Option<&ChildOf>, &Children), With<ThawedSleep>>,
     q_parent: Query<&Transform>,
     q_node: Query<(&Transform, Option<&Children>, Has<RigidBody>)>,
     mut q_collider: Query<&mut ColliderTransform>,
 ) {
+    /// How a frame places its children: avian's `propagate_collider_transforms`
+    /// for the children of a hierarchy root, and its recursion below that.
+    #[derive(Clone, Copy)]
+    enum Frame {
+        Root(Vec3),
+        Inner(ColliderTransform),
+    }
+    fn bits(at: &ColliderTransform) -> [u32; 10] {
+        let [x, y, z] = at.translation.to_array();
+        let [i, j, k, w] = at.rotation.to_array();
+        let [a, b, c] = at.scale.to_array();
+        [x, y, z, i, j, k, w, a, b, c].map(f32::to_bits)
+    }
     fn place(
-        frame: ColliderTransform,
+        frame: Frame,
         children: &Children,
         q_node: &Query<(&Transform, Option<&Children>, Has<RigidBody>)>,
         q_collider: &mut Query<&mut ColliderTransform>,
@@ -350,26 +368,35 @@ fn place_thawed_colliders(
                 continue;
             }
             let local = ColliderTransform::from(*transform);
-            let placed = ColliderTransform {
-                translation: frame.transform_point(local.translation),
-                rotation: frame.rotation * local.rotation,
-                scale: frame.scale * local.scale,
+            let placed = match frame {
+                Frame::Root(scale) => ColliderTransform {
+                    translation: scale * local.translation,
+                    rotation: local.rotation,
+                    scale: scale * local.scale,
+                },
+                Frame::Inner(frame) => ColliderTransform {
+                    translation: frame.transform_point(local.translation),
+                    rotation: frame.rotation * local.rotation,
+                    scale: frame.scale * local.scale,
+                },
             };
             if let Ok(mut collider) = q_collider.get_mut(child) {
-                collider.set_if_neq(placed);
+                if bits(&collider) != bits(&placed) {
+                    *collider = placed;
+                }
             }
             if let Some(grandchildren) = grandchildren {
-                place(placed, grandchildren, q_node, q_collider);
+                place(Frame::Inner(placed), grandchildren, q_node, q_collider);
             }
         }
     }
     for (transform, parent, children) in &q_thawed {
-        let parent_scale = parent
-            .and_then(|parent| q_parent.get(parent.parent()).ok())
-            .map_or(Vec3::ONE, |parent| parent.scale);
-        let frame = ColliderTransform {
-            scale: parent_scale * transform.scale,
-            ..default()
+        let frame = match parent.and_then(|parent| q_parent.get(parent.parent()).ok()) {
+            None => Frame::Root(transform.scale),
+            Some(parent) => Frame::Inner(ColliderTransform {
+                scale: parent.scale * transform.scale,
+                ..default()
+            }),
         };
         place(frame, children, &q_node, &mut q_collider);
     }
@@ -590,7 +617,24 @@ fn restore_thawed_sleep(
 /// contacts, and then sleeps with them, as it slept in the saved world. The
 /// timer write is dated to the last step, as [`restore_thawed_sleep`] dates
 /// the pose.
+///
+/// When the step put the saved contacts back
+/// ([`crate::contact_carry::CarriedContacts`]), every pair already sleeps or
+/// wakes as it did in the saved world. Putting a body to sleep would move
+/// its awake pairs to the sleeping list and drop their constraints, so the
+/// awake pairs read as asleep while the bodies go to sleep.
 fn sleep_thawed_bodies(world: &mut World) {
+    let restored = crate::contact_carry::take_restored_mark(world);
+    if restored {
+        crate::contact_carry::mask_awake_pairs(world, true);
+    }
+    sleep_thawed(world);
+    if restored {
+        crate::contact_carry::mask_awake_pairs(world, false);
+    }
+}
+
+fn sleep_thawed(world: &mut World) {
     let last_step = world.resource::<LastPhysicsTick>().0;
     let thawed: Vec<(Entity, ThawedSleep)> = world
         .query::<(Entity, &ThawedSleep)>()

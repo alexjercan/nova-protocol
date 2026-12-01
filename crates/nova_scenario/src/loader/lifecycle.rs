@@ -964,6 +964,8 @@ pub(super) fn on_player_spaceship_destroyed(
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use bevy::ecs::system::RunSystemOnce;
 
     use super::*;
@@ -2031,10 +2033,10 @@ mod tests {
             .world()
             .resource::<Assets<AudioSource>>()
             .reserve_handle();
-        let now = app.world().resource::<Time<Virtual>>().elapsed_secs();
+        let now = app.world().resource::<Time<Virtual>>().elapsed();
         app.world_mut()
             .resource_mut::<SoundRepeat>()
-            .restore_world(now, [(clip, VoiceGroup::Cell(IVec3::ZERO), 0.0)]);
+            .restore_world(now, [(clip, VoiceGroup::Cell(IVec3::ZERO), Duration::ZERO)]);
         assert_eq!(
             app.world().resource::<SoundRepeat>().world_ages(now).len(),
             1,
@@ -2045,7 +2047,7 @@ mod tests {
             .trigger(LoadScenario(scenario_with("next_world", vec![])));
         app.update();
 
-        let now = app.world().resource::<Time<Virtual>>().elapsed_secs();
+        let now = app.world().resource::<Time<Virtual>>().elapsed();
         assert_eq!(
             app.world().resource::<SoundRepeat>().world_ages(now),
             Vec::new(),

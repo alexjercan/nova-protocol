@@ -43,6 +43,7 @@ use super::{
     check_saved_ids, check_saved_items, check_saved_ledgers, check_saved_markets, check_saved_rcs,
     check_saved_research, check_saved_stock, check_saved_visits,
     combat::freeze_combat,
+    contacts::freeze_contacts,
     controls::freeze_controls,
     dock_forecasts::freeze_dock_forecasts,
     fleet_orders::freeze_fleet_orders,
@@ -304,6 +305,7 @@ pub fn resume_world(
         ship_orders,
         ship_legs,
         dock_forecasts,
+        contacts,
         rng,
         scenario,
         chart,
@@ -368,7 +370,7 @@ pub fn resume_world(
             player.fleet_orders,
             (ship_orders, ship_legs),
             combat,
-            dock_forecasts,
+            (dock_forecasts, contacts),
         ),
         rng,
         (music, interface),
@@ -542,6 +544,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let fleet_orders = freeze_fleet_orders(world, player)?;
             let ship_orders = freeze_ship_orders(world)?;
             let dock_forecasts = freeze_dock_forecasts(world, &indices)?;
+            let contacts = freeze_contacts(world, &indices)?;
             let ship_legs = freeze_ship_legs(world, &indices)?;
             let music = save_music(world)
                 .map_err(|reason| SectorSnapshotError::InvalidSavedState { reason })?;
@@ -549,7 +552,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             Ok((
                 sectors,
                 transients,
-                (combat, (ship_orders, ship_legs), dock_forecasts),
+                (combat, (ship_orders, ship_legs), (dock_forecasts, contacts)),
                 scenario,
                 ship,
                 fleet,
@@ -562,7 +565,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let (
         sectors,
         transients,
-        (combat, (ship_orders, ship_legs), dock_forecasts),
+        (combat, (ship_orders, ship_legs), (dock_forecasts, contacts)),
         scenario,
         ship,
         fleet,
@@ -786,6 +789,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         ship_orders,
         ship_legs,
         dock_forecasts,
+        contacts,
         rng,
         scenario,
         chart,

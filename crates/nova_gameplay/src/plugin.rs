@@ -54,6 +54,7 @@ impl Plugin for NovaGameplayPlugin {
         app.add_plugins(PhysicsPlugins::default().with_collision_hooks::<ProjectileHooks>());
         app.add_plugins(crate::contact_model::ContactModelPlugin);
         app.add_plugins(crate::position_carry::PositionCarryPlugin);
+        app.add_plugins(crate::contact_carry::ContactCarryPlugin);
         app.add_plugins(PhysicsPickingPlugin);
         app.insert_resource(Gravity::ZERO);
 

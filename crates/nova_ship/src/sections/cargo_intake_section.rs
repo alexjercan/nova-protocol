@@ -88,12 +88,12 @@ use crate::{physics::prelude::rigid_body_point_velocity, prelude::*};
 /// `CargoIntakeSectionPlugin` with `CargoIntakeSystems`.
 pub mod prelude {
     pub use super::{
-        cargo_canister, cargo_intake_face, cargo_intake_section, freeze_canister,
-        preview_cargo_intake_section, thaw_canister, CargoCanisterEjected, CargoCanisterJettisoned,
-        CargoCanisterTaken, CargoIntakeDoorMoved, CargoIntakeEjectionQueue,
-        CargoIntakeSectionConfig, CargoIntakeSectionConfigHelper, CargoIntakeSectionMarker,
-        CargoIntakeSectionPlugin, CargoIntakeSystems, CargoPickupPair, CargoPickupReadiness,
-        FrozenCanister, TakenStack, CARGO_CANISTER_SIZE,
+        cargo_canister, cargo_intake_face, cargo_intake_of_trigger, cargo_intake_section,
+        cargo_intake_trigger_of, freeze_canister, preview_cargo_intake_section, thaw_canister,
+        CargoCanisterEjected, CargoCanisterJettisoned, CargoCanisterTaken, CargoIntakeDoorMoved,
+        CargoIntakeEjectionQueue, CargoIntakeSectionConfig, CargoIntakeSectionConfigHelper,
+        CargoIntakeSectionMarker, CargoIntakeSectionPlugin, CargoIntakeSystems, CargoPickupPair,
+        CargoPickupReadiness, FrozenCanister, TakenStack, CARGO_CANISTER_SIZE,
     };
 }
 
@@ -277,6 +277,21 @@ struct CargoIntakeTriggerOf(Entity);
 #[reflect(opaque, Debug)]
 #[relationship_target(relationship = CargoIntakeTriggerOf, linked_spawn)]
 struct CargoIntakeTrigger(Entity);
+
+/// The live intake whose trigger `trigger` is. A trigger has no durable id;
+/// a save names it by its intake.
+pub fn cargo_intake_of_trigger(world: &World, trigger: Entity) -> Option<Entity> {
+    world
+        .get::<CargoIntakeTriggerOf>(trigger)
+        .map(|&CargoIntakeTriggerOf(intake)| intake)
+}
+
+/// The trigger of the live intake `intake`, once it is spawned.
+pub fn cargo_intake_trigger_of(world: &World, intake: Entity) -> Option<Entity> {
+    world
+        .get::<CargoIntakeTrigger>(intake)
+        .map(|&CargoIntakeTrigger(trigger)| trigger)
+}
 
 #[derive(Component, Clone, Debug, Deref, Reflect)]
 struct CargoIntakeSectionRenderMesh(#[reflect(ignore)] AssetRef<WorldAsset>);

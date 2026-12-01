@@ -143,6 +143,19 @@ pub(crate) fn configure_pause_gating(app: &mut App) {
         )
             .run_if(in_state(PauseStates::Unpaused)),
     );
+    // The frame the pause lifts belongs to the pause. `Time<Virtual>` updates
+    // in `First`, before the transition that releases the clocks, so that
+    // frame runs no fixed step and its eased poses stand on the last step's
+    // pose, which no frame between two steps shows. A decision read there is
+    // one a world that never paused does not make: a follower retargets its
+    // held velocity and a patrol starts its hold a frame early, and a Load of
+    // a save made in the pause parts from that world.
+    app.init_resource::<UnpausedIntoFrame>();
+    app.add_systems(First, note_unpaused_into_frame);
+    app.configure_sets(
+        Update,
+        input::SpaceshipInputSystems.run_if(|into: Res<UnpausedIntoFrame>| into.0),
+    );
     app.configure_sets(
         FixedUpdate,
         (
@@ -151,6 +164,24 @@ pub(crate) fn configure_pause_gating(app: &mut App) {
         )
             .run_if(in_state(PauseStates::Unpaused)),
     );
+}
+
+/// Whether the game was unpaused as this frame began, before its state
+/// transition.
+#[derive(Resource)]
+struct UnpausedIntoFrame(bool);
+
+impl Default for UnpausedIntoFrame {
+    fn default() -> Self {
+        Self(true)
+    }
+}
+
+fn note_unpaused_into_frame(
+    state: Option<Res<State<PauseStates>>>,
+    mut into: ResMut<UnpausedIntoFrame>,
+) {
+    into.0 = state.is_none_or(|state| *state.get() == PauseStates::Unpaused);
 }
 
 #[cfg(test)]
@@ -171,8 +202,9 @@ mod pause_gating_tests {
     struct FixedTicks(u32);
 
     /// The production pause gating must actually stop systems in
-    /// the spaceship sets. Probe runs while Unpaused, freezes while Paused,
-    /// resumes after (delivery-guarded on both edges).
+    /// the spaceship sets. Probe runs while Unpaused, freezes while Paused
+    /// and on the frame the pause lifts, resumes after (delivery-guarded on
+    /// both edges).
     #[test]
     fn spaceship_sets_freeze_while_paused() {
         let mut app = App::new();
@@ -201,10 +233,17 @@ mod pause_gating_tests {
             .resource_mut::<NextState<PauseStates>>()
             .set(PauseStates::Unpaused);
         app.update();
+        // The frame the pause lifts still belongs to the pause: its clock
+        // did not run into it.
+        assert_eq!(
+            app.world().resource::<Ticks>().0,
+            1,
+            "holds through the frame the pause lifts"
+        );
         app.update();
         assert_eq!(
             app.world().resource::<Ticks>().0,
-            3,
+            2,
             "resumes after unpause"
         );
     }

@@ -317,22 +317,48 @@ pub fn restore_one_shot(world: &mut World, state: OneShotState) {
 #[derive(Resource, Default)]
 pub struct SoundRepeat {
     ui: CueThrottle<(AssetId<AudioSource>, VoiceGroup)>,
-    world: CueThrottle<(AssetId<AudioSource>, VoiceGroup)>,
+    world: HashMap<(AssetId<AudioSource>, VoiceGroup), PlayStamp>,
     world_clips: HashMap<AssetId<AudioSource>, Handle<AudioSource>>,
 }
 
+/// When a world key last fired, in whole nanoseconds of the play clock.
+///
+/// Exact, and signed: a Load restarts the play clock, so a key that fired
+/// before the save can stand before the loaded clock's zero. An `f32` stamp
+/// rounded each age at the magnitude of its own clock, so the loaded world
+/// measured an interval in other last bits than the saved one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PlayStamp(i128);
+
+impl PlayStamp {
+    fn at(now: Duration) -> Self {
+        Self(i128::try_from(now.as_nanos()).expect("the play clock fits in i128 nanoseconds"))
+    }
+
+    fn before(now: Duration, age: Duration) -> Self {
+        Self(Self::at(now).0 - Self::at(age).0)
+    }
+
+    /// The play time from this stamp to `now`.
+    fn age(self, now: Duration) -> Duration {
+        let nanos = u64::try_from(Self::at(now).0 - self.0)
+            .expect("a repeat key fired at or before the play clock's now");
+        Duration::from_nanos(nanos)
+    }
+}
+
 impl SoundRepeat {
-    /// Each world sound's clip, its group and the play seconds since it last
+    /// Each world sound's clip, its group and the play time since it last
     /// fired, at play time `now`.
-    pub fn world_ages(&self, now: f32) -> Vec<(Handle<AudioSource>, VoiceGroup, f32)> {
+    pub fn world_ages(&self, now: Duration) -> Vec<(Handle<AudioSource>, VoiceGroup, Duration)> {
         self.world
-            .stamps()
-            .map(|((sound, group), last)| {
+            .iter()
+            .map(|(&(sound, group), &last)| {
                 let clip = self
                     .world_clips
                     .get(&sound)
                     .expect("every world repeat key holds its clip");
-                (clip.clone(), group, now - last)
+                (clip.clone(), group, last.age(now))
             })
             .collect()
     }
@@ -340,28 +366,48 @@ impl SoundRepeat {
     /// Drop the world sounds' budget. A key's group names a body or cell of
     /// the world that played it, so it means nothing in the next one.
     pub fn forget_world(&mut self) {
-        self.world = CueThrottle::default();
+        self.world.clear();
         self.world_clips.clear();
     }
 
-    /// Replace the world sounds' budget: each key last fired `age` play
-    /// seconds before `now`.
+    /// Replace the world sounds' budget: each key last fired `age` of play
+    /// time before `now`.
     pub fn restore_world(
         &mut self,
-        now: f32,
-        ages: impl IntoIterator<Item = (Handle<AudioSource>, VoiceGroup, f32)>,
+        now: Duration,
+        ages: impl IntoIterator<Item = (Handle<AudioSource>, VoiceGroup, Duration)>,
     ) {
         self.forget_world();
         for (sound, group, age) in ages {
-            self.world.stamp((sound.id(), group), now - age);
+            self.world
+                .insert((sound.id(), group), PlayStamp::before(now, age));
             self.world_clips.insert(sound.id(), sound);
         }
     }
+
+    /// If the world `key` has not fired within `interval` seconds of play
+    /// time, stamp it `now` and return true; otherwise false.
+    fn allow_world(
+        &mut self,
+        key: (AssetId<AudioSource>, VoiceGroup),
+        now: Duration,
+        interval: f32,
+    ) -> bool {
+        if self
+            .world
+            .get(&key)
+            .is_some_and(|last| last.age(now) < Duration::from_secs_f32(interval))
+        {
+            return false;
+        }
+        self.world.insert(key, PlayStamp::at(now));
+        true
+    }
 }
 
-/// Seconds a repeat key is kept after it last fired. Longer than every
+/// How long a repeat key is kept after it last fired. Longer than every
 /// category's repeat interval.
-const SOUND_REPEAT_PRUNE_WINDOW: f32 = 2.0;
+const SOUND_REPEAT_PRUNE_WINDOW: Duration = Duration::from_secs(2);
 
 /// A [`SoundLoop`] owner's engine voice, linked while the loop plays.
 #[derive(Component, Clone, Copy, Debug)]
@@ -472,11 +518,16 @@ pub(crate) fn on_play_sound(
     };
     let spec = category.spec();
     let now = time.elapsed();
-    let (throttle, clock) = match group {
-        VoiceGroup::Ui => (&mut repeat.ui, now.as_secs_f32()),
-        VoiceGroup::Root(_) | VoiceGroup::Cell(_) => (&mut repeat.world, play.elapsed_secs()),
+    let key = (sound.id(), group);
+    let allowed = match group {
+        VoiceGroup::Ui => repeat
+            .ui
+            .allow(key, now.as_secs_f32(), spec.repeat_interval),
+        VoiceGroup::Root(_) | VoiceGroup::Cell(_) => {
+            repeat.allow_world(key, play.elapsed(), spec.repeat_interval)
+        }
     };
-    if !throttle.allow((sound.id(), group), clock, spec.repeat_interval) {
+    if !allowed {
         return;
     }
     if group != VoiceGroup::Ui {
@@ -515,6 +566,7 @@ pub(crate) fn on_play_sound(
             release: LoopRelease::default(),
         },
         AwaitingSink(now),
+        VoiceStartAt(Duration::ZERO),
     ));
 }
 
@@ -599,14 +651,13 @@ pub(crate) fn prune_sound_repeat(
 ) {
     repeat
         .ui
-        .prune(time.elapsed_secs(), SOUND_REPEAT_PRUNE_WINDOW);
-    repeat
-        .world
-        .prune(play.elapsed_secs(), SOUND_REPEAT_PRUNE_WINDOW);
+        .prune(time.elapsed_secs(), SOUND_REPEAT_PRUNE_WINDOW.as_secs_f32());
+    let now = play.elapsed();
     let SoundRepeat {
         world, world_clips, ..
     } = &mut *repeat;
-    world_clips.retain(|clip, _| world.tracked_keys().any(|(sound, _)| sound == *clip));
+    world.retain(|_, last| last.age(now) < SOUND_REPEAT_PRUNE_WINDOW);
+    world_clips.retain(|clip, _| world.keys().any(|(sound, _)| sound == clip));
 }
 
 #[cfg(test)]
@@ -787,13 +838,19 @@ mod tests {
         app.world_mut().flush();
         assert_eq!(voices_in(&mut app, VoiceGroup::Root(ship)), 1);
 
-        let ages = app.world().resource::<SoundRepeat>().world_ages(0.0);
-        assert_eq!(ages, vec![(door.clone(), VoiceGroup::Root(ship), 0.0)]);
-        let mut loaded = SoundRepeat::default();
-        loaded.restore_world(100.0, ages);
+        let ages = app
+            .world()
+            .resource::<SoundRepeat>()
+            .world_ages(Duration::ZERO);
         assert_eq!(
-            loaded.world_ages(100.0),
-            vec![(door.clone(), VoiceGroup::Root(ship), 0.0)]
+            ages,
+            vec![(door.clone(), VoiceGroup::Root(ship), Duration::ZERO)]
+        );
+        let mut loaded = SoundRepeat::default();
+        loaded.restore_world(Duration::from_secs(100), ages);
+        assert_eq!(
+            loaded.world_ages(Duration::from_secs(100)),
+            vec![(door.clone(), VoiceGroup::Root(ship), Duration::ZERO)]
         );
     }
 
@@ -840,13 +897,13 @@ mod tests {
 
         app.world_mut()
             .resource_mut::<Time<Virtual>>()
-            .advance_by(Duration::from_secs_f32(SOUND_REPEAT_PRUNE_WINDOW + 1.0));
+            .advance_by(SOUND_REPEAT_PRUNE_WINDOW + Duration::from_secs(1));
         app.update();
         app.update();
         assert!(
             app.world()
                 .resource::<SoundRepeat>()
-                .world_ages(0.0)
+                .world_ages(Duration::ZERO)
                 .is_empty(),
             "delivery guard: the key is pruned"
         );

@@ -30,7 +30,8 @@ use std::{
 };
 
 use avian3d::{
-    dynamics::joints::joint_graph::JointComponentId,
+    collision::contact_types::{ContactGraph, ContactId},
+    dynamics::{joints::joint_graph::JointComponentId, solver::constraint_graph::ConstraintGraph},
     prelude::{ComputedCenterOfMass, LinearVelocity, Position, RigidBody},
 };
 use bevy::{
@@ -936,15 +937,10 @@ fn clock_text(type_path: &str, text: String) -> String {
 /// - `PreSolveDelta*`: the XPBD solver's scratch. avian writes it in each
 ///   substep for a joint-bound body, before its one reader in that same
 ///   substep. A body that left its joint keeps the last value, unread.
-/// - `EnlargedAabb`: the broadphase tree's loose bound, refitted when the
-///   collider's own bound leaves it. It sets only which pairs the
-///   broadphase hands on. The contacts come from the narrow phase, and the
-///   collider's own bound already holds the speculative margin.
 fn unread_by_the_sim(type_path: &str) -> bool {
     [
         "avian3d::physics_transform::transform::PreSolveDeltaPosition",
         "avian3d::physics_transform::transform::PreSolveDeltaRotation",
-        "avian3d::collision::collider::EnlargedAabb",
     ]
     .contains(&type_path)
 }
@@ -962,25 +958,46 @@ fn collider_leftover(type_path: &str) -> bool {
     .contains(&type_path)
 }
 
-/// Components that hold a set as a list in entity order, which a Load
-/// numbers differently: every reader treats them as sets (a section's
-/// neighbours, a body's colliders, the meshes a camera draws), so the digest
-/// sorts them.
+/// Values that hold a set as a list in entity order, which a Load numbers
+/// differently: every reader treats them as sets (a section's neighbours, a
+/// body's colliders, the meshes a camera draws, the juice throttle's stamps
+/// by body), so the digest sorts them once each entity reads as its label.
 fn set_like(type_path: &str) -> bool {
     [
         "nova_gameplay::integrity::components::ConnectedTo",
         "avian3d::collision::collider::collider_hierarchy::RigidBodyColliders",
         "bevy_camera::visibility::VisibleEntities",
+        "nova_gameplay::juice::JuiceThrottle",
     ]
     .contains(&type_path)
 }
 
-/// `Name([a, b, c])` with its list sorted.
+/// `Name([a, b, c])` with its list sorted. The list splits only at its own
+/// commas, not at those inside an item's brackets or quotes.
 fn sorted_list(text: &str) -> String {
     let (Some(open), Some(close)) = (text.find('['), text.rfind(']')) else {
         return text.to_string();
     };
-    let mut items: Vec<&str> = text[open + 1..close].split(", ").collect();
+    let list = &text[open + 1..close];
+    let mut items: Vec<&str> = Vec::new();
+    let (mut depth, mut quoted, mut start) = (0_i32, false, 0);
+    let mut chars = list.char_indices();
+    while let Some((at, c)) = chars.next() {
+        match c {
+            '\\' if quoted => {
+                chars.next();
+            }
+            '"' => quoted = !quoted,
+            '(' | '[' | '{' if !quoted => depth += 1,
+            ')' | ']' | '}' if !quoted => depth -= 1,
+            ',' if !quoted && depth == 0 => {
+                items.push(list[start..at].trim_start());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    items.push(list[start..].trim_start());
     items.sort_unstable();
     format!("{}{}{}", &text[..=open], items.join(", "), &text[close..])
 }
@@ -1160,15 +1177,14 @@ fn components<'w>(
         ));
     }
     if let Some(throttle) = entity_ref.get::<nova_gameplay::prelude::JuiceThrottle>() {
-        let mut stamps: Vec<String> = throttle
+        let stamps: Vec<String> = throttle
             .stamps()
             .map(|(key, at)| format!("{key:?} at {at:?}"))
             .collect();
-        stamps.sort_unstable();
         out.push(("nova_gameplay::juice::JuiceThrottle", format!("{stamps:?}")));
     }
     if let Some(repeat) = entity_ref.get::<nova_sound::prelude::SoundRepeat>() {
-        let now = world.resource::<Time<Virtual>>().elapsed_secs();
+        let now = world.resource::<Time<Virtual>>().elapsed();
         let mut ages: Vec<String> = repeat
             .world_ages(now)
             .into_iter()
@@ -1410,7 +1426,61 @@ fn digest(world: &mut World) -> BTreeMap<String, String> {
         .map(|rng| format!("{rng:?}"))
         .collect();
     resource("GlobalRng", format!("{rng:?}"));
+    contacts(world, &mut resource);
     out
+}
+
+/// avian's contact pairs and the solver's colours, which no component
+/// holds: each pair by its contact id, with its collider order, flags,
+/// manifolds and warm-start impulses; the free ids the next pair takes;
+/// the order of the active and sleeping lists; and each colour's
+/// manifolds in solve order.
+fn contacts(world: &World, resource: &mut impl FnMut(&str, String)) {
+    let graph = world.resource::<ContactGraph>();
+    let slots = graph.edges.raw_edges().len();
+    let mut holes = Vec::new();
+    for id in 0..slots {
+        let contact = ContactId(u32::try_from(id).unwrap());
+        match graph.get_by_id(contact) {
+            // `manifold_count_change` is left out: avian writes it in each
+            // narrow-phase pass before its one read in that pass.
+            Some((edge, pair)) => resource(
+                &format!("ContactGraph #{id}"),
+                format!(
+                    "{edge:?} contact {:?} colliders {:?} bodies {:?} manifolds {:?} \
+                     speculative {:?} recycling {:?} flags {:?}",
+                    pair.contact_id,
+                    (pair.collider1, pair.collider2),
+                    (pair.body1, pair.body2),
+                    pair.manifolds,
+                    pair.speculative_distance,
+                    pair.recycling_cache,
+                    pair.flags
+                ),
+            ),
+            None => holes.push(id),
+        }
+    }
+    resource("ContactGraph slots", format!("{slots}, free {holes:?}"));
+    let order = |pairs: &[avian3d::collision::contact_types::ContactPair]| -> String {
+        let ids: Vec<u32> = pairs.iter().map(|pair| pair.contact_id.0).collect();
+        format!("{ids:?}")
+    };
+    resource("ContactGraph active", order(graph.active_pairs()));
+    resource("ContactGraph sleeping", order(graph.sleeping_pairs()));
+    for (index, colour) in world
+        .resource::<ConstraintGraph>()
+        .colors
+        .iter()
+        .enumerate()
+    {
+        if !colour.manifold_handles.is_empty() {
+            resource(
+                &format!("ConstraintGraph colour {index}"),
+                format!("{:?}", colour.manifold_handles),
+            );
+        }
+    }
 }
 
 /// The lines where `a` and `b` differ, and how many keys differ. A key that
@@ -1538,9 +1608,8 @@ fn ledger_command(app: &mut App, command: StationLedgerCommand) {
 /// fixture state: the Research packs in the station's hold.
 ///
 /// Half a node is ten units or more, minutes of play; a unit and a quarter
-/// keep a whole unit across the Cancel and bank part of the next, and save
-/// at about 31 s, before the miner bumps its rock (see the save notes in
-/// [`STATION_SAVE_AT`]).
+/// keep a whole unit across the Cancel and bank part of the next; the first
+/// save lands at about 31 s ([`STATION_SAVES`]).
 fn queue_research(app: &mut App, start: Entity) {
     let id = app.world().resource::<OpenWorldSession>().start.id.clone();
     let pack = ItemDesignId::from("ResearchPack");
@@ -1619,17 +1688,13 @@ fn queue_research(app: &mut App, start: Entity) {
 /// Units of its first queued node the start station runs before the move.
 const RESEARCH_RUN_UNITS: f64 = 1.25;
 
-/// The play clock the controlled-station branch saves at, at the earliest:
-/// its start station's miner holds its beam on a carved rock mid-job.
-///
-/// The compare must also end before the miner's hull first touches the
-/// rock, at about 36.5 s. A save does not carry avian's contact pairs:
-/// which collider of a pair is first, and the impulses that warm-start a
-/// touching pair. A Load builds them again, so a contact across the save
-/// solves in another order and differs in the last bits.
-// TODO: a contact across the save differs after a Load. Remove the window when a save
-// carries avian's contact pairs or the solve no longer depends on them.
-const STATION_SAVE_AT: f64 = 30.0;
+/// The play clocks the controlled-station branch saves at, each at the
+/// earliest. The first lands while its start station's miner holds its
+/// beam on a carved rock mid-job. The miner's hull first touches the rock
+/// at about 36.6 s: the first save's compare ends before it, the second's
+/// spans it, and the last two save while the miner touches the rock, so its
+/// pairs, their manifolds and their warm-start impulses cross the save.
+const STATION_SAVES: [f64; 4] = [30.0, 36.1, 45.0, 60.0];
 
 /// Whether a ship holds a MINE order's beam on its rock: the order in its
 /// Hold leg and a mining section held.
@@ -1645,6 +1710,27 @@ fn mining_mid_job(app: &mut App) -> bool {
         .query::<(&ChildOf, &MiningSectionHeld)>()
         .iter(world)
         .any(|(ChildOf(ship), held)| held.0 && holding.contains(ship))
+}
+
+/// Whether a ship with a MINE order touches another body.
+fn miner_touching(app: &mut App) -> bool {
+    let world = app.world_mut();
+    let miners: Vec<Entity> = world
+        .query_filtered::<Entity, With<ShipMining>>()
+        .iter(world)
+        .collect();
+    let graph = world.resource::<ContactGraph>();
+    graph
+        .active_pairs()
+        .iter()
+        .chain(graph.sleeping_pairs())
+        .any(|pair| {
+            pair.is_touching()
+                && [pair.body1, pair.body2]
+                    .iter()
+                    .flatten()
+                    .any(|body| miners.contains(body))
+        })
 }
 
 /// Write the leave save of the paused `app` and return the play clock it
@@ -1912,11 +1998,19 @@ const SHIP_NAME: &str = "Kestrel";
 /// Branch A of a docked save: a New Game docked at its start station, with
 /// `station` the station made the player's, the control switched onto it,
 /// the station and the ship renamed, research queued, moved and cancelled
-/// at the station ([`queue_research`]) and the station pushed off its post, a
-/// leave save made while the ship is still docked (with `station`, at
-/// [`STATION_SAVE_AT`] or later, while a miner holds its beam on its rock)
-/// and copied to `loads`, and more play past it.
-fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
+/// at the station ([`queue_research`]) and the station pushed off its post,
+/// then a leave save at each of `saves` seconds of play or the first tick
+/// after, made while the ship is still docked (with `station`, the first
+/// while a miner holds its beam on its rock and the rest while the miner
+/// touches another body), each copied to its own folder under `loads`
+/// and followed by `PLAY_AFTER` ticks of play. Each save comes with that
+/// folder.
+fn branch_a_docked(
+    worlds: &Path,
+    loads: &Path,
+    station: bool,
+    saves: &[f64],
+) -> Vec<(BranchA, PathBuf)> {
     let mut a = boot();
     new_game(&mut a, worlds);
     update_until(&mut a, "the armed world and its board", |app| {
@@ -1967,16 +2061,50 @@ fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
             a.world_mut().entity_mut(root).insert(LinearVelocity(drift));
         }
     }
-    let earliest = if station { STATION_SAVE_AT } else { 6.0 };
-    let save_at = (play_seconds(&a) + 1.0).max(earliest);
-    play_to(&mut a, save_at);
+    saves
+        .iter()
+        .enumerate()
+        .map(|(index, &earliest)| {
+            if index > 0 {
+                // The last compare left the world paused.
+                a.world_mut()
+                    .resource_mut::<NextState<PauseStates>>()
+                    .set(PauseStates::Unpaused);
+            }
+            let save_at = (play_seconds(&a) + 1.0).max(earliest);
+            let folder = loads.join(format!("save-{index}"));
+            let branch = save_docked(&mut a, worlds, &folder, station, index, save_at, ship);
+            (branch, folder)
+        })
+        .collect()
+}
+
+/// Play `a` on to `save_at`, make a leave save there, copy it to `loads`
+/// and read the world one tick and `PLAY_AFTER` ticks past it.
+fn save_docked(
+    a: &mut App,
+    worlds: &Path,
+    loads: &Path,
+    station: bool,
+    index: usize,
+    save_at: f64,
+    ship: Entity,
+) -> BranchA {
+    play_to(a, save_at);
     if station {
-        assert!(
-            mining_mid_job(&mut a),
-            "the save lands while a miner holds its beam on its rock"
-        );
+        if index == 0 {
+            assert!(
+                mining_mid_job(a),
+                "the first save lands while a miner holds its beam on its rock"
+            );
+        } else {
+            assert!(
+                miner_touching(a),
+                "the save at {save_at} s lands while the miner touches another body"
+            );
+        }
         let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
-        let (id, anchor, at) = control_view(&mut a);
+        let (id, anchor, at) = control_view(a);
         assert!(
             id.as_ref() == Some(&start_id) && anchor.distance(at) < 1e-3,
             "the start station holds the control and the camera orbits it: {id:?}, anchor \
@@ -1987,21 +2115,21 @@ fn branch_a_docked(worlds: &Path, loads: &Path, station: bool) -> BranchA {
         a.world().get::<DockedShip>(ship).is_some(),
         "the ship is still docked at the save"
     );
-    pause(&mut a, true);
-    let saved_at = leave_save(&mut a);
+    pause(a, true);
+    let saved_at = leave_save(a);
     copy_world(&worlds.join("continuity"), &loads.join("continuity"));
     a.world_mut()
         .resource_mut::<NextState<PauseStates>>()
         .set(PauseStates::Unpaused);
-    update_until(&mut a, "the first tick past the save", |app| {
+    update_until(a, "the first tick past the save", |app| {
         play_seconds(app) > saved_at
     });
-    assert_eq!(play_seconds(&a), saved_at + STEP.as_secs_f64());
+    assert_eq!(play_seconds(a), saved_at + STEP.as_secs_f64());
     let first = digest(a.world_mut());
-    let research = station.then(|| research_books(&a));
-    play(&mut a, PLAY_AFTER);
-    pause(&mut a, true);
-    let target = play_seconds(&a);
+    let research = station.then(|| research_books(a));
+    play(a, PLAY_AFTER);
+    pause(a, true);
+    let target = play_seconds(a);
     let digest = digest(a.world_mut());
     BranchA {
         saved_at,
@@ -2090,8 +2218,9 @@ fn a_loaded_docked_save_plays_on_exactly_as_the_world_that_never_exited() {
     let worlds = root.path().join("worlds");
     let loads = root.path().join("loads");
 
-    let a = branch_a_docked(&worlds, &loads, false);
-    let (first_b, digest_b, _) = branch_b(&loads, &a);
+    let [(a, folder)] = <[_; 1]>::try_from(branch_a_docked(&worlds, &loads, false, &[6.0]))
+        .unwrap_or_else(|_| unreachable!("one save"));
+    let (first_b, digest_b, _) = branch_b(&folder, &a);
     assert_docked_match("docked", &a, &first_b, &digest_b);
 }
 
@@ -2102,38 +2231,46 @@ fn a_loaded_save_keeps_the_controlled_station_drifting_and_its_research_queue() 
     let worlds = root.path().join("worlds");
     let loads = root.path().join("loads");
 
-    let a = branch_a_docked(&worlds, &loads, true);
-    let research = a
-        .research
-        .clone()
-        .expect("the station branch queues research");
-    let (first_b, digest_b, mut b) = branch_b_with(&loads, &a, |b| {
-        assert_eq!(
-            research_books(b),
-            research,
-            "the Load gives the same queue order, kept units and banked seconds one tick on"
+    for (a, folder) in branch_a_docked(&worlds, &loads, true, &STATION_SAVES) {
+        let research = a
+            .research
+            .clone()
+            .expect("the station branch queues research");
+        let (first_b, digest_b, mut b) = branch_b_with(&folder, &a, |b| {
+            assert_eq!(
+                research_books(b),
+                research,
+                "the Load gives the same queue order, kept units and banked seconds one tick on"
+            );
+        });
+        let start_id = b.world().resource::<OpenWorldSession>().start.id.clone();
+        let (id, anchor, at) = control_view(&mut b);
+        assert!(
+            id.as_ref() == Some(&start_id) && anchor.distance(at) < 1e-3,
+            "the Load gives the control back on the start station and the camera orbits it: \
+             {id:?}, anchor {anchor} against {at}"
         );
-    });
-    let start_id = b.world().resource::<OpenWorldSession>().start.id.clone();
-    let (id, anchor, at) = control_view(&mut b);
-    assert!(
-        id.as_ref() == Some(&start_id) && anchor.distance(at) < 1e-3,
-        "the Load gives the control back on the start station and the camera orbits it: \
-         {id:?}, anchor {anchor} against {at}"
-    );
-    let start = start_station(&mut b);
-    let mut roots = b
-        .world_mut()
-        .query_filtered::<&Name, With<SpaceshipRootMarker>>();
-    let names: Vec<String> = roots.iter(b.world()).map(ToString::to_string).collect();
-    assert_eq!(
-        b.world().get::<Name>(start).map(Name::as_str),
-        Some(STATION_NAME),
-        "the Load gives the station its new name"
-    );
-    assert!(
-        names.iter().any(|name| name == SHIP_NAME),
-        "the Load gives the ship its new name: {names:?}"
-    );
-    assert_docked_match("station", &a, &first_b, &digest_b);
+        let start = start_station(&mut b);
+        let mut roots = b
+            .world_mut()
+            .query_filtered::<&Name, With<SpaceshipRootMarker>>();
+        let names: Vec<String> = roots.iter(b.world()).map(ToString::to_string).collect();
+        assert_eq!(
+            b.world().get::<Name>(start).map(Name::as_str),
+            Some(STATION_NAME),
+            "the Load gives the station its new name"
+        );
+        assert!(
+            names.iter().any(|name| name == SHIP_NAME),
+            "the Load gives the ship its new name: {names:?}"
+        );
+        // The world B played is dropped before the next Load boots.
+        drop(b);
+        assert_docked_match(
+            &format!("station-{:.1}s", a.saved_at),
+            &a,
+            &first_b,
+            &digest_b,
+        );
+    }
 }

@@ -522,6 +522,9 @@ impl Plugin for NovaWorldBasePlugin {
                     .after(StationLedgerSystems),
             ),
         );
+        // A Load puts avian's saved contacts back in its first physics step.
+        #[cfg(not(target_arch = "wasm32"))]
+        save::contacts_plugin(app);
         // A Load drops its hold at the end of its apply frame, after every
         // cue of that frame latched the restored state.
         #[cfg(not(target_arch = "wasm32"))]

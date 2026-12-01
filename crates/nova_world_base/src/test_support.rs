@@ -129,6 +129,7 @@ pub struct WorldSaveTestPlugin;
 
 impl Plugin for WorldSaveTestPlugin {
     fn build(&self, app: &mut App) {
+        save::contacts_plugin(app);
         app.add_systems(
             Update,
             (
@@ -204,6 +205,12 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     // The save writes the predicted path's age on the fixed clock.
     world.init_resource::<Time<bevy::time::Fixed>>();
     world.init_resource::<ClockFreeze>();
+    // The save reads avian's contact state, which a rig with no physics
+    // step holds empty.
+    world.init_resource::<avian3d::collision::contact_types::ContactGraph>();
+    world.init_resource::<avian3d::dynamics::solver::constraint_graph::ConstraintGraph>();
+    world.init_resource::<avian3d::collider_tree::ColliderTrees>();
+    world.init_resource::<avian3d::collider_tree::MovedProxies>();
     // The chase sync reads the generic clock, which `TimePlugin` would add.
     world.init_resource::<Time>();
     // The save names its scenario and takes the scenario state. A rig that

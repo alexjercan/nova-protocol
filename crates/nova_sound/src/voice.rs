@@ -336,7 +336,9 @@ const ONE_SHOT_SINK_GRACE: Duration = Duration::from_secs(2);
 #[derive(Component)]
 pub(super) struct AwaitingSink(pub(super) Duration);
 
-/// Where in its clip a restored one-shot starts: the place a save kept.
+/// Where in its clip a one-shot starts: zero for a new cue, the place a save
+/// kept for a restored one. Every one-shot carries it, so a loaded voice is
+/// made of the same components as the voice it was saved from.
 #[derive(Component, Debug, Clone, Copy)]
 pub(super) struct VoiceStartAt(pub(super) Duration);
 
@@ -408,7 +410,8 @@ pub(super) fn start_sfx_voices(
             view.spatial,
             placement.gain,
         );
-        settings.start_position = start.map(|start| start.0);
+        // A new cue starts at zero and needs no seek.
+        settings.start_position = start.map(|start| start.0).filter(|at| !at.is_zero());
         commands.entity(entity).try_insert((
             (player, settings),
             GlobalTransform::from_translation(placement.emitter.unwrap_or_default()),

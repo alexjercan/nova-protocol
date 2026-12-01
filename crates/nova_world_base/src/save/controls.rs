@@ -23,7 +23,10 @@
 //! its saved ports, helm and joint frames, and it fires no `OnDocked`. The
 //! restored strip runs on that dock, at the section and timer it held.
 
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    time::Duration,
+};
 
 use avian3d::prelude::{FixedJoint, JointFrame, RigidBody};
 use bevy::prelude::*;
@@ -107,8 +110,8 @@ pub struct SavedSoundRepeat {
     pub sound: String,
     /// What it is counted with.
     pub group: SavedVoiceGroup,
-    /// Play seconds since it last fired.
-    pub age: f32,
+    /// Play time since it last fired, exact to the nanosecond.
+    pub age: Duration,
 }
 
 /// A saved world [`VoiceGroup`].
@@ -1051,7 +1054,7 @@ fn save_sound_repeat(
     let Some(repeat) = world.get_resource::<SoundRepeat>() else {
         return Ok(Vec::new());
     };
-    let now = world.resource::<Time<Virtual>>().elapsed_secs();
+    let now = world.resource::<Time<Virtual>>().elapsed();
     let mut saved = Vec::new();
     for (sound, group, age) in repeat.world_ages(now) {
         let group = match group {
@@ -1543,7 +1546,7 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
             (sound, group, saved.age)
         })
         .collect();
-    let play_now = world.resource::<Time<Virtual>>().elapsed_secs();
+    let play_now = world.resource::<Time<Virtual>>().elapsed();
     if let Some(mut repeat) = world.get_resource_mut::<SoundRepeat>() {
         repeat.restore_world(play_now, sound_repeat);
     }

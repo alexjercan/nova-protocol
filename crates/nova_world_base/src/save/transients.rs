@@ -58,6 +58,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     combat::{apply_combat, resolve_combat, SavedShipCombat},
+    contacts::{apply_contacts, SavedContacts},
     controls::{apply_controls, resolve_controls, SavedControls},
     dock_forecasts::{apply_dock_forecasts, resolve_dock_forecasts, SavedDockForecast},
     fleet_orders::{apply_saved_fleet_orders, resolve_saved_fleet_orders, SavedFleetOrder},
@@ -227,6 +228,9 @@ pub(crate) struct ResumedTransients {
     pub(super) ship_orders: Vec<SavedShipOrder>,
     pub(super) ship_legs: Vec<SavedShipLeg>,
     pub(super) dock_forecasts: Vec<SavedDockForecast>,
+    /// avian's contact state, held for the first physics step once the
+    /// transients are back.
+    contacts: SavedContacts,
     /// The shared seeded random stream the save kept.
     pub(super) rng: WyRand,
     /// The saved music, put back on the frame the clocks are released, so
@@ -243,18 +247,18 @@ pub(crate) struct ResumedTransients {
 }
 
 /// Keep `transients`, `controls`, `fleet_orders`,
-/// `ship_orders`, `ship_legs`, `combat`, `dock_forecasts`, `rng` and `music`
+/// `ship_orders`, `ship_legs`, `combat`, `dock_forecasts`, `contacts`, `rng` and `music`
 /// for the window this Load streams, and hold the clocks until they are
 /// back.
 pub(crate) fn hold_resumed_transients(
     world: &mut World,
     transients: Vec<FrozenTransient>,
     controls: SavedControls,
-    (fleet_orders, (ship_orders, ship_legs), combat, dock_forecasts): (
+    (fleet_orders, (ship_orders, ship_legs), combat, (dock_forecasts, contacts)): (
         Vec<SavedFleetOrder>,
         (Vec<SavedShipOrder>, Vec<SavedShipLeg>),
         Vec<SavedShipCombat>,
-        Vec<SavedDockForecast>,
+        (Vec<SavedDockForecast>, SavedContacts),
     ),
     rng: WyRand,
     (music, interface): (SavedMusic, SavedInterface),
@@ -273,6 +277,7 @@ pub(crate) fn hold_resumed_transients(
         ship_orders,
         ship_legs,
         dock_forecasts,
+        contacts,
         rng,
         music,
         music_clips,
@@ -597,8 +602,13 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     Ok((combat, forecasts)),
                 ) => {
                     // Taken first: the transients' spawn takes the resource.
-                    let music =
-                        std::mem::take(&mut world.resource_mut::<ResumedTransients>().music);
+                    let (music, contacts) = {
+                        let mut resumed = world.resource_mut::<ResumedTransients>();
+                        (
+                            std::mem::take(&mut resumed.music),
+                            std::mem::take(&mut resumed.contacts),
+                        )
+                    };
                     let spawned = match spawn_resumed(world, refs) {
                         Ok(spawned) => spawned,
                         Err(reason) => {
@@ -614,6 +624,7 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     apply_ship_legs(world, legs, &spawned);
                     apply_combat(world, combat, &spawned);
                     apply_dock_forecasts(world, forecasts, &spawned);
+                    apply_contacts(world, contacts, &spawned);
                     // The stream goes on from the draw the save stopped at,
                     // on the frame play resumes.
                     let mut global = world.query_filtered::<&mut WyRand, With<GlobalRng>>();

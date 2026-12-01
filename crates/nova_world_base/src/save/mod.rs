@@ -88,6 +88,7 @@ use serde::{Deserialize, Serialize};
 use crate::station_ledger::StationLedgers;
 
 mod combat;
+mod contacts;
 mod controls;
 mod dock_forecasts;
 mod fleet_orders;
@@ -101,6 +102,8 @@ mod tests;
 mod transients;
 
 pub use combat::{SavedAICombat, SavedShipCombat, SavedTurretAim};
+pub(crate) use contacts::plugin as contacts_plugin;
+pub use contacts::SavedContacts;
 pub use controls::{
     SavedAutopilot, SavedAutopilotAction, SavedComponentLock, SavedControls, SavedDock,
     SavedDockHelm, SavedLock, SavedStationBerth, SavedStationBerthType, SavedWaypoint,
@@ -361,6 +364,10 @@ pub struct WorldSaveState {
     /// Each DOCK approach's held field forecast, with its age: a Load
     /// steps the next one on the tick the saved world would have.
     pub dock_forecasts: Vec<SavedDockForecast>,
+    /// avian's contact pairs, their warm-start impulses and the broad
+    /// phase's loose bounds: a contact across the save solves on as it
+    /// would have.
+    pub contacts: SavedContacts,
     /// The shared seeded random stream
     /// ([`GlobalRng`](bevy_rand::prelude::GlobalRng)) at the save: a Load
     /// draws on from the same place, so a plate a hit sheds falls the way it
@@ -941,6 +948,21 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
         _ => Err(format!("{what} {target:?} is not saved")),
     };
     ship_legs::validate_ship_legs(&state.ship_legs, &own, &target)?;
+    // A contact names every body in reach, a regenerated planet by the id
+    // the generator mints and a parked hull by its station, whose record
+    // keeps its park order.
+    let contact_body = |what: &str, saved: &SavedTargetRef| match saved {
+        SavedTargetRef::Body(SavedBodyRef(id))
+        | SavedTargetRef::Parked {
+            station: SavedBodyRef(id),
+            ..
+        } if id.0.parse::<GeneratedBodyId>().is_ok() => Ok(()),
+        SavedTargetRef::Parked { station, .. } => {
+            target(what, &SavedTargetRef::Body(station.clone()))
+        }
+        other => target(what, other),
+    };
+    contacts::validate_contacts(&state.contacts, &contact_body)?;
     let picked = |id: &str| body(id) || escort(id);
     interface::validate_interface(
         &state.interface,
