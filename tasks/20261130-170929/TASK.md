@@ -1,6 +1,6 @@
 # Craft view: recipe chain, no queue cap, hold-limited amount
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 35
 - TAGS: v0.19.0
 
