@@ -148,13 +148,34 @@ const WIKI_PAGES = [
         tags: ["ships", "combat"],
         summary:
             "The loop from ore to a fixed hull: get material, craft on the ship or at a station, use a repair kit from the Inventory pane, and repair or rebuild in the field.",
-        related: ["interface", "combat-weapons", "keybinds", "hud"],
+        related: ["research", "interface", "combat-weapons", "keybinds", "hud"],
         headings: [
+            "The tree",
             "The loop",
-            "Consumables",
+            "Tiers",
             "Recipes",
+            "What sections take",
+            "Consumables",
             "Fixing the ship",
             "Where repair kits come from",
+        ],
+    },
+    {
+        slug: "research",
+        md: "research.md",
+        title: "Research",
+        category: "World",
+        tags: ["ships"],
+        summary:
+            "What a station's research decides, the three research packs, the research queue of a station you own, the bonuses, the base tree, and flying your own station.",
+        related: ["crafting", "interface"],
+        headings: [
+            "What a station's research decides",
+            "Research packs",
+            "The research queue",
+            "Bonuses",
+            "The base tree",
+            "Fly your station",
         ],
     },
     {
@@ -570,7 +591,7 @@ const CREATE_PAGES = [
         toc: true,
         tags: ["modding", "reference"],
         summary:
-            "The mod folder and bundle manifest, content and resource lists, asset schemes, overlay rules, and the content items: campaigns, scenarios, sections, ships, styles, palettes, lessons, UI themes, items, recipes, consumables, and encounters.",
+            "The mod folder and bundle manifest, content and resource lists, asset schemes, overlay rules, and the content items: campaigns, scenarios, sections, ships, styles, palettes, lessons, UI themes, items, recipes, consumables, research packs and nodes, and encounters.",
         related: [
             "campaigns",
             "scenarios",
@@ -734,6 +755,28 @@ const CREATE_PAGES = [
             "The PriceTable item",
             "Overlay and lint",
             "Base price table",
+        ],
+    },
+    {
+        slug: "research",
+        md: "research.md",
+        title: "Research for mods",
+        category: "Modding reference",
+        parent: "mod-files",
+        toc: true,
+        tags: ["modding", "reference", "stations"],
+        summary:
+            "Author the research tree as content: ResearchNode and ResearchPack, the effects and bonuses a node gives, the merged-tree lint, the tree layout, and how saves name nodes.",
+        related: ["stations", "mod-files", "base-content"],
+        headings: [
+            "The ResearchPack item",
+            "The ResearchNode item",
+            "What a mod can do",
+            "What a mod cannot do",
+            "Lint on the merged tree",
+            "Tree layout",
+            "Saves",
+            "Base tree",
         ],
     },
     {

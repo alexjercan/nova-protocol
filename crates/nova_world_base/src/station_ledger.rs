@@ -45,7 +45,7 @@
 //!   gate ([`start_run`]).
 //!
 //! A ledger settles live every frame ([`settle_live_ledgers`], production
-//! only), when its station thaws ([`settle_thawed_ledgers`], the frozen
+//! and research, no runs), when its station thaws ([`settle_thawed_ledgers`], the frozen
 //! stretch with its runs; a run still in flight yields at once), and when a
 //! [`StationLedgerCommand`] reads it. A frozen station's settle writes
 //! through to its record ([`FrozenSectors::station_mut`]); a record a cell

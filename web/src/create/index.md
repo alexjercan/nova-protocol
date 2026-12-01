@@ -47,6 +47,8 @@ Follow this path in order:
 - **Ships and styles** author whole hulls once, spawn them by id, and restyle
   the cladding they wear.
 - **Lessons** add screens to the in-game handbook.
+- **Research nodes and packs** extend the station research tree: what a
+  station builds and crafts, and what its research costs.
 - **Resources** provide your own images, models, sounds, thumbnails, and
   skyboxes.
 
@@ -67,6 +69,8 @@ The [modding reference](reference/) is the exhaustive catalog:
   services they offer and what they hold.
 - [Start roles for mods](start-roles/) - New Game starts: a hull and a kit.
 - [Price tables for mods](prices/) - the factors a generated trader prices by.
+- [Research for mods](research/) - research nodes and packs, the merged-tree
+  lint, the tree layout and saves.
 - [Trade profiles for mods](trade-profiles/) - what a visiting ship trades and posts.
 - [Ship skin styles for mods](styles/) - the look a hull's cladding wears.
 - [Training lessons for mods](lessons/) - a handbook screen and the practice

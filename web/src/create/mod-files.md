@@ -9,8 +9,9 @@ consumables, research packs, research nodes, encounters, and music tracks.
 
 The editor writes this same layout. Open **Sandbox** on the main menu to
 make a mod without hand-editing a file. Its Assets tab shows the items as file
-tiles with a count per kind, and opens each kind but lessons, which stay as
-written; ships and stations are edited in their scenario. **Mod Settings** edits the manifest and the
+tiles with a count per kind, and opens each kind but lessons and research
+nodes, which it lists and keeps as written; ships and stations are edited in
+their scenario. **Mod Settings** edits the manifest and the
 dependencies. To release
 the result, see [Publish a mod](../publish-a-mod/).
 
@@ -418,7 +419,7 @@ pack. Two mods define one research pack only along a dependency chain, as an
 item; the mod that depends on the other replaces the whole entry.
 The base game ships three: `ResearchPack` (T1, a ship recipe),
 `AdvancedResearchPack` (T2) and `ExpertResearchPack` (T3, both station
-recipes).
+recipes). See [Research for mods](../research/) for the whole rule set.
 
 ### Research nodes
 
@@ -449,7 +450,7 @@ ResearchNode((
 | field | meaning |
 |---|---|
 | `id` | the node id; a station's `research` names it |
-| `name`, `about` | what the Research tab shows |
+| `name`, `about` | what the Research pane shows. Not empty |
 | `tier` | `T1`, `T2` or `T3`: the band it shows in, the highest tier its closure opens |
 | `needs` | the nodes it needs: known ids, no repeats, no cycle. Empty only at the one root, `base/t1_core` |
 | `units`, `unit_secs` | how many units it takes and the game seconds of one. Above 0; 0 only at the root |
@@ -463,7 +464,9 @@ section or `Station` recipe that no node opens or two nodes open, a ship
 recipe a node opens, and a stat whose bonuses pass its cap. Two mods define
 one node only along a dependency chain, as an item; the mod that depends on
 the other replaces the whole node, and the node keeps its row on the
-Research tab. A mod that adds a section adds the node that opens it.
+Research pane. A mod that adds a section adds the node that opens it. See
+[Research for mods](../research/) for every lint fault, the tree layout and
+how saves name nodes.
 
 ### Consumables
 
@@ -657,6 +660,8 @@ Lint, then load, refuse a pack whose track:
   a station.
 - A [consumable](#consumables) makes an item usable from the Inventory pane,
   such as a repair kit.
+- A [research node and a research pack](../research/) make the station
+  research tree: what each node opens, what it costs, and the packs it spends.
 - An [encounter](#encounters) is one thing the open world may put ahead of the
   player on a long flight, such as a distress call.
 
@@ -683,8 +688,8 @@ Content merges by id:
   first entry, and loads the rest of the bundle.
 
 For sections, the key is `base.id`. For campaigns, scenarios, ships, styles,
-lessons, recipes, encounters, and UI themes, the key is `id`. For consumables, the key is
-`item`. Prefix new ids with your mod id to avoid accidental collisions.
+lessons, recipes, research nodes, encounters, and UI themes, the key is `id`.
+For consumables and research packs, the key is `item`. Prefix new ids with your mod id to avoid accidental collisions.
 
 An item id follows a stricter rule: a new id adds, but an id another pack
 already defines is replaced only when your mod depends on that pack, directly
@@ -693,7 +698,8 @@ share an id with no such one-way chain between them are BOTH refused, in
 either load order. A pack that defines one item id twice is refused too. Any
 item error refuses the WHOLE pack, not only the item: a mod is switched off
 with every mod that depends on it, as for a failing section, and an error in
-`base` stops the game.
+`base` stops the game. Research packs and research nodes follow this item rule
+too.
 
 `content lint` is stricter than the game here. The game checks only the mods
 you enable together. Lint checks every mod in the repository at once, so two

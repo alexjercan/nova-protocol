@@ -25,7 +25,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Crafting tree: stations refine ore into 7 materials; ships assemble them into 8 parts, ammo and kits. A station crafts the station recipes its research opens.
 - Repair kit: Use in the Inventory pane heals 80 HP over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
 - Generated stations sell repair kits. Start kits add 3 repair kits, a frame and 2 panels; the transport's also adds 10 hull plates.
-- Refine is replaced by Craft: materials, rail slugs and torpedoes are crafted at a station for a fee a batch. Every living station offers Craft and sells the materials and parts of its tier.
+- Refine is replaced by Craft: materials, rail slugs and torpedoes are crafted at a station for a fee a batch. Every living station offers Craft and sells the materials and parts it can make.
 - A job reward is now a sum of base, goods, range and threat: 30 cr a km, 300 cr per weapon against you. Base and range pay up to three times as much at an advanced station.
 - Escorts draw a leg of 12 to 16 km, distress calls and supply runs 6 to 16 km, up from a fixed 10 km. An escort pays a quarter of its cargo, down from half; a recovery's goods pay at most 2,000 cr.
 - Open World encounters: after 5 to 15 minutes of travel away from stations, a distress or supply hail, an ambush or a derelict find stands ahead. The seed fixes their order; a save keeps them.
@@ -122,6 +122,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
 - **(breaking)** Every scenario needs `world`. A void lists its interface tabs, `Void((interface: [Map, Hull, Inventory, Craft]))` or fewer; it hides the rest. A generated world shows all.
 - **(breaking)** An `Item` states `market: Traded(lot, ask_cr, bid_cr)` or `CraftOnly` in place of `price_lot`, `ask_cr` and `bid_cr`. Only a `Research` item is `CraftOnly`.
+- New content kind `ResearchNode`: tier, needs, units, packs, effects and generation. Lint judges the merged tree. A save that names a mod's node is refused without that mod.
 - New content kind `ResearchPack`: a Research item's tier, equal to the tier of its recipe. Lint refuses a Research item without one, and a craft-only input, build part, trade or stock.
 - **(breaking)** UiTheme palettes add `research`, the violet of research packs. A root theme sets it.
 
@@ -174,7 +175,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** UiTheme drops `metrics.border_width`, the slider `height` and the badge `bracketed`, `padding_x` and `border_width`. Lint refuses a disabled button state that looks live.
 - While Ctrl is held, a translucent white lock-on square at the screen centre shows where the radar picks. It closes in on the press and breathes while held.
 - **(breaking)** The lock dwell ring keeps one 39 px size on any target and draws smooth edges. A root UiTheme now sets `progress_ring`: its `color` and `stroke` width.
-- The HUD and Map GOTO line is the predicted flight to the leg's arrival, also for a docked pair you helm or a beacon, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
+- The HUD and Map GOTO line is the predicted flight to the leg's arrival, for a helmed docked pair or a beacon too, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
 - Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, key values and Open in rows; Go to and Stop sit at its foot.
 - The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine. Open in Station shows only for the docked or an owned station.
@@ -184,7 +185,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A cell, job mark, beacon or far station shows its icon.
 - Map: a body a held job marks reads `JOB-n` and heads its detail with the job, its Target and a Jobs row per job. Job mark rows read the code and open Jobs; Show on map lights the row.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
-- **(breaking)** The Station tab is replaced by Ships, Stations and Production, always shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
+- **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
 - The Load preview's chart marks stations and one unlabelled job mark per sector, like Map Sectors. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
 - Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for hire end the list; the detail holds the verbs.
 - Ships pane: Assignment homes a ship you own or hire at an owned station or sets Follow; homed, it takes a Job. A trader sets its station's Trade targets; a removed item is never traded.

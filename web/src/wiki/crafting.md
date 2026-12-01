@@ -53,9 +53,9 @@ A Make queues the whole chain of what you lack, one step for each recipe in it. 
      and `CraftStationAt::new`. Nodes: crates/nova_authoring/src/base_content/research.rs.
      Fees: crates/nova_authoring/src/base_content/recipes.rs T1_FEE_CR,
      T2_FEE_CR, T3_FEE_CR. Craft at every station: crates/nova_world_base/src/station_layout.rs
-     SERVICES. Stock by tier: station_layout.rs `generated_station` (the
-     Material and Parts outputs of each recipe whose tier the station
-     reaches). Base waystation: assets/base/stations/base.content.ron
+     SERVICES. Stock: station_layout.rs `generated_station` (the build
+     parts of the sections its research opens, and the Material and Parts
+     outputs of each ship recipe and each station recipe it opens). Base waystation: assets/base/stations/base.content.ron
      (T1 core and T2 metallurgy among its research). -->
 
 | Node | Opens | Fee a batch | Station recipes it opens | A generated station holds it |
@@ -66,9 +66,9 @@ A Make queues the whole chain of what you lack, one step for each recipe in it. 
 | T3 composites | T3 | 20 cr | carbon fibre, composite, expert research pack | from advancement 0.5 |
 | Railgun | | 20 cr | rail slug | half of them, from 0.5 |
 
-Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists the recipes that run where you are, and its head chip reads `STATION T2` with the highest tier the docked station's research opens, or `SHIP` undocked. A station recipe whose node the station lacks is not listed. Undocked, no station recipe is listed. A station you own crafts by its own research the same way and takes no fee. A station you own adds nodes to its research with Research packs, on the [Research](../interface/#research) pane.
+Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists the recipes that run where you are, and its head chip reads `STATION T2` with the highest tier the docked station's research opens, or `SHIP` undocked. A station recipe whose node the station lacks is not listed. Undocked, no station recipe is listed. A station you own crafts by its own research the same way and takes no fee. A station you own adds nodes to its research with research packs, on the [Research](../interface/#research) pane. See [Research](../research/) for the packs, the queue and the whole tree.
 
-A generated station stocks the materials and parts of its tier, so a T1 station sells iron plate and no steel. A **Make** buys an input you lack from the docked market, so you can craft from what the station sells.
+A generated station stocks the parts of the sections it builds, and each material and part that a ship recipe or one of its own station recipes makes, so a T1 station sells iron plate and no steel. A **Make** buys an input you lack from the docked market, so you can craft from what the station sells.
 
 <details class="explain">
 <summary>Show explanation</summary>

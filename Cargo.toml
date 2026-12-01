@@ -232,6 +232,15 @@ name = "station_switch_sandbox"
 path = "examples/playable/station_switch_sandbox.rs"
 required-features = ["debug"]
 
+# Research on a station you own, then refit with it: queue Twin PDC and
+# Torpedo bays on SHOP, Switch onto SHOP to fly it and fire a PDC it fits,
+# then Switch to the docked tender and fit the twin PDC. Nothing ends it;
+# under NOVA_AUTOPILOT a smoke walk checks each stage and shoots it.
+[[example]]
+name = "station_research_refit"
+path = "examples/playable/station_research_refit.rs"
+required-features = ["debug"]
+
 # The Production tab by hand: two owned stations with four production
 # slots, one Blocked and one empty. Nothing ends it; under NOVA_AUTOPILOT a
 # smoke walk picks and stops a recipe, filters, buys a slot and shoots the

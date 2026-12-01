@@ -104,7 +104,7 @@ have an id.
 | `station` | a pale enamelled habitat with navigation red: antennas, lit windows, radiators, beacons by the guns and collars, hatches and approach chevrons. The ring station wears it |
 
 A ship names one with `style: Some("<id>")` beside `skin: true` on its
-[hull](../ships/#the-hull). A mod declaring
+[design](../ships/#the-design). A mod declaring
 a `Style` with the same id replaces that look everywhere; a new id is a new look.
 See [Ship skin styles](../styles/).
 
@@ -169,10 +169,11 @@ draws them under. A mod may add its own campaigns, or replace `season_one` by
 reusing its id - see [Campaigns](../campaigns/).
 
 There are no other content kinds - a content file holds `Section`, `Scenario`,
-`Campaign`, `Ship`, `Station`, `StartRole`, `Style`, `Lesson`, `UiTheme`,
-`Item`, `PriceTable`, `TradeProfile`, `Recipe`, `Consumable`,
-`ResearchPack`, `Encounter` and `MusicTrack` items only (the base songs are in
-[Mod files](../mod-files/#music-tracks));
+`Campaign`, `Ship`, `Station`, `StartRole`, `Style`, `Palette`, `Lesson`,
+`UiTheme`, `Item`, `PriceTable`, `TradeProfile`, `Recipe`, `Consumable`,
+`ResearchPack`, `ResearchNode`, `Encounter` and `MusicTrack` items only (the base songs are in
+[Mod files](../mod-files/#music-tracks), the base research tree in
+[Research for mods](../research/#base-tree));
 factions are not content, and neither is impact audio, a comms channel or the
 table a generated hull is drawn from - all three are engine-owned. The base
 ship ids are tabled in [Ships](../ships/#base-ships), the start role ids in
@@ -327,20 +328,23 @@ the upload itself is fatal.
 ## The overlay rule
 
 How a mod item interacts with this catalog (implemented in
-`crates/nova_assets/src/merge.rs`, with `Item` collision checks in
+`crates/nova_assets/src/merge.rs`, with `Item`, `ResearchPack` and
+`ResearchNode` collision checks in
 `crates/nova_assets/src/items.rs`):
 
 - The matching key is the id string per kind - `Section` matches on
   `base.id`; `Scenario`, `Campaign`, `Ship`, `Station`, `StartRole`, `Style`,
-  `Lesson`, `UiTheme`, `Item` and `TradeProfile` on `id`. There is one
+  `Lesson`, `UiTheme`, `Item`, `TradeProfile`, `Recipe`, `Encounter` and
+  `ResearchNode` on `id`; `Consumable` and `ResearchPack` on `item`. There is one
   `PriceTable`: a later bundle's table replaces it whole. Names and file paths
   never participate.
 - Same id as base (or an earlier bundle) = REPLACE, whole item. It is not a
   field-level patch: an overlay must restate every field it wants to keep.
-  `Item` replacement requires a one-way dependency chain from the replacing
-  pack to the original, directly or through other packs. Base counts as a
-  dependency of every mod. Sections replace in place, so the editor palette
-  order is preserved.
+  `Item`, `ResearchPack` and `ResearchNode` replacement requires a one-way
+  dependency chain from the replacing pack to the original, directly or
+  through other packs. Base counts as a dependency of every mod. Sections
+  and research nodes replace in place, so the editor palette order and the
+  Research pane rows are kept.
 - New id = ADD alongside the catalog. Prefix your own ids with your mod's
   name (`example_*` in the shipped example mod) so they cannot collide.
 - Same id twice within ONE bundle = a conflict: for kinds other than `Item`,

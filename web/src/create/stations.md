@@ -72,7 +72,7 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `design` | station | the station itself: the eight fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
 | `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
 | `services` | list | what a docked ship may do here, from the closed set `Rebuild`, `Refit`, `Trade`, `Storage`, `Craft`, `Jobs`, `Roster`. At least one |
-| `research` | list | the [research nodes](../mod-files/#research-nodes) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it builds, and the `Station` recipes they open are what it crafts (see [Craft](#craft)) |
+| `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it builds, and the `Station` recipes they open are what it crafts (see [Craft](#craft)) |
 | `advancement` | number | the station's advancement, in [0, 1]. Its stock and credit refill read it; no craft gate does. A generated station takes its civilization's advancement; the base waystation is 0.25 |
 | `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero exactly when `services` lists `Storage` |
 | `stock` | stock | what the hull's own hold opens with, in the [stock format](../objects/#inventory). It must fit the hull's hold (100 kg per hull section) and list no `Research` item |
@@ -103,7 +103,7 @@ stays, and a docked player tows it freely.
 | behaviour | rule |
 |---|---|
 | self-levelling | the `Controller` section parks its target attitude on the spawn rotation and drives the hull with torque alone. Spun by a hit, the hull comes to rest within `STATION_LEVEL_TOLERANCE_RAD` (0.03 rad, about 1.7 degrees) of that attitude. No main-drive thrust is ever applied: only a `Thruster` section writes thrust, and the lint refuses one |
-| the post | a living station's RCS flies it back onto its post: toward the post at up to 5 m/s, slowing on a 1 m/s^2 curve, torque-free at each hull's centre of mass so the attitude hold and the dock joints see nothing. It idles inside 5 m of the post and 0.5 m/s of the post's motion, so a settled station spends nothing and its RCS magazine refills. A station under a scenario order, a dead station and a hub whose docked ship holds the helm are left to whoever moves them |
+| the post | a living station's RCS flies it back onto its post: toward the post at up to 5 m/s, slowing on a 1 m/s^2 curve, torque-free at each hull's centre of mass so the attitude hold and the dock joints see nothing. It idles inside 5 m of the post and 0.5 m/s of the post's motion, so a settled station spends nothing and its RCS magazine refills. A station under a scenario order, a dead station, a station you [control](#switch) and a hub whose docked ship holds the helm are left to whoever moves them |
 | damage and collapse | a station takes damage, collapses and is destroyed as a ship is. At or below `collapse_threshold` of the pool it was built with (0.5 on every base station) it is peeled apart section by section and its root is destroyed, a dead station included. A sever counts: the pieces cut away leave its pool, so a cut that leaves the kept half at or below the threshold collapses it. A destroyed station drops its hold and the player's storage as cargo canisters, releases a docked ship and is gone for good: its cell's record no longer holds it |
 | turning dead | a living station whose last turret or last `Controller` section is lost (an unarmed station: its last `Controller`) turns into a dead station on the spot: services stop, it goes Neutral and lootable, its sections other than structure and docking ports switch off, and a docked player gets the helm. Hold and storage stay. See [Dead stations](#dead-stations) |
 | the guns | a living station is AI-driven. Its turrets aim, its point defense covers it, and it answers fire; with no thruster the AI never moves it. An `Enemy` or `Player` station fires on hostile sides; a `Neutral` one only answers a ship that has dealt it 30 hit points in quick succession, so a scrape or a stray round does not provoke it. Primary fire holds while a ship is docked, and point defense never fires through the docked hull |
@@ -127,7 +127,7 @@ differs is who the station lets in and who flies the pair.
 | admission | a living station reads its `allegiance`: `Enemy` refuses every dock, and any side refuses a ship it is hostile to (a `Player` station and an Enemy-flagged ship, or a station answering that ship's fire). A generated station's side is its civilization's [stance](#civilization-stances) to you, so an Enemy civilization's stations refuse you. No station reads the hold of the ship that asks. A derelict admits whatever its side; it is a hull to loot. A station you [own](#buy-the-station) admits you whatever your side |
 | the refusal | while the travel lock is on a station that refuses, the HUD posts a notice (`<NAME> REFUSES DOCKING`, with the station object's `name`) once; the DOCK chip draws dim in its slot, and `DOCK` builds nothing |
 | one ship per port | a ship holds one connection; a station holds one per docking port. A ship docks while any port is free; once every port is held the next ship meets `<NAME> DOCK OCCUPIED` until one lets go. The station and every ship docked at it move as one body |
-| a living station's helm | the station owns the helm of everything docked at it. `HELM` is refused, the HUD speed chip shows a quiet `DK`, and each docked ship's drive, RCS and maneuvers are held. The station has no thruster, so the assembly never moves; its bridge holds it level on the station's parked attitude |
+| a living station's helm | the station owns the helm of everything docked at it. `HELM` is refused, the HUD speed chip shows a quiet `DK`, and each docked ship's drive, RCS and maneuvers are held. The station has no thruster, so the assembly never moves; its bridge holds it level on the station's parked attitude. A station you [control](#switch) moves the assembly with its RCS |
 | a dead station's helm | the docked player holds the helm from the capture, as after `HELM` on a ship, because the dead station's bridge is inactive (derelict or neutralized alike), and gets it the moment a living station it is docked to turns dead. The player's burn tows the station and every ship docked at it |
 | losing the port | a docking port destroyed while a ship is docked to it releases the dock |
 | leaving | `DOCK` again, from the ship, as always |
@@ -186,9 +186,10 @@ The base game authors 21 recipes. Its ten ship recipes assemble `Frame`,
 `HullPlate`, `PdcRound`, `RepairKit` and `Medkit` for field supply. See
 [Crafting](../../wiki/crafting/#recipes) for every recipe.
 
-A generated station stocks every `Material` and `Parts` item whose recipe tier
-its advancement reaches, at least one of each, so a `Make` there can buy a
-short input. A `T1` station sells `IronPlate` and no `Steel`.
+A generated station stocks every `Material` and `Parts` item that a `Ship`
+recipe, or a `Station` recipe its research opens, makes, at least one of each,
+so a `Make` there can buy a short input. A `T1` station sells `IronPlate` and
+no `Steel`.
 
 | rule | what happens |
 |---|---|
@@ -294,32 +295,34 @@ and each keeps its binding and its health across a freeze and thaw.
 
 ## Switch
 
+<!-- Rule and move: crates/nova_scenario/src/objects/switch.rs
+     (`plan_switch`, `SwitchTargets`, `FlownTermsType`, `switch_control`);
+     parked hulls: crates/nova_ship/src/sections/parked_hull.rs. -->
+
 No station sells a ship. A [hire](#hire-a-worker) is the one way a ship
-joins your fleet, and a Switch is the one way you fly another ship. The
-Ships pane shows **Switch** in the detail of a ship of your fleet, hired or
-your own, or of a ship you own, while that ship is docked to your ship or
-docked at the same station as you. A ship you own and leave at a station
-parks there, docked at a port. A parked hull is inert: nobody flies it, it
-is Neutral, it does not shoot, and it cannot be looted or stripped. A
-station with your parked hulls at it cannot be stripped.
+joins your fleet, and a Switch is the one way you control another hull. The
+player controls one hull at a time, ship or station. A Switch moves that
+control, whole, to another hull of yours, and the hull left keeps none of
+it. It shows in the Ships pane detail of a ship and the Stations pane detail
+of a station. No `services` entry is needed.
 
 | rule | what happens |
 |---|---|
-| the gate | the target is your own ship or a ship you hire, and it is docked to your ship or docked at the station you are docked at. No `services` entry is needed |
-| refusals | in this order: not yours (you neither own nor hire it), apart (it is neither docked to your ship nor at your station) |
-| the helm | you take the target's hull where it lies and dock where it was docked. Your ship keeps its id and its credits and takes the target's name; the hull you leave keeps your old name. It takes no job of the target: no hire and no station roster |
-| the ship you leave | it takes the target's place, its hold whole, with 0 credits. A fleet ship's place is its fleet slot: your old hull becomes that escort, under the same id, side and hire, and on the hirer's station roster. On a docked pair it stays docked to you; at a station it flies with the fleet from where it stood. A ship you own parked at the station gives up its port: your old hull parks there as your own |
-| the hire | the hire runs on in the ship that holds its place. When it ends, the ship in that place goes back to the station's run, also when it is the hull you left |
-| the hold | each ship keeps its own hold. While docked at that station, a ship you own docked there lists its hold as your storage. A hired ship's hold is its station's |
-| the binding | the start-role keys for the new hull: turrets the trigger, railguns `R`, torpedoes `F`, mining emitters `V` then `B`, `N`, `C`. No old binding carries over |
-| the result | the fleet and the parked hulls keep across a retire, a save and a Load |
-| events | none. A Switch moves no credits and fires no `OnCreditsChanged` |
+| the target | yours: a ship you own (in the fleet, parked at a station, or a worker of one of your stations), a ship you hire, or a living station you own |
+| together | the two hulls are docked to each other, a station being the hub of every dock at it, or both are docked at one station |
+| refusals | in this order: the hull you control, not yours, dead, apart (not together), and a full fleet when the ship left would need a fleet slot |
+| the hull you take | it gets the player's control, side and capabilities, and the start-role keys for its sections: turrets the trigger, railguns `R`, torpedoes `F`, mining emitters `V` then `B`, `N`, `C`. No old binding carries over. Your escorts follow it |
+| a station you take | you turn it and move it with RCS at the ship rate and fire its guns. It refits at itself, from its own hold and balance, and a Thruster is refused. Undock does nothing |
+| the hull you leave | a station gets its AI back and holds a fixed post where it stands. A station's worker flies its run again. A fleet ship goes back to its fleet slot and follows you, under its hire if it has one. A ship you own parks where it lies at the station it is docked at, or joins the fleet when it is docked to the ship you take |
+| a parked hull | inert: nobody flies it, it is Neutral, every capability is off, and it cannot be looted. It freezes, thaws and despawns with its station. A Switch to it takes it off the station's parked list |
+| what stays | each hull keeps its id, its name, its hold and its balance. A Switch moves no credits, parts or ships, and fires no `OnCreditsChanged` |
+| the result | a save keeps the hull you control, the fleet and the parked hulls across a Load |
 
-The proof is `crates/nova_scenario/src/tests/station_switch.rs`: a Switch at
-a station swaps the player into an owned ship docked there, and a hired ship
-docked to the player is a Switch target whose place the old hull takes. After
-either Switch, a save and a Load bring back the flown hull and its name, and
-the left ship's place, hold, hire and run.
+The proofs are `crates/nova_scenario/src/tests/station_switch.rs`: a Switch
+onto a station moves the control and leaves the ship no input, RCS moves the
+controlled station at the ship rate, a station left holds a fixed post, a
+worker left takes up its job, and a ship left docked to its target joins the
+fleet. The refusal order is proved in `switch.rs`.
 
 ## Hire a worker
 
@@ -397,7 +400,8 @@ hold both make the same batches. See [Prices](../prices/#the-pricetable-item) fo
 |---|---|
 | opening | the books open when the station turns yours, at the play clock, with a target list of its market's targets plus each other item it holds at 0, no recipe on its line and every worker it kept, Repeat on |
 | stock | the station does not restock and gains no credits on a thaw. Its stock and balance move only by its line, its workers and you |
-| production | one station recipe, or none, run one batch at a time from the hold, for free, picked in the Stations pane's **Production** list. While the hold lacks the inputs or the output room the line waits; idle time is not banked. A new pick starts its batch from zero |
+| production | each production slot runs one station recipe, or none, one batch at a time from the hold, for free, picked on the **Production** pane. The books open with one slot; more are bought. While the hold lacks the inputs or the output room a slot waits; idle time is not banked. A new pick starts its batch from zero. A slot's batch time follows the station's `CraftTime` and `AmmoTime` bonuses |
+| research | one research queue, after production on the same stretch. The head runs one unit at a time on its own clock from the hold; a unit takes its packs when it ends, and while the hold is short of them the clock banks nothing. A done node joins the station's research. Units stay per node through a Cancel or a move. See [Research for mods](../research/) |
 | keep | a target list: a count per item on it, from the opening. A trader loads what the hold holds over the target and, at its market, buys the shortfall under it with the station's credits. A target of 0 sells all of it. An item off the list is never sold or bought; the player takes an item off in the Ships pane's Trade targets |
 | workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A short balance holds the worker docked until the balance covers the fee. With Repeat off a worker stops after one run. There are no wages and no debt |
 | frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the keep shortfall there |
@@ -525,14 +529,14 @@ is drawn again.
 
 Every generated station offers Rebuild, Refit, Trade, Storage, Jobs and
 Craft. Its stock is half goods and half parts: the recipe parts of every
-section its civilization builds, and every `Material` and `Parts` item whose
-recipe tier its advancement reaches. It builds the sections and crafts the
+section its civilization builds, and every `Material` and `Parts` item that a
+`Ship` recipe, or a `Station` recipe its research set opens, makes. It builds the sections and crafts the
 `Station` recipes its research set opens: every `Always` node whose threshold its advancement reaches, and
 each `Drawn` one with chance 0.5 keyed to the civilization and the node id,
 when every node it needs is held. The parts hold at least one
 recipe of every section it builds: for each item, the largest count any one
 of those recipes asks, so the Catalogue can sell every part it lists from the
-station's own stock. Each item of its tier has at least one unit. Its goods are hull
+station's own stock. Each of those made items has at least one unit. Its goods are hull
 plates, medkits, rations, salvaged parts and ammunition, by fixed weights. They hold
 ammunition only for the reloading weapons its civilization knows
 (`PdcRound`, `RailSlug`, `Torpedo`): at least 4,000 `PdcRound` when one of
