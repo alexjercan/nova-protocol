@@ -151,7 +151,17 @@ pub(crate) fn spawn_detail(
                 head.spawn(state_chip(row.state, row.chip));
             }
             ShipRowKindType::Fleet { .. } | ShipRowKindType::Parked { .. } => {
-                head.spawn(tag("No station", UiColorType::TextSecondary));
+                match &row.station {
+                    Some(station) if station.owned.is_some() => {
+                        head.spawn(tag(&station.name, UiColorType::Nav));
+                    }
+                    Some(station) => {
+                        head.spawn(tag(&station.name, UiColorType::TextSecondary));
+                    }
+                    None => {
+                        head.spawn(tag("No station", UiColorType::TextSecondary));
+                    }
+                }
                 head.spawn(state_chip(row.state, row.chip));
             }
             ShipRowKindType::Hire { .. } => {

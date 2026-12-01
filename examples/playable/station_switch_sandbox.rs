@@ -33,10 +33,11 @@
 //! Name field and clicks Rename, checks the list row under the new name,
 //! clicks Switch on its detail and checks the control on SHOP and none on the tender, raises
 //! SHOP's guns, pushes SHOP on a held RCS command and checks that it coasts
-//! once the command stops, opens the Catalogue and the Craft view, renames
-//! the tender on its Ships row as it renamed SHOP, clicks Switch on the
-//! tender's Ships row and checks the control back on the
-//! tender and SHOP's fixed post. Raising the guns and holding the RCS
+//! once the command stops, opens the Catalogue and the Craft view, picks
+//! the tender on the Ships tab and checks that its detail names SHOP, the
+//! station it is parked at, renames the tender on its Ships row as it
+//! renamed SHOP, clicks Switch on the tender's Ships row and checks the
+//! control back on the tender and SHOP's fixed post. Raising the guns and holding the RCS
 //! command write the components the player's keys write. With
 //! `NOVA_CAPTURE=1` it shoots each stage in both themes:
 //! `station-switch-rename-station-<theme>.png` (the typed name, Rename
@@ -112,7 +113,8 @@ mod smoke {
             pane::InterfacePaneType,
             prelude::{HULL_RENAME, HULL_RENAME_FIELD},
             ships::prelude::{
-                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_ROW_PREFIX, SHIPS_SWITCH,
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_DETAIL, SHIPS_ROW_PREFIX,
+                SHIPS_SWITCH,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_ROW_PREFIX, STATIONS_SWITCH,
@@ -609,6 +611,19 @@ mod smoke {
             .add()
             .step("station switch sandbox: settle the tender's row")
             .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station switch sandbox: check the tender's station")
+            .on_enter(|world: &mut World| {
+                let station = STATION_NAME.to_uppercase();
+                let texts = texts_under(world, SHIPS_DETAIL);
+                assert!(
+                    texts.contains(&station),
+                    "station_switch_sandbox: the parked tender's detail names {station}, the \
+                     station it is parked at: {texts:?}"
+                );
+                info!("station_switch_sandbox: PASS the parked tender names its station");
+            })
+            .until(frames(1))
             .add();
         let script = rename(
             script,

@@ -120,7 +120,8 @@ impl ShipJobType {
 }
 
 /// The Station column: the station's name and, for one the player owns, its
-/// id. An offer names the docked station with no id.
+/// id. A station's ship names its home, a parked hull the station it is
+/// parked at, and an offer the docked station with no id.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct StationTag {
     pub(crate) name: String,
@@ -754,6 +755,26 @@ impl ShipsReads<'_, '_> {
             .map_or_else(|| "Station".to_string(), ToString::to_string)
     }
 
+    /// The Station tag of the live station `station`: its name, and its id
+    /// while the player owns it. `None` when `station` is no station.
+    fn live_station_tag(&self, station: Entity) -> Option<StationTag> {
+        let (_, id, name, ..) = self.stations.get(station).ok()?;
+        Some(StationTag {
+            name: name.map_or_else(|| "Station".to_string(), ToString::to_string),
+            owned: id.and_then(|id| self.owned_id(&id.to_string())),
+        })
+    }
+
+    /// The id of the owned station whose id reads `id`, if the player owns
+    /// it.
+    fn owned_id(&self, id: &str) -> Option<GeneratedBodyId> {
+        self.ledgers()
+            .into_iter()
+            .map(|(owned, _)| owned)
+            .find(|owned| owned.to_string() == id)
+            .cloned()
+    }
+
     /// The live root of the station `id`.
     pub(crate) fn live_station(&self, id: &GeneratedBodyId) -> Option<Entity> {
         self.stations
@@ -1285,7 +1306,7 @@ impl ShipsReads<'_, '_> {
                     .1
                     .map_or_else(|| "Hull".to_string(), ToString::to_string),
                 hull,
-                station: None,
+                station: station.and_then(|station| self.live_station_tag(station)),
                 job: ShipJobType::Fleet,
                 hired: false,
                 state: "Docked",
@@ -1322,7 +1343,10 @@ impl ShipsReads<'_, '_> {
                     },
                     name: hull.name().to_string(),
                     hull: HullText::default(),
-                    station: None,
+                    station: Some(StationTag {
+                        name: station_name.clone(),
+                        owned: station_id.and_then(|id| self.owned_id(id)),
+                    }),
                     job: ShipJobType::Fleet,
                     hired: false,
                     state: "Docked",

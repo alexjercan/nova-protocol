@@ -7,7 +7,7 @@
 //!
 //! - each ship on an owned station's books, live or frozen with its sector;
 //! - each ship in the player's fleet, own or hired;
-//! - each owned hull parked at a station;
+//! - each owned hull parked at a station, under that station;
 //! - while docked at a living station that refits, its workers for hire,
 //!   muted at the end. Their Job reads For hire and their Fee one shift's
 //!   fee.
