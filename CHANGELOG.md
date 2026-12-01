@@ -192,7 +192,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.
-- Research pane after Production: one owned station's tree in a station select, its queue and detail with Research, Cancel, First, Up and Down. A Locked node queues its prerequisites.
+- Research pane after Production: one owned station's tree, drawn left to right with a line per need, its queue and detail with Research, Cancel, First, Up and Down. A Locked node queues its needs.
+- Stations hub Research section with Show in Research, and a Map Open in Research row for an owned station: each opens Research on that station.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory Items view: your ship and a Target table: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own, else Give and Take. No pick shows the hold.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.

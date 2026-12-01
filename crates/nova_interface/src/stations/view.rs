@@ -13,6 +13,7 @@ use crate::{
     deals::{station_gate, StationDock, StationSale},
     jobs::range_text,
     production::{slot_rows, SlotRow, StationSlots},
+    research::station_research,
     ships::{ShipJobType, ShipRow, ShipRowKindType, ShipsReads},
 };
 
@@ -53,6 +54,20 @@ pub(crate) struct StockRow {
     pub(crate) grams: u64,
 }
 
+/// An owned station's Research section: its tier, its nodes done, its
+/// queue and the queue head's units, and its recipe time bonus. The
+/// queue's time moves every frame, so it is written in place.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct HubResearchView {
+    pub(crate) tier: CraftTierType,
+    pub(crate) done: (usize, usize),
+    pub(crate) queue: usize,
+    /// The queue head's name, its units done and its units.
+    pub(crate) head: Option<(String, u32, u32)>,
+    /// The [`ResearchStatType::CraftTime`] bonus, in percent.
+    pub(crate) craft_time: i32,
+}
+
 /// An owned station's detail.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct OwnedView {
@@ -85,6 +100,8 @@ pub(crate) struct OwnedView {
     /// The jobs its board offers the player while docked there; none
     /// while undocked, as the Jobs pane lists only the docked board.
     pub(crate) jobs: Option<usize>,
+    /// Its research; none before the tree loads.
+    pub(crate) research: Option<HubResearchView>,
 }
 
 /// The docked station the player does not own.
@@ -244,6 +261,23 @@ impl StationsReads<'_, '_> {
             research: station.research(),
             at: None,
         })
+    }
+
+    /// Each owned station with books and its nodes done of the tree's
+    /// nodes; none before the tree loads.
+    pub(crate) fn research_done(&self) -> Vec<(GeneratedBodyId, (usize, usize))> {
+        let Some(tree) = self.research.as_deref() else {
+            return Vec::new();
+        };
+        let total = tree.iter().count();
+        self.ships
+            .ledger_ids()
+            .into_iter()
+            .filter_map(|id| {
+                let done = self.owned_station(&id)?.research.0.len();
+                Some((id, (done, total)))
+            })
+            .collect()
     }
 
     /// The docked station: its entity, and its id when the player owns it.
@@ -488,6 +522,24 @@ impl StationsReads<'_, '_> {
                 items,
             )
         });
+        let research = self.research.as_deref().map(|tree| {
+            let view = station_research(
+                (tree, items),
+                (id, station.name.clone()),
+                (station.research, ledger, station.hold),
+            );
+            let head = view
+                .queued()
+                .next()
+                .map(|row| (row.name.clone(), row.units, row.total));
+            HubResearchView {
+                tier: view.tier,
+                done: view.done,
+                queue: view.queue.len(),
+                head,
+                craft_time: tree.bonus(&station.research.0, ResearchStatType::CraftTime),
+            }
+        });
         let max_slots = self.max_slots();
         let next_slot_cr = self
             .table
@@ -531,6 +583,7 @@ impl StationsReads<'_, '_> {
             max_slots,
             next_slot_cr,
             jobs,
+            research,
         })
     }
 

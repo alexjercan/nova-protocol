@@ -233,3 +233,112 @@ fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_
         ("30 s".to_string(), String::new(), None)
     );
 }
+
+fn place(node: &str, tier: CraftTierType, depth: u32, row: u32) -> ResearchNodePlace {
+    ResearchNodePlace {
+        node: id(node),
+        tier,
+        depth,
+        row,
+    }
+}
+
+/// A small tree: core, two T1 branches, T2 on both, and a T2 branch that
+/// needs T2 and the first T1 branch.
+fn small_tree() -> (
+    Vec<ResearchNodePlace>,
+    BTreeMap<ResearchNodeDesignId, Vec<ResearchNodeDesignId>>,
+) {
+    let places = vec![
+        place("core", CraftTierType::T1, 0, 0),
+        place("a", CraftTierType::T1, 1, 0),
+        place("b", CraftTierType::T1, 1, 1),
+        place("t2", CraftTierType::T2, 0, 0),
+        place("c", CraftTierType::T2, 1, 0),
+    ];
+    let needs = [
+        ("a", vec!["core"]),
+        ("b", vec!["core"]),
+        ("t2", vec!["a", "b"]),
+        ("c", vec!["t2", "a"]),
+    ]
+    .into_iter()
+    .map(|(node, needs)| (id(node), needs.into_iter().map(id).collect()))
+    .collect();
+    (places, needs)
+}
+
+fn small_layout() -> TreeLayout {
+    let (places, needs) = small_tree();
+    TreeLayout::new(&places, |node| needs.get(node).map_or(&[], Vec::as_slice))
+}
+
+fn chip_at(layout: &TreeLayout, node: &str) -> Vec2 {
+    layout
+        .chips
+        .iter()
+        .find(|chip| chip.node == id(node))
+        .expect("the node has a chip")
+        .at
+}
+
+#[test]
+fn the_tree_reads_left_to_right_a_column_per_tier_and_depth_centred_on_the_tallest() {
+    let layout = small_layout();
+    let x = |node| chip_at(&layout, node).x;
+    assert!(x("core") < x("a"));
+    assert_eq!(x("a"), x("b"));
+    assert!(x("b") < x("t2"));
+    assert!(x("t2") < x("c"));
+    let y = |node| chip_at(&layout, node).y;
+    assert!(y("a") < y("b"));
+    assert_eq!(y("core"), (y("a") + y("b")) / 2.0);
+    assert_eq!(
+        layout
+            .heads
+            .iter()
+            .map(|head| (head.tier, head.x))
+            .collect::<Vec<_>>(),
+        vec![(CraftTierType::T1, x("core")), (CraftTierType::T2, x("t2"))]
+    );
+    assert_eq!(layout.size.x, x("c") + CHIP_W);
+}
+
+#[test]
+fn each_need_links_its_right_edge_to_the_left_edge_of_each_node_that_needs_it() {
+    let layout = small_layout();
+    let mut pairs: Vec<(String, String)> = layout
+        .links
+        .iter()
+        .map(|link| (link.need.to_string(), link.node.to_string()))
+        .collect();
+    pairs.sort();
+    assert_eq!(
+        pairs,
+        [
+            ("a", "c"),
+            ("a", "t2"),
+            ("b", "t2"),
+            ("core", "a"),
+            ("core", "b"),
+            ("t2", "c")
+        ]
+        .map(|(need, node)| (need.to_string(), node.to_string()))
+    );
+    for link in &layout.links {
+        let from = chip_at(&layout, link.need.as_str());
+        let to = chip_at(&layout, link.node.as_str());
+        let first = link.runs.first().expect("a link has runs");
+        let last = link.runs.last().expect("a link has runs");
+        assert_eq!(first.min.x, from.x + CHIP_W, "{link:?} starts at the need");
+        assert_eq!(last.max.x, to.x, "{link:?} ends at the node");
+        assert!(first.min.y > from.y && first.max.y < from.y + CHIP_H);
+        assert!(last.min.y > to.y && last.max.y < to.y + CHIP_H);
+        for pair in link.runs.windows(2) {
+            assert!(
+                !pair[0].intersect(pair[1]).is_empty() || pair[0].max == pair[1].min,
+                "{link:?} runs touch"
+            );
+        }
+    }
+}

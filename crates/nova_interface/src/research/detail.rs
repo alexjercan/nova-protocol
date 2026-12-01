@@ -144,7 +144,7 @@ fn spawn_station(panel: &mut ChildSpawnerCommands, view: &StationResearchView, p
                 kv,
                 "Time",
                 (
-                    ResearchQueueTime,
+                    ResearchQueueTime(None),
                     text(clock_text(view.queue_secs(progress)), TextRole::Value),
                 ),
             );

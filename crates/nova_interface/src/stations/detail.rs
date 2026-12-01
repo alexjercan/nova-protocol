@@ -20,6 +20,7 @@ use crate::{
     pane::{gated_verb, InterfacePaneType},
     production::{ProductionRuntime, SlotStateType},
     rename::{spawn_rename, RenamePlaceType},
+    research::{percent_text, ResearchQueueTime, ResearchRuntime},
     ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
 };
 
@@ -33,6 +34,8 @@ pub const STATIONS_OUT: &str = "StationsOut";
 pub const STATIONS_SHOW_PRODUCTION: &str = "StationsShowProduction";
 /// The name of the Production block's Buy slot.
 pub const STATIONS_BUY_SLOT: &str = "StationsBuySlot";
+/// The name of the Research block's Show in Research.
+pub const STATIONS_SHOW_RESEARCH: &str = "StationsShowResearch";
 /// The name of the Inventory block's Show in Inventory.
 pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
 /// The name of the Ships block's Show in Ships.
@@ -137,7 +140,7 @@ fn open_pane(
 }
 
 /// An owned station's hub: the head, the stats, then Credits, Production,
-/// Inventory, Ships and, docked there, Jobs.
+/// Research, Inventory, Ships and, docked there, Jobs.
 fn spawn_owned(
     panel: &mut ChildSpawnerCommands,
     view: &OwnedView,
@@ -185,6 +188,7 @@ fn spawn_owned(
     });
     spawn_credits(panel, view, amount);
     spawn_production(panel, view, icons);
+    spawn_research(panel, view);
     spawn_inventory(panel, view, icons);
     spawn_ships(panel, view);
     if let Some(jobs) = view.jobs {
@@ -460,6 +464,71 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                     },
                 );
             });
+    });
+}
+
+/// Research: the nodes done, the tier and Show in Research in the head,
+/// then the queue, its head with its units, the queue's time and the recipe
+/// time bonus.
+fn spawn_research(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
+    let Some(research) = &view.research else {
+        return;
+    };
+    let station = view.id.clone();
+    panel.spawn(block()).with_children(|block| {
+        let done = format!("{} / {}", research.done.0, research.done.1);
+        spawn_block_header(block, "Research", done, |slot| {
+            slot.spawn(tag(research.tier.tag(), UiColorType::Accent));
+            let station = station.clone();
+            gated_verb(
+                slot,
+                STATIONS_SHOW_RESEARCH.to_string(),
+                ButtonSpec::row("Show in Research"),
+                VerbGate::Ready,
+            )
+            .observe(
+                move |_activate: On<Activate>,
+                      mut research: ResMut<ResearchRuntime>,
+                      mut pane: ResMut<InterfacePaneType>,
+                      cue: Click| {
+                    research.show(station.clone());
+                    *pane = InterfacePaneType::Research;
+                    click(cue);
+                },
+            );
+        });
+        block.spawn(kv_list()).with_children(|kv| {
+            spawn_kv(
+                kv,
+                "Queue",
+                text(research.queue.to_string(), TextRole::Value),
+            );
+            if let Some((name, units, total)) = &research.head {
+                spawn_kv(
+                    kv,
+                    "Head",
+                    value_unit(name.clone(), &format!("{units} / {total}")),
+                );
+            }
+            spawn_kv(
+                kv,
+                "Time",
+                (
+                    ResearchQueueTime(Some(station.clone())),
+                    text("", TextRole::Value),
+                ),
+            );
+            let tone = if research.craft_time == 0 {
+                UiColorType::TextMuted
+            } else {
+                UiColorType::TextBody
+            };
+            spawn_kv(
+                kv,
+                "Recipe time",
+                text_toned(percent_text(research.craft_time), TextRole::Value, tone),
+            );
+        });
     });
 }
 

@@ -4,11 +4,13 @@
 //! The page splits into the tree panel and the detail panel. The tree panel
 //! head holds the station select: the docked owned station first, then the
 //! owned stations in Stations list order, each named with its tier and its
-//! nodes done. The tree draws the station's nodes in tier bands (T1, T2,
-//! T3), a column per depth; a node chip carries its state (Done, Running,
-//! Blocked, Queued n, Ready, Locked) and, while it has units done, a units
-//! bar. The Queue strip under the tree lists the queue head first, each
-//! node with its share done, and the whole queue's time.
+//! nodes done. The tree reads left to right (`tree`): a column per tier and
+//! depth under the tier heads, and a link from each need into each node that
+//! needs it. A node chip carries its state (Done, Running, Blocked, Queued
+//! n, Ready, Locked) and, while it has units done, a units bar. A wide tree
+//! scrolls sideways with Shift and the wheel. The Queue strip under the
+//! tree lists the queue head first, each node with its share done, and the
+//! whole queue's time.
 //!
 //! A click on a node picks it ([`ResearchRuntime::picked`]); a click on the
 //! picked node clears the pick, and the detail panel shows the station's
@@ -29,22 +31,26 @@
 //! | --- | --- |
 //! | `view` | The node states, the station's research and the default station. |
 //! | `detail` | The detail panel: the station's research or the picked node's. |
+//! | `tree` | Where the tree draws each chip and each needs link. |
 
 mod detail;
 #[cfg(test)]
 mod tests;
+mod tree;
 mod view;
-
-use std::collections::BTreeMap;
 
 use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
-use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
+use nova_ui::{
+    prelude::*,
+    screen::{drive_wheel_scroll, max_scroll_x, wheel_delta},
+    theme::{UiColorType, BORDER_W},
+};
 use nova_world_base::prelude::StationLedgerCommand;
 
-pub(crate) use self::{detail::*, view::*};
+pub(crate) use self::{detail::*, tree::*, view::*};
 use crate::{
     pane::{interface_shown, InterfacePaneType},
     ships::close_pane_popups,
@@ -57,7 +63,7 @@ pub mod prelude {
         detail::{RESEARCH_CANCEL, RESEARCH_DOWN, RESEARCH_FIRST, RESEARCH_START, RESEARCH_UP},
         view::NodeStateType,
         ResearchRuntime, RESEARCH_DETAIL, RESEARCH_NODE_PREFIX, RESEARCH_PANE,
-        RESEARCH_QUEUE_PREFIX, RESEARCH_STATION_SELECT,
+        RESEARCH_QUEUE_PREFIX, RESEARCH_STATION_SELECT, RESEARCH_TREE,
     };
 }
 
@@ -70,19 +76,19 @@ pub const RESEARCH_DETAIL: &str = "ResearchDetail";
 /// The name of the station select.
 pub const RESEARCH_STATION_SELECT: &str = "ResearchStationSelect";
 
+/// The name of the tree's canvas: the tier heads, the links and the chips.
+pub const RESEARCH_TREE: &str = "ResearchTree";
+
 /// The name prefix of a tree node chip; the node id follows.
 pub const RESEARCH_NODE_PREFIX: &str = "ResearchNode-";
 
 /// The name prefix of a Queue strip chip; the node id follows.
 pub const RESEARCH_QUEUE_PREFIX: &str = "ResearchQueue-";
 
-/// The width of a node chip in the tree.
-const NODE_W: f32 = 210.0;
-
 /// A node chip's columns: the name, then the state.
 const NODE_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Share(1.0)),
-    TableColumn::new("", ColumnWidthType::Px(96.0)).end(),
+    TableColumn::new("", ColumnWidthType::Px(80.0)).end(),
 ];
 
 /// The Research pane's state that outlives its body.
@@ -93,15 +99,20 @@ pub struct ResearchRuntime {
     pub station: Option<GeneratedBodyId>,
     /// The picked node; `None` shows the station's research.
     pub picked: Option<ResearchNodeDesignId>,
+    /// A link chose [`Self::station`]: the next open keeps it, not the
+    /// station the tab opens on.
+    pub(crate) linked: bool,
     /// The parts last built.
     pub(crate) view: ResearchView,
 }
 
 impl ResearchRuntime {
-    /// Show owned station `station` with nothing picked.
+    /// Show owned station `station` with nothing picked, from a link on
+    /// another page: the tab opens on it.
     pub fn show(&mut self, station: GeneratedBodyId) {
         self.station = Some(station);
         self.picked = None;
+        self.linked = true;
     }
 }
 
@@ -136,6 +147,10 @@ pub(crate) struct ResearchHead;
 #[derive(Component)]
 pub(crate) struct ResearchTreeScroll;
 
+/// The tree's sideways viewport, inside [`ResearchTreeScroll`].
+#[derive(Component)]
+pub(crate) struct ResearchTreeWide;
+
 /// The detail panel.
 #[derive(Component)]
 pub(crate) struct ResearchDetail;
@@ -161,9 +176,10 @@ pub(crate) struct ResearchPercent(pub(crate) ResearchNodeDesignId);
 pub(crate) struct ResearchLeft(pub(crate) ResearchNodeDesignId);
 
 /// The whole queue's time left, written in place by
-/// [`sync_research_runs`].
+/// [`sync_research_runs`]: of the station the tab shows, or of the owned
+/// station named, on the Stations hub.
 #[derive(Component, Clone, Debug)]
-pub(crate) struct ResearchQueueTime;
+pub(crate) struct ResearchQueueTime(pub(crate) Option<GeneratedBodyId>);
 
 /// The node whose pack card the detail panel shows, for
 /// [`sync_research_runs`].
@@ -233,6 +249,7 @@ pub(crate) fn update_research_view(
         Query<Entity, With<ResearchTreeScroll>>,
         Query<Entity, With<ResearchDetail>>,
     )>,
+    q_wide: Query<&ScrollPosition, With<ResearchTreeWide>>,
     mut was_open: Local<bool>,
 ) {
     let open = interface_shown(&pause, &close) && *pane == InterfacePaneType::Research;
@@ -255,6 +272,8 @@ pub(crate) fn update_research_view(
                 station: station.clone(),
             });
         }
+    }
+    if open && !*was_open && !std::mem::take(&mut runtime.linked) {
         let station = default_station(
             reads.helm().as_ref(),
             docked.as_ref(),
@@ -307,11 +326,15 @@ pub(crate) fn update_research_view(
     let tree = (shown.clone(), runtime.picked.clone());
     if runtime.view.tree.as_ref() != Some(&tree) {
         if let (Ok(scroll), Some(tree_view)) = (q_parts.p1().single(), reads.tree()) {
+            // A pick rebuilds the tree: keep where it was scrolled sideways.
+            let x = q_wide.iter().next().map_or(0.0, |scroll| scroll.0.x);
             commands.entity(scroll).despawn_children();
             if let Some(view) = &tree.0 {
-                let places = tree_view.layout();
+                let layout = TreeLayout::new(&tree_view.layout(), |id| {
+                    tree_view.get(id).map_or(&[], |node| node.needs.as_slice())
+                });
                 commands.entity(scroll).with_children(|scroll| {
-                    spawn_tree(scroll, view, &places, tree.1.as_ref(), progress);
+                    spawn_tree(scroll, view, &layout, tree.1.as_ref(), progress, x);
                     spawn_queue(scroll, view, progress);
                 });
             }
@@ -389,86 +412,164 @@ fn spawn_station_select(slot: &mut ChildSpawnerCommands, view: &HeadView) {
         move |change: On<SelectChanged>, mut runtime: ResMut<ResearchRuntime>| {
             if let Some(station) = stations.get(change.chosen) {
                 if runtime.station.as_ref() != Some(station) {
-                    runtime.show(station.clone());
+                    runtime.station = Some(station.clone());
+                    runtime.picked = None;
                 }
             }
         },
     );
 }
 
-/// The tree: a band per tier, a column per depth in the band, each node a
-/// chip.
+/// The tree: the tier heads, the needs links, then the node chips, laid
+/// out by `layout` on a canvas that scrolls sideways from `x`.
+///
+/// The links go under the chips: a link that crosses a column runs behind
+/// its chips. Links of the picked node go last, so they stay whole where
+/// links share a gap: into it in the accent tone, out of it in the nav tone.
+/// A link from a done need is brighter than one from a need not done.
 fn spawn_tree(
     scroll: &mut ChildSpawnerCommands,
     view: &StationResearchView,
-    places: &[ResearchNodePlace],
+    layout: &TreeLayout,
     picked: Option<&ResearchNodeDesignId>,
     progress: f32,
+    x: f32,
 ) {
-    let mut bands: BTreeMap<CraftTierType, BTreeMap<u32, Vec<(u32, &NodeRow)>>> = BTreeMap::new();
-    for place in places {
-        if let Some(row) = view.node(&place.node) {
-            bands
-                .entry(place.tier)
-                .or_default()
-                .entry(place.depth)
-                .or_default()
-                .push((place.row, row));
-        }
-    }
-    for (tier, columns) in bands {
-        let rows: Vec<&NodeRow> = columns.values().flatten().map(|(_, row)| *row).collect();
-        let done = rows
-            .iter()
-            .filter(|row| row.state == NodeStateType::Done)
-            .count();
-        scroll.spawn(block()).with_children(|block| {
-            block.spawn(block_header(tier.tag(), format!("{done} / {}", rows.len())));
-            block
-                .spawn(Node {
-                    flex_direction: FlexDirection::Row,
-                    flex_wrap: FlexWrap::Wrap,
-                    column_gap: px(metrics::GAP_L),
-                    row_gap: px(metrics::GAP),
+    let mut links: Vec<(u8, UiColorType, &TreeLink)> = layout
+        .links
+        .iter()
+        .map(|link| {
+            let done = view
+                .node(&link.need)
+                .is_some_and(|row| row.state == NodeStateType::Done);
+            match picked {
+                Some(id) if *id == link.node => (3, UiColorType::Accent, link),
+                Some(id) if *id == link.need => (2, UiColorType::Nav, link),
+                _ if done => (1, UiColorType::TextSecondary, link),
+                _ => (0, UiColorType::Border, link),
+            }
+        })
+        .collect();
+    links.sort_by_key(|(rank, ..)| *rank);
+    scroll
+        .spawn((
+            ResearchTreeWide,
+            Node {
+                flex_shrink: 0.0,
+                overflow: Overflow::scroll_x(),
+                ..default()
+            },
+            ScrollPosition(Vec2::new(x, 0.0)),
+            Hovered::default(),
+        ))
+        .with_children(|wide| {
+            wide.spawn((
+                Name::new(RESEARCH_TREE),
+                Node {
+                    width: px(layout.size.x),
+                    height: px(layout.size.y),
                     flex_shrink: 0.0,
                     ..default()
-                })
-                .with_children(|band| {
-                    for mut column in columns.into_values() {
-                        column.sort_by_key(|(row, _)| *row);
-                        band.spawn(Node {
-                            flex_direction: FlexDirection::Column,
-                            row_gap: px(metrics::GAP_S),
-                            flex_shrink: 0.0,
-                            ..default()
-                        })
-                        .with_children(|column_node| {
-                            for (_, row) in column {
-                                spawn_node_chip(
-                                    column_node,
-                                    row,
-                                    picked == Some(&row.id),
-                                    progress,
-                                );
-                            }
-                        });
+                },
+            ))
+            .with_children(|canvas| {
+                for head in &layout.heads {
+                    spawn_tier_head(canvas, view, layout, head);
+                }
+                for (_, tone, link) in &links {
+                    for run in &link.runs {
+                        canvas.spawn((
+                            Node {
+                                position_type: PositionType::Absolute,
+                                left: px(run.min.x),
+                                top: px(run.min.y),
+                                width: px(run.width()),
+                                height: px(run.height()),
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                            ThemedFill::new(*tone),
+                            Pickable::IGNORE,
+                        ));
                     }
-                });
+                }
+                for place in &layout.chips {
+                    if let Some(row) = view.node(&place.node) {
+                        spawn_node_chip(canvas, row, place.at, picked == Some(&row.id), progress);
+                    }
+                }
+            });
         });
-    }
 }
 
-/// One node chip: its name and state, then its units bar while it has
-/// units done or runs.
-fn spawn_node_chip(column: &mut ChildSpawnerCommands, row: &NodeRow, picked: bool, progress: f32) {
-    column
-        .spawn(Node {
-            width: px(NODE_W),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(2),
-            flex_shrink: 0.0,
-            ..default()
-        })
+/// A tier's head over its columns: the tier and its nodes done, over the
+/// block rule.
+fn spawn_tier_head(
+    canvas: &mut ChildSpawnerCommands,
+    view: &StationResearchView,
+    layout: &TreeLayout,
+    head: &TreeHead,
+) {
+    let rows: Vec<&NodeRow> = layout
+        .chips
+        .iter()
+        .filter_map(|chip| view.node(&chip.node))
+        .filter(|row| row.tier == head.tier)
+        .collect();
+    let done = rows
+        .iter()
+        .filter(|row| row.state == NodeStateType::Done)
+        .count();
+    canvas
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(head.x),
+                top: px(0),
+                width: px(head.width),
+                height: px(HEAD_H - metrics::GAP_S),
+                border: UiRect::bottom(px(BORDER_W)),
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BorderColor::all(Color::NONE),
+            ThemedRoleBorder(UiPaintType::BlockRule),
+        ))
+        .with_child(block_header(
+            head.tier.tag(),
+            format!("{done} / {}", rows.len()),
+        ));
+}
+
+/// One node chip at `at`: its name and state, then its units bar while it
+/// has units done or runs. The chip is filled, so a link that crosses its
+/// column runs behind it.
+fn spawn_node_chip(
+    canvas: &mut ChildSpawnerCommands,
+    row: &NodeRow,
+    at: Vec2,
+    picked: bool,
+    progress: f32,
+) {
+    canvas
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(at.x),
+                top: px(at.y),
+                width: px(CHIP_W),
+                height: px(CHIP_H),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(2),
+                border: UiRect::all(px(BORDER_W)),
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            BorderColor::all(Color::NONE),
+            ThemedFill::new(UiColorType::Surface),
+            ThemedBorder::new(UiColorType::Border),
+            ThemedRadius::control(),
+        ))
         .with_children(|tile| {
             let mut chip = tile.spawn((
                 Name::new(format!("{RESEARCH_NODE_PREFIX}{}", row.id)),
@@ -512,14 +613,14 @@ fn spawn_node_chip(column: &mut ChildSpawnerCommands, row: &NodeRow, picked: boo
         });
 }
 
-/// The Queue strip: the count and the whole queue's time, then a chip per
-/// queued node, head first, with its share done.
+/// The Queue strip: the whole queue's time, then a chip per queued node,
+/// head first, with its share done. The chips are the count.
 fn spawn_queue(scroll: &mut ChildSpawnerCommands, view: &StationResearchView, progress: f32) {
     scroll.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Queue", view.queue.len().to_string(), |slot| {
+        spawn_block_header(block, "Queue", "", |slot| {
             slot.spawn(head_label("Time"));
             slot.spawn((
-                ResearchQueueTime,
+                ResearchQueueTime(None),
                 text(clock_text(view.queue_secs(progress)), TextRole::Value),
             ));
         });
@@ -565,13 +666,22 @@ pub(crate) fn sync_research_runs(
     mut q_texts: ParamSet<(
         Query<(&ResearchPercent, &mut Text)>,
         Query<(&ResearchLeft, &mut Text)>,
-        Query<&mut Text, With<ResearchQueueTime>>,
+        Query<(&ResearchQueueTime, &mut Text)>,
         Query<&mut Text, With<RecipeArrowOver>>,
         Query<&mut Text, With<RecipeArrowUnder>>,
     )>,
     q_card: Query<&ResearchCard>,
     mut q_arrow: Query<&mut RecipeArrow>,
 ) {
+    for (ResearchQueueTime(station), mut text) in &mut q_texts.p2() {
+        let Some(station) = station else {
+            continue;
+        };
+        if let Some(view) = reads.station(station) {
+            let secs = view.queue_secs(reads.head_progress(station));
+            set_text(&mut text, clock_text(secs));
+        }
+    }
     let Some(station) = runtime.station.as_ref() else {
         return;
     };
@@ -597,7 +707,11 @@ pub(crate) fn sync_research_runs(
             set_text(&mut text, clock_text(row.left_secs(progress)));
         }
     }
-    for mut text in &mut q_texts.p2() {
+    for (_, mut text) in q_texts
+        .p2()
+        .iter_mut()
+        .filter(|(ResearchQueueTime(station), _)| station.is_none())
+    {
         set_text(&mut text, clock_text(view.queue_secs(progress)));
     }
     let Some(row) = q_card
@@ -648,17 +762,41 @@ fn on_research_node(
     play_menu_select(&mut commands, bank.as_deref());
 }
 
-/// Wheel-scroll the tree or the detail while the pointer is over it.
+/// Wheel-scroll the tree or the detail while the pointer is over it. Over
+/// the tree, the wheel's sideways motion, and the wheel with Shift held,
+/// scroll the tree sideways.
+#[expect(clippy::type_complexity, reason = "the two viewport sets")]
 pub(crate) fn scroll_research_pane(
     mut wheel: MessageReader<MouseWheel>,
+    mut sideways: MessageReader<MouseWheel>,
+    keys: Option<Res<ButtonInput<KeyCode>>>,
+    mut q_wide: Query<
+        (&mut ScrollPosition, Option<&ComputedNode>, &Hovered),
+        (With<ResearchTreeWide>, Without<ResearchScroll>),
+    >,
     q_panel: Query<
         (&mut ScrollPosition, Option<&ComputedNode>, Option<&Hovered>),
         With<ResearchScroll>,
     >,
 ) {
-    if !q_panel
-        .iter()
-        .any(|(_, _, hovered)| hovered.is_some_and(Hovered::get))
+    let shift =
+        keys.is_some_and(|keys| keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]));
+    let delta: Vec2 = sideways.read().map(wheel_delta).sum();
+    let mut over_tree = false;
+    for (mut scroll, node, hovered) in &mut q_wide {
+        if !hovered.get() {
+            continue;
+        }
+        over_tree = true;
+        let dx = delta.x + if shift { delta.y } else { 0.0 };
+        if dx != 0.0 {
+            scroll.0.x = (scroll.0.x - dx).clamp(0.0, max_scroll_x(node));
+        }
+    }
+    if (shift && over_tree)
+        || !q_panel
+            .iter()
+            .any(|(_, _, hovered)| hovered.is_some_and(Hovered::get))
     {
         wheel.clear();
         return;

@@ -1474,6 +1474,7 @@ fn docked_station_pick_rig(keeper: CivilizationId, features: InterfaceFeatures) 
     app.init_resource::<Encounters>();
     // The Open in rows' observer writes every pane's runtime.
     app.init_resource::<crate::factions::FactionsRuntime>();
+    app.init_resource::<crate::research::ResearchRuntime>();
     app.init_resource::<crate::jobs::JobsRuntime>();
     app.init_resource::<crate::ships::ShipsRuntime>();
     app.init_resource::<crate::stations::StationsRuntime>();
@@ -1533,6 +1534,118 @@ fn docked_station_pick_rig(keeper: CivilizationId, features: InterfaceFeatures) 
     }
     settle(app);
     rig
+}
+
+/// A station you own picked on the Map has an Open in Research row with its
+/// nodes done, and the row opens Research on that station with nothing
+/// picked.
+#[test]
+fn an_owned_station_pick_opens_research_on_it() {
+    use std::collections::BTreeMap;
+
+    use nova_world_base::prelude::{StationLedger, StationLedgers};
+
+    let mut rig = pane_pointer_rig();
+    let app = &mut rig.app;
+    app.add_plugins(nova_ui::NovaUiPlugin);
+    app.insert_resource(InterfaceIcons::blank());
+    app.init_resource::<MapRuntime>();
+    app.init_resource::<Chart>();
+    app.init_resource::<Jobs>();
+    app.init_resource::<Encounters>();
+    app.init_resource::<crate::factions::FactionsRuntime>();
+    app.init_resource::<crate::research::ResearchRuntime>();
+    app.init_resource::<crate::jobs::JobsRuntime>();
+    app.init_resource::<crate::ships::ShipsRuntime>();
+    app.init_resource::<crate::stations::StationsRuntime>();
+    app.insert_resource(InterfacePaneType::Map);
+    detail_resources(app);
+    app.insert_resource(InterfaceFeatures::every());
+    app.add_systems(Update, update_map_detail);
+
+    let node = |id: &str, needs: &[&str]| ResearchNodeDesign {
+        id: ResearchNodeDesignId::from(id),
+        name: id.to_string(),
+        about: format!("{id} for tests."),
+        tier: CraftTierType::T1,
+        needs: needs
+            .iter()
+            .map(|need| ResearchNodeDesignId::from(*need))
+            .collect(),
+        units: 1,
+        unit_secs: 30.0,
+        packs: BTreeMap::new(),
+        effects: Vec::new(),
+        generation: ResearchGenerationType::Always { threshold: 0.0 },
+    };
+    app.insert_resource(GameResearchTree::new([
+        node("root", &[]),
+        node("bays", &["root"]),
+    ]));
+    let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
+    let mut ledgers = StationLedgers::default();
+    ledgers.open(
+        station_id.clone(),
+        StationLedger::open(0.0, BTreeMap::new()),
+    );
+    app.insert_resource(ledgers);
+    app.world_mut()
+        .resource_mut::<Chart>()
+        .find_station(&station_id, false, true, None, 0.0);
+    app.world_mut().spawn((
+        StationMarker,
+        OwnedStationMarker,
+        station_id.clone(),
+        Name::new("HOME"),
+        ShipCredits(0),
+        ShipInventory::default(),
+        StationResearch([ResearchNodeDesignId::from("root")].into()),
+        GlobalTransform::default(),
+    ));
+    let content = rig.content_root;
+    app.world_mut()
+        .commands()
+        .entity(content)
+        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
+    {
+        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
+        runtime.active = true;
+        runtime.chart = true;
+        runtime.chart_selected = Some(MapChartMarkType::Station(station_id.clone()));
+    }
+    {
+        let mut research = app
+            .world_mut()
+            .resource_mut::<crate::research::ResearchRuntime>();
+        research.picked = Some(ResearchNodeDesignId::from("bays"));
+    }
+    settle(app);
+
+    let world = rig.app.world_mut();
+    let texts: Vec<String> = world
+        .query::<&Text>()
+        .iter(world)
+        .map(|text| text.0.clone())
+        .collect();
+    assert!(texts.iter().any(|text| text == "1 / 2"), "{texts:?}");
+    let open = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find_map(|(entity, name)| (name.as_str() == MAP_OPEN_RESEARCH).then_some(entity))
+        .expect("an owned station pick has an Open in Research row");
+    let at = rig_rect(&rig, open).center();
+    click_at(&mut rig, at);
+    settle(&mut rig.app);
+    assert_eq!(
+        *rig.app.world().resource::<InterfacePaneType>(),
+        InterfacePaneType::Research
+    );
+    let research = rig
+        .app
+        .world()
+        .resource::<crate::research::ResearchRuntime>();
+    assert_eq!(research.station.as_ref(), Some(&station_id));
+    assert_eq!(research.picked, None, "Research opens with nothing picked");
 }
 
 /// A run that hides Jobs, Ships and Factions builds no Open in row to them:
@@ -3281,6 +3394,7 @@ fn a_job_marked_pick_heads_with_its_job_and_links_each_job() {
     app.init_resource::<Jobs>();
     app.init_resource::<Encounters>();
     app.init_resource::<crate::factions::FactionsRuntime>();
+    app.init_resource::<crate::research::ResearchRuntime>();
     app.init_resource::<crate::jobs::JobsRuntime>();
     app.init_resource::<crate::ships::ShipsRuntime>();
     app.init_resource::<crate::stations::StationsRuntime>();

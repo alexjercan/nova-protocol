@@ -9,8 +9,9 @@
 //! a Jobs verb that picks the job), then Open in rows that switch to the
 //! page that owns the thing with it already picked: one row per held job
 //! that marks the body ([`body_jobs`]), Stations for the docked or an owned
-//! station only, Jobs for the jobs about it, Ships for the ships kept there,
-//! Factions for the civilization that keeps a living station. The Map holds
+//! station only, Research for an owned station with its nodes done, Jobs
+//! for the jobs about it, Ships for the ships kept there, Factions for the
+//! civilization that keeps a living station. The Map holds
 //! no diplomacy verb.
 //!
 //! A body a held job marks heads with the job, the first by accept order:
@@ -49,8 +50,9 @@ use crate::{
     icons::{icon_node, BodyIconType, ChartIconType, InterfaceIcons, JobIconType},
     jobs::{hand_in_name, JobsPickType, JobsRuntime},
     pane::{gated_verb, InterfacePaneType},
+    research::ResearchRuntime,
     ships::{ShipJobFilterType, ShipsRuntime},
-    stations::{stance_tag, StationPickType, StationsRuntime},
+    stations::{stance_tag, StationPickType, StationsReads, StationsRuntime},
 };
 
 /// The Open in table's columns: what, how many or a job's state, the verb.
@@ -87,6 +89,8 @@ pub const MAP_OBJECTIVE_MET: &str = "MapObjectiveMet";
 pub const MAP_STANDING: &str = "MapStanding";
 /// The `Name` of the Open in row's Stations button.
 pub const MAP_OPEN_STATIONS: &str = "MapOpenStations";
+/// The `Name` of the Open in row's Research button of an owned station.
+pub const MAP_OPEN_RESEARCH: &str = "MapOpenResearch";
 /// The `Name` of the Open in row's Jobs button of a station.
 pub const MAP_OPEN_JOBS: &str = "MapOpenJobs";
 /// The `Name` prefix of the Jobs button of an Open in row of one held job:
@@ -125,6 +129,8 @@ enum FactValueType {
 enum OpenLinkType {
     /// Stations, with the station picked.
     Stations(StationPickType),
+    /// Research, on the owned station with nothing picked.
+    Research(GeneratedBodyId),
     /// Jobs, with the job picked, or the first row.
     Jobs(Option<JobId>),
     /// Ships, filtered to the station.
@@ -263,6 +269,8 @@ pub(crate) struct MapDetailBuild {
     picture: Option<Entity>,
     /// The run's features: a block or a row for a hidden one is not built.
     features: Option<InterfaceFeatures>,
+    /// Each owned station's nodes done of the tree's nodes.
+    research: Vec<(GeneratedBodyId, (usize, usize))>,
 }
 
 /// The facts the body reads beyond the selection.
@@ -287,6 +295,7 @@ struct DetailFacts<'a> {
     /// The job row Show on map lit.
     lit: Option<&'a JobId>,
     features: Option<&'a InterfaceFeatures>,
+    research: &'a [(GeneratedBodyId, (usize, usize))],
 }
 
 /// A held job's state chip: Assigned, or Done once only the hand-in is
@@ -446,6 +455,22 @@ impl DetailFacts<'_> {
                 verb: "Stations",
                 name: MAP_OPEN_STATIONS.to_string(),
                 link: OpenLinkType::Stations(pick),
+                ready: true,
+            });
+        }
+        if let Some((_, (done, total))) = self
+            .research
+            .iter()
+            .find(|(station, _)| station == id)
+            .filter(|_| owned && !derelict && shows(InterfaceFeatureType::Research))
+        {
+            open.push(OpenRowView {
+                icon: None,
+                label: "Research".to_string(),
+                value: OpenValueType::Count(format!("{done} / {total}")),
+                verb: "Research",
+                name: MAP_OPEN_RESEARCH.to_string(),
+                link: OpenLinkType::Research(id.clone()),
                 ready: true,
             });
         }
@@ -761,11 +786,12 @@ pub(crate) fn update_map_detail(
         Res<CivilizationStances>,
     ),
     (progress, record): (Res<GoalProgress>, Res<GoalRecord>),
-    (edge, ledgers, items, features): (
+    (edge, ledgers, items, features, stations): (
         Option<Res<ChartSectorEdge>>,
         Option<Res<StationLedgers>>,
         Option<Res<GameItems>>,
         Option<Res<InterfaceFeatures>>,
+        StationsReads,
     ),
     q_player: Query<
         (Option<&DockedShip>, Option<&ShipInventory>),
@@ -810,6 +836,7 @@ pub(crate) fn update_map_detail(
         // A rig with no render assets has no picture to show.
         picture: runtime.picture.as_ref().and_then(|_| bodies.of(&runtime)),
         features: features.as_deref().copied(),
+        research: stations.research_done(),
     };
     if built.as_ref().is_some_and(|(last, _)| *last == build)
         && !chart.is_changed()
@@ -843,6 +870,7 @@ pub(crate) fn update_map_detail(
         hold: docked.and_then(|(_, hold)| hold),
         lit: runtime.chart_job.as_ref(),
         features: build.features.as_ref(),
+        research: &build.research,
     };
     let pick = if runtime.chart {
         runtime
@@ -1097,12 +1125,17 @@ fn spawn_open_row(block: &mut ChildSpawnerCommands, row: &OpenRowView, icons: &I
                           mut jobs: ResMut<JobsRuntime>,
                           mut ships: ResMut<ShipsRuntime>,
                           mut factions: ResMut<FactionsRuntime>,
+                          mut research: ResMut<ResearchRuntime>,
                           bank: Option<Res<SoundBank<UiSfx>>>,
                           mut commands: Commands| {
                         match &link {
                             OpenLinkType::Stations(pick) => {
                                 stations.picked = Some(pick.clone());
                                 *pane = InterfacePaneType::Stations;
+                            }
+                            OpenLinkType::Research(station) => {
+                                research.show(station.clone());
+                                *pane = InterfacePaneType::Research;
                             }
                             OpenLinkType::Jobs(job) => {
                                 open_jobs(job.as_ref(), &mut pane, &mut jobs);

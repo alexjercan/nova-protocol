@@ -108,7 +108,7 @@ mod walk {
         (HARDWARE_THEME_ID, "hardware"),
     ];
     /// The tab labels the walk clicks at the first size.
-    const TABS: [&str; 7] = [
+    const TABS: [&str; 8] = [
         "Map",
         "Hull",
         "Inventory",
@@ -116,6 +116,7 @@ mod walk {
         "Ships",
         "Stations",
         "Production",
+        "Research",
     ];
 
     /// The disclosed fixture gain.

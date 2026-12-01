@@ -52,6 +52,26 @@ pub fn max_scroll_y(node: Option<&ComputedNode>) -> f32 {
     .unwrap_or(f32::MAX)
 }
 
+/// How far a viewport's content overflows its box sideways, in logical
+/// pixels: [`max_scroll_y`] across.
+pub fn max_scroll_x(node: Option<&ComputedNode>) -> f32 {
+    node.map(|node| {
+        (node.content_size.x - node.size.x + node.scrollbar_size.x).max(0.0)
+            * node.inverse_scale_factor()
+    })
+    .unwrap_or(f32::MAX)
+}
+
+/// One wheel message's travel on both axes, in logical pixels: a line is
+/// [`SCROLL_LINE_HEIGHT`], as on every scrolling surface.
+pub fn wheel_delta(ev: &MouseWheel) -> Vec2 {
+    let delta = Vec2::new(ev.x, ev.y);
+    match ev.unit {
+        MouseScrollUnit::Line => delta * SCROLL_LINE_HEIGHT,
+        MouseScrollUnit::Pixel => delta,
+    }
+}
+
 /// One keyboard page step for a viewport, in the same logical pixels as
 /// [`max_scroll_y`]. Zero before layout has measured the node.
 pub fn page_step(node: Option<&ComputedNode>) -> f32 {
@@ -94,13 +114,7 @@ pub fn drive_wheel_scroll<M: Component>(
     mut wheel: MessageReader<MouseWheel>,
     mut viewports: Query<(&mut ScrollPosition, Option<&ComputedNode>, Option<&Hovered>), With<M>>,
 ) {
-    let dy: f32 = wheel
-        .read()
-        .map(|ev| match ev.unit {
-            MouseScrollUnit::Line => ev.y * SCROLL_LINE_HEIGHT,
-            MouseScrollUnit::Pixel => ev.y,
-        })
-        .sum();
+    let dy: f32 = wheel.read().map(|ev| wheel_delta(ev).y).sum();
     if dy == 0.0 {
         return;
     }

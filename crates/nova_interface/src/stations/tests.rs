@@ -145,6 +145,7 @@ fn home_view() -> OwnedView {
         next_slot_cr: None,
         jobs: None,
         switch: None,
+        research: None,
     }
 }
 

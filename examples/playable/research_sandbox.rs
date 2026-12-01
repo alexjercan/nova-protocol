@@ -12,8 +12,9 @@
 //! What to try:
 //!
 //! 1. `Tab`, then the Research tab: the station select opens on HOME (no
-//!    owned station is docked or flown). The tree draws T1, T2 and T3
-//!    bands; HOME's root and Twin PDC read Done;
+//!    owned station is docked or flown). The tree reads left to right
+//!    under T1, T2 and T3 heads, a line from each need into each node that
+//!    needs it; HOME's root and Twin PDC read Done;
 //! 2. pick Torpedo bays and press Research: it queues and runs on HOME's
 //!    own clock, its bar fills and Time counts down. Pick Ammo time I and
 //!    press Research;
@@ -24,7 +25,10 @@
 //!    disabled. Cancel takes a node out and keeps its units;
 //! 4. click the picked node again: the panel shows HOME's research, its
 //!    Bonuses and the packs the queue needs, red where HOME is short. The
-//!    station select switches to OUTPOST.
+//!    station select switches to OUTPOST;
+//! 5. on the Stations tab, HOME's Research section reads its queue, its
+//!    head and Time; Show in Research opens Research on HOME with nothing
+//!    picked.
 //!
 //! ```text
 //! nix develop --command cargo run --example research_sandbox --features debug
@@ -35,7 +39,9 @@
 //! Research and First, and shoots `research-node.png` and, in the Hardware
 //! theme, `research-node-hardware.png` with `NOVA_CAPTURE=1`. Then it
 //! clears the pick, checks the station panel, shoots
-//! `research-station-hardware.png` and `research-station.png`, and exits.
+//! `research-station-hardware.png` and `research-station.png`, shoots
+//! HOME's hub on Stations as `research-hub.png`, follows its Show in
+//! Research, and exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -148,6 +154,9 @@ mod smoke {
                 ResearchRuntime, RESEARCH_DETAIL, RESEARCH_DOWN, RESEARCH_FIRST,
                 RESEARCH_QUEUE_PREFIX, RESEARCH_START, RESEARCH_STATION_SELECT,
             },
+            stations::prelude::{
+                StationPickType, StationsRuntime, STATIONS_DETAIL, STATIONS_SHOW_RESEARCH,
+            },
         },
     };
     use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID};
@@ -172,6 +181,7 @@ mod smoke {
     const NODE_HARDWARE_SHOT: &str = "research-node-hardware.png";
     const STATION_HARDWARE_SHOT: &str = "research-station-hardware.png";
     const STATION_SHOT: &str = "research-station.png";
+    const HUB_SHOT: &str = "research-hub.png";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -433,6 +443,65 @@ mod smoke {
             .on_enter(|world: &mut World| shoot(world, STATION_SHOT))
             .until(shot_written(STATION_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("research sandbox: open HOME's hub, with OUTPOST on Research")
+            .on_enter(|world: &mut World| {
+                let mut runtime = world.resource_mut::<ResearchRuntime>();
+                runtime.station = Some(body_id(OUTPOST_ID));
+                runtime.picked = Some(ResearchNodeDesignId::from(BAYS));
+                world.resource_mut::<StationsRuntime>().picked =
+                    Some(StationPickType::Owned(body_id(HOME_ID)));
+                station_void::open_pane(world, InterfacePaneType::Stations);
+            })
+            .until(ui_node_present(STATIONS_SHOW_RESEARCH))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("research sandbox: settle the hub")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("research sandbox: check HOME's Research section and shoot")
+            .on_enter(|world: &mut World| {
+                let hub = texts_under(world, STATIONS_DETAIL);
+                for word in ["Research", "Head", "Torpedo bays", "Recipe time"] {
+                    assert!(
+                        hub.iter().any(|text| text.eq_ignore_ascii_case(word)),
+                        "research_sandbox: HOME's hub reads {word}: {hub:?}"
+                    );
+                }
+                assert!(
+                    hub.iter().any(|text| text.contains(':')),
+                    "research_sandbox: HOME's hub reads the queue's Time: {hub:?}"
+                );
+                info!("research_sandbox: PASS HOME's hub reads its research queue");
+                shoot(world, HUB_SHOT);
+            })
+            .until(shot_written(HUB_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .click_named(
+                "research sandbox: Show in Research",
+                STATIONS_SHOW_RESEARCH,
+                when(|world| *world.resource::<InterfacePaneType>() == InterfacePaneType::Research),
+                BEAT_SECS,
+            )
+            .step("research sandbox: settle the linked tab")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("research sandbox: Research shows HOME with nothing picked")
+            .on_enter(|world: &mut World| {
+                let runtime = world.resource::<ResearchRuntime>();
+                assert_eq!(
+                    runtime.station,
+                    Some(body_id(HOME_ID)),
+                    "research_sandbox: Show in Research opens on HOME"
+                );
+                assert_eq!(
+                    runtime.picked, None,
+                    "research_sandbox: Show in Research opens with nothing picked"
+                );
+                info!("research_sandbox: PASS Show in Research opens HOME with nothing picked");
+            })
+            .until(frames(1))
             .add()
     }
 }

@@ -21,6 +21,9 @@
 //!   the price table's next price from the player ship's balance
 //!   ([`StationLedgerCommand::BuySlot`]), from anywhere; it disables while
 //!   the player is short.
+//! - Research: its tier, nodes done, queue, the queue head's units, the
+//!   queue's time and the recipe time bonus; Show in Research opens the
+//!   Research pane on the station with nothing picked.
 //! - Inventory: the hold fill and the heaviest stacks; Show in Inventory
 //!   opens the Inventory pane while docked there.
 //! - Ships: how many work and idle; Show in Ships opens the Ships pane with
@@ -83,7 +86,7 @@ pub mod prelude {
             STATIONS_BUY_SLOT, STATIONS_CREDITS, STATIONS_IN, STATIONS_OPEN_FOR_HIRE,
             STATIONS_OPEN_JOBS, STATIONS_OPEN_MARKET, STATIONS_OPEN_YOURS, STATIONS_OUT,
             STATIONS_SHOW_INVENTORY, STATIONS_SHOW_JOBS, STATIONS_SHOW_PRODUCTION,
-            STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
+            STATIONS_SHOW_RESEARCH, STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
         },
         view::StationPickType,
         StationsRuntime, STATIONS_DETAIL, STATIONS_PANE, STATIONS_ROW_PREFIX,
