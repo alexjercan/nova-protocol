@@ -33,9 +33,9 @@ use crate::input::bindings::section_default_bindings;
 /// add request.
 pub mod prelude {
     pub use super::{
-        add_build_fault, added_section_binds, added_section_id, free_link_points, plan_section_add,
-        section_add_clear, section_add_fit, section_add_pose, SectionAddFaultType, SectionAddPlan,
-        SectionAddRefusalType, SectionAddRequest,
+        add_blocks_a_berth, add_build_fault, added_section_binds, added_section_id,
+        free_link_points, plan_section_add, section_add_clear, section_add_fit, section_add_pose,
+        SectionAddFaultType, SectionAddPlan, SectionAddRefusalType, SectionAddRequest,
     };
 }
 
@@ -157,6 +157,9 @@ pub enum SectionAddFaultType {
     Obstructed,
     /// The ship the add leaves fails a post-build check it passed.
     Build(RefitBuildFaultType),
+    /// The add leaves a docking port that cannot hold the visitor
+    /// ([`add_blocks_a_berth`]).
+    Berth,
 }
 
 /// Where `offered` stands when added at socket `point` of design section
@@ -243,7 +246,9 @@ pub fn section_add_clear(
 /// ship-root space ([`section_colliders_overlap`]). Then the generator's post-build checks run on
 /// the live ship with the part and without it, and only a new fault refuses:
 /// one socket graph, which also refuses a socket with two suitors, clear exit
-/// lanes ([`placement_blocks_an_exit`]) and the thrust floor.
+/// lanes ([`placement_blocks_an_exit`]) and the thrust floor. Last, every
+/// docking port must still hold `visitor`, the largest hull that may dock at
+/// any hull, ship or station alike ([`add_blocks_a_berth`]).
 ///
 /// # Panics
 ///
@@ -256,6 +261,7 @@ pub fn section_add_fit(
     offered: &SectionConfig,
     mount: MountPose,
     outside: &[PlacedSectionCollider],
+    visitor: &PortExtent,
 ) -> Result<(Vec3, Quat), SectionAddFaultType> {
     let (position, rotation) = section_add_clear(design, section, point, offered, mount)?;
     let added = RefitPlacedSection {
@@ -274,7 +280,53 @@ pub fn section_add_fit(
     if let Some(fault) = add_build_fault(&before, added) {
         return Err(SectionAddFaultType::Build(fault));
     }
+    if add_blocks_a_berth(design, added, visitor) {
+        return Err(SectionAddFaultType::Berth);
+    }
     Ok((position, rotation))
+}
+
+/// Whether `added`, joining `design`, leaves a docking port that cannot hold
+/// a hull of `visitor`'s extent, by the station layout's port rules
+/// ([`DesignPort`]): the part stands in a port's DOCK corridor, or, as a
+/// port, its own corridor meets the design, or its berth and another port's
+/// corridor meet. Only faults the part makes are read: a port the design
+/// already blocks stays as it is.
+///
+/// `design` is every section of the ship's design, live or lost, so a lost
+/// section's rebuild keeps its room. Without this rule a port added on a
+/// flank, facing along the hull as drawn, took a berth that stood in the
+/// kept port's corridor and a corridor through the hull, and an AI ship sent
+/// to dock there waited off the station for good (`station_research_refit`).
+pub fn add_blocks_a_berth(
+    design: &[RefitPlacedSection<'_>],
+    added: RefitPlacedSection<'_>,
+    visitor: &PortExtent,
+) -> bool {
+    let added_box = collider(&added);
+    let envelope: Vec<PlacedSectionCollider> =
+        design.iter().map(collider).chain([added_box]).collect();
+    let ports: Vec<DesignPort> = design
+        .iter()
+        .enumerate()
+        .filter_map(|(index, section)| {
+            DesignPort::of(index, section.position, section.rotation, section.config)
+        })
+        .collect();
+    let shape = added_box.collider.to_collider();
+    let stands_in_a_corridor = ports.iter().any(|port| {
+        port.own_corridor(visitor, &envelope)
+            .is_none_or(|sweep| sweep.meets(&shape, added_box.position, added_box.rotation))
+    });
+    stands_in_a_corridor
+        || DesignPort::of(design.len(), added.position, added.rotation, added.config).is_some_and(
+            |port| {
+                port.meets_own_hull(visitor, &envelope)
+                    || ports.iter().any(|other| {
+                        other.blocked_by(&port, visitor) || port.blocked_by(other, visitor)
+                    })
+            },
+        )
 }
 
 /// The first post-build check the live ship `before` passed and fails once
@@ -542,6 +594,7 @@ mod tests {
             &hull,
             MountPose::default(),
             &[],
+            &visitor(),
         )
         .expect("a cube fits on the free top face");
         assert!(position.abs_diff_eq(Vec3::Y, 1e-5), "{position:?}");
@@ -555,9 +608,198 @@ mod tests {
                 socket(&hull, "negative_x"),
                 &hull,
                 MountPose::default(),
-                &[]
+                &[],
+                &visitor()
             ),
             Err(SectionAddFaultType::Occupied)
+        );
+    }
+
+    /// The largest hull that may dock at any hull, as `nova_world_base`'s
+    /// `largest_visitor` measures it.
+    fn visitor() -> PortExtent {
+        PortExtent {
+            radius: 56.11,
+            front: 0.0,
+            back: 17.01,
+            reach: 56.83,
+        }
+    }
+
+    /// A docking port as the base part has it: a socket on every face but
+    /// the one it docks by.
+    fn docking_port() -> SectionConfig {
+        part(
+            "port",
+            SectionKind::Docking(DockingSectionConfig::default()),
+            Vec3::ONE,
+            unit_cube_link_points()
+                .into_iter()
+                .filter(|point| point.id != "negative_z")
+                .collect(),
+        )
+    }
+
+    /// `config` at `position`, a docking port turned to face -X.
+    fn cell(position: IVec3, config: &SectionConfig) -> RefitPlacedSection<'_> {
+        let rotation = if matches!(config.kind, SectionKind::Docking(_)) {
+            Quat::from_rotation_y(core::f32::consts::FRAC_PI_2)
+        } else {
+            Quat::IDENTITY
+        };
+        RefitPlacedSection {
+            position: position.as_vec3(),
+            rotation,
+            config,
+            working: true,
+        }
+    }
+
+    /// One rule judges every hull's refit, a station's and a ship's: each
+    /// docking port the add leaves must hold the largest visitor. On a block
+    /// station a port added at a flank fits only facing out of the hull; as
+    /// drawn it faces along the hull, where its berth stands in the corridor
+    /// of the port the station already has, and an AI ship sent there waited
+    /// off the station for good (`station_research_refit`). On a ship a part
+    /// added in front of its port, or a port added facing along the hull
+    /// into its own sections, is refused the same way, and the same port
+    /// facing out fits.
+    #[test]
+    fn every_docking_port_a_refit_leaves_on_a_station_or_a_ship_holds_a_visitor() {
+        let hull = hull();
+        let port = docking_port();
+        let fit = |design: &[RefitPlacedSection<'_>],
+                   at: IVec3,
+                   face: &str,
+                   offered: &SectionConfig,
+                   mount: MountPose| {
+            let section = design
+                .iter()
+                .position(|section| section.position == at.as_vec3())
+                .expect("the design has the section");
+            let live: Vec<usize> = (0..design.len()).collect();
+            let point = socket(design[section].config, face);
+            let pose = section_add_clear(design, section, point, offered, mount)
+                .map(|(_, rotation)| rotation * Vec3::NEG_Z);
+            let fit = section_add_fit(
+                design,
+                &live,
+                section,
+                point,
+                offered,
+                mount,
+                &[],
+                &visitor(),
+            );
+            (pose, fit.map(|_| ()))
+        };
+
+        // A 3x1x3 block with a collar on its -X flank, as the waystation.
+        let mut station: Vec<RefitPlacedSection<'_>> = (-1..=1)
+            .flat_map(|x| (-1..=1).map(move |z| IVec3::new(x, 0, z)))
+            .map(|position| cell(position, &hull))
+            .collect();
+        station.push(cell(IVec3::new(-2, 0, 0), &port));
+        let corner = IVec3::new(1, 0, -1);
+        let mut outward = 0;
+        for source in 0..port.base.link_points.len() {
+            for roll in 0..4 {
+                let (Ok(axis), fit) = fit(
+                    &station,
+                    corner,
+                    "positive_x",
+                    &port,
+                    MountPose { source, roll },
+                ) else {
+                    continue;
+                };
+                if axis.dot(Vec3::X) > 0.99 {
+                    outward += 1;
+                    assert_eq!(fit, Ok(()), "the station port facing out fits");
+                } else {
+                    assert!(fit.is_err(), "the station port facing {axis:?} is refused");
+                }
+            }
+        }
+        assert!(outward > 0, "some mount faces the station port out");
+        let (axis, as_drawn) = fit(&station, corner, "positive_x", &port, MountPose::default());
+        assert!(
+            axis.as_ref()
+                .is_ok_and(|axis| axis.dot(Vec3::X).abs() < 0.01),
+            "as drawn, the port faces along the hull: {axis:?}"
+        );
+        assert_eq!(as_drawn, Err(SectionAddFaultType::Berth));
+
+        // Ships: a keel from x 0 to 4 with a drive astern. One carries a
+        // collar facing -X at its bow under a two-cell overhang; the other
+        // has no port yet and a two-cell strake off its -Z flank.
+        let drive = part(
+            "drive",
+            SectionKind::Thruster(ThrusterSectionConfig {
+                magnitude: 1.0e6,
+                ..default()
+            }),
+            Vec3::ONE,
+            unit_cube_link_points(),
+        );
+        let ship = |extra: &[IVec3]| -> Vec<RefitPlacedSection<'_>> {
+            (0..=4)
+                .map(|x| IVec3::new(x, 0, 0))
+                .chain(extra.iter().copied())
+                .map(|at| cell(at, &hull))
+                .chain([cell(IVec3::new(5, 0, 0), &drive)])
+                .collect()
+        };
+        let mut collared = ship(&[
+            IVec3::new(0, 1, 0),
+            IVec3::new(-1, 1, 0),
+            IVec3::new(-1, 2, 0),
+        ]);
+        collared.push(cell(IVec3::new(-1, 0, 0), &port));
+        assert_eq!(
+            fit(
+                &collared,
+                IVec3::new(-1, 2, 0),
+                "negative_x",
+                &hull,
+                MountPose::default()
+            )
+            .1,
+            Err(SectionAddFaultType::Berth),
+            "a cell in front of the ship's collar is refused"
+        );
+        assert_eq!(
+            fit(
+                &collared,
+                IVec3::new(2, 0, 0),
+                "positive_y",
+                &hull,
+                MountPose::default()
+            )
+            .1,
+            Ok(()),
+            "the same cell clear of the collar fits"
+        );
+        let straked = ship(&[IVec3::new(3, 0, -1), IVec3::new(3, 0, -2)]);
+        let facing = |towards: Vec3| {
+            (0..port.base.link_points.len())
+                .flat_map(|source| (0..4).map(move |roll| MountPose { source, roll }))
+                .find(|&mount| {
+                    fit(&straked, IVec3::new(1, 0, 0), "positive_y", &port, mount)
+                        .0
+                        .is_ok_and(|axis| axis.dot(towards) > 0.99)
+                })
+                .map(|mount| fit(&straked, IVec3::new(1, 0, 0), "positive_y", &port, mount).1)
+        };
+        assert_eq!(
+            facing(Vec3::NEG_Z),
+            Some(Err(SectionAddFaultType::Berth)),
+            "a ship port facing along the hull into its own strake is refused"
+        );
+        assert_eq!(
+            facing(Vec3::Y),
+            Some(Ok(())),
+            "the same port facing out of the hull fits"
         );
     }
 
@@ -583,7 +825,8 @@ mod tests {
                 socket(&hull, "positive_x"),
                 &hull,
                 MountPose::default(),
-                &[]
+                &[],
+                &visitor()
             ),
             Err(SectionAddFaultType::Overlap)
         );
@@ -595,7 +838,8 @@ mod tests {
                 socket(&hull, "positive_y"),
                 &block,
                 MountPose::default(),
-                &[]
+                &[],
+                &visitor()
             ),
             Err(SectionAddFaultType::NoSockets)
         );
@@ -614,7 +858,16 @@ mod tests {
         };
         let top = socket(&hull, "positive_y");
         let fit = |outside: &[PlacedSectionCollider]| {
-            section_add_fit(&design, &[0], 0, top, &hull, MountPose::default(), outside)
+            section_add_fit(
+                &design,
+                &[0],
+                0,
+                top,
+                &hull,
+                MountPose::default(),
+                outside,
+                &visitor(),
+            )
         };
         assert_eq!(fit(&[station(1.5)]), Err(SectionAddFaultType::Obstructed));
         assert!(
@@ -858,7 +1111,8 @@ mod tests {
                 socket(&hull, "positive_y"),
                 &hull,
                 MountPose::default(),
-                &[]
+                &[],
+                &visitor()
             ),
             Err(SectionAddFaultType::Build(
                 RefitBuildFaultType::Underpowered { .. }

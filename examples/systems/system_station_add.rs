@@ -674,6 +674,7 @@ mod walk {
             .iter()
             .filter(|other| other.config.kind.class() == SectionClass::Turret)
             .count();
+        let visitor = largest_visitor();
         let mut candidates = Vec::new();
         for &index in &live_indices {
             let section = &design.0[index];
@@ -697,6 +698,7 @@ mod walk {
                     offered,
                     MountPose::default(),
                     &[],
+                    &visitor,
                 ) else {
                     continue;
                 };

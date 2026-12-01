@@ -1251,8 +1251,10 @@ pub(super) fn autopilot_system(
     q_wells: FlightWellQuery,
     obstacles: LegObstacles,
     // Docked drivers whose missing assembly is already logged, so the error
-    // is said once per loss, not at the fixed rate.
-    mut missing_assembly: Local<EntityHashSet>,
+    // is said once per loss, not at the fixed rate; and DOCK approaches whose
+    // wait off a station that keeps them off every free pair is already
+    // logged, so it is said once per wait.
+    (mut missing_assembly, mut kept_off): (Local<EntityHashSet>, Local<EntityHashSet>),
     // How many maneuvers each live hull has ended each way, so the ending's
     // debug line is said at the first and every tenfold, not once per
     // engagement.
@@ -1289,17 +1291,34 @@ pub(super) fn autopilot_system(
     endings.retain(|(ship, _), _| q_roots.contains(*ship));
     // An approach the station keeps off every free pair cannot fly, so it
     // takes no turn: holding one, it would starve the player's approach to
-    // the very port it is kept off for.
+    // the very port it is kept off for. It waits until a pair frees; the wait
+    // is said once, as no HUD state shows an AI ship's wait.
+    let waiting: EntityHashMap<Entity> = q_ship
+        .iter()
+        .filter(|(.., (docked, _), _)| docked.is_none_or(|docked| docked.drives))
+        .filter_map(|(ship, autopilot, ..)| match autopilot.action {
+            AutopilotAction::DockApproach { station, .. }
+                if dock_corridors.keeps_off_every_pair(ship, station) =>
+            {
+                Some((ship, station))
+            }
+            _ => None,
+        })
+        .collect();
+    kept_off.retain(|ship| waiting.contains_key(ship));
+    for (&ship, &station) in &waiting {
+        if kept_off.insert(ship) {
+            info!(
+                "autopilot_system: ship {ship:?} waits off station {station:?}: every free DOCK \
+                 pair is the kept port or would block it"
+            );
+        }
+    }
     let dock_turns = dock_turns(
         q_ship
             .iter()
             .filter(|(.., (docked, _), _)| docked.is_none_or(|docked| docked.drives))
-            .filter(|(ship, autopilot, ..)| match autopilot.action {
-                AutopilotAction::DockApproach { station, .. } => {
-                    !dock_corridors.keeps_off_every_pair(*ship, station)
-                }
-                _ => true,
-            })
+            .filter(|(ship, ..)| !waiting.contains_key(ship))
             .map(|(ship, autopilot, ..)| (ship, autopilot.action)),
     );
     forecasts.0.retain(|ship, _| {

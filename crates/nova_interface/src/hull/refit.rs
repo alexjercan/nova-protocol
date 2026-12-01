@@ -31,6 +31,7 @@ use nova_input::prelude::InputSource;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::prelude::VerbGate;
+use nova_world_base::prelude::largest_visitor;
 
 use super::{
     delete::build_fault_tag,
@@ -329,6 +330,7 @@ pub(crate) fn add_refusal_tag(refusal: &SectionAddRefusalType) -> String {
         SectionAddRefusalType::Fit(SectionAddFaultType::NoSockets) => "NO SOCKET".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::Overlap) => "OVERLAP".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::Obstructed) => "BLOCKED".to_string(),
+        SectionAddRefusalType::Fit(SectionAddFaultType::Berth) => "BERTH".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::Build(fault)) => {
             build_fault_tag(fault).to_string()
         }
@@ -496,6 +498,7 @@ pub(crate) fn apply_hull_add_commands(
                 offered,
                 command.mount,
                 &site.partner_colliders(&resolved),
+                &largest_visitor(),
             );
             let bound = live_bindings(&resolved, &q_bindings);
             let (own, own_cr, _) = q_holds

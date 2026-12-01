@@ -350,7 +350,17 @@ with a design section it does not mate (`section_colliders_overlap`), and
 `section_add_fit` adds a post-build fault the add makes (`add_build_fault`:
 the swap's checks through `refit_build_fault`, with `placement_blocks_an_exit`
 for the lanes) and refuses `Obstructed` when the part's collider overlaps a
-collider outside the ship. The Hull pane passes the docked station's
+collider outside the ship. It also refuses `Berth` when the add leaves a
+docking port that cannot hold `largest_visitor` (`add_blocks_a_berth`), the
+largest hull any civilization sends: the part stands in a port's corridor, or
+an added port faces into its own hull or blocks another port either way, by
+the station layout's `PortIntoOwnHull` and `BlockedPort` rules
+(`DesignPort`). One rule judges every hull, ship or station: a hired escort,
+a switched hull or a worker of any band may dock at any hull. A port mounted
+as drawn faces along the hull, so on a small hull only a mount facing out
+fits; an AI ship sent to a port along the hull waited off the station for
+good. A ship kept off every free pair logs the wait once
+(`autopilot_system`). The Hull pane passes the docked station's
 (`StationSite::partner_colliders`: the direct child sections of the partner
 root and of every other ship docked to it, such as its parked hulls, in
 ship-root space, within `PARTNER_REACH_MARGIN` cells of the ship's reach),
@@ -358,7 +368,8 @@ and `sync_hull_station_blocks` draws the same boxes as dim outlines in the
 Hull view, not selectable. A swap does not check the station. The ghost block
 shows at the pose with a Nominal outline for a valid add and a Danger outline
 for a refusal, and its callout beside the pointer shows the price, or the
-refusal's tag word (`add_refusal_tag`: `TAKEN`, `BLOCKED`, `OVERLAP`, ...).
+refusal's tag word (`add_refusal_tag`: `TAKEN`, `BLOCKED`, `OVERLAP`,
+`BERTH`, ...).
 The Placing block gives the parts the hold gives and the parts bought at the
 station's ask (`RecipePayment`): the click buys exactly those, so it is the
 quick buy. A click with a valid ghost raises

@@ -423,6 +423,22 @@ impl DesignPort {
             .is_some_and(|sweep| sweep.meets(&shape, centre, turn))
     }
 
+    /// The DOCK corridor ([`Self::corridor`]) a hull of `hull` flies into
+    /// this port from past every box of `envelope`, the port's design in the
+    /// root's frame. `None` when the port has no axis.
+    pub fn own_corridor(
+        &self,
+        hull: &PortExtent,
+        envelope: &[PlacedSectionCollider],
+    ) -> Option<CorridorSweep> {
+        let radius = envelope
+            .iter()
+            .flat_map(|boxed| box_corners(*boxed))
+            .map(Vec3::length)
+            .fold(0.0, f32::max);
+        self.corridor(hull, (Vec3::ZERO, radius))
+    }
+
     /// Whether the DOCK corridor ([`Self::corridor`]) a hull of `hull` flies
     /// into this port meets the port's own design: any box of `envelope`
     /// (the design's [`design_envelope`] in the root's frame, sections in
@@ -430,12 +446,7 @@ impl DesignPort {
     /// planner leaves out only the port section too, so a port this refuses
     /// is a port that hull cannot dock at.
     pub fn meets_own_hull(&self, hull: &PortExtent, envelope: &[PlacedSectionCollider]) -> bool {
-        let radius = envelope
-            .iter()
-            .flat_map(|boxed| box_corners(*boxed))
-            .map(Vec3::length)
-            .fold(0.0, f32::max);
-        let Some(sweep) = self.corridor(hull, (Vec3::ZERO, radius)) else {
+        let Some(sweep) = self.own_corridor(hull, envelope) else {
             return true;
         };
         envelope.iter().enumerate().any(|(index, boxed)| {

@@ -39,6 +39,7 @@ use nova_ui::{
     theme::UiColorType,
     widget::{ThemedFill, ThemedRadius, ThemedText},
 };
+use nova_world_base::prelude::largest_visitor;
 
 use super::{
     rebuild::StationSite,
@@ -414,7 +415,14 @@ pub(crate) fn update_hull_placement(
                         // sink into it is refused at the ghost.
                         let outside = site.partner_colliders(&resolved);
                         cache.fit = Some(section_add_fit(
-                            &placed, &live, index, free, offered, mount, &outside,
+                            &placed,
+                            &live,
+                            index,
+                            free,
+                            offered,
+                            mount,
+                            &outside,
+                            &largest_visitor(),
                         ));
                         cache.key = Some(key);
                     }

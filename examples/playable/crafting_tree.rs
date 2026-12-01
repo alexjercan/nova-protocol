@@ -555,6 +555,7 @@ mod smoke {
             .filter(|(_, section)| live.contains(&section.id))
             .map(|(index, _)| index)
             .collect();
+        let visitor = largest_visitor();
         let mut candidates = Vec::new();
         for &index in &live_indices {
             let section = &design.0[index];
@@ -567,6 +568,7 @@ mod smoke {
                     offered,
                     MountPose::default(),
                     &[],
+                    &visitor,
                 )
                 .is_ok()
                 {

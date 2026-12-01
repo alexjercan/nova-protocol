@@ -602,6 +602,15 @@ pub fn station_visitor(advancement: f32) -> PortExtent {
         .fold(first, PortExtent::covering)
 }
 
+/// The largest hull any civilization sends, measured about its docking port:
+/// the cover of every [`STATION_VISITORS`] row. Every docking port of every
+/// hull, ship or station, must hold it: a hired escort, a switched hull or a
+/// worker of any band may dock at any hull, so a refit judges each port it
+/// leaves by it (`section_add_fit`), not by the hull's own advancement.
+pub fn largest_visitor() -> PortExtent {
+    station_visitor(1.0)
+}
+
 /// The turrets a station carries at `advancement`: `4 + floor(12a)`.
 fn station_turrets(advancement: f32) -> usize {
     4 + (12.0 * advancement.clamp(0.0, 1.0)).floor() as usize
