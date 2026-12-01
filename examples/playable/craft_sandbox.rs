@@ -15,8 +15,8 @@
 //! 1. press Tab, open the Inventory tab and click Craft in the Items / Craft
 //!    switch at the left of its head;
 //! 2. click a recipe row: the Craft panel shows the time, the cost, the
-//!    step chain and the Raw table: the item asked for, then where each
-//!    input comes from;
+//!    step chain, first step on top, and the Raw table: where each input
+//!    comes from in craft order, then the item asked for, last;
 //! 3. set the batches under the card, or Max for every batch the stocks and
 //!    the balance cover; click Make: the inputs leave the hold and the chain
 //!    joins In progress, the crafts it needs first above it;
@@ -25,7 +25,8 @@
 //!    the speed chip shows the front step as a diamond in a ring.
 //!
 //! A recipe the stocks cannot cover, the circuit here, reads `0 / 0` with
-//! an empty meter, and Max and Make are disabled. A repair kit with only
+//! an empty meter, and Max and Make are disabled; its chain and Raw table
+//! show what one craft takes, the stone ore it lacks in the danger tone. A repair kit with only
 //! materials aboard queues its hull plates and panel first. Press D to
 //! undock: the head's chip reads SHIP, every Station recipe leaves the
 //! list, and a queued Station step waits and shows Dock. Cancel on a step the player asked for refunds what
@@ -39,13 +40,14 @@
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk checks the staging, opens the Inventory tab, clicks Craft, checks
 //! the recipe rows, sets two batches of PDC rounds on the slider and makes
-//! them, picks the repair kit and makes it, presses Esc back to the Items
+//! them, checks the hull plate's Raw order, picks the repair kit and makes
+//! it, presses Esc back to the Items
 //! view, closes the interface until the whole chain is done, reopens the
 //! Craft view, makes a steel, undocks, checks that only the Ship recipes
 //! are listed and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
 //! shoots the Items view, then in Phosphor and Hardware the circuit at
-//! `0 / 0`, the repair kit card with its Raw table, the queued chain and the
-//! undocked view.
+//! `0 / 0`, the hull plate card, the repair kit card with its Raw table, the
+//! queued chain and the undocked view.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -213,8 +215,8 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Amount, VerbGate},
-        theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
+        prelude::{Amount, TableRow, ThemedText, VerbGate},
+        theme::{SelectedUiTheme, UiColorType, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
     use super::*;
@@ -235,6 +237,8 @@ mod smoke {
     const CIRCUIT_RECIPE: &str = "base/circuit";
     /// Takes 2 hull plates and a panel, which the walk has none of.
     const REPAIR_KIT_RECIPE: &str = "base/repair_kit";
+    /// Takes an iron plate, which the hold holds.
+    const HULL_PLATE_RECIPE: &str = "base/hull_plate";
     /// A T2 Station recipe the waystation runs, for a fee of 8 cr.
     const STEEL_RECIPE: &str = "base/steel";
     /// The id the steel step takes: the done chain left no queue, so the
@@ -324,6 +328,42 @@ mod smoke {
             }
         }
         texts
+    }
+
+    /// The Raw table's rows as drawn: the item's name, and whether a count
+    /// takes the danger tone.
+    fn raw_rows(world: &mut World) -> Vec<(String, bool)> {
+        let raw = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, name)| name.as_str() == CRAFT_RAW)
+            .map(|(entity, _)| entity)
+            .expect("craft_sandbox: the Raw table is drawn");
+        let rows: Vec<Entity> = world
+            .get::<Children>(raw)
+            .map(|children| children.to_vec())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|row| world.get::<TableRow>(*row).is_some())
+            .collect();
+        rows.into_iter()
+            .map(|row| {
+                let (mut name, mut danger) = (None, false);
+                let mut stack = vec![row];
+                while let Some(entity) = stack.pop() {
+                    if let Some(text) = world.get::<Text>(entity) {
+                        name.get_or_insert_with(|| text.0.clone());
+                    }
+                    danger |= world
+                        .get::<ThemedText>(entity)
+                        .is_some_and(|themed| themed.color == UiColorType::Danger);
+                    if let Some(children) = world.get::<Children>(entity) {
+                        stack.extend(children.iter().rev());
+                    }
+                }
+                (name.unwrap_or_default(), danger)
+            })
+            .collect()
     }
 
     /// The staging: docked at the waystation, which offers Craft, with the
@@ -459,6 +499,19 @@ mod smoke {
             "craft_sandbox: Make is disabled at 0"
         );
         info!("craft_sandbox: PASS the circuit reads 0 / 0 with Make disabled");
+        let rows = raw_rows(world);
+        assert_eq!(
+            rows,
+            [
+                ("Stone ore".to_string(), true),
+                ("Graphite".to_string(), false),
+                ("Iron plate".to_string(), false),
+                ("Silicon".to_string(), false),
+                ("Circuit".to_string(), false),
+            ],
+            "craft_sandbox: at 0 / 0 Raw shows one circuit in craft order, the stone ore short"
+        );
+        info!("craft_sandbox: PASS at 0 / 0 Raw shows one circuit, the stone ore short: {rows:?}");
     }
 
     /// Undocked, the head's chip reads SHIP and only the Ship recipes are
@@ -583,18 +636,54 @@ mod smoke {
         info!("craft_sandbox: PASS the view queued 2 batches of PDC rounds");
     }
 
-    /// The repair kit card: the Raw table lists the kit asked for, the hull
-    /// plates and the panel made first and the materials they take from the
-    /// ship.
+    /// The names of the Raw rows, top first.
+    fn raw_names(world: &mut World) -> Vec<String> {
+        raw_rows(world).into_iter().map(|(name, _)| name).collect()
+    }
+
+    /// The hull plate card at one batch: the Raw table reads the iron plate
+    /// it takes, then the hull plate asked for, last.
+    fn assert_the_hull_plate(world: &mut World) {
+        let names = raw_names(world);
+        assert_eq!(
+            names,
+            ["Iron plate", "Hull plate"],
+            "craft_sandbox: the hull plate's Raw rows run in craft order"
+        );
+        info!("craft_sandbox: PASS the hull plate's Raw rows run in craft order: {names:?}");
+    }
+
+    /// The repair kit card: the Raw table runs in craft order, the materials
+    /// the chain takes from the ship, then the hull plates and the panel made
+    /// first, then the kit asked for, last. The step chain runs in the same
+    /// order: the plate step on top, then the panel step, then the kit step.
     fn assert_the_raw(world: &mut World) {
-        let raw = texts_under(world, CRAFT_RAW);
-        for line in ["Repair kit", "Hull plate", "Panel", "Iron plate", "Ceramic"] {
-            assert!(
-                raw.contains(&line.to_string()),
-                "craft_sandbox: the repair kit's Raw table reads {line:?}: {raw:?}"
-            );
-        }
-        info!("craft_sandbox: PASS the repair kit's Raw table: {raw:?}");
+        let names = raw_names(world);
+        assert_eq!(
+            names,
+            ["Iron plate", "Ceramic", "Hull plate", "Panel", "Repair kit"],
+            "craft_sandbox: the repair kit's Raw rows run in craft order"
+        );
+        info!("craft_sandbox: PASS the repair kit's Raw table: {names:?}");
+        let chain: Vec<String> = texts_under(world, CRAFT_CHAIN)
+            .into_iter()
+            .filter(|text| names.contains(text))
+            .collect();
+        assert_eq!(
+            chain,
+            [
+                "Iron plate",
+                "Hull plate",
+                "Iron plate",
+                "Ceramic",
+                "Panel",
+                "Hull plate",
+                "Panel",
+                "Repair kit",
+            ],
+            "craft_sandbox: the step chain runs in craft order, the kit step last"
+        );
+        info!("craft_sandbox: PASS the repair kit's step chain runs in craft order: {chain:?}");
     }
 
     /// One Make queued the repair kit's hull plates and panel before it,
@@ -817,6 +906,20 @@ mod smoke {
             .on_enter(assert_the_job)
             .until(frames(1))
             .add()
+            .click_named(
+                "craft sandbox: pick the hull plate row",
+                &row(HULL_PLATE_RECIPE),
+                picked(HULL_PLATE_RECIPE),
+                BEAT_SECS,
+            )
+            .step("craft sandbox: settle the hull plate card")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("craft sandbox: check the hull plate's Raw order")
+            .on_enter(assert_the_hull_plate)
+            .until(frames(1))
+            .add();
+        let script = shots(script, "craft-hull-plate")
             .click_named(
                 "craft sandbox: pick the repair kit row",
                 &row(REPAIR_KIT_RECIPE),

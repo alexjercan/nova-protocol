@@ -26,19 +26,24 @@
 //! - The Craft panel under it: the picked recipe's head, Total time and
 //!   Cost (each non-zero part of fees and buys), the amount row (field,
 //!   "/ most", meter, Max) with Make, then the step chain and the Raw table.
-//!   The chain is one row per step [`plan_craft`] queues, the asked step on
-//!   top and the steps that feed it under it: what the step uses, its time
-//!   on the arrow, what it makes, each as the count for the batches. The Raw
-//!   table shows the item the Make asks for, then where each input comes from
-//!   (one column per own stock, Hull first, then Make and Buy). Both gain
-//!   rows as the batches need crafts first, so they sit under the amount row,
-//!   in a part that scrolls: every part above the row keeps its height at any
-//!   batch count, and Max never moves from under the pointer. The amount runs
+//!   The chain is one row per step [`plan_craft`] queues, in run order like
+//!   the Raw table: the first step on top, the asked step last. A row shows
+//!   what the step uses, its time on the arrow, what it makes, each as the
+//!   count for the batches. The Raw table runs in craft order: each input
+//!   no step makes, then each made input in the order its step runs, then
+//!   the item the Make asks for, last; a row shows where the units come from (one column per own stock, Hull
+//!   first, then Make and Buy). Both gain rows as the batches need crafts
+//!   first, so they sit under the amount row, in a part that scrolls: every
+//!   part above the row keeps its height at any batch count, and Max never
+//!   moves from under the pointer. The amount runs
 //!   to [`batch_max`]: what the stocks, the market and the balance cover, and
 //!   what the hold has room for once the queue and the Make put their outputs
 //!   in it. A recipe the ship can make none of reads `0 / 0`: a short row
 //!   with an empty meter, Max and Make disabled. Make is disabled while
-//!   [`plan_craft`] would refuse the batches.
+//!   [`plan_craft`] would refuse the batches. The chain and the Raw table
+//!   then show what one craft takes by [`plan_craft_short`]: a short row's
+//!   Buy holds the units nothing covers, and its counts take the danger
+//!   tone.
 //!
 //! The view writes no result line: the queue, the rows and the hold show a
 //! Make and a refusal. Make and a refused Make play the outcome cue.
@@ -436,13 +441,17 @@ struct RawRow {
     from: Vec<u32>,
     made: u32,
     bought: u32,
+    /// Units nothing covers: the Buy column counts them with the bought
+    /// units, and the row's counts take the danger tone.
+    short: u32,
 }
 
 /// The Raw table as drawn.
 #[derive(Clone, Debug, PartialEq)]
 struct RawView {
     columns: RawColumnsType,
-    /// The item the Make asks for first, then each input the chain takes.
+    /// Each input the chain takes in craft order, then the item the Make
+    /// asks for last.
     rows: Vec<RawRow>,
 }
 
@@ -454,11 +463,11 @@ pub(crate) struct CardView {
     site: &'static str,
     /// The fee of one batch here; 0 for a ship recipe or an owned station.
     batch_fee_cr: u32,
-    /// The step chain, the asked step first; the asked recipe alone while
-    /// [`plan_craft`] refuses.
+    /// The step chain in run order, the asked step last; the asked recipe
+    /// alone while [`plan_craft_short`] refuses too.
     chain: Vec<ChainStepView>,
-    /// The asked item and where the inputs come from; `None` while
-    /// [`plan_craft`] refuses.
+    /// Where the inputs come from and the asked item; `None` while
+    /// [`plan_craft_short`] refuses too.
     raw: Option<RawView>,
     /// Game seconds the chain runs.
     secs: f32,
@@ -776,9 +785,38 @@ pub(crate) fn batch_max(
     low
 }
 
+/// The items of `plan` in craft order: each input no step makes, in the
+/// order the steps first take it (run order, each recipe's inputs as
+/// authored), then each made input in the order its step runs. The asked
+/// item, made by the last step, is not among them.
+fn craft_order<'a>(plan: &'a CraftPlan, recipes: &'a GameRecipes) -> Vec<&'a CraftTake> {
+    let take = |item: &ItemDesignId| plan.takes.iter().find(|take| take.item == *item);
+    let mut order: Vec<&CraftTake> = Vec::with_capacity(plan.takes.len());
+    for step in &plan.steps {
+        for (item, _) in &recipes.design(&step.recipe).inputs {
+            if let Some(take) = take(item).filter(|take| take.made == 0) {
+                if !order.contains(&take) {
+                    order.push(take);
+                }
+            }
+        }
+    }
+    let feeders = &plan.steps[..plan.steps.len().saturating_sub(1)];
+    for step in feeders {
+        if let Some(take) = take(recipes.design(&step.recipe).output_item()) {
+            if !order.contains(&take) {
+                order.push(take);
+            }
+        }
+    }
+    order
+}
+
 /// The Craft panel of `batches` batches of `recipe` at `site`, with the
-/// step chain, and the Raw table while [`plan_craft`] passes: the output's
-/// units the Make asks for as made, then where each input comes from.
+/// step chain and the Raw table in craft order: where each input comes
+/// from, then the output's units the Make asks for, as made, last. While
+/// [`plan_craft`] refuses, the chain and the Raw table show what
+/// [`plan_craft_short`] plans, with the units nothing covers.
 pub(crate) fn card_view(
     recipes: &GameRecipes,
     recipe: &RecipeDesign,
@@ -786,7 +824,9 @@ pub(crate) fn card_view(
     site: &CraftSite,
     batches: u32,
 ) -> CardView {
-    let plan = plan_craft(recipes, recipe, batches, &site.stocks).ok();
+    let plan = plan_craft(recipes, recipe, batches, &site.stocks)
+        .or_else(|_| plan_craft_short(recipes, recipe, batches, &site.stocks))
+        .ok();
     let columns = RawColumnsType::of(&site.sources);
     let (chain, raw, secs, fee_cr, buy_cr) = match &plan {
         Some(plan) => {
@@ -797,8 +837,9 @@ pub(crate) fn card_view(
                 from: vec![0; columns.count()],
                 made: recipe.output_count().saturating_mul(batches),
                 bought: 0,
+                short: 0,
             };
-            let inputs = plan.takes.iter().map(|take| {
+            let inputs = craft_order(plan, recipes).into_iter().map(|take| {
                 let design = items.design(&take.item);
                 let mut from = vec![0; columns.count()];
                 for (source, count) in site.sources.iter().zip(&take.from) {
@@ -810,13 +851,13 @@ pub(crate) fn card_view(
                     from,
                     made: take.made,
                     bought: take.bought,
+                    short: take.short,
                 }
             });
-            let rows = std::iter::once(asked).chain(inputs).collect();
+            let rows = inputs.chain(std::iter::once(asked)).collect();
             let chain = plan
                 .steps
                 .iter()
-                .rev()
                 .map(|step| chain_step(recipes.design(&step.recipe), items, step.batches))
                 .collect();
             (
@@ -1419,9 +1460,10 @@ fn spawn_card(head: &mut ChildSpawnerCommands, card: &CardView) {
 }
 
 /// Spawn the Craft block's step chain under the amount line, one row per
-/// step; then, while [`plan_craft`] passes, the Raw table: the asked item's
-/// row, then one row per item the chain takes, the units from each own
-/// stock, made first and bought, a dim `-` for none.
+/// step; then the Raw table in craft order: one row per item the chain
+/// takes, the units from each own stock, made first and bought, a dim `-`
+/// for none, then the asked item's row. A short row's Buy adds the units
+/// nothing covers, and its counts take the danger tone.
 fn spawn_steps_and_raw(block: &mut ChildSpawnerCommands, card: &CardView, icons: &InterfaceIcons) {
     let item = |(name, category, count): &(String, ItemCategoryType, u32)| {
         (
@@ -1472,16 +1514,28 @@ fn spawn_steps_and_raw(block: &mut ChildSpawnerCommands, card: &CardView, icons:
                         ));
                         cell.spawn(cell_text(row.name.clone(), CellInkType::Body));
                     });
-                    let counts = row.from.iter().chain([&row.made, &row.bought]);
+                    let buy = row.bought + row.short;
+                    let counts = row.from.iter().chain([&row.made, &buy]);
                     for (column, count) in cols[1..].iter().zip(counts) {
-                        let (word, ink) = if *count == 0 {
-                            ("-".to_string(), CellInkType::Dim)
+                        let mut cell = cells.spawn(table_cell(column));
+                        if *count == 0 {
+                            cell.with_child(cell_text("-", CellInkType::Dim));
+                        } else if row.short > 0 {
+                            cell.with_child((
+                                text_toned(
+                                    cr_digits(u64::from(*count)),
+                                    TextRole::Body,
+                                    UiColorType::Danger,
+                                ),
+                                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                                Pickable::IGNORE,
+                            ));
                         } else {
-                            (cr_digits(u64::from(*count)), CellInkType::Body)
-                        };
-                        cells
-                            .spawn(table_cell(column))
-                            .with_child(cell_text(word, ink));
+                            cell.with_child(cell_text(
+                                cr_digits(u64::from(*count)),
+                                CellInkType::Body,
+                            ));
+                        }
                     }
                 });
             }

@@ -45,11 +45,11 @@ use crate::{
 /// Glob-import surface: `use nova_gameplay::crafting::prelude::*`.
 pub mod prelude {
     pub use super::{
-        craft_batches_max, craft_max, plan_craft, recipe_faults, recipe_floor_fault,
-        recipe_output_faults, recipe_shape_faults, recipe_tier_faults, recipe_value_faults,
-        CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSiteType, CraftStationAt,
-        CraftStocks, CraftTake, CraftTierType, GameRecipes, RecipeDesign, RecipeDesignId,
-        CRAFT_BATCHES_MAX,
+        craft_batches_max, craft_max, plan_craft, plan_craft_short, recipe_faults,
+        recipe_floor_fault, recipe_output_faults, recipe_shape_faults, recipe_tier_faults,
+        recipe_value_faults, CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSiteType,
+        CraftStationAt, CraftStocks, CraftTake, CraftTierType, GameRecipes, RecipeDesign,
+        RecipeDesignId, CRAFT_BATCHES_MAX,
     };
 }
 
@@ -632,6 +632,9 @@ pub struct CraftTake {
     pub made: u32,
     /// Units bought from the docked market.
     pub bought: u32,
+    /// Units nothing covers. Zero in a plan [`plan_craft`] passes;
+    /// [`plan_craft_short`] counts them.
+    pub short: u32,
 }
 
 /// A planned Make: the steps it queues, where every input comes from, and
@@ -695,9 +698,17 @@ struct CraftPlanner<'a> {
     feeds: BTreeSet<(RecipeDesignId, RecipeDesignId)>,
     takes: BTreeMap<ItemDesignId, CraftTake>,
     fee_cr: u64,
+    /// An input nothing covers counts in [`CraftTake::short`] instead of
+    /// refusing the plan.
+    count_short: bool,
 }
 
 impl CraftPlanner<'_> {
+    /// Units nothing covers, over every take.
+    fn short_units(&self) -> u64 {
+        self.takes.values().map(|take| u64::from(take.short)).sum()
+    }
+
     /// Queue `batches` of `recipe` after the steps that make what the own
     /// stocks lack; returns its index.
     fn step(&mut self, recipe: &RecipeDesign, batches: u32) -> Result<usize, CraftRefusalType> {
@@ -777,6 +788,7 @@ impl CraftPlanner<'_> {
             from: vec![0; columns],
             made: 0,
             bought: 0,
+            short: 0,
         });
         for (sum, taken) in take.from.iter_mut().zip(&from) {
             *sum += taken;
@@ -792,37 +804,43 @@ impl CraftPlanner<'_> {
         });
         if let Some(maker) = maker {
             let before = self.clone();
+            let market_covers = self.market.get(item).map_or(0, |offer| offer.stock) >= left;
             self.feeds.insert((maker.id.clone(), taker.clone()));
             let batches = left.div_ceil(maker.output_count().max(1));
             match self.step(maker, batches) {
-                Ok(child) => {
+                // A sub-craft that falls short gives way to a market that
+                // covers the item, as a refused sub-craft does.
+                Ok(child) if !market_covers || self.short_units() == before.short_units() => {
                     self.steps[child].feeds = left;
                     if let Some(take) = self.takes.get_mut(item) {
                         take.made += left;
                     }
                     return Ok((own, Some(child)));
                 }
+                Ok(_) => *self = before,
                 Err(refusal) => {
                     *self = before;
-                    if self.market.get(item).map_or(0, |offer| offer.stock) < left {
+                    if !market_covers {
                         return Err(refusal);
                     }
                 }
             }
         }
         let have = self.market.get(item).map_or(0, |offer| offer.stock);
-        if have < left {
+        if have < left && !self.count_short {
             return Err(CraftRefusalType::ShortInput {
                 item: item.clone(),
                 need: u64::from(need),
                 have: u64::from(own) + u64::from(have),
             });
         }
+        let bought = left.min(have);
         if let Some(offer) = self.market.get_mut(item) {
-            offer.stock -= left;
+            offer.stock -= bought;
         }
         if let Some(take) = self.takes.get_mut(item) {
-            take.bought += left;
+            take.bought += bought;
+            take.short += left - bought;
         }
         Ok((need, None))
     }
@@ -912,6 +930,49 @@ pub fn plan_craft(
     batches: u32,
     stocks: &CraftStocks,
 ) -> Result<CraftPlan, CraftRefusalType> {
+    let plan = plan_chain(recipes, recipe, batches, stocks, false)?;
+    let cost = plan.cost_cr();
+    if cost > u64::from(stocks.own_cr) {
+        return Err(CraftRefusalType::ShortCredits {
+            need: cost,
+            have: stocks.own_cr,
+        });
+    }
+    if stocks
+        .station_cr
+        .is_some_and(|balance| u64::from(balance) + cost > u64::from(u32::MAX))
+    {
+        return Err(CraftRefusalType::CreditOverflow);
+    }
+    Ok(plan)
+}
+
+/// Plan a Make that [`plan_craft`] refuses, so the Craft view can show what
+/// it takes: an input that nothing covers counts in [`CraftTake::short`]
+/// instead of refusing, and the balances are not checked. A sub-craft that
+/// falls short gives way to a market that covers its item. Refuses only
+/// [`CraftRefusalType::BadBatches`] and
+/// [`CraftRefusalType::NotAtCraftStation`]; a plan with no short take is
+/// the plan [`plan_craft`] makes.
+pub fn plan_craft_short(
+    recipes: &GameRecipes,
+    recipe: &RecipeDesign,
+    batches: u32,
+    stocks: &CraftStocks,
+) -> Result<CraftPlan, CraftRefusalType> {
+    plan_chain(recipes, recipe, batches, stocks, true)
+}
+
+/// The steps, takes, fees, buys and time of a Make, before the balance
+/// checks of [`plan_craft`]; `count_short` counts an input nothing covers
+/// instead of refusing.
+fn plan_chain(
+    recipes: &GameRecipes,
+    recipe: &RecipeDesign,
+    batches: u32,
+    stocks: &CraftStocks,
+    count_short: bool,
+) -> Result<CraftPlan, CraftRefusalType> {
     if batches == 0 || batches > CRAFT_BATCHES_MAX {
         return Err(CraftRefusalType::BadBatches);
     }
@@ -927,6 +988,7 @@ pub fn plan_craft(
         feeds: BTreeSet::new(),
         takes: BTreeMap::new(),
         fee_cr: 0,
+        count_short,
     };
     planner.step(recipe, batches)?;
     let steps = merge_steps(&planner.steps);
@@ -939,19 +1001,6 @@ pub fn plan_craft(
         .filter(|take| take.bought > 0)
         .map(|take| stocks.market[&take.item].price.buy_cr(take.bought))
         .sum();
-    let cost = planner.fee_cr + buy_cr;
-    if cost > u64::from(stocks.own_cr) {
-        return Err(CraftRefusalType::ShortCredits {
-            need: cost,
-            have: stocks.own_cr,
-        });
-    }
-    if stocks
-        .station_cr
-        .is_some_and(|balance| u64::from(balance) + cost > u64::from(u32::MAX))
-    {
-        return Err(CraftRefusalType::CreditOverflow);
-    }
     let secs = steps
         .iter()
         .map(|step| recipes.design(&step.recipe).duration_secs * step.batches as f32)
