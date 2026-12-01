@@ -125,9 +125,17 @@ pub struct RescueQuote {
 
 /// The stranded facts of ship root `ship`: whether one of its sections is a
 /// working thruster, a working flight computer and a free, working docking
-/// port.
+/// port, and whether its design carries no thruster at all.
 pub fn stranded_facts(world: &World, ship: Entity) -> StrandedFacts {
-    let mut facts = StrandedFacts::default();
+    let mut facts = StrandedFacts {
+        driveless_design: world.get::<ShipDesignSections>(ship).is_some_and(|design| {
+            design
+                .0
+                .iter()
+                .all(|section| section.config.kind.class() != SectionClass::Thruster)
+        }),
+        ..default()
+    };
     for child in world.get::<Children>(ship).into_iter().flatten() {
         let section = world.entity(*child);
         if !section.contains::<SectionMarker>() || section.contains::<SectionInactiveMarker>() {
@@ -382,7 +390,13 @@ mod tests {
     use nova_events::prelude::SectorCoord;
     use nova_gameplay::prelude::CivilizationId;
 
-    use super::*;
+    use super::{
+        super::prelude::{
+            BaseSectionConfig, ControllerSectionConfig, DesignSection, DockingSectionConfig,
+            SectionConfig, SectionKind, ThrusterSectionConfig,
+        },
+        *,
+    };
 
     /// A ship with a fresh call, its clock stepping 10 s a frame after the
     /// warm-up frame whose delta is zero.
@@ -419,6 +433,69 @@ mod tests {
             .id();
         app.update();
         (app, ship)
+    }
+
+    /// A root whose design holds `kinds` by id, with a live, working
+    /// section for each id in `live`, its kind read off the id.
+    fn hull(world: &mut World, kinds: &[(&str, SectionKind)], live: &[&str]) -> Entity {
+        let design = kinds
+            .iter()
+            .map(|(id, kind)| DesignSection {
+                id: (*id).to_string(),
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                config: SectionConfig {
+                    base: BaseSectionConfig::default(),
+                    kind: kind.clone(),
+                },
+            })
+            .collect();
+        let root = world
+            .spawn((SpaceshipRootMarker, ShipDesignSections(design)))
+            .id();
+        for id in live {
+            let mut section = world.spawn((SectionMarker, ChildOf(root)));
+            match *id {
+                "drive" => section.insert(ThrusterSectionMarker),
+                "ctl" => section.insert(ControllerSectionMarker),
+                _ => section.insert(DockingSectionMarker),
+            };
+        }
+        root
+    }
+
+    /// A hull whose design carries no drive, as a station's, never flies, so
+    /// no drive strands it; a hull that lost the drive its design carries is
+    /// stranded for it.
+    #[test]
+    fn a_hull_built_with_no_drive_is_not_stranded_for_one() {
+        let mut world = World::new();
+        let computer = (
+            "ctl",
+            SectionKind::Controller(ControllerSectionConfig::default()),
+        );
+        let port = (
+            "dock",
+            SectionKind::Docking(DockingSectionConfig::default()),
+        );
+        let drive = (
+            "drive",
+            SectionKind::Thruster(ThrusterSectionConfig::default()),
+        );
+        let station = hull(
+            &mut world,
+            &[computer.clone(), port.clone()],
+            &["ctl", "dock"],
+        );
+        assert_eq!(
+            stranded_reasons(stranded_facts(&world, station)),
+            Vec::<StrandedType>::new()
+        );
+        let ship = hull(&mut world, &[computer, port, drive], &["ctl", "dock"]);
+        assert_eq!(
+            stranded_reasons(stranded_facts(&world, ship)),
+            vec![StrandedType::NoThruster]
+        );
     }
 
     fn call(app: &App, ship: Entity) -> Option<&ShipRescueCall> {

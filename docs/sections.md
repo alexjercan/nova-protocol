@@ -153,7 +153,8 @@ The Hull pane offers an SOS call (`nova_interface/src/hull/rescue.rs`) to an
 undocked open-world player with no `StationBerth` that `rescue_quote` finds
 stranded: no working thruster, flight computer or free docking port
 (`stranded_reasons`, `nova_gameplay/src/rescue.rs`). A ship that lost only
-its guns flies and docks, so neutralized is no reason. The quote plans the
+its guns flies and docks, so neutralized is no reason. A hull whose design
+carries no thruster, as a station's, never flies, so no drive strands it. The quote plans the
 rebuild chain `rescue_rebuild_chain` finds: the shortest chain of lost
 sections to each of a docking port, a thruster and a flight computer the ship
 lacks. A reason the chain does not reach is `unfixed`: the only such section

@@ -34,6 +34,9 @@ pub const RESCUE_FEE_CR: u32 = 200;
 pub struct StrandedFacts {
     /// At least one thruster section is live and not inactive.
     pub working_thruster: bool,
+    /// The hull's design carries no thruster, as a station's: it never
+    /// flies, so no lost or broken drive strands it.
+    pub driveless_design: bool,
     /// At least one flight computer section is live and not inactive.
     pub working_computer: bool,
     /// At least one docking port is live, not inactive and holds no dock.
@@ -55,7 +58,10 @@ pub enum StrandedType {
 /// Empty for a ship that can fly and dock: it is offered no rescue.
 pub fn stranded_reasons(facts: StrandedFacts) -> Vec<StrandedType> {
     [
-        (!facts.working_thruster, StrandedType::NoThruster),
+        (
+            !facts.working_thruster && !facts.driveless_design,
+            StrandedType::NoThruster,
+        ),
         (!facts.working_computer, StrandedType::NoFlightComputer),
         (!facts.free_port, StrandedType::NoDockingPort),
     ]
@@ -188,6 +194,7 @@ mod tests {
     fn a_ship_is_stranded_only_while_it_cannot_fly_or_dock() {
         let fine = StrandedFacts {
             working_thruster: true,
+            driveless_design: false,
             working_computer: true,
             free_port: true,
         };

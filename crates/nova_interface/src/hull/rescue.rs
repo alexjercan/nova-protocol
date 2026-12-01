@@ -4,9 +4,11 @@
 //! The block shows while the player ship flies undocked in the open world,
 //! with no station berth under way, and is stranded ([`rescue_quote`]): no
 //! working thruster, flight computer or free docking port. A ship that lost
-//! only its guns flies and docks, so it is not stranded. The block tags why
-//! (`NO DRIVE`, `NO CONTROLLER`, `NO PORT`), gives what the rescue would charge now,
-//! the rebuilds it carries and its time, and Call SOS. A click asks
+//! only its guns flies and docks, so it is not stranded, and a hull built
+//! with no thruster, as a station, is not stranded for want of one. The
+//! block tags why (`NO DRIVE`, `NO CONTROLLER`, `NO PORT`), gives what the
+//! rescue would charge now, the rebuilds it carries and its time, and Call
+//! SOS. A click asks
 //! [`find_rescue_station`] for the nearest station that answers and places
 //! the [`ShipRescueCall`]; no station answering tags Call SOS `NO STATION`. A
 //! ship whose only thruster, flight computer or port is live but not working,
