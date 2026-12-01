@@ -1,6 +1,6 @@
 # Station research tree
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 38
 - TAGS: v0.19.0
 
@@ -93,3 +93,11 @@
 - The owner approves the page (done 2026-11-30).
 - Research slices 1 to 4, 7 and 8 land with their proofs; the playable
   example runs in both themes; docs and changelog ship with the code.
+
+## Result
+- Landed: slice 2 ba581b78e, slice 3 09966c225, slice 4 690f91532, tree
+  links 93f562f98, example and docs 58f26438b.
+- Example `station_research_refit` deviates from page row 7: the docked
+  tender plays the called-back ship (AI ships did not dock at a port that a
+  refit adds; fixed separately), the twin PDC goes on the tender, and SHOP
+  first gets a plain PDC because the waystation has no weapon.
