@@ -1,6 +1,6 @@
 # Craft view: recipe chain, no queue cap, hold-limited amount
 
-- STATUS: CLOSED
+- STATUS: OPEN
 - PRIORITY: 35
 - TAGS: v0.19.0
 
@@ -39,6 +39,9 @@
     items".
   - "IN PROGRESS 2": remove the count, "no point in counting".
   - The Cancel button in the queue is cut off on its left edge.
+- Owner, 2026-12-01, round 3: the RAW lines "*MUST* be in order ... from
+  the base elements to the one that gets crafted" (today: Hull plate, Iron
+  ore, Iron plate). Asked what "the RAW table hides at 0 / 0" means.
 
 ## Agent findings
 - The queue cap is `CRAFT_QUEUE_MAX = 12`
@@ -68,6 +71,9 @@
    (was Takes) with the final item row; Cost lists every non-zero part;
    the Recipes table lists only what the station's research opens; no
    count on the In progress head; Cancel drawn whole.
+9. Round 3: RAW rows run from the base items to the crafted item, last.
+   When the station cannot make one (amount 0 / 0), RAW still shows what
+   one craft takes, with the short items in the danger colour.
 
 ## Verification
 - Unit test: the batch maximum stops at the hold's free weight.
