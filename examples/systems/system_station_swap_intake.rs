@@ -252,7 +252,7 @@ mod walk {
         nova_debug::harness::{press_action, release_action, AutopilotPlugin, Predicate},
         nova_events::engine::GameEvent,
         nova_interface::{
-            hull::{prelude::HULL_BUILD_CARD, HullRuntime, SectionCode},
+            hull::{prelude::HULL_CRAFT_CARD, HullRuntime, SectionCode},
             pane::InterfacePaneType,
         },
     };
@@ -613,7 +613,7 @@ mod walk {
             "station swap intake probe: Swap is enabled"
         );
         let label = texts_under(world, swap);
-        let card = shown_named(world, HULL_BUILD_CARD)
+        let card = shown_named(world, HULL_CRAFT_CARD)
             .expect("station swap intake probe: the detail has its Craft card");
         let card = texts_under(world, card);
         let (swap_label, price) = (format!("Swap {code}"), cr_text(quoted));

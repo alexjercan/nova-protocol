@@ -25,10 +25,12 @@
 //! 4. close Tab: the job runs on the game clock and the plate heals;
 //! 5. Tab, Hull, click the plate again, then Catalogue in the switch: the
 //!    parts table with its
-//!    type filter and its Source column; the Light Hull Section reads In
-//!    hold, the rest Buy. Click a row: the detail shows its preview, the
-//!    Craft card counted from the hold and the station, Against the picked
-//!    section, Swap and Place.
+//!    type filter and its Preparation column; the Light Hull Section reads
+//!    Ready, a part the station sells reads Buy, its hover the parts it
+//!    buys and the price. Click a row: the detail shows its preview, the
+//!    Craft card with Materials needed only for the parts still missing,
+//!    Against the picked section, Swap and Place; In progress under it
+//!    shows only while the craft queue holds a step.
 //!
 //! The diagnostics layer (F3) is on at start: in flight, the hull plates
 //! aboard and the running jobs.
@@ -44,15 +46,23 @@
 //! Inventory tab does, presses Max and Repair and checks the job under In
 //! progress, closes the interface until the job ends and checks the plate
 //! healed, then selects the bow again, opens the Catalogue, filters it to
-//! Structure, picks the Light Hull Section and checks its Source, its Craft
-//! card and Recipe, and Swap for the bow. Last, back in Sections, it adds [`LOST_PLATES`]
-//! plates to the ship's design that have no live section, as a ship that
-//! lost them carries (disclosed walk state), checks that the Missing table
-//! runs past the side column, and turns the wheel over the column until
-//! the last Missing row is in view.
+//! Structure, picks the Light Hull Section and checks its Preparation, its
+//! Craft card with no Materials needed or Craft, no In progress with an
+//! empty queue, and Swap for the bow. It checks that the Mining Beam
+//! Section reads Unavailable with a short hover, puts the Graphite and
+//! Ceramic of one Capacitor in the hold (disclosed walk state), checks that
+//! the part reads Craft with Craft ready, presses Craft and checks that one
+//! Capacitor and no section is queued, the part reads Queued and In
+//! progress lists the step, then presses its Cancel and checks that In
+//! progress hides. Last, back in
+//! Sections, it adds [`LOST_PLATES`] plates to the ship's design that have
+//! no live section, as a ship that lost them carries (disclosed walk
+//! state), checks that the Missing table runs past the side column, and
+//! turns the wheel over the column until the last Missing row is in view.
 //! `NOVA_CAPTURE=1` shoots each view in Phosphor and Hardware:
 //! `hull-sections-*.png`, `hull-repair-zero-*.png`,
 //! `hull-repair-running-*.png`, `hull-catalogue-*.png`,
+//! `hull-catalogue-queued-*.png`,
 //! `hull-scroll-overflow-*.png` and `hull-scroll-end-*.png`.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -78,8 +88,14 @@ const PLAYER_NAME: &str = "Tender";
 const HURT_SECTIONS: [&str; 2] = ["bow", "shoulder_port"];
 /// The share of max integrity a hurt section keeps.
 const HURT_SHARE: f32 = 0.4;
-/// The part whose recipe the hold carries, so its Source reads In hold.
+/// The part whose recipe the hold carries, so its Preparation reads Parts
+/// ready.
 const HELD_PART: &str = LIGHT_HULL_SECTION_ID;
+/// The part the walk crafts parts for: its Capacitor is neither aboard
+/// nor sold, and the ship makes one from Graphite and Ceramic.
+const CRAFTED_PART: &str = "mining_beam_section";
+/// What the walk puts in the hold for one Capacitor.
+const CAPACITOR_INPUTS: [(&str, u32); 2] = [("Graphite", 2), ("Ceramic", 1)];
 /// The fixture balance.
 const CREDITS: u32 = 20_000;
 /// The hull plates the walk puts in the hold after the `0 / 0` check.
@@ -257,12 +273,12 @@ mod smoke {
             press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
         },
         nova_interface::{
-            craft::prelude::{CRAFT_CHAIN, CRAFT_RAW},
+            craft::prelude::craft_cancel_name,
             hull::prelude::{
-                design_section_code, HullRuntime, HullViewType, SectionCode, HULL_BUILD_CARD,
-                HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX, HULL_PART_PREVIEW_SCENE,
-                HULL_REPAIR_CARD, HULL_REPAIR_JOBS, HULL_SECTION_HEAD, HULL_SIDE_COLUMN,
-                HULL_SUMMARY, HULL_VIEW_PREFIX,
+                design_section_code, HullRuntime, HullViewType, SectionCode, HULL_CRAFT,
+                HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
+                HULL_PART_PREVIEW_SCENE, HULL_PROGRESS_PANEL, HULL_REPAIR_CARD, HULL_REPAIR_JOBS,
+                HULL_SECTION_HEAD, HULL_SIDE_COLUMN, HULL_SUMMARY, HULL_VIEW_PREFIX,
             },
             pane::InterfacePaneType,
         },
@@ -363,6 +379,23 @@ mod smoke {
             }
         }
         texts
+    }
+
+    /// Every hover text under the UI node named `name`, depth first.
+    fn tooltips_under(world: &World, name: &str) -> Vec<String> {
+        let root =
+            named(world, name).unwrap_or_else(|| panic!("hull_page_sandbox: a node named {name}"));
+        let mut tips = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            if let Some(tip) = world.get::<Tooltip>(entity) {
+                tips.push(tip.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        tips
     }
 
     fn gate(world: &World, name: &str) -> Option<VerbGate> {
@@ -519,40 +552,63 @@ mod smoke {
         info!("hull_page_sandbox: PASS the repair runs: {listed:?}");
     }
 
-    /// Under All, the Light Hull Section's row reads In hold and the PDC,
-    /// whose recipe is not aboard, reads Buy.
-    fn assert_the_sources(world: &mut World) {
+    /// Under All, the Light Hull Section's row reads Ready and the PDC,
+    /// whose recipe is not aboard, reads Buy; the Buy chip's hover lists the
+    /// parts it buys, each with its count, then the row's price.
+    fn assert_the_preparation(world: &mut World) {
         let held = texts_under(world, &format!("{HULL_PART_PREFIX}{HELD_PART}"));
         assert!(
-            held.iter().any(|text| text == "In hold"),
-            "hull_page_sandbox: the held recipe reads In hold: {held:?}"
+            held.iter().any(|text| text == "Ready"),
+            "hull_page_sandbox: the held recipe reads Ready: {held:?}"
         );
-        let bought = texts_under(
-            world,
-            &format!("{HULL_PART_PREFIX}{PDC_KINETIC_TURRET_SECTION_ID}"),
-        );
+        let pdc = format!("{HULL_PART_PREFIX}{PDC_KINETIC_TURRET_SECTION_ID}");
+        let bought = texts_under(world, &pdc);
         assert!(
             bought.iter().any(|text| text == "Buy"),
             "hull_page_sandbox: a part with no recipe aboard reads Buy: {bought:?}"
         );
-        info!("hull_page_sandbox: PASS the Source column: {held:?}, {bought:?}");
+        let hover = tooltips_under(world, &pdc);
+        assert!(
+            hover.iter().any(|tip| {
+                tip.starts_with("Buys ")
+                    && tip.contains(" x")
+                    && tip.ends_with(" cr")
+                    && bought.iter().any(|text| tip.ends_with(&format!("; {text} cr")))
+            }),
+            "hull_page_sandbox: the Buy hover lists the buys and the row's price: {hover:?} {bought:?}"
+        );
+        info!("hull_page_sandbox: PASS the Preparation column: {held:?}, {bought:?}, {hover:?}");
     }
 
     /// The picked Light Hull Section's Craft card counts each part as `xN`
-    /// with no held count; with every part held its Recipe chain and Raw
-    /// still show; the detail renders one preview.
+    /// with no held count; with every part held nothing is missing, so the
+    /// card shows no Materials needed, Raw or Craft; with an empty craft
+    /// queue no In progress shows; the detail renders one preview.
     fn assert_the_catalogue(world: &mut World) {
-        let card = texts_under(world, HULL_BUILD_CARD);
+        let card = texts_under(world, HULL_CRAFT_CARD);
         assert!(
             card.iter().any(|text| text.trim() == "x")
                 && !card.iter().any(|text| text.trim() == "have"),
             "hull_page_sandbox: the Craft card counts each part as xN: {card:?}"
         );
         assert!(
-            card.iter().any(|text| text == "RECIPE")
-                && named(world, CRAFT_CHAIN).is_some()
-                && named(world, CRAFT_RAW).is_some(),
-            "hull_page_sandbox: a held part keeps its Recipe chain and Raw: {card:?}"
+            card.first()
+                .is_some_and(|text| text.eq_ignore_ascii_case("craft"))
+                && !card.iter().any(|text| text.eq_ignore_ascii_case("recipe"))
+                && !card.iter().any(|text| {
+                    ["materials needed", "raw"]
+                        .iter()
+                        .any(|missing| text.eq_ignore_ascii_case(missing))
+                })
+                && named(world, HULL_CRAFT).is_none(),
+            "hull_page_sandbox: a held part shows no missing-parts plan: {card:?}"
+        );
+        let progress = named(world, HULL_PROGRESS_PANEL)
+            .expect("hull_page_sandbox: the side column has its In progress panel");
+        assert_eq!(
+            world.get::<Node>(progress).map(|node| node.display),
+            Some(Display::None),
+            "hull_page_sandbox: In progress hides while the craft queue is empty"
         );
         assert!(
             named(world, HULL_PART_PREVIEW_SCENE).is_some(),
@@ -565,6 +621,113 @@ mod smoke {
             "hull_page_sandbox: Swap names the selected {code}: {swap:?}"
         );
         info!("hull_page_sandbox: PASS the Craft card and Swap {code}: {card:?}");
+    }
+
+    /// The player ship's craft queue: each step's id and recipe.
+    fn queue(world: &World) -> Vec<(u32, String)> {
+        player(world)
+            .and_then(|player| world.get::<ShipCraftQueue>(player))
+            .map_or_else(Vec::new, |queue| {
+                queue
+                    .steps
+                    .iter()
+                    .map(|step| (step.id, step.recipe.to_string()))
+                    .collect()
+            })
+    }
+
+    /// The display of the Catalogue's In progress panel.
+    fn progress_display(world: &World) -> Option<Display> {
+        named(world, HULL_PROGRESS_PANEL)
+            .and_then(|panel| world.get::<Node>(panel))
+            .map(|node| node.display)
+    }
+
+    /// [`CRAFTED_PART`]'s row before the walk hands the Capacitor inputs:
+    /// Unavailable, its hover a short reason.
+    fn assert_the_unavailable_part(world: &mut World) {
+        let row = format!("{HULL_PART_PREFIX}{CRAFTED_PART}");
+        let texts = texts_under(world, &row);
+        let hover = tooltips_under(world, &row);
+        assert!(
+            texts.iter().any(|text| text == "Unavailable")
+                && hover.iter().any(|tip| !tip.is_empty() && tip.len() <= 60),
+            "hull_page_sandbox: the part reads Unavailable with a short reason: {texts:?} {hover:?}"
+        );
+        info!("hull_page_sandbox: PASS Unavailable with a short hover: {hover:?}");
+    }
+
+    /// With the Capacitor inputs aboard, [`CRAFTED_PART`] reads Craft, its
+    /// hover plain, and Craft is ready under Materials needed.
+    fn assert_the_craft_part(world: &mut World) {
+        let row = format!("{HULL_PART_PREFIX}{CRAFTED_PART}");
+        let hover = tooltips_under(world, &row);
+        assert!(
+            texts_under(world, &row).iter().any(|text| text == "Craft")
+                && hover.iter().any(|tip| tip == "Missing parts craftable"),
+            "hull_page_sandbox: the part reads Craft: {hover:?}"
+        );
+        let card = texts_under(world, HULL_CRAFT_CARD);
+        assert!(
+            gate(world, HULL_CRAFT) == Some(VerbGate::Ready)
+                && card
+                    .iter()
+                    .any(|text| text.eq_ignore_ascii_case("materials needed"))
+                && card.iter().any(|text| text == "Capacitor"),
+            "hull_page_sandbox: Craft is ready for the Capacitor: {card:?}"
+        );
+        assert_eq!(
+            progress_display(world),
+            Some(Display::None),
+            "hull_page_sandbox: no In progress before Craft"
+        );
+        info!("hull_page_sandbox: PASS the part reads Craft and Craft is ready: {card:?}");
+    }
+
+    /// One Craft queued the Capacitor alone, never the section; the row reads
+    /// Queued and In progress shows the step.
+    fn assert_the_queued_part(world: &mut World) {
+        let steps = queue(world);
+        assert!(
+            matches!(steps.as_slice(), [(_, recipe)] if recipe == "base/capacitor"),
+            "hull_page_sandbox: Craft queued one Capacitor and no section: {steps:?}"
+        );
+        let row = format!("{HULL_PART_PREFIX}{CRAFTED_PART}");
+        assert!(
+            texts_under(world, &row).iter().any(|text| text == "Queued"),
+            "hull_page_sandbox: the part reads Queued"
+        );
+        assert_eq!(
+            progress_display(world),
+            Some(Display::Flex),
+            "hull_page_sandbox: In progress shows with a queued step"
+        );
+        let progress = texts_under(world, HULL_PROGRESS_PANEL);
+        assert!(
+            progress
+                .iter()
+                .any(|text| text.eq_ignore_ascii_case("in progress"))
+                && progress.iter().any(|text| text == "Capacitor")
+                && progress.iter().any(|text| text == "Cancel")
+                && !progress.iter().any(|text| text.contains("Mining Beam")),
+            "hull_page_sandbox: In progress lists the Capacitor, not the section: {progress:?}"
+        );
+        info!("hull_page_sandbox: PASS Craft queued one Capacitor, In progress: {progress:?}");
+    }
+
+    /// Cancel emptied the queue: In progress hides and the part reads Craft.
+    fn assert_the_cancelled_part(world: &mut World) {
+        assert_eq!(
+            progress_display(world),
+            Some(Display::None),
+            "hull_page_sandbox: In progress hides once the queue is empty"
+        );
+        let row = format!("{HULL_PART_PREFIX}{CRAFTED_PART}");
+        assert!(
+            texts_under(world, &row).iter().any(|text| text == "Craft"),
+            "hull_page_sandbox: the part reads Craft again"
+        );
+        info!("hull_page_sandbox: PASS Cancel empties the queue and In progress hides");
     }
 
     /// Add [`LOST_PLATES`] copies of [`LOST_FROM`] to the player's design,
@@ -804,8 +967,8 @@ mod smoke {
             .step("hull page sandbox: let the parts table fill")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("hull page sandbox: check the Source column")
-            .on_enter(assert_the_sources)
+            .step("hull page sandbox: check the Preparation column")
+            .on_enter(assert_the_preparation)
             .add()
             .click_named(
                 "hull page sandbox: filter to Structure",
@@ -818,7 +981,7 @@ mod smoke {
                 &format!("{HULL_PART_PREFIX}{HELD_PART}"),
                 when(|world| {
                     world.resource::<HullRuntime>().catalogue_picked() == Some(HELD_PART)
-                        && ui_node_present(HULL_BUILD_CARD)(world)
+                        && ui_node_present(HULL_CRAFT_CARD)(world)
                 }),
                 BEAT_SECS,
             )
@@ -829,6 +992,79 @@ mod smoke {
             .on_enter(assert_the_catalogue)
             .add();
         let script = shots(script, "hull-catalogue")
+            .step("hull page sandbox: check the Unavailable part")
+            .on_enter(assert_the_unavailable_part)
+            .add()
+            .step("hull page sandbox: hand the Capacitor inputs")
+            .on_enter(|world: &mut World| {
+                let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
+                let items = world.resource::<GameItems>().clone();
+                let mut hold = world
+                    .get_mut::<ShipInventory>(player)
+                    .expect("hull_page_sandbox: a hold");
+                for (item, count) in CAPACITOR_INPUTS {
+                    hold.add(&items, &item.into(), count);
+                }
+            })
+            .until(when(|world| {
+                texts_under(world, &format!("{HULL_PART_PREFIX}{CRAFTED_PART}"))
+                    .iter()
+                    .any(|text| text == "Craft")
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "hull page sandbox: pick the part to craft",
+                &format!("{HULL_PART_PREFIX}{CRAFTED_PART}"),
+                when(|world| {
+                    world.resource::<HullRuntime>().catalogue_picked() == Some(CRAFTED_PART)
+                        && ui_node_present(HULL_CRAFT)(world)
+                }),
+                BEAT_SECS,
+            )
+            .step("hull page sandbox: let the Craft block fill")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: check Craft")
+            .on_enter(assert_the_craft_part)
+            .add()
+            .click_named(
+                "hull page sandbox: Craft the missing part",
+                HULL_CRAFT,
+                when(|world| !queue(world).is_empty()),
+                BEAT_SECS,
+            )
+            .step("hull page sandbox: let In progress show")
+            .until(ui_node_present(HULL_PROGRESS_PANEL))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("hull page sandbox: settle In progress")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: check Queued and In progress")
+            .on_enter(assert_the_queued_part)
+            .add();
+        let script = shots(script, "hull-catalogue-queued")
+            // The walk queues no other craft, so the Capacitor is step 0.
+            .step("hull page sandbox: find the step's Cancel")
+            .until(when(|world| {
+                queue(world).first().is_some_and(|(id, _)| *id == 0)
+                    && named(world, &craft_cancel_name(0)).is_some()
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "hull page sandbox: Cancel the Capacitor",
+                &craft_cancel_name(0),
+                when(|world| queue(world).is_empty()),
+                BEAT_SECS,
+            )
+            .step("hull page sandbox: let In progress hide")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: check the cancel")
+            .on_enter(assert_the_cancelled_part)
+            .add()
             .click_named(
                 "hull page sandbox: back to Sections",
                 &format!("{HULL_VIEW_PREFIX}Sections"),

@@ -111,7 +111,7 @@ mod sections;
 mod tests;
 
 use bevy::prelude::*;
-use nova_gameplay::prelude::GameItems;
+use nova_gameplay::prelude::{GameItems, GameRecipes};
 use nova_hud::prelude::PreviewPlugin;
 use nova_ship::prelude::HeldPart;
 use nova_ui::input_mode::prelude::{in_input_mode, InputMode};
@@ -148,8 +148,8 @@ pub mod prelude {
     pub use super::{
         app::{HULL_SIDE_COLUMN, HULL_VIEW_PREFIX},
         catalogue::{
-            HULL_BUILD, HULL_BUILD_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
-            HULL_PART_PREVIEW_SCENE,
+            HULL_CRAFT, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
+            HULL_PART_PREVIEW_SCENE, HULL_PROGRESS_PANEL,
         },
         delete::{delete_yield_lines, SectionDeleteCommand},
         ghost::{
@@ -258,7 +258,9 @@ impl Plugin for HullPanePlugin {
                     update_hull_repair_jobs.run_if(hull_view_editable),
                     #[cfg(not(target_arch = "wasm32"))]
                     update_hull_rescue.run_if(hull_view_editable),
-                    update_hull_catalogue.run_if(resource_exists::<GameItems>),
+                    update_hull_catalogue
+                        .run_if(resource_exists::<GameItems>)
+                        .run_if(resource_exists::<GameRecipes>),
                     manage_hull_part_preview,
                     drag_hull_part_preview,
                     restyle_hull_cameras,

@@ -43,8 +43,11 @@
 //! them, checks the hull plate's Raw order, picks the repair kit and makes
 //! it, presses Esc back to the Items
 //! view, closes the interface until the whole chain is done, reopens the
-//! Craft view, makes a steel, undocks, checks that only the Ship recipes
-//! are listed and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
+//! Craft view, double-clicks the circuit at `0 / 0` and checks that it only
+//! picks it, forces Craft's gate Ready on the circuit and checks that a
+//! press and a double click in that frame start nothing, double-clicks the
+//! steel and checks one steel queued, undocks, checks that only the Ship
+//! recipes are listed and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
 //! shoots the Items view, then in Phosphor and Hardware the circuit at
 //! `0 / 0`, the hull plate card, the repair kit card with its Raw table, the
 //! queued chain and the undocked view.
@@ -207,7 +210,10 @@ fn draw_the_craft(
 mod smoke {
     use std::sync::Arc;
 
-    use bevy::{ui_widgets::SliderRange, window::PrimaryWindow};
+    use bevy::{
+        ui_widgets::{Activate, SliderRange},
+        window::PrimaryWindow,
+    };
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
@@ -215,7 +221,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Amount, TableRow, ThemedText, VerbGate},
+        prelude::{Amount, TableRow, ThemedText, TooltipPanel, VerbGate},
         theme::{SelectedUiTheme, UiColorType, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -491,6 +497,35 @@ mod smoke {
         texts
     }
 
+    /// The drawn texts under the node named `name`, depth first: a tile's
+    /// hidden tooltip panel repeats its name, so the walk skips each
+    /// [`TooltipPanel`].
+    fn drawn_texts_under(world: &mut World, name: &str) -> Vec<String> {
+        let root = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+            .unwrap_or_else(|| panic!("craft_sandbox: a node named {name}"));
+        let mut texts = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            if world.get::<TooltipPanel>(entity).is_some() {
+                continue;
+            }
+            if let Some(text) = world.get::<Text>(entity) {
+                texts.push(text.0.clone());
+            }
+            if let Some(span) = world.get::<TextSpan>(entity) {
+                texts.push(span.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        texts
+    }
+
     /// The Raw table's rows as drawn: the item's name, and whether a count
     /// takes the danger tone.
     fn raw_rows(world: &mut World) -> Vec<(String, bool)> {
@@ -610,8 +645,19 @@ mod smoke {
         }
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(chip, ["STATION T2"], "craft_sandbox: the head's site chip");
+        let page = texts_under(world, CRAFT_PAGE);
+        let head = page
+            .iter()
+            .position(|text| text == "RECIPES")
+            .expect("craft_sandbox: the Recipes head");
+        assert!(
+            page.get(head + 1)
+                .is_none_or(|next| next.trim().parse::<u32>().is_err()),
+            "craft_sandbox: the Recipes head carries no count: {:?}",
+            &page[head..(head + 2).min(page.len())]
+        );
         info!(
-            "craft_sandbox: PASS the rows: {} recipes the station runs, {chip:?}",
+            "craft_sandbox: PASS the rows: {} recipes the station runs, {chip:?}, head RECIPES",
             shown.len()
         );
     }
@@ -826,7 +872,7 @@ mod smoke {
             "craft_sandbox: the repair kit's Raw rows run in craft order"
         );
         info!("craft_sandbox: PASS the repair kit's Raw table: {names:?}");
-        let chain: Vec<String> = texts_under(world, CRAFT_CHAIN)
+        let chain: Vec<String> = drawn_texts_under(world, CRAFT_CHAIN)
             .into_iter()
             .filter(|text| names.contains(text))
             .collect();
@@ -908,7 +954,68 @@ mod smoke {
         info!("craft_sandbox: PASS the queued chain completed: {hold:?}");
     }
 
-    /// The steel queued at the waystation for its fee.
+    /// A double click on the circuit, at `0 / 0` with Craft disabled, picks
+    /// it and queues nothing.
+    fn assert_the_refused_double(world: &mut World) {
+        assert_eq!(
+            world.resource::<CraftRuntime>().selected(),
+            Some(&RecipeDesignId::from(CIRCUIT_RECIPE)),
+            "craft_sandbox: the double click picked the circuit"
+        );
+        assert!(
+            steps(world).is_empty(),
+            "craft_sandbox: a double click on a disabled Craft queues nothing: {:?}",
+            steps(world)
+        );
+        info!("craft_sandbox: PASS a double click with Craft disabled only picks");
+    }
+
+    /// The entity of the node named `name`.
+    fn entity_named(world: &mut World, name: &str) -> Entity {
+        world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, each)| each.as_str() == name)
+            .map(|(entity, _)| entity)
+            .unwrap_or_else(|| panic!("craft_sandbox: no node named {name}"))
+    }
+
+    /// A Craft drawn Ready for a state that is gone starts nothing. With the
+    /// circuit picked at `0 / 0`, Craft's gate is forced Ready, as a button
+    /// drawn for another recipe or count would read before its next sync.
+    /// In that same frame a press on Craft and a double click on the row
+    /// write no [`CraftStartCommand`]: each checks the live plan, not the
+    /// drawn gate.
+    fn assert_a_stale_ready_craft_starts_nothing(world: &mut World) {
+        let craft = entity_named(world, CRAFT_BUTTON);
+        let circuit = entity_named(world, &row(CIRCUIT_RECIPE));
+        *world
+            .get_mut::<VerbGate>(craft)
+            .expect("craft_sandbox: Craft has a gate") = VerbGate::Ready;
+        let before = world
+            .resource::<bevy::ecs::message::Messages<CraftStartCommand>>()
+            .len();
+        world.trigger(Activate { entity: craft });
+        world.trigger(Activate { entity: circuit });
+        world.trigger(Activate { entity: circuit });
+        world.flush();
+        let after = world
+            .resource::<bevy::ecs::message::Messages<CraftStartCommand>>()
+            .len();
+        assert_eq!(
+            after, before,
+            "craft_sandbox: a stale Ready Craft and a double click write no start"
+        );
+        assert_eq!(
+            world.resource::<CraftRuntime>().selected(),
+            Some(&RecipeDesignId::from(CIRCUIT_RECIPE)),
+            "craft_sandbox: the circuit stays picked"
+        );
+        info!("craft_sandbox: PASS a stale Ready Craft and a double click start nothing");
+    }
+
+    /// The steel queued once at the waystation for its fee, by a double click
+    /// on its row at the amount row's one batch.
     fn assert_the_steel(world: &mut World) {
         assert_eq!(
             steps(world),
@@ -924,7 +1031,7 @@ mod smoke {
             (1, 1, CREDITS - 8),
             "craft_sandbox: the steel took its materials and its fee at Craft"
         );
-        info!("craft_sandbox: PASS the steel queued for 8 cr");
+        info!("craft_sandbox: PASS a double click queued one steel for 8 cr");
     }
 
     /// Undocked, the steel step waits and shows Dock.
@@ -1183,23 +1290,47 @@ mod smoke {
             .on_enter(assert_the_chain_done)
             .until(frames(1))
             .add()
-            .into_view("craft sandbox: pick the steel row", row(STEEL_RECIPE))
-            .click_named(
-                "craft sandbox: pick the steel row",
-                &row(STEEL_RECIPE),
-                picked(STEEL_RECIPE),
+            .into_view(
+                "craft sandbox: double-click the circuit row",
+                row(CIRCUIT_RECIPE),
+            )
+            .double_click_named(
+                "craft sandbox: double-click the circuit row",
+                &row(CIRCUIT_RECIPE),
                 BEAT_SECS,
             )
-            .step("craft sandbox: settle the steel card")
+            .step("craft sandbox: let the circuit's double click land")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .into_view("craft sandbox: make the steel", CRAFT_BUTTON.to_string())
-            .click_named(
-                "craft sandbox: make the steel",
-                CRAFT_BUTTON,
-                when(|world| !steps(world).is_empty()),
+            .step("craft sandbox: the disabled circuit only picks")
+            .on_enter(assert_the_refused_double)
+            .until(frames(1))
+            .add()
+            .step("craft sandbox: a stale Ready Craft starts nothing")
+            .on_enter(assert_a_stale_ready_craft_starts_nothing)
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("craft sandbox: the stale press queued nothing")
+            .on_enter(assert_the_refused_double)
+            .until(frames(1))
+            .add()
+            .into_view(
+                "craft sandbox: double-click the steel row",
+                row(STEEL_RECIPE),
+            )
+            .double_click_named(
+                "craft sandbox: double-click the steel row",
+                &row(STEEL_RECIPE),
                 BEAT_SECS,
             )
+            .step("craft sandbox: the steel is queued")
+            .until(when(|world| !steps(world).is_empty()))
+            .deadline(BEAT_SECS)
+            .add()
+            // Frames past the first step, so a second start would show.
+            .step("craft sandbox: settle the steel")
+            .until(frames(SETTLE_FRAMES))
+            .add()
             .step("craft sandbox: check the steel")
             .on_enter(assert_the_steel)
             .until(frames(1))

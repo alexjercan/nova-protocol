@@ -12,18 +12,22 @@
 //! - The Recipes table lists only the recipes that run where the ship is
 //!   ([`runs_here`]): every ship recipe, and a station recipe only while the
 //!   ship is docked at a living station that offers Craft and whose research
-//!   opens the recipe. Its head counts the listed rows. Columns: Makes,
+//!   opens the recipe. Columns: Makes,
 //!   Recipe (each input's icon, name and count for one batch), Time (of one
 //!   batch), Tier (the recipe's chip) and Cost (the fee of a batch, dim `-`
-//!   for a ship recipe or at a station the player owns).
-//! - In progress, on top of the side column: the craft queue in run order,
+//!   for a ship recipe or at a station the player owns). A double click on
+//!   a row picks it and presses Craft for the amount row's count, only
+//!   while Craft is enabled.
+//! - In progress, at the foot of the side column, at most half its height
+//!   and only while the queue holds a step: the craft queue in run order,
 //!   any number of steps, a step that feeds another indented under the
 //!   steps before it. The front step shows its bar; a step behind it is
 //!   Waiting, and a station step away from a Craft station whose research
 //!   opens it shows Dock. A step the player asked for carries Cancel, disabled
 //!   while what it holds would not fit the hold. The head shows Done in. A
-//!   long queue scrolls under its head.
-//! - The Craft panel under it: the picked recipe's head, Total time and
+//!   long queue scrolls under its head. The Hull catalogue shows the same
+//!   panel ([`spawn_job_panel`]).
+//! - The Craft panel over it: the picked recipe's head, Total time and
 //!   Cost (each non-zero part of fees and buys), the amount row (field,
 //!   "/ most", meter, Max) with Craft, then the step chain and the Raw table.
 //!   The chain is one row per step [`plan_craft`] queues, in run order like
@@ -31,8 +35,14 @@
 //!   what the step uses, its time on the arrow, what it makes, each as the
 //!   count for the batches. The Raw table runs in craft order: each input
 //!   no step makes, then each made input in the order its step runs, then
-//!   the item the craft asks for, last; a row shows where the units come from (one column per own stock, Hull
-//!   first, then Make and Buy). Both gain rows as the batches need crafts
+//!   the item the craft asks for, last. A row shows the units the craft
+//!   takes, not what a stock holds: Need, then Storage (the hull less what
+//!   repair jobs hold back, the station's Storage and an owned station's
+//!   hold), Ships (own ships docked here, only while one is), Craft (made by
+//!   a step), Buy (estimated units to buy from a partner that trades, only
+//!   there; a short plan's buys are not checked against the balance, so
+//!   Craft's gate stays the affordability check) and Missing (nothing covers
+//!   them). Both gain rows as the batches need crafts
 //!   first, so they sit under the amount row, in a part that scrolls: every
 //!   part above the row keeps its height at any batch count, and Max never
 //!   moves from under the pointer. The amount runs
@@ -42,8 +52,7 @@
 //!   with an empty meter, Max and Craft disabled. Craft is disabled while
 //!   [`plan_craft`] would refuse the batches. The chain and the Raw table
 //!   then show what one craft takes by [`plan_craft_short`]: a short row's
-//!   Buy holds the units nothing covers, and its counts take the danger
-//!   tone.
+//!   Missing holds the units nothing covers, in the danger tone.
 //!
 //! The view writes no result line: the queue, the rows and the hold show a
 //! craft and a refusal. Craft and a refused craft play the outcome cue.
@@ -69,7 +78,7 @@ use nova_ui::{
     prelude::*,
     screen::drive_wheel_scroll,
     theme::UiColorType,
-    widget::{TextFieldFocused, ThemedRadius},
+    widget::{DoubleClick, TextFieldFocused, ThemedRadius},
 };
 
 use crate::{
@@ -165,39 +174,36 @@ const JOB_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Px(CANCEL_COLUMN_PX)).end(),
 ];
 
-/// A Raw column: its head word and width.
-const fn raw_column(label: &'static str) -> TableColumn {
-    TableColumn::new(label, ColumnWidthType::Px(52.0)).end()
+/// A Raw count column: its head word and its width in logical px.
+const fn raw_column(label: &'static str, px: f32) -> TableColumn {
+    TableColumn::new(label, ColumnWidthType::Px(px)).end()
 }
 
-/// The Raw table's columns for each set of own stock columns between
-/// Hull and Make, indexed by [`RawColumnsType::index`].
-const RAW_COLUMNS: [&[TableColumn]; 8] = {
+/// The width of a Raw count column with a head of up to five glyphs. Each
+/// count column takes its head's width, so the Item column keeps room for a
+/// name such as `Iron plate` in the side column with every count shown.
+const RAW_SHORT_PX: f32 = 40.0;
+
+/// The width of a Raw count column with a seven-glyph head.
+const RAW_LONG_PX: f32 = 48.0;
+
+/// The Raw table's columns, indexed by [`RawColumnsType::index`]: Ships
+/// while own ships are docked here, Buy while the docked partner trades.
+const RAW_COLUMNS: [&[TableColumn]; 4] = {
     const ITEM: TableColumn = TableColumn::new("Item", ColumnWidthType::Share(1.0));
-    const SHIP: TableColumn = raw_column("Hull");
-    const STORAGE: TableColumn = raw_column("Storage");
-    const STATION: TableColumn = raw_column("Station");
-    const SHIPS: TableColumn = raw_column("Ships");
-    const MAKE: TableColumn = raw_column("Make");
-    const BUY: TableColumn = raw_column("Buy");
+    const NEED: TableColumn = raw_column("Need", RAW_SHORT_PX);
+    const STORAGE: TableColumn = raw_column("Storage", RAW_LONG_PX);
+    const SHIPS: TableColumn = raw_column("Ships", RAW_SHORT_PX);
+    const CRAFT: TableColumn = raw_column("Craft", RAW_SHORT_PX);
+    const BUY: TableColumn = raw_column("Buy", RAW_SHORT_PX);
+    const MISSING: TableColumn = raw_column("Missing", RAW_LONG_PX);
     [
-        &[ITEM, SHIP, MAKE, BUY],
-        &[ITEM, SHIP, STORAGE, MAKE, BUY],
-        &[ITEM, SHIP, STATION, MAKE, BUY],
-        &[ITEM, SHIP, STORAGE, STATION, MAKE, BUY],
-        &[ITEM, SHIP, SHIPS, MAKE, BUY],
-        &[ITEM, SHIP, STORAGE, SHIPS, MAKE, BUY],
-        &[ITEM, SHIP, STATION, SHIPS, MAKE, BUY],
-        &[ITEM, SHIP, STORAGE, STATION, SHIPS, MAKE, BUY],
+        &[ITEM, NEED, STORAGE, CRAFT, MISSING],
+        &[ITEM, NEED, STORAGE, SHIPS, CRAFT, MISSING],
+        &[ITEM, NEED, STORAGE, CRAFT, BUY, MISSING],
+        &[ITEM, NEED, STORAGE, SHIPS, CRAFT, BUY, MISSING],
     ]
 };
-
-/// The Raw table's columns for a recipe's full requirements: the item and
-/// its units.
-const RECIPE_RAW_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Item", ColumnWidthType::Share(1.0)),
-    raw_column("Count"),
-];
 
 /// The Craft view's state.
 #[derive(Resource, Debug)]
@@ -218,6 +224,8 @@ pub struct CraftRuntime {
     pub(crate) filter: Option<ItemCategoryType>,
     /// The Recipes table's sort.
     pub(crate) sort: Option<TableSort>,
+    /// The recipe row the last click landed on, for a double click.
+    click: DoubleClick<RecipeDesignId>,
     /// The amount row's top: the [`batch_max`] of the picked recipe, at most
     /// [`CRAFT_BATCHES_MAX`]; 0 when it covers none. Written each frame the
     /// view draws.
@@ -235,6 +243,7 @@ impl Default for CraftRuntime {
             batches: 1,
             filter: None,
             sort: Some(TableSort::ascending(0)),
+            click: DoubleClick::default(),
             max_batches: 0,
             view: CraftView::default(),
         }
@@ -295,11 +304,11 @@ pub enum CraftAskType {
     },
 }
 
-/// One own stock a craft takes from, a column of the Raw table.
+/// One own stock a craft takes from: the Raw table's Storage column sums
+/// every one but [`CraftSourceType::Fleet`], its Ships column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CraftSourceType {
-    /// The player ship's hold, less what running repair jobs hold back: the
-    /// Hull column.
+    /// The player ship's hold, less what running repair jobs hold back.
     Ship,
     /// The docked station's Storage.
     Storage,
@@ -310,44 +319,30 @@ pub(crate) enum CraftSourceType {
     Fleet(Entity),
 }
 
-/// The sets of own stock columns the Raw table draws.
+/// The optional columns the Raw table draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct RawColumnsType {
-    storage: bool,
-    station: bool,
+    /// Own ships docked here are a source.
     ships: bool,
+    /// The docked partner trades, so the plan can buy.
+    buy: bool,
 }
 
 impl RawColumnsType {
-    /// The columns `sources` need: one per kind, every own ship in one.
-    fn of(sources: &[CraftSourceType]) -> Self {
+    /// The columns `site` needs.
+    fn of(site: &CraftSite) -> Self {
         Self {
-            storage: sources.contains(&CraftSourceType::Storage),
-            station: sources.contains(&CraftSourceType::Station),
-            ships: sources
+            ships: site
+                .sources
                 .iter()
                 .any(|source| matches!(source, CraftSourceType::Fleet(_))),
+            buy: site.trades,
         }
     }
 
     /// The index of these columns in [`RAW_COLUMNS`].
     fn index(self) -> usize {
-        usize::from(self.storage) | usize::from(self.station) << 1 | usize::from(self.ships) << 2
-    }
-
-    /// The column of `source`, counted from Hull.
-    fn column(self, source: CraftSourceType) -> usize {
-        match source {
-            CraftSourceType::Ship => 0,
-            CraftSourceType::Storage => 1,
-            CraftSourceType::Station => 1 + usize::from(self.storage),
-            CraftSourceType::Fleet(_) => 1 + usize::from(self.storage) + usize::from(self.station),
-        }
-    }
-
-    /// The own stock columns, Hull included.
-    fn count(self) -> usize {
-        1 + usize::from(self.storage) + usize::from(self.station) + usize::from(self.ships)
+        usize::from(self.ships) | usize::from(self.buy) << 1
     }
 }
 
@@ -366,6 +361,8 @@ pub(crate) struct CraftSite {
     load_g: (u64, u64),
     /// The hold's free room, which a Cancel's refund must fit.
     free_g: u32,
+    /// The docked partner trades: the plan can buy from its market.
+    trades: bool,
 }
 
 impl CraftSite {
@@ -425,7 +422,7 @@ enum StepStateType {
 /// One In progress row as drawn; the front bar and Done in are written in
 /// place.
 #[derive(Clone, Debug, PartialEq)]
-struct StepView {
+pub(crate) struct StepView {
     id: u32,
     name: String,
     category: ItemCategoryType,
@@ -440,9 +437,11 @@ struct StepView {
 
 /// The In progress block as drawn.
 #[derive(Clone, Debug, PartialEq)]
-struct QueueView {
+pub(crate) struct QueueView {
     ship: Entity,
-    steps: Vec<StepView>,
+    /// One row per queued step; the Hull catalogue hides its In progress
+    /// while this is empty, as the Craft view does.
+    pub(crate) steps: Vec<StepView>,
 }
 
 /// One step chain row as drawn: what a step uses and makes for the
@@ -456,34 +455,37 @@ pub(crate) struct ChainStepView {
     secs: u32,
 }
 
-/// One Raw row as drawn.
+/// One Raw row as drawn: where the units of one item come from. Each count
+/// is what the plan takes, not what a stock holds.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RawRow {
     name: String,
     category: ItemCategoryType,
-    /// Units from each own stock column, Hull first.
-    from: Vec<u32>,
+    /// Units from the hull, the station's Storage and an owned station's
+    /// hold.
+    storage: u32,
+    /// Units from own ships docked here.
+    ships: u32,
     made: u32,
     bought: u32,
-    /// Units nothing covers: the Buy column counts them with the bought
-    /// units, and the row's counts take the danger tone.
+    /// Units nothing covers, in the danger tone.
     short: u32,
+}
+
+impl RawRow {
+    /// Every unit the row takes, from wherever it comes.
+    fn need(&self) -> u32 {
+        self.storage + self.ships + self.made + self.bought + self.short
+    }
 }
 
 /// The Raw table as drawn.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum RawView {
-    /// Where each input of a craft comes from: the Craft panel's table.
-    Sources {
-        columns: RawColumnsType,
-        /// Each input the chain takes in craft order, then the item the
-        /// craft asks for last.
-        rows: Vec<RawRow>,
-    },
-    /// What a recipe takes in all, with nothing held: each input no step
-    /// makes, in craft order, then each part no recipe makes here. Name,
-    /// category, units.
-    Recipe(Vec<(String, ItemCategoryType, u32)>),
+pub(crate) struct RawView {
+    columns: RawColumnsType,
+    /// Each item the chain takes in craft order, then each item the craft
+    /// asks for.
+    rows: Vec<RawRow>,
 }
 
 /// The Craft panel as drawn; its amount and gate are written in place.
@@ -527,10 +529,6 @@ pub(crate) struct CraftPage;
 /// The Craft view's head.
 #[derive(Component)]
 pub(crate) struct CraftHead;
-
-/// The Recipes block's head.
-#[derive(Component)]
-pub(crate) struct RecipesHead;
 
 /// The Recipes table's scrolling viewport.
 #[derive(Component)]
@@ -848,9 +846,13 @@ fn queue_output_units(queue: &ShipCraftQueue, recipes: &GameRecipes, item: &Item
 ///
 /// Place pays a part from the controlled hull's hold, then buys the rest
 /// from the docked site's stock ([`plan_recipe_payment`]); those two are the
-/// only sources that count as held. Output the craft queue still owes the
-/// hold only keeps that Craft from queueing the same part twice; it never
-/// counts as held.
+/// only sources that count as held. A recipe part in the station's Storage
+/// or an own docked ship's hold does not count, as Place cannot pay with
+/// it; a craft step may still take it as an input. Output the craft queue
+/// still owes the hold only keeps that Craft from queueing the same part
+/// twice; it never counts as held. Craft checks the balance against its own
+/// fees and buys, and Place against its price; nothing checks the two
+/// together.
 #[derive(Clone, Debug)]
 pub(crate) struct PartsBuild<'r> {
     /// One ask per missing item the queue does not already make, by the
@@ -881,8 +883,8 @@ pub(crate) fn parts_build<'r>(
     for (item, &count) in parts {
         let from_own = own.count(item).min(count);
         let from_stock = stock.count(item).min(count - from_own);
-        // Set aside what Place takes: the hull's hold is the Hull column, the
-        // site's stock is the Station column and the market, both the same
+        // Set aside what Place takes: the hull's hold is the Ship source, the
+        // site's stock is the Station source and the market, both the same
         // hold.
         for (source, column) in site.sources.iter().zip(&mut stocks.stocks) {
             let set_aside = match source {
@@ -915,30 +917,173 @@ pub(crate) fn parts_build<'r>(
     }
 }
 
+/// Why the Hull catalogue cannot make a section's parts ready now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PartsRefusalType {
+    /// Place can never pay for the parts the holds cover, as
+    /// [`plan_recipe_payment`] refuses: its price is past any ship balance
+    /// ([`RecipePaymentRefusalType::InsufficientCredits`] against
+    /// `u32::MAX`), or the station's balance cannot take it
+    /// ([`RecipePaymentRefusalType::CreditOverflow`]). A missing part takes
+    /// the craft path instead, and the player's own balance is Place's
+    /// separate price check.
+    Payment(RecipePaymentRefusalType),
+    /// No recipe that runs here makes a missing part: the first, in id
+    /// order, with its missing units.
+    Uncraftable { item: ItemDesignId, count: u32 },
+    /// [`plan_craft`] refuses the plan of the missing parts.
+    Planner(CraftRefusalType),
+    /// The plan's outputs would not fit the hold with what the queue still
+    /// owes it.
+    HoldFull { need_g: u64, capacity_g: u64 },
+}
+
+/// The step chain, the Raw table and the totals of what the catalogue's
+/// Craft would queue for a section's missing parts, as [`PartsBuild::rows`]
+/// builds them.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PartsRowsView {
+    pub(crate) chain: Vec<ChainStepView>,
+    pub(crate) raw: RawView,
+    /// The plan's game seconds, fees and buys; `None` while no plan of the
+    /// craftable parts can be made, even one short of inputs.
+    pub(crate) totals: Option<(f32, u64, u64)>,
+}
+
 impl PartsBuild<'_> {
     /// Some recipe item is missing that the queue does not already make.
     pub(crate) fn wants(&self) -> bool {
         !self.asks.is_empty() || !self.uncraftable.is_empty()
     }
 
-    /// The plan the catalogue's Craft queues: every ask in one [`plan_craft`] over the
-    /// stocks with Place's parts set aside. `None` with nothing to build,
-    /// while an item cannot be crafted here, while [`plan_craft`] refuses,
-    /// or while the outputs would not fit the hold with the `pending_g` the
-    /// queue owes it.
+    /// The plan the catalogue's Craft queues: every ask in one
+    /// [`plan_craft`] over the stocks with Place's parts set aside. Refuses
+    /// while a missing part has no recipe here, while [`plan_craft`]
+    /// refuses, or while the outputs would not fit the hold with the
+    /// `pending_g` the queue owes it. Call it only while [`Self::wants`]:
+    /// with nothing to build [`plan_craft`] refuses as
+    /// [`CraftRefusalType::BadBatches`].
     pub(crate) fn plan(
         &self,
         recipes: &GameRecipes,
         items: &GameItems,
         site: &CraftSite,
         pending_g: u64,
-    ) -> Option<CraftPlan> {
-        if self.asks.is_empty() || !self.uncraftable.is_empty() {
+    ) -> Result<CraftPlan, PartsRefusalType> {
+        if let Some((item, count)) = self.uncraftable.first() {
+            return Err(PartsRefusalType::Uncraftable {
+                item: item.clone(),
+                count: *count,
+            });
+        }
+        let plan =
+            plan_craft(recipes, &self.asks, &self.stocks).map_err(PartsRefusalType::Planner)?;
+        let need_g = hold_after_g(&plan, recipes, items, site, pending_g);
+        if need_g > site.load_g.1 {
+            return Err(PartsRefusalType::HoldFull {
+                need_g,
+                capacity_g: site.load_g.1,
+            });
+        }
+        Ok(plan)
+    }
+
+    /// The step chain and the Raw table of the missing parts alone, from the
+    /// plan [`Self::plan`] makes, or, while [`plan_craft`] refuses, from
+    /// what [`plan_craft_short`] plans with the units nothing covers, as
+    /// the Craft view shows a refused craft. Each missing part no recipe
+    /// here makes follows as a Raw row of Missing units. Nothing held,
+    /// bought for Place or owed by the queue counts. `None` while nothing is
+    /// to build, or while no plan at all can be made, so no empty Raw table
+    /// shows; the Preparation chip then gives the reason.
+    pub(crate) fn rows(
+        &self,
+        recipes: &GameRecipes,
+        items: &GameItems,
+        site: &CraftSite,
+    ) -> Option<PartsRowsView> {
+        if !self.wants() {
             return None;
         }
-        plan_craft(recipes, &self.asks, &self.stocks)
-            .ok()
-            .filter(|plan| hold_after_g(plan, recipes, items, site, pending_g) <= site.load_g.1)
+        let plan = (!self.asks.is_empty())
+            .then(|| {
+                plan_craft(recipes, &self.asks, &self.stocks)
+                    .or_else(|_| plan_craft_short(recipes, &self.asks, &self.stocks))
+                    .ok()
+            })
+            .flatten();
+        let (chain, mut raw, totals) = match &plan {
+            Some(plan) => {
+                let (chain, raw) = plan_rows(plan, &self.asks, recipes, items, site);
+                (chain, raw, Some((plan.secs, plan.fee_cr, plan.buy_cr)))
+            }
+            None => (
+                Vec::new(),
+                RawView {
+                    columns: RawColumnsType::of(site),
+                    rows: Vec::new(),
+                },
+                None,
+            ),
+        };
+        raw.rows
+            .extend(self.uncraftable.iter().map(|(item, count)| {
+                let design = items.design(item);
+                RawRow {
+                    name: design.name.clone(),
+                    category: design.category,
+                    storage: 0,
+                    ships: 0,
+                    made: 0,
+                    bought: 0,
+                    short: *count,
+                }
+            }));
+        if chain.is_empty() && raw.rows.is_empty() {
+            return None;
+        }
+        Some(PartsRowsView { chain, raw, totals })
+    }
+}
+
+/// Every value [`parts_build`] and [`PartsBuild::plan`] read off a craft
+/// site and its queue, so a catalogue that compares two keys knows the
+/// planning inputs are the same: the site's identity and sources, each
+/// own stock (the hold less what repairs hold back, Storage, an owned
+/// station's hold, own docked ships), the market's prices and stocks, the
+/// station's recipes, tier and ownership (fees), both balances, the hold's
+/// load and capacity, and each queue step's recipe and unmade output past
+/// what it owes the steps it feeds. A step's elapsed time is left out: no
+/// plan reads it. The partner's trade flag is left out too: only
+/// [`PartsBuild::rows`] reads it, for its Raw columns, so a key that also
+/// covers the rows must add it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PartsPlanKey {
+    ship: Entity,
+    partner: Option<Entity>,
+    sources: Vec<CraftSourceType>,
+    stocks: CraftStocks,
+    load_g: (u64, u64),
+    queue: Vec<(RecipeDesignId, u32, u32, u32)>,
+}
+
+impl CraftSite {
+    /// The [`PartsPlanKey`] of this site with the player ship's `queue`.
+    pub(crate) fn parts_key(&self, queue: Option<&ShipCraftQueue>) -> PartsPlanKey {
+        PartsPlanKey {
+            ship: self.ship,
+            partner: self.partner,
+            sources: self.sources.clone(),
+            stocks: self.stocks.clone(),
+            load_g: self.load_g,
+            queue: queue.map_or_else(Vec::new, |queue| {
+                queue
+                    .steps
+                    .iter()
+                    .map(|step| (step.recipe.clone(), step.queued, step.done, step.owed()))
+                    .collect()
+            }),
+        }
     }
 }
 
@@ -979,17 +1124,22 @@ fn plan_rows(
     items: &GameItems,
     site: &CraftSite,
 ) -> (Vec<ChainStepView>, RawView) {
-    let columns = RawColumnsType::of(&site.sources);
     let inputs = craft_order(plan, recipes).into_iter().map(|take| {
         let design = items.design(&take.item);
-        let mut from = vec![0; columns.count()];
+        let (mut storage, mut ships) = (0, 0);
         for (source, count) in site.sources.iter().zip(&take.from) {
-            from[columns.column(*source)] += count;
+            match source {
+                CraftSourceType::Fleet(_) => ships += count,
+                CraftSourceType::Ship | CraftSourceType::Storage | CraftSourceType::Station => {
+                    storage += count;
+                }
+            }
         }
         RawRow {
             name: design.name.clone(),
             category: design.category,
-            from,
+            storage,
+            ships,
             made: take.made,
             bought: take.bought,
             short: take.short,
@@ -1000,7 +1150,8 @@ fn plan_rows(
         RawRow {
             name: output.name.clone(),
             category: output.category,
-            from: vec![0; columns.count()],
+            storage: 0,
+            ships: 0,
             made: recipe.output_count().saturating_mul(*batches),
             bought: 0,
             short: 0,
@@ -1013,56 +1164,11 @@ fn plan_rows(
         .collect();
     (
         chain,
-        RawView::Sources {
-            columns,
+        RawView {
+            columns: RawColumnsType::of(site),
             rows: inputs.chain(asked).collect(),
         },
     )
-}
-
-/// The step chain and the Raw table of the full recipe `parts` at the
-/// station of `site`, from [`plan_recipe_requirements`]: the same whatever the
-/// holds, the queue and the market have. The Raw rows are every unit no
-/// step makes, in craft order, then each part no recipe makes here; an
-/// item in both is one row. Refuses as [`plan_recipe_requirements`] does.
-pub(crate) fn recipe_rows(
-    recipes: &GameRecipes,
-    items: &GameItems,
-    parts: &std::collections::BTreeMap<ItemDesignId, u32>,
-    site: &CraftSite,
-) -> Result<(Vec<ChainStepView>, RawView), CraftRefusalType> {
-    let required = plan_recipe_requirements(recipes, parts, site.stocks.station.as_ref())?;
-    let mut raw: Vec<(ItemDesignId, u32)> = Vec::new();
-    let mut add =
-        |item: &ItemDesignId, units: u32| match raw.iter_mut().find(|(held, _)| held == item) {
-            Some((_, sum)) => *sum += units,
-            None => raw.push((item.clone(), units)),
-        };
-    let chain = match &required.plan {
-        Some(plan) => {
-            for take in craft_order(plan, recipes) {
-                if take.short > 0 {
-                    add(&take.item, take.short);
-                }
-            }
-            plan.steps
-                .iter()
-                .map(|step| chain_step(recipes.design(&step.recipe), items, step.batches))
-                .collect()
-        }
-        None => Vec::new(),
-    };
-    for (item, units) in &required.terminal {
-        add(item, *units);
-    }
-    let rows = raw
-        .into_iter()
-        .map(|(item, units)| {
-            let design = items.design(&item);
-            (design.name.clone(), design.category, units)
-        })
-        .collect();
-    Ok((chain, RawView::Recipe(rows)))
 }
 
 /// The Craft panel of `batches` batches of `recipe` at `site`, with the
@@ -1107,8 +1213,8 @@ pub(crate) fn card_view(
     }
 }
 
-/// The In progress block of `queue` at `site`.
-fn queue_view(
+/// The In progress block of `queue` at `site`: every step in run order.
+pub(crate) fn queue_view(
     queue: &ShipCraftQueue,
     recipes: &GameRecipes,
     items: &GameItems,
@@ -1254,6 +1360,7 @@ pub(crate) fn player_site(
         },
         load_g: (u64::from(hold.used_g(items)), u64::from(hold.capacity_g())),
         free_g: hold.free_g(items),
+        trades: terms.as_ref().is_some_and(|terms| terms.trades),
     })
 }
 
@@ -1314,14 +1421,7 @@ pub(crate) fn craft_body(pane: &mut ChildSpawnerCommands, icons: &InterfaceIcons
                         ..default()
                     })
                     .with_children(|section| {
-                        section.spawn((
-                            RecipesHead,
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ));
+                        section.spawn(block_header("Recipes", ""));
                         section.spawn((
                             RecipesScroll,
                             CraftViewport,
@@ -1337,126 +1437,164 @@ pub(crate) fn craft_body(pane: &mut ChildSpawnerCommands, icons: &InterfaceIcons
                         ));
                     });
             });
-        split
-            .spawn(Node {
-                width: px(metrics::SIDE_PANEL_W),
-                flex_shrink: 0.0,
-                min_height: px(0),
-                flex_direction: FlexDirection::Column,
-                row_gap: px(metrics::GAP_L),
-                ..default()
-            })
-            .with_children(|column| {
-                // Both panels give way when the column overflows: a long
-                // queue and a long chain scroll in their own viewports, and
-                // the heads and the amount row keep their height. An auto
-                // minimum would be the whole chain's height, and a long
-                // chain would push the queue off the column.
-                let yield_to_column = |mut node: Mut<Node>| {
-                    node.flex_shrink = 1.0;
-                    node.min_height = px(0);
-                };
-                column
-                    .spawn((Name::new("CraftCardPanel"), side_panel(true)))
-                    .entry::<Node>()
-                    .and_modify(yield_to_column)
-                    .entity()
-                    .with_children(|panel| {
-                        panel.spawn((
-                            CardHead,
+        split.spawn(side_column()).with_children(|column| {
+            column
+                .spawn((Name::new("CraftCardPanel"), side_panel(true)))
+                .entry::<Node>()
+                .and_modify(over_job_panel)
+                .entity()
+                .with_children(|panel| {
+                    panel.spawn((
+                        CardHead,
+                        Node {
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(metrics::GAP),
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ));
+                    panel.spawn((
+                        CardFoot,
+                        Node {
+                            flex_direction: FlexDirection::Column,
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ));
+                    panel
+                        .spawn((
+                            CraftAmountLine,
                             Node {
-                                flex_direction: FlexDirection::Column,
-                                row_gap: px(metrics::GAP),
+                                display: Display::None,
+                                flex_direction: FlexDirection::Row,
+                                align_items: AlignItems::Center,
+                                column_gap: px(metrics::GAP),
                                 flex_shrink: 0.0,
                                 ..default()
                             },
-                        ));
-                        panel.spawn((
-                            CardFoot,
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ));
-                        panel
-                            .spawn((
-                                CraftAmountLine,
-                                Node {
-                                    display: Display::None,
-                                    flex_direction: FlexDirection::Row,
-                                    align_items: AlignItems::Center,
-                                    column_gap: px(metrics::GAP),
-                                    flex_shrink: 0.0,
-                                    ..default()
-                                },
+                        ))
+                        .with_children(|line| {
+                            line.spawn((
+                                CraftBatchAmount,
+                                amount_row(AmountSpec::new(CRAFT_AMOUNT)),
                             ))
-                            .with_children(|line| {
-                                line.spawn((
-                                    CraftBatchAmount,
-                                    amount_row(AmountSpec::new(CRAFT_AMOUNT)),
-                                ))
-                                .observe(on_craft_amount)
-                                .entry::<Node>()
-                                .and_modify(|mut node| {
-                                    node.flex_grow = 1.0;
-                                    node.min_width = px(0);
-                                });
-                                gated_verb(
-                                    line,
-                                    CRAFT_BUTTON.to_string(),
-                                    ButtonSpec::control("Craft").primary(),
-                                    VerbGate::Disabled,
-                                )
-                                .insert(CraftStartButton)
-                                .observe(on_craft_start);
+                            .observe(on_craft_amount)
+                            .entry::<Node>()
+                            .and_modify(|mut node| {
+                                node.flex_grow = 1.0;
+                                node.min_width = px(0);
                             });
-                        panel.spawn((
-                            CardSteps,
-                            CraftViewport,
-                            Node {
-                                flex_grow: 1.0,
-                                min_height: px(0),
-                                flex_direction: FlexDirection::Column,
-                                overflow: Overflow::scroll_y(),
-                                ..default()
-                            },
-                            ScrollPosition::default(),
-                            Hovered::default(),
-                        ));
-                    });
-                column
-                    .spawn((JobPanel, Name::new("CraftProgressPanel"), side_panel(false)))
-                    .entry::<Node>()
-                    .and_modify(yield_to_column)
-                    .and_modify(|mut node| {
-                        node.max_height = percent(50);
-                        node.display = Display::None;
-                    })
-                    .entity()
-                    .with_children(|panel| {
-                        panel.spawn((
-                            JobHead,
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ));
-                        panel.spawn((
-                            JobRows,
-                            CraftViewport,
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                min_height: px(0),
-                                overflow: Overflow::scroll_y(),
-                                ..default()
-                            },
-                            ScrollPosition::default(),
-                            Hovered::default(),
-                        ));
-                    });
-            });
+                            gated_verb(
+                                line,
+                                CRAFT_BUTTON.to_string(),
+                                ButtonSpec::control("Craft").primary(),
+                                VerbGate::Disabled,
+                            )
+                            .insert(CraftStartButton)
+                            .observe(on_craft_start);
+                        });
+                    panel.spawn((
+                        CardSteps,
+                        CraftViewport,
+                        Node {
+                            flex_grow: 1.0,
+                            min_height: px(0),
+                            flex_direction: FlexDirection::Column,
+                            overflow: Overflow::scroll_y(),
+                            ..default()
+                        },
+                        ScrollPosition::default(),
+                        Hovered::default(),
+                    ));
+                });
+            spawn_job_panel(
+                column,
+                (JobPanel, Name::new("CraftProgressPanel")),
+                JobHead,
+                (JobRows, CraftViewport),
+            );
+        });
+    });
+}
+
+/// The side column of a list-and-detail page whose detail stands over an In
+/// progress panel: the Craft view's, and the Hull catalogue's.
+pub(crate) fn side_column() -> Node {
+    Node {
+        width: px(metrics::SIDE_PANEL_W),
+        flex_shrink: 0.0,
+        min_height: px(0),
+        flex_direction: FlexDirection::Column,
+        row_gap: px(metrics::GAP_L),
+        ..default()
+    }
+}
+
+/// Make the [`side_panel`] over a [`spawn_job_panel`] give way when the
+/// column overflows, and keep at least half the column. Both panels shrink:
+/// a long queue and a long detail scroll in their own viewports. An auto
+/// minimum would be the whole content's height, and a long detail would
+/// push the queue off the column; a long queue, held at half, gives up the
+/// gap between them.
+pub(crate) fn over_job_panel(mut node: Mut<Node>) {
+    node.flex_shrink = 1.0;
+    node.min_height = percent(50);
+}
+
+/// Spawn the In progress panel at the foot of a [`side_column`], hidden
+/// until its owner shows it for a queue with a step: `head` takes
+/// [`spawn_job_head`], `rows` takes [`spawn_steps`] and scrolls; the panel
+/// holds at most half the column. `panel`, `head` and `rows` mark the parts
+/// for their owner's queries.
+pub(crate) fn spawn_job_panel(
+    column: &mut ChildSpawnerCommands,
+    panel: impl Bundle,
+    head: impl Bundle,
+    rows: impl Bundle,
+) {
+    column
+        .spawn((panel, side_panel(false)))
+        .entry::<Node>()
+        .and_modify(|mut node| {
+            node.flex_shrink = 1.0;
+            node.min_height = px(0);
+            node.max_height = percent(50);
+            node.display = Display::None;
+        })
+        .entity()
+        .with_children(|panel| {
+            panel.spawn((
+                head,
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+            panel.spawn((
+                rows,
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    min_height: px(0),
+                    overflow: Overflow::scroll_y(),
+                    ..default()
+                },
+                ScrollPosition::default(),
+                Hovered::default(),
+            ));
+        });
+}
+
+/// Spawn the In progress head: its title and the queue's Done in, which
+/// [`sync_craft_view`] writes in place.
+pub(crate) fn spawn_job_head(head: &mut ChildSpawnerCommands) {
+    spawn_block_header(head, "In progress", "", |slot| {
+        slot.spawn(head_label("Done in"));
+        slot.spawn((
+            Name::new(CRAFT_DONE_IN),
+            JobFieldType::Left,
+            text("-", TextRole::Value),
+        ));
     });
 }
 
@@ -1531,13 +1669,25 @@ fn spawn_table(scroll: &mut ChildSpawnerCommands, view: &TableView, icons: &Inte
                 let recipe = row.recipe.clone();
                 entity.observe(
                     move |_activate: On<Activate>,
+                          time: Res<Time<Real>>,
                           mut runtime: ResMut<CraftRuntime>,
+                          recipes: Option<Res<GameRecipes>>,
+                          (ships, q_player, stations): (
+                        InventoryShips,
+                        PlayerCraftQuery,
+                        CraftStations,
+                    ),
+                          mut starts: MessageWriter<CraftStartCommand>,
                           bank: Option<Res<SoundBank<UiSfx>>>,
                           mut commands: Commands| {
+                        let double = runtime.click.press(recipe.clone(), time.elapsed_secs());
                         if runtime.selected.as_ref() != Some(&recipe) {
                             runtime.selected = Some(recipe.clone());
                             runtime.batches = 1;
                             play_menu_select(&mut commands, bank.as_deref());
+                        } else if double {
+                            let site = player_site(&ships, &q_player, &stations);
+                            start_picked(recipes.as_deref(), site.as_ref(), &runtime, &mut starts);
                         }
                     },
                 );
@@ -1595,8 +1745,13 @@ fn spawn_table(scroll: &mut ChildSpawnerCommands, view: &TableView, icons: &Inte
         });
 }
 
-/// Spawn the In progress rows of `queue`.
-fn spawn_steps(rows: &mut ChildSpawnerCommands, queue: &QueueView, icons: &InterfaceIcons) {
+/// Spawn the In progress rows of `queue`: the Craft view's and the Hull
+/// catalogue's, each with Cancel on the steps the player asked for.
+pub(crate) fn spawn_steps(
+    rows: &mut ChildSpawnerCommands,
+    queue: &QueueView,
+    icons: &InterfaceIcons,
+) {
     let cols = JOB_COLUMNS;
     rows.spawn(data_table(cols, None)).with_children(|table| {
         for step in &queue.steps {
@@ -1671,25 +1826,29 @@ fn spawn_steps(rows: &mut ChildSpawnerCommands, queue: &QueueView, icons: &Inter
 /// Spawn the Craft panel's head: the recipe's output, its site and the fee
 /// of a batch.
 fn spawn_card(head: &mut ChildSpawnerCommands, card: &CardView) {
-    spawn_block_header(head, "Craft", card.name.clone(), |slot| {
-        slot.spawn(tag(card.site, UiColorType::TextSecondary));
-        if card.batch_fee_cr > 0 {
-            slot.spawn(value_unit_toned(
-                cr_digits(u64::from(card.batch_fee_cr)),
-                "cr each",
-                UiColorType::TextSecondary,
-            ));
-        }
-    });
+    head.spawn(detail_head(&card.name, ""))
+        .with_children(|row| {
+            row.spawn(tag(card.site, UiColorType::TextSecondary))
+                .entry::<Node>()
+                .and_modify(|mut node| node.margin.left = Val::Auto);
+            if card.batch_fee_cr > 0 {
+                row.spawn(value_unit_toned(
+                    cr_digits(u64::from(card.batch_fee_cr)),
+                    "cr each",
+                    UiColorType::TextSecondary,
+                ));
+            }
+        });
 }
 
-/// Spawn a step chain, one row per step; then the Raw table. A
-/// [`RawView::Sources`] table runs in craft order: one row per item the
-/// chain takes, the units from each own stock, made first and bought, a dim
-/// `-` for none, then the asked item's row; a short row's Buy adds the units
-/// nothing covers, and its counts take the danger tone. A
-/// [`RawView::Recipe`] table reads each item's units as `xN`. Every Raw name
-/// shows in full on hover, since a long one ends in `...`.
+/// Spawn a step chain, one row per step; then the Raw table under its
+/// head. The Raw table runs in craft order: one row per item the chain
+/// takes, then each asked item's row. A row reads the units it takes
+/// (Need), then where they come from: Storage, Ships, made by a step
+/// (Craft), estimated to buy (Buy) and covered by nothing (Missing, in the
+/// danger tone), a dim `-` for none. The column heads name each source; the
+/// head has no hover. Every Raw name shows in full on hover, since a long
+/// one ends in `...`.
 pub(crate) fn spawn_steps_and_raw(
     block: &mut ChildSpawnerCommands,
     chain: &[ChainStepView],
@@ -1704,29 +1863,33 @@ pub(crate) fn spawn_steps_and_raw(
             *count,
         )
     };
-    block.spawn((
-        Name::new(CRAFT_CHAIN),
-        recipe_chain(
-            chain
-                .iter()
-                .map(|step| {
-                    let (name, icon, tone, count) = item(&step.out);
-                    RecipeChainStep {
-                        needs: step
-                            .ins
-                            .iter()
-                            .map(|input| {
-                                let (name, icon, tone, count) = item(input);
-                                RecipeNeed::count(&name, icon, tone, count)
-                            })
-                            .collect(),
-                        over: format!("{} s", step.secs),
-                        out: RecipeOut::count(&name, icon, tone, count),
-                    }
-                })
-                .collect(),
-        ),
-    ));
+    // An empty chain draws no well: the Hull catalogue's missing parts can
+    // all lack a recipe here, so only their Raw rows show.
+    if !chain.is_empty() {
+        block.spawn((
+            Name::new(CRAFT_CHAIN),
+            recipe_chain(
+                chain
+                    .iter()
+                    .map(|step| {
+                        let (name, icon, tone, count) = item(&step.out);
+                        RecipeChainStep {
+                            needs: step
+                                .ins
+                                .iter()
+                                .map(|input| {
+                                    let (name, icon, tone, count) = item(input);
+                                    RecipeNeed::count(&name, icon, tone, count)
+                                })
+                                .collect(),
+                            over: format!("{} s", step.secs),
+                            out: RecipeOut::count(&name, icon, tone, count),
+                        }
+                    })
+                    .collect(),
+            ),
+        ));
+    }
     let Some(raw) = raw else {
         return;
     };
@@ -1753,64 +1916,52 @@ pub(crate) fn spawn_steps_and_raw(
                 cell.spawn(cell_title(name, CellInkType::Body));
             });
     };
-    match raw {
-        RawView::Sources { columns, rows } => {
-            let cols = RAW_COLUMNS[columns.index()];
-            block
-                .spawn((Name::new(CRAFT_RAW), data_table(cols, None)))
-                .with_children(|table| {
-                    for row in rows {
-                        table.spawn(table_row()).with_children(|cells| {
-                            name_cell(cells, &cols[0], &row.name, row.category);
-                            let buy = row.bought + row.short;
-                            let counts = row.from.iter().chain([&row.made, &buy]);
-                            for (column, count) in cols[1..].iter().zip(counts) {
-                                let mut cell = cells.spawn(table_cell(column));
-                                if *count == 0 {
-                                    cell.with_child(cell_text("-", CellInkType::Dim));
-                                } else if row.short > 0 {
-                                    cell.with_child((
-                                        text_toned(
-                                            cr_digits(u64::from(*count)),
-                                            TextRole::Body,
-                                            UiColorType::Danger,
-                                        ),
-                                        TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                                        Pickable::IGNORE,
-                                    ));
-                                } else {
-                                    cell.with_child(cell_text(
-                                        cr_digits(u64::from(*count)),
-                                        CellInkType::Body,
-                                    ));
-                                }
-                            }
-                        });
+    let cols = RAW_COLUMNS[raw.columns.index()];
+    block
+        .spawn((Name::new(CRAFT_RAW), data_table(cols, None)))
+        .with_children(|table| {
+            for row in &raw.rows {
+                table.spawn(table_row()).with_children(|cells| {
+                    name_cell(cells, &cols[0], &row.name, row.category);
+                    let mut counts = vec![row.need(), row.storage];
+                    if raw.columns.ships {
+                        counts.push(row.ships);
                     }
-                });
-        }
-        RawView::Recipe(rows) => {
-            let cols = RECIPE_RAW_COLUMNS;
-            block
-                .spawn((Name::new(CRAFT_RAW), data_table(cols, None)))
-                .with_children(|table| {
-                    for (name, category, units) in rows {
-                        table.spawn(table_row()).with_children(|cells| {
-                            name_cell(cells, &cols[0], name, *category);
-                            cells.spawn(table_cell(&cols[1])).with_child(cell_text(
-                                format!("x{}", cr_digits(u64::from(*units))),
+                    counts.push(row.made);
+                    if raw.columns.buy {
+                        counts.push(row.bought);
+                    }
+                    counts.push(row.short);
+                    let missing = counts.len() - 1;
+                    for (index, (column, count)) in cols[1..].iter().zip(counts).enumerate() {
+                        let mut cell = cells.spawn(table_cell(column));
+                        if count == 0 {
+                            cell.with_child(cell_text("-", CellInkType::Dim));
+                        } else if index == missing {
+                            cell.with_child((
+                                text_toned(
+                                    cr_digits(u64::from(count)),
+                                    TextRole::Body,
+                                    UiColorType::Danger,
+                                ),
+                                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                                Pickable::IGNORE,
+                            ));
+                        } else {
+                            cell.with_child(cell_text(
+                                cr_digits(u64::from(count)),
                                 CellInkType::Body,
                             ));
-                        });
+                        }
                     }
                 });
-        }
-    }
+            }
+        });
 }
 
 /// The unit after the Cost figure: `cr`, then each non-zero part of the
 /// split, `fees` then `buy`, so `2 cr, fees 2` shows where a lone part goes.
-fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
+pub(crate) fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
     let mut unit = "cr".to_string();
     for (word, part) in [("fees", fee_cr), ("buy", buy_cr)] {
         if part > 0 {
@@ -1849,7 +2000,6 @@ fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
 pub(crate) struct CraftParts<'w, 's> {
     page: Query<'w, 's, &'static mut Node, With<CraftPage>>,
     head: Query<'w, 's, Entity, With<CraftHead>>,
-    recipes_head: Query<'w, 's, Entity, With<RecipesHead>>,
     scroll: Query<'w, 's, Entity, With<RecipesScroll>>,
     jobs: Query<'w, 's, Entity, With<JobRows>>,
     job_head: Query<'w, 's, Entity, With<JobHead>>,
@@ -1974,13 +2124,6 @@ pub(crate) fn update_craft_view(
         sort: runtime.sort,
     };
     if runtime.view.table.as_ref() != Some(&table) {
-        for entity in &parts.recipes_head {
-            commands.entity(entity).despawn_children();
-            let count = table.rows.len().to_string();
-            commands.entity(entity).with_children(|head| {
-                head.spawn(block_header("Recipes", count));
-            });
-        }
         for entity in &parts.scroll {
             commands.entity(entity).despawn_children();
             commands
@@ -2002,16 +2145,7 @@ pub(crate) fn update_craft_view(
         }
         for entity in &parts.job_head {
             commands.entity(entity).despawn_children();
-            commands.entity(entity).with_children(|head| {
-                spawn_block_header(head, "In progress", "", |slot| {
-                    slot.spawn(head_label("Done in"));
-                    slot.spawn((
-                        Name::new(CRAFT_DONE_IN),
-                        JobFieldType::Left,
-                        text("-", TextRole::Value),
-                    ));
-                });
-            });
+            commands.entity(entity).with_children(spawn_job_head);
         }
         let display = if queue.as_ref().is_some_and(|queue| !queue.steps.is_empty()) {
             Display::Flex
@@ -2130,14 +2264,7 @@ pub(crate) fn sync_craft_view(
             }
         }
     }
-    let gate = match picked {
-        Some(recipe)
-            if plan_craft(recipes, &[(recipe, runtime.batches())], &site.stocks).is_ok() =>
-        {
-            VerbGate::Ready
-        }
-        _ => VerbGate::Disabled,
-    };
+    let gate = craft_gate(recipes, &runtime, &site.stocks);
     for mut make in &mut q_make {
         make.set_if_neq(gate.clone());
     }
@@ -2174,15 +2301,50 @@ fn on_craft_amount(changed: On<AmountChanged>, mut runtime: ResMut<CraftRuntime>
 /// starts nothing; the button widget drops a press on it, and this guard
 /// reads the gate, so it also drops an `Activate` triggered directly.
 fn on_craft_start(
-    activate: On<Activate>,
-    q_gate: Query<&VerbGate>,
+    _activate: On<Activate>,
+    recipes: Option<Res<GameRecipes>>,
+    (ships, q_player, stations): (InventoryShips, PlayerCraftQuery, CraftStations),
     runtime: Res<CraftRuntime>,
     mut starts: MessageWriter<CraftStartCommand>,
 ) {
-    if q_gate
-        .get(activate.entity)
-        .is_ok_and(|gate| *gate != VerbGate::Ready)
+    let site = player_site(&ships, &q_player, &stations);
+    start_picked(recipes.as_deref(), site.as_ref(), &runtime, &mut starts);
+}
+
+/// Craft's gate for the picked recipe at the amount row's count: Ready
+/// while that craft plans against `stocks`, else Disabled.
+/// [`sync_craft_view`] draws it on Craft, and [`start_picked`] checks it
+/// again live, so a press or a double click never acts on a button drawn
+/// for another recipe, count or stock.
+fn craft_gate(recipes: &GameRecipes, runtime: &CraftRuntime, stocks: &CraftStocks) -> VerbGate {
+    match runtime
+        .selected
+        .as_ref()
+        .and_then(|selected| recipes.get(selected))
     {
+        Some(recipe) if plan_craft(recipes, &[(recipe, runtime.batches())], stocks).is_ok() => {
+            VerbGate::Ready
+        }
+        _ => VerbGate::Disabled,
+    }
+}
+
+/// Write Craft's [`CraftStartCommand`] for the amount row's count of the
+/// picked recipe while [`craft_gate`] reads Ready on the live `site`:
+/// Craft's press, and the second click of a double click on the picked
+/// recipe's row. No catalog or site starts nothing;
+/// [`apply_craft_start_commands`] plans the craft again and refuses it as
+/// it refuses a press.
+fn start_picked(
+    recipes: Option<&GameRecipes>,
+    site: Option<&CraftSite>,
+    runtime: &CraftRuntime,
+    starts: &mut MessageWriter<CraftStartCommand>,
+) {
+    let (Some(recipes), Some(site)) = (recipes, site) else {
+        return;
+    };
+    if craft_gate(recipes, runtime, &site.stocks) != VerbGate::Ready {
         return;
     }
     if let Some(recipe) = runtime.selected.clone() {
@@ -2267,7 +2429,7 @@ pub(crate) fn apply_craft_start_commands(
                     queue.map_or(0, |queue| queue_pending_g(queue, recipes, ships.items()));
                 build
                     .plan(recipes, ships.items(), &site, pending_g)
-                    .ok_or_else(|| format!("the parts of {prototype} refused"))
+                    .map_err(|refusal| format!("the parts of {prototype} refused: {refusal:?}"))
             }
         };
         match planned {

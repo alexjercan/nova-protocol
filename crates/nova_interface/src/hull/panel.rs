@@ -2,7 +2,7 @@
 //! Section panel for the picked section.
 //!
 //! The Hull panel names the flown ship (or the hull an offer's Info shows,
-//! read-only) with its section count, the hull's integrity, and how many
+//! read-only), the hull's integrity, and how many
 //! sections are damaged and how many are missing, each only above zero. Its
 //! In progress table (`super::repair_jobs`) and Missing table
 //! (`super::rebuild`) follow, each only while it has a row.
@@ -61,7 +61,6 @@ pub(crate) struct SummaryView {
     /// The head tag: Station for a station hull, else Ship.
     kind: &'static str,
     name: String,
-    sections: usize,
     hull_pct: u32,
     damaged: usize,
     /// The lost design sections; `None` for a hull shown read-only, which
@@ -311,7 +310,6 @@ pub(crate) fn update_hull_summary(
             "Ship"
         },
         name: name.unwrap_or_default(),
-        sections: views.len(),
         hull_pct: hull_percent(views.iter().filter_map(|view| view.health.as_ref())),
         damaged: views
             .iter()
@@ -336,7 +334,6 @@ pub(crate) fn update_hull_summary(
         commands.entity(entity).despawn_children();
         let drawn = view.clone();
         commands.entity(entity).with_children(|summary| {
-            let sub = format!("{} {}", drawn.sections, sections_unit(drawn.sections));
             let mut head = match drawn.rename.clone() {
                 // One line that never wraps: the name gives way first and
                 // ends in an ellipsis, the pen stays beside it.
@@ -371,11 +368,10 @@ pub(crate) fn update_hull_summary(
                             &drawn.name,
                             RenamePlaceType::Hull,
                         ));
-                        head.spawn(detail_sub(sub));
                     });
                     head
                 }
-                None => summary.spawn(detail_head(&drawn.name, &sub)),
+                None => summary.spawn(detail_head(&drawn.name, "")),
             };
             head.with_children(|head| {
                 head.spawn(tag(drawn.kind, UiColorType::TextSecondary))

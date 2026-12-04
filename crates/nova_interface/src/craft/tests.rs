@@ -58,6 +58,7 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
         },
         load_g: (0, 400_000),
         free_g: 400_000,
+        trades: false,
     };
     let ids = |site: &CraftSite| -> Vec<RecipeDesignId> {
         shown_recipes(&recipes, &items, site, None)
@@ -418,18 +419,22 @@ fn one_craft_queues_the_craftable_prerequisites_first() {
         texts,
         [
             "Item",
-            "Hull",
-            "Make",
-            "Buy",
+            "Need",
+            "Storage",
+            "Craft",
+            "Missing",
             "Iron ore",
+            "4",
             "4",
             "-",
             "-",
             "Hull plate",
+            "2",
             "-",
             "2",
             "-",
             "Panel",
+            "1",
             "-",
             "1",
             "-",
@@ -512,22 +517,27 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
         texts_of(app.world_mut(), raw),
         [
             "Item",
-            "Hull",
-            "Make",
-            "Buy",
+            "Need",
+            "Storage",
+            "Craft",
+            "Missing",
             "Iron ore",
+            "8",
             "8",
             "-",
             "-",
             "Hull plate",
+            "4",
             "-",
             "4",
             "-",
             "Panel",
+            "1",
             "-",
             "1",
             "-",
             "Repair kit",
+            "1",
             "-",
             "1",
             "-",
@@ -764,6 +774,7 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
         },
         load_g: (u64::from(hold) * 10_000, u64::from(hold) * 10_000 + 35_000),
         free_g: 35_000,
+        trades: false,
     };
     let plate = ship_plate();
     let from_storage = site(0, 100);
@@ -836,6 +847,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         },
         load_g: (0, 10_000_000),
         free_g: 10_000_000,
+        trades: true,
     };
     let card = card_view(&recipes, &hull_plate, &items, &site, 23);
     let step = |input: &str, category, used, out: &str, out_category, made, secs| ChainStepView {
@@ -851,13 +863,13 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             step("Iron plate", Material, 23, "Hull plate", Repair, 23, 92),
         ]
     );
-    let Some(RawView::Sources { rows, .. }) = card.raw else {
+    let Some(RawView { rows, .. }) = card.raw else {
         panic!("the market covers the ore");
     };
     let asked = rows.last().expect("the Raw table has rows");
     assert_eq!((asked.name.as_str(), asked.made), ("Hull plate", 23));
     let ore_row = rows.iter().find(|row| row.name == "Iron ore").unwrap();
-    assert_eq!((ore_row.from.clone(), ore_row.bought), (vec![12], 30));
+    assert_eq!((ore_row.storage, ore_row.bought), (12, 30));
 }
 
 /// The Cost names each non-zero part of its split, fees then buy, even when
@@ -907,6 +919,7 @@ fn hold_site(hold: &[(ItemDesignId, u32)]) -> CraftSite {
         },
         load_g: (0, 400_000),
         free_g: 400_000,
+        trades: false,
     }
 }
 
@@ -917,8 +930,7 @@ fn hold_site(hold: &[(ItemDesignId, u32)]) -> CraftSite {
 fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
     let items = test_items();
     let names = |recipes: &GameRecipes, recipe: &RecipeDesign, site: &CraftSite| -> Vec<String> {
-        let Some(RawView::Sources { rows, .. }) = card_view(recipes, recipe, &items, site, 1).raw
-        else {
+        let Some(RawView { rows, .. }) = card_view(recipes, recipe, &items, site, 1).raw else {
             panic!("the hold covers one craft");
         };
         rows.into_iter().map(|row| row.name).collect()
@@ -950,8 +962,8 @@ fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
 
 /// Owner, 2026-12-01: at 0 / 0 the Raw table still shows what one craft
 /// takes, in craft order, and the chain shows every step of it. One iron
-/// ore aboard covers half the plate's ore: the ore row reads 1 from the
-/// hull and the 1 nothing covers under Buy, its counts in the danger tone.
+/// ore aboard covers half the plate's ore: the ore row needs 2, reads 1
+/// from Storage and the 1 nothing covers under Missing, in the danger tone.
 #[test]
 fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger() {
     let mut app = craft_app();
@@ -989,13 +1001,13 @@ fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger
         }
         rows.push((texts, danger));
     }
-    let row = |texts: [&str; 4], danger| (texts.map(String::from).to_vec(), danger);
+    let row = |texts: [&str; 5], danger| (texts.map(String::from).to_vec(), danger);
     assert_eq!(
         rows,
         [
-            row(["Iron ore", "1", "-", "1"], true),
-            row(["Iron plate", "-", "1", "-"], false),
-            row(["Hull plate", "-", "1", "-"], false),
+            row(["Iron ore", "2", "1", "-", "1"], true),
+            row(["Iron plate", "1", "-", "1", "-"], false),
+            row(["Hull plate", "1", "-", "1", "-"], false),
         ]
     );
     let card = app.world().resource::<CraftRuntime>().view.card.clone();

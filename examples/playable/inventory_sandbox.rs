@@ -240,6 +240,31 @@ mod smoke {
         node(world, name).map_or_else(Vec::new, |root| texts_of(world, root))
     }
 
+    /// The drawn texts under the node named `name`, in tree order: a tile's
+    /// or a name cell's hidden tooltip panel repeats its name, so the walk
+    /// skips each [`TooltipPanel`].
+    fn drawn_texts_under(world: &mut World, name: &str) -> Vec<String> {
+        let root =
+            node(world, name).unwrap_or_else(|| panic!("inventory_sandbox: a node named {name}"));
+        let mut stack = vec![root];
+        let mut out = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if world.get::<TooltipPanel>(entity).is_some() {
+                continue;
+            }
+            if let Some(text) = world.get::<Text>(entity) {
+                out.push(text.0.clone());
+            }
+            if let Some(span) = world.get::<TextSpan>(entity) {
+                out.push(span.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        out
+    }
+
     /// The names under every node named with `prefix`, in tree order.
     fn names_with(world: &mut World, prefix: &str) -> Vec<String> {
         let mut roots = world.query_filtered::<Entity, (With<Node>, Without<ChildOf>)>();
@@ -625,7 +650,7 @@ mod smoke {
                         "inventory_sandbox: no {gone} in the Craft panel: {card:?}"
                     );
                 }
-                for kept in ["Total time", "Cost", "RAW", "Hull"] {
+                for kept in ["Total time", "Cost", "RAW", "Storage"] {
                     assert!(
                         card.iter().any(|text| text == kept),
                         "inventory_sandbox: {kept} in the Craft panel: {card:?}"
@@ -906,7 +931,7 @@ mod smoke {
     /// The step chain's item names, top row first, each row's inputs then
     /// its output, are `names`.
     fn assert_chain(world: &mut World, names: &[&str]) {
-        let chain = texts_under(world, CRAFT_CHAIN);
+        let chain = drawn_texts_under(world, CRAFT_CHAIN);
         let items: Vec<&str> = chain
             .iter()
             .map(String::as_str)
@@ -922,33 +947,17 @@ mod smoke {
     }
 
     /// The Raw table runs in craft order, so its last row is the Hull plate
-    /// the Craft asks for, its Make column `batches`.
+    /// the Craft asks for, its Craft column `batches`.
     fn assert_raw_asks(world: &mut World, batches: u32) {
-        // The drawn cells only: a name cell's hidden tooltip panel repeats
-        // the name. Each head cell carries an empty sort mark after its word.
-        let root = node(world, CRAFT_RAW).expect("inventory_sandbox: the Raw table");
-        let mut stack = vec![root];
-        let mut raw = Vec::new();
-        while let Some(entity) = stack.pop() {
-            if world.get::<TooltipPanel>(entity).is_some() {
-                continue;
-            }
-            if let Some(text) = world.get::<Text>(entity) {
-                raw.push(text.0.clone());
-            }
-            if let Some(span) = world.get::<TextSpan>(entity) {
-                raw.push(span.0.clone());
-            }
-            if let Some(children) = world.get::<Children>(entity) {
-                stack.extend(children.iter().rev());
-            }
-        }
+        // Each head cell carries an empty sort mark after its word.
+        let mut raw = drawn_texts_under(world, CRAFT_RAW);
         raw.retain(|text| !text.is_empty());
-        let columns = raw
-            .iter()
-            .position(|text| text == "Buy")
-            .map(|buy| buy + 1)
-            .unwrap_or_else(|| panic!("inventory_sandbox: the Raw head: {raw:?}"));
+        let head = |word: &str| {
+            raw.iter()
+                .position(|text| text == word)
+                .unwrap_or_else(|| panic!("inventory_sandbox: the Raw head: {raw:?}"))
+        };
+        let (columns, craft) = (head("Missing") + 1, head("Craft"));
         assert_eq!(
             raw.len() % columns,
             0,
@@ -956,7 +965,7 @@ mod smoke {
         );
         let row = &raw[raw.len() - columns..];
         assert!(
-            row[0] == "Hull plate" && row[columns - 2] == batches.to_string(),
+            row[0] == "Hull plate" && row[craft] == batches.to_string(),
             "inventory_sandbox: Raw asks {batches} Hull plate last: {raw:?}"
         );
     }

@@ -134,7 +134,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Hull pane lists running repairs with a bar, the time left and Cancel. In flight the speed chip shows the first job, and a notice says how each one ends.
 - The Hull pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The speed chip shows a red SOS icon; a notice says how it ends.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory Craft view: the recipes the site runs, with icons, tiers and costs; a step chain; an amount capped by hold weight; the In progress queue; Raw: the item asked, Hull, Storage, Make and Buy.
+- Inventory Craft view: the site's recipes with icons, tiers and costs; the picked item's detail above the queue, which takes at most half and scrolls; Raw: Need, Storage, Ships, Craft, Buy, Missing.
+- Inventory Craft view: double-click a recipe to Craft it at the amount shown, only while Craft is enabled.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
@@ -150,7 +151,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Hull page: the ship you fly. Sections lists Hull %, Damaged and Missing above zero, running jobs, Repair and Remove; Catalogue lists parts with a 3D preview, Recipe, Craft, Swap and Place.
+- Hull page: the ship you fly. Sections lists Hull %, Damaged and Missing above zero, running jobs, Repair and Remove; Catalogue lists parts with a 3D preview, Swap and Place.
+- Hull Catalogue Preparation: Ready, Buy, Queued, Craft or Unavailable, with a short hover. Craft queues only the parts hold, station and queue lack; the Craft view's In progress panel sits below.
 - Section mass reads in tonnes, 1 t per solid 1x1x1 cell, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
 - Repair is a recipe card: plates as xN, name and held on hover, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
