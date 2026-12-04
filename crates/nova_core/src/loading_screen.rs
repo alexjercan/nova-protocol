@@ -37,7 +37,7 @@ use nova_ui::{
     prelude::{window_root, FATAL_Z, LOADING_Z},
 };
 #[cfg(not(target_arch = "wasm32"))]
-use nova_world_base::prelude::WorldResumeProgress;
+use nova_world_base::prelude::{WorldResumeCoverMarker, WorldResumeProgress};
 
 /// Near-black CRT screen (PoC `--screen`). The panel background.
 const LOADING_BACKDROP: Color = Color::srgb_u8(0, 3, 6);
@@ -389,21 +389,29 @@ fn spawn_scenario_load_screen(
     // scenario no lesson points at - a campaign chapter, a mod's own arena -
     // has none, and falls back to the whole set rather than saying nothing.
     let note = rotation.pick_preferred(&destination, &notes, note_roll(&time));
-    commands.spawn((
-        Name::new("Scenario Loading Screen"),
-        ScenarioLoadScreenMarker { started },
-        // Dies with gameplay: backing out to the menu mid-load must not leave
-        // the panel over the front door.
-        DespawnOnExit(GameStates::Playing),
-        // Above every modal a run can raise: a load requested from a paused
-        // outcome frame draws over all of them.
-        GlobalZIndex(LOADING_Z),
-        // Deliberately NOT a modal blocker: the panel is up for a handful of
-        // frames and swallowing a click in that window is worse than letting
-        // one through to a screen the player cannot see anyway.
-        Pickable::IGNORE,
-        loading_panel("LOADING SCENARIO", ui_font_handle(ui_font), note),
-    ));
+    let screen = commands
+        .spawn((
+            Name::new("Scenario Loading Screen"),
+            ScenarioLoadScreenMarker { started },
+            // Dies with gameplay: backing out to the menu mid-load must not leave
+            // the panel over the front door.
+            DespawnOnExit(GameStates::Playing),
+            // Above every modal a run can raise: a load requested from a paused
+            // outcome frame draws over all of them.
+            GlobalZIndex(LOADING_Z),
+            // Deliberately NOT a modal blocker: the panel is up for a handful of
+            // frames and swallowing a click in that window is worse than letting
+            // one through to a screen the player cannot see anyway.
+            Pickable::IGNORE,
+            loading_panel("LOADING SCENARIO", ui_font_handle(ui_font), note),
+        ))
+        .id();
+    // A Load keeps its world held until the panel is gone, so the first
+    // frame the player sees is the restored one.
+    #[cfg(not(target_arch = "wasm32"))]
+    commands.entity(screen).insert(WorldResumeCoverMarker);
+    #[cfg(target_arch = "wasm32")]
+    let _ = screen;
 }
 
 /// Take the scenario screen down once the swap is done: at once when the load
@@ -418,7 +426,9 @@ fn spawn_scenario_load_screen(
 /// is resolved at load so a hull that first appears mid-mission is not still
 /// wearing placeholder art when it does. [`WorldResumeProgress`] is the same
 /// bargain again for a Load's saved window and transients: the resource exists
-/// for as long as `nova_world_base` holds the clocks to bring them back. All
+/// until `nova_world_base` has put them back. The Load keeps its clocks held
+/// while this panel stands ([`WorldResumeCoverMarker`]), so the frame it comes
+/// down on shows the restored world and the next one plays its first tick. All
 /// three are checked BEFORE the cap on purpose - the cap exists for a machine
 /// that never gets smooth again, not for a scene that is legitimately big -
 /// and all three are finite: the spawn queue always makes progress, the warm-up

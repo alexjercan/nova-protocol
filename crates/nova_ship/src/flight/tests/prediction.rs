@@ -190,7 +190,7 @@ fn flight_prediction_follows_the_flown_center_of_mass_within_one_unit() {
             if let Some(prediction) = app.world().get::<FlightPrediction>(ship) {
                 if predictions
                     .last()
-                    .is_none_or(|last| last.seed_time != prediction.seed_time)
+                    .is_none_or(|last| last.age_reference != prediction.age_reference)
                 {
                     predictions.push(prediction.clone());
                 }
@@ -259,7 +259,7 @@ fn flight_prediction_follows_the_flown_center_of_mass_within_one_unit() {
                     "{case}: the path seeded at {:?} ends {:?} at {last:?}, {error} u off the \
                      flown arrival {arrived:?} and {gap} u off the target's face; the standoff \
                      is {standoff} u",
-                    prediction.seed_time,
+                    prediction.age_reference,
                     prediction.end
                 );
             }
@@ -294,7 +294,7 @@ fn assert_predictions_follow_the_flown_center_of_mass(
     for prediction in predictions {
         let seed = elapsed
             .iter()
-            .position(|&time| time == prediction.seed_time)
+            .position(|&time| time == prediction.age_reference)
             .unwrap_or_else(|| panic!("{case}: a prediction seeds on a flown tick"));
         let last = prediction.points.len() - 1;
         let regular_end = seed + 8 * last;
@@ -421,7 +421,7 @@ fn a_goto_at_a_well_body_is_predicted_to_park_where_the_live_leg_hands_off_to_or
         if let Some(prediction) = app.world().get::<FlightPrediction>(ship) {
             if predictions
                 .last()
-                .is_none_or(|last| last.seed_time != prediction.seed_time)
+                .is_none_or(|last| last.age_reference != prediction.age_reference)
             {
                 predictions.push(prediction.clone());
             }
@@ -445,7 +445,7 @@ fn a_goto_at_a_well_body_is_predicted_to_park_where_the_live_leg_hands_off_to_or
     for prediction in &predictions {
         let seed = elapsed
             .iter()
-            .position(|&time| time == prediction.seed_time)
+            .position(|&time| time == prediction.age_reference)
             .expect("a prediction seeds on a flown tick");
         match prediction.end {
             FlightPredictionEndType::ParkedIntoOrbit => parks += 1,
@@ -577,7 +577,7 @@ fn a_goto_ordered_on_the_paused_map_is_predicted_before_the_clock_resumes() {
     }
     let prediction = app.world().get::<FlightPrediction>(ship).unwrap().clone();
     assert_eq!(
-        prediction.seed_time, frozen.2,
+        prediction.age_reference, frozen.2,
         "the paused prediction seeds on the frozen tick"
     );
     assert_eq!(prediction.points[0], frozen_com);
@@ -611,7 +611,13 @@ fn a_goto_ordered_on_the_paused_map_is_predicted_before_the_clock_resumes() {
     // shorter, so it publishes within as many fixed ticks as the paused run
     // took frames. The paused path stays shown until then.
     let mut unpaused = 8;
-    while app.world().get::<FlightPrediction>(ship).unwrap().seed_time == frozen.2 {
+    while app
+        .world()
+        .get::<FlightPrediction>(ship)
+        .unwrap()
+        .age_reference
+        == frozen.2
+    {
         assert!(
             unpaused < paused_frames + 1,
             "the flying leg must republish within {paused_frames} fixed ticks"
@@ -630,7 +636,7 @@ fn a_goto_ordered_on_the_paused_map_is_predicted_before_the_clock_resumes() {
     );
     let reseeded = app.world().get::<FlightPrediction>(ship).unwrap();
     assert_eq!(
-        reseeded.seed_time,
+        reseeded.age_reference,
         frozen.2 + fixed_step,
         "an unpaused run seeds on the first fixed tick and advances on the fixed tick only"
     );
@@ -654,7 +660,7 @@ fn a_goto_ordered_on_the_paused_map_is_predicted_before_the_clock_resumes() {
         .get::<FlightPrediction>(ship)
         .expect("the new leg is predicted");
     assert!(
-        prediction.seed_time >= changed_at,
+        prediction.age_reference >= changed_at,
         "the new leg's prediction seeds after the change"
     );
 
@@ -730,7 +736,7 @@ fn a_goto_ordered_on_the_paused_map_is_predicted_before_the_clock_resumes() {
         app.world()
             .get::<FlightPrediction>(ship)
             .expect("a different order retries")
-            .seed_time,
+            .age_reference,
         frozen.2
     );
 
@@ -759,7 +765,7 @@ fn a_goto_ordered_on_the_paused_map_is_predicted_before_the_clock_resumes() {
         .get::<FlightPrediction>(ship)
         .expect("a later fixed tick retries");
     assert!(
-        retried.seed_time > frozen.2,
+        retried.age_reference > frozen.2,
         "the retry must seed on a later tick"
     );
 }
@@ -925,7 +931,7 @@ fn a_goto_to_a_coasting_target_is_predicted_along_the_target_flight() {
             if let Some(prediction) = app.world().get::<FlightPrediction>(ship) {
                 if predictions
                     .last()
-                    .is_none_or(|last| last.seed_time != prediction.seed_time)
+                    .is_none_or(|last| last.age_reference != prediction.age_reference)
                 {
                     predictions.push(prediction.clone());
                 }
@@ -1032,7 +1038,7 @@ fn a_goto_at_a_target_orbiting_a_planet_is_predicted_to_its_arrival() {
         if let Some(prediction) = app.world().get::<FlightPrediction>(ship) {
             if predictions
                 .last()
-                .is_none_or(|last| last.seed_time != prediction.seed_time)
+                .is_none_or(|last| last.age_reference != prediction.age_reference)
             {
                 predictions.push(prediction.clone());
             }
@@ -1103,7 +1109,7 @@ fn a_target_that_changes_course_keeps_the_shown_path_until_a_later_run_replaces_
     let seed = |app: &App| {
         app.world()
             .get::<FlightPrediction>(ship)
-            .map(|prediction| prediction.seed_time)
+            .map(|prediction| prediction.age_reference)
     };
     (0..200)
         .find_map(|_| {

@@ -476,6 +476,7 @@ fn a_saved_view_refuses_a_non_finite_or_non_unit_view_or_an_out_of_range_zoom() 
         turret: Quat::IDENTITY,
         zoom: 1.0,
         burn_push: BurnPush::default(),
+        handback: super::SavedCameraHandbackType::Inactive,
     };
 
     for position in [Vec3::splat(f32::NAN), Vec3::new(f32::INFINITY, 0.0, 0.0)] {

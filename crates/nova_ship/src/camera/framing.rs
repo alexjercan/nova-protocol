@@ -67,7 +67,10 @@ pub(super) fn update_chase_camera_input(
     let live = **point_rotation;
     camera_input.anchor_rot = match blend {
         Some(mut blend) => {
-            blend.elapsed += time.delta_secs();
+            let dt = time.delta_secs();
+            if dt > 0.0 {
+                blend.elapsed += dt;
+            }
             if blend.elapsed >= HANDBACK_BLEND_SECONDS {
                 commands
                     .entity(camera_entity)

@@ -14,9 +14,12 @@
 //! ([`super::fleet_orders`]) with them. It then spawns them all on one
 //! frame, restores the controls and the orders, names the ship each thawed
 //! ship record names by id (its last attacker, an AI's threat, grudges and
-//! retaliation: `resolve_thawed_ship_refs`) and releases the clocks. A Load
-//! that cannot get there within [`WORLD_RESUME_SECONDS_MAX`] real seconds is
-//! refused ([`WorldResumeRefused`]).
+//! retaliation: `resolve_thawed_ship_refs`). The clocks stay held until the
+//! end of the first frame no [`WorldResumeCoverMarker`] hides, so the player
+//! sees the restored frame before the world moves, and the next frame is
+//! its first tick. A Load that cannot get there within
+//! [`WORLD_RESUME_SECONDS_MAX`] real seconds is refused
+//! ([`WorldResumeRefused`]).
 
 use std::{collections::HashMap, time::Duration};
 
@@ -45,9 +48,10 @@ use nova_scenario::prelude::{
 use nova_ship::prelude::{
     freeze_detached_piece, freeze_round, freeze_shed_fixture, freeze_torpedo,
     publish_resumed_hull_radii, resolve_thawed_ship_refs, thaw_detached_piece, thaw_round,
-    thaw_shed_fixture, thaw_torpedo, DamageSparkMarker, FrozenDetachedPiece, FrozenRound,
-    FrozenShedFixture, FrozenTorpedo, FrozenZeroedByType, ParkedHulls, PlaceholderArt,
-    SavedTorpedoTarget, ShedFixtureMarker, SkinAssets, TorpedoTargetEntity,
+    thaw_shed_fixture, thaw_torpedo, CameraHandbackBlend, DamageSparkMarker, FrozenDetachedPiece,
+    FrozenRound, FrozenShedFixture, FrozenTorpedo, FrozenZeroedByType, ParkedHulls, PlaceholderArt,
+    ResumedCameraView, SavedCameraHandbackType, SavedTorpedoTarget, ShedFixtureMarker, SkinAssets,
+    SpaceshipCameraController, TorpedoTargetEntity,
 };
 use nova_sound::prelude::SoundLoudness;
 use nova_world::prelude::{
@@ -176,27 +180,77 @@ impl FrozenTransient {
     }
 }
 
-/// The Load put every saved transient and control back on this frame and
-/// holds the clocks to the end of it. Every edge cue of this frame latches the
-/// restored state under [`ClockFreeze::is_resuming`]: a lock or a hull the
-/// apply restored after the cues ran would otherwise sound on the frame the
-/// hold drops. [`release_applied_resume`] drops the hold in `Last`, so the
-/// next frame plays the first tick.
-///
-/// [`ClockFreeze::is_resuming`]: nova_gameplay::freeze::ClockFreeze::is_resuming
+/// The Load put every saved transient and control back on this frame. Every
+/// edge cue of this frame latches the restored state under
+/// [`ClockFreeze::is_resuming`]: a lock or a hull the apply restored after
+/// the cues ran would otherwise sound on the frame the hold drops.
+/// [`settle_applied_resume`] ends the apply frame in `Last`.
 #[derive(Resource, Debug)]
-pub(crate) struct WorldResumeApplied;
+pub(crate) struct WorldResumeApplied(SavedCameraHandbackType);
 
-/// Drop the Load's hold at the end of the apply frame ([`WorldResumeApplied`]).
-pub(crate) fn release_applied_resume(world: &mut World) {
-    world.remove_resource::<WorldResumeApplied>();
+/// An entity that hides the world from the player, such as the loading
+/// screen. A Load keeps its hold while one stands, so no frame the player
+/// does not see advances the restored world.
+#[derive(Component, Debug, Default)]
+pub struct WorldResumeCoverMarker;
+
+/// The applied Load waits for its first uncovered frame
+/// ([`release_uncovered_resume`]).
+#[derive(Resource, Debug)]
+pub(crate) struct WorldResumeUncovering;
+
+/// End the apply frame ([`WorldResumeApplied`]): check the restored camera
+/// handback and date the restored bodies to the last easing. The hold stays
+/// for [`release_uncovered_resume`].
+pub(crate) fn settle_applied_resume(world: &mut World) {
+    let WorldResumeApplied(handback) = world
+        .remove_resource::<WorldResumeApplied>()
+        .expect("release only an applied Load");
+    if let SavedCameraHandbackType::Active { from, elapsed } = handback {
+        let installed = !world.contains_resource::<ResumedCameraView>()
+            && world
+                .query_filtered::<Option<&CameraHandbackBlend>, With<SpaceshipCameraController>>()
+                .single(world)
+                .is_ok_and(|blend| {
+                    blend.is_some_and(|blend| {
+                        blend.from.to_array().map(f32::to_bits) == from.to_array().map(f32::to_bits)
+                            && blend.elapsed.to_bits() == elapsed.to_bits()
+                    })
+                });
+        if !installed {
+            let slug = world.resource::<WorldSaveSession>().folder().slug.clone();
+            refuse(
+                world,
+                slug,
+                "the active camera handback was not restored".into(),
+            );
+            return;
+        }
+    }
     settle_shown_bodies(world);
+    world.insert_resource(WorldResumeUncovering);
+}
+
+/// Drop the applied Load's hold at the end of the first frame no
+/// [`WorldResumeCoverMarker`] hides. That frame showed the restored world
+/// under the hold, and the next frame plays the first tick with the input
+/// of that frame.
+pub(crate) fn release_uncovered_resume(world: &mut World) {
+    if world
+        .query_filtered::<(), With<WorldResumeCoverMarker>>()
+        .iter(world)
+        .next()
+        .is_some()
+    {
+        return;
+    }
+    world.remove_resource::<WorldResumeUncovering>();
     end_resume(world);
 }
 
 /// How far a Load is: the live sectors of the window it waits for, both
-/// zero until the world arms. Exists while the Load holds the clocks; the
-/// Loading screen shows it.
+/// zero until the world arms. Exists until the Load puts the world back; the
+/// Loading screen shows it and comes down once it is gone.
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WorldResumeProgress {
     /// The desired sectors that are live.
@@ -242,14 +296,16 @@ pub(crate) struct ResumedTransients {
     music_clips: Vec<Handle<bevy::audio::AudioSource>>,
     /// The interface record, its Map pick resolved on the release frame.
     pub(super) interface: SavedInterface,
+    /// The expected handback on the resumed controller when play is released.
+    handback: SavedCameraHandbackType,
     /// `Time<Real>` elapsed when the Load began.
     started: Duration,
 }
 
 /// Keep `transients`, `controls`, `fleet_orders`,
-/// `ship_orders`, `ship_legs`, `combat`, `dock_forecasts`, `contacts`, `rng` and `music`
-/// for the window this Load streams, and hold the clocks until they are
-/// back.
+/// `ship_orders`, `ship_legs`, `combat`, `dock_forecasts`, `contacts`, `rng`,
+/// `music` and the expected handback for this Load. Hold the clocks until
+/// the window, controls and presentation state are back.
 pub(crate) fn hold_resumed_transients(
     world: &mut World,
     transients: Vec<FrozenTransient>,
@@ -261,7 +317,7 @@ pub(crate) fn hold_resumed_transients(
         (Vec<SavedDockForecast>, SavedContacts),
     ),
     rng: WyRand,
-    (music, interface): (SavedMusic, SavedInterface),
+    (music, interface, handback): (SavedMusic, SavedInterface, SavedCameraHandbackType),
 ) {
     let started = world.resource::<Time<Real>>().elapsed();
     let music_clips = music
@@ -282,6 +338,7 @@ pub(crate) fn hold_resumed_transients(
         music,
         music_clips,
         interface,
+        handback,
         started,
     });
     // The window is not known until the world arms.
@@ -530,7 +587,8 @@ fn both<A, B>(a: Result<A, Resolve>, b: Result<B, Resolve>) -> Result<(A, B), Re
 
 /// Spawn the saved transients and restore the player's saved controls once
 /// the exact desired window is live and every saved reference resolves, then
-/// hold the clocks to the end of the frame ([`WorldResumeApplied`]). Past
+/// keep the clocks held ([`WorldResumeApplied`]) and let the cover come down.
+/// Past
 /// [`WORLD_RESUME_SECONDS_MAX`] real seconds, refuse the Load instead.
 ///
 /// Runs after streaming, so the sector spawns of this frame are applied,
@@ -567,6 +625,7 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
         Some(_) => {
             let resumed = world.resource::<ResumedTransients>();
             let interface = resumed.interface.clone();
+            let handback = resumed.handback;
             let (controls, (orders, ship_orders, legs), (combat, forecasts), rng) = (
                 resumed.controls.clone(),
                 (
@@ -637,7 +696,8 @@ pub(crate) fn restore_resumed_transients(world: &mut World) {
                     restore_music(world, music);
                     world.insert_resource(ResumedInterface(interface));
                     publish_resumed_hull_radii(world);
-                    world.insert_resource(WorldResumeApplied);
+                    world.insert_resource(WorldResumeApplied(handback));
+                    world.remove_resource::<WorldResumeProgress>();
                     return;
                 }
                 (Err(Resolve::Refuse(reason)), ..)
@@ -1295,25 +1355,27 @@ fn resume_sheds(
     Ok(())
 }
 
-/// Refuse the Load: no transient spawns, the clocks run, and the menu takes
-/// the session down.
+/// Refuse the Load without a follow-up save. Release the hold so the menu
+/// can take the session down.
 ///
 /// Drops any save `request_world_save` queued for the resumed config's
-/// re-arm before `end_resume` clears [`ResumedTransients`]: `save_systems()`
-/// runs later in this same chained `Update`, and without this a stale
-/// Crossing save would see the "still resuming" guard gone and write a save
-/// for a Load that was just refused.
+/// re-arm before `end_resume` drops the hold: the snapshot runs at the end of
+/// this frame, and without this a stale Crossing save would see the hold gone
+/// and write a save for a Load that was just refused.
 fn refuse(world: &mut World, slug: String, reason: String) {
     warn!("nova_world_base: the Load of '{slug}' is refused: {reason}");
     world.insert_resource(WorldResumeRefused { slug, reason });
-    world
-        .resource_mut::<WorldSaveSession>()
-        .drop_wanted("the Load was refused; nothing to save");
+    world.remove_resource::<ResumedCameraView>();
+    // The world the refused Load left is not the save: the arming request of
+    // this frame must not write it over the save on disk.
+    world.resource_mut::<WorldSaveSession>().stop_saving();
     end_resume(world);
 }
 
 /// Drop what the Load kept and release its hold.
 fn end_resume(world: &mut World) {
+    world.remove_resource::<WorldResumeApplied>();
+    world.remove_resource::<WorldResumeUncovering>();
     world.remove_resource::<ResumedTransients>();
     world.remove_resource::<WorldResumeProgress>();
     world

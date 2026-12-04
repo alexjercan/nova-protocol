@@ -54,8 +54,8 @@ use bevy::prelude::*;
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{GeneratedBodyId, Meters};
 use nova_gameplay::prelude::{
-    Chart, GameConsumables, GameItems, GameRecipes, GameResearchTree, GameTradeProfiles,
-    JobPostings, Jobs, PlayerSpaceshipMarker, PresentationClock, StationVisits,
+    Chart, ClockFreeze, GameConsumables, GameItems, GameRecipes, GameResearchTree,
+    GameTradeProfiles, JobPostings, Jobs, PlayerSpaceshipMarker, PresentationClock, StationVisits,
 };
 use nova_scenario::prelude::{
     thaw_fleet_escort, CurrentScenario, MusicSystems, OpenWorldSession, ResumedStationControl,
@@ -120,9 +120,9 @@ pub use crate::save::{
     SavedShipJobFilterType, SavedShipKeyType, SavedShipLegType, SavedShipOrder, SavedShipOrderType,
     SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationBerth, SavedStationBerthType,
     SavedStationPickType, SavedStationsPane, SavedTableSort, SavedTurretAim, SavedWaypoint,
-    WorldFolder, WorldListing, WorldLock, WorldRefusal, WorldResumeProgress, WorldResumeRefused,
-    WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
-    WORLD_SAVE_VERSION,
+    WorldFolder, WorldListing, WorldLock, WorldRefusal, WorldResumeCoverMarker,
+    WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
+    WorldSaveStatus, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
 };
 pub use crate::{
     build_doctrine::{BuildDoctrine, CubePatternType},
@@ -239,8 +239,9 @@ pub mod prelude {
         SavedShipOrderType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationBerth,
         SavedStationBerthType, SavedStationPickType, SavedStationsPane, SavedTableSort,
         SavedTurretAim, SavedWaypoint, WorldFolder, WorldListing, WorldLock, WorldRefusal,
-        WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
-        WorldSaveStatus, WORLD_RESUME_SECONDS_MAX, WORLD_SAVE_VERSION,
+        WorldResumeCoverMarker, WorldResumeProgress, WorldResumeRefused, WorldSaveHeader,
+        WorldSaveSession, WorldSaveState, WorldSaveStatus, WORLD_RESUME_SECONDS_MAX,
+        WORLD_SAVE_VERSION,
     };
 }
 
@@ -305,8 +306,7 @@ pub const OPEN_WORLD_BOUNDS_RADIUS_MAX: Meters =
 /// streaming stages do not run.
 pub struct NovaWorldBasePlugin;
 
-/// The base world's own `Update` stages, for a plugin above it to order
-/// against.
+/// The base world's own stages, for a plugin above it to order against.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NovaWorldBaseSystems {
     /// Feed the player's [`Chart`]: the cell the player stands in, the
@@ -320,6 +320,12 @@ pub enum NovaWorldBaseSystems {
     /// toward the state (the HUD, the ship cues) orders after it, so it takes
     /// the restored state under that frame's hold and not on the first tick.
     Resume,
+    /// Take the wanted world save, in `Last`: after every `Update` and
+    /// `PostUpdate` writer (the camera solve, the eased bodies, the HUD, the
+    /// interface and the music deck), before the frame is drawn and before
+    /// the next frame's time and input. A writer in `Last` whose state a save
+    /// keeps orders before it.
+    Checkpoint,
 }
 
 impl Plugin for NovaWorldBasePlugin {
@@ -356,16 +362,22 @@ impl Plugin for NovaWorldBasePlugin {
         // dock there too: the comms stack and the skip prompt stand on the
         // dock row's last layout, so a row laid out from the world before the
         // Load put them off their saved place on the first tick. The music
-        // director plays the apply frame from its restored gap and pause
-        // duck, as the saved world plays its first unpaused frame; ticked
-        // before the restore, it lost that frame and lifted the duck a frame
-        // late.
+        // director does not tick under a Load's hold: the save took its
+        // frame's tick, and its waits count real time, which the frames
+        // under the loading screen would add. It plays on from the restored
+        // gap and pause duck on the first tick.
         app.configure_sets(
             Update,
             NovaWorldBaseSystems::Resume
                 .before(ShipAudioSystems)
                 .before(FlightVerbHintSystems)
                 .before(MusicSystems),
+        );
+        app.configure_sets(
+            Update,
+            MusicSystems.run_if(|freeze: Option<Res<ClockFreeze>>| {
+                !ClockFreeze::is_resuming(freeze.as_deref())
+            }),
         );
         // A save carries the HUD's pulse clock; the HUD advances it.
         app.init_resource::<PresentationClock>();
@@ -486,16 +498,12 @@ impl Plugin for NovaWorldBasePlugin {
         );
         // The saved world, native only. Restore runs on the arming frame,
         // after `Cleanup` cleared the ledger and before `Observe` asks the
-        // first cells for their records. The save runs after `Retire`, so the
-        // snapshot sees the window this frame left. The writer is polled
-        // before the snapshot, so a waiting save starts on the frame the
-        // last one finishes. The saved transients come back after `Retire`,
-        // once this frame's sector spawns are applied, and before the save
-        // looks at the window. The player's saved controls come back with
-        // them after the targeting pass, so the restored locks meet their
-        // first sensor pass with their floors held. The save runs after the
-        // goal progress, so a save on a step's met frame holds the facts its
-        // announcement read: both touch `World`.
+        // first cells for their records. The request runs after `Retire`, so
+        // a crossing is wanted on the frame it is made. The saved transients
+        // come back after `Retire`, once this frame's sector spawns are
+        // applied. The player's saved controls come back with them after the
+        // targeting pass, so the restored locks meet their first sensor pass
+        // with their floors held.
         #[cfg(not(target_arch = "wasm32"))]
         app.add_systems(
             Update,
@@ -513,24 +521,41 @@ impl Plugin for NovaWorldBasePlugin {
                 )
                     .chain()
                     .after(NovaWorldSystems::Retire)
+                    // The apply frame's goal, encounter and ledger passes
+                    // run before the restore, so none of them recomputes
+                    // over the restored world on that frame.
                     .after(goal::track_role_goal)
-                    // A save on the frame an encounter fires holds its
-                    // bodies beside the record that names them.
                     .after(EncounterSystems)
-                    // A save on the frame a station turns owned holds the
-                    // books that open for it.
                     .after(StationLedgerSystems),
             ),
+        );
+        // The snapshot is the end of the frame: it sees what this frame's
+        // writers left, before the frame is drawn.
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_systems(
+            Last,
+            save::snapshot_world
+                .run_if(resource_exists::<save::WorldSaveSession>)
+                .in_set(NovaWorldBaseSystems::Checkpoint),
         );
         // A Load puts avian's saved contacts back in its first physics step.
         #[cfg(not(target_arch = "wasm32"))]
         save::contacts_plugin(app);
-        // A Load drops its hold at the end of its apply frame, after every
-        // cue of that frame latched the restored state.
+        // A Load settles its apply frame in `Last`, after every cue of that
+        // frame latched the restored state, and drops its hold at the end of
+        // the first frame no cover hides. Both run after the snapshot: a
+        // frame whose end drops the hold is still a held frame, and a save
+        // waits for the first tick after it.
         #[cfg(not(target_arch = "wasm32"))]
         app.add_systems(
             Last,
-            save::release_applied_resume.run_if(resource_exists::<save::WorldResumeApplied>),
+            (
+                save::settle_applied_resume.run_if(resource_exists::<save::WorldResumeApplied>),
+                save::release_uncovered_resume
+                    .run_if(resource_exists::<save::WorldResumeUncovering>),
+            )
+                .chain()
+                .after(NovaWorldBaseSystems::Checkpoint),
         );
     }
 }

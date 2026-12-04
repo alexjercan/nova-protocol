@@ -93,16 +93,22 @@ pub struct FlightVerbHintSystems;
 /// while the interface or the pause overlay holds the screen a flight key is
 /// read by whatever is up instead - `W` pans the viewer rather than burning.
 ///
+/// A Load's hold is frozen too: the player gets the helm on the frame the
+/// hold drops, and a key pressed under the loading screen is not replayed
+/// into the restored world.
+///
 /// `PauseStates` belongs to `AppBuilder`, and a test rig that adds this plugin
 /// alone has no pause state to read. Absent means nothing can freeze the ship.
 fn sync_flight_context(
     player: Query<(), With<nova_gameplay::markers::PlayerSpaceshipMarker>>,
     pause: Option<Res<State<nova_gameplay::PauseStates>>>,
+    freeze: Option<Res<nova_gameplay::freeze::ClockFreeze>>,
     control: Option<Res<PlayerControlSuspended>>,
     mut active: ResMut<ActiveContexts>,
 ) {
-    let frozen =
-        pause.is_some_and(|state| state.get().is_frozen()) || player_control_is_suspended(control);
+    let frozen = pause.is_some_and(|state| state.get().is_frozen())
+        || nova_gameplay::freeze::ClockFreeze::is_resuming(freeze.as_deref())
+        || player_control_is_suspended(control);
     ActiveContexts::sync(
         &mut active,
         ActionContext::Flight,

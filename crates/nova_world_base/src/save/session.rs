@@ -1,11 +1,15 @@
 //! The open save of one world: when it saves, the snapshot, and the writer.
 //!
 //! A save is wanted on the frame the world first arms with its player, on
-//! every sector crossing, and when the player leaves. One write runs at a
-//! time, off the main thread; the newest request waits behind it and is
-//! snapshotted on the first frame the writer is idle. The snapshot is the
-//! whole world in one frame: the ledger, every live sector, the player, the
-//! canister counter, the chart and the jobs.
+//! every sector crossing, and when the player leaves. The snapshot is the
+//! whole world at the end of one frame, in `Last`, after every writer of
+//! that frame (see [`NovaWorldBaseSystems::Checkpoint`]): the ledger, every
+//! live sector, the player, the canister counter, the chart, the jobs and
+//! what the frame showed. Taking it changes nothing in the world. One write
+//! runs at a time, off the main thread. A snapshot taken while a write runs
+//! waits for it, and a newer snapshot replaces it.
+//!
+//! [`NovaWorldBaseSystems::Checkpoint`]: crate::NovaWorldBaseSystems::Checkpoint
 
 use std::{
     sync::Arc,
@@ -23,9 +27,9 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationStances,
-    Encounters, GameEncounters, GameTradeProfiles, GoalProgress, GoalRecord, JobPostings, Jobs,
-    OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerSpaceshipMarker, RunCheats,
-    ShipCredits, StationMarker, StationVisits, UnsettledBody,
+    ClockFreeze, Encounters, GameEncounters, GameTradeProfiles, GoalProgress, GoalRecord,
+    JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker,
+    PlayerSpaceshipMarker, RunCheats, ShipCredits, StationMarker, StationVisits, UnsettledBody,
 };
 use nova_scenario::prelude::{
     freeze_fleet, freeze_ship, save_music, CurrentScenario, FlownTerms, GameShipDesigns,
@@ -57,9 +61,10 @@ use super::{
 };
 use crate::{station_ledger::StationLedgers, NovaLayeredWorld};
 
-/// How many frames on which virtual time advanced a wanted save waits for
-/// its bodies to settle before it fails. The bound `nova_world` gives a
-/// retiring cell's unsettled bodies.
+/// How many frames a wanted save waits for its bodies to settle before it
+/// fails: frames on which virtual time advanced, and the held frames of a
+/// leave save. The bound `nova_world` gives a retiring cell's unsettled
+/// bodies.
 const SAVE_SETTLING_FRAMES_MAX: u32 = 600;
 
 /// Why a save is wanted.
@@ -117,9 +122,12 @@ pub struct WorldSaveSession {
     /// The generation of the last good save, zero before the first.
     generation: u64,
     writer: Option<Task<Result<u64, String>>>,
+    /// A snapshot taken while `writer` ran. It is written when the writer
+    /// ends; its generation is set then.
+    pending: Option<Box<(WorldSaveHeader, WorldSaveState)>>,
     wanted: Option<SaveReason>,
-    /// Frames on which virtual time advanced while `wanted` waited for a body
-    /// to settle.
+    /// Frames counted against [`SAVE_SETTLING_FRAMES_MAX`] while `wanted`
+    /// waited for a body to settle.
     settling_frames: u32,
     status: WorldSaveStatus,
     /// The world armed with this session's run.
@@ -175,6 +183,7 @@ impl WorldSaveSession {
             role,
             generation,
             writer: None,
+            pending: None,
             wanted: None,
             settling_frames: 0,
             status,
@@ -208,12 +217,15 @@ impl WorldSaveSession {
         }
     }
 
-    /// Never write again. A wanted save is dropped; a write in flight still
-    /// finishes. "Load last save" calls it, so nothing is written before the
-    /// world reopens from disk.
+    /// Never write again. A wanted save and a snapshot that waits for the
+    /// writer are dropped; a write in flight still finishes. "Load last save"
+    /// calls it, so nothing is written before the world reopens from disk,
+    /// and a refused Load calls it, so the world it left is not written over
+    /// the save.
     pub fn stop_saving(&mut self) {
         self.spent = true;
         self.wanted = None;
+        self.pending = None;
         self.settling_frames = 0;
     }
 
@@ -223,17 +235,17 @@ impl WorldSaveSession {
         self.spent
     }
 
-    /// A write is in flight.
+    /// A write is in flight, or a taken snapshot waits for one.
     pub fn is_writing(&self) -> bool {
-        self.writer.is_some()
+        self.writer.is_some() || self.pending.is_some()
     }
 
-    /// No write runs and no save is wanted. Idle is not saved: after
+    /// No write runs or waits and no save is wanted. Idle is not saved: after
     /// [`Self::request_leave`], the leave save is on disk only when the
     /// session is idle AND the status is [`WorldSaveStatus::Saved`]. A leave
     /// save that cannot be taken ends [`WorldSaveStatus::Failed`].
     pub fn is_idle(&self) -> bool {
-        self.writer.is_none() && self.wanted.is_none()
+        !self.is_writing() && self.wanted.is_none()
     }
 
     /// Record one failed save for the player and the log.
@@ -373,15 +385,16 @@ pub fn resume_world(
             (dock_forecasts, contacts),
         ),
         rng,
-        (music, interface),
+        (music, interface, player.view.handback),
     );
 }
 
-/// The save systems in their order: the request, then the writer poll, so a
-/// waiting save is snapshotted on the frame the last write finishes. They
-/// run while a session is open.
+/// The `Update` save systems in their order: the request, then the writer
+/// poll, which starts a waiting snapshot on the frame the last write
+/// finishes. They run while a session is open. The snapshot itself is
+/// [`snapshot_world`], at the end of the frame.
 pub(crate) fn save_systems() -> ScheduleConfigs<ScheduleSystem> {
-    (request_world_save, poll_world_writer, snapshot_world)
+    (request_world_save, poll_world_writer)
         .chain()
         .run_if(resource_exists::<WorldSaveSession>)
 }
@@ -468,22 +481,31 @@ pub(crate) fn request_world_save(
     }
 }
 
-/// Take the snapshot of the wanted save and start its writer, when no writer
-/// runs.
+/// Take the snapshot of the wanted save at the end of this frame, and start
+/// its writer or keep it for the writer that runs.
+///
+/// Runs in `Last` ([`NovaWorldBaseSystems::Checkpoint`]), after every writer
+/// of the frame, so the snapshot is the frame the player saw, and the next
+/// frame's time and input come after it. It only reads the world: what a
+/// save needs settled is settled by the world's own systems on every frame,
+/// saved or not.
 ///
 /// A spent session, no player ship (dead, or not spawned yet) or no armed
 /// world drops the request: there is nothing to save, and the last good save
-/// stays. A body that cannot freeze yet holds the request to a later frame,
-/// for at most [`SAVE_SETTLING_FRAMES_MAX`] frames on which virtual time
-/// advanced.
+/// stays. A body that cannot freeze yet, or a Load that still holds the
+/// world it put back, holds the request to a later frame, for at
+/// most [`SAVE_SETTLING_FRAMES_MAX`] frames on which virtual time advanced.
+/// A leave save takes the world where the pause stopped it: its held frames
+/// count too, so a body that settles only as the world runs fails the leave
+/// save instead of moving it. Frames a Load holds do not count: a Load that
+/// does not finish is refused, and the refusal drops the request.
+///
+/// [`NovaWorldBaseSystems::Checkpoint`]: crate::NovaWorldBaseSystems::Checkpoint
 pub(crate) fn snapshot_world(world: &mut World) {
-    // The chain's run condition is read once, before the request. A leave
-    // that ends the session queues its removal, and the command flush before
-    // this exclusive system can apply it in between.
     let Some(session) = world.get_resource::<WorldSaveSession>() else {
         return;
     };
-    if session.writer.is_some() || session.wanted.is_none() {
+    if session.wanted.is_none() {
         return;
     }
     if session.spent {
@@ -506,22 +528,20 @@ pub(crate) fn snapshot_world(world: &mut World) {
         return;
     };
     let player = *player;
-    // Before anything is copied: the encounter record must name only bodies
-    // the sectors below hold, and a hail job lost with its caller must be
-    // off the jobs. The director reads the ledger on a timer, so a hull
-    // destroyed since its last look is still on the record here.
-    world
-        .run_system_cached(crate::encounters::drop_lost_bodies)
-        .expect("the encounter record and the jobs are session resources");
-    // The camera first: a camera that is not ready waits before the sectors
-    // are copied.
-    let snapshot = CameraView::capture(world)
-        .ok_or_else(|| SectorSnapshotError::Unsettled {
-            label: "the player camera".to_string(),
-            coord: world.resource::<CurrentSector>().0,
-            reason: UnsettledBody {
-                reason: "it is not ready",
-            },
+    let unsettled = |world: &World, label: &str, reason| SectorSnapshotError::Unsettled {
+        label: label.to_string(),
+        coord: world.resource::<CurrentSector>().0,
+        reason: UnsettledBody { reason },
+    };
+    // The frames under a Load's hold show the save it came from: the request
+    // waits for the first tick. Then the camera: a camera that is not ready
+    // waits before the sectors are copied.
+    let snapshot = (!ClockFreeze::is_resuming(world.get_resource::<ClockFreeze>()))
+        .then_some(())
+        .ok_or_else(|| unsettled(world, "the world", "it is still resuming"))
+        .and_then(|()| {
+            CameraView::capture(world)
+                .ok_or_else(|| unsettled(world, "the player camera", "it is not ready"))
         })
         .and_then(|view| {
             let sectors = snapshot_sectors::<NovaLayeredWorld>(world)?;
@@ -576,9 +596,13 @@ pub(crate) fn snapshot_world(world: &mut World) {
     ) = match snapshot {
         Ok(snapshot) => snapshot,
         Err(unsettled @ SectorSnapshotError::Unsettled { .. }) => {
-            let advanced = world.resource::<Time<Virtual>>().delta() > Duration::ZERO;
+            let time = world.resource::<Time<Virtual>>();
+            let advanced = time.delta() > Duration::ZERO;
+            // A Load's hold is bounded by its own refusal, not by this one.
+            let held = time.is_paused() && !ClockFreeze::is_resuming(world.get_resource());
             let mut session = world.resource_mut::<WorldSaveSession>();
-            session.settling_frames += u32::from(advanced);
+            let leave = session.wanted == Some(SaveReason::Leave);
+            session.settling_frames += u32::from(advanced || (leave && held));
             if session.settling_frames > SAVE_SETTLING_FRAMES_MAX {
                 let reason = format!("{unsettled}; it did not settle");
                 session.wanted = None;
@@ -753,6 +777,8 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let chart_summary = SavedChart::of(&chart, &jobs);
 
     let mut session = world.resource_mut::<WorldSaveSession>();
+    // Set again when the write starts: a snapshot that waits for a writer
+    // takes the generation after that writer's.
     let generation = session.generation + 1;
     let header = WorldSaveHeader {
         format: WORLD_SAVE_VERSION.to_string(),
@@ -806,12 +832,20 @@ pub(crate) fn snapshot_world(world: &mut World) {
         music,
         interface,
     };
-    let checked = check_saved_ids(&state)
-        .map_err(|fault| match fault {
-            SavedIdFault::Duplicate(id) => SectorSnapshotError::DuplicateId { id },
-            fault => SectorSnapshotError::InvalidSavedState {
-                reason: fault.to_string(),
-            },
+    let checked = state
+        .player
+        .view
+        .validate()
+        .map_err(|fault| SectorSnapshotError::InvalidSavedState {
+            reason: format!("camera view: {fault}"),
+        })
+        .and_then(|()| {
+            check_saved_ids(&state).map_err(|fault| match fault {
+                SavedIdFault::Duplicate(id) => SectorSnapshotError::DuplicateId { id },
+                fault => SectorSnapshotError::InvalidSavedState {
+                    reason: fault.to_string(),
+                },
+            })
         })
         .and_then(|()| {
             state
@@ -846,16 +880,35 @@ pub(crate) fn snapshot_world(world: &mut World) {
         session.fail(error.to_string());
         return;
     }
-    let folder = session.folder.clone();
-    let lock = Arc::clone(&session._lock);
-    session.writer = Some(IoTaskPool::get().spawn(async move {
-        let written = write_world(&folder, &header, &state).map(|()| generation);
-        drop(lock);
-        written
-    }));
     session.wanted = None;
     session.settling_frames = 0;
     session.status = WorldSaveStatus::Writing;
+    if session.writer.is_some() {
+        if session.pending.is_some() {
+            info!("nova_world_base: a newer snapshot replaces the one waiting for the writer");
+        }
+        session.pending = Some(Box::new((header, state)));
+    } else {
+        session.start_writer(header, state);
+    }
+}
+
+impl WorldSaveSession {
+    /// Write `header` and `state` as the next generation, off the main
+    /// thread.
+    fn start_writer(&mut self, mut header: WorldSaveHeader, mut state: WorldSaveState) {
+        let generation = self.generation + 1;
+        header.generation = generation;
+        state.generation = generation;
+        let folder = self.folder.clone();
+        let lock = Arc::clone(&self._lock);
+        self.writer = Some(IoTaskPool::get().spawn(async move {
+            let written = write_world(&folder, &header, &state).map(|()| generation);
+            drop(lock);
+            written
+        }));
+        self.status = WorldSaveStatus::Writing;
+    }
 }
 
 /// How many ships the player owns parked at stations: every live owned hull
@@ -915,7 +968,8 @@ impl Drop for WorldSaveSession {
     }
 }
 
-/// Record what a finished writer did.
+/// Record what a finished writer did, then start the snapshot that waited
+/// for it. A spent session writes no waiting snapshot.
 pub(crate) fn poll_world_writer(mut session: ResMut<WorldSaveSession>) {
     let Some(writer) = session.writer.as_mut() else {
         return;
@@ -932,5 +986,11 @@ pub(crate) fn poll_world_writer(mut session: ResMut<WorldSaveSession>) {
         Err(reason) => {
             session.fail(reason);
         }
+    }
+    if session.spent {
+        session.pending = None;
+    } else if let Some(pending) = session.pending.take() {
+        let (header, state) = *pending;
+        session.start_writer(header, state);
     }
 }

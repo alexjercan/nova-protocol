@@ -12,7 +12,7 @@ use super::{
     framing::spaceship_camera_rig,
     handback::CameraHandbackBlend,
     mode::SpaceshipCameraControlMode,
-    resume::ResumedCameraView,
+    resume::{ResumedCameraView, SavedCameraHandbackType},
     zoom::ChaseZoom,
 };
 use crate::prelude::HullEnvelopeRadius;
@@ -239,6 +239,11 @@ pub(super) fn insert_camera_controller(
             anchor_pos: resumed.anchor,
             solved: None,
         });
+        if let SavedCameraHandbackType::Active { from, elapsed } = resumed.handback {
+            commands
+                .entity(camera)
+                .insert(CameraHandbackBlend { from, elapsed });
+        }
     }
 }
 

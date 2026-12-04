@@ -24,9 +24,10 @@
 //!
 //! The live record names only bodies a cell holds, live or frozen: a body
 //! that is destroyed comes off it ([`lose_bodies`]) and the record ends
-//! with its last one. A world save runs [`drop_lost_bodies`] before it reads
-//! the record, so its check that every named body is a saved ship holds in
-//! the middle of a fight. For as long as the record names a body no board
+//! with its last one. [`drop_lost_bodies`] reads the ledger on every frame
+//! for a body that does not stand, so a world save's check that every named
+//! body is a saved ship holds in the middle of a fight, and the save itself
+//! changes nothing. For as long as the record names a body no board
 //! draws a job on it (`jobs::FieldBodies`).
 
 use std::collections::BTreeMap;
@@ -124,6 +125,7 @@ impl Plugin for EncounterPlugin {
             Update,
             (
                 answer_hails,
+                drop_lost_bodies,
                 end_encounters,
                 drive_encounters,
                 mark_encounter_bodies,
@@ -1066,11 +1068,11 @@ fn lose_bodies(
 /// ([`lose_bodies`]), reading the ledger now for each body that does not
 /// stand.
 ///
-/// The world save runs it before it reads the record, so a save never names
-/// a body it does not hold: [`end_encounters`] reads the ledger only every
-/// [`LEDGER_LOOK_SECONDS`], and a hull destroyed since its last look is
-/// still on the record.
-#[cfg(not(target_arch = "wasm32"))]
+/// Runs on every frame before [`end_encounters`], which reads the ledger only
+/// every [`LEDGER_LOOK_SECONDS`]. A hull destroyed since that look would
+/// otherwise stay on the record, and a world save taken then would name a
+/// body it does not hold. The save does not run it: a save that took the body
+/// off would change the world it saves.
 pub(crate) fn drop_lost_bodies(
     mut commands: Commands,
     mut record: ResMut<Encounters>,
@@ -1111,8 +1113,8 @@ pub(crate) fn drop_lost_bodies(
 ///
 /// A body whose frozen cell is in the desired window is about to thaw, as
 /// after a Load: the encounter waits for it. The ledger is read at most
-/// every [`LEDGER_LOOK_SECONDS`]; [`drop_lost_bodies`] reads it at once for
-/// a save.
+/// every [`LEDGER_LOOK_SECONDS`]; [`drop_lost_bodies`] has already taken a
+/// lost body off on this frame.
 #[expect(
     clippy::too_many_arguments,
     reason = "one system reading the record, the jobs, the clock, the bodies, the ledger and the player's balance"
@@ -1457,7 +1459,10 @@ mod tests {
         app.add_observer(end_on_hail_drop);
         app.add_observer(|_: On<JobAccepted>, mut raised: ResMut<Raised>| raised.accepted += 1);
         app.add_observer(|_: On<JobHandedIn>, mut raised: ResMut<Raised>| raised.handed_in += 1);
-        app.add_systems(Update, (answer_hails, end_encounters).chain());
+        app.add_systems(
+            Update,
+            (answer_hails, drop_lost_bodies, end_encounters).chain(),
+        );
         let player = app
             .world_mut()
             .spawn((
@@ -2167,27 +2172,17 @@ mod tests {
             "the director's look takes the destroyed raider off"
         );
 
-        // Destroyed between two looks: the director waits for its next
-        // look, and the look a save takes does not.
+        // Destroyed between two looks: it comes off on the next frame, not
+        // at the director's next look.
         app.world_mut().entity_mut(first).despawn();
         app.update();
         assert_eq!(
             record(&app).live.as_ref().unwrap().bodies,
-            raiders[..2],
-            "the director's look is not due"
-        );
-        app.world_mut()
-            .run_system_cached(drop_lost_bodies)
-            .expect("the record and the jobs are resources");
-        assert_eq!(
-            record(&app).live.as_ref().unwrap().bodies,
             raiders[1..2],
-            "the save's look takes it off at once"
+            "a destroyed raider comes off before the director's look is due"
         );
 
-        app.world_mut()
-            .run_system_cached(drop_lost_bodies)
-            .expect("the record and the jobs are resources");
+        app.update();
         assert_eq!(
             record(&app).live.as_ref().unwrap().bodies,
             raiders[1..2],

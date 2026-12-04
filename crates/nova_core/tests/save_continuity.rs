@@ -1004,9 +1004,9 @@ fn sorted_list(text: &str) -> String {
 
 /// Components the reflected read skips, by type:
 ///
-/// - [`FlightPrediction`]: the path the HUD and the Map show. Its seed is a
-///   time on the app's own fixed clock, so [`components`] writes it with the
-///   seed as an age on that clock.
+/// - [`FlightPrediction`]: the path the HUD and the Map show. Its age
+///   reference is a time on the app's own fixed clock, so [`components`]
+///   writes it with its [`FlightPrediction::seed_age`] instead.
 ///
 /// - [`SoundLoop`] and [`LoopVoice`]: an engine hum and its voice link. They
 ///   carry no reflection, so [`components`] writes their text itself: the
@@ -1129,10 +1129,7 @@ fn components<'w>(
         }
     }
     if let Some(path) = entity_ref.get::<FlightPrediction>() {
-        let age = world
-            .resource::<Time<Fixed>>()
-            .elapsed()
-            .checked_sub(path.seed_time);
+        let age = path.seed_age(world.resource::<Time<Fixed>>().elapsed());
         out.push((
             "nova_ship::flight::prediction::FlightPrediction",
             format!(

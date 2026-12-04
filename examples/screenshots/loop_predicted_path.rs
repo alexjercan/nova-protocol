@@ -127,7 +127,7 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(path_script());
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
         app.add_systems(Update, ring::drive_leg_camera);
-        // `Time<Fixed>` is what `FlightPrediction::seed_time` and the holo
+        // `Time<Fixed>` is what `FlightPrediction::age_reference` and the holo
         // ribbon's own `now` are measured in, so the trace reads the same
         // clock rather than a rendered-frame approximation of it.
         app.add_systems(
@@ -223,7 +223,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
 #[derive(Clone)]
 struct PathSnapshot {
     points: Vec<Vec3>,
-    seed_time: Duration,
+    age_reference: Duration,
     sample_interval: f32,
 }
 
@@ -274,29 +274,29 @@ fn trace_track(
         // never stored twice.
         let due = trace.snapshots.last().is_none_or(|snapshot| {
             prediction
-                .seed_time
-                .saturating_sub(snapshot.seed_time)
+                .age_reference
+                .saturating_sub(snapshot.age_reference)
                 .as_secs_f32()
                 >= SNAPSHOT_INTERVAL_SECS
         });
         if due {
             trace.snapshots.push(PathSnapshot {
                 points: prediction.points.clone(),
-                seed_time: prediction.seed_time,
+                age_reference: prediction.age_reference,
                 sample_interval: prediction.sample_interval,
             });
         }
     }
 
     trace.snapshots.retain(|snapshot| {
-        now.saturating_sub(snapshot.seed_time).as_secs_f32() <= FOLLOW_HORIZON_SECS
+        now.saturating_sub(snapshot.age_reference).as_secs_f32() <= FOLLOW_HORIZON_SECS
     });
 
     // Cloned so the comparison loop can freely update `trace.follow_checks` /
     // `trace.worst_follow` without holding the snapshots borrow open.
     let snapshots = trace.snapshots.clone();
     for snapshot in &snapshots {
-        let age = now.saturating_sub(snapshot.seed_time).as_secs_f32();
+        let age = now.saturating_sub(snapshot.age_reference).as_secs_f32();
         let last = snapshot.points.len().saturating_sub(1);
         let grid = (age / snapshot.sample_interval).min(last as f32);
         let low = (grid.floor() as usize).min(last);

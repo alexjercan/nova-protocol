@@ -2,14 +2,14 @@
 //! last save.
 //!
 //! Back to Main Menu, Exit and the window's close button each start a
-//! [`PendingLeave`] instead of leaving at once. The game stays paused, so the
-//! player's input and the ship's systems stay off, but the pause menu's
-//! clock hold is released: bodies settle, and the session takes its leave
-//! save. The way out happens only once that save is on disk. A save that
-//! fails shows why, and the player chooses: try again, or leave without
-//! saving and keep the last good save. After a death the session is spent:
-//! the ways out write nothing, wait only for a write in flight, and keep the
-//! last save.
+//! [`PendingLeave`] instead of leaving at once. The game stays paused, with
+//! its clocks held, so the leave save is the world where the pause stopped
+//! it. A write still running does not move that point: the session keeps the
+//! snapshot until the writer is free. The way out happens only once that save
+//! is on disk. A save that fails shows why, and the player chooses: try
+//! again, or leave without saving and keep the last good save. After a death
+//! the session is spent: the ways out write nothing, wait only for a write in
+//! flight, and keep the last save.
 //!
 //! Load last save (the pause Retry in a saved world, and the primary action of
 //! its Defeat) writes nothing. It waits for a write in flight, drops the
@@ -90,18 +90,17 @@ pub(crate) fn begin_leave(
 /// Finish the pending leave once the session allows it.
 ///
 /// Menu and Exit go only when the session is idle AND saved: a request is
-/// idle only after the leave save itself was taken, so a saved status from
-/// an earlier crossing cannot end the wait. While the save waits, the pause
-/// menu's clock hold is released, so bodies settle; on a failure the hold is
-/// taken back and the overlay asks the player. A spent session wants no leave
-/// save; Menu and Exit go once no write is in flight.
+/// idle only after the leave save itself was taken and written, so a saved
+/// status from an earlier crossing cannot end the wait. The pause menu's
+/// clock hold stays for the whole wait; on a failure the overlay asks the
+/// player. A spent session wants no leave save; Menu and Exit go once no
+/// write is in flight.
 ///
 /// Retry goes once no write is in flight.
 pub(crate) fn drive_pending_leave(
     mut commands: Commands,
     pending: Res<PendingLeave>,
     session: Option<Res<WorldSaveSession>>,
-    mut clocks: Clocks,
     mut state: ResMut<NextState<GameStates>>,
     mut pause: ResMut<NextState<PauseStates>>,
     mut exit: MessageWriter<AppExit>,
@@ -114,11 +113,9 @@ pub(crate) fn drive_pending_leave(
                 if session.is_writing() {
                     return;
                 }
-            } else if !session.is_idle() {
-                clocks.release(FreezeOwner::PauseMenu);
-                return;
-            } else if !matches!(session.status(), WorldSaveStatus::Saved { .. }) {
-                clocks.hold(FreezeOwner::PauseMenu);
+            } else if !session.is_idle()
+                || !matches!(session.status(), WorldSaveStatus::Saved { .. })
+            {
                 return;
             }
             commands.remove_resource::<WorldSaveSession>();

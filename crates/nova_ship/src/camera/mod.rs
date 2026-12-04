@@ -47,7 +47,7 @@ pub use self::{
     mode::{SpaceshipCameraControlMode, WeaponsRaised},
     resume::{
         fixed_overstep, restore_fixed_overstep, CameraView, CameraViewFault, ResumedCameraView,
-        ShownBodyPose,
+        SavedCameraHandbackType, ShownBodyPose,
     },
     rig::{
         ActiveLookRay, CentreRay, ScreenCentreRay, SpaceshipCameraController,
@@ -80,13 +80,13 @@ pub mod prelude {
     pub use super::{
         chase::prelude::*, chase_camera_opening_pose, fixed_overstep, post::prelude::*,
         restore_fixed_overstep, skybox::prelude::*, wasd::prelude::*, wasd_controller::prelude::*,
-        ActiveLookRay, BurnPush, CameraAuthorityPlugin, CameraAuthoritySystems, CameraView,
-        CameraViewFault, CentreRay, ChaseZoom, NovaCameraSystems, ResumedCameraView,
-        ScreenCentreRay, ShownBodyPose, SpaceshipCameraControlMode, SpaceshipCameraController,
-        SpaceshipCameraControllerPlugin, SpaceshipCameraFreeLookInputMarker,
-        SpaceshipCameraInputMarker, SpaceshipCameraNormalInputMarker,
-        SpaceshipCameraTurretInputMarker, SpaceshipRotationInputActiveMarker, WeaponsRaised,
-        CAMERA_HULL_CLEARANCE,
+        ActiveLookRay, BurnPush, CameraAuthorityPlugin, CameraAuthoritySystems,
+        CameraHandbackBlend, CameraView, CameraViewFault, CentreRay, ChaseZoom, NovaCameraSystems,
+        ResumedCameraView, SavedCameraHandbackType, ScreenCentreRay, ShownBodyPose,
+        SpaceshipCameraControlMode, SpaceshipCameraController, SpaceshipCameraControllerPlugin,
+        SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
+        SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
+        SpaceshipRotationInputActiveMarker, WeaponsRaised, CAMERA_HULL_CLEARANCE,
     };
 }
 
@@ -149,8 +149,12 @@ impl Plugin for SpaceshipCameraControllerPlugin {
                 // owns the screen (e.g. the map's orbit drag). Freezing the
                 // derivation holds the last mode; it re-reads held inputs on
                 // unpause.
+                // A Load's hold keeps the saved mode the same way.
                 derive_control_mode_and_raised
-                    .run_if(in_state(nova_gameplay::PauseStates::Unpaused)),
+                    .run_if(in_state(nova_gameplay::PauseStates::Unpaused))
+                    .run_if(|freeze: Option<Res<nova_gameplay::freeze::ClockFreeze>>| {
+                        !nova_gameplay::freeze::ClockFreeze::is_resuming(freeze.as_deref())
+                    }),
                 update_chase_camera_input,
                 sync_spaceship_control_mode,
                 apply_roll_input,

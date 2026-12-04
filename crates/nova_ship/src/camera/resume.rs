@@ -1,12 +1,11 @@
 //! The player's view as a saved world keeps it, and how a Load shows it again.
 //!
-//! The save takes the chase smoothing's anchor as the last displayed frame
+//! The save takes the chase smoothing's anchor as the saved frame's solve
 //! left it, in world space: the point the base chase solve stands the camera
-//! at and eases from. The camera's rotation follows from that anchor and the
-//! ship's pose, which the save keeps, so it is not saved. Shake and a scripted
-//! pose come after the solve, so neither is saved. A Load opens the chase at
-//! that anchor, so its first frame eases and solves as the next frame of the
-//! saved world does.
+//! at and eases from on the next frame. This record seeds the chase solve
+//! rather than storing the final camera transform with shake or a scripted
+//! pose applied. It also keeps any active handback that feeds the solve's
+//! look direction, as that frame advanced it.
 //!
 //! The save also takes each look rig's output as it is, in world space: the
 //! Normal rig the ship steers by, the FreeLook rig, and the Turret rig whose
@@ -23,6 +22,7 @@ use nova_gameplay::prelude::*;
 use super::{
     chase::ChaseCameraState,
     framing::BurnPush,
+    handback::{CameraHandbackBlend, HANDBACK_BLEND_SECONDS},
     rig::{
         SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker,
         SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
@@ -57,20 +57,52 @@ pub struct CameraView {
     pub zoom: f32,
     /// The player ship's burn push: how far the camera leans back.
     pub burn_push: BurnPush,
+    /// Whether the controller is easing from autopilot back to manual look.
+    pub handback: SavedCameraHandbackType,
+}
+
+/// The saved state of the camera controller's handback transition.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub enum SavedCameraHandbackType {
+    /// Manual look has no handback in progress.
+    Inactive,
+    /// Resume the existing blend without reseeding it or resetting its time.
+    Active {
+        /// World-space direction held at disengage.
+        from: Quat,
+        /// Seconds already elapsed in the transition.
+        elapsed: f32,
+    },
 }
 
 impl CameraView {
-    /// The player camera as the last displayed frame showed it, without
-    /// shake or a scripted pose, or `None` while the controller, one of its
-    /// look rigs or a solved pose does not exist yet.
+    /// The player camera as this frame shows it, without shake or a scripted
+    /// pose, or `None` while the controller, one of its look rigs or a solved
+    /// pose does not exist yet.
     ///
-    /// Run it in `Update`: the anchor is then the last displayed frame's.
+    /// Run it at the end of the frame, after the chase solve: the anchor and
+    /// the handback are then this frame's, and a Load's first tick solves
+    /// from them as the saved world's next frame does.
     pub fn capture(world: &mut World) -> Option<Self> {
-        let anchor = world
-            .query_filtered::<&ChaseCameraState, With<SpaceshipCameraController>>()
+        let (state, blend) = world
+            .query_filtered::<
+                (&ChaseCameraState, Option<&CameraHandbackBlend>),
+                With<SpaceshipCameraController>,
+            >()
             .single(world)
-            .ok()
-            .and_then(|state| state.solved.map(|_| state.anchor_pos))?;
+            .ok()?;
+        let anchor = state.solved.map(|_| state.anchor_pos)?;
+        let handback = blend.map_or(SavedCameraHandbackType::Inactive, |blend| {
+            SavedCameraHandbackType::Active {
+                from: blend.from,
+                elapsed: blend.elapsed,
+            }
+        });
         let steer = rig_output::<SpaceshipCameraNormalInputMarker>(world)?;
         let free_look = rig_output::<SpaceshipCameraFreeLookInputMarker>(world)?;
         let turret = rig_output::<SpaceshipCameraTurretInputMarker>(world)?;
@@ -85,6 +117,7 @@ impl CameraView {
             turret,
             zoom: world.resource::<ChaseZoom>().manual,
             burn_push,
+            handback,
         })
     }
 
@@ -92,7 +125,8 @@ impl CameraView {
     ///
     /// A non-finite anchor, a look that is not a finite unit
     /// quaternion, a zoom that is not finite or is outside 1 to
-    /// `CHASE_ZOOM_MAX`, or a burn push no step makes.
+    /// `CHASE_ZOOM_MAX`, a burn push no step makes, or a handback outside its
+    /// active interval.
     pub fn validate(&self) -> Result<(), CameraViewFault> {
         if !self.anchor.is_finite() {
             return Err(CameraViewFault::NonFinitePosition(self.anchor));
@@ -100,6 +134,14 @@ impl CameraView {
         for rotation in [self.steer, self.free_look, self.turret] {
             if !rotation.is_finite() || !rotation.is_normalized() {
                 return Err(CameraViewFault::NonUnitRotation(rotation));
+            }
+        }
+        if let SavedCameraHandbackType::Active { from, elapsed } = self.handback {
+            if !from.is_finite() || !from.is_normalized() {
+                return Err(CameraViewFault::NonUnitRotation(from));
+            }
+            if !(0.0..HANDBACK_BLEND_SECONDS).contains(&elapsed) {
+                return Err(CameraViewFault::InvalidHandbackElapsed(elapsed));
             }
         }
         if !(1.0..=CHASE_ZOOM_MAX).contains(&self.zoom) {
@@ -123,6 +165,8 @@ pub enum CameraViewFault {
     ZoomOutOfRange(f32),
     /// The burn push holds a quiet time or extension no step makes.
     InvalidBurnPush(BurnPush),
+    /// An active handback has a non-finite, negative or completed clock.
+    InvalidHandbackElapsed(f32),
 }
 
 impl std::fmt::Display for CameraViewFault {
@@ -140,6 +184,10 @@ impl std::fmt::Display for CameraViewFault {
             Self::InvalidBurnPush(push) => {
                 write!(f, "the burn push {push:?} is not one a step makes")
             }
+            Self::InvalidHandbackElapsed(elapsed) => write!(
+                f,
+                "the active camera handback elapsed {elapsed} is outside [0, {HANDBACK_BLEND_SECONDS})"
+            ),
         }
     }
 }
@@ -152,8 +200,8 @@ pub struct ResumedCameraView(
     pub CameraView,
 );
 
-/// A body as the last displayed frame showed it: the inputs the camera, the
-/// screen marks and the voices place against besides its physics pose.
+/// A body as the saved frame shows it: the inputs the camera, the screen
+/// marks and the voices place against besides its physics pose.
 ///
 /// A displayed frame shows an interpolated body: its [`Transform`] trails
 /// the physics pose a save keeps by up to one fixed step, blended by the

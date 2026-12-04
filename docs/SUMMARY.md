@@ -12,6 +12,7 @@
 # Architecture
 
 - [Architecture](architecture.md)
+- [Save and Load continuity](save-continuity.md)
 - [Ship sections internals](sections.md)
 - [Scenario engine](scenario-system.md)
 - [Automation harness](automation-harness.md)

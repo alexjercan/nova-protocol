@@ -120,7 +120,7 @@ pub use interface::{
     SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
     SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
-pub(crate) use session::{restore_resumed_world, save_systems};
+pub(crate) use session::{restore_resumed_world, save_systems, snapshot_world};
 pub use session::{resume_world, ResumedWorld, SaveReason, WorldSaveSession, WorldSaveStatus};
 pub use ship_legs::SavedShipLeg;
 pub use ship_orders::{
@@ -128,11 +128,12 @@ pub use ship_orders::{
     SavedShipOrderType,
 };
 pub(crate) use transients::{
-    release_applied_resume, restore_resumed_transients, ResumedTransients, WorldResumeApplied,
+    release_uncovered_resume, restore_resumed_transients, settle_applied_resume, ResumedTransients,
+    WorldResumeApplied, WorldResumeUncovering,
 };
 pub use transients::{
-    FrozenTransient, FrozenTransientType, WorldResumeProgress, WorldResumeRefused,
-    WORLD_RESUME_SECONDS_MAX,
+    FrozenTransient, FrozenTransientType, WorldResumeCoverMarker, WorldResumeProgress,
+    WorldResumeRefused, WORLD_RESUME_SECONDS_MAX,
 };
 
 /// The game release whose save layout this build reads and writes.

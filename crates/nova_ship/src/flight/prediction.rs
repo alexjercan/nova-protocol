@@ -87,8 +87,8 @@ const SAMPLE_TICKS: u32 = 8;
 /// The path the player's autopilot will fly its GOTO, GotoPos or STOP leg on.
 ///
 /// Flown ahead through the same autopilot step, actuator chain and avian
-/// integration as the live ship, from the ship's state at [`Self::seed_time`];
-/// see the module docs for what the run cannot see. Runs from the seed to the
+/// integration as the live ship, from the ship's state at its seed; see the
+/// module docs for what the run cannot see. Runs from the seed to the
 /// end of the leg: for a GOTO the last point is where the leg arrives. Present
 /// only while such a leg flies a player ship with a live flight computer, a
 /// live engine and a measured mass, and only while every well is at rest. A
@@ -110,11 +110,16 @@ pub struct FlightPrediction {
     /// The first point at or after the tick the leg starts braking. `None`
     /// when the leg does not brake.
     pub flip_index: Option<usize>,
-    /// The `Time<Fixed>` elapsed time of the seed state, `points[0]`.
-    pub seed_time: Duration,
+    /// A `Time<Fixed>` elapsed time at or before now that the seed's age is
+    /// kept from: the seed tick for a path this clock flew, the Load tick for
+    /// a restored one. See [`Self::seed_age`].
+    pub age_reference: Duration,
+    /// The age of the seed state, `points[0]`, at [`Self::age_reference`]:
+    /// zero for a path this clock flew, the saved age for a restored one.
+    pub age_at_reference: Duration,
     /// Seconds between two regular points.
     pub sample_interval: f32,
-    /// Seconds from [`Self::seed_time`] to the last point: the predicted tick
+    /// Seconds from the seed state to the last point: the predicted tick
     /// it was flown at, which is off the [`Self::sample_interval`] grid when
     /// the leg ends between two samples.
     pub final_point_time: f32,
@@ -124,6 +129,22 @@ pub struct FlightPrediction {
     /// root's centre of mass, or its docked assembly's while it drives one.
     /// The drawn line starts at this point on the rendered hull.
     pub flown_point: Vec3,
+}
+
+impl FlightPrediction {
+    /// The `Time<Fixed>` time from the seed state, `points[0]`, to `now`.
+    ///
+    /// # Panics
+    ///
+    /// When `now` is before [`Self::age_reference`] (the fixed clock ran
+    /// backwards) or the age overflows a [`Duration`].
+    #[must_use]
+    pub fn seed_age(&self, now: Duration) -> Duration {
+        now.checked_sub(self.age_reference)
+            .expect("the fixed clock runs forward from a predicted path's age reference")
+            .checked_add(self.age_at_reference)
+            .expect("a predicted path's seed age fits in a Duration")
+    }
 }
 
 /// How a predicted leg ends.
@@ -139,8 +160,9 @@ pub enum FlightPredictionEndType {
 }
 
 /// A [`FlightPrediction`] as a save keeps it. The seed is an age on the fixed
-/// clock, so a Load on another fixed clock shows the same points ahead of the
-/// ship. The leg is the saved autopilot order.
+/// clock, so a Load on any fixed clock, even one that has run less than the
+/// age, shows the same points ahead of the ship. The leg is the saved
+/// autopilot order.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -161,14 +183,14 @@ pub struct SavedFlightPrediction {
     pub flown_point: Vec3,
 }
 
-/// The predicted path of `ship` as a save keeps it, once no run is mid-leg:
-/// `None` when it shows none.
+/// The predicted path of `ship` as a save keeps it: `None` when it shows none.
 ///
 /// A run mid-leg keeps state a save does not write, so the save waits for the
 /// frame its run publishes (or fails). Then the next pass seeds a new run from
-/// the live ship in both the saved world and the loaded one. While the clocks
-/// are paused, the save also waits for the run the paused pass seeds on the
-/// frozen tick, and for the pass to drop a path of another leg.
+/// the live ship in both the saved world and the loaded one; the world that
+/// never saved reseeds there too, so the save changes nothing. While the
+/// clocks are paused, the save also waits for the run the paused pass seeds on
+/// the frozen tick, and for the pass to drop a path of another leg.
 ///
 /// # Errors
 ///
@@ -185,7 +207,7 @@ pub fn save_flight_prediction(
     }
     if world.resource::<Time<Virtual>>().is_paused()
         && run.is_some_and(|run| run.seed_time != now)
-        && published.is_none_or(|path| path.seed_time != now)
+        && published.is_none_or(|path| !path.seed_age(now).is_zero())
     {
         return Err("its predicted path reseeds on the frozen tick");
     }
@@ -202,9 +224,7 @@ pub fn save_flight_prediction(
     Ok(Some(SavedFlightPrediction {
         points: path.points.clone(),
         flip_index: path.flip_index,
-        seed_age: now
-            .checked_sub(path.seed_time)
-            .expect("a predicted path seeds on a tick the fixed clock has run"),
+        seed_age: path.seed_age(now),
         sample_interval: path.sample_interval,
         final_point_time: path.final_point_time,
         end: path.end,
@@ -212,14 +232,13 @@ pub fn save_flight_prediction(
     }))
 }
 
-/// Put the saved path of `ship` back, aged on this fixed clock, for the leg
-/// its restored [`Autopilot`] flies. Drops any run: the next pass seeds one
-/// from the live ship, as it does after a run publishes.
+/// Put the saved path of `ship` back, with its saved age at this fixed tick,
+/// for the leg its restored [`Autopilot`] flies. Drops any run: the next pass
+/// seeds one from the live ship, as it does after a run publishes.
 ///
 /// # Panics
 ///
-/// When `saved` is a path and `ship` has no autopilot, or the saved age is
-/// older than this fixed clock.
+/// When `saved` is a path and `ship` has no autopilot.
 pub fn restore_flight_prediction(
     world: &mut World,
     ship: Entity,
@@ -238,9 +257,8 @@ pub fn restore_flight_prediction(
         action: action.expect("a saved predicted path flies the saved autopilot order"),
         points: saved.points.clone(),
         flip_index: saved.flip_index,
-        seed_time: now
-            .checked_sub(saved.seed_age)
-            .expect("a Load resumes on a fixed clock past the saved seed age"),
+        age_reference: now,
+        age_at_reference: saved.seed_age,
         sample_interval: saved.sample_interval,
         final_point_time: saved.final_point_time,
         end: saved.end,
@@ -359,7 +377,8 @@ pub(super) struct FlightPredictionRun {
     pub(super) ticks: u32,
     /// The first predicted tick whose state the leg brakes from.
     braking_tick: Option<u32>,
-    /// See [`FlightPrediction::seed_time`].
+    /// The `Time<Fixed>` elapsed time of the seed state, the published
+    /// [`FlightPrediction::age_reference`].
     seed_time: Duration,
     /// See [`FlightPrediction::flown_point`].
     flown_point: Vec3,
@@ -1044,7 +1063,7 @@ pub(super) fn predict_flight_path(
                 if same_leg
                     && (stale.as_ref().is_some_and(|run| {
                         run.points.is_empty() && run.seed_time == time.elapsed()
-                    }) || published.is_some_and(|path| path.seed_time == time.elapsed()))
+                    }) || published.is_some_and(|path| path.seed_age(time.elapsed()).is_zero()))
                 {
                     continue;
                 }
@@ -1279,7 +1298,8 @@ pub(super) fn predict_flight_path(
             flip_index: run
                 .braking_tick
                 .map(|tick| (tick.div_ceil(SAMPLE_TICKS) as usize).min(last)),
-            seed_time: run.seed_time,
+            age_reference: run.seed_time,
+            age_at_reference: Duration::ZERO,
             sample_interval: SAMPLE_TICKS as f32 * dt,
             final_point_time: run.ticks as f32 * dt,
             end,

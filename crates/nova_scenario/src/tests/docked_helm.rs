@@ -476,7 +476,7 @@ fn fly_predicted_docked_goto(
         if let Some(prediction) = app.world().get::<FlightPrediction>(player) {
             if predictions
                 .last()
-                .is_none_or(|last| last.seed_time != prediction.seed_time)
+                .is_none_or(|last| last.age_reference != prediction.age_reference)
             {
                 predictions.push(prediction.clone());
             }
@@ -504,7 +504,7 @@ fn fly_predicted_docked_goto(
         );
         let seed = elapsed
             .iter()
-            .position(|&time| time == prediction.seed_time)
+            .position(|&time| time == prediction.age_reference)
             .unwrap_or_else(|| panic!("{case}: a prediction seeds on a flown tick"));
         let last = prediction.points.len() - 1;
         let tick_of = |index: usize| {

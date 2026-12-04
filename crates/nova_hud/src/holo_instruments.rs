@@ -165,7 +165,7 @@ pub(crate) fn segment_transform(from: Vec3, to: Vec3) -> Transform {
 /// [`FlightPrediction::final_point_time`]; a point the ship has reached is
 /// behind it.
 fn is_ahead(prediction: &FlightPrediction, now: Duration, index: usize) -> bool {
-    let flown = now.saturating_sub(prediction.seed_time).as_secs_f32();
+    let flown = prediction.seed_age(now).as_secs_f32();
     let point_time = if index + 1 == prediction.points.len() {
         prediction.final_point_time
     } else {
@@ -384,7 +384,8 @@ mod tests {
             final_point_time: (points.len() - 1) as f32 * SAMPLE_INTERVAL,
             points,
             flip_index,
-            seed_time: Duration::ZERO,
+            age_reference: Duration::ZERO,
+            age_at_reference: Duration::ZERO,
             sample_interval: SAMPLE_INTERVAL,
             end: FlightPredictionEndType::Completed,
             flown_point: Vec3::ZERO,
@@ -726,7 +727,7 @@ mod tests {
 
         let target = world.spawn(Position(BENDING_PATH[4])).id();
         let reseeded = FlightPrediction {
-            seed_time: world.resource::<Time<Fixed>>().elapsed(),
+            age_reference: world.resource::<Time<Fixed>>().elapsed(),
             ..prediction(BENDING_PATH.to_vec(), Some(2))
         };
         world.entity_mut(ship).insert((

@@ -433,7 +433,9 @@ plugin test pins the count at one.
   `FreezeOwner::{PauseMenu, Interface, ScenarioLoad, WorldResume}` and stops
   `Time<Virtual>` + `Time<Physics>` while any owner holds, `WorldResume` held
   by a saved world's Load from the moment it arms until every saved sector is
-  live and its transients are back. It has to be named because the
+  live, its transients are back, and no loading cover stands. See
+  [Save and Load continuity](save-continuity.md)
+  for the resume contract. The hold has to be named because the
   surfaces stack - `;` opens the modal over an already-paused game - and the
   handover is a state transition: `OnExit(Paused)` releases the `PauseMenu` hold
   before `OnEnter(Commands)` takes the `Interface` one, and the way back re-takes

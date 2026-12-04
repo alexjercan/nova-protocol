@@ -154,17 +154,19 @@ pub(super) fn on_rotation_input(
     >,
     q_rcs: Query<(), (With<PlayerSpaceshipMarker>, With<RcsActive>)>,
     pause: Res<State<nova_gameplay::PauseStates>>,
+    freeze: Option<Res<nova_gameplay::freeze::ClockFreeze>>,
     control: Option<Res<PlayerControlSuspended>>,
 ) {
     // Observers bypass system-set gating; freeze intent changes while the
-    // pause overlay is up. Releases stay ungated so held keys
-    // clear cleanly during a pause.
+    // pause overlay is up or a Load holds the restored world. Releases stay
+    // ungated so held keys clear cleanly during a pause.
     //
     // Frozen, the rate is ZEROED rather than skipped, for the reason RCS
     // zeroes it below: the integrator applies the rate every frame, so a rate
     // left from a mouse moving as a surface opened kept turning the view while
     // the mouse moved over the pane or the Nova Debug window.
-    if pause.get().is_frozen() {
+    if pause.get().is_frozen() || nova_gameplay::freeze::ClockFreeze::is_resuming(freeze.as_deref())
+    {
         for mut input in &mut q_input {
             if **input != Vec2::ZERO {
                 **input = Vec2::ZERO;

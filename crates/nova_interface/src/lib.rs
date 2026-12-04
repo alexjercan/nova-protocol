@@ -272,8 +272,8 @@ impl Plugin for InterfacePlugin {
         rename::build(app);
         app.add_plugins(sector_notice::SectorNoticePlugin);
 
-        // The world save reads the record in `Update`, as the frame before
-        // wrote it. A record of an interface on screen holds the save until
+        // The world save reads the record at the end of the frame, as this
+        // frame wrote it. A record of an interface on screen holds the save until
         // the record after the close, so no pane changes in between and the
         // close's clears are in it: the window's close button asks for the
         // leave save while the interface is open. A Load's record goes back

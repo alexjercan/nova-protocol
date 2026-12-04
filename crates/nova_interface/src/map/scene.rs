@@ -1006,10 +1006,7 @@ pub(crate) fn map_route_vertices(
     prediction: &FlightPrediction,
     time: &Time<Fixed>,
 ) -> Vec<Vec3> {
-    let flown = time
-        .elapsed()
-        .saturating_sub(prediction.seed_time)
-        .as_secs_f32();
+    let flown = prediction.seed_age(time.elapsed()).as_secs_f32();
     let last = prediction.points.len().saturating_sub(1);
     let ahead: Vec<Vec3> = prediction
         .points

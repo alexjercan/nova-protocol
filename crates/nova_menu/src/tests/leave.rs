@@ -209,13 +209,13 @@ fn on_disk(app: &App, root: &Path) -> (u64, u32) {
 }
 
 /// Back to Main Menu waits for the leave save. While a body cannot freeze
-/// the game stays paused and the player has no input, but virtual time runs,
-/// so the body can settle. The state changes only once the leave save is on
-/// disk. The pause gate stops torpedo guidance, so a torpedo whose target
-/// died before guidance dropped the link does not hold the save: it is
-/// saved on its last known position.
+/// the game stays paused, the player has no input and virtual time stays
+/// held: the save waits for the world where the pause stopped it. The state
+/// changes only once the leave save is on disk. The pause gate stops torpedo
+/// guidance, so a torpedo whose target died before guidance dropped the link
+/// does not hold the save: it is saved on its last known position.
 #[test]
-fn leaving_a_saved_world_waits_for_the_leave_save_with_input_still_paused() {
+fn leaving_a_saved_world_waits_for_the_leave_save_with_the_world_held() {
     let (mut app, root, player) = saved_world();
     app.world_mut()
         .entity_mut(player)
@@ -232,14 +232,11 @@ fn leaving_a_saved_world_waits_for_the_leave_save_with_input_still_paused() {
     }
     assert_eq!(game_state(&app), GameStates::Playing);
     assert_eq!(pause_state(&app), PauseStates::Paused, "input stays off");
+    assert_eq!(clocks_paused(&app), (true, true), "the pause hold stays");
     assert_eq!(
-        clocks_paused(&app),
-        (false, false),
-        "the pause hold is released"
-    );
-    assert!(
-        app.world().resource::<Time<Virtual>>().elapsed() > before,
-        "virtual time advances while the save waits"
+        app.world().resource::<Time<Virtual>>().elapsed(),
+        before,
+        "virtual time stays held while the save waits"
     );
     assert!(matches!(
         session(&app).unwrap().status(),
@@ -327,7 +324,7 @@ fn spawn_torpedo_on_a_dead_target(world: &mut World, owner: Entity, last: Vec3) 
     world.flush();
 }
 
-/// A leave save that fails holds the clock again and shows why. Try again
+/// A leave save that fails keeps the clock held and shows why. Try again
 /// fails the same way; only Leave without saving goes, and the last good
 /// save stays as it was.
 #[test]
@@ -346,7 +343,7 @@ fn a_failed_leave_save_holds_the_clock_and_leaves_only_on_consent() {
     };
     update_until(&mut app, "the failed leave save", failed);
     app.update();
-    assert_eq!(clocks_paused(&app), (true, true), "the hold is taken back");
+    assert_eq!(clocks_paused(&app), (true, true), "the hold stays");
     assert_eq!(game_state(&app), GameStates::Playing);
     assert!(find_named(&mut app, "Leave Without Saving Button").is_some());
 

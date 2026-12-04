@@ -123,8 +123,8 @@ pub fn fixture_styles() -> GameStyles {
 }
 
 /// The production save systems and the transient restore before them, in
-/// their production order, with no streaming before them, and the chase sync
-/// that solves the player camera a save keeps.
+/// their production order, with no streaming before them, the end-of-frame
+/// snapshot, and the chase sync that solves the player camera a save keeps.
 pub struct WorldSaveTestPlugin;
 
 impl Plugin for WorldSaveTestPlugin {
@@ -140,7 +140,13 @@ impl Plugin for WorldSaveTestPlugin {
         );
         app.add_systems(
             Last,
-            save::release_applied_resume.run_if(resource_exists::<save::WorldResumeApplied>),
+            (
+                save::snapshot_world.run_if(resource_exists::<save::WorldSaveSession>),
+                save::settle_applied_resume.run_if(resource_exists::<save::WorldResumeApplied>),
+                save::release_uncovered_resume
+                    .run_if(resource_exists::<save::WorldResumeUncovering>),
+            )
+                .chain(),
         );
         if !app.is_plugin_added::<ChaseCameraPlugin>() {
             app.add_plugins(ChaseCameraPlugin);

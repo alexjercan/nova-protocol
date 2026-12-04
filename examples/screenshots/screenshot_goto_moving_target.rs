@@ -117,7 +117,7 @@ fn main() -> bevy::app::AppExit {
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
         app.add_systems(Update, ring::drive_leg_camera);
         app.add_systems(FixedPostUpdate, refuse_planetoid_contact);
-        // `Time<Fixed>` is what `FlightPrediction::seed_time` is measured in;
+        // `Time<Fixed>` is what `FlightPrediction::age_reference` is measured in;
         // compare only while `Time<Physics>` moves the ship, since a hold's
         // frame still runs its fixed ticks.
         app.add_systems(
@@ -215,7 +215,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
 #[derive(Clone)]
 struct PathSnapshot {
     points: Vec<Vec3>,
-    seed_time: Duration,
+    age_reference: Duration,
     sample_interval: f32,
 }
 
@@ -258,15 +258,15 @@ fn trace_track(
     if let Some(prediction) = prediction {
         let due = trace.snapshots.last().is_none_or(|snapshot| {
             prediction
-                .seed_time
-                .saturating_sub(snapshot.seed_time)
+                .age_reference
+                .saturating_sub(snapshot.age_reference)
                 .as_secs_f32()
                 >= SNAPSHOT_INTERVAL_SECS
         });
         if due {
             trace.snapshots.push(PathSnapshot {
                 points: prediction.points.clone(),
-                seed_time: prediction.seed_time,
+                age_reference: prediction.age_reference,
                 sample_interval: prediction.sample_interval,
             });
             trace.snapshots_taken += 1;
@@ -274,15 +274,18 @@ fn trace_track(
     }
 
     // The newest snapshot stays, so the next one is still spaced from it.
-    let newest = trace.snapshots.last().map(|snapshot| snapshot.seed_time);
+    let newest = trace
+        .snapshots
+        .last()
+        .map(|snapshot| snapshot.age_reference);
     trace.snapshots.retain(|snapshot| {
-        Some(snapshot.seed_time) == newest
-            || now.saturating_sub(snapshot.seed_time).as_secs_f32() <= FOLLOW_HORIZON_SECS
+        Some(snapshot.age_reference) == newest
+            || now.saturating_sub(snapshot.age_reference).as_secs_f32() <= FOLLOW_HORIZON_SECS
     });
 
     let snapshots = trace.snapshots.clone();
     for snapshot in &snapshots {
-        let age = now.saturating_sub(snapshot.seed_time).as_secs_f32();
+        let age = now.saturating_sub(snapshot.age_reference).as_secs_f32();
         if age > FOLLOW_HORIZON_SECS {
             continue;
         }
