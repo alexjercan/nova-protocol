@@ -417,6 +417,11 @@ impl NovaOsAppInput<'_, '_> {
         self.mouse_buttons.pressed(button)
     }
 
+    /// Whether a mouse button went down this frame.
+    pub(crate) fn mouse_just_pressed(&self, button: MouseButton) -> bool {
+        self.mouse_buttons.just_pressed(button)
+    }
+
     /// A held action.
     ///
     /// An unregistered name is simply not pressed. A missing row is a wiring

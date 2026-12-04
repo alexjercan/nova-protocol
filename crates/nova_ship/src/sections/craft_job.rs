@@ -1,10 +1,10 @@
 //! The craft queue a ship runs over game time: any number of steps, each N
 //! batches of one recipe.
 //!
-//! A Make (the Craft view) plans a chain by [`plan_craft`] and pushes its
+//! A craft (the Craft view) plans a chain by [`plan_craft`] and pushes its
 //! steps onto [`ShipCraftQueue`] on the ship root, the craftable
 //! prerequisites first. Every input leaves the stocks and the market at
-//! Make into the step that takes it ([`CraftQueueStep::held`]), and the
+//! Craft into the step that takes it ([`CraftQueueStep::held`]), and the
 //! fees and buys are paid then; the queue holds what it takes, so nothing
 //! can short a running step. [`advance_ship_craft_queues`] runs the front
 //! step on the game clock, so the TAB interface and the pause menu, which
@@ -13,7 +13,7 @@
 //! At each batch end the front step takes one batch from its held inputs,
 //! gives the steps it feeds the units it owes them, the earliest queued
 //! first ([`CraftQueueStep::feeds`]), and adds the rest of the output to
-//! the hold. A Make queues one step per recipe, so a step may feed several. A batch whose rest does not fit the
+//! the hold. A craft queues one step per recipe, so a step may feed several. A batch whose rest does not fit the
 //! hold waits at its end until room frees. Every hull runs its queue, ship
 //! or station. A station step runs only while the hull is docked at, or is,
 //! a living station that offers Craft and whose research opens the recipe
@@ -75,7 +75,7 @@ pub struct CraftQueueStep {
     /// stays at zero. Empty for a top step, one the player asked for.
     pub feeds: BTreeMap<u32, u32>,
     /// The inputs the step holds for its unfinished batches: what left at
-    /// Make, and what its feeding steps made since.
+    /// Craft, and what its feeding steps made since.
     pub held: BTreeMap<ItemDesignId, u32>,
 }
 
@@ -190,7 +190,7 @@ impl ShipCraftQueue {
             .sum()
     }
 
-    /// Every way this queue breaks the rules a Make and the tick keep, for
+    /// Every way this queue breaks the rules a craft and the tick keep, for
     /// the save check: a step at least, unique ids below `next_id`, a known
     /// recipe and batch range per step, every fed step queued after the
     /// steps that feed it and taking their output, held items that are
@@ -392,7 +392,7 @@ pub struct CraftJobSystems;
 ///
 /// When a step names a recipe the loaded catalog lacks, holds less than a
 /// batch takes, or the tick runs before the recipe and item catalogs
-/// loaded: a Make pushes whole chains from loaded recipes, and the save
+/// loaded: a craft pushes whole chains from loaded recipes, and the save
 /// check refuses a queue that breaks [`ShipCraftQueue::faults`].
 pub fn advance_ship_craft_queues(
     time: Res<Time>,
@@ -690,7 +690,7 @@ mod tests {
     }
 
     /// Plan `batches` of `recipe` from the ship's hold and push it, taking
-    /// the inputs out of the hold as a Make does.
+    /// the inputs out of the hold as a craft does.
     fn make(app: &mut App, ship: Entity, recipe: &str, batches: u32) {
         let world = app.world_mut();
         let recipes = world.resource::<GameRecipes>().clone();
@@ -705,8 +705,7 @@ mod tests {
         };
         let plan = plan_craft(
             &recipes,
-            recipes.design(&RecipeDesignId::from(recipe)),
-            batches,
+            &[(recipes.design(&RecipeDesignId::from(recipe)), batches)],
             &stocks,
         )
         .expect("the hold covers the chain");
@@ -731,7 +730,7 @@ mod tests {
         app.world().get::<ShipCraftQueue>(ship)
     }
 
-    /// The inputs leave at Make; each batch end adds the output, and the
+    /// The inputs leave at Craft; each batch end adds the output, and the
     /// queue leaves the ship once its last step is done.
     #[test]
     fn a_step_turns_its_held_inputs_into_output_per_batch_on_the_game_clock() {
@@ -1035,7 +1034,7 @@ mod tests {
         assert_eq!(count(&app, ship, "Panel"), 7);
     }
 
-    /// The save check's rules: a queue a Make pushed passes; one whose step
+    /// The save check's rules: a queue a craft pushed passes; one whose step
     /// holds too little, feeds no later step or repeats an id fails.
     #[test]
     fn a_queue_a_make_could_not_push_has_faults() {

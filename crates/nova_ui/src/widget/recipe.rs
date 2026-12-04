@@ -2,15 +2,21 @@
 //! into a repair. Needs on the left, an arrow with the time (or the cost)
 //! in the middle, what it makes or gives on the right.
 //!
-//! A need tile shows `need N have M`; a need the player is short of frames
-//! itself in the danger tone and paints its `have` figure red. The arrow runs
+//! A need tile shows `xN`, what one run takes. A tile's name ends where the
+//! tile does, so every tile's tooltip names the whole item; a need tile with
+//! a held count adds it on a second line, `Have M`; a need the player is
+//! short of frames itself in the danger tone, paints its count red and adds
+//! `Short, have M`, so the colour is not the only sign. The arrow runs
 //! empty while the recipe waits and fills while it runs ([`RecipeArrow`]).
 //! A repair's out tile carries a gain bar: what the part has, and what the
 //! repair adds.
 //!
 //! A [`recipe_chain`] is the count-only form: one row per craft step, each
 //! tile reading only `xN`, what the step uses or makes, with the step's time
-//! over its arrow and no side labels.
+//! over its arrow and no side labels. A count tile can be short too
+//! ([`RecipeTallyType::CountShort`]): the caller's plan does not cover it.
+//!
+//! [`recipe_need_tiles`] lays need tiles out alone, in a row that wraps.
 //!
 //! The card owns no amount: a caller that makes N puts an
 //! [`amount_row`](super::amount_row) under it, with its confirm verb.
@@ -19,7 +25,7 @@ use bevy::prelude::*;
 
 use super::{
     metrics::TEXT_LABEL, text, TextRole, ThemedImageTint, ThemedRoleFill, ThemedSurface,
-    ThemedText, UiPaintType, UiSurfaceType, UiText,
+    ThemedText, Tooltip, UiPaintType, UiSurfaceType, UiText,
 };
 use crate::theme::{UiColorType, BORDER_W};
 
@@ -31,6 +37,9 @@ const TILE_GAP: f32 = 6.0;
 const SIDE_GAP: f32 = 4.0;
 /// The width of the arrow column.
 const ARROW_W: f32 = 52.0;
+/// The narrowest a tile of [`recipe_need_tiles`] stands before its row
+/// wraps.
+const WRAP_TILE_W: f32 = 160.0;
 /// How far down the arrow sits, so it lines up with the first tile under
 /// the side labels.
 const ARROW_DROP: f32 = 16.0;
@@ -42,8 +51,40 @@ const ARROW_HEAD: [f32; 8] = [10.0, 9.0, 8.0, 6.0, 5.0, 4.0, 3.0, 1.0];
 /// The height of a repair tile's gain bar.
 const GAIN_H: f32 = 6.0;
 
-/// One input of a recipe: an item, how many one run takes, and how many the
-/// player has where the recipe draws from.
+/// What a need tile reads beside its count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecipeTallyType {
+    /// `xN`, with how many the player has where the recipe draws from in
+    /// the tooltip. Short below the need.
+    Have(u32),
+    /// `xN` alone: a count the caller's plan covers.
+    Count,
+    /// `xN`, short: a count the caller's plan does not cover.
+    CountShort,
+}
+
+/// The second tooltip line of a short count tile.
+const SHORT_TOOLTIP: &str = "Short";
+
+/// A tile's hover: the whole item name, which the tile clips, and `tally`
+/// on a second line. It takes the hover and lets the pointer through to the
+/// scroll under it.
+fn tile_hint(name: &str, tally: Option<String>) -> impl Bundle {
+    let tip = match tally {
+        Some(tally) => format!("{name}\n{tally}"),
+        None => name.to_string(),
+    };
+    (
+        Tooltip(tip),
+        Pickable {
+            should_block_lower: false,
+            is_hoverable: true,
+        },
+    )
+}
+
+/// One input of a recipe: an item, how many one run takes, and what the
+/// tile reads beside it.
 #[derive(Clone, Debug)]
 pub struct RecipeNeed {
     /// The item's name.
@@ -54,9 +95,8 @@ pub struct RecipeNeed {
     pub tone: UiColorType,
     /// How many one run takes.
     pub need: u32,
-    /// How many the player has; `None` on a [`recipe_chain`] tile, which
-    /// reads only `xN`.
-    pub have: Option<u32>,
+    /// The held count, or a count alone.
+    pub tally: RecipeTallyType,
 }
 
 impl RecipeNeed {
@@ -67,14 +107,18 @@ impl RecipeNeed {
             icon,
             tone,
             need: count,
-            have: None,
+            tally: RecipeTallyType::Count,
         }
     }
 
-    /// The player has fewer than one run takes. A chain input is never
-    /// short.
+    /// The player has fewer than one run takes, or the caller's plan does
+    /// not cover the count.
     pub fn is_short(&self) -> bool {
-        self.have.is_some_and(|have| have < self.need)
+        match self.tally {
+            RecipeTallyType::Have(have) => have < self.need,
+            RecipeTallyType::Count => false,
+            RecipeTallyType::CountShort => true,
+        }
     }
 }
 
@@ -88,7 +132,7 @@ pub struct RecipeOut {
     /// The icon's tint.
     pub tone: UiColorType,
     /// The count line, as runs of text: `(word, false)` dim, `(figure, true)`
-    /// in body ink. `make 1` is `[("make ", false), ("1", true)]`.
+    /// in body ink. `x1` is `[("x", false), ("1", true)]`.
     pub line: Vec<(String, bool)>,
     /// A repair's gain bar: the share the part has and the share the repair
     /// adds, both `0..=1`.
@@ -96,18 +140,7 @@ pub struct RecipeOut {
 }
 
 impl RecipeOut {
-    /// An item the recipe makes `count` of: `make N`.
-    pub fn make(name: &str, icon: Handle<Image>, tone: UiColorType, count: u32) -> Self {
-        Self {
-            name: name.to_string(),
-            icon,
-            tone,
-            line: vec![("make ".to_string(), false), (count.to_string(), true)],
-            gain: None,
-        }
-    }
-
-    /// A chain output: `xN`.
+    /// An item the recipe makes `count` of: `xN`.
     pub fn count(name: &str, icon: Handle<Image>, tone: UiColorType, count: u32) -> Self {
         Self {
             name: name.to_string(),
@@ -225,6 +258,35 @@ pub fn recipe_card(spec: RecipeSpec) -> impl Bundle {
                 )),
             )),
         ))),
+    )
+}
+
+/// Need tiles alone, with no arrow and no outs: a row that wraps, its
+/// tiles sharing the width, none narrower than [`WRAP_TILE_W`].
+pub fn recipe_need_tiles(needs: Vec<RecipeNeed>) -> impl Bundle {
+    (
+        Node {
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::Wrap,
+            column_gap: px(TILE_GAP),
+            row_gap: px(SIDE_GAP),
+            min_width: px(0),
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn(SpawnIter(needs.into_iter().map(|need| {
+            (
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    flex_grow: 1.0,
+                    flex_basis: px(WRAP_TILE_W),
+                    min_width: px(0),
+                    ..default()
+                },
+                Pickable::IGNORE,
+                Children::spawn(Spawn(need_tile(need))),
+            )
+        }))),
     )
 }
 
@@ -374,11 +436,11 @@ fn count_span(run: String, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// A need tile: `need N have M`, framed red when short; `xN` on a chain
-/// input.
+/// A need tile: `xN`, framed red with a red count when short. Its tooltip
+/// names the item, with the held count or the shortage under it.
 fn need_tile(need: RecipeNeed) -> impl Bundle {
     let short = need.is_short();
-    let have_tone = if short {
+    let count_tone = if short {
         UiColorType::Danger
     } else {
         UiColorType::TextBody
@@ -388,25 +450,24 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
     } else {
         UiSurfaceType::RecipeNeed
     });
-    let line = match need.have {
-        Some(have) => vec![
-            ("need ".to_string(), UiColorType::TextSecondary),
-            (need.need.to_string(), UiColorType::TextBody),
-            (" have ".to_string(), UiColorType::TextSecondary),
-            (have.to_string(), have_tone),
-        ],
-        None => vec![
-            ("x".to_string(), UiColorType::TextSecondary),
-            (need.need.to_string(), UiColorType::TextBody),
-        ],
+    let line = vec![
+        ("x".to_string(), UiColorType::TextSecondary),
+        (need.need.to_string(), count_tone),
+    ];
+    let tally = match need.tally {
+        RecipeTallyType::Have(have) if short => Some(format!("Short, have {have}")),
+        RecipeTallyType::Have(have) => Some(format!("Have {have}")),
+        RecipeTallyType::Count => None,
+        RecipeTallyType::CountShort => Some(SHORT_TOOLTIP.to_string()),
     };
+    let hint = tile_hint(&need.name, tally);
     (
         RecipeNeedTile,
         tile_node(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         surface,
-        Pickable::IGNORE,
+        hint,
         Children::spawn((
             Spawn(tile_icon(need.icon, need.tone)),
             Spawn(tile_words(need.name, line)),
@@ -414,8 +475,8 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
     )
 }
 
-/// An out tile: lit frame with a glow, its count line, and a gain bar for a
-/// repair.
+/// An out tile: lit frame with a glow, its count line, a gain bar for a
+/// repair, and its whole name in its tooltip.
 fn out_tile(out: RecipeOut) -> impl Bundle {
     let line = out
         .line
@@ -430,13 +491,14 @@ fn out_tile(out: RecipeOut) -> impl Bundle {
         })
         .collect();
     let gain = out.gain;
+    let hint = tile_hint(&out.name, None);
     (
         RecipeOutTile,
         tile_node(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         ThemedSurface(UiSurfaceType::RecipeOut),
-        Pickable::IGNORE,
+        hint,
         Children::spawn((
             Spawn(tile_icon(out.icon, out.tone)),
             Spawn(tile_words(out.name, line)),
@@ -662,7 +724,7 @@ mod tests {
             icon: Handle::default(),
             tone: UiColorType::Text,
             need,
-            have: Some(have),
+            tally: RecipeTallyType::Have(have),
         };
         assert!(need(1, 0).is_short());
         assert!(!need(2, 2).is_short());

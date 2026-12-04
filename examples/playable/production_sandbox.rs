@@ -21,25 +21,30 @@
 //!    Steel in red; slot 3 reads Empty and Idle;
 //! 2. the Station select and the State filter narrow the rows; the columns
 //!    stay;
-//! 3. pick a row: the detail's recipe select and Stop sit above the slot's
-//!    recipe card, which counts what HOME holds against what a batch needs.
-//!    Pick a recipe for the empty slot; Stop empties a slot again. On
-//!    OUTPOST's slot the select lists Steel and the other T2 and T3
-//!    recipes dim, with the tier chip, and they take no pick;
-//! 4. Open in: Stations opens HOME on the Stations tab, whose Production
-//!    block lists the slots, Show in Production comes back with HOME's
-//!    slots only, and Buy slot buys slot 4 of 4.
+//! 3. pick a row: above the slot's recipe card, which counts what HOME
+//!    holds against what a batch needs, an empty slot shows the recipe
+//!    select and a slot that runs a recipe, Running or Blocked, its name and
+//!    Stop. Pick a recipe for the empty slot: its name and Stop take the
+//!    select's place; Stop empties the slot and the select comes back. Stop
+//!    OUTPOST's slot: its select lists Steel and the other T2 and T3 recipes
+//!    dim, with the tier chip, and they take no pick;
+//! 4. on the Stations tab HOME's Production block lists the slots, Show in
+//!    Production comes back with HOME's slots only, and Buy slot buys slot 4
+//!    and stays up for slot 5 at 35,000 cr.
 //!
 //! ```text
 //! nix develop --command cargo run --example production_sandbox --features debug
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk waits for the slots, checks the rows, the filters and a recipe pick
-//! on the empty slot, buys HOME's fourth slot from the Stations tab, and
+//! walk waits for the slots, checks the rows and the filters, picks a recipe
+//! for the empty slot and checks that its name and Stop replace the select,
+//! Stops it and checks that the select comes back, checks that the Blocked
+//! slot shows its name and Stop and no select, buys HOME's fourth slot from the Stations tab, checks
+//! that Buy slot stays up for the fifth at the list's last step on, and
 //! shoots `production-game.png` and, in the Hardware theme,
-//! `production-game-hardware.png` with `NOVA_CAPTURE=1`. Then it opens
-//! OUTPOST's recipe select, checks that Steel is dim and takes no pick, and
+//! `production-game-hardware.png` with `NOVA_CAPTURE=1`. Then it stops
+//! OUTPOST's slot, opens its recipe select, checks that Steel is dim and takes no pick, and
 //! shoots `production-picker-hardware.png` and `production-picker.png`, and
 //! exits.
 
@@ -187,20 +192,25 @@ fn stage_the_slots(world: &mut World) {
 mod smoke {
     use std::sync::Arc;
 
+    use bevy::ui::UiGlobalTransform;
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
             pane::InterfacePaneType,
             production::prelude::{
-                ProductionRuntime, SlotKey, PRODUCTION_RECIPE, PRODUCTION_ROW_PREFIX,
-                PRODUCTION_STATE_PREFIX, PRODUCTION_STOP,
+                ProductionRuntime, SlotKey, PRODUCTION_DETAIL, PRODUCTION_HEAD_STATE,
+                PRODUCTION_HEAD_STATION, PRODUCTION_RECIPE, PRODUCTION_RECIPE_NAME,
+                PRODUCTION_ROW_PREFIX, PRODUCTION_STATE_PREFIX, PRODUCTION_STOP,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_BUY_SLOT, STATIONS_SHOW_PRODUCTION,
             },
         },
     };
-    use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID};
+    use nova_ui::{
+        prelude::{EllipsisText, Tooltip, TooltipPanel},
+        theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
+    };
 
     use super::*;
 
@@ -219,6 +229,13 @@ mod smoke {
     const HARDWARE_SHOT: &str = "production-game-hardware.png";
     const PICKER_HARDWARE_SHOT: &str = "production-picker-hardware.png";
     const PICKER_PHOSPHOR_SHOT: &str = "production-picker.png";
+    /// The longer recipe the head round runs in HOME's empty slot.
+    const LONG_RECIPE: &str = "Research pack";
+
+    /// The left edges of the detail head's station cell, its tag, the state
+    /// cell and its chip, by theme, as the theme's first head laid them out.
+    #[derive(Resource, Default, Debug)]
+    struct HeadAnchors(Vec<(String, [f32; 4])>);
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -327,13 +344,33 @@ mod smoke {
         info!("production_sandbox: PASS one row per slot with its state and missing input");
     }
 
-    /// The detail of the picked Torpedo slot: Stop is live, the card
-    /// counts what HOME holds.
+    /// A node named `name` is spawned.
+    fn named(world: &mut World, name: &str) -> bool {
+        let mut names = world.query::<&Name>();
+        names.iter(world).any(|each| each.as_str() == name)
+    }
+
+    /// The recipe name reads `recipe` and no recipe select is up.
+    fn assert_the_name_in_place_of_the_select(world: &mut World, recipe: &str) {
+        assert_eq!(
+            texts_under(world, PRODUCTION_RECIPE_NAME),
+            [recipe],
+            "production_sandbox: the detail names the slot's recipe"
+        );
+        assert!(
+            !named(world, PRODUCTION_RECIPE),
+            "production_sandbox: a slot that runs a recipe shows no recipe select"
+        );
+    }
+
+    /// The detail of the picked Blocked Torpedo slot: its name and a live
+    /// Stop in place of the select, the card counts what HOME holds.
     fn assert_the_detail(world: &mut World) {
         assert!(
             live(world, PRODUCTION_STOP),
             "production_sandbox: Stop is live on a slot that runs a recipe"
         );
+        assert_the_name_in_place_of_the_select(world, "Torpedo");
         let detail = texts_under(
             world,
             nova_protocol::nova_interface::production::prelude::PRODUCTION_DETAIL,
@@ -344,7 +381,250 @@ mod smoke {
                 "production_sandbox: the detail reads {word}: {detail:?}"
             );
         }
-        info!("production_sandbox: PASS the detail holds the select, Stop and the recipe card");
+        info!(
+            "production_sandbox: PASS the Blocked slot's detail holds its name, Stop and the \
+             recipe card, and no select"
+        );
+    }
+
+    /// The laid-out box of what the node named `cell` shows: its child that
+    /// is not its hover panel, which a clipped cell does not shrink.
+    fn content_rect(world: &mut World, cell: &str) -> Rect {
+        let mut named = world.query::<(&Name, &Children)>();
+        let children: Vec<Entity> = named
+            .iter(world)
+            .find(|(name, _)| name.as_str() == cell)
+            .map(|(_, children)| children.to_vec())
+            .unwrap_or_default();
+        let child = children
+            .into_iter()
+            .find(|child| !world.entity(*child).contains::<TooltipPanel>())
+            .unwrap_or_else(|| panic!("production_sandbox: {cell} holds its content"));
+        let node = world.get::<ComputedNode>(child).expect("laid out");
+        let at = world.get::<UiGlobalTransform>(child).expect("placed");
+        let scale = node.inverse_scale_factor() * world.resource::<UiScale>().0;
+        let rect = Rect::from_center_size(at.translation * scale, node.size() * scale);
+        assert!(
+            rect.width() > 0.0,
+            "production_sandbox: {cell}'s content is laid out: {rect:?}"
+        );
+        rect
+    }
+
+    /// The hover hint of the node named `name`.
+    fn hint(world: &mut World, name: &str) -> Option<String> {
+        let mut hints = world.query::<(&Name, &Tooltip)>();
+        hints
+            .iter(world)
+            .find(|(each, _)| each.as_str() == name)
+            .map(|(_, tooltip)| tooltip.0.clone())
+    }
+
+    /// The detail head reads `recipe` and `state` on a 1920x1080 window at
+    /// scale 1.0. The tag and the chip fit their tracks, the recipe ends
+    /// before the station, and the station cell, its tag, the state cell and
+    /// its chip stand where the theme's first head put them.
+    fn assert_head(world: &mut World, recipe: &str, state: &str) {
+        let window = world
+            .query_filtered::<&Window, With<bevy::window::PrimaryWindow>>()
+            .single(world)
+            .expect("one primary window");
+        let shape = (
+            window.resolution.width(),
+            window.resolution.height(),
+            window.resolution.scale_factor(),
+        );
+        let ui_scale = world.resource::<UiScale>().0;
+        assert_eq!(
+            (shape, ui_scale),
+            ((1920.0, 1080.0, 1.0), 1.0),
+            "production_sandbox: the head frames are 1920x1080 at scale 1.0"
+        );
+        let detail = texts_under(world, PRODUCTION_DETAIL);
+        assert!(
+            detail.iter().any(|text| text == recipe) && detail.iter().any(|text| text == state),
+            "production_sandbox: the head reads {recipe} and {state}: {detail:?}"
+        );
+        let station = ui_node_rect(world, PRODUCTION_HEAD_STATION).expect("the station cell");
+        let state_cell = ui_node_rect(world, PRODUCTION_HEAD_STATE).expect("the state cell");
+        let tag = content_rect(world, PRODUCTION_HEAD_STATION);
+        let chip = content_rect(world, PRODUCTION_HEAD_STATE);
+        assert!(
+            tag.max.x <= station.max.x + 0.5 && chip.max.x <= state_cell.max.x + 0.5,
+            "production_sandbox: {recipe} {state}: the tag {tag:?} and the chip {chip:?} fit \
+             their tracks {station:?} {state_cell:?}"
+        );
+        assert_eq!(
+            hint(world, PRODUCTION_HEAD_STATION).as_deref(),
+            Some("HOME"),
+            "production_sandbox: the station cell's hover reads the whole name"
+        );
+        let mut title = world.query::<(&ChildOf, &EllipsisText)>();
+        let title_cell = title
+            .iter(world)
+            .find(|(_, text)| text.0 == recipe)
+            .map(|(parent, _)| parent.parent())
+            .expect("production_sandbox: the head's title cell");
+        let title_rect = {
+            let node = world.get::<ComputedNode>(title_cell).expect("laid out");
+            let at = world.get::<UiGlobalTransform>(title_cell).expect("placed");
+            let scale = node.inverse_scale_factor() * ui_scale;
+            Rect::from_center_size(at.translation * scale, node.size() * scale)
+        };
+        assert!(
+            title_rect.max.x <= station.min.x + 0.5,
+            "production_sandbox: the recipe track {title_rect:?} ends before the station \
+             {station:?}"
+        );
+        if recipe != "Empty" {
+            let full = world.get::<Tooltip>(title_cell).map(|hint| hint.0.clone());
+            assert_eq!(
+                full.as_deref(),
+                Some(recipe),
+                "production_sandbox: the recipe's hover reads its whole name"
+            );
+        }
+        let theme = world.resource::<SelectedUiTheme>().0.clone();
+        let anchors = [station.min.x, tag.min.x, state_cell.min.x, chip.min.x];
+        let known = world
+            .get_resource_or_init::<HeadAnchors>()
+            .0
+            .iter()
+            .find(|(each, _)| *each == theme)
+            .map(|(_, first)| *first);
+        match known {
+            None => world
+                .resource_mut::<HeadAnchors>()
+                .0
+                .push((theme.clone(), anchors)),
+            Some(first) => assert!(
+                first.iter().zip(anchors).all(|(a, b)| (a - b).abs() < 0.5),
+                "production_sandbox: {theme} {recipe} {state} moved the head: {anchors:?}, \
+                 first {first:?}"
+            ),
+        }
+        info!(
+            "production_sandbox: PASS {theme} head of {recipe} {state}: station cell, tag, state \
+             cell, chip at x {anchors:?}; tag {:.1} of {:.1} px, chip {:.1} of {:.1} px",
+            tag.width(),
+            station.width(),
+            chip.width(),
+            state_cell.width()
+        );
+    }
+
+    /// Pick HOME's slot `slot`, then check and shoot its head as `shot`.
+    fn head_beat(
+        script: AutopilotPlugin<GameStates>,
+        slot: usize,
+        recipe: &'static str,
+        state: &'static str,
+        shot: String,
+    ) -> AutopilotPlugin<GameStates> {
+        let written = shot.clone();
+        script
+            .step(format!(
+                "production sandbox: pick HOME's slot {} for the head",
+                slot + 1
+            ))
+            .on_enter(move |world: &mut World| pick(world, HOME_ID, slot))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!(
+                "production sandbox: check and shoot the {recipe} head"
+            ))
+            .on_enter(move |world: &mut World| {
+                assert_head(world, recipe, state);
+                shoot(world, &shot);
+            })
+            .until(shot_written(written))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+    }
+
+    /// Switch the theme to `theme` and let it repaint.
+    fn theme_beat(
+        script: AutopilotPlugin<GameStates>,
+        theme: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        script
+            .step(format!(
+                "production sandbox: switch the head round to {theme}"
+            ))
+            .on_enter(move |world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = theme.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+    }
+
+    /// Pick HOME's slot 3, run [`LONG_RECIPE`] in it, then check and shoot
+    /// its head as `shot`.
+    fn long_beat(script: AutopilotPlugin<GameStates>, shot: String) -> AutopilotPlugin<GameStates> {
+        let written = shot.clone();
+        script
+            .step("production sandbox: pick HOME's empty slot for the longer recipe")
+            .on_enter(|world: &mut World| pick(world, HOME_ID, 2))
+            .until(ui_node_present(PRODUCTION_RECIPE))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "production sandbox: open the empty slot's recipe list for the head",
+                PRODUCTION_RECIPE,
+                ui_node_present(option(LONG_RECIPE)),
+                BEAT_SECS,
+            )
+            .click_named(
+                "production sandbox: run the longer recipe",
+                &option(LONG_RECIPE),
+                ui_node_present(PRODUCTION_RECIPE_NAME),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the longer recipe")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check and shoot the longer head")
+            .on_enter(move |world: &mut World| {
+                let run = texts_under(world, PRODUCTION_DETAIL);
+                let state = ["Running", "Blocked"]
+                    .into_iter()
+                    .find(|word| run.iter().any(|text| text == word))
+                    .expect("production_sandbox: the longer recipe runs or waits");
+                assert_head(world, LONG_RECIPE, state);
+                shoot(world, &shot);
+            })
+            .until(shot_written(written))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .click_named(
+                "production sandbox: Stop the longer recipe",
+                PRODUCTION_STOP,
+                when(|world| {
+                    books(world, HOME_ID).is_some_and(|books| books.slots[2].make.is_none())
+                }),
+                BEAT_SECS,
+            )
+    }
+
+    /// The head round, in Phosphor then in Hardware: Running Graphite,
+    /// Blocked Torpedo, the Idle empty slot, then the longer Research pack in
+    /// it, which Stop empties again. Each head keeps its station and state
+    /// where the theme's first put them; each is shot as
+    /// `production-head-<state>-<theme>.png`.
+    fn head_round(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let mut script = script;
+        for (theme, tag) in [
+            (PHOSPHOR_THEME_ID, "phosphor"),
+            (HARDWARE_THEME_ID, "hardware"),
+        ] {
+            script = theme_beat(script, theme);
+            let shot = |what: &str| format!("production-head-{what}-{tag}.png");
+            script = head_beat(script, 0, "Graphite", "Running", shot("running"));
+            script = head_beat(script, 1, "Torpedo", "Blocked", shot("blocked"));
+            script = head_beat(script, 2, "Empty", "Idle", shot("idle"));
+            script = long_beat(script, shot("long"));
+        }
+        theme_beat(script, PHOSPHOR_THEME_ID)
     }
 
     /// The name of a select's list row for `option`.
@@ -399,7 +679,7 @@ mod smoke {
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
-        AutopilotPlugin::<GameStates>::new()
+        let script = AutopilotPlugin::<GameStates>::new()
             .step("production sandbox: load the void, dock and stage the slots")
             .enter(GameStates::Loading)
             .until(when(slots_stand))
@@ -430,6 +710,17 @@ mod smoke {
                 when(|world| home_slot_makes(world, 2, PICKED_RECIPE)),
                 BEAT_SECS,
             )
+            .step("production sandbox: the name and Stop replace the select")
+            .until(ui_node_present(PRODUCTION_RECIPE_NAME))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: check the picked slot's detail")
+            .on_enter(|world: &mut World| {
+                assert_the_name_in_place_of_the_select(world, "Frame");
+                info!("production_sandbox: PASS a pick shows the recipe's name and Stop, no select");
+            })
+            .until(frames(1))
+            .add()
             .click_named(
                 "production sandbox: Stop slot 3",
                 PRODUCTION_STOP,
@@ -438,19 +729,26 @@ mod smoke {
                 }),
                 BEAT_SECS,
             )
+            .step("production sandbox: the select comes back on the stopped slot")
+            .until(ui_node_present(PRODUCTION_RECIPE))
+            .deadline(BEAT_SECS)
+            .add()
             .step("production sandbox: the pick and Stop landed")
             .on_enter(|_: &mut World| {
                 info!("production_sandbox: PASS a recipe pick fills the empty slot and Stop empties it");
             })
             .until(frames(1))
-            .add()
+            .add();
+        head_round(script)
             .click_named(
                 "production sandbox: filter Blocked",
                 &format!("{PRODUCTION_STATE_PREFIX}Blocked"),
                 when(|world| {
                     world
                         .get_resource::<ProductionRuntime>()
-                        .is_some_and(|runtime| runtime.picked.as_ref().is_some_and(|key| key.slot == 1))
+                        .is_some_and(|runtime| {
+                            runtime.picked.as_ref().is_some_and(|key| key.slot == 1)
+                        })
                 }),
                 BEAT_SECS,
             )
@@ -517,15 +815,21 @@ mod smoke {
                 when(|world| books(world, HOME_ID).is_some_and(|books| books.slots.len() == 4)),
                 BEAT_SECS,
             )
-            .step("production sandbox: Buy slot hides at the limit")
-            .until(when(|world| {
-                world
-                    .try_query::<&Name>()
-                    .is_some_and(|mut names| {
-                        !names.iter(world).any(|name| name.as_str() == STATIONS_BUY_SLOT)
-                    })
-            }))
+            .step("production sandbox: Buy slot stays past the list")
+            .until(ui_node_present(STATIONS_BUY_SLOT))
             .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: check the fifth slot's price")
+            .on_enter(|world: &mut World| {
+                let table = world.resource::<GamePriceTable>();
+                assert_eq!(
+                    table.0.stations.next_slot_price_cr(4),
+                    Some(35_000),
+                    "production_sandbox: past the list a slot adds the last step"
+                );
+                info!("production_sandbox: PASS Buy slot stays up for slot 5 at 35,000 cr");
+            })
+            .until(frames(1))
             .add()
             .click_named(
                 "production sandbox: show HOME in Production",
@@ -545,14 +849,26 @@ mod smoke {
                     "production_sandbox: Show in Production lists HOME's four slots only"
                 );
                 info!(
-                    "production_sandbox: PASS Buy slot buys slot 4 of 4 and Show in Production \
-                     lists HOME's slots"
+                    "production_sandbox: PASS Buy slot buys slot 4 and Show in Production lists \
+                     HOME's slots"
                 );
             })
             .until(frames(1))
             .add()
             .step("production sandbox: open OUTPOST's slot")
             .on_enter(|world: &mut World| pick(world, OUTPOST_ID, 0))
+            .until(ui_node_present(PRODUCTION_STOP))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "production sandbox: Stop OUTPOST's slot",
+                PRODUCTION_STOP,
+                when(|world| {
+                    books(world, OUTPOST_ID).is_some_and(|books| books.slots[0].make.is_none())
+                }),
+                BEAT_SECS,
+            )
+            .step("production sandbox: OUTPOST's select comes back")
             .until(ui_node_present(PRODUCTION_RECIPE))
             .deadline(BEAT_SECS)
             .add()

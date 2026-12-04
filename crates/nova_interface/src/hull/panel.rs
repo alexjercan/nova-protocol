@@ -2,9 +2,10 @@
 //! Section panel for the picked section.
 //!
 //! The Hull panel names the flown ship (or the hull an offer's Info shows,
-//! read-only) with its section count, the hull's integrity, how many
-//! sections are damaged and how many are missing. Its In progress table
-//! (`super::repair_jobs`) and Missing table (`super::rebuild`) follow.
+//! read-only) with its section count, the hull's integrity, and how many
+//! sections are damaged and how many are missing, each only above zero. Its
+//! In progress table (`super::repair_jobs`) and Missing table
+//! (`super::rebuild`) follow, each only while it has a row.
 //!
 //! The Section panel shows the picked section: its code, name, a state chip
 //! while it is damaged and its integrity bar, then Type, Size and Mass. Its
@@ -39,7 +40,7 @@ use crate::{
     icons::{InterfaceIcons, SectionIconType},
     inventory::category_color,
     pane::gated_verb,
-    rename::{editing, spawn_rename, RenameEdits, RenamePlaceType},
+    rename::{editing, rename_title, RenameEdits, RenamePlaceType},
 };
 
 /// The name of the Hull panel's summary, for driven runs.
@@ -66,7 +67,7 @@ pub(crate) struct SummaryView {
     /// The lost design sections; `None` for a hull shown read-only, which
     /// has no design to lose from.
     missing: Option<usize>,
-    /// The hull its Name block renames: the controlled hull while the
+    /// The hull its title renames: the controlled hull while the
     /// player owns it; `None` for a hull shown read-only or a hire.
     rename: Option<HullRenameTargetType>,
 }
@@ -120,6 +121,10 @@ pub(crate) enum SalvageShown {
 /// nothing.
 #[derive(Component, Default)]
 pub(crate) struct HullSalvageRows(Option<SalvageShown>);
+
+/// The width of the Hull head's name, and of its field while open: a longer
+/// name ends in an ellipsis.
+const HEAD_NAME_W: f32 = 320.0;
 
 /// The Remove block's table columns.
 const SALVAGE_COLUMNS: &[TableColumn] = &[
@@ -319,8 +324,8 @@ pub(crate) fn update_hull_summary(
         if shown.0.as_ref() == Some(&view) {
             continue;
         }
-        // A rebuild would drop a name typed into the hull's Name field and
-        // the press on its Rename.
+        // A rebuild would drop a name typed into the hull's title field and
+        // its commit.
         let same_hull = shown
             .0
             .as_ref()
@@ -331,35 +336,71 @@ pub(crate) fn update_hull_summary(
         commands.entity(entity).despawn_children();
         let drawn = view.clone();
         commands.entity(entity).with_children(|summary| {
-            summary
-                .spawn(detail_head(
-                    &drawn.name,
-                    &format!("{} {}", drawn.sections, sections_unit(drawn.sections)),
-                ))
-                .with_children(|head| {
-                    head.spawn(tag(drawn.kind, UiColorType::TextSecondary))
-                        .entry::<Node>()
-                        .and_modify(|mut node| node.margin.left = Val::Auto);
-                });
+            let sub = format!("{} {}", drawn.sections, sections_unit(drawn.sections));
+            let mut head = match drawn.rename.clone() {
+                // One line that never wraps: the name gives way first and
+                // ends in an ellipsis, the pen stays beside it.
+                Some(target) => {
+                    let mut head = summary.spawn((
+                        Node {
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            column_gap: px(metrics::GAP),
+                            min_height: px(metrics::CONTROL_H),
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                    ));
+                    head.with_children(|head| {
+                        // A set width, not a cap: the open title hides the
+                        // name, and a field in a cell sized to its content
+                        // folds to the name's width.
+                        head.spawn((
+                            Node {
+                                width: px(HEAD_NAME_W),
+                                min_width: px(0),
+                                flex_shrink: 1.0,
+                                flex_direction: FlexDirection::Column,
+                                ..default()
+                            },
+                            Pickable::IGNORE,
+                        ))
+                        .with_child(rename_title(
+                            target,
+                            &drawn.name,
+                            RenamePlaceType::Hull,
+                        ));
+                        head.spawn(detail_sub(sub));
+                    });
+                    head
+                }
+                None => summary.spawn(detail_head(&drawn.name, &sub)),
+            };
+            head.with_children(|head| {
+                head.spawn(tag(drawn.kind, UiColorType::TextSecondary))
+                    .entry::<Node>()
+                    .and_modify(|mut node| node.margin.left = Val::Auto);
+            });
             spawn_kv(
                 summary,
                 "Hull",
                 text(format!("{}%", drawn.hull_pct), TextRole::Value),
             );
-            spawn_kv(
-                summary,
-                "Damaged",
-                value_unit(drawn.damaged.to_string(), sections_unit(drawn.damaged)),
-            );
-            if let Some(missing) = drawn.missing {
+            // A zero count says nothing the player can act on: no row.
+            if drawn.damaged > 0 {
+                spawn_kv(
+                    summary,
+                    "Damaged",
+                    value_unit(drawn.damaged.to_string(), sections_unit(drawn.damaged)),
+                );
+            }
+            if let Some(missing) = drawn.missing.filter(|missing| *missing > 0) {
                 spawn_kv(
                     summary,
                     "Missing",
                     value_unit(missing.to_string(), sections_unit(missing)),
                 );
-            }
-            if let Some(target) = drawn.rename.clone() {
-                spawn_rename(summary, target, &drawn.name, RenamePlaceType::Hull);
             }
         });
         shown.0 = Some(view.clone());
@@ -803,7 +844,7 @@ fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipeSpec
             icon: icons.category(card.category),
             tone: category_color(card.category),
             need: card.need,
-            have: Some(card.have),
+            tally: RecipeTallyType::Have(card.have),
         }],
         over: format!("{} s", card.secs),
         under: String::new(),

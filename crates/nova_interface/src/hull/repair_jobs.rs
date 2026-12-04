@@ -1,6 +1,7 @@
 //! The Hull panel's In progress table: one row per running repair job of
-//! the player ship, with its section code, its work, its progress bar, its
-//! time left and Cancel.
+//! the player ship, with its section code, its work (a plate Repair or a
+//! field Rebuild), its progress bar, its time left and Cancel. The block,
+//! its head included, is hidden while no job runs.
 //!
 //! The jobs themselves live in `nova_ship` ([`ShipRepairJobs`]) and run on
 //! the game clock, so the TAB interface that shows this table holds them. A
@@ -44,13 +45,17 @@ const JOB_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Px(66.0)).end(),
 ];
 
-/// Build the In progress block: [`update_hull_repair_jobs`] fills it.
+/// Build the In progress block, hidden until a job runs:
+/// [`update_hull_repair_jobs`] fills it.
 pub(crate) fn spawn_hull_repair_jobs(panel: &mut ChildSpawnerCommands) {
-    panel.spawn((
-        HullRepairJobRows::default(),
-        Name::new(HULL_REPAIR_JOBS),
-        block(),
-    ));
+    panel
+        .spawn((
+            HullRepairJobRows::default(),
+            Name::new(HULL_REPAIR_JOBS),
+            block(),
+        ))
+        .entry::<Node>()
+        .and_modify(|mut node| node.display = Display::None);
 }
 
 /// The work word of `job`: `Repair` for plates, `Rebuild` for a field
@@ -68,30 +73,38 @@ fn job_left(job: &RepairJob) -> String {
 }
 
 /// Respawn the In progress block when a job starts or ends, and fill each
-/// row's bar and time left. With no job the table keeps its heads and the
-/// head counts 0.
+/// row's bar and time left. The block is hidden while no job runs, so an
+/// empty head never shows.
 pub(crate) fn update_hull_repair_jobs(
     mut commands: Commands,
     q_player: Query<
         (Entity, Option<&ShipRepairJobs>),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
-    mut q_rows: Query<(Entity, &mut HullRepairJobRows)>,
+    mut q_rows: Query<(Entity, &mut HullRepairJobRows, &mut Node)>,
     mut q_time: Query<(&HullRepairJobTime, &mut Text)>,
     mut q_bar: Query<(&HullRepairJobBar, &mut Bar)>,
 ) {
-    let Ok((rows_entity, mut shown)) = q_rows.single_mut() else {
+    let Ok((rows_entity, mut shown, mut node)) = q_rows.single_mut() else {
         return;
     };
     let (player, jobs) = match q_player.single() {
         Ok((player, jobs)) => (Some(player), jobs.map_or(&[][..], |jobs| jobs.0.as_slice())),
         Err(_) => (None, &[][..]),
     };
+    let display = if jobs.is_empty() {
+        Display::None
+    } else {
+        Display::Flex
+    };
+    if node.display != display {
+        node.display = display;
+    }
     let keys: Vec<RepairJobKey> = jobs.iter().map(RepairJob::key).collect();
     if shown.0.as_ref() != Some(&keys) {
         commands.entity(rows_entity).despawn_children();
         commands.entity(rows_entity).with_children(|block| {
-            spawn_block_header(block, "In progress", jobs.len().to_string(), |_| {});
+            spawn_block_header(block, "In progress", "", |_| {});
             let cols = JOB_COLUMNS;
             block.spawn(data_table(cols, None)).with_children(|table| {
                 let Some(player) = player else {

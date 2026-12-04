@@ -13,8 +13,8 @@ use nova_assets::items::{item_pack_faults, ItemPack};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     price_table_faults, trade_profile_faults, ConsumableDesign, EncounterDesign, GameItems,
-    GameResearchTree, GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign, ResearchNodeDesign,
-    ResearchPackDesign, SectionClass, TradeProfileDesign,
+    GameRecipes, GameResearchTree, GameTradeProfiles, ItemDesign, PriceTable, RecipeDesign,
+    ResearchNodeDesign, ResearchPackDesign, SectionClass, TradeProfileDesign,
 };
 use nova_input::prelude::InputSource;
 use nova_mod_format::{
@@ -462,6 +462,12 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
     }
     visible_stations.extend(bundle.stations.iter());
     let known_research = visible_research(bundle, all);
+    // The sites a section recipe's full expansion is planned at, from the
+    // stations and research this bundle sees.
+    let craft_sites = nova_scenario::prelude::section_craft_sites(
+        &known_research,
+        visible_stations.iter().map(|station| &station.design),
+    );
     let known_stations = KnownStationDesigns::from_configs(visible_stations, &known_research);
 
     // Visible items: the catalog the merge builds when this bundle loads with
@@ -470,6 +476,12 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         effective_bundles(bundle, all)
             .into_iter()
             .flat_map(|walked| walked.items.iter().cloned()),
+    );
+    // Visible recipes, the same overlay: what the merge publishes.
+    let known_recipes = GameRecipes::new(
+        effective_bundles(bundle, all)
+            .into_iter()
+            .flat_map(|walked| walked.recipes.iter().cloned()),
     );
 
     let known_styles = visible_catalog(bundle, all);
@@ -742,6 +754,14 @@ fn lint_bundle(bundle: &WalkedBundle, all: &[WalkedBundle]) -> Vec<(String, Lint
         for issue in nova_scenario::prelude::lint_section_recipe(
             section,
             &known_items,
+            section.base.id.as_str(),
+        ) {
+            issues.push((bundle.id.clone(), issue));
+        }
+        for issue in nova_scenario::prelude::lint_section_requirements(
+            section,
+            &known_recipes,
+            &craft_sites,
             section.base.id.as_str(),
         ) {
             issues.push((bundle.id.clone(), issue));

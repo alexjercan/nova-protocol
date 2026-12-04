@@ -29,7 +29,8 @@ use crate::{
         metrics::{CONTROL_H, ROW_H, TAG_H},
         recipe_card, tag, text_field, verb_row, Amount, AmountChanged, AmountField, AmountMax,
         AmountSlider, AmountSpec, AmountTop, ButtonSpec, GateTagOf, RecipeNeed, RecipeOut,
-        RecipeSpec, RowAlign, Short, TextFieldSpec, TextFieldValue, Tooltip, VerbGate,
+        RecipeSpec, RecipeTallyType, RowAlign, Short, TextFieldSpec, TextFieldValue, Tooltip,
+        VerbGate,
     },
     NovaUiPlugin,
 };
@@ -274,13 +275,13 @@ fn a_recipe_card_keeps_its_height_with_or_without_an_under_line() {
             icon: Handle::default(),
             tone: UiColorType::Text,
             need: 2,
-            have: Some(9),
+            tally: RecipeTallyType::Have(9),
         }],
         over: "40 s".to_string(),
         under: under.to_string(),
         progress: None,
         out_label: "Makes",
-        outs: vec![RecipeOut::make(
+        outs: vec![RecipeOut::count(
             "Steel",
             Handle::default(),
             UiColorType::Text,

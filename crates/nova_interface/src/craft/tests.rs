@@ -281,7 +281,7 @@ fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -
 /// steel aboard, Steel is not listed, the head reads STATION T1, and a pick
 /// of it falls to the first listed row. Once the station's research holds
 /// the T2 node that opens steel, Steel is listed with its T2 chip, the head
-/// reads STATION T2, and Make on it is ready.
+/// reads STATION T2, and Craft on it is ready.
 #[test]
 fn steel_is_listed_once_the_docked_station_researches_its_node() {
     let mut app = craft_app();
@@ -363,25 +363,29 @@ fn count(world: &World, ship: Entity, item: &str) -> u32 {
         .count(&ItemDesignId::from(item))
 }
 
-/// Make on a ship recipe queues it and its inputs leave the hold; a station
+/// Craft on a ship recipe queues it and its inputs leave the hold; a station
 /// recipe made undocked is refused and takes nothing.
 #[test]
-fn make_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() {
+fn craft_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
     app.update();
 
     app.world_mut().write_message(CraftStartCommand {
-        recipe: station_slug().id,
-        batches: 1,
+        ask: CraftAskType::Recipe {
+            recipe: station_slug().id,
+            batches: 1,
+        },
     });
     app.update();
     assert!(app.world().get::<ShipCraftQueue>(ship).is_none());
     assert_eq!(count(app.world(), ship, "IronOre"), 4);
 
     app.world_mut().write_message(CraftStartCommand {
-        recipe: ship_rounds().id,
-        batches: 2,
+        ask: CraftAskType::Recipe {
+            recipe: ship_rounds().id,
+            batches: 2,
+        },
     });
     app.update();
     assert_eq!(
@@ -397,11 +401,11 @@ fn make_queues_a_ship_recipe_in_flight_and_refuses_a_station_recipe_undocked() {
     assert_eq!(count(app.world(), ship, "StoneOre"), 0);
 }
 
-/// One Make of a panel with only ore aboard queues the plates first, the
+/// One craft of a panel with only ore aboard queues the plates first, the
 /// panel after them, and the Raw table reads in craft order: the ore from
 /// the ship, the plates made first, then the panel asked for.
 #[test]
-fn one_make_queues_the_craftable_prerequisites_first() {
+fn one_craft_queues_the_craftable_prerequisites_first() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
     app.update();
@@ -432,8 +436,10 @@ fn one_make_queues_the_craftable_prerequisites_first() {
         ]
     );
     app.world_mut().write_message(CraftStartCommand {
-        recipe: ship_panel().id,
-        batches: 1,
+        ask: CraftAskType::Recipe {
+            recipe: ship_panel().id,
+            batches: 1,
+        },
     });
     app.update();
     app.update();
@@ -482,7 +488,7 @@ fn ship_kit() -> RecipeDesign {
     }
 }
 
-/// A kit takes hull plates twice, itself and through its panel: one Make
+/// A kit takes hull plates twice, itself and through its panel: one craft
 /// with only ore aboard queues one plate step of four batches that feeds
 /// both. The Raw table names each input once in craft order, the ore, then
 /// the plates made 4 and the panel, then the kit, and the step chain runs
@@ -554,8 +560,10 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
     );
     named(app.world_mut(), CRAFT_CHAIN);
     app.world_mut().write_message(CraftStartCommand {
-        recipe: ship_kit().id,
-        batches: 1,
+        ask: CraftAskType::Recipe {
+            recipe: ship_kit().id,
+            batches: 1,
+        },
     });
     app.update();
     assert_eq!(
@@ -573,11 +581,11 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
     );
 }
 
-/// Docked at a trader that offers Craft, a Make buys what the own stocks
+/// Docked at a trader that offers Craft, a craft buys what the own stocks
 /// lack at the trader's quote with no confirm: the items leave the trader's
 /// hold into the queue, and the price moves from the ship to the trader.
 #[test]
-fn a_make_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
+fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
     let world = app.world_mut();
@@ -618,8 +626,10 @@ fn a_make_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
     });
     app.update();
     app.world_mut().write_message(CraftStartCommand {
-        recipe: ship_rounds().id,
-        batches: 2,
+        ask: CraftAskType::Recipe {
+            recipe: ship_rounds().id,
+            batches: 2,
+        },
     });
     app.update();
     let world = app.world();
@@ -648,11 +658,11 @@ fn named(world: &mut World, name: &str) -> Entity {
 }
 
 /// The batch amount row runs from 1 to the batches the hold covers; a move
-/// of it sets the count, the card's totals and the batches Make queues.
-/// The queued step is an In progress row, and Make is disabled once the
+/// of it sets the count, the card's totals and the batches Craft queues.
+/// The queued step is an In progress row, and Craft is disabled once the
 /// hold covers no more.
 #[test]
-fn the_batch_amount_sets_the_batches_make_queues() {
+fn the_batch_amount_sets_the_batches_craft_queues() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
     app.update();
@@ -701,9 +711,9 @@ fn the_batch_amount_sets_the_batches_make_queues() {
 /// Owner report 2026-11-27: a recipe the player cannot make read 1 / 1 with
 /// a full meter. With no ore aboard the picked recipe can make none: its
 /// amount row reads 0 / 0, a short row with an empty meter and Max
-/// disabled, and Make is disabled.
+/// disabled, and Craft is disabled.
 #[test]
-fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_make_is_disabled() {
+fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_craft_is_disabled() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
     app.world_mut()
@@ -841,10 +851,12 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             step("Iron plate", Material, 23, "Hull plate", Repair, 23, 92),
         ]
     );
-    let raw = card.raw.expect("the market covers the ore");
-    let asked = raw.rows.last().expect("the Raw table has rows");
+    let Some(RawView::Sources { rows, .. }) = card.raw else {
+        panic!("the market covers the ore");
+    };
+    let asked = rows.last().expect("the Raw table has rows");
     assert_eq!((asked.name.as_str(), asked.made), ("Hull plate", 23));
-    let ore_row = raw.rows.iter().find(|row| row.name == "Iron ore").unwrap();
+    let ore_row = rows.iter().find(|row| row.name == "Iron ore").unwrap();
     assert_eq!((ore_row.from.clone(), ore_row.bought), (vec![12], 30));
 }
 
@@ -905,13 +917,11 @@ fn hold_site(hold: &[(ItemDesignId, u32)]) -> CraftSite {
 fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
     let items = test_items();
     let names = |recipes: &GameRecipes, recipe: &RecipeDesign, site: &CraftSite| -> Vec<String> {
-        card_view(recipes, recipe, &items, site, 1)
-            .raw
-            .expect("the hold covers one craft")
-            .rows
-            .into_iter()
-            .map(|row| row.name)
-            .collect()
+        let Some(RawView::Sources { rows, .. }) = card_view(recipes, recipe, &items, site, 1).raw
+        else {
+            panic!("the hold covers one craft");
+        };
+        rows.into_iter().map(|row| row.name).collect()
     };
     let ore = ItemDesignId::from(ItemRoleType::IronOre);
     let stone = ItemDesignId::from(ItemRoleType::StoneOre);

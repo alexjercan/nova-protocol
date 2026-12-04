@@ -357,6 +357,7 @@ fn ship_pane_renders_blocks_and_selects_section() {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
+    app.init_resource::<HullPartPreview>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
@@ -446,6 +447,7 @@ fn ship_orbit_drag_is_rmb_only() {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
+    app.init_resource::<HullPartPreview>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
@@ -519,6 +521,7 @@ fn the_desk_turn_keys_do_not_turn_the_ship_view() {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
+    app.init_resource::<HullPartPreview>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
@@ -568,6 +571,7 @@ fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
+    app.init_resource::<HullPartPreview>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
@@ -658,6 +662,7 @@ fn a_captured_rebind_key_does_nothing_else() {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
+    app.init_resource::<HullPartPreview>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
@@ -803,6 +808,7 @@ fn offset_ship_app() -> (App, Entity, Entity, Entity) {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
+    app.init_resource::<HullPartPreview>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
@@ -1626,6 +1632,7 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
+    app.init_resource::<HullPartPreview>();
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
@@ -2136,10 +2143,16 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     assert_eq!(repair, VerbGate::Disabled);
     assert!(!app.world().resource::<HullRuntime>().panel_repair_enabled);
     let card = texts_under::<HullRepairCard>(&mut app);
+    let held_none = app
+        .world_mut()
+        .query::<&nova_ui::prelude::Tooltip>()
+        .iter(app.world())
+        .any(|tooltip| tooltip.0 == "Hull plate\nShort, have 0");
     assert!(
-        ["1", "0", "80%", "100%"]
+        ["x", "1", "80%", "100%"]
             .iter()
-            .all(|want| card.iter().any(|text| text == want)),
+            .all(|want| card.iter().any(|text| text == want))
+            && held_none,
         "the card asks the one plate a full repair takes, 0 in hold: {card:?}"
     );
 

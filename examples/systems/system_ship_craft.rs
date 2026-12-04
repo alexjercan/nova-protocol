@@ -252,8 +252,10 @@ mod walk {
     fn start(recipe: &'static str) -> impl Fn(&mut World) + Send + Sync + 'static {
         move |world: &mut World| {
             world.write_message(CraftStartCommand {
-                recipe: RecipeDesignId::from(recipe),
-                batches: 1,
+                ask: CraftAskType::Recipe {
+                    recipe: RecipeDesignId::from(recipe),
+                    batches: 1,
+                },
             });
         }
     }

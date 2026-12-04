@@ -9,10 +9,14 @@ use bevy::{
     picking::{hover::Hovered, pointer::PointerButton},
     prelude::*,
     ui_widgets::Button,
+    window::WindowEvent,
 };
 
 use super::{metrics::MENU_H, UiText};
-use crate::theme::{density, ActiveUiTheme, FieldState, UiColorType, UiMetric, BORDER_W};
+use crate::{
+    input_mode::InputMode,
+    theme::{density, ActiveUiTheme, FieldState, UiColorType, UiMetric, BORDER_W},
+};
 
 const FONT_SIZE: f32 = 14.0;
 const CHARACTER_WIDTH: f32 = 8.4;
@@ -42,11 +46,26 @@ pub struct TextFieldValue(pub String);
 pub struct TextFieldFocused {
     original: String,
     caret: usize,
+    grant: FocusGrantType,
+}
+
+/// The window event a focus binds to: [`text_field_keyboard`] drops the keys
+/// before it on the frame the focus arrives. The inserter declares it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FocusGrantType {
+    /// A primary press on the field.
+    Press,
+    /// The primary release that ended a click on another widget.
+    Release,
+    /// No window event, whatever caused the focus: every key of the frame
+    /// types.
+    Unbound,
 }
 
 impl TextFieldFocused {
     /// Focus a field holding `value`, caret at the end - the way to open a
-    /// screen with its field already ready, without a pointer press.
+    /// screen with its field already ready, without a pointer press. Every key
+    /// of the frame the focus arrives types.
     ///
     /// Inserting it displaces whatever else held the focus, which commits
     /// (the widget keeps exactly one). The fields stay private because
@@ -56,6 +75,23 @@ impl TextFieldFocused {
         Self {
             original: value.to_string(),
             caret: value.len(),
+            grant: FocusGrantType::Unbound,
+        }
+    }
+
+    /// Focus a field holding `value`, caret at the end, from the click on
+    /// another widget whose release gave it - a pen's `Activate`. On the frame
+    /// the focus arrives, the keys before the last primary release of that
+    /// frame are dropped: they were typed before the field had the caret. The
+    /// keys after it type.
+    ///
+    /// The release is the frame's last primary release, not the one the click
+    /// ended: two clicks in one frame bind to the later. A frame with no
+    /// primary release keeps every key, as [`Self::at_end`] does.
+    pub fn at_end_on_release(value: &str) -> Self {
+        Self {
+            grant: FocusGrantType::Release,
+            ..Self::at_end(value)
         }
     }
 }
@@ -414,6 +450,7 @@ pub(super) fn text_field_on_pointer(
     commands.entity(entity).insert(TextFieldFocused {
         original: value.0.clone(),
         caret,
+        grant: FocusGrantType::Press,
     });
 }
 
@@ -448,8 +485,26 @@ pub(super) fn one_field_holds_the_focus(
     }
 }
 
+/// Type the frame's keys into the focused field.
+///
+/// Runs every frame and reads every key, typed or not. A reader that skips
+/// frames keeps its place, and the open interface pauses the clock that
+/// retires old messages, so a field that took the focus later typed every key
+/// pressed since the interface opened. Keys read while no field holds the
+/// focus, or while a mode above Insert holds the keyboard, are dropped.
+///
+/// On the frame a focus arrives, the keys that came before its bound window
+/// event in the window's own event order are dropped too: they were typed at
+/// the field before it had the caret. The keys after it type, whatever button
+/// events follow. A press on the field binds to the frame's last primary
+/// press; [`TextFieldFocused::at_end_on_release`] binds to its last primary
+/// release. [`TextFieldFocused::at_end`] binds to no event, even when a click
+/// caused it, and a focus whose event the frame does not hold binds to none:
+/// both keep every key of the frame.
 pub(super) fn text_field_keyboard(
     mut keyboard: MessageReader<KeyboardInput>,
+    mut window_events: MessageReader<WindowEvent>,
+    mode: Option<Res<InputMode>>,
     mut commands: Commands,
     mut q_field: Query<
         (
@@ -463,8 +518,43 @@ pub(super) fn text_field_keyboard(
     mut submitted: MessageWriter<TextFieldSubmitted>,
     keys: Option<Res<ButtonInput<KeyCode>>>,
 ) {
-    let Ok((entity, config, mut value, mut focus)) = q_field.single_mut() else {
+    // The window's order of keys and primary buttons: the keys before the
+    // frame's last primary press, and before its last primary release. A field
+    // focused this frame drops the count of the event that gave it the focus
+    // from the front of its own reader.
+    let mut keys_seen = 0;
+    let mut keys_before_press = 0;
+    let mut keys_before_release = 0;
+    for event in window_events.read() {
+        match event {
+            WindowEvent::KeyboardInput(_) => keys_seen += 1,
+            WindowEvent::MouseButtonInput(button) if button.button == MouseButton::Left => {
+                match button.state {
+                    ButtonState::Pressed => keys_before_press = keys_seen,
+                    ButtonState::Released => keys_before_release = keys_seen,
+                }
+            }
+            _ => {}
+        }
+    }
+    // The field is Insert's owner, so it types under Insert and under Normal -
+    // the frame a click gives it the caret, the arbiter has not resolved yet.
+    // A mode above its own (a keybind capture) takes the keyboard off it.
+    let typing = mode.is_none_or(|mode| matches!(*mode, InputMode::Insert | InputMode::Normal));
+    let field = if typing {
+        q_field.single_mut().ok()
+    } else {
+        None
+    };
+    let Some((entity, config, mut value, mut focus)) = field else {
+        keyboard.clear();
         return;
+    };
+    let stale = match focus.grant {
+        _ if !focus.is_added() => 0,
+        FocusGrantType::Press => keys_before_press,
+        FocusGrantType::Release => keys_before_release,
+        FocusGrantType::Unbound => 0,
     };
     // `logical_key` ignores Ctrl, so a chord arrives as its plain letter. AltGr
     // reaches Windows as Ctrl and Alt together, and that one types.
@@ -476,7 +566,7 @@ pub(super) fn text_field_keyboard(
             KeyCode::SuperRight,
         ]) && !keys.any_pressed([KeyCode::AltLeft, KeyCode::AltRight])
     });
-    for event in keyboard.read() {
+    for event in keyboard.read().skip(stale) {
         if event.state != ButtonState::Pressed {
             continue;
         }
@@ -629,6 +719,8 @@ pub(super) fn paint_text_fields(
 
 #[cfg(test)]
 mod tests {
+    use bevy::input::mouse::MouseButtonInput;
+
     use super::*;
     use crate::{
         theme::PHOSPHOR_THEME_ID,
@@ -657,6 +749,76 @@ mod tests {
             .world()
             .resource::<Messages<TextFieldSubmitted>>()
             .is_empty());
+
+        // The focus is still new to the keyboard, and the press re-binds it:
+        // the key before the press drops, and the keys after it type, the
+        // release between them included. The press puts the caret at the
+        // start of this unlaid, zero-width field.
+        app.add_message::<KeyboardInput>();
+        type_key(&mut app, window, 'a');
+        primary_button(&mut app, window, ButtonState::Pressed);
+        type_key(&mut app, window, 'b');
+        primary_button(&mut app, window, ButtonState::Released);
+        type_key(&mut app, window, 'c');
+        app.update();
+
+        assert_eq!(
+            app.world().get::<TextFieldValue>(field).unwrap().0,
+            "bckept"
+        );
+    }
+
+    /// A pen's click focuses its field on the release. A key typed before the
+    /// release went to the page, not the field.
+    #[test]
+    fn a_release_focus_types_only_the_keys_after_the_release() {
+        let mut app = themed_app(PHOSPHOR_THEME_ID);
+        app.add_message::<KeyboardInput>();
+        app.update();
+        let window = spawn_window(&mut app);
+        let field = app
+            .world_mut()
+            .spawn((
+                text_field(TextFieldSpec::new("Tender")),
+                TextFieldFocused::at_end_on_release("Tender"),
+            ))
+            .id();
+
+        type_key(&mut app, window, 'x');
+        primary_button(&mut app, window, ButtonState::Released);
+        type_key(&mut app, window, 'k');
+        app.update();
+
+        assert_eq!(
+            app.world().get::<TextFieldValue>(field).unwrap().0,
+            "Tenderk"
+        );
+    }
+
+    /// Type `letter`, as winit writes it: the key in the window's event order
+    /// and the key the field reads.
+    fn type_key(app: &mut App, window: Entity, letter: char) {
+        let input = KeyboardInput {
+            key_code: KeyCode::KeyA,
+            logical_key: Key::Character(letter.to_string().into()),
+            state: ButtonState::Pressed,
+            text: None,
+            repeat: false,
+            window,
+        };
+        app.world_mut()
+            .write_message(WindowEvent::KeyboardInput(input.clone()));
+        app.world_mut().write_message(input);
+    }
+
+    /// Change the primary button in the window's event order.
+    fn primary_button(app: &mut App, window: Entity, state: ButtonState) {
+        app.world_mut()
+            .write_message(WindowEvent::MouseButtonInput(MouseButtonInput {
+                button: MouseButton::Left,
+                state,
+                window,
+            }));
     }
 
     #[test]
@@ -751,6 +913,7 @@ mod tests {
                 TextFieldFocused {
                     original: "13".to_string(),
                     caret: 1,
+                    grant: FocusGrantType::Unbound,
                 },
             ))
             .id();
@@ -906,6 +1069,7 @@ mod tests {
                 TextFieldFocused {
                     original: "13".to_string(),
                     caret: 2,
+                    grant: FocusGrantType::Unbound,
                 },
             ))
             .id();

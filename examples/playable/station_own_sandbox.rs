@@ -20,8 +20,9 @@
 //! 2. the station's label then reads the owned name, the Player side and
 //!    OWNED, and the ring turns the player's colour;
 //! 3. the Inventory tab: a Buy from the bought station moves no credits;
-//! 4. `M` steps to the Map, and `C` there draws the chart: the station's
-//!    mark reads OWNED STATION once the chart records it;
+//! 4. `M` steps to the Map, and `C` there draws the chart: once the chart
+//!    records the station, its mark selects it and the Map panel tags it
+//!    Station and Owned;
 //! 5. undock (the docking key), fly off and dock again: the station admits
 //!    the player on any side.
 //!

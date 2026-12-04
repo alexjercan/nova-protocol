@@ -2,7 +2,10 @@
 
 use bevy::prelude::Vec3;
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{kg_text, AssetRef, GameItems, ItemCategoryType, ShipInventoryStock};
+use nova_gameplay::prelude::{
+    kg_text, plan_recipe_requirements, AssetRef, CraftStationAt, CraftTierType, GameItems,
+    GameRecipes, GameResearchTree, ItemCategoryType, ShipInventoryStock, StationResearch,
+};
 use nova_ship::prelude::{
     candidate_link_point_mates, derive_link_point_graph, duplicate_muzzle_id, muzzle_ids,
     section_colliders_overlap, AmmoCapacity, CargoIntakeSectionConfig, ControllerSectionConfig,
@@ -350,6 +353,74 @@ pub fn lint_section_recipe(
         }
     }
     issues
+}
+
+/// The craft sites a section recipe's full expansion is judged at: no
+/// station, each station design in `stations`, and per tier band every node
+/// of that band or below, the research a station reaches as it researches
+/// up the tree. Each band set is a research state a station can hold: the
+/// research tree refuses a node whose band is below a need's. Sites that
+/// open the same recipes at the same tier are one site. A station naming a
+/// node `tree` does not hold is skipped; its own lint refuses it.
+///
+/// The set is bounded, not every research state: a station that holds part
+/// of a band can end a chain at another item. The Catalogue shows such a
+/// refusal as Unavailable.
+pub fn section_craft_sites<'a>(
+    tree: &GameResearchTree,
+    stations: impl IntoIterator<Item = &'a StationDesign>,
+) -> Vec<Option<CraftStationAt>> {
+    let authored = stations
+        .into_iter()
+        .map(|design| design.research.iter().cloned().collect())
+        .filter(|set: &std::collections::BTreeSet<_>| set.iter().all(|id| tree.get(id).is_some()));
+    let bands = CraftTierType::ALL.into_iter().map(|band| {
+        tree.iter()
+            .filter(|node| node.tier <= band)
+            .map(|node| node.id.clone())
+            .collect()
+    });
+    let mut sites = vec![None];
+    for set in authored.chain(bands) {
+        let site = Some(CraftStationAt::new(tree, &StationResearch(set), false));
+        if !sites.contains(&site) {
+            sites.push(site);
+        }
+    }
+    sites
+}
+
+/// One Error when the full expansion of `config`'s build recipe at one of
+/// `sites` ([`section_craft_sites`]) is refused, for the first such site: a
+/// step past the batch limit of one Make, which the Catalogue's Recipe and
+/// Craft plan with [`plan_recipe_requirements`]. A part count of zero is
+/// [`lint_section_recipe`]'s finding and is not judged here.
+pub fn lint_section_requirements(
+    config: &SectionConfig,
+    recipes: &GameRecipes,
+    sites: &[Option<CraftStationAt>],
+    source: &str,
+) -> Vec<LintIssue> {
+    let id = config.base.id.as_str();
+    let parts = &config.base.build.parts;
+    if parts.values().any(|count| *count == 0) {
+        return Vec::new();
+    }
+    sites
+        .iter()
+        .find_map(|site| {
+            let refusal = plan_recipe_requirements(recipes, parts, site.as_ref()).err()?;
+            let at = match site {
+                None => "with no station".to_string(),
+                Some(at) => format!("at a {} station with {} recipes", at.tier, at.recipes.len()),
+            };
+            Some(LintIssue::error(
+                source,
+                format!("section '{id}': build recipe cannot be planned {at}: {refusal:?}"),
+            ))
+        })
+        .into_iter()
+        .collect()
 }
 
 /// Static well-formedness of one section's config that the RON parser cannot

@@ -27,7 +27,8 @@
 //!    (RMB) and fire (LMB);
 //! 3. the Ships tab: Switch on the tender's row. Once Twin PDC is Done, the
 //!    tender's Hull tab Catalogue lists the twin PDC from SHOP's research:
-//!    fit it. Rename the tender in its Name block on the Hull tab;
+//!    fit it. Rename the tender with the pen beside its name on the Hull
+//!    tab;
 //! 4. the Stations tab: Switch on SHOP flies SHOP again.
 //!
 //! ```text
@@ -188,6 +189,7 @@ mod smoke {
     use std::sync::Arc;
 
     use avian3d::prelude::{ComputedCenterOfMass, LinearVelocity};
+    use bevy::input::keyboard::Key;
     use nova_protocol::{
         nova_debug::harness::{
             press_action, release_action, shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
@@ -213,7 +215,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::TextFieldValue,
+        prelude::{DetailName, EllipsisText, TextFieldFocused, TextFieldValue},
         theme::{ActiveUiTheme, SelectedUiTheme},
     };
     use ships_stations_void::{body_id, books, staged, Staging, SHOP_ID};
@@ -543,24 +545,38 @@ mod smoke {
         }
     }
 
-    /// Type `name` into the open pane's Name field, as the keys type it.
+    /// Replace the open title field's name with `name` by real keys: End,
+    /// one Backspace per character there, then the characters.
     fn type_name(world: &mut World, name: &str) {
-        let mut fields = world.query::<(&Name, &mut TextFieldValue)>();
-        for (each, mut value) in fields.iter_mut(world) {
-            if each.as_str() == HULL_RENAME_FIELD {
-                name.clone_into(&mut value.0);
-            }
+        let held = world
+            .query::<(&Name, &TextFieldValue)>()
+            .iter(world)
+            .find(|(each, _)| each.as_str() == HULL_RENAME_FIELD)
+            .map_or(0, |(_, value)| value.0.chars().count());
+        press_edit_key(Key::End)(world);
+        for _ in 0..held {
+            press_edit_key(Key::Backspace)(world);
         }
+        type_text(name)(world);
     }
 
-    /// Whether the open pane's Rename is up and enabled.
-    fn rename_ready(world: &World) -> bool {
+    /// The name the open pane's title shows.
+    fn title_shown(world: &World) -> Option<String> {
         world
-            .try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
-            .is_some_and(|mut buttons| {
-                buttons
+            .try_query_filtered::<&EllipsisText, With<DetailName>>()?
+            .iter(world)
+            .next()
+            .map(|text| text.0.clone())
+    }
+
+    /// Whether the open pane's title field has the caret.
+    fn title_editing(world: &World) -> bool {
+        world
+            .try_query::<(&Name, Has<TextFieldFocused>)>()
+            .is_some_and(|mut fields| {
+                fields
                     .iter(world)
-                    .any(|(each, disabled)| each.as_str() == HULL_RENAME && !disabled)
+                    .any(|(each, focused)| each.as_str() == HULL_RENAME_FIELD && focused)
             })
     }
 
@@ -999,24 +1015,42 @@ mod smoke {
         let script = shoot_in_themes(script, "done");
         let script = fit(script, TWIN_PDC, "Weapons");
         let script = shoot_in_themes(script, "twin")
-            .step("research refit: open the tender's Name block on the Hull tab")
+            .step("research refit: open the tender's title on the Hull tab")
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Hull);
             })
-            .until(ui_node_present(HULL_RENAME_FIELD))
+            .until(ui_node_present(HULL_RENAME))
             .deadline(BEAT_SECS)
             .add()
+            .click_named(
+                "research refit: press the pen beside the tender's name",
+                HULL_RENAME,
+                when(title_editing),
+                BEAT_SECS,
+            )
             .step(format!("research refit: type {SHIP_NAME}"))
             .on_enter(|world: &mut World| type_name(world, SHIP_NAME))
-            .until(when(rename_ready))
+            .until(when(|world| {
+                world
+                    .try_query::<(&Name, &TextFieldValue)>()
+                    .is_some_and(|mut fields| {
+                        fields.iter(world).any(|(each, value)| {
+                            each.as_str() == HULL_RENAME_FIELD && value.0 == SHIP_NAME
+                        })
+                    })
+            }))
             .deadline(BEAT_SECS)
             .add();
-        let script = shoot_in_themes(script, "rename").click_named(
-            &format!("research refit: rename the tender to {SHIP_NAME}"),
-            HULL_RENAME,
-            when(|world| world.get::<Name>(tender(world)).map(Name::as_str) == Some(SHIP_NAME)),
-            BEAT_SECS,
-        );
+        let script = shoot_in_themes(script, "rename")
+            .step(format!(
+                "research refit: Enter renames the tender to {SHIP_NAME}"
+            ))
+            .on_enter(press_edit_key(Key::Enter))
+            .until(when(|world| {
+                world.get::<Name>(tender(world)).map(Name::as_str) == Some(SHIP_NAME)
+            }))
+            .deadline(BEAT_SECS)
+            .add();
         let script = script
             .step("research refit: settle the renamed tender")
             .until(frames(SETTLE_FRAMES))
@@ -1024,8 +1058,13 @@ mod smoke {
             .step("research refit: check the renamed tender")
             .on_enter(|world: &mut World| {
                 assert!(
-                    !rename_ready(world),
-                    "station_research_refit: Rename is off once the tender is {SHIP_NAME}"
+                    !title_editing(world),
+                    "station_research_refit: the title closes once the tender is {SHIP_NAME}"
+                );
+                assert_eq!(
+                    title_shown(world).as_deref(),
+                    Some(SHIP_NAME),
+                    "station_research_refit: the redrawn title shows {SHIP_NAME}"
                 );
                 info!("station_research_refit: PASS Rename names the tender {SHIP_NAME}");
             })

@@ -2,38 +2,55 @@
 //! a kit table beside the part detail. A view of the page, not an overlay;
 //! it opens only while the ship is docked at a living station that refits.
 //!
-//! The list panel's head holds the view switch, the part count and the type
+//! The list panel's head holds the view switch, the Parts title and the type
 //! filter. Each row is one part the station builds: its family icon and
 //! name, its type, size, mass, armor, price and Source. Source says where
 //! the parts come from: In hold (all from the ship's hold), Buy (some bought
 //! from the station on Place), Out of stock (neither hold covers a recipe
 //! item; the row is muted). A price the ship cannot pay paints Danger. The
 //! table sorts by a head press; the filter only filters rows. A legend at
-//! the panel's foot names the three Source chips.
+//! the panel's foot shows the three Source chips; a hover on one says what
+//! it means.
 //!
-//! The detail panel shows the picked part: its turning 3D preview, its type,
-//! Size, Mass, Armor and Sockets, the Build recipe card (the recipe parts,
-//! counted from the hold and the station's stock, and the price), and, when
-//! the part can replace the selected section, a table of the two against
-//! each other. Place puts the part in hand ([`HeldPart`]) and returns to the
-//! Sections view, where the placement ghost (`super::ghost`) shows where a
-//! click adds it. Swap raises a [`SectionSwapCommand`] for the selected
-//! section. Place is disabled for a part out of stock or past the balance.
+//! The detail panel shows the picked part: its name and type, its turning 3D
+//! preview, its Size, Mass, Armor and Sockets, the Craft block and, when the
+//! part can replace the selected section, a table of the two against each
+//! other. The preview turns on its own until the player drags it with the
+//! right button over it; the part's sockets draw on it.
+//!
+//! The Craft block is the Craft button, on top as the Craft view's is, then
+//! the recipe card (each recipe part as `xN`, in the danger tone while the
+//! hold and the station's stock together fall short, and the price), then the part's whole Recipe at the craft site: the step
+//! chain and the Raw table of every part, as if nothing were held
+//! ([`recipe_rows`]). It reads the same before and after a Craft and with
+//! every part held; it lists requirements, not missing items. A recipe the
+//! planner refuses shows Unavailable with the reason, and no chain or Raw.
+//!
+//! Craft queues only the short parts the craft queue does not already make
+//! ([`section_parts_build`]),
+//! into the craft queue, with a [`CraftStartCommand`]; it never builds the
+//! section. It is disabled while nothing is short, while the queue makes
+//! every short part, or while the plan is refused. Place puts the part in
+//! hand ([`HeldPart`]) and returns to the Sections view, where the placement
+//! ghost (`super::ghost`) shows where a click adds it. Swap raises a
+//! [`SectionSwapCommand`] for the selected section. Place is disabled for a
+//! part out of stock or past the balance.
 //!
 //! Touch this module when changing what the catalogue lists or shows.
 
 use bevy::{
     app::Propagate, camera::visibility::RenderLayers, picking::hover::Hovered, prelude::*,
-    ui_widgets::Activate,
+    ui_widgets::Activate, window::WindowFocused,
 };
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
     spawn_hull_preview_scene, sync_hull_preview_lights, HullPreviewCamera, HullPreviewLight,
-    HullPreviewOwnerType, HullPreviewScene,
+    HullPreviewOwnerType, HullPreviewScene, HullPreviewTurntable,
 };
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
+    input_mode::prelude::InputMode,
     prelude::*,
     theme::{ActiveUiTheme, UiColorType, BORDER_W},
 };
@@ -47,9 +64,15 @@ use super::{
     sections::design_section_code,
 };
 use crate::{
+    craft::{
+        player_site, queue_pending_g, recipe_rows, section_parts_build, spawn_steps_and_raw,
+        ChainStepView, CraftAskType, CraftStartCommand, PlayerCraftQuery, RawView,
+    },
     icons::{InterfaceIcons, SectionIconType},
-    inventory::category_color,
-    pane::gated_verb,
+    inventory::{category_color, InventoryShips},
+    pane::{gated_verb, InterfacePaneType},
+    terminal::NovaOsAppInput,
+    viewer::{orbit_eye, OrbitGesture},
 };
 
 /// The render layer of the part preview: above the interface's own layers
@@ -63,6 +86,10 @@ const PART_PREVIEW_ORDER: isize = -32;
 /// The height of the part preview in the detail panel, in logical px.
 const PART_PREVIEW_H: f32 = 180.0;
 
+/// The socket marks' line width (px), the editor's and the Parts gallery's:
+/// under Bevy's 2 px default, so the marks do not outweigh the part.
+const SOCKET_LINE_WIDTH: f32 = 1.0;
+
 /// The Price column's index: the table opens sorted by it.
 const PRICE_COLUMN: usize = 5;
 
@@ -70,8 +97,10 @@ const PRICE_COLUMN: usize = 5;
 pub const HULL_PART_PREFIX: &str = "HullPart-";
 /// The prefix of a filter option's name: `ShipPartFilter-<label>`.
 pub const HULL_PART_FILTER_PREFIX: &str = "HullPartFilter-";
-/// The name of the detail panel's Build card, for driven runs.
+/// The name of the detail panel's Craft card, for driven runs.
 pub const HULL_BUILD_CARD: &str = "HullBuildCard";
+/// The name of the detail panel's Craft, for driven runs.
+pub const HULL_BUILD: &str = "HullBuild";
 /// The name of the part preview's scene root, for driven runs: one while the
 /// Catalogue view shows a part, none once the view or the pane goes.
 pub const HULL_PART_PREVIEW_SCENE: &str = "HullPartPreviewScene";
@@ -141,12 +170,12 @@ impl PartSourceType {
         }
     }
 
-    /// What the legend says the chip means.
+    /// What the legend's hover says the chip means.
     fn meaning(self) -> &'static str {
         match self {
-            Self::InHold => "parts you own",
-            Self::Buy => "bought from the station when you place",
-            Self::OutOfStock => "none in your hold or at the station",
+            Self::InHold => "Parts you own",
+            Self::Buy => "Bought from the station when you place",
+            Self::OutOfStock => "None in your hold or at the station",
         }
     }
 }
@@ -168,9 +197,9 @@ pub(crate) struct PartRow {
     /// The ship's balance does not cover the price.
     pub(crate) short: bool,
     pub(crate) source: PartSourceType,
-    /// Each recipe item: its name, category, count, and what the hold and
-    /// the station's stock have together.
-    pub(crate) needs: Vec<(String, ItemCategoryType, u32, u32)>,
+    /// Each recipe item: its name, category, count, and whether the hold
+    /// and the station's stock together have fewer.
+    pub(crate) needs: Vec<(String, ItemCategoryType, u32, bool)>,
 }
 
 impl PartRow {
@@ -230,7 +259,7 @@ pub(crate) fn part_row(
                     design.name.clone(),
                     design.category,
                     count,
-                    own.count(item) + stock.count(item),
+                    own.count(item) + stock.count(item) < count,
                 )
             })
             .collect(),
@@ -281,19 +310,17 @@ fn station_rows(
     items: &GameItems,
     sections: &GameSections,
     site: &StationSite,
-    q_holds: &Query<(&ShipInventory, &ShipCredits)>,
+    ships: &InventoryShips,
 ) -> Option<Vec<PartRow>> {
     if !site.gate(StationServiceType::Refit) {
         return None;
     }
     let resolved = site.resolve(StationServiceType::Refit)?;
-    let (own, own_cr) = q_holds.get(resolved.player).ok()?;
+    let (_, own, _, own_cr) = ships.ship(resolved.player);
     let (_, _, builds) = resolved.partner?;
     let (stock, stock_cr) = resolved.site_stock(|site| {
-        q_holds
-            .get(site)
-            .ok()
-            .map(|(stock, credits)| (stock, credits.0))
+        let (_, stock, _, credits) = ships.ship(site);
+        Some((stock, credits))
     })?;
     Some(
         builds
@@ -313,7 +340,7 @@ fn station_rows(
                     stock,
                     stock_cr,
                     own,
-                    own_cr.0,
+                    own_cr,
                 )
             })
             .collect(),
@@ -332,7 +359,6 @@ pub(crate) struct HullCatalogueTable(Option<ListView>);
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ListView {
     rows: Vec<PartRow>,
-    count: usize,
     filter: GalleryCategory,
     sort: Option<TableSort>,
     picked: Option<String>,
@@ -347,6 +373,17 @@ pub(crate) struct HullCatalogueDetail(Option<DetailView>);
 pub(crate) struct DetailView {
     row: PartRow,
     against: Option<AgainstView>,
+    /// `None` with no craft site or no recipe catalog.
+    build: Option<BuildView>,
+}
+
+/// The Craft block's whole Recipe for the picked part and Craft's gate.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct BuildView {
+    /// The step chain and the Raw table of every recipe part at the craft
+    /// site, or why the planner refuses them.
+    recipe: Result<(Vec<ChainStepView>, RawView), CraftRefusalType>,
+    gate: VerbGate,
 }
 
 /// The selected section the picked part can replace, against the part.
@@ -363,11 +400,56 @@ pub(crate) struct AgainstView {
 #[derive(Component)]
 pub(crate) struct HullPartPreviewImage;
 
-/// The picked part's 3D preview scene, and the part it shows.
+/// The picked part's 3D preview scene, the part it shows, and the right
+/// button drag that turns it. A new pick builds a new scene, so the turn the
+/// player gave the last part goes with it.
 #[derive(Resource, Default)]
 pub(crate) struct HullPartPreview {
     part: Option<String>,
     scene: Option<HullPreviewScene>,
+    /// The part's entity in the scene, whose sockets draw.
+    shown: Option<Entity>,
+    drag: PartDragType,
+}
+
+impl HullPartPreview {
+    /// The right button belongs to the preview: a drag turns it, or a
+    /// cancelled drag's button is still down. The Sections view's orbit
+    /// ignores the button until it is released.
+    pub(crate) fn owns_pointer(&self) -> bool {
+        self.drag != PartDragType::Idle
+    }
+}
+
+/// The right button drag on the part preview.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum PartDragType {
+    /// No drag: the right button is not the preview's.
+    #[default]
+    Idle,
+    /// A right press began over the preview: the motion turns it.
+    Turning,
+    /// The drag was cancelled with the button still down: the view or the
+    /// pane changed, or the pick did. The press stays the preview's until
+    /// release, so it never turns the Sections view instead.
+    Spent,
+}
+
+/// The group the part preview's socket marks draw in, on
+/// [`PART_PREVIEW_LAYER`] only, so the preview camera draws them and no other.
+#[derive(Clone, Default, Reflect, GizmoConfigGroup)]
+pub(crate) struct HullPartGizmos;
+
+/// The config of [`HullPartGizmos`].
+pub(crate) fn hull_part_gizmo_config() -> GizmoConfig {
+    GizmoConfig {
+        render_layers: RenderLayers::layer(PART_PREVIEW_LAYER),
+        line: GizmoLineConfig {
+            width: SOCKET_LINE_WIDTH,
+            ..default()
+        },
+        ..default()
+    }
 }
 
 /// Build the Catalogue view's page into the pane body, hidden until the
@@ -422,7 +504,7 @@ pub(crate) fn spawn_hull_catalogue(body: &mut ChildSpawnerCommands) {
     });
 }
 
-/// The list panel's foot: each Source chip with what it means.
+/// The list panel's foot: each Source chip, its meaning on hover.
 fn spawn_source_legend(panel: &mut ChildSpawnerCommands) {
     panel
         .spawn((
@@ -432,6 +514,8 @@ fn spawn_source_legend(panel: &mut ChildSpawnerCommands) {
                 flex_direction: FlexDirection::Row,
                 flex_wrap: FlexWrap::Wrap,
                 align_items: AlignItems::Center,
+                // Wider than a chip's own mark-to-word gap, so each word
+                // reads with its own mark.
                 column_gap: Val::Px(metrics::GAP_L),
                 row_gap: Val::Px(metrics::GAP_S),
                 flex_shrink: 0.0,
@@ -446,38 +530,38 @@ fn spawn_source_legend(panel: &mut ChildSpawnerCommands) {
                 PartSourceType::Buy,
                 PartSourceType::OutOfStock,
             ] {
+                let (word, state) = source.chip();
                 legend
-                    .spawn(Node {
-                        flex_direction: FlexDirection::Row,
-                        align_items: AlignItems::Center,
-                        column_gap: Val::Px(metrics::GAP_S),
-                        ..default()
-                    })
-                    .with_children(|entry| {
-                        let (word, state) = source.chip();
-                        entry.spawn(state_chip(word, state));
-                        entry.spawn(text(source.meaning(), TextRole::Label));
-                    });
+                    .spawn((
+                        Node::default(),
+                        Tooltip(source.meaning().to_string()),
+                        Pickable {
+                            should_block_lower: false,
+                            is_hoverable: true,
+                        },
+                    ))
+                    .with_child(state_chip(word, state));
             }
         });
 }
 
 /// Keep the Catalogue view current while it shows: rebuild the list when a
 /// row, the filter, the sort or the pick changes, and the detail when the
-/// picked part, its price or source, or its swap against the selected
-/// section changes. With no valid pick the first shown row is picked.
+/// picked part, its price or source, its Craft block, or its swap against
+/// the selected section changes. With no valid pick the first shown row is
+/// picked. Runs only once the item catalog lands, which [`InventoryShips`]
+/// reads.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the listing, both panels and the swap plan"
+    reason = "the listing, both panels, the craft plan and the swap plan"
 )]
 pub(crate) fn update_hull_catalogue(
     mut commands: Commands,
     mut runtime: ResMut<HullRuntime>,
-    items: Option<Res<GameItems>>,
-    sections: Option<Res<GameSections>>,
+    (sections, recipes): (Option<Res<GameSections>>, Option<Res<GameRecipes>>),
     icons: Res<InterfaceIcons>,
     site: StationSite,
-    q_holds: Query<(&ShipInventory, &ShipCredits)>,
+    (ships, q_player, stations): (InventoryShips, PlayerCraftQuery, CraftStations),
     mut q_list: Query<(Entity, &mut HullCatalogueList)>,
     mut q_table: Query<(Entity, &mut HullCatalogueTable)>,
     mut q_detail: Query<(Entity, &mut HullCatalogueDetail)>,
@@ -485,10 +569,11 @@ pub(crate) fn update_hull_catalogue(
     if !runtime.active || runtime.view != HullViewType::Catalogue {
         return;
     }
-    let (Some(items), Some(sections)) = (items, sections) else {
+    let Some(sections) = sections else {
         return;
     };
-    let Some(rows) = station_rows(&items, &sections, &site, &q_holds) else {
+    let items = ships.items();
+    let Some(rows) = station_rows(items, &sections, &site, &ships) else {
         return;
     };
     let state = runtime.catalogue.clone();
@@ -501,7 +586,6 @@ pub(crate) fn update_hull_catalogue(
         runtime.catalogue.picked.clone_from(&picked);
     }
     let list = ListView {
-        count: shown.len(),
         rows: shown,
         filter: state.filter,
         sort: state.sort,
@@ -534,9 +618,18 @@ pub(crate) fn update_hull_catalogue(
             let against = site
                 .resolve(StationServiceType::Refit)
                 .and_then(|resolved| {
-                    against_view(&resolved, &runtime, &items, &sections, &row, &q_holds)
+                    against_view(&resolved, &runtime, items, &sections, &row, &ships)
                 });
-            DetailView { row, against }
+            let build = recipes.as_deref().and_then(|recipes| {
+                build_view(
+                    recipes, &sections, &row.id, &site, &ships, &q_player, &stations,
+                )
+            });
+            DetailView {
+                row,
+                against,
+                build,
+            }
         });
     for (entity, mut drawn) in &mut q_detail {
         if drawn.0 == detail {
@@ -552,6 +645,41 @@ pub(crate) fn update_hull_catalogue(
     }
 }
 
+/// The Craft block of the part `prototype`: its whole Recipe at the
+/// player's craft site, and Craft's gate, Ready while the plan for its
+/// short parts would queue. `None` with no craft site or while the Refit site does
+/// not build `prototype`.
+fn build_view(
+    recipes: &GameRecipes,
+    sections: &GameSections,
+    prototype: &str,
+    place: &StationSite,
+    ships: &InventoryShips,
+    q_player: &PlayerCraftQuery,
+    stations: &CraftStations,
+) -> Option<BuildView> {
+    let items = ships.items();
+    let site = player_site(ships, q_player, stations)?;
+    let parts = section_parts_build(recipes, sections, prototype, ships, q_player, place, &site)?;
+    let recipe = recipe_rows(
+        recipes,
+        items,
+        &sections.get_section(prototype)?.base.build.parts,
+        &site,
+    );
+    let pending_g = q_player
+        .get(site.ship)
+        .ok()
+        .and_then(|(_, queue, _)| queue)
+        .map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    let gate = if parts.plan(recipes, items, &site, pending_g).is_some() {
+        VerbGate::Ready
+    } else {
+        VerbGate::Disabled
+    };
+    Some(BuildView { recipe, gate })
+}
+
 /// The selected section `row`'s part can replace, with Swap's gate, or
 /// `None` when nothing is selected or the part is of another kind or
 /// footprint.
@@ -561,20 +689,18 @@ fn against_view(
     items: &GameItems,
     sections: &GameSections,
     row: &PartRow,
-    q_holds: &Query<(&ShipInventory, &ShipCredits)>,
+    ships: &InventoryShips,
 ) -> Option<AgainstView> {
     let offered = sections.get_section(&row.id)?;
     let section = resolved.selected_section(runtime.selected)?;
     section_swap_family(&section.config, offered).ok()?;
     let code = design_section_code(resolved.design, &section.id)?;
-    let (own, own_cr) = q_holds.get(resolved.player).ok()?;
+    let (_, own, _, own_cr) = ships.ship(resolved.player);
     let partner = resolved.site_stock(|site| {
-        q_holds
-            .get(site)
-            .ok()
-            .map(|(stock, credits)| (stock, credits.0))
+        let (_, stock, _, credits) = ships.ship(site);
+        Some((stock, credits))
     });
-    let gate = match resolved.plan_swap(items, section, offered, own, own_cr.0, partner) {
+    let gate = match resolved.plan_swap(items, section, offered, own, own_cr, partner) {
         Ok(_) => VerbGate::Ready,
         Err(refusal) => swap_refusal_gate(&refusal),
     };
@@ -587,8 +713,8 @@ fn against_view(
     })
 }
 
-/// Spawn the list panel's head from `list`: the view switch, the part
-/// count and the type filter.
+/// Spawn the list panel's head from `list`: the view switch, the Parts
+/// title and the type filter.
 fn spawn_part_head(panel: &mut ChildSpawnerCommands, list: &ListView) {
     panel
         .spawn(Node {
@@ -609,10 +735,6 @@ fn spawn_part_head(panel: &mut ChildSpawnerCommands, list: &ListView) {
             });
             head.spawn((
                 text("Parts", TextRole::Heading),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
-            ));
-            head.spawn((
-                text(list.count.to_string(), TextRole::Label),
                 TextLayout::new(Justify::Left, LineBreak::NoWrap),
             ));
             head.spawn(Node {
@@ -743,14 +865,73 @@ fn spawn_part_row(
     });
 }
 
-/// Spawn the detail panel from `detail`: the preview, the head, the facts,
-/// the Build card, the Against table and the verbs.
+/// What the Recipe head's hover says: the counts are whole batches with
+/// nothing held, not what is missing.
+const RECIPE_TOOLTIP: &str = "Everything the recipe takes, in whole batches, as if nothing \
+     were held. A step can make more than the recipe uses. Requirements, not missing items.";
+
+/// Spawn the Recipe of the part `name` under its card: a head whose hover
+/// explains the counts, then its step chain and Raw table, or Unavailable
+/// with the planner's refusal on hover and no counts.
+fn spawn_recipe(
+    block: &mut ChildSpawnerCommands,
+    name: &str,
+    recipe: &Result<(Vec<ChainStepView>, RawView), CraftRefusalType>,
+    icons: &InterfaceIcons,
+) {
+    let hover = |tooltip: String| {
+        (
+            Tooltip(tooltip),
+            Pickable {
+                should_block_lower: false,
+                is_hoverable: true,
+            },
+        )
+    };
+    match recipe {
+        Ok((chain, raw)) => {
+            block
+                .spawn(block_header("Recipe", ""))
+                .insert(hover(RECIPE_TOOLTIP.to_string()));
+            spawn_steps_and_raw(block, chain, Some(raw), icons);
+        }
+        Err(refusal) => {
+            // Lint and Load refuse a section recipe past the batch limit at
+            // every authored station tier; a station that researched part of
+            // a tier can still reach one, and no counts are shown for it.
+            error!("spawn_recipe: the planner refuses the recipe of '{name}': {refusal:?}");
+            spawn_block_header(block, "Recipe", "", |head| {
+                head.spawn(state_chip("Unavailable", StateChipType::Fault))
+                    .insert(hover(refusal_reason(refusal)));
+            });
+        }
+    }
+}
+
+/// The reason a refused Recipe gives on hover.
+fn refusal_reason(refusal: &CraftRefusalType) -> String {
+    match refusal {
+        CraftRefusalType::BadBatches => {
+            format!("A step takes more than {CRAFT_BATCHES_MAX} batches")
+        }
+        other => format!("The planner refuses it: {other:?}"),
+    }
+}
+
+/// Spawn the detail panel from `detail`: the head, the preview, the facts,
+/// the Craft block with Craft on top, the Against table and the foot verbs,
+/// Swap and Place.
 fn spawn_part_detail(
     panel: &mut ChildSpawnerCommands,
     detail: &DetailView,
     icons: &InterfaceIcons,
 ) {
     let row = &detail.row;
+    panel
+        .spawn(detail_head(&row.name, ""))
+        .with_children(|head| {
+            head.spawn(tag(row.category.label(), UiColorType::TextSecondary));
+        });
     panel.spawn((
         HullPartPreviewImage,
         Name::new("HullPartPreview"),
@@ -764,12 +945,9 @@ fn spawn_part_detail(
         BorderColor::all(Color::NONE),
         ThemedRoleBorder(UiPaintType::BlockRule),
         ImageNode::default(),
+        // A right press over it starts the drag that turns the part.
+        Hovered::default(),
     ));
-    panel
-        .spawn(detail_head(&row.name, ""))
-        .with_children(|head| {
-            head.spawn(tag(row.category.label(), UiColorType::TextSecondary));
-        });
     panel
         .spawn(Node {
             flex_direction: FlexDirection::Column,
@@ -790,30 +968,72 @@ fn spawn_part_detail(
                 text(row.sockets.to_string(), TextRole::Value),
             );
         });
-    spawn_block(panel, "Build", Name::new(HULL_BUILD_CARD)).with_children(|block| {
+    spawn_block(panel, "Craft", Name::new(HULL_BUILD_CARD)).with_children(|block| {
+        // Craft heads its block, as the Craft view's amount row heads its
+        // panel, so the button stays put over a chain of any length.
+        if let Some(build) = &detail.build {
+            let prototype = row.id.clone();
+            block.spawn(verb_row(RowAlign::End)).with_children(|verbs| {
+                // The craft start plays the outcome cue; a press on a gate
+                // that is not ready buzzes here.
+                gated_verb(
+                    verbs,
+                    HULL_BUILD.to_string(),
+                    ButtonSpec::control("Craft"),
+                    build.gate.clone(),
+                )
+                .observe(
+                    move |activate: On<Activate>,
+                          q_gate: Query<&VerbGate>,
+                          mut starts: MessageWriter<CraftStartCommand>,
+                          bank: Option<Res<SoundBank<UiSfx>>>,
+                          mut commands: Commands| {
+                        if q_gate
+                            .get(activate.entity)
+                            .is_ok_and(|gate| *gate != VerbGate::Ready)
+                        {
+                            play_menu_deny(&mut commands, bank.as_deref());
+                            return;
+                        }
+                        starts.write(CraftStartCommand {
+                            ask: CraftAskType::SectionParts {
+                                prototype: prototype.clone(),
+                            },
+                        });
+                    },
+                );
+            });
+        }
         block.spawn(recipe_card(RecipeSpec {
             needs: row
                 .needs
                 .iter()
-                .map(|(name, category, need, have)| RecipeNeed {
+                .map(|(name, category, need, short)| RecipeNeed {
                     name: name.clone(),
                     icon: icons.category(*category),
                     tone: category_color(*category),
                     need: *need,
-                    have: Some(*have),
+                    tally: if *short {
+                        RecipeTallyType::CountShort
+                    } else {
+                        RecipeTallyType::Count
+                    },
                 })
                 .collect(),
             over: row.price_cr.map_or_else(|| "-".to_string(), cr_text),
             under: String::new(),
             progress: None,
             out_label: "Makes",
-            outs: vec![RecipeOut::make(
+            outs: vec![RecipeOut::count(
                 &row.name,
                 icons.section(row.family),
                 row.family.color(),
                 1,
             )],
         }));
+        if let Some(build) = &detail.build {
+            spawn_recipe(block, &row.name, &build.recipe, icons);
+        }
     });
     if let Some(against) = &detail.against {
         spawn_against(panel, against, row);
@@ -937,6 +1157,10 @@ pub(crate) fn manage_hull_part_preview(
         if let Some(scene) = preview.scene.take() {
             commands.entity(scene.root).despawn();
         }
+        preview.shown = None;
+        if preview.drag == PartDragType::Turning {
+            preview.drag = PartDragType::Spent;
+        }
         let offered = want
             .as_ref()
             .zip(sections.as_deref())
@@ -971,6 +1195,7 @@ pub(crate) fn manage_hull_part_preview(
                 ChildOf(scene.model),
             ));
             insert_preview_section(&mut entity, offered, PreviewRole::Display);
+            preview.shown = Some(entity.id());
             preview.scene = Some(scene);
         }
         preview.part = want;
@@ -1003,6 +1228,123 @@ pub(crate) fn manage_hull_part_preview(
             &scene.image,
             desired,
             q_projection.get_mut(scene.camera).ok(),
+        );
+    }
+}
+
+/// Turn the part preview while a right drag that began over it holds: the
+/// preview camera orbits the part as the Sections view's camera orbits the
+/// ship, at its rates and limits. The first drag stops the turntable, and
+/// the part keeps the player's angle until the pick changes. The wheel
+/// stays the detail panel's scroll.
+///
+/// The drag owns the right button ([`HullPartPreview::owns_pointer`]) from
+/// the press to the release. A view change, a pane close or a new pick
+/// cancels it; the button stays the preview's until release. Window focus
+/// loss ends it at once: Bevy releases no mouse button on focus loss, so a
+/// release outside the window may never arrive. Flight and weapons read no
+/// input under the interface. No cursor grab.
+pub(crate) fn drag_hull_part_preview(
+    mut input: NovaOsAppInput,
+    runtime: Res<HullRuntime>,
+    mode: Option<Res<InputMode>>,
+    mut focus: MessageReader<WindowFocused>,
+    mut preview: ResMut<HullPartPreview>,
+    q_image: Query<&Hovered, With<HullPartPreviewImage>>,
+    mut q_camera: Query<&mut Transform, With<HullPreviewCamera>>,
+    mut commands: Commands,
+) {
+    // Read every frame, so travel made before a press never turns the part.
+    let pointer = input.active_pointer(InterfacePaneType::Hull);
+    let focus_lost = focus.read().any(|event| !event.focused);
+    let held = input.mouse_pressed(MouseButton::Right);
+    let showing = pointer.is_some()
+        && runtime.active
+        && runtime.view == HullViewType::Catalogue
+        && mode.is_none_or(|mode| *mode == InputMode::Normal)
+        && preview.scene.is_some();
+    let next = match preview.drag {
+        _ if focus_lost || !held => PartDragType::Idle,
+        PartDragType::Idle
+            if showing
+                && input.mouse_just_pressed(MouseButton::Right)
+                && q_image.iter().any(Hovered::get) =>
+        {
+            if let Some(scene) = &preview.scene {
+                commands
+                    .entity(scene.turntable)
+                    .remove::<HullPreviewTurntable>();
+            }
+            PartDragType::Turning
+        }
+        PartDragType::Turning if !showing => PartDragType::Spent,
+        drag => drag,
+    };
+    if preview.drag != next {
+        preview.drag = next;
+    }
+    let (Some((motion, _)), PartDragType::Turning, Some(scene)) =
+        (pointer, preview.drag, &preview.scene)
+    else {
+        return;
+    };
+    if motion == Vec2::ZERO {
+        return;
+    }
+    let Ok(mut camera) = q_camera.get_mut(scene.camera) else {
+        return;
+    };
+    // The camera looks at the root's origin from its framing radius.
+    let radius = camera.translation.length();
+    if radius <= 0.0 {
+        return;
+    }
+    let eye = camera.translation / radius;
+    let gesture = OrbitGesture {
+        turn_left: false,
+        turn_right: false,
+        tilt_up: false,
+        tilt_down: false,
+        drag: Some(motion),
+    };
+    let (theta, phi) = gesture.apply_ship(input.dt(), eye.x.atan2(eye.z), eye.y.asin());
+    *camera =
+        Transform::from_translation(orbit_eye(radius, theta, phi)).looking_at(Vec3::ZERO, Vec3::Y);
+}
+
+/// Draw the previewed part's sockets: one mark per authored link point,
+/// where it sits and the way it faces, as the editor and the Parts gallery
+/// draw them ([`draw_socket`]).
+pub(crate) fn draw_hull_part_sockets(
+    preview: Res<HullPartPreview>,
+    sections: Option<Res<GameSections>>,
+    theme: Res<ActiveUiTheme>,
+    q_pose: Query<&GlobalTransform>,
+    mut gizmos: Gizmos<HullPartGizmos>,
+) {
+    let (Some(scene), Some(shown), Some(part)) =
+        (&preview.scene, preview.shown, preview.part.as_ref())
+    else {
+        return;
+    };
+    let Some(part) = sections
+        .as_deref()
+        .and_then(|sections| sections.get_section(part))
+    else {
+        return;
+    };
+    let (Ok(eye), Ok(pose)) = (q_pose.get(scene.camera), q_pose.get(shown)) else {
+        return;
+    };
+    let colour = theme.color(UiColorType::Nominal);
+    for point in &part.base.link_points {
+        draw_socket(
+            &mut gizmos,
+            eye.translation(),
+            pose.transform_point(point.position),
+            (pose.rotation() * point.normal).normalize_or(Vec3::Z),
+            colour,
+            false,
         );
     }
 }
@@ -1100,19 +1442,19 @@ mod tests {
                     "Capacitor".to_string(),
                     items.design(&"Capacitor".into()).category,
                     1,
-                    1
+                    false
                 ),
                 (
                     "Composite".to_string(),
                     items.design(&"Composite".into()).category,
                     1,
-                    3
+                    false
                 ),
                 (
                     "Panel".to_string(),
                     items.design(&"Panel".into()).category,
                     2,
-                    2
+                    false
                 ),
             ]
         );

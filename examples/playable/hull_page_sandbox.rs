@@ -27,7 +27,7 @@
 //!    parts table with its
 //!    type filter and its Source column; the Light Hull Section reads In
 //!    hold, the rest Buy. Click a row: the detail shows its preview, the
-//!    Build card counted from the hold and the station, Against the picked
+//!    Craft card counted from the hold and the station, Against the picked
 //!    section, Swap and Place.
 //!
 //! The diagnostics layer (F3) is on at start: in flight, the hull plates
@@ -44,8 +44,8 @@
 //! Inventory tab does, presses Max and Repair and checks the job under In
 //! progress, closes the interface until the job ends and checks the plate
 //! healed, then selects the bow again, opens the Catalogue, filters it to
-//! Structure, picks the Light Hull Section and checks its Source, its Build
-//! card and Swap for the bow. Last, back in Sections, it adds [`LOST_PLATES`]
+//! Structure, picks the Light Hull Section and checks its Source, its Craft
+//! card and Recipe, and Swap for the bow. Last, back in Sections, it adds [`LOST_PLATES`]
 //! plates to the ship's design that have no live section, as a ship that
 //! lost them carries (disclosed walk state), checks that the Missing table
 //! runs past the side column, and turns the wheel over the column until
@@ -118,6 +118,10 @@ fn main() -> bevy::app::AppExit {
 
 fn ship_page_plugin(app: &mut App) {
     station_void::stand_in_for_the_open_world(app);
+    // The production rename handler, so a rename on the Hull page lands on
+    // the ship. Its owner, the world's station fleet, also brings the station
+    // books and a world clock this void has no use for.
+    app.add_systems(Update, apply_hull_renames);
     app.init_resource::<Staging>();
     app.add_systems(OnEnter(GameAssetsStates::Loaded), load_the_void);
     app.add_systems(Update, stage_the_dock.run_if(in_state(GameStates::Playing)));
@@ -253,6 +257,7 @@ mod smoke {
             press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
         },
         nova_interface::{
+            craft::prelude::{CRAFT_CHAIN, CRAFT_RAW},
             hull::prelude::{
                 design_section_code, HullRuntime, HullViewType, SectionCode, HULL_BUILD_CARD,
                 HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX, HULL_PART_PREVIEW_SCENE,
@@ -263,7 +268,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Amount, VerbGate},
+        prelude::{Amount, Tooltip, VerbGate},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -454,10 +459,21 @@ mod smoke {
             "hull_page_sandbox: the head names {code} at 40%: {head:?}"
         );
         let card = texts_under(world, HULL_REPAIR_CARD);
+        let root = named(world, HULL_REPAIR_CARD).expect("hull_page_sandbox: the Repair card");
+        let short_none = world
+            .try_query::<(Entity, &Tooltip)>()
+            .expect("hull_page_sandbox: tooltips")
+            .iter(world)
+            .filter(|(_, tooltip)| tooltip.0 == "Hull plate\nShort, have 0")
+            .any(|(entity, _)| {
+                std::iter::successors(Some(entity), |at| {
+                    world.get::<ChildOf>(*at).map(ChildOf::parent)
+                })
+                .any(|at| at == root)
+            });
         assert!(
-            card.windows(4)
-                .any(|four| four[0].trim() == "need" && four[3] == "0"),
-            "hull_page_sandbox: the card has no plates: {card:?}"
+            short_none && !card.iter().any(|text| text.trim() == "need"),
+            "hull_page_sandbox: the card counts xN and has no plates: {card:?}"
         );
         assert_eq!(
             repair_amount(world),
@@ -522,14 +538,21 @@ mod smoke {
         info!("hull_page_sandbox: PASS the Source column: {held:?}, {bought:?}");
     }
 
-    /// The picked Light Hull Section's Build card counts each part from the
-    /// hold and the station, and the detail renders one preview.
+    /// The picked Light Hull Section's Craft card counts each part as `xN`
+    /// with no held count; with every part held its Recipe chain and Raw
+    /// still show; the detail renders one preview.
     fn assert_the_catalogue(world: &mut World) {
         let card = texts_under(world, HULL_BUILD_CARD);
         assert!(
-            card.iter().any(|text| text.trim() == "need")
-                && card.iter().any(|text| text.trim() == "have"),
-            "hull_page_sandbox: the Build card counts each part: {card:?}"
+            card.iter().any(|text| text.trim() == "x")
+                && !card.iter().any(|text| text.trim() == "have"),
+            "hull_page_sandbox: the Craft card counts each part as xN: {card:?}"
+        );
+        assert!(
+            card.iter().any(|text| text == "RECIPE")
+                && named(world, CRAFT_CHAIN).is_some()
+                && named(world, CRAFT_RAW).is_some(),
+            "hull_page_sandbox: a held part keeps its Recipe chain and Raw: {card:?}"
         );
         assert!(
             named(world, HULL_PART_PREVIEW_SCENE).is_some(),
@@ -541,7 +564,7 @@ mod smoke {
             swap.iter().any(|text| text.contains(&code)),
             "hull_page_sandbox: Swap names the selected {code}: {swap:?}"
         );
-        info!("hull_page_sandbox: PASS the Build card and Swap {code}: {card:?}");
+        info!("hull_page_sandbox: PASS the Craft card and Swap {code}: {card:?}");
     }
 
     /// Add [`LOST_PLATES`] copies of [`LOST_FROM`] to the player's design,

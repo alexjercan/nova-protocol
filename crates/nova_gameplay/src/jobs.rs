@@ -1347,8 +1347,8 @@ pub struct Job {
     pub reward: JobReward,
 }
 
-/// What a job pays, as the terms the Jobs pane lists. The hand-in pays
-/// [`JobReward::total_cr`].
+/// What a job pays, by term. The hand-in pays [`JobReward::total_cr`], the
+/// one figure the Jobs pane shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]

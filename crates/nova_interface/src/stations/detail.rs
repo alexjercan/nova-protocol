@@ -17,10 +17,14 @@ use crate::{
     },
     icons::InterfaceIcons,
     inventory::category_color,
+    map::{MapChartMarkType, MapRuntime},
     pane::{gated_verb, InterfacePaneType},
     production::{ProductionRuntime, SlotStateType},
-    rename::{spawn_rename, RenamePlaceType},
-    research::{percent_text, ResearchQueueTime, ResearchRuntime},
+    rename::{rename_title, RenamePlaceType},
+    research::{
+        percent_text, stat_word, NodeStateType, ResearchLeft, ResearchQueueTime, ResearchRuntime,
+        WORK_TIME_TIP,
+    },
     ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
 };
 
@@ -40,8 +44,8 @@ pub const STATIONS_SHOW_RESEARCH: &str = "StationsShowResearch";
 pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
 /// The name of the Ships block's Show in Ships.
 pub const STATIONS_SHOW_SHIPS: &str = "StationsShowShips";
-/// The name of the Jobs block's Show in Jobs.
-pub const STATIONS_SHOW_JOBS: &str = "StationsShowJobs";
+/// The name of the head's Show on map.
+pub const STATIONS_SHOW_ON_MAP: &str = "StationsShowOnMap";
 /// The name of an owned station's Switch to its helm.
 pub const STATIONS_SWITCH: &str = "StationsSwitch";
 /// The name of the Open in Market row's verb.
@@ -59,11 +63,31 @@ const CREDITS_FIELD_W: f32 = 96.0;
 /// The width of the Inventory block's fill bar.
 const FILL_BAR_W: f32 = 90.0;
 
-/// The Production rows' columns: slot, recipe, state.
+/// The width of the head's name, and of its field while open: a longer
+/// name ends in an ellipsis.
+const HEAD_NAME_W: f32 = 320.0;
+
+/// The Production rows' columns: slot, item, state, a Blocked slot's cause.
 const PRODUCTION_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Px(22.0)),
-    TableColumn::new("Recipe", ColumnWidthType::Share(1.0)),
-    TableColumn::new("State", ColumnWidthType::Px(120.0)),
+    TableColumn::new("Item", ColumnWidthType::Share(1.0)),
+    TableColumn::new("State", ColumnWidthType::Px(90.0)),
+    TableColumn::new("Missing", ColumnWidthType::Px(110.0)),
+];
+
+/// The Research rows' columns: node, state, units, work left.
+const RESEARCH_COLUMNS: &[TableColumn] = &[
+    TableColumn::new("Node", ColumnWidthType::Share(1.0)),
+    TableColumn::new("State", ColumnWidthType::Px(90.0)),
+    TableColumn::new("Units", ColumnWidthType::Px(64.0)).end(),
+    TableColumn::new("Work left", ColumnWidthType::Px(72.0)).end(),
+];
+
+/// The Ships rows' columns: ship, state, fee per run.
+const SHIP_COLUMNS: &[TableColumn] = &[
+    TableColumn::new("Ship", ColumnWidthType::Share(1.0)),
+    TableColumn::new("State", ColumnWidthType::Px(110.0)),
+    TableColumn::new("Fee", ColumnWidthType::Px(84.0)).end(),
 ];
 
 /// The Inventory summary's columns.
@@ -140,25 +164,14 @@ fn open_pane(
 }
 
 /// An owned station's hub: the head, the stats, then Credits, Production,
-/// Research, Inventory, Ships and, docked there, Jobs.
+/// Research, Inventory and Ships.
 fn spawn_owned(
     panel: &mut ChildSpawnerCommands,
     view: &OwnedView,
     amount: u32,
     icons: &InterfaceIcons,
 ) {
-    panel
-        .spawn(detail_head(&view.name, ""))
-        .with_children(|head| {
-            if view.docked {
-                head.spawn(tag("Docked", UiColorType::TextSecondary));
-            }
-            head.spawn(tag("Owned", UiColorType::Nav));
-            head.spawn(detail_sub(view.sector.clone()));
-            if !view.range.is_empty() {
-                head.spawn(detail_sub(view.range.clone()));
-            }
-        });
+    spawn_owned_head(panel, view);
     let running = view
         .slots
         .iter()
@@ -178,28 +191,21 @@ fn spawn_owned(
             &format!("/ {} t", tonnes(capacity)),
             false,
         ));
-        stats.spawn(stat("Ships", view.ships.to_string(), "", false));
-        stats.spawn(stat(
-            "Production",
-            running.to_string(),
-            &format!("/ {} running", view.slots.len()),
-            false,
-        ));
+        stats.spawn(stat("Ships", view.ships.len().to_string(), "", false));
+        stats
+            .spawn(stat(
+                "Production",
+                running.to_string(),
+                &format!("/ {} running", view.slots.len()),
+                false,
+            ))
+            .insert(hint(production_bonus_tip(view)));
     });
     spawn_credits(panel, view, amount);
     spawn_production(panel, view, icons);
     spawn_research(panel, view);
     spawn_inventory(panel, view, icons);
     spawn_ships(panel, view);
-    if let Some(jobs) = view.jobs {
-        spawn_jobs(panel, jobs);
-    }
-    spawn_rename(
-        panel,
-        HullRenameTargetType::Body(view.id.clone()),
-        &view.name,
-        RenamePlaceType::Stations,
-    );
     if let Some(station) = view.switch {
         panel.spawn(detail_verbs()).with_children(|verbs| {
             gated_verb(
@@ -213,24 +219,82 @@ fn spawn_owned(
     }
 }
 
-/// Jobs: how many jobs the docked board offers, and Show in Jobs.
-fn spawn_jobs(panel: &mut ChildSpawnerCommands, jobs: usize) {
-    panel.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Jobs", jobs.to_string(), |slot| {
-            let gate = if jobs == 0 {
-                VerbGate::Disabled
-            } else {
-                VerbGate::Ready
-            };
+/// The head: the name with its pen, bounded and cut with an ellipsis, then
+/// Show on map, which opens the Map's Sectors view on the station's mark.
+fn spawn_owned_head(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
+    let station = view.id.clone();
+    panel
+        .spawn((
+            Node {
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP),
+                min_height: px(metrics::CONTROL_H),
+                flex_shrink: 0.0,
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
+        .with_children(|head| {
+            // A set width, not a cap: the open title hides the name, and a
+            // field in a cell sized to its content folds to one word.
+            head.spawn((
+                Node {
+                    width: px(HEAD_NAME_W),
+                    min_width: px(0),
+                    flex_shrink: 1.0,
+                    flex_direction: FlexDirection::Column,
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ))
+            .with_child(rename_title(
+                HullRenameTargetType::Body(station.clone()),
+                &view.name,
+                RenamePlaceType::Stations,
+            ));
             gated_verb(
-                slot,
-                STATIONS_SHOW_JOBS.to_string(),
-                ButtonSpec::row("Show in Jobs"),
-                gate,
+                head,
+                STATIONS_SHOW_ON_MAP.to_string(),
+                ButtonSpec::row("Show on map"),
+                VerbGate::Ready,
             )
-            .observe(open_pane(InterfacePaneType::Jobs));
+            .observe(
+                move |_activate: On<Activate>,
+                      mut map: ResMut<MapRuntime>,
+                      mut pane: ResMut<InterfacePaneType>,
+                      cue: Click| {
+                    map.chart_show = Some(MapChartMarkType::Station(station.clone()));
+                    map.view_requested = Some(true);
+                    *pane = InterfacePaneType::Map;
+                    click(cue);
+                },
+            );
         });
-    });
+}
+
+/// A hover hint on a figure the kit spawns unpickable: it takes the hover
+/// and lets the press through to what lies under it. Never on a text node:
+/// the tooltip's panel spawns as a child, and a text node with a child lays
+/// out at zero size.
+fn hint(text: String) -> (Tooltip, Pickable) {
+    (
+        Tooltip(text),
+        Pickable {
+            should_block_lower: false,
+            is_hoverable: true,
+        },
+    )
+}
+
+/// The Production stat's tooltip: each research bonus that changes a
+/// slot's batch time, or none.
+fn production_bonus_tip(view: &OwnedView) -> String {
+    view.production_bonuses
+        .iter()
+        .map(|(stat, percent)| format!("{} {}", stat_word(*stat), percent_text(*percent)))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Credits: both balances in the head, the amount row, In and Out.
@@ -367,16 +431,11 @@ pub(crate) fn sync_station_credits(
 }
 
 /// Production: each slot's recipe and state, Show in Production, and the
-/// next slot's Buy while the station may buy one.
+/// next slot's Buy while its price fits in a `u32` of credits.
 fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &InterfaceIcons) {
     let station = view.id.clone();
-    let count = if view.slots.len() == 1 {
-        "1 slot".to_string()
-    } else {
-        format!("{} slots", view.slots.len())
-    };
     panel.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Production", count, |slot| {
+        spawn_block_header(block, "Production", "", |slot| {
             let station = station.clone();
             gated_verb(
                 slot,
@@ -396,34 +455,40 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
             );
         });
         let cols = PRODUCTION_COLUMNS;
-        for row in &view.slots {
-            let mut entity = block.spawn(table_row());
-            if row.recipe.is_none() {
-                entity.insert(TableRow { muted: true });
+        block.spawn(data_table(cols, None)).with_children(|table| {
+            for row in &view.slots {
+                let mut entity = table.spawn(table_row());
+                if row.recipe.is_none() {
+                    entity.insert(TableRow { muted: true });
+                }
+                entity.with_children(|cells| {
+                    cells
+                        .spawn(table_cell(&cols[0]))
+                        .with_child(cell_text((row.key.slot + 1).to_string(), CellInkType::Dim));
+                    cells
+                        .spawn(table_cell(&cols[1]))
+                        .with_children(|cell| match &row.recipe {
+                            Some(recipe) => {
+                                cell.spawn(cell_icon(
+                                    icons.category(recipe.category),
+                                    category_color(recipe.category),
+                                ));
+                                cell.spawn(cell_text(recipe.name.clone(), CellInkType::Body));
+                            }
+                            None => {
+                                cell.spawn(cell_text("Empty", CellInkType::Dim));
+                            }
+                        });
+                    cells
+                        .spawn(table_cell(&cols[2]))
+                        .with_child(state_chip(row.state.word(), row.state.chip()));
+                    cells.spawn(table_cell(&cols[3])).with_child(cell_text(
+                        row.missing.clone().unwrap_or_default(),
+                        CellInkType::Dim,
+                    ));
+                });
             }
-            entity.with_children(|cells| {
-                cells
-                    .spawn(table_cell(&cols[0]))
-                    .with_child(cell_text((row.key.slot + 1).to_string(), CellInkType::Dim));
-                cells
-                    .spawn(table_cell(&cols[1]))
-                    .with_children(|cell| match &row.recipe {
-                        Some(recipe) => {
-                            cell.spawn(cell_icon(
-                                icons.category(recipe.category),
-                                category_color(recipe.category),
-                            ));
-                            cell.spawn(cell_text(recipe.name.clone(), CellInkType::Body));
-                        }
-                        None => {
-                            cell.spawn(cell_text("Empty", CellInkType::Dim));
-                        }
-                    });
-                cells
-                    .spawn(table_cell(&cols[2]))
-                    .with_child(state_chip(row.state.word(), row.state.chip()));
-            });
-        }
+        });
         let Some(price) = view.next_slot_cr else {
             return;
         };
@@ -437,11 +502,7 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                 ..default()
             })
             .with_children(|line| {
-                line.spawn(head_label(&format!(
-                    "Slot {} of {}",
-                    view.slots.len() + 1,
-                    view.max_slots
-                )));
+                line.spawn(head_label(&format!("Slot {}", view.slots.len() + 1)));
                 let gate = if view.player_cr >= price {
                     VerbGate::Ready
                 } else {
@@ -467,18 +528,37 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
     });
 }
 
-/// Research: the nodes done, the tier and Show in Research in the head,
-/// then the queue, its head with its units, the queue's time and the recipe
-/// time bonus.
+/// Research: the tier, the queue's work time and Show in Research in the
+/// head, then one row per queued node, head first: its state, its units
+/// and its work left. Only the head runs or waits on its packs; the rest
+/// are Queued. The work times are written in place each frame.
 fn spawn_research(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
     let Some(research) = &view.research else {
         return;
     };
     let station = view.id.clone();
     panel.spawn(block()).with_children(|block| {
-        let done = format!("{} / {}", research.done.0, research.done.1);
-        spawn_block_header(block, "Research", done, |slot| {
+        spawn_block_header(block, "Research", "", |slot| {
             slot.spawn(tag(research.tier.tag(), UiColorType::Accent));
+            if !research.queued.is_empty() {
+                // The hint sits on a wrapper: a tooltip's panel is a child,
+                // and a text node with a child lays out at zero size.
+                slot.spawn((
+                    Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(metrics::GAP_S),
+                        ..default()
+                    },
+                    hint(WORK_TIME_TIP.to_string()),
+                ))
+                .with_children(|time| {
+                    time.spawn(head_label("Work time"));
+                    time.spawn((
+                        ResearchQueueTime(Some(station.clone())),
+                        text("", TextRole::Value),
+                    ));
+                });
+            }
             let station = station.clone();
             gated_verb(
                 slot,
@@ -497,42 +577,46 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
                 },
             );
         });
-        block.spawn(kv_list()).with_children(|kv| {
-            spawn_kv(
-                kv,
-                "Queue",
-                text(research.queue.to_string(), TextRole::Value),
-            );
-            if let Some((name, units, total)) = &research.head {
-                spawn_kv(
-                    kv,
-                    "Head",
-                    value_unit(name.clone(), &format!("{units} / {total}")),
-                );
+        if research.queued.is_empty() {
+            return;
+        }
+        let cols = RESEARCH_COLUMNS;
+        block.spawn(data_table(cols, None)).with_children(|table| {
+            for row in &research.queued {
+                let (word, chip) = match row.state {
+                    NodeStateType::Running | NodeStateType::Blocked => {
+                        (row.state.word(), row.state.chip())
+                    }
+                    _ => ("Queued".to_string(), StateChipType::Waiting),
+                };
+                table.spawn(table_row()).with_children(|cells| {
+                    cells
+                        .spawn(table_cell(&cols[0]))
+                        .with_child(cell_text(row.name.clone(), CellInkType::Body));
+                    cells
+                        .spawn(table_cell(&cols[1]))
+                        .with_child(state_chip(&word, chip));
+                    cells.spawn(table_cell(&cols[2])).with_child(cell_text(
+                        format!("{} / {}", row.units, row.total),
+                        CellInkType::Body,
+                    ));
+                    cells
+                        .spawn(table_cell(&cols[3]))
+                        .insert(hint(WORK_TIME_TIP.to_string()))
+                        .with_child((
+                            ResearchLeft {
+                                station: Some(station.clone()),
+                                node: row.id.clone(),
+                            },
+                            cell_text("", CellInkType::Body),
+                        ));
+                });
             }
-            spawn_kv(
-                kv,
-                "Time",
-                (
-                    ResearchQueueTime(Some(station.clone())),
-                    text("", TextRole::Value),
-                ),
-            );
-            let tone = if research.craft_time == 0 {
-                UiColorType::TextMuted
-            } else {
-                UiColorType::TextBody
-            };
-            spawn_kv(
-                kv,
-                "Recipe time",
-                text_toned(percent_text(research.craft_time), TextRole::Value, tone),
-            );
         });
     });
 }
 
-/// Inventory: the item count, the hold fill and the heaviest stacks.
+/// Inventory: the hold fill and the heaviest stacks.
 fn spawn_inventory(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &InterfaceIcons) {
     let (used, capacity) = view.hold_g;
     let fill = if capacity == 0 {
@@ -542,35 +626,30 @@ fn spawn_inventory(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &I
     };
     let docked = view.docked;
     panel.spawn(block()).with_children(|block| {
-        spawn_block_header(
-            block,
-            "Inventory",
-            format!("{} items", view.items),
-            |slot| {
-                slot.spawn(Node {
-                    width: px(FILL_BAR_W),
-                    align_items: AlignItems::Center,
-                    ..default()
-                })
-                .with_child(bar(fill, UiColorType::Text));
-                slot.spawn(dim_line(format!(
-                    "{} / {} t",
-                    tonnes(used),
-                    tonnes(capacity)
-                )));
-                gated_verb(
-                    slot,
-                    STATIONS_SHOW_INVENTORY.to_string(),
-                    ButtonSpec::row("Show in Inventory"),
-                    if docked {
-                        VerbGate::Ready
-                    } else {
-                        VerbGate::Disabled
-                    },
-                )
-                .observe(open_pane(InterfacePaneType::Inventory));
-            },
-        );
+        spawn_block_header(block, "Inventory", "", |slot| {
+            slot.spawn(Node {
+                width: px(FILL_BAR_W),
+                align_items: AlignItems::Center,
+                ..default()
+            })
+            .with_child(bar(fill, UiColorType::Text));
+            slot.spawn(dim_line(format!(
+                "{} / {} t",
+                tonnes(used),
+                tonnes(capacity)
+            )));
+            gated_verb(
+                slot,
+                STATIONS_SHOW_INVENTORY.to_string(),
+                ButtonSpec::row("Show in Inventory"),
+                if docked {
+                    VerbGate::Ready
+                } else {
+                    VerbGate::Disabled
+                },
+            )
+            .observe(open_pane(InterfacePaneType::Inventory));
+        });
         block
             .spawn(data_table(
                 STOCK_COLUMNS,
@@ -618,11 +697,13 @@ fn spawn_item_cell(
     });
 }
 
-/// Ships: how many work and idle, and the fees they cost per run.
+/// Ships: one row per worker, with its state and its fee per run, as the
+/// Ships table writes them: red while the station is short of the fee, a
+/// dash while the worker has no job.
 fn spawn_ships(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
     let station = view.id.clone();
     panel.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Ships", view.ships.to_string(), |slot| {
+        spawn_block_header(block, "Ships", "", |slot| {
             gated_verb(
                 slot,
                 STATIONS_SHOW_SHIPS.to_string(),
@@ -640,22 +721,39 @@ fn spawn_ships(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
                 },
             );
         });
-        block.spawn(kv_list()).with_children(|kv| {
-            spawn_kv(
-                kv,
-                "Working",
-                text(view.working.to_string(), TextRole::Value),
-            );
-            spawn_kv(
-                kv,
-                "Idle",
-                text((view.ships - view.working).to_string(), TextRole::Value),
-            );
-            spawn_kv(
-                kv,
-                "Fees per run",
-                value_unit(cr_digits(view.fees_cr), "cr"),
-            );
+        if view.ships.is_empty() {
+            return;
+        }
+        let cols = SHIP_COLUMNS;
+        block.spawn(data_table(cols, None)).with_children(|table| {
+            for (name, state, chip, fee) in &view.ships {
+                table.spawn(table_row()).with_children(|cells| {
+                    cells
+                        .spawn(table_cell(&cols[0]))
+                        .with_child(cell_text(name.clone(), CellInkType::Body));
+                    cells
+                        .spawn(table_cell(&cols[1]))
+                        .with_child(state_chip(state, *chip));
+                    cells
+                        .spawn(table_cell(&cols[2]))
+                        .with_children(|cell| match *fee {
+                            // As the Ships table writes a worker's fee.
+                            Some((fee, true)) => {
+                                cell.spawn(text_toned(
+                                    cr_digits(fee),
+                                    TextRole::Value,
+                                    UiColorType::Danger,
+                                ));
+                            }
+                            Some((fee, false)) => {
+                                cell.spawn(cell_text(cr_digits(fee), CellInkType::Body));
+                            }
+                            None => {
+                                cell.spawn(cell_text("-", CellInkType::Dim));
+                            }
+                        });
+                });
+            }
         });
     });
 }

@@ -20,8 +20,8 @@
 //!   first in each step. While a slot's recipe inputs are short or its output
 //!   finds no room, that slot banks no time. A ledger opens with one empty
 //!   slot; [`StationLedgerCommand::BuySlot`] buys the next at its price
-//!   ([`StationEconomyRule::next_slot_price_cr`]) up to
-//!   [`StationEconomyRule::max_slots`]. A slot's batch time follows the
+//!   ([`StationEconomyRule::next_slot_price_cr`]), with no limit on the
+//!   count. A slot's batch time follows the
 //!   station's research: [`ResearchStatType::CraftTime`] for a Station
 //!   recipe and [`ResearchStatType::AmmoTime`] for a recipe that makes Ammo
 //!   ([`batch_seconds`]).
@@ -391,7 +391,8 @@ fn batch_needs(recipe: &RecipeDesign) -> BTreeMap<&ItemDesignId, u32> {
 
 /// Buy `ledger`'s next production slot from the player's `balance` at its
 /// price under `rule`. Returns the price paid; refused, changing nothing,
-/// once the station runs every slot it may or while the balance is short.
+/// while the balance is short or once the price does not fit in a `u32` of
+/// credits.
 pub fn buy_slot(
     ledger: &mut StationLedger,
     balance: &mut u32,
@@ -399,8 +400,9 @@ pub fn buy_slot(
 ) -> Result<u32, String> {
     let Some(price_cr) = rule.next_slot_price_cr(ledger.slots.len()) else {
         return Err(format!(
-            "the station runs all {} slots it may",
-            rule.max_slots()
+            "the price of slot {} does not fit in {} cr",
+            ledger.slots.len() + 1,
+            u32::MAX
         ));
     };
     if *balance < price_cr {
@@ -1128,8 +1130,8 @@ pub enum StationLedgerCommand {
     },
     /// Buy the station's next production slot, empty, at its price
     /// ([`StationEconomyRule::next_slot_price_cr`]) from the player ship's
-    /// balance. Works from anywhere; refused once the station runs
-    /// [`StationEconomyRule::max_slots`] or while the balance is short.
+    /// balance. Works from anywhere; refused while the balance is short or
+    /// once the price does not fit in a `u32` of credits.
     BuySlot {
         /// The station.
         station: GeneratedBodyId,

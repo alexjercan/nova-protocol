@@ -16,16 +16,17 @@
 //!    under T1, T2 and T3 heads, a line from each need into each node that
 //!    needs it; HOME's root and Twin PDC read Done;
 //! 2. pick Torpedo bays and press Research: it queues and runs on HOME's
-//!    own clock, its bar fills and Time counts down. Pick Ammo time I and
-//!    press Research;
+//!    own clock, its bar fills and the Queue overlay over the tree's foot
+//!    counts its Work time down. Pick Ammo time I and press Research;
 //! 3. pick T2 metallurgy: it is Locked, and the Research head reads
 //!    `Queue +2`. Research queues Line speed I, then T2 metallurgy. First
 //!    on T2 metallurgy moves it ahead of Ammo time I with Line speed I;
 //!    Up and Down move it one place, and a move with no place to go is
 //!    disabled. Cancel takes a node out and keeps its units;
 //! 4. click the picked node again: the panel shows HOME's research, its
-//!    Bonuses and the packs the queue needs, red where HOME is short. The
-//!    station select switches to OUTPOST;
+//!    tier, its Bonuses and its Packs: what the queue needs as `xN` beside
+//!    what HOME has, red where HOME is short. The station select switches
+//!    to OUTPOST;
 //! 5. on the Stations tab, HOME's Research section reads its queue, its
 //!    head and Time; Show in Research opens Research on HOME with nothing
 //!    picked.
@@ -376,7 +377,7 @@ mod smoke {
                 for name in &queue {
                     assert!(
                         !texts_under(world, name).is_empty(),
-                        "research_sandbox: the Queue strip holds {name}"
+                        "research_sandbox: the Queue overlay holds {name}"
                     );
                 }
                 assert!(
@@ -384,7 +385,7 @@ mod smoke {
                     "research_sandbox: T2 metallurgy reads Queued 3: {:?}",
                     texts_under(world, RESEARCH_DETAIL)
                 );
-                info!("research_sandbox: PASS the Queue strip and the chip follow the order");
+                info!("research_sandbox: PASS the Queue overlay and the chip follow the order");
                 shoot(world, NODE_SHOT);
             })
             .until(shot_written(NODE_SHOT))
@@ -415,17 +416,31 @@ mod smoke {
             .add()
             .step("research sandbox: check the station panel and shoot Hardware")
             .on_enter(|world: &mut World| {
-                for word in ["Bonuses", "Packs", "Research pack", "Owned"] {
+                for word in [
+                    "T1",
+                    "Bonuses",
+                    "Packs",
+                    "Queue needs",
+                    "Have",
+                    "Research pack",
+                ] {
                     assert!(
                         detail_reads(world, word),
                         "research_sandbox: the station panel reads {word}: {:?}",
                         texts_under(world, RESEARCH_DETAIL)
                     );
                 }
+                for word in ["Owned", "Done", "Time"] {
+                    assert!(
+                        !detail_reads(world, word),
+                        "research_sandbox: the station panel drops {word}: {:?}",
+                        texts_under(world, RESEARCH_DETAIL)
+                    );
+                }
                 let select = texts_under(world, RESEARCH_STATION_SELECT);
                 assert!(
-                    select.iter().any(|text| text.starts_with("HOME T1 2 / ")),
-                    "research_sandbox: the select names HOME with its tier and done: {select:?}"
+                    select.iter().any(|text| text == "HOME T1"),
+                    "research_sandbox: the select names HOME with its tier: {select:?}"
                 );
                 info!("research_sandbox: PASS the station panel reads Bonuses and Packs");
                 shoot(world, STATION_HARDWARE_SHOT);
@@ -462,7 +477,7 @@ mod smoke {
             .step("research sandbox: check HOME's Research section and shoot")
             .on_enter(|world: &mut World| {
                 let hub = texts_under(world, STATIONS_DETAIL);
-                for word in ["Research", "Head", "Torpedo bays", "Recipe time"] {
+                for word in ["Research", "Torpedo bays", "Running", "Work time"] {
                     assert!(
                         hub.iter().any(|text| text.eq_ignore_ascii_case(word)),
                         "research_sandbox: HOME's hub reads {word}: {hub:?}"
@@ -470,7 +485,7 @@ mod smoke {
                 }
                 assert!(
                     hub.iter().any(|text| text.contains(':')),
-                    "research_sandbox: HOME's hub reads the queue's Time: {hub:?}"
+                    "research_sandbox: HOME's hub reads the queue's work time: {hub:?}"
                 );
                 info!("research_sandbox: PASS HOME's hub reads its research queue");
                 shoot(world, HUB_SHOT);

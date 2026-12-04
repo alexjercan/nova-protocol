@@ -349,7 +349,7 @@ mod smoke {
         nova_interface::{jobs::prelude::*, pane::InterfacePaneType},
     };
     use nova_ui::{
-        prelude::{Selected, StateChipLabel, TooltipPanel},
+        prelude::{BlockCount, Selected, StateChipLabel, TooltipPanel},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -627,7 +627,7 @@ mod smoke {
             "jobs_sandbox: the done rescue reads Done in its row away from HOME"
         );
         let goal = texts_under(world, JOBS_GOAL);
-        for word in ["Goal", "1 / 3", "Role", "Industrial", "GOAL-2", "Anywhere"] {
+        for word in ["Goal", "Role", "Industrial", "GOAL-2", "Anywhere"] {
             assert!(
                 goal.iter().any(|text| text.eq_ignore_ascii_case(word)),
                 "jobs_sandbox: Goal reads {word}: {goal:?}"
@@ -637,6 +637,25 @@ mod smoke {
             goal.iter().any(|text| text.starts_with("Paid ")),
             "jobs_sandbox: the paid step reads when: {goal:?}"
         );
+        // Each section head is its title with no count: the head row's
+        // BlockCount reads empty.
+        for section in [JOBS_AVAILABLE, JOBS_ASSIGNED, JOBS_GOAL] {
+            let head = named(world, section)
+                .and_then(|root| world.get::<Children>(root)?.first().copied())
+                .unwrap_or_else(|| panic!("jobs_sandbox: {section} has a head"));
+            let counts: Vec<String> = world
+                .get::<Children>(head)
+                .into_iter()
+                .flat_map(|cells| cells.iter())
+                .filter(|cell| world.get::<BlockCount>(*cell).is_some())
+                .filter_map(|cell| world.get::<Text>(cell).map(|text| text.0.clone()))
+                .collect();
+            assert_eq!(
+                counts,
+                [String::new()],
+                "jobs_sandbox: {section}'s head reads no count"
+            );
+        }
         info!(
             "jobs_sandbox: PASS Available, Assigned and Goal stand as three sections; the done \
              rescue reads Done away from its hand-in"
@@ -661,6 +680,21 @@ mod smoke {
             );
         }
         assert!(chips_under(world, JOBS_DETAIL).is_empty());
+        // The Where to get it head is its title with no count.
+        let root = named(world, JOBS_DETAIL).expect("jobs_sandbox: the detail stands");
+        let mut stack = vec![root];
+        let mut counts = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if world.get::<BlockCount>(entity).is_some() {
+                counts.extend(world.get::<Text>(entity).map(|text| text.0.clone()));
+            }
+            stack.extend(world.get::<Children>(entity).into_iter().flatten());
+        }
+        assert_eq!(
+            counts,
+            [String::new()],
+            "jobs_sandbox: Where to get it reads no count"
+        );
         let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
         assert_eq!(
             verb(world, &hand_in),

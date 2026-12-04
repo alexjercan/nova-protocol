@@ -16,7 +16,10 @@ use bevy::{
 };
 use nova_assets::prelude::*;
 use nova_events::units::prelude::{Meters, Meters3};
-use nova_gameplay::prelude::{AssetRef, GameStates};
+use nova_gameplay::prelude::{
+    AssetRef, CraftTierType, GameStates, ItemDesignId, ResearchEffectType, ResearchGenerationType,
+    ResearchNodeDesign, ResearchNodeDesignId,
+};
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
     NovaModdingPlugin,
@@ -439,12 +442,30 @@ fn a_mod_depending_on_a_refused_mod_is_refused_too() {
             scenario_spawning("fleet_run", "fleet_miner"),
         ],
     );
+    // Valid and unrelated: its hull is opened by its own node, as every
+    // section a station may build must be.
     let bystander = bundle_entry(
         &mut app,
         "bystander",
         false,
         &[],
-        vec![hull("bystander_hull")],
+        vec![
+            hull("bystander_hull"),
+            Content::ResearchNode(ResearchNodeDesign {
+                id: ResearchNodeDesignId::from("bystander/plating"),
+                name: "Bystander plating".to_string(),
+                about: "Opens the bystander hull.".to_string(),
+                tier: CraftTierType::T1,
+                needs: vec![ResearchNodeDesignId::from("base/t1_core")],
+                units: 10,
+                unit_secs: 20.0,
+                packs: std::collections::BTreeMap::from([(ItemDesignId::from("ResearchPack"), 1)]),
+                effects: vec![ResearchEffectType::UnlockSection(
+                    "bystander_hull".to_string(),
+                )],
+                generation: ResearchGenerationType::Always { threshold: 0.04 },
+            }),
+        ],
     );
     merge(&mut app, vec![base, badmine, fleet, bystander]);
 

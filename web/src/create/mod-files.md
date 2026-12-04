@@ -353,7 +353,7 @@ Recipe((
 | `output` | the `(item, count)` one batch makes |
 | `duration_secs` | game seconds one batch runs |
 | `site` | `Ship`: runs anywhere, in flight too. `Station(fee_cr: n)`: runs only docked at a living station that offers `Craft` and whose `research` holds the [node](#research-nodes) that opens the recipe, and pays it `n` credits a batch |
-| `tier` | `T1`, `T2` or `T3`: the recipe's band, which the Craft view shows as its tier chip. The node that opens a `Station` recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft view shows a recipe the docked station's research does not open dim, with Make disabled. A `Ship` recipe is `T1` |
+| `tier` | `T1`, `T2` or `T3`: the recipe's band, which the Craft view shows as its tier chip. The node that opens a `Station` recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft view shows a recipe the docked station's research does not open dim, with Craft disabled. A `Ship` recipe is `T1` |
 
 Lint, then load, refuse a recipe that:
 
@@ -362,7 +362,7 @@ Lint, then load, refuse a recipe that:
 - makes `0` of its output, takes its own output, or names an id no loaded
   mod defines;
 - makes an output another recipe already makes: one recipe per output, so a
-  Make can queue the craft of an input it lacks. Replace the other recipe by
+  Craft can queue the craft of an input it lacks. Replace the other recipe by
   its id instead;
 - runs `0` seconds, a negative time, or a time that is not finite;
 - costs less than its output sells for: the inputs at their `ask_cr` plus the

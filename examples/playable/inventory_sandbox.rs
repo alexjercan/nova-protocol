@@ -21,7 +21,7 @@
 //!    Give and Take. HOME reads only: its rows offer nothing. A click on a
 //!    table's area under its rows clears the pick;
 //! 3. Craft in the head's switch: the recipes SHOP's research opens, In
-//!    progress and the Craft panel: Total time, Cost, the batches and Make,
+//!    progress and the Craft panel: Total time, Cost, the batches and Craft,
 //!    then the step chain (Hull plate from the hold's ore is two steps) and
 //!    Raw, the Hull plate asked for over where each input comes from. Max
 //!    stops at what the hold has room for;
@@ -175,7 +175,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Select, Selected, TableHead, VerbGate},
+        prelude::{Select, Selected, TableHead, TooltipPanel, VerbGate},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -608,7 +608,7 @@ mod smoke {
                 assert_eq!(world.resource::<CraftRuntime>().batches(), 1);
                 assert_chain(
                     world,
-                    &["Iron plate", "Hull plate", "Iron ore", "Iron plate"],
+                    &["Iron ore", "Iron plate", "Iron plate", "Hull plate"],
                 );
                 assert_raw_asks(world, 1);
                 let card = texts_under(world, "CraftCardPanel");
@@ -667,7 +667,7 @@ mod smoke {
                 );
                 assert_chain(
                     world,
-                    &["Iron plate", "Hull plate", "Iron ore", "Iron plate"],
+                    &["Iron ore", "Iron plate", "Iron plate", "Hull plate"],
                 );
                 assert_raw_asks(world, batches);
                 info!("inventory_sandbox: PASS Max stops at {batches} Hull plate, inside the hold");
@@ -675,7 +675,7 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "inventory-craft-max")
-            // Inputs leave at Make, and Max may refine the iron ore the HOME
+            // Inputs leave at Craft, and Max may refine the iron ore the HOME
             // beats move: the wheel over the amount row turns it down to 2.
             // The wheel turns the meter under the pointer: aim at it first,
             // as a player does.
@@ -720,7 +720,7 @@ mod smoke {
             )
             .step("inventory sandbox: check the Craft view")
             .on_enter(|world: &mut World| {
-                // Each Make queues an Iron plate step that feeds its Hull
+                // Each Craft queues an Iron plate step that feeds its Hull
                 // plate step.
                 for (index, name) in [
                     (0, "Iron plate"),
@@ -921,23 +921,43 @@ mod smoke {
         );
     }
 
-    /// The Raw table's first row is the Hull plate the Make asks for, its
-    /// Make column `batches`.
+    /// The Raw table runs in craft order, so its last row is the Hull plate
+    /// the Craft asks for, its Make column `batches`.
     fn assert_raw_asks(world: &mut World, batches: u32) {
-        // Each head cell carries an empty sort mark after its word.
-        let raw: Vec<String> = texts_under(world, CRAFT_RAW)
-            .into_iter()
-            .filter(|text| !text.is_empty())
-            .collect();
+        // The drawn cells only: a name cell's hidden tooltip panel repeats
+        // the name. Each head cell carries an empty sort mark after its word.
+        let root = node(world, CRAFT_RAW).expect("inventory_sandbox: the Raw table");
+        let mut stack = vec![root];
+        let mut raw = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if world.get::<TooltipPanel>(entity).is_some() {
+                continue;
+            }
+            if let Some(text) = world.get::<Text>(entity) {
+                raw.push(text.0.clone());
+            }
+            if let Some(span) = world.get::<TextSpan>(entity) {
+                raw.push(span.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        raw.retain(|text| !text.is_empty());
         let columns = raw
             .iter()
             .position(|text| text == "Buy")
             .map(|buy| buy + 1)
             .unwrap_or_else(|| panic!("inventory_sandbox: the Raw head: {raw:?}"));
-        let row = &raw[columns..2 * columns];
+        assert_eq!(
+            raw.len() % columns,
+            0,
+            "inventory_sandbox: whole Raw rows: {raw:?}"
+        );
+        let row = &raw[raw.len() - columns..];
         assert!(
             row[0] == "Hull plate" && row[columns - 2] == batches.to_string(),
-            "inventory_sandbox: Raw asks {batches} Hull plate first: {raw:?}"
+            "inventory_sandbox: Raw asks {batches} Hull plate last: {raw:?}"
         );
     }
 

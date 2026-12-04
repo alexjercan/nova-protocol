@@ -18,11 +18,16 @@
 //! 2. open Ore: Nearest, then Carbon ore, Iron ore and Water ice, each with
 //!    the Raw glyph in its own tone. Pick Iron ore: the Lighter cuts at the
 //!    nearer metal rock;
-//! 3. pick Job Idle: Ore still shows Iron ore. Pick Mine again: the Lighter
-//!    cuts at the nearer metal rock, not on Nearest;
+//! 3. pick Job Idle: no Ore row shows. Pick Mine again: Ore shows Iron ore
+//!    and the Lighter cuts at the nearer metal rock, not on Nearest;
 //! 4. shoot the nearer metal rock to pieces: the Lighter takes the far one.
-//!    Shoot that too: its Job turns Idle, Ore still reads Iron ore and Mine
-//!    is off. It never takes the carbon or the ice rock.
+//!    Shoot that too: its Job turns Idle and no Ore row shows. It never
+//!    takes the carbon or the ice rock;
+//! 5. pick Mine: Mine lights and the Ore row, labelled Choose ore, shows
+//!    Iron ore, a draft that starts nothing: the row still reads Idle. The
+//!    label's hover hangs its hint under the select. Click Idle: the draft
+//!    drops. Pick Mine again, then Carbon ore: the Lighter cuts at the carbon
+//!    rock and the label reads Ore again.
 //!
 //! ```text
 //! nix develop --command cargo run --example miner_ore_sandbox --features debug
@@ -33,13 +38,21 @@
 //! Mine and asserts the run cuts at the carbon rock on Nearest; reads the
 //! Ore select's options, icons and tones; opens it by a click in each theme;
 //! clicks Iron ore and asserts the run cuts at the nearer metal rock; clicks
-//! Job Idle and asserts Ore keeps Iron ore, then Job Mine and asserts the run
-//! cuts at the nearer metal rock again; closes the interface, removes the
-//! nearer metal rock and asserts the run moves to the far one; removes that,
-//! asserts the run turns Idle, and opens the pane again to assert Ore keeps
-//! Iron ore with Mine off. With `NOVA_CAPTURE=1` it shoots `mineore-open`,
-//! `mineore-picked`, `keptore-idle`, `keptore-mine` and `keptore-gone`, each
-//! `-phosphor.png` and `-hardware.png`, then exits.
+//! Job Idle and asserts the books keep Iron ore with no Ore row, then Job
+//! Mine and asserts Ore shows Iron ore and the run cuts at the nearer metal
+//! rock again; closes the interface, removes the nearer metal rock and
+//! asserts the run moves to the far one; removes that, asserts the run turns
+//! Idle, and opens the pane again to assert no Ore row with Mine on; clicks
+//! Mine and asserts Mine is lit with no hint, the Ore label reads Choose ore
+//! with its hint, the row reads Idle and the run stays Idle while Ore shows
+//! Iron ore; clicks Idle and asserts the draft drops with the books
+//! unchanged; clicks Mine again, hovers the label and asserts its hint hangs
+//! clear under the select, opens the select and asserts no hint shows, then
+//! picks Carbon ore and asserts the run cuts at the carbon rock and the label
+//! reads Ore. With `NOVA_CAPTURE=1` it shoots `mineore-open`,
+//! `mineore-picked`, `keptore-idle`, `keptore-mine`, `keptore-gone` and
+//! `keptore-draft`, each `-phosphor.png` and `-hardware.png`, then
+//! `keptore-hint.png` and `keptore-open.png`, and exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -187,12 +200,13 @@ mod smoke {
         nova_interface::{
             pane::InterfacePaneType,
             ships::prelude::{
-                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_ORE, SHIPS_WORKER_JOB_PREFIX,
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, MINE_DRAFT_HINT, SHIPS_ORE,
+                SHIPS_ORE_LABEL, SHIPS_ROW_PREFIX, SHIPS_WORKER_JOB_PREFIX,
             },
         },
     };
     use nova_ui::{
-        prelude::{Select, SelectIcons},
+        prelude::{Select, SelectIcons, Selected, Tooltip, TooltipPanel},
         theme::{ActiveUiTheme, SelectedUiTheme, UiColorType},
     };
     use ships_stations_void::{HOME_ID, HOME_WORKER_IDS};
@@ -243,6 +257,11 @@ mod smoke {
         MineOreType::Ore(ItemDesignId::from("IronOre"))
     }
 
+    /// The Ore pick for Carbon ore.
+    fn carbon() -> MineOreType {
+        MineOreType::Ore(ItemDesignId::from("CarbonOre"))
+    }
+
     /// The node named `name`.
     fn ui_entity(world: &mut World, name: &str) -> Option<Entity> {
         let mut named = world.query::<(Entity, &Name)>();
@@ -255,6 +274,106 @@ mod smoke {
     /// A node named `name` is up.
     fn up(world: &mut World, name: &str) -> bool {
         ui_entity(world, name).is_some()
+    }
+
+    /// The Job option `job` is lit.
+    fn lit(world: &mut World, job: &str) -> bool {
+        let option = format!("{SHIPS_WORKER_JOB_PREFIX}{job}");
+        ui_entity(world, &option).is_some_and(|entity| world.entity(entity).contains::<Selected>())
+    }
+
+    /// The texts under the node named `name`, in tree order.
+    fn texts_under(world: &mut World, name: &str) -> Vec<String> {
+        let Some(root) = ui_entity(world, name) else {
+            return Vec::new();
+        };
+        let mut stack = vec![root];
+        let mut out = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if let Some(text) = world.get::<Text>(entity) {
+                out.push(text.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        out
+    }
+
+    /// The draft is up: Mine lit with its hint, Idle unlit, the row still
+    /// on Idle, the run Idle and the books on Iron ore.
+    fn assert_the_draft(world: &mut World) {
+        assert!(
+            lit(world, "Mine") && !lit(world, "Idle"),
+            "miner_ore_sandbox: the draft lights Mine, not Idle"
+        );
+        let mine = format!("{SHIPS_WORKER_JOB_PREFIX}Mine");
+        let mine_hint = ui_entity(world, &mine).and_then(|entity| world.get::<Tooltip>(entity));
+        assert!(
+            mine_hint.is_none_or(|hint| hint.0.is_empty()),
+            "miner_ore_sandbox: the drafted Mine has no hint to hang over the Ore row"
+        );
+        assert_ore_label(world, "Choose ore", Some(MINE_DRAFT_HINT));
+        let row = texts_under(world, &format!("{SHIPS_ROW_PREFIX}Home Lighter"));
+        assert!(
+            row.iter().any(|text| text == "Idle"),
+            "miner_ore_sandbox: the row still reads Idle in the draft: {row:?}"
+        );
+        assert_eq!(
+            lighter_run(world),
+            Some(WorkerRunType::Idle),
+            "miner_ore_sandbox: the draft leaves the Lighter on Idle"
+        );
+        assert_eq!(
+            lighter_ore(world),
+            Some(iron()),
+            "miner_ore_sandbox: the draft leaves the books on Iron ore"
+        );
+    }
+
+    /// The Ore row's label reads `word` and its hover hint is `hint`.
+    fn assert_ore_label(world: &mut World, word: &str, hint: Option<&str>) {
+        let label = ui_entity(world, SHIPS_ORE_LABEL).expect("the Ore label is up");
+        // The label's text, past its hidden hint panel, which holds a text
+        // of its own.
+        let shown: Vec<String> = world
+            .get::<Children>(label)
+            .map(|children| children.to_vec())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|child| !world.entity(*child).contains::<TooltipPanel>())
+            .filter_map(|child| world.get::<Text>(child).map(|text| text.0.clone()))
+            .collect();
+        assert_eq!(shown, [word], "miner_ore_sandbox: the Ore row's label");
+        let tooltip = world
+            .get::<Tooltip>(label)
+            .map(|tooltip| tooltip.0.as_str())
+            .filter(|text| !text.is_empty());
+        assert_eq!(
+            tooltip, hint,
+            "miner_ore_sandbox: the Ore label's hover hint"
+        );
+    }
+
+    /// The Ore label's hint panel, shown, and its laid-out box.
+    fn label_hint(world: &World) -> Option<Rect> {
+        let mut labels = world.try_query::<(&Name, &Children)>()?;
+        let children: Vec<Entity> = labels
+            .iter(world)
+            .find(|(name, _)| name.as_str() == SHIPS_ORE_LABEL)?
+            .1
+            .to_vec();
+        let panel = children
+            .into_iter()
+            .find(|child| world.entity(*child).contains::<TooltipPanel>())?;
+        if world.get::<Node>(panel)?.display == Display::None {
+            return None;
+        }
+        let node = world.get::<ComputedNode>(panel)?;
+        let at = world.get::<bevy::ui::UiGlobalTransform>(panel)?;
+        let scale = node.inverse_scale_factor() * world.resource::<UiScale>().0;
+        let rect = Rect::from_center_size(at.translation * scale, node.size() * scale);
+        (rect.width() > 0.0).then_some(rect)
     }
 
     /// The display name of the item `id`.
@@ -432,9 +551,10 @@ mod smoke {
         station_void::open_pane(world, InterfacePaneType::Ships);
     }
 
-    /// Job Idle on the Iron ore miner, then Job Mine again: Ore keeps Iron
-    /// ore across Idle and Mine cuts at the nearer metal rock, each state
-    /// shot as `keptore-idle` and `keptore-mine`.
+    /// Job Idle on the Iron ore miner, then Job Mine again: Idle shows no
+    /// Ore row, the books keep Iron ore across it and Mine cuts at the
+    /// nearer metal rock, each state shot as `keptore-idle` and
+    /// `keptore-mine`.
     fn kept_ore_round(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let (idle, mine) = (
             format!("{SHIPS_WORKER_JOB_PREFIX}Idle"),
@@ -457,8 +577,11 @@ mod smoke {
                     Some(iron()),
                     "miner_ore_sandbox: the books keep Iron ore on Idle"
                 );
-                assert_ore_select(world, 2);
-                info!("miner_ore_sandbox: PASS Idle keeps Iron ore on the books and the Ore row");
+                assert!(
+                    !up(world, SHIPS_ORE),
+                    "miner_ore_sandbox: no Ore row shows on Idle"
+                );
+                info!("miner_ore_sandbox: PASS Idle keeps Iron ore on the books with no Ore row");
             })
             .until(frames(1))
             .add();
@@ -632,7 +755,7 @@ mod smoke {
             .add()
             .step("miner ore sandbox: open the Lighter again")
             .on_enter(pick_the_lighter)
-            .until(ui_node_present(SHIPS_ORE))
+            .until(ui_node_present(mine.clone()))
             .deadline(BEAT_SECS)
             .add()
             .step("miner ore sandbox: settle the Idle Lighter")
@@ -643,18 +766,154 @@ mod smoke {
                 let mine = format!("{SHIPS_WORKER_JOB_PREFIX}Mine");
                 let button = ui_entity(world, &mine).expect("the Job Mine option is up");
                 assert!(
-                    world
+                    !world
                         .entity(button)
                         .contains::<bevy::ui::InteractionDisabled>(),
-                    "miner_ore_sandbox: Mine is off with no rock of the kept ore"
+                    "miner_ore_sandbox: Mine drafts while another ore has a rock in reach"
                 );
-                assert_ore_select(world, 2);
+                assert!(
+                    !up(world, SHIPS_ORE),
+                    "miner_ore_sandbox: no Ore row shows on Idle"
+                );
                 info!(
-                    "miner_ore_sandbox: PASS with no rock left Ore keeps Iron ore and Mine is off"
+                    "miner_ore_sandbox: PASS before the draft: no rock of the kept ore, the Job \
+                     is Idle with no Ore row and Mine is on"
                 );
             })
             .until(frames(1))
             .add();
-        shoot_in_themes(script, "keptore-gone")
+        let carbon_row = option("Carbon ore");
+        let script = shoot_in_themes(script, "keptore-gone")
+            .click_named(
+                "miner ore sandbox: Mine drafts the Ore select",
+                &mine,
+                ui_node_present(SHIPS_ORE),
+                BEAT_SECS,
+            )
+            .step("miner ore sandbox: settle the draft")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check the draft starts nothing")
+            .on_enter(|world: &mut World| {
+                assert_the_draft(world);
+                assert_ore_select(world, 2);
+                info!(
+                    "miner_ore_sandbox: PASS the Mine draft shows Ore on Iron ore and the run \
+                     stays Idle"
+                );
+            })
+            .until(frames(1))
+            .add();
+        let idle = format!("{SHIPS_WORKER_JOB_PREFIX}Idle");
+        shoot_in_themes(script, "keptore-draft")
+            .click_named(
+                "miner ore sandbox: Idle drops the draft",
+                &idle,
+                {
+                    let ore_up = ui_node_present(SHIPS_ORE);
+                    when(move |world| !ore_up(world))
+                },
+                BEAT_SECS,
+            )
+            .step("miner ore sandbox: settle the dropped draft")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check the dropped draft")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    lit(world, "Idle") && !lit(world, "Mine") && !up(world, SHIPS_ORE),
+                    "miner_ore_sandbox: Idle drops the draft: Idle lit, no Ore row"
+                );
+                assert_eq!(
+                    (lighter_run(world), lighter_ore(world)),
+                    (Some(WorkerRunType::Idle), Some(iron())),
+                    "miner_ore_sandbox: dropping the draft leaves the books alone"
+                );
+                info!(
+                    "miner_ore_sandbox: PASS Idle drops the draft with the books on Idle and \
+                     Iron ore"
+                );
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "miner ore sandbox: Mine drafts the Ore select again",
+                &mine,
+                ui_node_present(SHIPS_ORE),
+                BEAT_SECS,
+            )
+            .step("miner ore sandbox: settle the second draft")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check the second draft")
+            .on_enter(assert_the_draft)
+            .until(frames(1))
+            .add()
+            .step("miner ore sandbox: hover the Choose ore label")
+            .on_enter(hover_named(SHIPS_ORE_LABEL))
+            .until(when(|world| label_hint(world).is_some()))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("miner ore sandbox: settle the hint")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check the hint leaves the Ore select clear")
+            .on_enter(|world: &mut World| {
+                let panel = label_hint(world).expect("the hint shows on the hovered label");
+                let select = ui_node_rect(world, SHIPS_ORE).expect("the Ore select");
+                assert!(
+                    panel.intersect(select).is_empty() && panel.min.y >= select.max.y - 0.5,
+                    "miner_ore_sandbox: the hint {panel:?} hangs under the Ore select {select:?}"
+                );
+                info!(
+                    "miner_ore_sandbox: PASS the Choose ore hint hangs under the Ore select: \
+                     hint {panel:?}, select {select:?}"
+                );
+                shoot(world, "keptore-hint.png");
+            })
+            .until(shot_written("keptore-hint.png"))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .click_named(
+                "miner ore sandbox: open the drafted Ore",
+                SHIPS_ORE,
+                ui_node_present(carbon_row.clone()),
+                BEAT_SECS,
+            )
+            .step("miner ore sandbox: settle the open list")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check no hint covers the open list")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    label_hint(world).is_none(),
+                    "miner_ore_sandbox: the label's hint hides while the Ore list is open"
+                );
+                info!("miner_ore_sandbox: PASS no hint covers the open Ore list");
+                shoot(world, "keptore-open.png");
+            })
+            .until(shot_written("keptore-open.png"))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .click_named(
+                "miner ore sandbox: pick Carbon ore",
+                &carbon_row,
+                when(|world| mines(world, CARBON_ROCK, &carbon())),
+                BEAT_SECS,
+            )
+            .step("miner ore sandbox: check Mine after the draft")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    up(world, SHIPS_ORE),
+                    "miner_ore_sandbox: Ore shows on Mine after the draft"
+                );
+                assert_ore_label(world, "Ore", None);
+                info!(
+                    "miner_ore_sandbox: PASS after the draft: the Carbon ore pick puts the \
+                     Lighter on Mine at the carbon rock"
+                );
+            })
+            .until(frames(1))
+            .add()
     }
 }

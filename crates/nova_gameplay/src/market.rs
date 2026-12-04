@@ -238,26 +238,34 @@ pub struct StationEconomyRule {
     /// ([`unkept_drift_count`]). Above zero.
     pub unkept_target: u32,
     /// The price of each production slot an owned station buys past its
-    /// first, in order: the second slot costs the first entry. Its length is
-    /// how many slots a station may buy, so a station runs at most one more
-    /// slot than it lists. Each above zero, none under the one before.
+    /// first, in order: the second slot costs the first entry. A station
+    /// buys any number of slots: past the list, each slot costs the last
+    /// entry plus the list's last step once more per slot. At least two
+    /// entries, each above zero, none under the one before, and the last
+    /// above the one before it, so every slot costs more than the one
+    /// before.
     pub slot_prices_cr: Vec<u32>,
 }
 
 impl StationEconomyRule {
-    /// The most production slots an owned station runs: its first and every
-    /// slot it may buy.
-    pub fn max_slots(&self) -> usize {
-        1 + self.slot_prices_cr.len()
-    }
-
-    /// The price of the next slot of a station that runs `slots`, or `None`
-    /// once it runs [`Self::max_slots`].
+    /// The price of the next slot of a station that runs `slots`: the
+    /// listed price, or past the list the last price plus the last step
+    /// once per slot past it. `None` when the price does not fit in a `u32`
+    /// of credits, or for a station with no slot: a ledger opens with one.
+    /// A list of fewer than two prices, which the lint refuses, prices
+    /// nothing past its end.
     pub fn next_slot_price_cr(&self, slots: usize) -> Option<u32> {
-        slots
-            .checked_sub(1)
-            .and_then(|bought| self.slot_prices_cr.get(bought))
-            .copied()
+        let bought = slots.checked_sub(1)?;
+        if let Some(price) = self.slot_prices_cr.get(bought) {
+            return Some(*price);
+        }
+        let [.., before, last] = self.slot_prices_cr.as_slice() else {
+            return None;
+        };
+        let step = u128::from(last.checked_sub(*before)?);
+        let past = u128::try_from(bought - self.slot_prices_cr.len() + 1).ok()?;
+        let price = past.checked_mul(step)?.checked_add(u128::from(*last))?;
+        u32::try_from(price).ok()
     }
 }
 
@@ -951,6 +959,19 @@ pub fn price_table_faults(table: &PriceTable) -> Vec<String> {
             stations.slot_prices_cr
         ));
     }
+    match stations.slot_prices_cr.as_slice() {
+        [.., before, last] if last > before => {}
+        [.., _, _] => faults.push(format!(
+            "the production slot prices {:?} do not rise at the end: the last must be above the \
+             one before, as each slot past the list adds that step",
+            stations.slot_prices_cr
+        )),
+        _ => faults.push(format!(
+            "the production slot prices {:?} need at least 2 entries: the last step prices \
+             every slot past the list",
+            stations.slot_prices_cr
+        )),
+    }
     for (index, rule) in table.clusters.iter().enumerate() {
         if table.clusters[..index]
             .iter()
@@ -1475,6 +1496,7 @@ mod tests {
             "unkept target",
             "slot price must be above 0",
             "slot prices",
+            "rise at the end",
         ];
         assert_eq!(faults.len(), expected.len(), "{faults:?}");
         for (fault, words) in faults.iter().zip(expected) {

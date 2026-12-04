@@ -319,7 +319,8 @@ mod tests {
             own_cr: 1_000,
         };
         let torpedo = recipes.design(&RecipeDesignId::from("base/torpedo"));
-        let plan = plan_craft(&recipes, torpedo, 1, &stocks).expect("the ore covers a torpedo");
+        let plan =
+            plan_craft(&recipes, &[(torpedo, 1)], &stocks).expect("the ore covers a torpedo");
         let steps: Vec<(&str, u32)> = plan
             .steps
             .iter()

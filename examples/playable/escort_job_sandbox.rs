@@ -50,8 +50,9 @@
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk waits for the staging, checks the raider count against the band's
 //! row and each raider against the band's size budget, undocks, faces the
-//! raiders and exits. `NOVA_CAPTURE=1` shoots
-//! `escort-job-sandbox-<band>.png`.
+//! raiders and exits. Before the undock it opens the Jobs pane on the held
+//! escort's detail. `NOVA_CAPTURE=1` shoots
+//! `escort-job-sandbox-detail-<band>.png` and `escort-job-sandbox-<band>.png`.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -640,7 +641,15 @@ fn draw_the_escort(
 mod smoke {
     use std::sync::Arc;
 
-    use nova_protocol::nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS};
+    use nova_protocol::{
+        nova_debug::harness::{
+            press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
+        },
+        nova_interface::{
+            jobs::prelude::{JOBS_ASSIGNED_ROW_PREFIX, JOBS_DETAIL},
+            pane::InterfacePaneType,
+        },
+    };
 
     use super::*;
 
@@ -661,6 +670,76 @@ mod smoke {
     /// The frame the capture path writes for `band`.
     fn shot(band: BandType) -> String {
         format!("escort-job-sandbox-{}.png", band.label())
+    }
+
+    /// The Jobs pane frame of the held escort's detail for `band`.
+    fn detail_shot(band: BandType) -> String {
+        format!("escort-job-sandbox-detail-{}.png", band.label())
+    }
+
+    /// The pause state is `pause`.
+    fn paused_as(pause: PauseStates) -> Arc<Predicate> {
+        when(move |world| {
+            world
+                .get_resource::<State<PauseStates>>()
+                .is_some_and(|state| *state.get() == pause)
+        })
+    }
+
+    /// The Jobs pane shows in the interface.
+    fn the_jobs_pane_shows() -> Arc<Predicate> {
+        when(|world| {
+            paused_as(PauseStates::Interface)(world)
+                && world.get_resource::<InterfacePaneType>() == Some(&InterfacePaneType::Jobs)
+        })
+    }
+
+    /// The Jobs detail reads every word in `words`: the picked job's lines.
+    fn the_detail_reads(words: &'static [&'static str]) -> Arc<Predicate> {
+        when(move |world| {
+            let Some(mut names) = world.try_query::<(Entity, &Name)>() else {
+                return false;
+            };
+            let Some(root) = names
+                .iter(world)
+                .find(|(_, name)| name.as_str() == JOBS_DETAIL)
+                .map(|(entity, _)| entity)
+            else {
+                return false;
+            };
+            let mut stack = vec![root];
+            let mut texts = Vec::new();
+            while let Some(entity) = stack.pop() {
+                texts.extend(world.get::<Text>(entity).map(|text| text.0.clone()));
+                stack.extend(world.get::<Children>(entity).into_iter().flatten());
+            }
+            words
+                .iter()
+                .all(|word| texts.iter().any(|text| text == word))
+        })
+    }
+
+    /// Pick the held escort's Assigned row, as a click on it would.
+    fn select_the_held_escort(world: &mut World) {
+        let job = world
+            .resource::<Sandbox>()
+            .job
+            .clone()
+            .expect("escort_job_sandbox: an escort is chosen");
+        let row = world
+            .resource::<Jobs>()
+            .held()
+            .iter()
+            .position(|held| held.id == job.id)
+            .expect("escort_job_sandbox: the escort is held");
+        let name = format!("{JOBS_ASSIGNED_ROW_PREFIX}{row}");
+        let target = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find(|(_, found)| found.as_str() == name)
+            .map(|(entity, _)| entity)
+            .unwrap_or_else(|| panic!("escort_job_sandbox: no node named '{name}'"));
+        world.trigger(bevy::ui_widgets::Activate { entity: target });
     }
 
     /// The staging: the poster's market names the band's civilization, the
@@ -790,6 +869,8 @@ mod smoke {
     pub(super) fn script(fixture: Cli) -> AutopilotPlugin<GameStates> {
         let shot = shot(fixture.band);
         let written = shot.clone();
+        let detail = detail_shot(fixture.band);
+        let detail_written = detail.clone();
         AutopilotPlugin::<GameStates>::new()
             .step("escort job sandbox: start, dock, accept and spawn the escort")
             .until(when(|world| {
@@ -802,6 +883,45 @@ mod smoke {
             .step("escort job sandbox: check the staging")
             .on_enter(assert_the_staging)
             .until(frames(SETTLE_FRAMES))
+            .add()
+            // The held escort's detail in the Jobs pane, docked at the
+            // poster, before the undock. The interface pauses the world.
+            .step("escort job sandbox: press the interface key")
+            .on_enter(press_action("interface_toggle"))
+            .until(frames(1))
+            .add()
+            .step("escort job sandbox: let the interface key up")
+            .on_enter(release_action("interface_toggle"))
+            .until(paused_as(PauseStates::Interface))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .click_named(
+                "escort job sandbox: open the Jobs tab",
+                "InterfaceTabJobs",
+                the_jobs_pane_shows(),
+                SHOT_DEADLINE_SECS,
+            )
+            .step("escort job sandbox: select the held escort")
+            .on_enter(select_the_held_escort)
+            .until(and(
+                the_detail_reads(&["Escort", "Hand in at", "Cargo", "Raiders"]),
+                frames(SETTLE_FRAMES),
+            ))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("escort job sandbox: shoot the held escort's detail")
+            .on_enter(move |world: &mut World| shoot(world, &detail))
+            .until(shot_written(&detail_written))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("escort job sandbox: press the interface key to shut it")
+            .on_enter(press_action("interface_toggle"))
+            .until(frames(1))
+            .add()
+            .step("escort job sandbox: let the interface key up again")
+            .on_enter(release_action("interface_toggle"))
+            .until(paused_as(PauseStates::Unpaused))
+            .deadline(SHOT_DEADLINE_SECS)
             .add()
             .step("escort job sandbox: undock")
             .on_enter(|world: &mut World| {

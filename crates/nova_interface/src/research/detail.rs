@@ -1,6 +1,7 @@
 //! The Research pane's detail panel. With nothing picked it is the shown
-//! station's research: Done, Queue and Time, the Bonuses and the packs its
-//! queue needs. A picked node shows its state, place, units and time, its
+//! station's research: its name and tier, the Bonuses, and the Packs, each
+//! what the queue still spends as an `xN` need tile beside what the hold
+//! has. A picked node shows its state, place, units and time, its
 //! Effects, and, while not done, the Research section: the share bar with
 //! Research or Cancel, First, Up and Down for a queued node, and the pack
 //! card of its units not done.
@@ -13,7 +14,7 @@ use nova_world_base::prelude::StationLedgerCommand;
 
 use super::{
     clock_text, percent_done, percent_text, stat_word, NodeRow, NodeStateType, PackNeed,
-    ResearchLeft, ResearchPercent, ResearchQueueTime, ResearchReads, StationResearchView,
+    ResearchLeft, ResearchPercent, ResearchReads, StationResearchView,
 };
 use crate::{icons::InterfaceIcons, inventory::category_color, pane::gated_verb};
 
@@ -35,12 +36,8 @@ const MOVES: [(ResearchMoveType, &str, &str); 3] = [
     (ResearchMoveType::Down, "Down", RESEARCH_DOWN),
 ];
 
-/// The Packs table's columns.
-const PACK_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Pack", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Have", ColumnWidthType::Px(64.0)).end(),
-    TableColumn::new("Queue", ColumnWidthType::Px(64.0)).end(),
-];
+/// The width of the Packs block's Have column.
+const PACK_HAVE_W: f32 = 64.0;
 
 /// A picked node at the shown station.
 #[derive(Clone, Debug, PartialEq)]
@@ -110,44 +107,24 @@ pub(crate) fn spawn_research_detail(
     icons: &InterfaceIcons,
 ) {
     match view {
-        ResearchDetailView::Station(station) => spawn_station(panel, station, progress),
+        ResearchDetailView::Station(station) => spawn_station(panel, station, icons),
         ResearchDetailView::Node(node) => spawn_node(panel, node, progress, icons),
     }
 }
 
-/// The station's research: its head, Done, Queue and Time, Bonuses, Packs.
-fn spawn_station(panel: &mut ChildSpawnerCommands, view: &StationResearchView, progress: f32) {
+/// The station's research: its name with its tier at the right, its
+/// Bonuses and its Packs.
+fn spawn_station(
+    panel: &mut ChildSpawnerCommands,
+    view: &StationResearchView,
+    icons: &InterfaceIcons,
+) {
     panel
         .spawn(detail_head(&view.name, ""))
         .with_children(|head| {
-            head.spawn(tag("Owned", UiColorType::Nav));
-            head.spawn(tag(view.tier.tag(), UiColorType::Accent));
-        });
-    panel
-        .spawn(Node {
-            flex_direction: FlexDirection::Column,
-            flex_shrink: 0.0,
-            ..default()
-        })
-        .with_children(|kv| {
-            spawn_kv(
-                kv,
-                "Done",
-                value_unit(view.done.0.to_string(), &format!("/ {}", view.done.1)),
-            );
-            spawn_kv(
-                kv,
-                "Queue",
-                text(view.queue.len().to_string(), TextRole::Value),
-            );
-            spawn_kv(
-                kv,
-                "Time",
-                (
-                    ResearchQueueTime(None),
-                    text(clock_text(view.queue_secs(progress)), TextRole::Value),
-                ),
-            );
+            head.spawn(tag(view.tier.tag(), UiColorType::Accent))
+                .entry::<Node>()
+                .and_modify(|mut node| node.margin.left = Val::Auto);
         });
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Bonuses", ""));
@@ -165,35 +142,67 @@ fn spawn_station(panel: &mut ChildSpawnerCommands, view: &StationResearchView, p
         }
     });
     panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Packs", view.packs.len().to_string()));
-        block
-            .spawn(data_table(PACK_COLUMNS, None))
-            .with_children(|table| {
-                for pack in &view.packs {
-                    table.spawn(table_row()).with_children(|cells| {
-                        cells
-                            .spawn(table_cell(&PACK_COLUMNS[0]))
-                            .with_child(cell_text(pack.name.clone(), CellInkType::Body));
-                        cells
-                            .spawn(table_cell(&PACK_COLUMNS[1]))
-                            .with_children(|cell| {
-                                if pack.have < pack.queue {
-                                    cell.spawn(text_toned(
-                                        pack.have.to_string(),
-                                        TextRole::Body,
-                                        UiColorType::Danger,
-                                    ));
-                                } else {
-                                    cell.spawn(cell_text(pack.have.to_string(), CellInkType::Body));
-                                }
-                            });
-                        cells
-                            .spawn(table_cell(&PACK_COLUMNS[2]))
-                            .with_child(cell_text(pack.queue.to_string(), CellInkType::Body));
-                    });
-                }
+        block.spawn(block_header("Packs", ""));
+        block.spawn(pack_line()).with_children(|line| {
+            line.spawn(pack_grow())
+                .with_child(head_label("Queue needs"));
+            line.spawn(pack_have()).with_child(head_label("Have"));
+        });
+        for pack in &view.packs {
+            let need = RecipeNeed {
+                name: pack.name.clone(),
+                icon: icons.category(pack.category),
+                tone: category_color(pack.category),
+                need: pack.queue,
+                tally: RecipeTallyType::Have(pack.have),
+            };
+            let tone = if need.is_short() {
+                UiColorType::Danger
+            } else {
+                UiColorType::TextBody
+            };
+            block.spawn(pack_line()).with_children(|line| {
+                line.spawn(pack_grow())
+                    .with_child(recipe_need_tiles(vec![need]));
+                line.spawn(pack_have()).with_child(text_toned(
+                    pack.have.to_string(),
+                    TextRole::Value,
+                    tone,
+                ));
             });
+        }
     });
+}
+
+/// A Packs line: the need tile, then the held count at the right.
+fn pack_line() -> Node {
+    Node {
+        flex_direction: FlexDirection::Row,
+        align_items: AlignItems::Center,
+        column_gap: px(metrics::GAP),
+        flex_shrink: 0.0,
+        ..default()
+    }
+}
+
+/// The Packs line's need side, which takes the width left.
+fn pack_grow() -> Node {
+    Node {
+        flex_grow: 1.0,
+        flex_basis: px(0),
+        min_width: px(0),
+        ..default()
+    }
+}
+
+/// The Packs line's Have column, its figure at the right.
+fn pack_have() -> Node {
+    Node {
+        width: px(PACK_HAVE_W),
+        flex_shrink: 0.0,
+        justify_content: JustifyContent::FlexEnd,
+        ..default()
+    }
 }
 
 /// A picked node: its head, place, units and time, Effects, and the
@@ -232,7 +241,10 @@ fn spawn_node(
                     kv,
                     "Time left",
                     (
-                        ResearchLeft(row.id.clone()),
+                        ResearchLeft {
+                            station: None,
+                            node: row.id.clone(),
+                        },
                         text(clock_text(row.left_secs(progress)), TextRole::Value),
                     ),
                 );
@@ -395,7 +407,7 @@ fn spawn_research(
                     icon: icons.category(pack.category),
                     tone: category_color(pack.category),
                     need: pack.need,
-                    have: Some(pack.have),
+                    tally: RecipeTallyType::Have(pack.have),
                 })
                 .collect(),
             over,

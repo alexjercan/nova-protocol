@@ -776,7 +776,7 @@ fn need(
         icon: icons.category(category),
         tone: category_color(category),
         need,
-        have: Some(have),
+        tally: RecipeTallyType::Have(have),
     }
 }
 
@@ -802,7 +802,7 @@ fn recipe_short(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             under: String::new(),
             progress: None,
             out_label: "Makes",
-            outs: vec![RecipeOut::make(
+            outs: vec![RecipeOut::count(
                 "Steel",
                 icons.category(ItemCategoryType::Material),
                 category_color(ItemCategoryType::Material),
@@ -810,7 +810,7 @@ fn recipe_short(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             )],
         }));
         sec.spawn(amount_row(
-            AmountSpec::new("KitCraft").confirm(ButtonSpec::control("Make")),
+            AmountSpec::new("KitCraft").confirm(ButtonSpec::control("Craft")),
         ))
         .insert(Amount {
             value: 1,
@@ -848,7 +848,7 @@ fn recipe_running(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             under: "of 12 s".to_string(),
             progress: Some(0.6),
             out_label: "Makes",
-            outs: vec![RecipeOut::make(
+            outs: vec![RecipeOut::count(
                 "Steel",
                 icons.category(ItemCategoryType::Material),
                 category_color(ItemCategoryType::Material),

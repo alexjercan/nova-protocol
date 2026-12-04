@@ -44,7 +44,7 @@ use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
     icons::InterfaceIcons,
     pane::gated_verb,
-    rename::{spawn_rename, RenamePlaceType},
+    rename::{editing, rename_title, RenameEdits, RenamePlaceType},
 };
 
 /// The name prefix of an Assignment option; its label follows: `Follow`
@@ -72,8 +72,13 @@ pub const SHIPS_INFO: &str = "ShipsInfo";
 pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
 /// The name of a miner's Ore select.
 pub const SHIPS_ORE: &str = "ShipsOre";
+/// The name of the Ore row's label, which reads `Choose ore` in a Mine draft.
+pub const SHIPS_ORE_LABEL: &str = "ShipsOreLabel";
+/// The hover hint of the Ore row's label in a Mine draft: no order is raised
+/// until an Ore pick. It hangs under the row, so it never covers the select.
+pub const MINE_DRAFT_HINT: &str = "Choose ore. No order starts until you pick one.";
 
-/// The hull a row's Rename names: a ship of the player's own, never a hire
+/// The hull a row's title renames: a ship of the player's own, never a hire
 /// or an offer.
 fn rename_target(kind: &ShipRowKindType) -> Option<HullRenameTargetType> {
     match kind {
@@ -88,18 +93,9 @@ fn rename_target(kind: &ShipRowKindType) -> Option<HullRenameTargetType> {
     }
 }
 
-/// The row's last blocks: the Name block of a ship of the player's own,
-/// then the Switch to its live root `hull`, while the rule allows it: no
-/// verb row at all while it is hidden.
-fn spawn_hull_verbs(
-    panel: &mut ChildSpawnerCommands,
-    row: &ShipRow,
-    hull: Option<Entity>,
-    switch: &VerbGate,
-) {
-    if let Some(target) = rename_target(&row.kind) {
-        spawn_rename(panel, target, &row.name, RenamePlaceType::Ships);
-    }
+/// The row's last block: the Switch to its live root `hull`, while the rule
+/// allows it: no verb row at all while it is hidden.
+fn spawn_hull_verbs(panel: &mut ChildSpawnerCommands, hull: Option<Entity>, switch: &VerbGate) {
     let Some(target) = hull else {
         return;
     };
@@ -125,6 +121,100 @@ const DOCK_LABEL: &str = "Dock at";
 pub(crate) struct DetailView {
     pub(crate) row: ShipRow,
     pub(crate) hire_repeat: bool,
+    /// The row's station ship is in a Mine draft
+    /// ([`ShipsRuntime::mine_draft`]): its Ore select shows off Mine.
+    pub(crate) mine_draft: bool,
+}
+
+/// The detail's head: three tracks on one line. The name takes the first,
+/// the station the second, each half of what the status in the third leaves,
+/// so the station stands at the same place whatever the name's length. A
+/// long name or station ends in an ellipsis.
+fn head_tracks() -> Node {
+    Node {
+        display: Display::Grid,
+        grid_template_columns: vec![RepeatedGridTrack::flex(2, 1.0), RepeatedGridTrack::auto(1)],
+        align_items: AlignItems::Center,
+        column_gap: px(metrics::GAP),
+        min_height: px(metrics::CONTROL_H),
+        flex_shrink: 0.0,
+        ..default()
+    }
+}
+
+/// The head's title cell: it takes the station's track as well while its
+/// rename field edits.
+#[derive(Component)]
+pub(crate) struct ShipsHeadTitle;
+
+/// The head's station cell: hidden while the title's rename field edits, so
+/// the field has the name and station tracks.
+#[derive(Component)]
+pub(crate) struct ShipsHeadStation;
+
+/// Give a Ships title that edits the name and station tracks, and show the
+/// station again once the edit ends: Enter, Escape or a press elsewhere. An
+/// Enter on a name that breaks the rule keeps the edit, and the span with it.
+/// The status track stays.
+pub(crate) fn span_ships_rename_title(
+    edits: RenameEdits,
+    mut q_title: Query<&mut Node, (With<ShipsHeadTitle>, Without<ShipsHeadStation>)>,
+    mut q_station: Query<&mut Node, (With<ShipsHeadStation>, Without<ShipsHeadTitle>)>,
+) {
+    let (column, display) = if editing(&edits, RenamePlaceType::Ships) {
+        (GridPlacement::span(2), Display::None)
+    } else {
+        (GridPlacement::default(), Display::Flex)
+    };
+    for mut node in &mut q_title {
+        if node.grid_column != column {
+            node.grid_column = column;
+        }
+    }
+    for mut node in &mut q_station {
+        if node.display != display {
+            node.display = display;
+        }
+    }
+}
+
+/// A head track's cell, which cuts its one-line text to fit. With `hint`,
+/// a hover shows it, and the cell lets presses through.
+fn head_cell(hint: Option<&'static str>) -> impl Bundle {
+    (
+        Node {
+            min_width: px(0),
+            overflow: Overflow::clip(),
+            ..default()
+        },
+        match hint {
+            Some(hint) => (
+                Tooltip(hint.to_string()),
+                Pickable {
+                    should_block_lower: false,
+                    is_hoverable: true,
+                },
+            ),
+            None => (Tooltip::default(), Pickable::IGNORE),
+        },
+    )
+}
+
+/// What the head's station is to the row, for its hover hint: a station
+/// ship's home on the books, the station a parked hull is at, or the station
+/// that offers a worker. `None` with no station: a fleet ship follows the
+/// player and has none.
+fn station_hint(row: &ShipRow) -> Option<&'static str> {
+    let station = row.station.as_ref()?;
+    let owned = station.owned.is_some();
+    Some(match &row.kind {
+        ShipRowKindType::Worker { .. } => "Home station, assigned on its books",
+        ShipRowKindType::Parked { .. } if owned => "Parked at your station",
+        ShipRowKindType::Parked { .. } => "Parked at a station you do not own",
+        ShipRowKindType::Hire { .. } => "Offered by this station",
+        ShipRowKindType::Fleet { .. } if owned => "Your station",
+        ShipRowKindType::Fleet { .. } => "A station you do not own",
+    })
 }
 
 /// Spawn the detail of `view` into the panel.
@@ -134,46 +224,67 @@ pub(crate) fn spawn_detail(
     icons: &InterfaceIcons,
 ) {
     let row = &view.row;
-    panel
-        .spawn(detail_head(&row.name, ""))
-        .with_children(|head| match &row.kind {
+    panel.spawn(head_tracks()).with_children(|head| {
+        match rename_target(&row.kind) {
+            Some(target) => {
+                head.spawn((
+                    ShipsHeadTitle,
+                    rename_title(target, &row.name, RenamePlaceType::Ships),
+                ));
+            }
+            None => {
+                head.spawn(head_cell(None)).with_child((
+                    DetailName,
+                    text_toned(row.name.clone(), TextRole::Title, UiColorType::Text),
+                    TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                    EllipsisText(row.name.clone()),
+                ));
+            }
+        }
+        let mut station = head.spawn((ShipsHeadStation, head_cell(station_hint(row))));
+        if let Some(tag) = &row.station {
+            let tone = if tag.owned.is_some() {
+                UiColorType::Nav
+            } else {
+                UiColorType::TextSecondary
+            };
+            station.with_child((
+                text_toned(tag.name.clone(), TextRole::Body, tone),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                EllipsisText(tag.name.clone()),
+            ));
+        }
+        head.spawn(Node {
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            column_gap: px(metrics::GAP_S),
+            justify_self: JustifySelf::End,
+            ..default()
+        })
+        .with_children(|status| match &row.kind {
             ShipRowKindType::Worker { hire, .. } => {
-                if let Some(station) = &row.station {
-                    head.spawn(tag(&station.name, UiColorType::Nav));
-                }
                 if hire.is_some() {
-                    head.spawn(tag("Hired", UiColorType::Accent));
+                    status.spawn(tag("Hired", UiColorType::Accent));
                 }
-                head.spawn(state_chip(row.state, row.chip));
+                status.spawn(state_chip(row.state, row.chip));
             }
-            ShipRowKindType::Fleet { hire: Some(_), .. } => {
-                head.spawn(tag("Hired", UiColorType::Accent));
-                head.spawn(state_chip(row.state, row.chip));
-            }
-            ShipRowKindType::Fleet { .. } | ShipRowKindType::Parked { .. } => {
-                match &row.station {
-                    Some(station) if station.owned.is_some() => {
-                        head.spawn(tag(&station.name, UiColorType::Nav));
-                    }
-                    Some(station) => {
-                        head.spawn(tag(&station.name, UiColorType::TextSecondary));
-                    }
-                    None => {
-                        head.spawn(tag("No station", UiColorType::TextSecondary));
-                    }
+            ShipRowKindType::Fleet { hire, .. } => {
+                if hire.is_some() {
+                    status.spawn(tag("Hired", UiColorType::Accent));
                 }
-                head.spawn(state_chip(row.state, row.chip));
+                status.spawn(state_chip(row.state, row.chip));
+            }
+            ShipRowKindType::Parked { .. } => {
+                status.spawn(state_chip(row.state, row.chip));
             }
             ShipRowKindType::Hire { .. } => {
-                head.spawn(tag(row.job.word(), UiColorType::Accent));
-                if let Some(station) = &row.station {
-                    head.spawn(tag(&station.name, UiColorType::TextSecondary));
-                }
+                status.spawn(tag(row.job.word(), UiColorType::Accent));
             }
         });
+    });
     match &row.kind {
         ShipRowKindType::Worker { .. } => {
-            spawn_worker(panel, row, icons);
+            spawn_worker(panel, row, view.mine_draft, icons);
         }
         ShipRowKindType::Fleet {
             ship,
@@ -201,7 +312,7 @@ pub(crate) fn spawn_detail(
             if let Some(hire) = hire {
                 spawn_hire_terms(panel, HireTermsType::Escort(*ship), hire.repeat);
             }
-            spawn_hull_verbs(panel, row, Some(*ship), switch);
+            spawn_hull_verbs(panel, Some(*ship), switch);
         }
         ShipRowKindType::Parked { hull, switch, .. } => {
             panel.spawn(kv_list()).with_children(|kv| {
@@ -209,7 +320,7 @@ pub(crate) fn spawn_detail(
                 spawn_where_kv(kv, row);
                 spawn_cargo_kv(kv, row);
             });
-            spawn_hull_verbs(panel, row, *hull, switch);
+            spawn_hull_verbs(panel, *hull, switch);
         }
         ShipRowKindType::Hire {
             worker,
@@ -365,9 +476,14 @@ fn spawn_check<'a>(
 }
 
 /// A station ship: Hull, Where, Cargo, a hire's terms; its Assignment;
-/// its Job with the fee and Repeat; a hire's Repeat and Dismiss; a trader's
-/// Trade targets.
-fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &InterfaceIcons) {
+/// its Job with the fee and Repeat, and Ore on Mine or in a `mine_draft`;
+/// a hire's Repeat and Dismiss; a trader's Trade targets.
+fn spawn_worker(
+    panel: &mut ChildSpawnerCommands,
+    row: &ShipRow,
+    mine_draft: bool,
+    icons: &InterfaceIcons,
+) {
     let ShipRowKindType::Worker {
         station,
         worker,
@@ -407,6 +523,8 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
                 spawn_head_figure(slot, "Fee per run", u64::from(*fee), short);
             }
         });
+        let draftable = row.mine_draftable();
+        let drafting = mine_draft && draftable;
         block.spawn(start_row()).with_children(|line| {
             line.spawn(segmented_container()).with_children(|seg| {
                 for (job, run) in jobs {
@@ -416,6 +534,18 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
                         ButtonCueType::Owned,
                     ));
                     match run {
+                        // A draft lights Mine as the pending pick. The row,
+                        // the table and the books keep the ship's job until
+                        // an Ore pick raises the order.
+                        None if drafting && *job == ShipJobType::Mine => {
+                            option.insert(Selected);
+                        }
+                        // The ship's own job, unlit in a draft: a click drops
+                        // the draft and raises nothing, as the books hold
+                        // that job already.
+                        _ if drafting && *job == row.job => {
+                            option.observe(end_mine_draft(true));
+                        }
                         _ if *job == row.job => {
                             option.insert(Selected);
                         }
@@ -425,6 +555,24 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
                                 worker: worker.clone(),
                                 run: run.clone(),
                             }));
+                            // Silent: the Job click plays the select cue.
+                            if drafting {
+                                option.observe(end_mine_draft(false));
+                            }
+                        }
+                        // Mine opens a draft: the Ore select shows and no
+                        // order starts until an Ore pick.
+                        None if *job == ShipJobType::Mine && draftable => {
+                            let worker = worker.clone();
+                            option.observe(
+                                move |_activate: On<bevy::ui_widgets::Activate>,
+                                      mut runtime: ResMut<ShipsRuntime>,
+                                      bank: Option<Res<SoundBank<UiSfx>>>,
+                                      mut commands: Commands| {
+                                    runtime.mine_draft = Some(worker.clone());
+                                    play_menu_select(&mut commands, bank.as_deref());
+                                },
+                            );
                         }
                         None => {
                             option.insert(bevy::ui::InteractionDisabled);
@@ -440,10 +588,11 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
             let mut check = spawn_check(line, SHIPS_REPEAT, *repeat && !idle, !idle);
             observe_repeat(&mut check, &row.kind, *repeat);
         });
-        if let Some(ores) = ores {
-            block
-                .spawn(start_row())
-                .with_children(|line| spawn_ore_select(line, station, worker, ores, icons));
+        let shown = row.job == ShipJobType::Mine || drafting;
+        if let Some(ores) = ores.as_ref().filter(|_| shown) {
+            block.spawn(start_row()).with_children(|line| {
+                spawn_ore_select(line, station, worker, ores, drafting, icons);
+            });
         }
     });
     if let Some(hire) = hire {
@@ -459,22 +608,64 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     if let Some(targets) = targets {
         spawn_targets(panel, targets, icons);
     }
-    spawn_hull_verbs(panel, row, *hull, switch);
+    spawn_hull_verbs(panel, *hull, switch);
+}
+
+/// Drop the Ships pane's Mine draft on a Job click, with the select cue
+/// when `cue` (a click that raises nothing else).
+fn end_mine_draft(
+    cue: bool,
+) -> impl FnMut(
+    On<bevy::ui_widgets::Activate>,
+    ResMut<ShipsRuntime>,
+    Option<Res<SoundBank<UiSfx>>>,
+    Commands,
+) {
+    move |_activate, mut runtime, bank, mut commands| {
+        if runtime.mine_draft.take().is_some() && cue {
+            play_menu_select(&mut commands, bank.as_deref());
+        }
+    }
 }
 
 /// Ore: a station ship's Ore select, Nearest and each ore in reach of its
 /// station with its item glyph in the ore's own tone, the ore its books
 /// keep picked; another pick with a rock in reach raises its
-/// [`StationLedgerCommand::Ore`].
+/// [`StationLedgerCommand::Ore`] and ends a Mine draft, whatever the books
+/// answer. In a `drafting` Mine the label reads `Choose ore` and its hover
+/// shows [`MINE_DRAFT_HINT`].
 fn spawn_ore_select(
     line: &mut ChildSpawnerCommands,
     station: &GeneratedBodyId,
     worker: &GeneratedBodyId,
     ores: &OreChoice,
+    drafting: bool,
     icons: &InterfaceIcons,
 ) {
-    line.spawn((
-        text("Ore", TextRole::Label),
+    // The hint goes on a wrapper: a text node with the tooltip's panel as a
+    // child lays out at zero size. The wrapper spans the row height so the
+    // hint hangs under the select, not over its lower edge.
+    let mut label = line.spawn((
+        Name::new(SHIPS_ORE_LABEL),
+        Node {
+            align_self: AlignSelf::Stretch,
+            align_items: AlignItems::Center,
+            ..default()
+        },
+    ));
+    if drafting {
+        label.insert((
+            Tooltip(MINE_DRAFT_HINT.to_string()),
+            Pickable {
+                should_block_lower: false,
+                is_hoverable: true,
+            },
+        ));
+    } else {
+        label.insert(Pickable::IGNORE);
+    }
+    label.with_child((
+        text(if drafting { "Choose ore" } else { "Ore" }, TextRole::Label),
         TextLayout::new(Justify::Left, LineBreak::NoWrap),
         Pickable::IGNORE,
     ));
@@ -500,13 +691,16 @@ fn spawn_ore_select(
         select_icons(options, ores.chosen, MENU_POPUP_Z),
     ))
     .observe(
-        move |change: On<SelectChanged>, mut writer: MessageWriter<StationLedgerCommand>| {
+        move |change: On<SelectChanged>,
+              mut writer: MessageWriter<StationLedgerCommand>,
+              mut runtime: ResMut<ShipsRuntime>| {
             if change.chosen == chosen {
                 return;
             }
             let Some(Some(ore)) = picks.get(change.chosen) else {
                 return;
             };
+            runtime.mine_draft = None;
             writer.write(StationLedgerCommand::Ore {
                 station: station.clone(),
                 worker: worker.clone(),

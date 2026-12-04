@@ -21,7 +21,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ship with no drive, computer or free port can call SOS from the Hull pane. After 20 s of game time the nearest station that admits you bills 200 cr plus parts, rebuilds them and docks you.
 - A saved Open World now keeps running repair jobs, an SOS call, the craft queue and running repair kits, and a Load resumes them.
 - **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
-- Crafting: Make queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship recipes run in flight; Station steps wait for a docked Craft station. Cancel refunds items.
+- Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship recipes run in flight; Station steps wait for a docked Craft station. Cancel refunds items.
 - **(breaking)** Crafting tree: stations refine ore into 7 materials; ships assemble them into 8 parts, ammo and kits. A station crafts the station recipes its research opens.
 - Repair kit: Use in the Inventory pane heals 80 HP over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
 - Generated stations sell repair kits. Start kits add 3 repair kits, a frame and 2 panels; the transport's also adds 10 hull plates.
@@ -51,7 +51,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
-- An owned station's production slots craft station recipes from its hold for free; buy up to 3 more. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
+- An owned station's production slots craft station recipes from its hold free; buy more, each dearer. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
 - Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, and a hired escort's Repeat and Dismiss. A save keeps each order and dock.
@@ -150,13 +150,12 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Hull page: the ship you fly. Sections lists Hull %, Damaged, Missing and In progress over the pick's Repair and Remove; the Catalogue view lists parts with one 3D preview, Build, Swap and Place.
+- Hull page: the ship you fly. Sections lists Hull %, Damaged and Missing above zero, running jobs, Repair and Remove; Catalogue lists parts with a 3D preview, Recipe, Craft, Swap and Place.
 - Section mass reads in tonnes, 1 t per solid 1x1x1 cell, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
-- Repair is a recipe card: plates needed and held, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
+- Repair is a recipe card: plates as xN, name and held on hover, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
-- The job detail lists each part of the reward that pays: Base, Goods or Cargo, Range with the km, Threat with the weapon count.
-- The Jobs pane is three tables, Available, Assigned and Goal, beside a detail panel. Rows end in Accept, Hand in and Drop icons whose hover reads credits. A done job reads a Done chip, docked or not.
+- The Jobs pane: Available, Assigned and Goal tables beside a detail panel with reward and places in one order. Row icons Accept, Hand in and Drop hover credits; a done job reads Done.
 - A job hand-in plays its own payout sound, counts the pane head balance up with `+1,460` over the docked tags, and posts a silent `JOB-1 PAID 1,460 CR` HUD notice.
 - Phosphor draws every box square: buttons, fields, panels, windows, HUD chips and toggles. Hardware draws one 2 px corner on every box, down from 5 to 11 px, and its toggle is no longer a pill.
 - One spacing scale of 4, 8, 12, 16 and 20 px runs through menus, Tab panes, HUD and editor: buttons 8 px apart, groups 12 px, windows pad 20 px, HUD blocks sit 16 px from the screen edge.
@@ -191,9 +190,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ships pane: Assignment homes a ship you own or hire at an owned station or sets Follow; homed, it takes a Job. A trader sets its station's Trade targets; a removed item is never traded.
 - **(breaking)** Ships pane: a miner's Ore picks Nearest or one ore in reach, each in its own colour; it cuts only that ore and idles when none is left. Other jobs and saves keep the pick.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
-- Stations pane: the docked station, then yours. An owned one moves credits In or Out by a typed amount from anywhere, buys slots and sums its slots, stock and ships. Buy station when docked.
-- Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks or stops a slot's recipe over its recipe card.
-- Research pane after Production: one owned station's tree, drawn left to right with a line per need, its queue and detail with Research, Cancel, First, Up and Down. A Locked node queues its needs.
+- Stations pane: the docked station, then yours. An owned one moves credits In or Out from anywhere, buys slots, lists its slots, research queue, stock and ships, and Shows on map. Buy station docked.
+- Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks an empty slot's recipe, else names it with Stop.
+- Research pane after Production: an owned station's tree with a line per need, panned on both axes, a Queue overlay at its foot, Research, Cancel, First, Up and Down. A Locked node queues its needs.
 - Stations hub Research section with Show in Research, and a Map Open in Research row for an owned station: each opens Research on that station.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory Items view: your ship and a Target table: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own, else Give and Take. No pick shows the hold.
@@ -205,7 +204,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
 - Inventory pane: a Research filter, with its own flask icon and colour. A research pack shows no price and adds nothing to the hold's value.
-- Rename a ship or station you own in the Ships, Stations or Hull pane: 1 to 24 characters, unique among yours. A save keeps it, and an owned station keeps its name when it dies.
+- Rename a ship or station you own with the pen by its name in the Ships, Stations or Hull head: Enter renames, Esc keeps the old name. 1 to 24 characters, unique among yours.
+- Ships detail head: the ship's name, its station (home, parked at or offering; hover for which) and its state. A fleet ship shows no station.
 
 ### Audio & Visuals
 
@@ -217,6 +217,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - A Load resumes the moment you saved: a GOTO's detour corner, who last hit each hull, kill credit, Neutral grudges, the cheat mark, AI lance and bay cooldowns. Before, each reset on Load.
 - A Load also resumes a turret's wait to its next shot, the point-defence release grace, a follower's formation pace, a running hull strip and a hauler's flight leg. Before, each reset on Load.
+- A text field types only keys pressed while it has the caret. Before, keys pressed with the interface open typed into the next field you clicked.
 - A Load also keeps what each AI ship and turret aims at, a deployed mining beam, worker Dock and Mine orders, a pending berth, engine throttles, camera looks and random draws. Before, each reset.
 - A save mid-script keeps each sequence and cinematic at its step, script helm orders, AI range retunes, orbit laps, locks, area occupants, held chips and a held helm. Before, each waited or reset.
 - A save as a railgun slug rakes a hull keeps its rake, and a save keeps a scripted camera shot and its blend at its age. Before, the save waited for the slug and the shot reset on Load.

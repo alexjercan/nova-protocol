@@ -38,7 +38,7 @@ Four ores become materials at a station. Your ship assembles the materials into 
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
 | Repair and rebuild | in flight, or docked | Hull plates, repair kits and [field rebuilds](../interface/#the-hull) from hold parts. |
 
-A Make queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock.
+A craft queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock.
 
 | Ore | Mined from | Ask / bid |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ A Make queues the whole chain of what you lack, one step for each recipe in it. 
 
 Every ship recipe is T1 and runs on your ship with no station. Every living station offers Craft. The Craft view lists the recipes that run where you are, and its head chip reads `STATION T2` with the highest tier the docked station's research opens, or `SHIP` undocked. A station recipe whose node the station lacks is not listed. Undocked, no station recipe is listed. A station you own crafts by its own research the same way and takes no fee. A station you own adds nodes to its research with research packs, on the [Research](../interface/#research) pane. See [Research](../research/) for the packs, the queue and the whole tree.
 
-A generated station stocks the parts of the sections it builds, and each material and part that a ship recipe or one of its own station recipes makes, so a T1 station sells iron plate and no steel. A **Make** buys an input you lack from the docked market, so you can craft from what the station sells.
+A generated station stocks the parts of the sections it builds, and each material and part that a ship recipe or one of its own station recipes makes, so a T1 station sells iron plate and no steel. A **Craft** buys an input you lack from the docked market, so you can craft from what the station sells.
 
 <details class="explain">
 <summary>Show explanation</summary>

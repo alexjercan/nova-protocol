@@ -27,7 +27,10 @@ mod start_role;
 mod station;
 
 pub use scenario::{lint_campaign, lint_scenario};
-pub use ship::{lint_section_config, lint_section_recipe, lint_ship_design_config};
+pub use ship::{
+    lint_section_config, lint_section_recipe, lint_section_requirements, lint_ship_design_config,
+    section_craft_sites,
+};
 pub use start_role::lint_start_role;
 pub use station::lint_station_design;
 
@@ -36,8 +39,9 @@ pub use station::lint_station_design;
 pub mod prelude {
     pub use super::{
         lint_campaign, lint_scenario, lint_section_config, lint_section_recipe,
-        lint_ship_design_config, lint_start_role, lint_station_design, KnownSections,
-        KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity,
+        lint_section_requirements, lint_ship_design_config, lint_start_role, lint_station_design,
+        section_craft_sites, KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue,
+        LintSeverity,
     };
 }
 

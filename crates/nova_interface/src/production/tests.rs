@@ -317,7 +317,12 @@ fn the_station_and_recipe_selects_click_when_they_open() {
     };
 
     let fixture = Fixture::new();
-    let row = fixture.rows().remove(0);
+    // The recipe select shows on an empty slot only.
+    let row = fixture
+        .rows()
+        .into_iter()
+        .find(|row| row.recipe.is_none())
+        .expect("HOME has an empty slot");
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default(), NovaUiPlugin));
     app.insert_resource(GameUiThemes(base_ui_themes()));
@@ -326,7 +331,6 @@ fn the_station_and_recipe_selects_click_when_they_open() {
     app.init_resource::<ProductionRuntime>();
     app.add_message::<StationLedgerCommand>();
     let head = HeadView {
-        count: "3 slots".to_string(),
         stations: vec![
             (None, "All".to_string()),
             (Some(body("home")), "HOME".to_string()),
@@ -336,12 +340,9 @@ fn the_station_and_recipe_selects_click_when_they_open() {
     };
     let detail = SlotDetail {
         row,
-        range: String::new(),
-        slots: (3, 3),
         recipes: vec![(rounds_recipe().id, "PDC round".to_string(), None)],
         needs: Vec::new(),
         makes: None,
-        stock: 1,
     };
     let root = app.world_mut().spawn(Node::default()).id();
     app.world_mut()

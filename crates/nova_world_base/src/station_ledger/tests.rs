@@ -346,14 +346,13 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
 }
 
 /// A ledger opens with one free slot; each bought slot costs the next price
-/// from the player's balance, a short balance buys nothing, and the last
-/// slot is the rule's limit.
+/// from the player's balance, a short balance buys nothing, past the list
+/// each slot adds the list's last step, and a price past `u32` refuses.
 #[test]
-fn a_station_buys_slots_at_rising_prices_up_to_the_limit() {
+fn a_station_buys_slots_at_rising_prices_past_the_list_until_the_price_leaves_u32() {
     let rule = rule();
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
     assert_eq!(ledger.slots, vec![ProductionSlot::default()]);
-    assert_eq!(rule.max_slots(), 4);
 
     let mut balance = 9_999;
     assert!(buy_slot(&mut ledger, &mut balance, &rule).is_err());
@@ -363,18 +362,26 @@ fn a_station_buys_slots_at_rising_prices_up_to_the_limit() {
         "short buys nothing"
     );
 
-    balance = 60_000;
-    assert_eq!(buy_slot(&mut ledger, &mut balance, &rule), Ok(10_000));
-    assert_eq!(buy_slot(&mut ledger, &mut balance, &rule), Ok(15_000));
-    assert_eq!(buy_slot(&mut ledger, &mut balance, &rule), Ok(25_000));
-    assert_eq!(ledger.slots.len(), 4);
-    assert_eq!(balance, 10_000);
-    assert_eq!(rule.next_slot_price_cr(ledger.slots.len()), None);
+    balance = 140_000;
+    for price in [10_000, 15_000, 25_000, 35_000, 45_000] {
+        assert_eq!(buy_slot(&mut ledger, &mut balance, &rule), Ok(price));
+    }
+    assert_eq!((ledger.slots.len(), balance), (6, 10_000));
+    assert_eq!(rule.next_slot_price_cr(ledger.slots.len()), Some(55_000));
+
+    let top = StationEconomyRule {
+        slot_prices_cr: vec![u32::MAX - 1, u32::MAX],
+        ..rule
+    };
+    let mut balance = u32::MAX;
+    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    ledger.slots = vec![ProductionSlot::default(); 3];
+    assert_eq!(top.next_slot_price_cr(ledger.slots.len()), None);
     assert!(
-        buy_slot(&mut ledger, &mut balance, &rule).is_err(),
-        "a fifth slot is past the limit"
+        buy_slot(&mut ledger, &mut balance, &top).is_err(),
+        "a price past u32 refuses and never wraps"
     );
-    assert_eq!((ledger.slots.len(), balance), (4, 10_000));
+    assert_eq!((ledger.slots.len(), balance), (3, u32::MAX));
 }
 
 #[test]

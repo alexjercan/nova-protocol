@@ -10,8 +10,8 @@
 //! What to try:
 //!
 //! 1. `Tab`, the Stations tab: SHOP leads, Docked. Buy station, then
-//!    Confirm: SHOP is yours. Type a name in its Name block and press
-//!    Rename: the list names SHOP so;
+//!    Confirm: SHOP is yours. Press the pen beside its name, type a name
+//!    and press Enter: the list names SHOP so;
 //! 2. SHOP's detail shows Switch. Press it: the camera orbits SHOP, `D`
 //!    (Undock) is gone from the hints and your tender stays docked, parked
 //!    at SHOP with no input;
@@ -20,8 +20,8 @@
 //! 4. the Hull tab shows SHOP under a `Station` tag with Catalogue: parts
 //!    come from SHOP's hold and credits; a Thruster reads NO DRIVE. The
 //!    Inventory tab's Craft view runs recipes on SHOP;
-//! 5. the Ships tab lists your tender parked at SHOP: rename it in its
-//!    Name block, and Switch on its row gives you the tender back, and
+//! 5. the Ships tab lists your tender parked at SHOP: rename it with the
+//!    pen beside its name, and Switch on its row gives you the tender back, and
 //!    SHOP holds a fixed post where it stands.
 //!
 //! ```text
@@ -29,19 +29,20 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk buys SHOP through the Stations pane's deal, types a name into its
-//! Name field and clicks Rename, checks the list row under the new name,
+//! walk buys SHOP through the Stations pane's deal, presses the pen beside
+//! its name, types a name and presses Enter, checks the list row under the new name,
 //! clicks Switch on its detail and checks the control on SHOP and none on the tender, raises
-//! SHOP's guns, pushes SHOP on a held RCS command and checks that it coasts
-//! once the command stops, opens the Catalogue and the Craft view, picks
+//! SHOP's guns, holds SHIFT and moves the mouse forward to push SHOP on its
+//! RCS and checks that it coasts once SHIFT lets go, opens the Catalogue and the Craft view, picks
 //! the tender on the Ships tab and checks that its detail names SHOP, the
 //! station it is parked at, renames the tender on its Ships row as it
 //! renamed SHOP, clicks Switch on the tender's Ships row and checks the
-//! control back on the tender and SHOP's fixed post. Raising the guns and holding the RCS
-//! command write the components the player's keys write. With
+//! control back on the tender and SHOP's fixed post. Raising the guns
+//! writes the component the player's key writes; the RCS push is the keys
+//! and the mouse. With
 //! `NOVA_CAPTURE=1` it shoots each stage in both themes:
-//! `station-switch-rename-station-<theme>.png` (the typed name, Rename
-//! lit), `station-switch-stations-<theme>.png` (the list and the detail
+//! `station-switch-rename-station-<theme>.png` (the typed name in the open
+//! title), `station-switch-stations-<theme>.png` (the list and the detail
 //! under the new name), `station-switch-guns-<theme>.png`,
 //! `station-switch-rcs-<theme>.png`, `station-switch-catalogue-<theme>.png`,
 //! `station-switch-craft-<theme>.png`,
@@ -91,9 +92,12 @@ fn main() -> bevy::app::AppExit {
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
-        app.init_resource::<smoke::HeldRcs>()
+        app.init_resource::<smoke::HeldMouse>()
             .init_resource::<smoke::Tender>()
-            .add_systems(FixedPreUpdate, smoke::hold_rcs);
+            .add_systems(
+                PreUpdate,
+                smoke::move_mouse.before(bevy::input::InputSystems),
+            );
     }
     app.add_plugins(smoke::script());
     app.run()
@@ -103,6 +107,7 @@ mod smoke {
     use std::sync::Arc;
 
     use avian3d::prelude::{ComputedCenterOfMass, LinearVelocity, Position, Rotation};
+    use bevy::input::keyboard::Key;
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
@@ -121,12 +126,12 @@ mod smoke {
             },
         },
         nova_ship::prelude::{
-            live_structure_anchor, ChaseCameraInput, FlightVerbHints, ParkedHull, RcsIntent,
+            live_structure_anchor, ChaseCameraInput, FlightVerbHints, ParkedHull,
             SpaceshipTurretInputBinding, StationPost, WeaponsRaised,
         },
     };
     use nova_ui::{
-        prelude::TextFieldValue,
+        prelude::{TextFieldFocused, TextFieldValue},
         theme::{ActiveUiTheme, SelectedUiTheme},
     };
     use ships_stations_void::{body_id, staged, Staging, SHOP_ID};
@@ -142,8 +147,8 @@ mod smoke {
     /// How far the chase anchor may stand from its subject's, engine units:
     /// the anchor is read the frame after the subject moved.
     const ANCHOR_SLACK: f32 = 0.05;
-    /// The speed SHOP reaches on the held RCS command, engine units a
-    /// second, before the walk lets go.
+    /// The speed SHOP reaches on the held RCS push, engine units a second,
+    /// before the walk lets go.
     const PUSH_SPEED: f32 = 1.0;
     /// The share of [`PUSH_SPEED`] SHOP keeps once the command stops: no
     /// keeper burns against it.
@@ -158,26 +163,24 @@ mod smoke {
         (nova_ui::theme::HARDWARE_THEME_ID, "hardware"),
     ];
 
-    /// The RCS command the walk holds on the controlled root, as a held
-    /// key holds it.
+    /// The raw mouse counts the walk moves the mouse by each frame while
+    /// `Some`, as the window system reports a moving hand.
     #[derive(Resource, Default)]
-    pub(super) struct HeldRcs(Option<Vec3>);
+    pub(super) struct HeldMouse(Option<Vec2>);
 
     /// The tender's root, recorded while it holds the control: parked, it
     /// loses its scenario id.
     #[derive(Resource, Default)]
     pub(super) struct Tender(Option<Entity>);
 
-    /// Write [`HeldRcs`] into the controlled root's intent each tick.
-    pub(super) fn hold_rcs(
-        held: Res<HeldRcs>,
-        mut q_player: Query<&mut RcsIntent, With<PlayerSpaceshipMarker>>,
+    /// Write one frame of [`HeldMouse`] motion, before the input systems
+    /// read the frame.
+    pub(super) fn move_mouse(
+        held: Res<HeldMouse>,
+        mut motion: MessageWriter<bevy::input::mouse::MouseMotion>,
     ) {
-        let Some(command) = held.0 else {
-            return;
-        };
-        for mut intent in &mut q_player {
-            intent.0 = command;
+        if let Some(delta) = held.0 {
+            motion.write(bevy::input::mouse::MouseMotion { delta });
         }
     }
 
@@ -270,24 +273,29 @@ mod smoke {
             .any(|(each, disabled)| each.as_str() == name && !disabled)
     }
 
-    /// Type `name` into the open pane's Name field, as the keys type it.
+    /// Type `name` into the open pane's title field, as the keys type it:
+    /// the pen leaves the caret after the old name, so one Backspace per
+    /// old character clears it first.
     fn type_name(world: &mut World, name: &str) {
-        let mut fields = world.query::<(&Name, &mut TextFieldValue)>();
-        for (each, mut value) in fields.iter_mut(world) {
-            if each.as_str() == HULL_RENAME_FIELD {
-                name.clone_into(&mut value.0);
-            }
+        let mut fields = world.query::<(&Name, &TextFieldValue)>();
+        let old = fields
+            .iter(world)
+            .find(|(each, _)| each.as_str() == HULL_RENAME_FIELD)
+            .map_or(0, |(_, value)| value.0.chars().count());
+        for _ in 0..old {
+            press_edit_key(Key::Backspace)(world);
         }
+        type_text(name)(world);
     }
 
-    /// Whether the open pane's Rename is up and enabled.
-    fn rename_ready(world: &World) -> bool {
+    /// Whether the open pane's title field has the caret.
+    fn title_editing(world: &World) -> bool {
         world
-            .try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
-            .is_some_and(|mut buttons| {
-                buttons
+            .try_query::<(&Name, Has<TextFieldFocused>)>()
+            .is_some_and(|mut fields| {
+                fields
                     .iter(world)
-                    .any(|(each, disabled)| each.as_str() == HULL_RENAME && !disabled)
+                    .any(|(each, focused)| each.as_str() == HULL_RENAME_FIELD && focused)
             })
     }
 
@@ -296,9 +304,10 @@ mod smoke {
         world.get::<Name>(root).map(Name::as_str)
     }
 
-    /// Type `name` into the Name field of the hull `root` shown in the open
-    /// pane, shoot it as `{prefix}-<theme>.png`, click Rename, and wait for
-    /// the hull and its list row `{row_prefix}{name}` to carry the name.
+    /// Press the pen beside the title of the hull `root` shown in the open
+    /// pane, type `name`, shoot it as `{prefix}-<theme>.png`, press Enter,
+    /// and wait for the hull and its list row `{row_prefix}{name}` to carry
+    /// the name.
     fn rename(
         script: AutopilotPlugin<GameStates>,
         prefix: &'static str,
@@ -307,10 +316,19 @@ mod smoke {
         row_prefix: &'static str,
     ) -> AutopilotPlugin<GameStates> {
         let script = script
+            .step(format!("station switch sandbox: show the pen for {name}"))
+            .until(ui_node_present(HULL_RENAME))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                &format!("station switch sandbox: press the pen to name {name}"),
+                HULL_RENAME,
+                when(title_editing),
+                BEAT_SECS,
+            )
             .step(format!("station switch sandbox: type {name}"))
             .on_enter(move |world: &mut World| type_name(world, name))
-            .until(when(rename_ready))
-            .deadline(BEAT_SECS)
+            .until(frames(1))
             .add()
             .step(format!("station switch sandbox: settle {name} typed"))
             .until(frames(SETTLE_FRAMES))
@@ -318,12 +336,13 @@ mod smoke {
         let row = format!("{row_prefix}{name}");
         let landed = ui_node_present(row.clone());
         shoot_in_themes(script, prefix)
-            .click_named(
-                &format!("station switch sandbox: rename to {name}"),
-                HULL_RENAME,
-                when(move |world| name_of(world, root(world)) == Some(name) && landed(world)),
-                BEAT_SECS,
-            )
+            .step(format!("station switch sandbox: Enter renames to {name}"))
+            .on_enter(press_edit_key(Key::Enter))
+            .until(when(move |world| {
+                name_of(world, root(world)) == Some(name) && landed(world)
+            }))
+            .deadline(BEAT_SECS)
+            .add()
             .step(format!("station switch sandbox: settle the row of {name}"))
             .until(frames(SETTLE_FRAMES))
             .add()
@@ -331,9 +350,9 @@ mod smoke {
             .on_enter(move |world: &mut World| {
                 let texts = texts_under(world, &row);
                 assert!(
-                    texts.iter().any(|text| text == name) && !rename_ready(world),
-                    "station_switch_sandbox: the list names the hull {name} and Rename rests \
-                     disabled on the name it has: {texts:?}"
+                    texts.iter().any(|text| text == name) && !title_editing(world),
+                    "station_switch_sandbox: the list names the hull {name} and the title \
+                     closes on the name it has: {texts:?}"
                 );
                 info!("station_switch_sandbox: PASS Rename names the hull {name}");
             })
@@ -509,7 +528,9 @@ mod smoke {
                 if let Some(mut raised) = world.get_mut::<WeaponsRaised>(shop) {
                     raised.0 = false;
                 }
-                world.resource_mut::<HeldRcs>().0 = Some(Vec3::X);
+                // SHIFT held and the mouse pushed forward: RCS on its keys.
+                press_key(KeyCode::ShiftLeft)(world);
+                world.resource_mut::<HeldMouse>().0 = Some(Vec2::new(0.0, -40.0));
             })
             .until(when(|world| shop_speed(world) > PUSH_SPEED))
             .diagnose(|world| format!("SHOP speed {}", shop_speed(world)))
@@ -517,10 +538,8 @@ mod smoke {
             .add()
             .step("station switch sandbox: let go and coast")
             .on_enter(|world: &mut World| {
-                world.resource_mut::<HeldRcs>().0 = None;
-                if let Some(player) = player(world) {
-                    world.get_mut::<RcsIntent>(player).unwrap().0 = Vec3::ZERO;
-                }
+                world.resource_mut::<HeldMouse>().0 = None;
+                release_key(KeyCode::ShiftLeft)(world);
             })
             .until(frames(SETTLE_FRAMES * 3))
             .add()
@@ -614,10 +633,10 @@ mod smoke {
             .add()
             .step("station switch sandbox: check the tender's station")
             .on_enter(|world: &mut World| {
-                let station = STATION_NAME.to_uppercase();
+                let station = STATION_NAME;
                 let texts = texts_under(world, SHIPS_DETAIL);
                 assert!(
-                    texts.contains(&station),
+                    texts.iter().any(|text| text == station),
                     "station_switch_sandbox: the parked tender's detail names {station}, the \
                      station it is parked at: {texts:?}"
                 );

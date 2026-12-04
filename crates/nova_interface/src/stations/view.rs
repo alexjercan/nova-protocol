@@ -2,18 +2,20 @@
 //! live or frozen.
 
 use bevy::{ecs::system::SystemParam, prelude::*};
-use nova_events::prelude::{GeneratedBodyId, Meters};
+use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
-use nova_ui::{prelude::VerbGate, theme::UiColorType};
+use nova_ui::{
+    prelude::{StateChipType, VerbGate},
+    theme::UiColorType,
+};
 use nova_world::prelude::FrozenSectors;
 use nova_world_base::prelude::{standing, StationLedger, StationLedgers};
 
 use crate::{
     deals::{station_gate, StationDock, StationSale},
-    jobs::range_text,
     production::{slot_rows, SlotRow, StationSlots},
-    research::station_research,
+    research::{station_research, NodeRow},
     ships::{ShipJobType, ShipRow, ShipRowKindType, ShipsReads},
 };
 
@@ -54,18 +56,13 @@ pub(crate) struct StockRow {
     pub(crate) grams: u64,
 }
 
-/// An owned station's Research section: its tier, its nodes done, its
-/// queue and the queue head's units, and its recipe time bonus. The
-/// queue's time moves every frame, so it is written in place.
+/// An owned station's Research section: its tier and its queue. The work
+/// times move every frame, so they are written in place.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HubResearchView {
     pub(crate) tier: CraftTierType,
-    pub(crate) done: (usize, usize),
-    pub(crate) queue: usize,
-    /// The queue head's name, its units done and its units.
-    pub(crate) head: Option<(String, u32, u32)>,
-    /// The [`ResearchStatType::CraftTime`] bonus, in percent.
-    pub(crate) craft_time: i32,
+    /// The queued nodes, head first.
+    pub(crate) queued: Vec<NodeRow>,
 }
 
 /// An owned station's detail.
@@ -73,9 +70,6 @@ pub(crate) struct HubResearchView {
 pub(crate) struct OwnedView {
     pub(crate) id: GeneratedBodyId,
     pub(crate) name: String,
-    pub(crate) sector: String,
-    /// How far the player ship is from it; empty while frozen.
-    pub(crate) range: String,
     pub(crate) docked: bool,
     /// Its root while Switch to it shows
     /// ([`SwitchTargets`](nova_scenario::prelude::SwitchTargets)): it lives, and
@@ -84,22 +78,20 @@ pub(crate) struct OwnedView {
     pub(crate) credits_cr: u32,
     pub(crate) player_cr: u32,
     pub(crate) hold_g: (u64, u64),
-    pub(crate) items: usize,
     /// The heaviest stacks, heaviest first.
     pub(crate) heaviest: Vec<StockRow>,
-    pub(crate) ships: usize,
-    pub(crate) working: usize,
-    /// The run fees of its ships on Repeat.
-    pub(crate) fees_cr: u64,
+    /// Its workers as the Ships table names them: name, state word, state
+    /// chip and fee. Only these, so a worker's live range moving does not
+    /// rebuild the detail.
+    pub(crate) ships: Vec<(String, &'static str, StateChipType, Option<(u64, bool)>)>,
     /// Its production slots, in order.
     pub(crate) slots: Vec<SlotRow>,
-    /// The most slots it may run.
-    pub(crate) max_slots: usize,
-    /// The price of its next slot, while it may buy one.
+    /// Its research bonuses that change a slot's batch time, non-zero only:
+    /// [`ResearchStatType::CraftTime`], then [`ResearchStatType::AmmoTime`].
+    pub(crate) production_bonuses: Vec<(ResearchStatType, i32)>,
+    /// The price of its next slot; `None` once it does not fit in a `u32`
+    /// of credits.
     pub(crate) next_slot_cr: Option<u32>,
-    /// The jobs its board offers the player while docked there; none
-    /// while undocked, as the Jobs pane lists only the docked board.
-    pub(crate) jobs: Option<usize>,
     /// Its research; none before the tree loads.
     pub(crate) research: Option<HubResearchView>,
 }
@@ -153,12 +145,7 @@ pub(crate) struct StationsReads<'w, 's> {
     postings: Option<Res<'w, JobPostings>>,
     dock: StationDock<'w, 's>,
     sale: StationSale<'w, 's>,
-    player: Query<
-        'w,
-        's,
-        (&'static ShipCredits, &'static GlobalTransform),
-        With<PlayerSpaceshipMarker>,
-    >,
+    player: Query<'w, 's, &'static ShipCredits, With<PlayerSpaceshipMarker>>,
     owned: Query<
         'w,
         's,
@@ -169,7 +156,6 @@ pub(crate) struct StationsReads<'w, 's> {
             &'static ShipCredits,
             &'static ShipInventory,
             &'static StationResearch,
-            &'static GlobalTransform,
         ),
         (With<StationMarker>, With<OwnedStationMarker>),
     >,
@@ -194,13 +180,6 @@ pub(crate) struct OwnedRead<'a> {
     pub(crate) credits_cr: u32,
     pub(crate) hold: &'a ShipInventory,
     pub(crate) research: &'a StationResearch,
-    pub(crate) at: Option<Vec3>,
-}
-
-/// `Sector x, y, z`.
-fn sector_text(id: &GeneratedBodyId) -> String {
-    let origin = id.origin;
-    format!("Sector {}, {}, {}", origin.x, origin.y, origin.z)
 }
 
 /// A standing's word and tone, as the Map's Standing block tones it.
@@ -237,12 +216,12 @@ fn service_word(service: StationServiceType) -> &'static str {
 impl StationsReads<'_, '_> {
     /// The player's balance.
     pub(crate) fn player_cr(&self) -> u32 {
-        self.player.single().map_or(0, |(credits, _)| credits.0)
+        self.player.single().map_or(0, |credits| credits.0)
     }
 
     /// The live or frozen record of the owned station `id`.
     pub(crate) fn owned_station(&self, id: &GeneratedBodyId) -> Option<OwnedRead<'_>> {
-        if let Some((_, _, name, credits, hold, research, at)) =
+        if let Some((_, _, name, credits, hold, research)) =
             self.owned.iter().find(|(_, station, ..)| *station == id)
         {
             return Some(OwnedRead {
@@ -250,7 +229,6 @@ impl StationsReads<'_, '_> {
                 credits_cr: credits.0,
                 hold,
                 research,
-                at: Some(at.translation()),
             });
         }
         let (body, station) = self.sectors.as_deref()?.station(&id.to_string())?;
@@ -259,7 +237,6 @@ impl StationsReads<'_, '_> {
             credits_cr: station.ship().credits(),
             hold: station.ship().inventory(),
             research: station.research(),
-            at: None,
         })
     }
 
@@ -426,20 +403,6 @@ impl StationsReads<'_, '_> {
             .map_or(0.0, |clock| clock.play_seconds)
     }
 
-    /// How far the player ship is from `at`, or empty while either is not
-    /// live.
-    pub(crate) fn range_from_player(&self, at: Option<Vec3>) -> String {
-        match (at, self.player.single()) {
-            (Some(at), Ok((_, player_at))) => range_text(
-                Meters::from_engine(at.distance(player_at.translation()))
-                    .0
-                    .max(0.0)
-                    .round() as u32,
-            ),
-            _ => String::new(),
-        }
-    }
-
     /// The Totals block: owned stations, their ships at work and their
     /// credits.
     pub(crate) fn totals(&self, ships: &[ShipRow]) -> TotalsView {
@@ -505,7 +468,6 @@ impl StationsReads<'_, '_> {
                 })
             })
             .collect();
-        let item_count = heaviest.len();
         heaviest.sort_by(|a, b| b.grams.cmp(&a.grams).then_with(|| a.name.cmp(&b.name)));
         heaviest.truncate(HEAVIEST);
         let workers = self.workers(ships, id);
@@ -528,38 +490,30 @@ impl StationsReads<'_, '_> {
                 (id, station.name.clone()),
                 (station.research, ledger, station.hold),
             );
-            let head = view
-                .queued()
-                .next()
-                .map(|row| (row.name.clone(), row.units, row.total));
             HubResearchView {
                 tier: view.tier,
-                done: view.done,
-                queue: view.queue.len(),
-                head,
-                craft_time: tree.bonus(&station.research.0, ResearchStatType::CraftTime),
+                queued: view.queued().cloned().collect(),
             }
         });
-        let max_slots = self.max_slots();
+        let production_bonuses = self.research.as_deref().map_or_else(Vec::new, |tree| {
+            [ResearchStatType::CraftTime, ResearchStatType::AmmoTime]
+                .into_iter()
+                .map(|stat| (stat, tree.bonus(&station.research.0, stat)))
+                .filter(|(_, percent)| *percent != 0)
+                .collect()
+        });
         let next_slot_cr = self
             .table
             .as_deref()
             .and_then(|table| table.0.stations.next_slot_price_cr(ledger.slots.len()));
-        let range = self.range_from_player(station.at);
         let player_cr = self.player_cr();
         let docked = self
             .docked()
-            .filter(|(_, owned)| owned.as_ref() == Some(id))
-            .map(|(station, _)| station);
-        let jobs = docked.map(|station| {
-            self.open_jobs(self.facts.get(station).ok().and_then(|(.., board)| board))
-        });
+            .is_some_and(|(_, owned)| owned.as_ref() == Some(id));
         Some(OwnedView {
             id: id.clone(),
             name: station.name,
-            sector: sector_text(id),
-            range,
-            docked: docked.is_some(),
+            docked,
             switch: self
                 .ships
                 .live_station(id)
@@ -570,19 +524,14 @@ impl StationsReads<'_, '_> {
                 u64::from(station.hold.used_g(items)),
                 u64::from(station.hold.capacity_g()),
             ),
-            items: item_count,
             heaviest,
-            ships: workers.len(),
-            working: workers.iter().filter(|row| Self::at_work(row)).count(),
-            fees_cr: workers
-                .iter()
-                .filter(|row| row.repeat == Some(true) && row.job != ShipJobType::Idle)
-                .filter_map(|row| row.fee.map(|(fee, _)| fee))
-                .sum(),
+            ships: workers
+                .into_iter()
+                .map(|row| (row.name.clone(), row.state, row.chip, row.fee))
+                .collect(),
             slots,
-            max_slots,
+            production_bonuses,
             next_slot_cr,
-            jobs,
             research,
         })
     }

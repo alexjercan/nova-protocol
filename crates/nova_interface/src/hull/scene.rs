@@ -860,12 +860,18 @@ pub(crate) fn hull_input(
     mut q_mates: Query<&mut Visibility, With<HullMateOverlay>>,
     q_panel: Query<&bevy::picking::hover::Hovered, With<HullScrollMarker>>,
     mode: Option<Res<InputMode>>,
+    preview: Res<super::catalogue::HullPartPreview>,
 ) {
     let Some((motion_delta, wheel_delta)) = input.active_pointer(InterfacePaneType::Hull) else {
         return;
     };
     if mode.is_some_and(|mode| *mode != InputMode::Normal) || runtime.view != HullViewType::Sections
     {
+        return;
+    }
+    // A right press that began on the Catalogue's part preview is the
+    // preview's until release, even once the view switches here.
+    if preview.owns_pointer() {
         return;
     }
     let dt = input.dt();

@@ -126,7 +126,7 @@ fn each_node_reads_its_state_from_the_set_the_queue_and_the_hold() {
 }
 
 #[test]
-fn the_station_view_counts_the_done_nodes_the_queue_packs_and_the_bonuses() {
+fn the_station_view_counts_the_queue_packs_and_the_bonuses() {
     let tree = tree();
     let items = test_items();
     let view = station_research(
@@ -138,7 +138,6 @@ fn the_station_view_counts_the_done_nodes_the_queue_packs_and_the_bonuses() {
             &hold(5),
         ),
     );
-    assert_eq!(view.done, (2, 4));
     assert_eq!(view.queue, [id("bays"), id("t2")]);
     let bays = view.node(&id("bays")).expect("bays is in the tree");
     assert_eq!((bays.units, bays.total), (1, 4));

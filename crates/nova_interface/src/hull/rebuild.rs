@@ -787,14 +787,14 @@ fn spawn_rebuild_card(
                 icon: icons.category(*category),
                 tone: category_color(*category),
                 need: *need,
-                have: Some(*have),
+                tally: RecipeTallyType::Have(*have),
             })
             .collect(),
         over: view.over.clone(),
         under: String::new(),
         progress: None,
         out_label: "Gives",
-        outs: vec![RecipeOut::make(
+        outs: vec![RecipeOut::count(
             &view.code,
             icons.section(view.family),
             view.family.color(),

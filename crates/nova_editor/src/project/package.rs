@@ -23,8 +23,8 @@ use nova_assets::{
     mod_refs::prelude::{bare_asset_refs, resource_ref_violations, DEP_SCHEME, SELF_SCHEME},
 };
 use nova_gameplay::prelude::{
-    price_table_faults, trade_profile_faults, GameItems, GameResearchTree, GameTradeProfiles,
-    ResearchNodeDesign,
+    price_table_faults, trade_profile_faults, GameItems, GameRecipes, GameResearchTree,
+    GameTradeProfiles, ResearchNodeDesign,
 };
 use nova_modding::prelude::{Content, BASE_MOD_ID};
 use nova_scenario::prelude::*;
@@ -178,6 +178,11 @@ fn lint_judged(
         .map(|(id, _)| id.clone())
         .collect();
     let items = GameItems::new(outcome.items.iter().cloned());
+    let recipes = GameRecipes::new(outcome.recipes.iter().cloned());
+    let craft_sites = section_craft_sites(
+        &research,
+        outcome.stations.iter().map(|station| &station.design),
+    );
     let styles = GameStyles::new(outcome.styles.clone(), outcome.palettes.clone());
     let profiles = GameTradeProfiles(
         outcome
@@ -194,6 +199,12 @@ fn lint_judged(
             Content::Section(config) => {
                 issues.extend(lint_section_config(config, own));
                 issues.extend(lint_section_recipe(config, &items, own));
+                issues.extend(lint_section_requirements(
+                    config,
+                    &recipes,
+                    &craft_sites,
+                    own,
+                ));
             }
             Content::Scenario(scenario) => issues.extend(lint_scenario(
                 scenario,

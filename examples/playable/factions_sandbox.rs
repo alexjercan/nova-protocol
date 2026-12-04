@@ -26,28 +26,27 @@
 //! 1. `Tab`, then the Factions tab: K, W, P and B, each with its Standing,
 //!    Clears, Offences, Merits, Stations, Adv and, for W and B, the
 //!    Ceasefire price. The Standing filter narrows the rows;
-//! 2. pick W: Neighbours lists K with its standing and the neighbours you
-//!    never met muted. Ceasefire names SHOP with `here`, and the button is
-//!    live: press it, W turns Neutral and its price moves to SHOP;
-//! 3. pick B: Ceasefire reads `-` at At, the button is disabled and Open in
-//!    Ceasefire at is muted;
-//! 4. undock and open Factions again: W's Ceasefire is disabled, and Map in
-//!    Open in shows SHOP on the Map's Sectors view.
+//! 2. pick W: the head reads its name and `Adv n %` only. Neighbours lists
+//!    K with its standing and the neighbours you never met muted. Ceasefire
+//!    names SHOP with `here`, and the button is live: press it, W turns
+//!    Neutral and its price moves to SHOP;
+//! 3. pick B: Ceasefire reads `-` at At and the button is tagged
+//!    `NO SELLER`;
+//! 4. undock and open Factions again: W's Ceasefire is tagged `DOCK`; B's
+//!    reads `NO SELLER`.
 //!
 //! ```text
 //! nix develop --command cargo run --example factions_sandbox --features debug
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk undocks and reads W's Ceasefire disabled with no `here`, follows its
-//! Map link to SHOP on the Map, reads SHOP's Standing and Faction row with no
-//! diplomacy verb, follows Faction back to K, docks again, reads W's
+//! walk undocks and reads W's Ceasefire tagged `DOCK` with no `here` and a detail
+//! without the table's figures, You have or Open in, docks again, reads W's
 //! Ceasefire short (price red, disabled, `here`) and then ready, presses it
 //! and reads W Neutral, the player's balance down by the price and SHOP's up
 //! by it. With `NOVA_CAPTURE=1` it shoots `factions-undocked`,
-//! `map-nofines`, `factions-docked-short`, `factions-docked` and
-//! `factions-ceasefire`, each `-phosphor.png` and `-hardware.png`, then
-//! exits.
+//! `factions-docked-short`, `factions-docked` and `factions-ceasefire`, each
+//! `-phosphor.png` and `-hardware.png`, then exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -309,12 +308,11 @@ mod smoke {
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
             factions::{prelude::*, FactionsRuntime},
-            map::prelude::MAP_OPEN_FACTIONS,
             pane::InterfacePaneType,
         },
     };
     use nova_ui::{
-        prelude::Short,
+        prelude::{Short, VerbGate},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -328,10 +326,6 @@ mod smoke {
     const SETTLE_FRAMES: u32 = 20;
     /// Frames a theme switch gets to repaint.
     const THEME_FRAMES: u32 = 30;
-    /// The Map detail panel's scrolled body.
-    const MAP_PANEL_BODY: &str = "MapPanelBody";
-    /// SHOP's chart code.
-    const SHOP_CODE: &str = "STN-1";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -418,11 +412,6 @@ mod smoke {
              {short}: {:?}",
             texts_under(world, FACTIONS_CEASEFIRE)
         );
-    }
-
-    /// The interface shows `pane`.
-    fn the_pane_is(pane: InterfacePaneType) -> Arc<Predicate> {
-        when(move |world| world.get_resource::<InterfacePaneType>() == Some(&pane))
     }
 
     /// Open Factions with W picked.
@@ -542,64 +531,42 @@ mod smoke {
                     "factions_sandbox: the seeded Enemy never clears: {table:?}"
                 );
                 assert_the_ceasefire(world, "the war, undocked", true, false, false);
+                assert_eq!(
+                    named(world, FACTIONS_CEASEFIRE_BUTTON)
+                        .and_then(|button| world.get::<VerbGate>(button)),
+                    Some(&VerbGate::Tagged("DOCK")),
+                    "factions_sandbox: away from SHOP the Ceasefire is tagged DOCK"
+                );
+                let detail = texts_under(world, FACTIONS_DETAIL);
+                assert!(
+                    detail
+                        .iter()
+                        .any(|text| text.starts_with("Adv ") && text.ends_with(" %")),
+                    "factions_sandbox: the head reads its advancement: {detail:?}"
+                );
+                for gone in [
+                    "Clears",
+                    "Offences",
+                    "Merits",
+                    "Stations",
+                    "You have",
+                    "Open in",
+                    "Ceasefire at",
+                ] {
+                    assert!(
+                        !detail.iter().any(|text| text == gone),
+                        "factions_sandbox: the detail shows no {gone}: {detail:?}"
+                    );
+                }
                 info!(
-                    "factions_sandbox: PASS undocked, the table lists the met civilizations and \
-                     the war's Ceasefire names SHOP, disabled, with no here"
+                    "factions_sandbox: PASS undocked, the table lists the met civilizations, the \
+                     detail holds no table figure, You have or Open in, and the war's Ceasefire \
+                     names SHOP, disabled, with no here"
                 );
             })
             .until(frames(1))
             .add();
         let script = shoot_both(script, "factions-undocked")
-            .click_named(
-                "factions sandbox: follow Ceasefire at to the Map",
-                FACTIONS_OPEN_MAP,
-                and(
-                    the_pane_is(InterfacePaneType::Map),
-                    when(|world| {
-                        let shown = texts_under(world, MAP_PANEL_BODY);
-                        shown.iter().any(|text| text == SHOP_CODE)
-                            && shown.iter().any(|text| text == "SHOP")
-                    }),
-                ),
-                BEAT_SECS,
-            )
-            .step("factions sandbox: settle SHOP on the Map")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("factions sandbox: check the Map holds no diplomacy verb")
-            .on_enter(|world: &mut World| {
-                let shown = texts_under(world, MAP_PANEL_BODY);
-                for word in ["Standing", "Faction"] {
-                    assert!(
-                        shown.iter().any(|text| text == word),
-                        "factions_sandbox: SHOP's Map detail reads {word}: {shown:?}"
-                    );
-                }
-                for verb in ["Ceasefire", "Pay fine", "Fines", "FINES"] {
-                    assert!(
-                        !shown.iter().any(|text| text == verb),
-                        "factions_sandbox: the Map shows no {verb}: {shown:?}"
-                    );
-                }
-                info!(
-                    "factions_sandbox: PASS Map opens on SHOP: Standing and a Faction row, no \
-                     diplomacy verb"
-                );
-            })
-            .until(frames(1))
-            .add();
-        let script = shoot_both(script, "map-nofines")
-            .click_named(
-                "factions sandbox: follow Faction back to the keeper",
-                MAP_OPEN_FACTIONS,
-                and(
-                    the_pane_is(InterfacePaneType::Factions),
-                    when(move |world| {
-                        world.resource::<FactionsRuntime>().picked == Some(cast.keeper)
-                    }),
-                ),
-                BEAT_SECS,
-            )
             .step("factions sandbox: close the interface and dock at SHOP again")
             .on_enter(|world: &mut World| {
                 world

@@ -44,7 +44,7 @@
 //! opens the chart on each mark, shuts the interface, reads the HUD chips
 //! and ends there. As the default role it moves to the chosen station, checks that every
 //! board row is one line and Accept stands in the detail panel, picks each
-//! row and reads the reward terms the detail lists for it, picks and accepts
+//! row and reads no reward term in its detail, picks and accepts
 //! the first procurement and a second job at another reward, undocks,
 //! picks the second Assigned row and, after Show on Map, reads its `JOB-n`
 //! under the job mark in the chart view, a row lit. With the chart open it
@@ -55,9 +55,11 @@
 //! `+<gain>` and counts the balance up by it to the true figure, then the
 //! gain goes; with the interface shut the HUD notice reads what the job paid. `NOVA_CAPTURE=1` shoots
 //! `sandbox-jobs-starter.png`, `sandbox-jobs-goal.png`, as another role
-//! `sandbox-jobs-spawned-recover.png`, `sandbox-jobs-spawned-neutralize.png`
-//! and `sandbox-jobs-spawned-hud.png`, and as the default `sandbox-jobs-board.png`,
-//! `sandbox-jobs-terms-<row>.png` for each row the board lists,
+//! `sandbox-jobs-offer-neutralize.png` (the offer's detail),
+//! `sandbox-jobs-held-recovery.png` and `sandbox-jobs-held-neutralize.png`
+//! (each held job's detail), `sandbox-jobs-spawned-recover.png`,
+//! `sandbox-jobs-spawned-neutralize.png` and `sandbox-jobs-spawned-hud.png`, and as the default `sandbox-jobs-board.png`,
+//! `sandbox-jobs-detail-<row>.png` for each row the board lists,
 //! `sandbox-jobs-held.png`, `sandbox-jobs-map.png`,
 //! `sandbox-jobs-map-dropped.png`, `sandbox-jobs-dropped.png`,
 //! `sandbox-jobs-hand-in.png`, `sandbox-jobs-count.png` during the count,
@@ -669,6 +671,7 @@ mod smoke {
     const GOAL_SHOT: &str = "sandbox-jobs-goal.png";
     const RECOVER_SHOT: &str = "sandbox-jobs-spawned-recover.png";
     const NEUTRALIZE_SHOT: &str = "sandbox-jobs-spawned-neutralize.png";
+    const OFFER_NEUTRALIZE_SHOT: &str = "sandbox-jobs-offer-neutralize.png";
     const MARKERS_SHOT: &str = "sandbox-jobs-spawned-hud.png";
     /// Seconds an accepted job's own target gets to stand in the world.
     const SPAWN_SECS: f32 = 240.0;
@@ -843,6 +846,30 @@ mod smoke {
         world.trigger(bevy::ui_widgets::Activate { entity: target });
     }
 
+    /// Some text under the Jobs detail panel reads `word`.
+    fn the_detail_reads(word: &'static str) -> Arc<Predicate> {
+        when(move |world| {
+            let Some(mut names) = world.try_query::<(Entity, &Name)>() else {
+                return false;
+            };
+            let Some(root) = names
+                .iter(world)
+                .find(|(_, name)| name.as_str() == JOBS_DETAIL)
+                .map(|(entity, _)| entity)
+            else {
+                return false;
+            };
+            let mut stack = vec![root];
+            while let Some(entity) = stack.pop() {
+                if world.get::<Text>(entity).is_some_and(|text| text.0 == word) {
+                    return true;
+                }
+                stack.extend(world.get::<Children>(entity).into_iter().flatten());
+            }
+            false
+        })
+    }
+
     fn a_text_reads(check: impl Fn(&str) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         when(move |world| {
             world
@@ -1006,6 +1033,18 @@ mod smoke {
             ))
             .deadline(BEAT_SECS)
             .add()
+            .step(format!("job sandbox: shoot the held {tag}'s detail"))
+            .on_enter(move |world: &mut World| {
+                if own_target_job(world, recover).is_some() {
+                    shoot(world, &format!("sandbox-jobs-held-{tag}.png"));
+                }
+            })
+            .until(or_no_own_target(
+                recover,
+                shot_written(format!("sandbox-jobs-held-{tag}.png")),
+            ))
+            .deadline(SHOT_SECS)
+            .add()
             .step(format!(
                 "job sandbox: Show on Map opens the chart on the {tag}"
             ))
@@ -1077,11 +1116,10 @@ mod smoke {
             .unwrap_or_default()
     }
 
-    /// The detail lists a line for each term of board job `row` that pays
-    /// and none for a term that pays nothing; a reward of one term lists no
-    /// row at all. `Range` and `Threat` carry their measure after the word,
-    /// which tells them from the board's column heads.
-    fn reads_the_terms_of(row: usize) -> Arc<Predicate> {
+    /// Board job `row`'s detail reads no reward term line: no `Base`,
+    /// `Goods`, `Range` or `Threat`. An escort's own `Cargo` line stays; on
+    /// any other kind `Cargo` reads nowhere.
+    fn reads_no_terms_of(row: usize) -> Arc<Predicate> {
         when(move |world| {
             let listed = listed_jobs(world);
             if listed.len() != named_count(world, JOBS_AVAILABLE_ROW_PREFIX) {
@@ -1090,33 +1128,16 @@ mod smoke {
             let Some(job) = listed.get(row) else {
                 return false;
             };
-            let goods = if matches!(job.kind, JobType::Escort { .. }) {
-                ("Cargo", "Goods")
-            } else {
-                ("Goods", "Cargo")
-            };
-            let terms = [
-                (job.reward.base_cr, "Base"),
-                (job.reward.goods_cr, goods.0),
-                (job.reward.range_cr, "Range "),
-                (job.reward.threat_cr, "Threat "),
-            ];
-            let shown = terms.iter().filter(|(cr, _)| *cr > 0).count() > 1;
-            let reads = |word: &str| {
-                world.try_query::<&Text>().is_some_and(|mut query| {
-                    query.iter(world).any(|text| {
-                        if word.ends_with(' ') {
-                            text.0.starts_with(word)
-                        } else {
-                            text.0 == word
-                        }
-                    })
+            let escort = matches!(job.kind, JobType::Escort { .. });
+            world.try_query::<&Text>().is_some_and(|mut query| {
+                !query.iter(world).any(|text| {
+                    text.0 == "Base"
+                        || text.0 == "Goods"
+                        || (text.0 == "Cargo" && !escort)
+                        || text.0.starts_with("Range ")
+                        || text.0.starts_with("Threat ")
                 })
-            };
-            terms
-                .iter()
-                .all(|(cr, word)| reads(word) == (shown && *cr > 0))
-                && !reads(goods.1)
+            })
         })
     }
 
@@ -1377,7 +1398,36 @@ mod smoke {
         );
         if sandbox_role() != SANDBOX_ROLE {
             // Another role's board need not post a procurement: its walk
-            // ends on the jobs that name their own target.
+            // ends on the jobs that name their own target. The neutralize
+            // offer's detail is read first, while the board holds it.
+            let script = script
+                .step("job sandbox: pick the neutralize offer")
+                .on_enter(|world: &mut World| {
+                    let Some(job) = own_target_job(world, false) else {
+                        return;
+                    };
+                    let row = starter_board(world)
+                        .and_then(|board| board.0.iter().position(|posted| posted.id == job.id))
+                        .expect("job sandbox: the neutralize offer is on the starter board");
+                    activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
+                })
+                // Nothing is held yet: a detail with a Neutralize line is
+                // the offer's.
+                .until(or_no_own_target(
+                    false,
+                    and(the_detail_reads("Neutralize"), frames(SETTLE_FRAMES)),
+                ))
+                .deadline(BEAT_SECS)
+                .add()
+                .step("job sandbox: shoot the neutralize offer's detail")
+                .on_enter(|world: &mut World| {
+                    if own_target_job(world, false).is_some() {
+                        shoot(world, OFFER_NEUTRALIZE_SHOT);
+                    }
+                })
+                .until(or_no_own_target(false, shot_written(OFFER_NEUTRALIZE_SHOT)))
+                .deadline(SHOT_SECS)
+                .add();
             let script = own_target_steps(script, "recovery", true, RECOVER_SHOT);
             let script = own_target_steps(script, "neutralize", false, NEUTRALIZE_SHOT);
             return tap(script, "the interface key", "interface_toggle", unpaused())
@@ -1437,18 +1487,18 @@ mod smoke {
             .add();
         let mut script = script;
         for row in 0..JOBS_PER_BOARD as usize {
-            let shot = format!("sandbox-jobs-terms-{row}.png");
+            let shot = format!("sandbox-jobs-detail-{row}.png");
             let written = shot.clone();
             script = script
                 .step(format!(
-                    "job sandbox: row {row}'s detail lists the terms that pay"
+                    "job sandbox: row {row}'s detail reads no reward term"
                 ))
                 .on_enter(move |world: &mut World| {
                     if row < listed_jobs(world).len() {
                         activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
                     }
                 })
-                .until(and(reads_the_terms_of(row), frames(SETTLE_FRAMES)))
+                .until(and(reads_no_terms_of(row), frames(SETTLE_FRAMES)))
                 .diagnose(move |world| {
                     format!(
                         "{} rows, listed {:?}",
@@ -1458,7 +1508,7 @@ mod smoke {
                 })
                 .deadline(BEAT_SECS)
                 .add()
-                .step(format!("job sandbox: shoot row {row}'s terms"))
+                .step(format!("job sandbox: shoot row {row}'s detail"))
                 .on_enter(move |world: &mut World| {
                     if row < listed_jobs(world).len() {
                         shoot(world, &shot);

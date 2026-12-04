@@ -66,7 +66,8 @@ const WORKER_CRUISE_MPS: f32 = 100.0;
 /// bounded like any other.
 const UNKEPT_TARGET: u32 = 50;
 /// The price of each production slot an owned station buys past its first:
-/// slots two, three and four.
+/// slots two, three and four. Each slot past the list adds the last step,
+/// 10,000 cr.
 const SLOT_PRICES_CR: [u32; 3] = [10_000, 15_000, 25_000];
 
 /// Raw material in an asteroid-rich cluster: ore is everywhere.

@@ -260,18 +260,12 @@ pub(crate) struct NeedView {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SlotDetail {
     pub(crate) row: SlotRow,
-    /// How far the player ship is from the station; empty while frozen.
-    pub(crate) range: String,
-    /// The slots the station runs, and the most it may.
-    pub(crate) slots: (usize, usize),
     /// Every recipe, by output name: the ones the station runs first, then
     /// the ones its research does not open, each with its tier.
     pub(crate) recipes: Vec<(RecipeDesignId, String, Option<CraftTierType>)>,
     pub(crate) needs: Vec<NeedView>,
     /// What one batch makes.
     pub(crate) makes: Option<(String, ItemCategoryType, u32)>,
-    /// The item stacks in the station's hold.
-    pub(crate) stock: usize,
 }
 
 /// What the pane reads: the rows, each slot's run, and the picked slot's
@@ -336,13 +330,6 @@ impl StationsReads<'_, '_> {
             .collect()
     }
 
-    /// The most slots a station runs, by the price table.
-    pub(crate) fn max_slots(&self) -> usize {
-        self.table
-            .as_deref()
-            .map_or(1, |table| table.0.stations.max_slots())
-    }
-
     /// Every recipe for a station that holds `research`, by output name:
     /// the ones it runs first, then the ones its research does not open,
     /// each with its tier.
@@ -381,7 +368,6 @@ impl StationsReads<'_, '_> {
         let items = self.items.as_deref()?;
         let recipes = self.recipes.as_deref()?;
         let station = self.owned_station(&row.key.station)?;
-        let ledger = self.ledgers.as_deref()?.get(&row.key.station)?;
         let recipe = row.recipe.as_ref().and_then(|each| recipes.get(&each.id));
         let needs = recipe.map_or_else(Vec::new, |recipe| {
             recipe
@@ -401,12 +387,9 @@ impl StationsReads<'_, '_> {
             .zip(row.recipe.as_ref())
             .map(|(recipe, each)| (each.name.clone(), each.category, recipe.output.1));
         Some(SlotDetail {
-            range: self.range_from_player(station.at),
-            slots: (ledger.slots.len(), self.max_slots()),
             recipes: self.station_recipes(station.research),
             needs,
             makes,
-            stock: station.hold.stacks().count(),
             row: row.clone(),
         })
     }

@@ -11,25 +11,30 @@
 //!
 //! An owned station's detail is a hub (`detail`):
 //!
+//! - Head: its name with the pen that renames it in place
+//!   ([`rename_title`](crate::rename::rename_title)), and Show on map, which
+//!   opens the Map's Sectors view on the station's mark. Under it, its
+//!   Credits, Hold, Ships and Production running; the Production figure's
+//!   tooltip names each research bonus that changes a slot's batch time.
 //! - Credits: both balances, one amount and In / Out
 //!   ([`StationLedgerCommand::Transfer`]), which works from anywhere. The
 //!   amount's top is the larger balance; a side that cannot pay turns red
 //!   and its verb disables (`credits`).
-//! - Production: each slot's recipe and state; Show in Production opens
-//!   the Production pane on the station's slots, where a slot's recipe is
-//!   picked. While the station may run one more slot, Buy slot buys it at
-//!   the price table's next price from the player ship's balance
-//!   ([`StationLedgerCommand::BuySlot`]), from anywhere; it disables while
-//!   the player is short.
-//! - Research: its tier, nodes done, queue, the queue head's units, the
-//!   queue's time and the recipe time bonus; Show in Research opens the
-//!   Research pane on the station with nothing picked.
+//! - Production: each slot's number, recipe, state and a Blocked slot's
+//!   missing input; Show in Production opens the Production pane on the
+//!   station's slots, where a slot's recipe is picked. Buy slot buys one
+//!   more at the price table's next price from the player ship's balance
+//!   ([`StationLedgerCommand::BuySlot`]), from anywhere, with no limit on
+//!   the count; it disables while the player is short and hides once the
+//!   price does not fit in a `u32` of credits.
+//! - Research: its tier and the queue's work time, then each queued node
+//!   with its state, units and work left. A work time assumes the packs on
+//!   hand and counts no wait for them, so it is no finish time. Show in
+//!   Research opens the Research pane on the station with nothing picked.
 //! - Inventory: the hold fill and the heaviest stacks; Show in Inventory
 //!   opens the Inventory pane while docked there.
-//! - Ships: how many work and idle; Show in Ships opens the Ships pane with
-//!   the station picked.
-//! - Jobs, docked there: how many jobs its board offers; Show in Jobs opens
-//!   the Jobs pane.
+//! - Ships: each of its workers with its state and fee per run; Show in
+//!   Ships opens the Ships pane with the station picked.
 //! - Switch, while it lives and is together with the hull the player
 //!   controls: the control moves to it
 //!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)). The ship left
@@ -85,7 +90,7 @@ pub mod prelude {
         detail::{
             STATIONS_BUY_SLOT, STATIONS_CREDITS, STATIONS_IN, STATIONS_OPEN_FOR_HIRE,
             STATIONS_OPEN_JOBS, STATIONS_OPEN_MARKET, STATIONS_OPEN_YOURS, STATIONS_OUT,
-            STATIONS_SHOW_INVENTORY, STATIONS_SHOW_JOBS, STATIONS_SHOW_PRODUCTION,
+            STATIONS_SHOW_INVENTORY, STATIONS_SHOW_ON_MAP, STATIONS_SHOW_PRODUCTION,
             STATIONS_SHOW_RESEARCH, STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
         },
         view::StationPickType,
@@ -162,14 +167,16 @@ pub(crate) fn stations_body(body: &mut ChildSpawnerCommands) {
                     page_panel(px(LIST_PANEL_W), Overflow::clip()),
                 ))
                 .with_children(|panel| {
-                    panel.spawn((
-                        StationsHead,
-                        Node {
-                            flex_direction: FlexDirection::Column,
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
-                    ));
+                    panel
+                        .spawn((
+                            StationsHead,
+                            Node {
+                                flex_direction: FlexDirection::Column,
+                                flex_shrink: 0.0,
+                                ..default()
+                            },
+                        ))
+                        .with_child(block_header("Stations", ""));
                     panel.spawn((
                         StationsList,
                         StationsScroll,
@@ -269,11 +276,6 @@ pub(crate) fn update_stations_view(
     let detail = reads.detail(picked.as_ref(), &ships, deals.confirm_buy);
     let listed = (rows, picked);
     if runtime.view.rows.as_ref() != Some(&listed) {
-        commands.entity(head).despawn_children();
-        let count = listed.0.len().to_string();
-        commands
-            .entity(head)
-            .with_child(block_header("Stations", count));
         if let Ok(list) = q_parts.p1().single() {
             commands.entity(list).despawn_children();
             commands.entity(list).with_children(|list| {
@@ -293,8 +295,7 @@ pub(crate) fn update_stations_view(
         }
         runtime.view.totals = Some(totals);
     }
-    // A rebuild would drop a name typed into the shown station's Name field
-    // and the press on its Rename.
+    // A rebuild would drop a name typed into the shown station's title.
     let same_station = match (runtime.view.detail.as_ref(), &detail) {
         (Some(DetailView::Owned(shown)), DetailView::Owned(next)) => shown.id == next.id,
         _ => false,

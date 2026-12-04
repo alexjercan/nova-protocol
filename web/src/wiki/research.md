@@ -77,7 +77,7 @@ The [Research pane](../interface/#research) shows the tree, the node states, the
 | Refit credits | The credits a section costs at this station. | Refit cost I, II: -15% each |
 | Storage cap | The size of your storage at this station. | Storage I: +25% |
 
-No bonus changes research time. Recipe time and ammo recipe time do not change a Make you queue on your ship.
+No bonus changes research time. Recipe time and ammo recipe time do not change a craft you queue on your ship.
 
 ## The base tree
 

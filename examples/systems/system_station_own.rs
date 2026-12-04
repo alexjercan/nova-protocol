@@ -37,7 +37,7 @@
 //! | 4 | `outcome: a bought station stays the player's across a retire and a thaw` | after the jump the station's cell is frozen and its record is owned; after the jump back the thawed station is owned, on the Player side and named `Owned station`, and admits an Enemy-flagged ship its side would refuse |
 //! | 5 | `outcome: the leave save holds the station owned` | the saved sector's station record is owned, and the saved chart holds it owned |
 //! | 6 | `outcome: a loaded station is still the player's` | after Load the station is owned, on the Player side and named `Owned station`; Enemy-flagged, the admission names no refusal; the chart holds it owned; the player docks |
-//! | 7 | `outcome: the Map's chart view shows the station as the player's` | the chart view labels the station `STN-n`; selected, the panel reads `OWNED STATION` and `Owned station` |
+//! | 7 | `outcome: the Map's chart view shows the station as the player's` | the chart view labels the station `STN-n`; selected, the station's label is the only one drawn selected, and the Map panel heads `STN-n` and `Owned station` with separate `Station` and `Owned` tags |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -126,7 +126,7 @@ mod walk {
         nova_world_base::prelude::WorldSaveState,
         prelude::*,
     };
-    use nova_ui::widget::TextFieldValue;
+    use nova_ui::widget::{DetailName, DetailSub, TextFieldValue, ThemedTag};
     use nova_world::prelude::{
         desired_sectors, FrozenBodyType, FrozenSectors, SectorRoot, WorldClock, WorldConfig,
     };
@@ -1208,8 +1208,82 @@ mod walk {
         world.trigger(bevy::ui_widgets::Activate { entity: label });
     }
 
-    /// Claim 7: the chart view labels the station by code, and its panel
-    /// says it is the player's.
+    /// The Map's side panel, where the selected mark's detail shows.
+    const MAP_PANEL: &str = "MapPanel";
+
+    /// The entity named `name` and every node under it.
+    fn subtree(world: &World, name: &str) -> Vec<Entity> {
+        let Some(root) = world.try_query::<(Entity, &Name)>().and_then(|mut query| {
+            query
+                .iter(world)
+                .find(|(_, named)| named.as_str() == name)
+                .map(|(entity, _)| entity)
+        }) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            out.push(entity);
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter());
+            }
+        }
+        out
+    }
+
+    /// The text of the first node under `nodes` that carries `T`.
+    fn text_with<T: Component>(world: &World, nodes: &[Entity]) -> Option<String> {
+        nodes
+            .iter()
+            .find(|entity| world.get::<T>(**entity).is_some())
+            .and_then(|entity| world.get::<Text>(*entity))
+            .map(|text| text.0.clone())
+    }
+
+    /// The Map panel's head: its name, its sub line and the words of its
+    /// tags, as drawn.
+    fn map_panel_head(world: &World) -> (Option<String>, Option<String>, Vec<String>) {
+        let nodes = subtree(world, MAP_PANEL);
+        let tags = nodes
+            .iter()
+            .filter(|entity| world.get::<ThemedTag>(**entity).is_some())
+            .filter_map(|entity| world.get::<Children>(*entity))
+            .flat_map(|children| children.iter())
+            .filter_map(|child| world.get::<Text>(child).map(|text| text.0.clone()))
+            .collect();
+        (
+            text_with::<DetailName>(world, &nodes),
+            text_with::<DetailSub>(world, &nodes),
+            tags,
+        )
+    }
+
+    /// The chart labels drawn selected. The Sectors view draws its selected
+    /// mark's label on top: a clickable label takes `ZIndex(1)`, the selected
+    /// one `ZIndex(2)` (`spawn_chart_label`).
+    fn selected_marks(world: &World) -> Vec<String> {
+        world
+            .try_query::<(&Name, &ZIndex)>()
+            .map(|mut query| {
+                query
+                    .iter(world)
+                    .filter(|(name, z)| name.as_str().starts_with("MapChartMark") && z.0 == 2)
+                    .map(|(name, _)| name.to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The Map panel shows the station's mark as picked: it heads the
+    /// station's code.
+    fn the_panel_shows_the_station() -> Arc<Predicate> {
+        when(|world| map_panel_head(world).0 == Some(station_code(world)))
+    }
+
+    /// Claim 7: the chart view labels the station by code; selected, its
+    /// label alone is drawn selected, and the Map panel heads its code and
+    /// owned name with separate Station and Owned tags.
     fn assert_the_chart_view(world: &mut World) {
         let code = station_code(world);
         let shown = texts(world);
@@ -1217,14 +1291,30 @@ mod walk {
             shown.contains(&code),
             "station own: the chart view labels the station {code}: {shown:?}"
         );
-        assert!(
-            shown.iter().any(|text| text == "OWNED STATION"),
-            "station own: the panel says the station is owned: {shown:?}"
+        let selected = selected_marks(world);
+        assert_eq!(
+            selected,
+            [format!("MapChartMark{code}")],
+            "station own: the station's label alone is drawn selected"
         );
-        assert!(
-            shown.iter().any(|text| text == OWNED_STATION_NAME),
-            "station own: the panel names the station as the player's: {shown:?}"
+        let (name, sub, tags) = map_panel_head(world);
+        info!("station own: the Map panel heads {name:?} {sub:?} with tags {tags:?}; selected {selected:?}");
+        assert_eq!(
+            name.as_deref(),
+            Some(code.as_str()),
+            "station own: the Map panel heads the station's code"
         );
+        assert_eq!(
+            sub.as_deref(),
+            Some(OWNED_STATION_NAME),
+            "station own: the Map panel names the station as the player's"
+        );
+        for word in ["STATION", "OWNED"] {
+            assert!(
+                tags.iter().any(|tag| tag == word),
+                "station own: the Map panel tags the station {word}: {tags:?}"
+            );
+        }
         nova_probe::probe_marker(
             world,
             "outcome: the Map's chart view shows the station as the player's",
@@ -1475,7 +1565,7 @@ mod walk {
         .add()
         .step("station own: select the station on the chart")
         .on_enter(select_the_mark)
-        .until(a_text_reads(|text| text == "OWNED STATION"))
+        .until(the_panel_shows_the_station())
         .deadline(BEAT_SECS)
         .add()
         .step("station own: settle the panel")

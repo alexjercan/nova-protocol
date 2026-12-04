@@ -1686,6 +1686,7 @@ fn a_station_the_player_owns_away_is_a_read_only_source() {
         Name::new("HOME"),
         ShipCredits(900),
         hold(7),
+        StationResearch::default(),
         GlobalTransform::default(),
     ));
     dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);

@@ -1,6 +1,6 @@
 //! The icon masks the interface panes draw: one silhouette per section
 //! family, per kind of map body, per item category, per chart mark, per
-//! job kind and per start role shape.
+//! job kind and per start role shape, plus the credit and pen marks.
 //!
 //! Each mask is a white shape whose alpha is its coverage, drawn once at
 //! startup and tinted by the theme where it is shown, so a theme change never
@@ -71,7 +71,8 @@ pub(crate) enum JobIconType {
 }
 
 /// Every icon mask the panes and the menu draw, each family in the order of
-/// its list: an `ALL`, `ITEM_CATEGORIES` or `ROLE_ICONS`, then the credit mask.
+/// its list: an `ALL`, `ITEM_CATEGORIES` or `ROLE_ICONS`, then the credit and
+/// pen masks.
 #[derive(Resource)]
 pub struct InterfaceIcons {
     pub(crate) sections: [Handle<Image>; SectionIconType::ALL.len()],
@@ -81,6 +82,7 @@ pub struct InterfaceIcons {
     pub(crate) jobs: [Handle<Image>; JobIconType::ALL.len()],
     pub(crate) roles: [Handle<Image>; ROLE_ICONS.len()],
     pub(crate) credit: Handle<Image>,
+    pub(crate) pen: Handle<Image>,
 }
 
 impl InterfaceIcons {
@@ -119,6 +121,11 @@ impl InterfaceIcons {
         self.credit.clone()
     }
 
+    /// The pen mask: a pencil leaning right, its tip at the lower left.
+    pub(crate) fn pen(&self) -> Handle<Image> {
+        self.pen.clone()
+    }
+
     /// Default handles for every mask, for tests that build pane markup
     /// without drawing images.
     #[cfg(test)]
@@ -131,6 +138,7 @@ impl InterfaceIcons {
             jobs: std::array::from_fn(|_| Handle::default()),
             roles: std::array::from_fn(|_| Handle::default()),
             credit: Handle::default(),
+            pen: Handle::default(),
         }
     }
 }
@@ -974,6 +982,21 @@ fn credit_coverage(p: Vec2, px: f32) -> f32 {
     solid(ring.min(bar), px)
 }
 
+/// A pencil leaning right, its tip at the lower left, so the mark reads as
+/// "write here" beside a name at 14 px.
+fn pen_coverage(p: Vec2, px: f32) -> f32 {
+    let body = segment(p, Vec2::new(-0.36, 0.36), Vec2::new(0.62, -0.62), 0.34);
+    let tip = polygon(
+        p,
+        &[
+            Vec2::new(-0.85, 0.85),
+            Vec2::new(-0.52, 0.28),
+            Vec2::new(-0.28, 0.52),
+        ],
+    );
+    solid(body.min(tip), px)
+}
+
 /// Icon mask edge, in texels.
 const ICON_TEXELS: u32 = 64;
 
@@ -1013,6 +1036,7 @@ pub fn init_interface_icons(mut commands: Commands, mut images: ResMut<Assets<Im
         jobs: JobIconType::ALL.map(|icon| icon_mask(&mut images, |p, px| icon.coverage(p, px))),
         roles: ROLE_ICONS.map(|icon| icon_mask(&mut images, |p, px| role_coverage(icon, p, px))),
         credit: icon_mask(&mut images, credit_coverage),
+        pen: icon_mask(&mut images, pen_coverage),
     });
 }
 

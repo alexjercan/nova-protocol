@@ -141,7 +141,7 @@ A station economy rule has eight fields:
 | `unload_seconds` | number | the play seconds a frozen owned station's worker stays docked at each end of a run |
 | `worker_cruise_mps` | number | the speed in m/s a frozen owned station's worker flies its legs at |
 | `unkept_target` | whole number | the nominal target of an item a market keeps none of: it bounds what a market buys of it and how far its price falls. Above 0 |
-| `slot_prices_cr` | list of whole numbers | the price in credits of each production slot an owned station buys past its first, in order. An owned station runs at most one slot more than the list holds; an empty list keeps it at one. Each above 0, none under the one before |
+| `slot_prices_cr` | list of whole numbers | the price in credits of each production slot an owned station buys past its first, in order. An owned station buys any number of slots: past the list, each slot costs the last price plus the last step once more per slot (`[10000, 15000, 25000]` goes on 35000, 45000, ...). At least 2 entries, each above 0, none under the one before, and the last above the one before it |
 
 ## Overlay and lint
 
@@ -167,7 +167,8 @@ pack that:
   finite number above 0;
 - states a `stations.fee_share_per_run` that is not above 0 and at most 1,
   or a `stations.unkept_target` of 0;
-- states a `stations.slot_prices_cr` price of 0, or one under the price
+- states a `stations.slot_prices_cr` price of 0, one under the price
+  before it, fewer than 2 prices, or a last price not above the one
   before it;
 - names one cluster type or one role with one category twice.
 

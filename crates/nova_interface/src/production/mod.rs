@@ -11,11 +11,11 @@
 //! ([`ProductionRuntime::picked`]); a row no longer shown hands the pick to
 //! the first.
 //!
-//! Every verb is in the detail panel (`detail`): the recipe select and Stop
-//! ([`StationLedgerCommand::Make`]) above the slot's recipe card, then Open
-//! in, which opens the station on the Stations page or its stock in
-//! Inventory (read only while the player is away). A slot takes its station's stock only and
-//! never uses the ship's Craft queue. More slots are bought on the Stations
+//! Every verb is in the detail panel (`detail`), above the slot's recipe
+//! card: the recipe select on an empty slot, else the recipe's name and Stop
+//! ([`StationLedgerCommand::Make`]), so a recipe changes only by Stop and a
+//! new pick. A slot takes its station's stock only and never uses the ship's
+//! Craft queue. More slots are bought on the Stations
 //! page ([`StationLedgerCommand::BuySlot`]).
 //!
 //! The books of every owned station settle each time the pane opens. Each
@@ -58,7 +58,8 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            PRODUCTION_OPEN_INVENTORY, PRODUCTION_OPEN_STATIONS, PRODUCTION_RECIPE, PRODUCTION_STOP,
+            PRODUCTION_HEAD_STATE, PRODUCTION_HEAD_STATION, PRODUCTION_RECIPE,
+            PRODUCTION_RECIPE_NAME, PRODUCTION_STOP,
         },
         view::{SlotKey, SlotStateType},
         ProductionRuntime, PRODUCTION_DETAIL, PRODUCTION_PANE, PRODUCTION_ROW_PREFIX,
@@ -135,7 +136,6 @@ impl ProductionRuntime {
 /// The section head as last built.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct HeadView {
-    pub(crate) count: String,
     pub(crate) stations: Vec<(Option<GeneratedBodyId>, String)>,
     pub(crate) station_at: usize,
     pub(crate) state: Option<SlotStateType>,
@@ -288,7 +288,7 @@ pub(crate) fn update_production_view(
     let shown = shown_rows(&rows, &runtime.filter, runtime.sort);
     let picked = picked_row(&shown, runtime.picked.as_ref());
     runtime.picked.clone_from(&picked);
-    let head_view = head_view(&stations, shown.len(), &runtime.filter);
+    let head_view = head_view(&stations, &runtime.filter);
     let shown: Vec<SlotRow> = shown.into_iter().cloned().collect();
     let detail = picked
         .as_ref()
@@ -297,7 +297,7 @@ pub(crate) fn update_production_view(
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
         commands.entity(head).with_children(|head| {
-            spawn_block_header(head, "Production", head_view.count.clone(), |slot| {
+            spawn_block_header(head, "Production", "", |slot| {
                 spawn_head_slot(slot, &head_view);
             });
         });
@@ -336,12 +336,8 @@ pub(crate) fn update_production_view(
     }
 }
 
-/// The section head of the table: the count and the filters' options.
-fn head_view(
-    stations: &[(GeneratedBodyId, String)],
-    shown: usize,
-    filter: &ProductionFilter,
-) -> HeadView {
+/// The section head of the table: the filters' options.
+fn head_view(stations: &[(GeneratedBodyId, String)], filter: &ProductionFilter) -> HeadView {
     let mut options: Vec<(Option<GeneratedBodyId>, String)> = vec![(None, "All".to_string())];
     options.extend(
         stations
@@ -353,11 +349,6 @@ fn head_view(
         .position(|(id, _)| *id == filter.station)
         .unwrap_or(0);
     HeadView {
-        count: if shown == 1 {
-            "1 slot".to_string()
-        } else {
-            format!("{shown} slots")
-        },
         stations: options,
         station_at,
         state: filter.state,

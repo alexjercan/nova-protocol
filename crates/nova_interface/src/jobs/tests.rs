@@ -785,74 +785,6 @@ fn a_leg_reads_in_kilometres_to_one_decimal_and_a_job_without_one_reads_nothing(
     assert_eq!(range_text(u32::MAX), "4294967 km");
 }
 
-#[test]
-fn the_detail_lists_each_term_that_pays_and_none_for_a_reward_of_one_term() {
-    let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-    let id = JobId::slot(station.clone(), 0, 0);
-    let escort = Job {
-        id: id.clone(),
-        kind: JobType::Escort {
-            hauler: GeneratedBodyId::new(SectorCoord::ORIGIN, "hauler", 0),
-            cargo_cr: 1_200,
-            raiders: 2,
-        },
-        target: station.clone(),
-        leg_m: 12_000,
-        threat: 4,
-        reward: JobReward {
-            base_cr: 250,
-            goods_cr: 300,
-            range_cr: 360,
-            threat_cr: 1_200,
-        },
-    };
-    let rows: Vec<(String, String)> = reward_term_rows(&escort)
-        .into_iter()
-        .map(|row| (row.label, row.value))
-        .collect();
-    assert_eq!(
-        rows,
-        [
-            ("Base".to_string(), "250".to_string()),
-            ("Cargo".to_string(), "300".to_string()),
-            ("Range 12 km".to_string(), "360".to_string()),
-            ("Threat 4".to_string(), "1,200".to_string()),
-        ]
-    );
-
-    let procure = Job {
-        id: id.clone(),
-        kind: JobType::Procure {
-            item: ItemDesignId::from(ItemRoleType::IronOre),
-            count: 4,
-        },
-        target: station.clone(),
-        leg_m: 0,
-        threat: 0,
-        reward: JobReward {
-            base_cr: 100,
-            goods_cr: 46,
-            range_cr: 0,
-            threat_cr: 0,
-        },
-    };
-    let labels: Vec<String> = reward_term_rows(&procure)
-        .into_iter()
-        .map(|row| row.label)
-        .collect();
-    assert_eq!(
-        labels,
-        ["Base", "Goods"],
-        "a term that pays nothing has no row"
-    );
-
-    let flat = Job {
-        reward: JobReward::flat(90),
-        ..procure
-    };
-    assert_eq!(reward_term_rows(&flat), [], "the total already says it");
-}
-
 /// A hail accept or decline the director took clicks once; an answer it
 /// refused buzzes once; a hand-in it took plays no pane cue and starts
 /// the balance count-up.
@@ -1334,7 +1266,6 @@ fn the_goal_section_reads_paid_current_and_later_steps() {
             GoalStepStateType::Later
         ]
     );
-    assert_eq!(fresh.paid, 0);
     assert_eq!(fresh.role, "Bounty hunter");
     assert_eq!(fresh.steps[1].code, "GOAL-2");
     assert_eq!(
@@ -1361,7 +1292,6 @@ fn the_goal_section_reads_paid_current_and_later_steps() {
         states(&met),
         [GoalStepStateType::Paid(60.0), GoalStepStateType::Paid(90.0)]
     );
-    assert_eq!(met.paid, 2);
     assert_eq!(
         met.steps
             .iter()

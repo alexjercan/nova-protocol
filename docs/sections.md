@@ -209,7 +209,7 @@ lists only the recipes that run where the ship is (`runs_here`). It queues a cha
 against the live stocks (the hold less what repair jobs hold back, the
 docked station's Storage, the hold of a docked station the player owns, own
 ships docked with it, then the docked market at its quote), takes every
-input out at Make, pays the fees and the buys to the docked partner, and
+input out at Craft, pays the fees and the buys to the docked partner, and
 pushes the steps onto the `ShipCraftQueue`
 (`nova_ship/src/sections/craft_job.rs`) on the ship root. An input no stock
 covers is made by the one recipe that outputs it where the ship is

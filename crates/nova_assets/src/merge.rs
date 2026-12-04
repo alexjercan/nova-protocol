@@ -643,10 +643,23 @@ pub fn register_bundles(
     }
     // Every MERGED section prototype's build recipe, checked against the
     // merged item catalog: a recipe names parts, so only the effective catalog
-    // can say whether it is buildable. Findings key on the section id.
+    // can say whether it is buildable. Its full expansion is planned with the
+    // merged recipes at every merged station's research and each tier band.
+    // Findings key on the section id.
+    let merged_recipes = GameRecipes::new(outcome.recipes.clone());
+    let craft_sites = nova_scenario::prelude::section_craft_sites(
+        &merged_research,
+        outcome.stations.iter().map(|station| &station.design),
+    );
     for section in merged_sections.catalog().0.iter() {
         let id = section.base.id.as_str();
-        let found = nova_scenario::prelude::lint_section_recipe(section, &merged_items, id);
+        let mut found = nova_scenario::prelude::lint_section_recipe(section, &merged_items, id);
+        found.extend(nova_scenario::prelude::lint_section_requirements(
+            section,
+            &merged_recipes,
+            &craft_sites,
+            id,
+        ));
         for issue in &found {
             warn!(
                 "register_bundles: content lint [{:?}] section '{}': {}",

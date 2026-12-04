@@ -91,17 +91,12 @@ pub(super) fn spawn_sections(
             },
         ))
         .with_children(|section| {
-            spawn_block_header(
-                section,
-                "Available",
-                view.available.len().to_string(),
-                |slot| {
-                    if let Some(board) = &view.board {
-                        slot.spawn(head_label("Board"));
-                        slot.spawn(tag(board, UiColorType::Text));
-                    }
-                },
-            );
+            spawn_block_header(section, "Available", "", |slot| {
+                if let Some(board) = &view.board {
+                    slot.spawn(head_label("Board"));
+                    slot.spawn(tag(board, UiColorType::Text));
+                }
+            });
             section
                 .spawn(data_table(AVAILABLE_COLUMNS, None))
                 .with_children(|table| {
@@ -113,7 +108,7 @@ pub(super) fn spawn_sections(
     scroll
         .spawn((Name::new(JOBS_ASSIGNED), block()))
         .with_children(|section| {
-            section.spawn(block_header("Assigned", view.assigned.len().to_string()));
+            section.spawn(block_header("Assigned", ""));
             section
                 .spawn(data_table(ASSIGNED_COLUMNS, None))
                 .with_children(|table| {
@@ -478,17 +473,12 @@ fn fraction(have: u64, need: u64) -> f32 {
 
 /// The Goal section: its head, then one row per step.
 fn spawn_goal(section: &mut ChildSpawnerCommands, goal: &GoalView, picked: Option<&JobsPickType>) {
-    spawn_block_header(
-        section,
-        "Goal",
-        format!("{} / {}", goal.paid, goal.steps.len()),
-        |slot| {
-            if !goal.role.is_empty() {
-                slot.spawn(head_label("Role"));
-                slot.spawn(tag(&goal.role, UiColorType::Text));
-            }
-        },
-    );
+    spawn_block_header(section, "Goal", "", |slot| {
+        if !goal.role.is_empty() {
+            slot.spawn(head_label("Role"));
+            slot.spawn(tag(&goal.role, UiColorType::Text));
+        }
+    });
     section
         .spawn(Node {
             width: percent(100),
@@ -667,10 +657,7 @@ fn spawn_job_detail(panel: &mut ChildSpawnerCommands, job: &JobDetail) {
     });
     if !job.sources.is_empty() {
         panel.spawn(block()).with_children(|block| {
-            block.spawn(block_header(
-                "Where to get it",
-                job.sources.len().to_string(),
-            ));
+            block.spawn(block_header("Where to get it", ""));
             let cols = SOURCE_COLUMNS;
             for source in &job.sources {
                 block.spawn(table_row()).with_children(|cells| {

@@ -77,9 +77,9 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            SHIPS_DISMISS, SHIPS_DOCK, SHIPS_HIRE, SHIPS_HIRE_REPEAT, SHIPS_HIRE_TERMS_REPEAT,
-            SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_INFO, SHIPS_ORE, SHIPS_REPEAT, SHIPS_SWITCH,
-            SHIPS_WORKER_JOB_PREFIX,
+            MINE_DRAFT_HINT, SHIPS_DISMISS, SHIPS_DOCK, SHIPS_HIRE, SHIPS_HIRE_REPEAT,
+            SHIPS_HIRE_TERMS_REPEAT, SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_INFO, SHIPS_ORE,
+            SHIPS_ORE_LABEL, SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
         targets::{SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_TARGET_REMOVE_PREFIX},
@@ -145,6 +145,11 @@ pub struct ShipsRuntime {
     pub(crate) sort: Option<TableSort>,
     /// The Repeat box of an offer's Hire, read when Hire raises the deal.
     pub(crate) hire_repeat: bool,
+    /// The station ship whose Mine opened a draft of its Ore select
+    /// ([`ShipRow::mine_draftable`]). Lives only while that ship is the
+    /// picked row and can still draft, and until the pane opens again, an
+    /// Ore pick or a Job click; never saved.
+    pub(crate) mine_draft: Option<GeneratedBodyId>,
     /// The parts last built.
     pub(crate) view: ShipsView,
 }
@@ -156,6 +161,7 @@ impl Default for ShipsRuntime {
             filter: ShipFilter::default(),
             sort: Some(TableSort::ascending(0)),
             hire_repeat: false,
+            mine_draft: None,
             view: ShipsView::default(),
         }
     }
@@ -302,6 +308,7 @@ pub(crate) fn update_ships_view(
         };
     }
     if open && !*was_open {
+        runtime.mine_draft = None;
         for station in reads.ledger_ids() {
             settle.write(StationLedgerCommand::Settle { station });
         }
@@ -336,12 +343,23 @@ pub(crate) fn update_ships_view(
     }
     runtime.picked.clone_from(&picked);
     let shown: Vec<ShipRow> = shown.into_iter().cloned().collect();
-    let detail = picked.as_ref().and_then(|key| {
-        let row = shown.iter().find(|row| row.key == *key)?;
-        Some(DetailView {
-            row: row.clone(),
-            hire_repeat: runtime.hire_repeat,
-        })
+    let picked_row = picked
+        .as_ref()
+        .and_then(|key| shown.iter().find(|row| row.key == *key));
+    // A draft ends when its ship is no longer picked or can no longer draft:
+    // it took a job, its kept ore came back in reach or no ore is left.
+    let drafting = picked_row.is_some_and(|row| {
+        matches!(&row.kind, ShipRowKindType::Worker { worker, .. }
+            if runtime.mine_draft.as_ref() == Some(worker))
+            && row.mine_draftable()
+    });
+    if !drafting {
+        runtime.mine_draft = None;
+    }
+    let detail = picked_row.map(|row| DetailView {
+        row: row.clone(),
+        hire_repeat: runtime.hire_repeat,
+        mine_draft: drafting,
     });
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
@@ -792,6 +810,7 @@ impl Plugin for ShipsPanePlugin {
                 submit_trade_targets,
                 follow_parked_rename,
                 update_ships_view,
+                span_ships_rename_title,
                 close_pane_popups(InterfacePaneType::Ships),
             )
                 .chain()

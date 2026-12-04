@@ -165,7 +165,7 @@ mod walk {
     /// The frames the capture path writes.
     const BOARD_SHOT: &str = "station-jobs-board.png";
     const REFUSED_SHOT: &str = "station-jobs-refused.png";
-    const TERMS_SHOT: &str = "station-jobs-terms.png";
+    const DETAIL_SHOT: &str = "station-jobs-detail.png";
     /// The most a board row of one line stands high, in logical px: a list
     /// row, its border and layout rounding. A row that wrapped is two.
     const ROW_LINE_PX: f32 = 32.0;
@@ -414,7 +414,8 @@ mod walk {
         })
     }
 
-    /// Every text under `root`, a label cut to its cell read whole.
+    /// Every text under `root` in tree order, a label cut to its cell read
+    /// whole.
     fn texts_under(world: &World, root: Entity) -> Vec<String> {
         let mut texts = Vec::new();
         let mut stack = vec![root];
@@ -426,7 +427,7 @@ mod walk {
                 texts.push(text.0.clone());
             }
             if let Some(children) = entity.get::<Children>() {
-                stack.extend(children.iter());
+                stack.extend(children.iter().rev());
             }
         }
         texts
@@ -982,42 +983,38 @@ mod walk {
         watch.refused_row = refused_row;
     }
 
-    /// What each reward term of `job` pays, beside the word its detail line
-    /// starts with. `Range` and `Threat` carry their measure after the word.
-    fn reward_terms(job: &Job) -> [(u32, &'static str); 4] {
-        let goods = if matches!(job.kind, JobType::Escort { .. }) {
-            "Cargo"
-        } else {
-            "Goods"
-        };
-        [
-            (job.reward.base_cr, "Base"),
-            (job.reward.goods_cr, goods),
-            (job.reward.range_cr, "Range "),
-            (job.reward.threat_cr, "Threat "),
-        ]
-    }
-
-    /// The board's job with the most terms that pay, the first of them.
-    fn most_terms_job(world: &World) -> Job {
+    /// The board's first job with a reward of more than one term, the job
+    /// the detail once broke down.
+    fn split_reward_job(world: &World) -> Job {
         let board = &world
             .get::<JobBoard>(station(world))
             .expect("station jobs: the station posts a board")
             .0;
-        let paying = |job: &Job| reward_terms(job).iter().filter(|(cr, _)| *cr > 0).count();
-        let most = board.iter().map(paying).max().unwrap_or(0);
         board
             .iter()
-            .find(|job| paying(job) == most)
+            .find(|job| {
+                let reward = job.reward;
+                [
+                    reward.base_cr,
+                    reward.goods_cr,
+                    reward.range_cr,
+                    reward.threat_cr,
+                ]
+                .iter()
+                .filter(|cr| **cr > 0)
+                .count()
+                    > 1
+            })
+            .or_else(|| board.first())
             .cloned()
             .expect("station jobs: the board posts a job")
     }
 
-    /// With [`most_terms_job`]'s row picked, the detail panel lists a line
-    /// for each of its terms that pays and none for a term that pays
-    /// nothing.
-    fn terms_shown(world: &World) -> bool {
-        let job = most_terms_job(world);
+    /// With [`split_reward_job`]'s row picked, the detail reads the reward
+    /// total and no term line, and its common lines stand first in one
+    /// order: Reward, Sector, From.
+    fn reward_total_only(world: &World) -> bool {
+        let job = split_reward_job(world);
         let title = job.title(world.resource::<GameItems>());
         let picked = posted_row(world, &title).is_some_and(|(row, _)| {
             picked_row(world) == Some(format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"))
@@ -1026,27 +1023,19 @@ mod walk {
         if !picked || !detail.contains(&title) {
             return false;
         }
-        let reads = |word: &str| {
-            detail
-                .iter()
-                .filter(|text| {
-                    if word.ends_with(' ') {
-                        text.starts_with(word)
-                    } else {
-                        text.as_str() == word
-                    }
-                })
-                .count()
-        };
-        // An escort's detail lists its hauler's Cargo on a line of its own,
-        // beside the Cargo term.
-        let own_line =
-            |word: &str| usize::from(word == "Cargo" && matches!(job.kind, JobType::Escort { .. }));
-        let terms = reward_terms(&job);
-        terms.iter().filter(|(cr, _)| *cr > 0).count() > 1
-            && terms
-                .iter()
-                .all(|(cr, word)| reads(word) == usize::from(*cr > 0) + own_line(word))
+        let at = |word: &str| detail.iter().position(|text| text == word);
+        let no_term = !detail.iter().any(|text| {
+            text == "Base"
+                || text == "Goods"
+                || text.starts_with("Range ")
+                || text.starts_with("Threat ")
+        });
+        let total = cr_digits(job.reward.total_cr().into());
+        let order = matches!(
+            (at("Reward"), at("Sector"), at("From")),
+            (Some(reward), Some(sector), Some(from)) if reward < sector && sector < from
+        );
+        no_term && order && detail.contains(&total) && at("Hand in at").is_none()
     }
 
     /// Every board row is one list row high, so no cell wrapped under its
@@ -1094,17 +1083,21 @@ mod walk {
             "station jobs: nothing is completed"
         );
         let title = job.title(&items);
+        let row = format!(
+            "{}  {title}",
+            jobs.mark_code(&job.id).expect("a held job has a mark code")
+        );
         let (available, assigned) = section_texts(world);
         assert!(
             !available.contains(&title)
-                && assigned.iter().filter(|text| **text == title).count() == 1,
+                && assigned.iter().filter(|text| **text == row).count() == 1,
             "station jobs: the title is listed once, under Assigned: Available {available:?}, \
              Assigned {assigned:?}"
         );
         let shown = texts(world);
         for head in ["Available", "Assigned"] {
             assert!(
-                shown.contains(&head.to_string()),
+                shown.iter().any(|text| text.eq_ignore_ascii_case(head)),
                 "station jobs: the {head} header shows: {shown:?}"
             );
         }
@@ -1823,20 +1816,20 @@ mod walk {
             })
             .deadline(BEAT_SECS)
             .add()
-            .step("station jobs: the detail lists the terms of the job that pays the most terms")
+            .step("station jobs: the detail reads the reward total and no term")
             .on_enter(|world: &mut World| {
-                let title = most_terms_job(world).title(world.resource::<GameItems>());
+                let title = split_reward_job(world).title(world.resource::<GameItems>());
                 let (row, _) = posted_row(world, &title)
                     .unwrap_or_else(|| panic!("station jobs: the Jobs tab lists no row '{title}'"));
                 activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
             })
-            .until(and(Arc::new(terms_shown), frames(SETTLE_FRAMES)))
-            .diagnose(|world| format!("{:?}", most_terms_job(world)))
+            .until(and(Arc::new(reward_total_only), frames(SETTLE_FRAMES)))
+            .diagnose(|world| format!("{:?}", split_reward_job(world)))
             .deadline(BEAT_SECS)
             .add()
-            .step("station jobs: shoot the terms")
-            .on_enter(|world: &mut World| shoot(world, TERMS_SHOT))
-            .until(shot_written(TERMS_SHOT))
+            .step("station jobs: shoot the detail")
+            .on_enter(|world: &mut World| shoot(world, DETAIL_SHOT))
+            .until(shot_written(DETAIL_SHOT))
             .deadline(BEAT_SECS)
             .add()
             .step("station jobs: pick the lightest procurement")

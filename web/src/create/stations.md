@@ -188,12 +188,12 @@ The base game authors 21 recipes. Its ten ship recipes assemble `Frame`,
 
 A generated station stocks every `Material` and `Parts` item that a `Ship`
 recipe, or a `Station` recipe its research opens, makes, at least one of each,
-so a `Make` there can buy a short input. A `T1` station sells `IronPlate` and
+so a `Craft` there can buy a short input. A `T1` station sells `IronPlate` and
 no `Steel`.
 
 | rule | what happens |
 |---|---|
-| a Make | the pane plans the chain and checks, in this order: batches outside 1 to 999, a `Station` recipe not docked at a Craft station whose research opens it, an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Make is disabled. A Make takes every input and pays every fee and buy at once |
+| a Craft | the pane plans the chain and checks, in this order: batches outside 1 to 999, a `Station` recipe not docked at a Craft station whose research opens it, an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Craft is disabled. A Craft takes every input and pays every fee and buy at once |
 | sources | each input comes first from the ship's hold, the docked station's Storage, the hold of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a station that holds `base/torpedoes` is 10 steps |
 | the queue | any number of steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
 | a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the hold. A batch whose output does not fit the hold waits at its end |
@@ -205,7 +205,7 @@ no `Steel`.
 
 The proofs are `system_ship_craft`, where a `Ship` recipe crafts in flight and
 a `Station` recipe is refused undocked and its step waits, and the
-`craft_sandbox` walk, where one Make queues a repair kit's chain.
+`craft_sandbox` walk, where one Craft queues a repair kit's chain.
 
 ## Rebuild
 

@@ -18,14 +18,14 @@
 //!    step chain, first step on top, and the Raw table: where each input
 //!    comes from in craft order, then the item asked for, last;
 //! 3. set the batches under the card, or Max for every batch the stocks and
-//!    the balance cover; click Make: the inputs leave the hold and the chain
+//!    the balance cover; click Craft: the inputs leave the hold and the chain
 //!    joins In progress, the crafts it needs first above it;
 //! 4. Esc or Items returns to the Items view;
 //! 5. close Tab: the queue runs only while you fly, front step first, and
 //!    the speed chip shows the front step as a diamond in a ring.
 //!
 //! A recipe the stocks cannot cover, the circuit here, reads `0 / 0` with
-//! an empty meter, and Max and Make are disabled; its chain and Raw table
+//! an empty meter, and Max and Craft are disabled; its chain and Raw table
 //! show what one craft takes, the stone ore it lacks in the danger tone. A repair kit with only
 //! materials aboard queues its hull plates and panel first. Press D to
 //! undock: the head's chip reads SHIP, every Station recipe leaves the
@@ -75,7 +75,7 @@ const CREDITS: u32 = 300;
 
 /// The intro line.
 const INTRO: &str =
-    "Docked with materials: Tab, Inventory, Craft, click a recipe, set the batches, Make, close Tab.";
+    "Docked with materials: Tab, Inventory, Craft, click a recipe, set the batches, Craft, close Tab.";
 // The fixture covers a repair kit from materials: 2 iron plate make 2 hull
 // plates and an iron plate and a ceramic a panel.
 
@@ -195,7 +195,7 @@ fn draw_the_craft(
         kg_text(u64::from(hold.capacity_g()))
     ));
     if station_void::interface_up(pause.as_deref()) {
-        panel.hint("Craft", "click a recipe, set the batches, Make");
+        panel.hint("Craft", "click a recipe, set the batches, Craft");
     } else if docked {
         panel.hint("TAB", "Inventory, Craft");
         panel.hint("D", "undock");
@@ -207,7 +207,7 @@ fn draw_the_craft(
 mod smoke {
     use std::sync::Arc;
 
-    use bevy::ui_widgets::SliderRange;
+    use bevy::{ui_widgets::SliderRange, window::PrimaryWindow};
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
@@ -242,7 +242,7 @@ mod smoke {
     /// A T2 Station recipe the waystation runs, for a fee of 8 cr.
     const STEEL_RECIPE: &str = "base/steel";
     /// The id the steel step takes: the done chain left no queue, so the
-    /// next Make starts a new one at 0.
+    /// next Craft starts a new one at 0.
     const STEEL_STEP: u32 = 0;
     /// T3: the railgun node opens it, which the waystation's research lacks.
     const RAIL_SLUG_RECIPE: &str = "base/rail_slug";
@@ -304,6 +304,167 @@ mod smoke {
         when(move |world| {
             world.resource::<CraftRuntime>().selected() == Some(&RecipeDesignId::from(recipe))
         })
+    }
+
+    /// The content box of `entity` in window logical pixels, where the
+    /// pointer lives.
+    fn content_rect(world: &World, entity: Entity) -> Option<Rect> {
+        let ui_scale = world.get_resource::<UiScale>().map_or(1.0, |scale| scale.0);
+        let node = world.get::<ComputedNode>(entity)?;
+        let centre = world.get::<UiGlobalTransform>(entity)?.translation;
+        let scale = node.inverse_scale_factor() * ui_scale;
+        let local = node.content_box();
+        Some(Rect::from_corners(
+            (centre + local.min) * scale,
+            (centre + local.max) * scale,
+        ))
+    }
+
+    /// Where the node called `name` can be seen and scrolled from.
+    struct Reach {
+        /// The node's own box.
+        target: Rect,
+        /// The window part every clipping ancestor leaves it.
+        shown: Rect,
+        /// The nearest ancestor that scrolls it on the wheel.
+        viewport: Option<Entity>,
+    }
+
+    impl Reach {
+        /// The whole node is on screen, so a click lands on it.
+        fn whole(&self) -> bool {
+            self.target.min.y >= self.shown.min.y - 0.5
+                && self.target.max.y <= self.shown.max.y + 0.5
+                && self.target.min.x >= self.shown.min.x - 0.5
+                && self.target.max.x <= self.shown.max.x + 0.5
+        }
+    }
+
+    /// The ancestors of `entity`, nearest first.
+    fn ancestors(world: &World, entity: Entity) -> impl Iterator<Item = Entity> + '_ {
+        std::iter::successors(world.get::<ChildOf>(entity).map(ChildOf::parent), |at| {
+            world.get::<ChildOf>(*at).map(ChildOf::parent)
+        })
+    }
+
+    /// The window part that every clipping ancestor of `entity` leaves.
+    fn clip_of(world: &World, entity: Entity) -> Option<Rect> {
+        let window = world
+            .try_query_filtered::<&Window, With<PrimaryWindow>>()?
+            .iter(world)
+            .next()?;
+        let screen = Rect::new(0.0, 0.0, window.width(), window.height());
+        Some(
+            ancestors(world, entity)
+                .filter(|at| {
+                    world
+                        .get::<Node>(*at)
+                        .is_some_and(|node| node.overflow.y != OverflowAxis::Visible)
+                })
+                .filter_map(|at| content_rect(world, at))
+                .fold(screen, |shown, clip| shown.intersect(clip)),
+        )
+    }
+
+    fn reach(world: &World, name: &str) -> Option<Reach> {
+        let target = world
+            .try_query::<(Entity, &Name, &InheritedVisibility)>()?
+            .iter(world)
+            .find(|(_, each, shown)| each.as_str() == name && shown.get())
+            .map(|(entity, ..)| entity)?;
+        let viewport = ancestors(world, target).find(|at| {
+            world
+                .get::<Node>(*at)
+                .is_some_and(|node| node.overflow.y == OverflowAxis::Scroll)
+        });
+        Some(Reach {
+            target: content_rect(world, target)?,
+            shown: clip_of(world, target)?,
+            viewport,
+        })
+    }
+
+    /// Why the node called `name` is not wholly on screen: nothing visible
+    /// carries the name, no wheel viewport holds it, or its viewport is at
+    /// the end it must travel to.
+    fn reach_diagnosis(world: &World, name: &str) -> String {
+        let Some(reach) = reach(world, name) else {
+            return format!("nothing visible is named `{name}`");
+        };
+        let Some(viewport) = reach.viewport else {
+            return format!(
+                "no wheel viewport holds `{name}` {:?}; its ancestors show only {:?}",
+                reach.target, reach.shown
+            );
+        };
+        if reach_of(world, viewport).is_none() {
+            return format!(
+                "`{name}` {:?} sits in a viewport {:?} that its ancestors clip away entirely \
+                 ({:?} shows): no wheel reaches it",
+                reach.target,
+                content_rect(world, viewport),
+                clip_of(world, viewport)
+            );
+        }
+        let offset = world
+            .get::<ScrollPosition>(viewport)
+            .map(|scroll| scroll.0.y);
+        format!(
+            "`{name}` {:?} outside {:?}; its viewport {:?} sits at offset {offset:?}",
+            reach.target,
+            reach.shown,
+            content_rect(world, viewport)
+        )
+    }
+
+    /// The beats that bring a node into view before a click.
+    trait IntoView {
+        /// Wheel the viewport that holds the node called `name` until the
+        /// whole node is on screen, the pointer over the viewport's shown
+        /// part as a player's is. A node already on screen passes at once.
+        fn into_view(self, label: &str, name: String) -> Self;
+    }
+
+    impl IntoView for AutopilotPlugin<GameStates> {
+        fn into_view(self, label: &str, name: String) -> Self {
+            let (wheel, done, diagnose) = (name.clone(), name.clone(), name);
+            self.step(format!("{label}: wheel it into view"))
+                .each(move |world, _, frame| {
+                    let Some(reach) = reach(world, &wheel) else {
+                        return;
+                    };
+                    let Some(viewport) = reach.viewport.filter(|_| !reach.whole()) else {
+                        return;
+                    };
+                    let Some(over) = reach_of(world, viewport) else {
+                        return;
+                    };
+                    move_cursor(over.center())(world);
+                    // A notch every other frame lands on the hover the
+                    // previous frame registered.
+                    if frame % 2 == 1 {
+                        let lines = if reach.target.max.y > reach.shown.max.y {
+                            -1.0
+                        } else {
+                            1.0
+                        };
+                        scroll_lines(lines)(world);
+                    }
+                })
+                .until(when(move |world| {
+                    reach(world, &done).is_some_and(|reach| reach.whole())
+                }))
+                .diagnose(move |world| reach_diagnosis(world, &diagnose))
+                .deadline(BEAT_SECS)
+                .add()
+        }
+    }
+
+    /// The shown part of a viewport, where the pointer must be for the wheel
+    /// to move it.
+    fn reach_of(world: &World, viewport: Entity) -> Option<Rect> {
+        let shown = content_rect(world, viewport)?.intersect(clip_of(world, viewport)?);
+        (!shown.is_empty()).then_some(shown)
     }
 
     /// Every text under the UI node named `name`, depth first.
@@ -476,7 +637,7 @@ mod smoke {
     }
 
     /// The circuit, short of silicon, reads `0 / 0`: a short amount row,
-    /// and Make disabled.
+    /// and Craft disabled.
     fn assert_the_zero_state(world: &mut World) {
         let amount = batch_amount(world);
         assert_eq!(
@@ -496,9 +657,9 @@ mod smoke {
         assert_eq!(
             make,
             Some(VerbGate::Disabled),
-            "craft_sandbox: Make is disabled at 0"
+            "craft_sandbox: Craft is disabled at 0"
         );
-        info!("craft_sandbox: PASS the circuit reads 0 / 0 with Make disabled");
+        info!("craft_sandbox: PASS the circuit reads 0 / 0 with Craft disabled");
         let rows = raw_rows(world);
         assert_eq!(
             rows,
@@ -596,7 +757,7 @@ mod smoke {
     }
 
     /// The card at [`BATCHES`]: the batch field and the total time follow
-    /// the slider, and Make is ready.
+    /// the slider, and Craft is ready.
     fn assert_the_card(world: &mut World) {
         let field = batch_amount(world);
         assert_eq!(
@@ -616,7 +777,7 @@ mod smoke {
             .iter(world)
             .find(|(name, _)| name.as_str() == CRAFT_BUTTON)
             .map(|(_, gate)| gate.clone());
-        assert_eq!(make, Some(VerbGate::Ready), "craft_sandbox: Make is ready");
+        assert_eq!(make, Some(VerbGate::Ready), "craft_sandbox: Craft is ready");
         info!("craft_sandbox: PASS the slider set {BATCHES} batches: {card:?}");
     }
 
@@ -631,7 +792,7 @@ mod smoke {
         assert_eq!(
             (held(world, "IronPlate"), held(world, "Graphite")),
             (6, 2),
-            "craft_sandbox: the inputs leave at Make"
+            "craft_sandbox: the inputs leave at Craft"
         );
         info!("craft_sandbox: PASS the view queued 2 batches of PDC rounds");
     }
@@ -686,7 +847,7 @@ mod smoke {
         info!("craft_sandbox: PASS the repair kit's step chain runs in craft order: {chain:?}");
     }
 
-    /// One Make queued the repair kit's hull plates and panel before it,
+    /// One Craft queued the repair kit's hull plates and panel before it,
     /// behind the PDC rounds, and their materials left the hold.
     fn assert_the_chain(world: &mut World) {
         let queue: Vec<(RecipeDesignId, u32, Vec<u32>)> = steps(world)
@@ -706,7 +867,7 @@ mod smoke {
         assert_eq!(
             (held(world, "IronPlate"), held(world, "Ceramic")),
             (3, 1),
-            "craft_sandbox: the chain's materials left at Make"
+            "craft_sandbox: the chain's materials left at Craft"
         );
         for id in 0..4 {
             assert!(
@@ -717,7 +878,7 @@ mod smoke {
                 "craft_sandbox: step {id} has an In progress row"
             );
         }
-        info!("craft_sandbox: PASS one Make queued the repair kit chain");
+        info!("craft_sandbox: PASS one Craft queued the repair kit chain");
     }
 
     /// The whole queue ran on the flight clock: the rounds and the repair
@@ -761,7 +922,7 @@ mod smoke {
                 credits(world)
             ),
             (1, 1, CREDITS - 8),
-            "craft_sandbox: the steel took its materials and its fee at Make"
+            "craft_sandbox: the steel took its materials and its fee at Craft"
         );
         info!("craft_sandbox: PASS the steel queued for 8 cr");
     }
@@ -838,6 +999,7 @@ mod smoke {
             .on_enter(assert_the_rows)
             .until(frames(1))
             .add()
+            .into_view("craft sandbox: pick the circuit row", row(CIRCUIT_RECIPE))
             .click_named(
                 "craft sandbox: pick the circuit row",
                 &row(CIRCUIT_RECIPE),
@@ -852,6 +1014,7 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "craft-zero")
+            .into_view("craft sandbox: pick the PDC round row", row(PDC_RECIPE))
             .click_named(
                 "craft sandbox: pick the PDC round row",
                 &row(PDC_RECIPE),
@@ -866,6 +1029,10 @@ mod smoke {
             .diagnose(ui_node_diagnosis(CRAFT_SLIDER))
             .deadline(BEAT_SECS)
             .add()
+            .into_view(
+                "craft sandbox: aim at two batches on the slider",
+                CRAFT_SLIDER.to_string(),
+            )
             .step("craft sandbox: aim at two batches on the slider")
             .on_enter(aim_the_slider)
             .until(pointer_over_node(CRAFT_SLIDER))
@@ -896,6 +1063,7 @@ mod smoke {
             .until(shot_written(IDLE_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
+            .into_view("craft sandbox: make", CRAFT_BUTTON.to_string())
             .click_named(
                 "craft sandbox: make",
                 CRAFT_BUTTON,
@@ -906,6 +1074,10 @@ mod smoke {
             .on_enter(assert_the_job)
             .until(frames(1))
             .add()
+            .into_view(
+                "craft sandbox: pick the hull plate row",
+                row(HULL_PLATE_RECIPE),
+            )
             .click_named(
                 "craft sandbox: pick the hull plate row",
                 &row(HULL_PLATE_RECIPE),
@@ -920,6 +1092,10 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "craft-hull-plate")
+            .into_view(
+                "craft sandbox: pick the repair kit row",
+                row(REPAIR_KIT_RECIPE),
+            )
             .click_named(
                 "craft sandbox: pick the repair kit row",
                 &row(REPAIR_KIT_RECIPE),
@@ -934,6 +1110,10 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "craft-takes")
+            .into_view(
+                "craft sandbox: make the repair kit",
+                CRAFT_BUTTON.to_string(),
+            )
             .click_named(
                 "craft sandbox: make the repair kit",
                 CRAFT_BUTTON,
@@ -1003,6 +1183,7 @@ mod smoke {
             .on_enter(assert_the_chain_done)
             .until(frames(1))
             .add()
+            .into_view("craft sandbox: pick the steel row", row(STEEL_RECIPE))
             .click_named(
                 "craft sandbox: pick the steel row",
                 &row(STEEL_RECIPE),
@@ -1012,6 +1193,7 @@ mod smoke {
             .step("craft sandbox: settle the steel card")
             .until(frames(SETTLE_FRAMES))
             .add()
+            .into_view("craft sandbox: make the steel", CRAFT_BUTTON.to_string())
             .click_named(
                 "craft sandbox: make the steel",
                 CRAFT_BUTTON,
@@ -1046,6 +1228,10 @@ mod smoke {
             .until(frames(1))
             .add();
         shots(script, "craft-undocked")
+            .into_view(
+                "craft sandbox: cancel the steel",
+                craft_cancel_name(STEEL_STEP),
+            )
             .click_named(
                 "craft sandbox: cancel the steel",
                 &craft_cancel_name(STEEL_STEP),

@@ -10,13 +10,13 @@
 //! row is picked at a time ([`FactionsRuntime::picked`]); a row no longer
 //! shown hands the pick to the first.
 //!
-//! The detail reads the head (name, standing tags, advancement), the key
-//! values, the Neighbours with their seeded edges, and for a table Enemy the
-//! Ceasefire section and Open in Ceasefire at, which opens the Map's Sectors
-//! view on the nearest station that takes it. Ceasefire is the pane's one
-//! verb ([`CeasefireCommand`]): disabled, not hidden, unless the player is
-//! docked at a station that takes it with the price in hand. Its result plays
-//! one cue and shows as the changed row; the press is silent.
+//! The detail reads the head (name, advancement at the right end), the
+//! contraband law of a lawful civilization, the Neighbours with their seeded
+//! edges, and for a table Enemy the Ceasefire section. Ceasefire is the
+//! pane's one verb ([`CeasefireCommand`]): not hidden, and live only while
+//! the player is docked at a station that takes it with the price in hand.
+//! Its result plays one cue and shows as the changed row; the press is
+//! silent.
 //!
 //! Each frame [`update_factions_view`] reads the rows and rebuilds the head,
 //! the table or the detail only where its part changed.
@@ -55,7 +55,7 @@ pub mod prelude {
         ceasefire::CeasefireCommand,
         detail::{
             FACTIONS_CEASEFIRE, FACTIONS_CEASEFIRE_AT, FACTIONS_CEASEFIRE_BUTTON,
-            FACTIONS_CEASEFIRE_PRICE, FACTIONS_NEIGHBOURS, FACTIONS_OPEN_MAP,
+            FACTIONS_CEASEFIRE_PRICE, FACTIONS_NEIGHBOURS,
         },
         FactionsRuntime, FACTIONS_DETAIL, FACTIONS_PANE, FACTIONS_ROW_PREFIX,
         FACTIONS_STANDING_PREFIX, FACTIONS_TABLE,
@@ -205,27 +205,24 @@ pub(crate) fn factions_body(body: &mut ChildSpawnerCommands) {
 }
 
 /// What the Factions pane reads off the world: the chart, the stance table,
-/// the clock, the player's dock, balance and place, and the live stations.
+/// the clock, the player's dock and balance, and the live stations.
 #[derive(SystemParam)]
 pub(crate) struct FactionsReads<'w, 's> {
     chart: Res<'w, Chart>,
     stances: Res<'w, CivilizationStances>,
     clock: Res<'w, WorldClock>,
-    edge: Option<Res<'w, ChartSectorEdge>>,
     player: Query<
         'w,
         's,
         (
             Entity,
-            &'static GlobalTransform,
             Option<&'static ShipCredits>,
             Option<&'static DockedShip>,
         ),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     connections: Query<'w, 's, &'static DockingConnection>,
-    stations:
-        Query<'w, 's, (&'static GeneratedBodyId, &'static GlobalTransform), With<StationMarker>>,
+    stations: Query<'w, 's, &'static GeneratedBodyId, With<StationMarker>>,
 }
 
 impl FactionsReads<'_, '_> {
@@ -241,7 +238,7 @@ impl FactionsReads<'_, '_> {
     ) {
         let player = self.player.single().ok();
         let docked_at = player
-            .and_then(|(entity, _, _, docked)| {
+            .and_then(|(entity, _, docked)| {
                 let connection = self.connections.get(docked?.connection).ok()?;
                 Some(if connection.first_ship == entity {
                     connection.second_ship
@@ -250,31 +247,15 @@ impl FactionsReads<'_, '_> {
                 })
             })
             .and_then(|station| self.stations.get(station).ok())
-            .map(|(id, _)| id.clone());
-        let from = player.map(|(_, at, ..)| at.translation());
-        let distance = |id: &GeneratedBodyId| {
-            let from = from?;
-            let at = self
-                .stations
-                .iter()
-                .find(|(each, _)| *each == id)
-                .map(|(_, at)| at.translation())
-                .or_else(|| {
-                    self.edge
-                        .as_ref()
-                        .map(|edge| id.origin.centre(edge.0).to_engine())
-                })?;
-            Some(from.distance(at))
-        };
+            .cloned();
         let facts = FactionsFacts {
             chart: &self.chart,
             stances: &self.stances,
             now: self.clock.play_seconds,
             docked_at: docked_at.as_ref(),
             own_credits: player
-                .and_then(|(_, _, credits, _)| credits)
+                .and_then(|(_, credits, _)| credits)
                 .map_or(0, |credits| credits.0),
-            distance: &distance,
         };
         let rows = facts.rows();
         let shown = shown_rows(&rows, runtime.filter, runtime.sort);

@@ -1,5 +1,6 @@
 //! The icon button: the one small glyph button every close, remove, delete and
-//! row accept uses.
+//! row accept uses, and its image twin [`icon_image_button`] for a mark the UI
+//! face has no glyph for, such as the pen of an inline rename.
 //!
 //! The glyph is muted at rest and lights in the primary ink on hover, on press
 //! and on keyboard focus. A [`IconButtonType::Delete`] lights in the danger
@@ -56,6 +57,10 @@ pub enum IconButtonType {
 #[derive(Component)]
 pub struct IconButtonGlyph;
 
+/// The image of an [`icon_image_button`], painted like a glyph.
+#[derive(Component)]
+pub struct IconButtonImage;
+
 /// Marks an icon button whose verb a key runs now, such as the delete of the
 /// marked row that Del deletes. Its glyph shows lit at rest, without the hover
 /// fill. Also keeps the glyph readable on a selected row's fill, which the
@@ -63,15 +68,13 @@ pub struct IconButtonGlyph;
 #[derive(Component)]
 pub struct IconButtonArmed;
 
-/// One icon button: a [`ICON_BUTTON_PX`] square with `glyph` centred, its hover
-/// hint `tooltip`. Unpainted: [`paint_icon_buttons`] paints it the frame it
-/// shows. The caller adds its name, its marker and its `Activate` observer.
-pub fn icon_button(kind: IconButtonType, glyph: &str, tooltip: impl Into<String>) -> impl Bundle {
+/// The square every icon button is, unpainted, with its hover hint.
+fn icon_button_frame(kind: IconButtonType, tooltip: String) -> impl Bundle {
     (
         kind,
         Button,
         Hovered::default(),
-        Tooltip(tooltip.into()),
+        Tooltip(tooltip),
         Node {
             width: px(ICON_BUTTON_PX),
             height: px(ICON_BUTTON_PX),
@@ -82,6 +85,15 @@ pub fn icon_button(kind: IconButtonType, glyph: &str, tooltip: impl Into<String>
         },
         BackgroundColor(Color::NONE),
         Outline::new(px(1), Val::ZERO, Color::NONE),
+    )
+}
+
+/// One icon button: a [`ICON_BUTTON_PX`] square with `glyph` centred, its hover
+/// hint `tooltip`. Unpainted: [`paint_icon_buttons`] paints it the frame it
+/// shows. The caller adds its name, its marker and its `Activate` observer.
+pub fn icon_button(kind: IconButtonType, glyph: &str, tooltip: impl Into<String>) -> impl Bundle {
+    (
+        icon_button_frame(kind, tooltip.into()),
         children![(
             IconButtonGlyph,
             UiText,
@@ -95,6 +107,30 @@ pub fn icon_button(kind: IconButtonType, glyph: &str, tooltip: impl Into<String>
                 ..default()
             },
             TextColor(Color::NONE),
+            Pickable::IGNORE,
+        )],
+    )
+}
+
+/// An [`icon_button`] that draws `image`, a white mask whose alpha is its
+/// shape, at the glyph size, tinted as a glyph is. For a mark the UI face has
+/// no glyph for. The caller adds its name, its marker and its `Activate`
+/// observer.
+pub fn icon_image_button(
+    kind: IconButtonType,
+    image: Handle<Image>,
+    tooltip: impl Into<String>,
+) -> impl Bundle {
+    (
+        icon_button_frame(kind, tooltip.into()),
+        children![(
+            IconButtonImage,
+            ImageNode::new(image).with_color(Color::NONE),
+            Node {
+                width: px(GLYPH_PX),
+                height: px(GLYPH_PX),
+                ..default()
+            },
             Pickable::IGNORE,
         )],
     )
@@ -154,8 +190,8 @@ fn icon_paint(theme: &ActiveUiTheme, kind: IconButtonType, state: IconState) -> 
     }
 }
 
-/// Paint every icon button from its hover, press, focus, armed and disabled
-/// state.
+/// Paint every icon button, glyph or image, from its hover, press, focus,
+/// armed and disabled state.
 #[expect(
     clippy::type_complexity,
     reason = "one query term per icon button visual state"
@@ -176,6 +212,7 @@ pub(super) fn paint_icon_buttons(
         &mut Node,
     )>,
     mut glyphs: Query<&mut TextColor, With<IconButtonGlyph>>,
+    mut images: Query<&mut ImageNode, With<IconButtonImage>>,
 ) {
     let focused = focus.and_then(|focus| focus.get());
     let radius = BorderRadius::all(px(theme.icon_button().radius));
@@ -213,6 +250,11 @@ pub(super) fn paint_icon_buttons(
             if let Ok(mut colour) = glyphs.get_mut(child) {
                 if colour.0 != paint.glyph {
                     colour.0 = paint.glyph;
+                }
+            }
+            if let Ok(mut image) = images.get_mut(child) {
+                if image.color != paint.glyph {
+                    image.color = paint.glyph;
                 }
             }
         }

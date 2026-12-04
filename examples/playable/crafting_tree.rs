@@ -16,7 +16,7 @@
 //!
 //! 1. press Tab, open the Inventory tab and click Craft: the head reads
 //!    STATION T1; Steel and every T2 or T3 recipe are not listed;
-//! 2. pick Panel and Make: the chain refines the iron plate, the water and
+//! 2. pick Panel and Craft: the chain refines the iron plate, the water and
 //!    the ceramic at the station first, then assembles the panel; make a
 //!    Frame the same way;
 //! 3. close Tab: the queue runs only while you fly;
@@ -34,7 +34,7 @@
 //! walk checks the staging, opens the Craft view at DEPOT, checks that
 //! Steel is not listed, makes a Panel and a Frame from ore, closes the
 //! interface until the queue is done, undocks, docks at WAYSTATION, checks
-//! that Steel is listed with Make ready, and adds a light hull section from
+//! that Steel is listed with Craft ready, and adds a light hull section from
 //! the crafted parts through the Hull pane's add command. `NOVA_CAPTURE=1`
 //! shoots the Craft view at T1 and with Steel picked at T2, each in
 //! Phosphor and Hardware.
@@ -231,7 +231,7 @@ fn draw_the_tree(
         queue.map_or(0, |queue| queue.steps.len())
     ));
     if station_void::interface_up(pause.as_deref()) {
-        panel.hint("Craft", "pick a recipe, Make");
+        panel.hint("Craft", "pick a recipe, Craft");
     } else if docked {
         panel.hint("TAB", "Inventory, Craft");
         panel.hint("D", "undock");
@@ -443,9 +443,9 @@ mod smoke {
                 held(world, "WaterIce")
             ),
             (10, 2, 1),
-            "crafting_tree: the ore leaves at Make"
+            "crafting_tree: the ore leaves at Craft"
         );
-        info!("crafting_tree: PASS one Make queued the Panel chain from ore");
+        info!("crafting_tree: PASS one Craft queued the Panel chain from ore");
     }
 
     /// The Frame joins behind the Panel chain: its plates, then the frame.
@@ -459,7 +459,7 @@ mod smoke {
             ],
             "crafting_tree: a Frame from ore refines its plates first: {queue:?}"
         );
-        info!("crafting_tree: PASS one Make queued the Frame chain behind the Panel");
+        info!("crafting_tree: PASS one Craft queued the Frame chain behind the Panel");
     }
 
     /// The queue ran on the flight clock: a Panel and a Frame are aboard and
@@ -505,9 +505,9 @@ mod smoke {
         assert_eq!(
             make_gate(world),
             Some(VerbGate::Ready),
-            "crafting_tree: Make on the listed Steel"
+            "crafting_tree: Craft on the listed Steel"
         );
-        info!("crafting_tree: PASS at T2 the picked Steel leaves Make ready");
+        info!("crafting_tree: PASS at T2 the picked Steel leaves Craft ready");
     }
 
     /// The sockets a light hull section fits at, by the pane's rule, and the
@@ -829,7 +829,7 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = pick(script, STEEL_RECIPE)
-            .step("crafting tree: the listed Steel leaves Make ready")
+            .step("crafting tree: the listed Steel leaves Craft ready")
             .on_enter(assert_t2_steel_make)
             .until(frames(1))
             .add();

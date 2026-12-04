@@ -48,13 +48,12 @@ pub(crate) struct CeasefireView {
     pub(crate) at: Vec<String>,
     /// The player is docked at one of them.
     pub(crate) here: bool,
-    /// The station that takes it nearest the player ship, with its label as
-    /// in [`at`](Self::at): the docked one while here.
-    pub(crate) nearest: Option<(GeneratedBodyId, String)>,
     /// The player's balance is short of the price.
     pub(crate) short: bool,
-    /// The Ceasefire button's gate: ready only docked at a station that
-    /// takes it with the price in hand.
+    /// The Ceasefire button's gate: ready docked at a station that takes it
+    /// with the price in hand; disabled there while short, as the red Price
+    /// shows; tagged `DOCK` away from the charted stations that take it,
+    /// and `NO SELLER` with none charted.
     pub(crate) gate: VerbGate,
 }
 
@@ -103,8 +102,6 @@ pub(crate) struct FactionDetail {
     pub(crate) lawful: bool,
     /// Its living neighbours, in node order.
     pub(crate) neighbours: Vec<NeighbourRow>,
-    /// The player's balance.
-    pub(crate) own_credits: u32,
 }
 
 /// The Standing filter: every row, or one table stance.
@@ -135,8 +132,6 @@ pub(crate) struct FactionsFacts<'a> {
     pub(crate) docked_at: Option<&'a GeneratedBodyId>,
     /// The player's balance.
     pub(crate) own_credits: u32,
-    /// The distance from the player ship to a charted station, where known.
-    pub(crate) distance: &'a dyn Fn(&GeneratedBodyId) -> Option<f32>,
 }
 
 /// A civilization's seeded advancement, in whole percent.
@@ -186,25 +181,20 @@ impl FactionsFacts<'_> {
         };
         let here = takers
             .iter()
-            .find(|station| Some(&station.id) == self.docked_at);
-        let nearest = here.or_else(|| {
-            takers.iter().min_by(|a, b| {
-                let far = |station: &ChartStation| (self.distance)(&station.id).unwrap_or(f32::MAX);
-                far(a).total_cmp(&far(b))
-            })
-        });
+            .any(|station| Some(&station.id) == self.docked_at);
         let short = self.own_credits < price;
+        let gate = match (here, short) {
+            (true, false) => VerbGate::Ready,
+            (true, true) => VerbGate::Disabled,
+            (false, _) if takers.is_empty() => VerbGate::Tagged("NO SELLER"),
+            (false, _) => VerbGate::Tagged("DOCK"),
+        };
         CeasefireView {
             price,
             at: takers.iter().map(|station| code(station)).collect(),
-            here: here.is_some(),
-            nearest: nearest.map(|station| (station.id.clone(), code(station))),
+            here,
             short,
-            gate: if here.is_some() && !short {
-                VerbGate::Ready
-            } else {
-                VerbGate::Disabled
-            },
+            gate,
         }
     }
 
@@ -262,7 +252,7 @@ impl FactionsFacts<'_> {
             .collect()
     }
 
-    /// The detail of `row`: its law, its neighbours and the balance.
+    /// The detail of `row`: its law and its neighbours.
     pub(crate) fn detail(&self, row: &FactionRow) -> FactionDetail {
         let field = CivilizationField::new(row.civilization.world_seed);
         let met = self.stances.met();
@@ -291,7 +281,6 @@ impl FactionsFacts<'_> {
             row: row.clone(),
             lawful: seeded_lawful(&row.civilization),
             neighbours,
-            own_credits: self.own_credits,
         }
     }
 }

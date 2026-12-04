@@ -3,7 +3,7 @@
 //! beside the detail panel of the picked row.
 //!
 //! The table panel holds three sections of the same column widths, each
-//! under its head and its count. A section with no row keeps its head and
+//! under its head, with no count. A section with no row keeps its head and
 //! its column heads.
 //!
 //! - Available: the standing hail offer ([`Encounters::offer`]) first, then,
@@ -16,8 +16,7 @@
 //!   red while short. Hand in at names the station or the caller, tagged
 //!   `here` while the player is docked there.
 //! - Goal: the start role's goal steps in chain order ([`GoalProgress`]),
-//!   with no column heads. The head counts the steps paid and names the
-//!   role. A paid step and a later step are muted; the current step
+//!   with no column heads. The head names the role. A paid step and a later step are muted; the current step
 //!   ([`open_objectives`]) has a lit code. The last column reads when a
 //!   step was paid, else `Anywhere`: a step hands in from anywhere. A role
 //!   with no goal has no Goal section.
@@ -26,7 +25,11 @@
 //! longer shown, the first row is picked; with no row at all the detail
 //! panel shows the page's counts. The detail panel reads the picked row:
 //! its head and kind, its bar, its key values, where to get a short item
-//! (a ship recipe, a charted station's stock), then its verbs at the foot:
+//! (a ship recipe, a charted station's stock), then its verbs at the foot.
+//! A job's key values stand in one order for every kind: Reward (the total
+//! only), Sector, From, Hand in at for a held job, then the kind's own
+//! lines, so a pick of another kind moves no common line. An offer has no
+//! Hand in at: it is the poster, which From already names. The verbs:
 //!
 //! - A job, offered or held: Show on map.
 //! - A goal step: none.
@@ -546,35 +549,6 @@ impl KvLine {
     }
 }
 
-/// The lines the detail panel lists under a job's reward: one per term
-/// that pays, in the order base, goods, range, threat. A reward of one term
-/// lists none: the total already says it.
-fn reward_term_rows(job: &Job) -> Vec<KvLine> {
-    let goods = if matches!(job.kind, JobType::Escort { .. }) {
-        "Cargo"
-    } else {
-        "Goods"
-    };
-    let rows: Vec<KvLine> = [
-        ("Base".to_string(), job.reward.base_cr),
-        (goods.to_string(), job.reward.goods_cr),
-        (
-            format!("Range {}", range_text(job.leg_m)),
-            job.reward.range_cr,
-        ),
-        (format!("Threat {}", job.threat), job.reward.threat_cr),
-    ]
-    .into_iter()
-    .filter(|(_, cr)| *cr > 0)
-    .map(|(label, cr)| KvLine::unit(label, cr_digits(cr.into()), "cr"))
-    .collect();
-    if rows.len() < 2 {
-        Vec::new()
-    } else {
-        rows
-    }
-}
-
 /// How Accept answers a refused accept: hidden where the offer cannot be
 /// taken, tagged when its target is gone.
 fn accept_gate(refusal: &JobAcceptRefusalType) -> VerbGate {
@@ -738,8 +712,6 @@ pub(crate) struct GoalView {
     pub(crate) role: String,
     /// The goal's heading, as the role authored it.
     pub(crate) title: String,
-    /// How many steps are paid.
-    pub(crate) paid: usize,
     pub(crate) steps: Vec<GoalStepRow>,
 }
 
@@ -792,7 +764,6 @@ impl GoalView {
         Some(Self {
             role: progress.role.clone(),
             title: progress.title.clone(),
-            paid: record.current().min(progress.steps.len()),
             steps,
         })
     }
@@ -1307,7 +1278,25 @@ fn update_jobs_pane(
                     short: have < need && item_count.is_some(),
                 },
             };
-            let mut lines = Vec::new();
+            // The common lines first, in one order for every kind, so a
+            // pick of another kind moves none of them; the kind's own after.
+            let (cell, distance) = place(job_cell(job));
+            let mut lines = vec![
+                KvLine::unit("Reward", cr_digits(job.reward.total_cr().into()), "cr"),
+                KvLine::unit("Sector", cell, &distance),
+                if job.id.is_hail() {
+                    KvLine::unit("From", hailer.unwrap_or("Caller"), "hail")
+                } else {
+                    KvLine::unit("From", station_name(&chart, job.posted_by()), "board")
+                },
+            ];
+            if offer.is_none() {
+                lines.push(KvLine::unit(
+                    "Hand in at",
+                    hand_in_at(job),
+                    if here(job) { "docked" } else { "" },
+                ));
+            }
             match &job.kind {
                 JobType::Procure { item, count } | JobType::Supply { item, count, .. } => {
                     lines.push(KvLine::plain(
@@ -1334,6 +1323,9 @@ fn update_jobs_pane(
                     lines.push(KvLine::unit("Cargo", cr_digits((*cargo_cr).into()), "cr"));
                     lines.push(KvLine::plain("Raiders", raiders.to_string()));
                 }
+                // A board distress offer has no caller to name yet: its
+                // line would read the placeholder `Caller`, so it has none.
+                JobType::Distress { .. } if offer.is_some() && hailer.is_none() => {}
                 JobType::Distress { .. } | JobType::Neutralize { .. } => {
                     lines.push(KvLine::plain(
                         job.kind.label(),
@@ -1348,24 +1340,6 @@ fn update_jobs_pane(
                     ..KvLine::plain("You have", have.to_string())
                 });
             }
-            let (cell, distance) = place(job_cell(job));
-            lines.push(KvLine::unit("Sector", cell, &distance));
-            lines.push(KvLine::unit(
-                "Hand in at",
-                hand_in_at(job),
-                if here(job) { "docked" } else { "" },
-            ));
-            lines.push(KvLine::unit(
-                "Reward",
-                cr_digits(job.reward.total_cr().into()),
-                "cr",
-            ));
-            lines.extend(reward_term_rows(job));
-            lines.push(if job.id.is_hail() {
-                KvLine::unit("From", hailer.unwrap_or("Caller"), "hail")
-            } else {
-                KvLine::unit("From", station_name(&chart, job.posted_by()), "board")
-            });
             let sources = match item_count {
                 Some((item, count))
                     if have < count && !done && !matches!(job.kind, JobType::Recover { .. }) =>

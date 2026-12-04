@@ -35,39 +35,40 @@ pub mod prelude {
         action_row, amount_row, bar, block, block_header, button, button_on_setting, button_stack,
         card, cascade_item, cell, cell_icon, cell_text, cell_title, checkbox, checkbox_glyph, chip,
         chip_bar, close_popups, control_row, data_table, detail_head, detail_panel, detail_sub,
-        detail_verbs, dim_line, divider, group_stack, head_label, icon_button, icon_verb,
-        image_well, key_chip, list_add, list_count, list_editor, list_entry_row, list_picker,
-        list_remove, list_row, list_row_colors, list_row_figures, list_row_lines, list_row_title,
-        metrics, page_panel, page_split, panel, panel_head, panel_head_fixed, panel_head_tag,
-        panel_header, panel_node, panel_paint, panel_radius, popup_icon_row, popup_row,
-        preview_frame, recipe_card, recipe_chain, ring_clip_margin, search_cascade, segmented,
-        segmented_container, segmented_container_wrapping, segmented_option, segmented_option_fit,
-        select, select_icons, select_row, separator, slider_meter_color, slider_track, spawn_block,
-        spawn_block_header, spawn_cascade, spawn_kv, spawn_kv_slot, spawn_popup, stat, stat_row,
-        state_chip, swatch, tab, tab_padding, tab_strip, table_cell, table_row, tag, text,
-        text_field, text_toned, toggle, tool_list_row, tree_keep, tree_row, unit_span, value_unit,
-        value_unit_toned, verb_row, Amount, AmountChanged, AmountConfirm, AmountDetentCrossed,
-        AmountField, AmountMax, AmountSlider, AmountSpec, AmountTop, Bar, BarFill, BlockCount,
-        BlockHead, BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel, ButtonSizeType,
-        ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry, CascadeItem, CascadeMenu, CascadeNav,
-        CascadeRow, CascadeRowBundle, CascadeSearch, CellInkType, ColumnAlignType, ColumnWidthType,
-        DataTable, DetailName, DetailSub, DoubleClick, GateTagOf, IconButtonArmed, IconButtonGlyph,
+        detail_verbs, dim_line, divider, group_stack, head_label, icon_button, icon_image_button,
+        icon_verb, image_well, key_chip, list_add, list_count, list_editor, list_entry_row,
+        list_picker, list_remove, list_row, list_row_colors, list_row_figures, list_row_lines,
+        list_row_title, metrics, page_panel, page_split, panel, panel_head, panel_head_fixed,
+        panel_head_tag, panel_header, panel_node, panel_paint, panel_radius, popup_icon_row,
+        popup_row, preview_frame, recipe_card, recipe_chain, recipe_need_tiles, ring_clip_margin,
+        search_cascade, segmented, segmented_container, segmented_container_wrapping,
+        segmented_option, segmented_option_fit, select, select_icons, select_row, separator,
+        slider_meter_color, slider_track, spawn_block, spawn_block_header, spawn_cascade, spawn_kv,
+        spawn_kv_slot, spawn_popup, stat, stat_row, state_chip, swatch, tab, tab_padding,
+        tab_strip, table_cell, table_row, tag, text, text_field, text_toned, toggle, tool_list_row,
+        tree_keep, tree_row, unit_span, value_unit, value_unit_toned, verb_row, Amount,
+        AmountChanged, AmountConfirm, AmountDetentCrossed, AmountField, AmountMax, AmountSlider,
+        AmountSpec, AmountTop, Bar, BarFill, BlockCount, BlockHead, BlockTitle, ButtonCueMute,
+        ButtonCueType, ButtonLabel, ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant,
+        CascadeEntry, CascadeItem, CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle,
+        CascadeSearch, CellInkType, ColumnAlignType, ColumnWidthType, DataTable, DetailName,
+        DetailSub, DoubleClick, GateTagOf, IconButtonArmed, IconButtonGlyph, IconButtonImage,
         IconButtonType, ImageWellIcon, ImageWellPicture, ImageWellType, KeyChip, KeyChipLabel,
         ListChoice, ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked,
         ListEntryRemoved, ListRow, ListRowTags, PanelHeadTag, PanelHeadTitle, PanelHeadType,
         PopupPanel, PopupRoot, PopupRow, RecipeArrow, RecipeArrowOver, RecipeArrowUnder,
         RecipeChainStep, RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile, RecipeSpec,
-        RowAlign, SegmentedSkin, Select, SelectChanged, SelectDimmed, SelectIcon, SelectIcons,
-        SelectLabel, SelectLabelIcon, Selected, Short, SliderBlock, SliderFill, SliderTrack,
-        StateChip, StateChipLabel, StateChipType, TabLabel, TableColumn, TableHead, TableHeadCell,
-        TableRow, TableSort, TableSortChanged, TextField, TextFieldError, TextFieldFocused,
-        TextFieldSpec, TextFieldSubmitted, TextFieldSystems, TextFieldValue, TextRole,
-        ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill, ThemedImageTint, ThemedMeterTrack,
-        ThemedPanel, ThemedPanelHead, ThemedRadius, ThemedRoleBorder, ThemedRoleFill,
-        ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag, ThemedText, ThemedTextShadow,
-        ThemedToggle, Tooltip, TooltipPanel, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType,
-        UiText, VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX,
-        LIST_PANEL_W, POPUP_ICON_PX, TABLE_ICON_PX,
+        RecipeTallyType, RowAlign, SegmentedSkin, Select, SelectChanged, SelectDimmed, SelectIcon,
+        SelectIcons, SelectLabel, SelectLabelIcon, Selected, Short, SliderBlock, SliderFill,
+        SliderTrack, StateChip, StateChipLabel, StateChipType, TabLabel, TableColumn, TableHead,
+        TableHeadCell, TableRow, TableSort, TableSortChanged, TextField, TextFieldError,
+        TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldSystems, TextFieldValue,
+        TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill, ThemedImageTint,
+        ThemedMeterTrack, ThemedPanel, ThemedPanelHead, ThemedRadius, ThemedRoleBorder,
+        ThemedRoleFill, ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag, ThemedText,
+        ThemedTextShadow, ThemedToggle, Tooltip, TooltipPanel, TreeCaret, TreeRowSpec, UiPaintType,
+        UiSurfaceType, UiText, VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS,
+        ICON_BUTTON_PX, LIST_PANEL_W, POPUP_ICON_PX, TABLE_ICON_PX,
     };
 }
 
@@ -161,11 +162,7 @@ use self::{
     },
     tooltip::{spawn_tooltip_panel, sync_tooltips},
 };
-use crate::{
-    font::UiFont,
-    input_mode::{owns_or_enters, InputMode},
-    theme::UiThemeSystems,
-};
+use crate::{font::UiFont, theme::UiThemeSystems};
 
 /// The kit's state reconcilers ([`VerbGate`], [`Short`], [`amount_row`],
 /// [`bar`], [`data_table`], [`recipe_card`]). Order a system that writes those components before this set to
@@ -185,6 +182,7 @@ pub struct UiText;
 /// Wire the button colour observers, the theme reconcilers and the font router.
 pub(crate) fn build(app: &mut App) {
     app.add_message::<KeyboardInput>();
+    app.add_message::<bevy::window::WindowEvent>();
     app.add_message::<TextFieldSubmitted>();
 
     // Hover is a fact of every button, not a choice of the spawn site: a
@@ -252,13 +250,10 @@ pub(crate) fn build(app: &mut App) {
             sync_slider_tracks.after(reconcile_slider_track_themes),
             (
                 one_field_holds_the_focus.before(text_field_keyboard),
-                // The field is Insert's owner, so it types under Insert and
-                // under Normal - the frame a click gives it the caret, the
-                // arbiter has not resolved yet. What it does NOT do is type
-                // under a mode above its own: a keybind capture takes the
-                // keyboard off a focused field like it takes it off everything
-                // else.
-                text_field_keyboard.run_if(owns_or_enters(InputMode::Insert)),
+                // Every frame, never behind a run condition: a reader that
+                // skips frames keeps its place and types old keys later. The
+                // mode check is inside.
+                text_field_keyboard,
                 paint_text_fields,
             )
                 .in_set(TextFieldSystems),

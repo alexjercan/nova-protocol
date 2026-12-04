@@ -351,7 +351,8 @@ pub(crate) enum ShipRowKindType {
         /// The Job choice ([`job_choices`]) its station can run.
         jobs: Vec<(ShipJobType, Option<WorkerRunType>)>,
         /// Its Ore choice ([`ore_choice`]) of the ore its books keep, while
-        /// its job is Mine or Idle.
+        /// its job is Mine or Mine is off for that ore: a Mine draft
+        /// ([`ShipRow::mine_draftable`]) shows it then.
         ores: Option<OreChoice>,
         /// Its station's Trade targets, while it flies a Trade run.
         targets: Option<TargetsView>,
@@ -449,6 +450,23 @@ pub(crate) struct ShipFilter {
 }
 
 impl ShipRow {
+    /// Whether Mine on this station ship opens a draft of its Ore select
+    /// and starts nothing: it is off Mine, Mine is off as no rock of its
+    /// kept ore stands in reach, and a rock of another ore does. The
+    /// draft's Ore pick puts it on Mine ([`StationLedgerCommand::Ore`]).
+    pub(crate) fn mine_draftable(&self) -> bool {
+        let ShipRowKindType::Worker { jobs, ores, .. } = &self.kind else {
+            return false;
+        };
+        self.job != ShipJobType::Mine
+            && jobs
+                .iter()
+                .any(|(job, run)| *job == ShipJobType::Mine && run.is_none())
+            && ores
+                .as_ref()
+                .is_some_and(|ores| ores.options.iter().any(|option| option.open))
+    }
+
     /// An offer whose deals the station keeps for its allies.
     pub(crate) fn allies_only(&self) -> bool {
         matches!(
@@ -959,10 +977,13 @@ impl ShipsReads<'_, '_> {
                 let targets = (row.job == ShipJobType::Trade)
                     .then(|| self.targets(station_id, &station.name, ledger))
                     .flatten();
-                let ores = matches!(row.job, ShipJobType::Mine | ShipJobType::Idle)
+                let jobs = self.job_options(station_id, &record.ore);
+                let mine_off = jobs
+                    .iter()
+                    .any(|(job, run)| *job == ShipJobType::Mine && run.is_none());
+                let ores = (row.job == ShipJobType::Mine || mine_off)
                     .then(|| self.ore_options(station_id, &record.ore))
                     .flatten();
-                let jobs = self.job_options(station_id, &record.ore);
                 row.kind = ShipRowKindType::Worker {
                     station: station_id.clone(),
                     worker: worker_id.clone(),

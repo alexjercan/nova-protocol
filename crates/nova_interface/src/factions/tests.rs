@@ -82,7 +82,6 @@ fn rows(
         now,
         docked_at,
         own_credits,
-        distance: &|_| None,
     }
     .rows()
 }
@@ -165,14 +164,13 @@ fn the_ceasefire_section_reads_each_of_its_five_states() {
     };
 
     // Not docked at a station that takes it: At names it, the verb is
-    // disabled, not hidden.
+    // tagged DOCK, not hidden.
     let undocked = ceasefire(None, price);
     assert_eq!(undocked.price, price);
     assert_eq!(undocked.at, ["STN-1"], "the Enemy's own station takes none");
     assert!(!undocked.here);
     assert!(!undocked.short);
-    assert_eq!(undocked.gate, VerbGate::Disabled);
-    assert_eq!(undocked.nearest, Some((taker.clone(), "STN-1".to_string())));
+    assert_eq!(undocked.gate, VerbGate::Tagged("DOCK"));
 
     // Docked at it with the price in hand: here, and ready.
     let ready = ceasefire(Some(&taker), price);
@@ -190,7 +188,7 @@ fn the_ceasefire_section_reads_each_of_its_five_states() {
     // not here.
     assert!(!ceasefire(Some(&own), price).here);
 
-    // No charted station takes it: At is empty, nothing to open, disabled.
+    // No charted station takes it: At is empty, tagged NO SELLER.
     let mut alone = Chart::default();
     alone.find_station(&own, false, false, Some(enemy), 0.0);
     let none = row_of(&rows(&alone, &stances, 0.0, None, price), enemy)
@@ -198,8 +196,7 @@ fn the_ceasefire_section_reads_each_of_its_five_states() {
         .clone()
         .expect("a table Enemy has a Ceasefire");
     assert!(none.at.is_empty());
-    assert_eq!(none.nearest, None);
-    assert_eq!(none.gate, VerbGate::Disabled);
+    assert_eq!(none.gate, VerbGate::Tagged("NO SELLER"));
     assert_eq!(none.price, price, "the price shows with no taker");
 
     // Not Enemy: no Ceasefire.

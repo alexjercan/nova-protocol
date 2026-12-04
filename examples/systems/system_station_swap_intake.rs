@@ -19,7 +19,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 0 | `outcome: a generated station offers the wide intake as a swap` | the station's build list names the wide intake; its Catalogue detail offers `Swap <code>`, enabled, and its Build card reads the price the payment rule plans |
+//! | 0 | `outcome: a generated station offers the wide intake as a swap` | the station's build list names the wide intake; its Catalogue detail offers `Swap <code>`, enabled, and its Craft card reads the price the payment rule plans |
 //! | 1 | `outcome: an intake swap keeps the hold` | the hold's stacks and capacity are as they were; the mounted section is the wide intake at full health under its old code; the player's credits fell by the quoted price, which reached the station; `OnSwapped` fired once |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
@@ -614,7 +614,7 @@ mod walk {
         );
         let label = texts_under(world, swap);
         let card = shown_named(world, HULL_BUILD_CARD)
-            .expect("station swap intake probe: the detail has its Build card");
+            .expect("station swap intake probe: the detail has its Craft card");
         let card = texts_under(world, card);
         let (swap_label, price) = (format!("Swap {code}"), cr_text(quoted));
         assert!(

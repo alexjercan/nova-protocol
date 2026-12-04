@@ -104,11 +104,17 @@ impl NodeRow {
     }
 }
 
+/// The tooltip of a research work time: it is no finish time.
+pub(crate) const WORK_TIME_TIP: &str =
+    "Work at one unit at a time, with the packs on hand. Time waiting for packs is not counted.";
+
 /// One research pack in the station's hold against its whole queue.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PackRow {
     pub(crate) item: ItemDesignId,
     pub(crate) name: String,
+    /// The item's category, for its icon and tint.
+    pub(crate) category: ItemCategoryType,
     /// In the station's hold.
     pub(crate) have: u32,
     /// What the units not done of every queued node still spend.
@@ -121,8 +127,6 @@ pub(crate) struct StationResearchView {
     pub(crate) id: GeneratedBodyId,
     pub(crate) name: String,
     pub(crate) tier: CraftTierType,
-    /// Nodes done, and the nodes in the tree.
-    pub(crate) done: (usize, usize),
     /// Every node in tree order.
     pub(crate) nodes: Vec<NodeRow>,
     /// The queue, head first.
@@ -206,11 +210,11 @@ pub(crate) fn station_research(
     for node in tree.iter() {
         for item in node.packs.keys() {
             if !packs.iter().any(|row| row.item == *item) {
+                let design = items.get(item);
                 packs.push(PackRow {
                     item: item.clone(),
-                    name: items
-                        .get(item)
-                        .map_or_else(|| item.to_string(), |design| design.name.clone()),
+                    name: design.map_or_else(|| item.to_string(), |design| design.name.clone()),
+                    category: design.map_or(ItemCategoryType::Research, |design| design.category),
                     have: hold.count(item),
                     queue: 0,
                 });
@@ -232,7 +236,6 @@ pub(crate) fn station_research(
         id: id.clone(),
         name,
         tier: tree.tier(&held.0),
-        done: (held.0.len(), tree.iter().count()),
         nodes,
         queue: ledger.research_queue.clone(),
         bonuses: ResearchStatType::ALL

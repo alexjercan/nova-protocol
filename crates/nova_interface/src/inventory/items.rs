@@ -266,7 +266,6 @@ pub(crate) struct RowView {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SectionView {
     title: String,
-    count: String,
     /// Your ship's hold meter: fill, figure and unit.
     meter: Option<(u32, String, String)>,
     /// The Target select's places, with the shown one; empty for Your ship.
@@ -650,15 +649,6 @@ fn spawn_head(head: &mut ChildSpawnerCommands, view: &HeadView) {
     });
 }
 
-/// `14 items`, `1 item`.
-fn items_count(count: usize) -> String {
-    if count == 1 {
-        "1 item".to_string()
-    } else {
-        format!("{count} items")
-    }
-}
-
 /// The label a place reads in the Target select: the docked partner's
 /// `<name> Market` while it trades, the bare name of a station the player
 /// owns, `<name> Hold` for any other ship or wreck; `<name> Storage`; an own
@@ -918,7 +908,6 @@ pub(crate) fn update_inventory_view(
     let own_name = ships.name_or(pair.own, "Your ship");
     let own_view = SectionView {
         title: ships.own_label(pair),
-        count: items_count(own_rows.len()),
         meter: Some((
             u32::try_from(used * 1000 / capacity.max(1)).unwrap_or(1000),
             load,
@@ -988,7 +977,6 @@ pub(crate) fn update_inventory_view(
             .collect();
         SectionView {
             title: "Target".to_string(),
-            count: items_count(rows.len()),
             meter: None,
             source_at: sources.iter().position(|each| *each == source).unwrap_or(0),
             sources: labels,
@@ -1318,7 +1306,7 @@ fn rebuild_section(
     if let Some(head) = head {
         commands.entity(head).with_children(|head| match side {
             TableSideType::Own => {
-                spawn_block_header(head, view.title.clone(), view.count.clone(), |slot| {
+                spawn_block_header(head, view.title.clone(), "", |slot| {
                     spawn_section_slot(slot, view);
                 });
             }
@@ -1387,7 +1375,7 @@ fn spawn_section_slot(slot: &mut ChildSpawnerCommands, view: &SectionView) {
 }
 
 /// The Target table's head: the title, the Target select of every place
-/// the player can move to or read, the row count, then the right slot.
+/// the player can move to or read, then the right slot.
 fn spawn_target_head(head: &mut ChildSpawnerCommands, view: &SectionView) {
     head.spawn(Node {
         flex_direction: FlexDirection::Row,
@@ -1429,12 +1417,6 @@ fn spawn_target_head(head: &mut ChildSpawnerCommands, view: &SectionView) {
                 }
             },
         );
-        row.spawn((
-            BlockCount,
-            text(view.count.clone(), TextRole::Label),
-            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-            Pickable::IGNORE,
-        ));
         row.spawn((
             BlockHead,
             Node {
