@@ -193,7 +193,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Ships pane: a miner's Ore picks Nearest or one ore in reach, each in its own colour; it cuts only that ore and idles when none is left. Other jobs and saves keep the pick.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out from anywhere, buys slots, lists its slots, research queue, stock and ships, and Shows on map. Buy station docked.
-- Production pane: every slot of your stations on one table, with state, progress, missing input and time left. The detail picks an empty slot's recipe, else names it with Stop.
+- Production pane: every slot of your stations on one table, with state, progress, missing input, time left. An empty slot lists recipes as icon rows, locked dim; a set one shows its name and Stop.
+- Production pane: a `+` row arms a slot buy; Confirm in the detail buys it once the slot, price and balance still match. Esc, Cancel, another button, pane switch or close cancels it.
 - Research pane after Production: an owned station's tree with a line per need, panned on both axes, a Queue overlay at its foot, Research, Cancel, First, Up and Down. A Locked node queues its needs.
 - Stations hub Research section with Show in Research, and a Map Open in Research row for an owned station: each opens Research on that station.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.

@@ -11,8 +11,8 @@
 //!   its hold has no Steel, so it is Blocked), slot 3 is empty;
 //! - OUTPOST, a station you own 7 km off, takes [`OUTPOST_IRON`] Iron ore
 //!   into its hold and its one slot makes Iron plate. Its research drops to
-//!   the tree's root, which opens T1 only, so its recipe select shows every
-//!   T2 and T3 recipe dim with its tier chip.
+//!   the tree's root, which opens T1 only, so its recipe table shows every
+//!   T2 and T3 recipe muted with its tier chip.
 //!
 //! What to try:
 //!
@@ -23,14 +23,18 @@
 //!    stay;
 //! 3. pick a row: above the slot's recipe card, which counts what HOME
 //!    holds against what a batch needs, an empty slot shows the recipe
-//!    select and a slot that runs a recipe, Running or Blocked, its name and
-//!    Stop. Pick a recipe for the empty slot: its name and Stop take the
-//!    select's place; Stop empties the slot and the select comes back. Stop
-//!    OUTPOST's slot: its select lists Steel and the other T2 and T3 recipes
-//!    dim, with the tier chip, and they take no pick;
+//!    table and a slot that runs a recipe, Running or Blocked, its name and
+//!    Stop. Click a recipe row for the empty slot: its name and Stop take the
+//!    table's place; Stop empties the slot and the table comes back. Stop
+//!    OUTPOST's slot: its table lists Steel and the other T2 and T3 recipes
+//!    muted, with the tier chip, and they take no click;
 //! 4. on the Stations tab HOME's Production block lists the slots, Show in
 //!    Production comes back with HOME's slots only, and Buy slot buys slot 4
-//!    and stays up for slot 5 at 35,000 cr.
+//!    and stays up for slot 5 at 35,000 cr;
+//! 5. in Production the `+` row under HOME's slots arms the buy of slot 5:
+//!    the detail shows its price, your balance, Cancel and Confirm, and
+//!    nothing is spent. `Esc`, Cancel or any other button cancels it;
+//!    Confirm buys the slot.
 //!
 //! ```text
 //! nix develop --command cargo run --example production_sandbox --features debug
@@ -38,13 +42,16 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk waits for the slots, checks the rows and the filters, picks a recipe
-//! for the empty slot and checks that its name and Stop replace the select,
-//! Stops it and checks that the select comes back, checks that the Blocked
-//! slot shows its name and Stop and no select, buys HOME's fourth slot from the Stations tab, checks
-//! that Buy slot stays up for the fifth at the list's last step on, and
-//! shoots `production-game.png` and, in the Hardware theme,
+//! for the empty slot and checks that its name and Stop replace the table,
+//! Stops it and checks that the table comes back, checks that the Blocked
+//! slot shows its name and Stop and no table, buys HOME's fourth slot from the Stations tab, checks
+//! that Buy slot stays up for the fifth at the list's last step on, clicks
+//! HOME's `+` row and checks that it arms the buy and spends nothing
+//! (`production-buy-armed.png`), cancels it with `Esc`, arms it again and
+//! Confirms, and checks that HOME has five slots. Before the Stations tab it shoots
+//! `production-game.png` and, in the Hardware theme,
 //! `production-game-hardware.png` with `NOVA_CAPTURE=1`. Then it stops
-//! OUTPOST's slot, opens its recipe select, checks that Steel is dim and takes no pick, and
+//! OUTPOST's slot, checks that its recipe table holds Steel muted and disabled, and
 //! shoots `production-picker-hardware.png` and `production-picker.png`, and
 //! exits.
 
@@ -136,9 +143,18 @@ fn stage_the_slots(world: &mut World) {
     }
     if !world.resource::<SlotStaging>().bought {
         world.resource_mut::<SlotStaging>().bought = true;
-        for _ in 1..HOME_SLOTS {
+        // The buys apply in order this frame, so each pays the price that
+        // follows the `owned` slots before it.
+        for owned in 1..HOME_SLOTS {
+            let price_cr = world
+                .resource::<GamePriceTable>()
+                .0
+                .stations
+                .next_slot_price_cr(owned)
+                .expect("production_sandbox: the price table prices HOME's slots");
             world.write_message(StationLedgerCommand::BuySlot {
                 station: body_id(HOME_ID),
+                price_cr,
             });
         }
         return;
@@ -198,9 +214,10 @@ mod smoke {
         nova_interface::{
             pane::InterfacePaneType,
             production::prelude::{
-                ProductionRuntime, SlotKey, PRODUCTION_DETAIL, PRODUCTION_HEAD_STATE,
-                PRODUCTION_HEAD_STATION, PRODUCTION_RECIPE, PRODUCTION_RECIPE_NAME,
-                PRODUCTION_ROW_PREFIX, PRODUCTION_STATE_PREFIX, PRODUCTION_STOP,
+                ProductionRuntime, SlotKey, PRODUCTION_ADD_SLOT_PREFIX, PRODUCTION_BUY_CONFIRM,
+                PRODUCTION_DETAIL, PRODUCTION_HEAD_STATE, PRODUCTION_HEAD_STATION,
+                PRODUCTION_RECIPE_NAME, PRODUCTION_RECIPE_ROW_PREFIX, PRODUCTION_ROW_PREFIX,
+                PRODUCTION_STATE_PREFIX, PRODUCTION_STOP,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_BUY_SLOT, STATIONS_SHOW_PRODUCTION,
@@ -208,7 +225,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{EllipsisText, Tooltip, TooltipPanel},
+        prelude::{EllipsisText, TableRow, Tooltip, TooltipPanel},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -229,8 +246,13 @@ mod smoke {
     const HARDWARE_SHOT: &str = "production-game-hardware.png";
     const PICKER_HARDWARE_SHOT: &str = "production-picker-hardware.png";
     const PICKER_PHOSPHOR_SHOT: &str = "production-picker.png";
-    /// The longer recipe the head round runs in HOME's empty slot.
+    const ARMED_SHOT: &str = "production-buy-armed.png";
+    /// The longer recipe the head round runs in HOME's empty slot, by name
+    /// and by id.
     const LONG_RECIPE: &str = "Research pack";
+    const LONG_RECIPE_ID: &str = "base/research_pack";
+    /// The T2 recipe OUTPOST's T1 research leaves locked.
+    const LOCKED_RECIPE: &str = "base/steel";
 
     /// The left edges of the detail head's station cell, its tag, the state
     /// cell and its chip, by theme, as the theme's first head laid them out.
@@ -313,6 +335,35 @@ mod smoke {
             .any(|(each, disabled)| each.as_str() == name && !disabled)
     }
 
+    /// The name of HOME's `+` row.
+    fn add_row() -> String {
+        format!("{PRODUCTION_ADD_SLOT_PREFIX}{}", body_id(HOME_ID))
+    }
+
+    /// The armed `+` row bought nothing: HOME keeps four slots, and the
+    /// detail shows slot 5's price, the balance, Cancel and Confirm.
+    fn assert_the_armed_buy(world: &mut World) {
+        assert_eq!(
+            books(world, HOME_ID).map(|books| books.slots.len()),
+            Some(4),
+            "production_sandbox: the first press on + buys nothing"
+        );
+        let detail = texts_under(world, PRODUCTION_DETAIL);
+        for word in ["Slot 5", "Price", "35,000", "You have", "Cancel", "Confirm"] {
+            assert!(
+                detail.iter().any(|text| text == word),
+                "production_sandbox: the armed buy reads {word}: {detail:?}"
+            );
+        }
+        assert!(
+            detail
+                .iter()
+                .any(|text| text.starts_with("Buy slot 5 at ") && text.ends_with(" for 35,000 cr?")),
+            "production_sandbox: the armed buy asks before it spends: {detail:?}"
+        );
+        info!("production_sandbox: PASS the first press on + arms the buy and spends nothing");
+    }
+
     /// The rows read HOME's three slots then OUTPOST's one, Torpedo
     /// Blocked on Steel and slot 3 Empty and Idle.
     fn assert_the_rows(world: &mut World) {
@@ -344,33 +395,27 @@ mod smoke {
         info!("production_sandbox: PASS one row per slot with its state and missing input");
     }
 
-    /// A node named `name` is spawned.
-    fn named(world: &mut World, name: &str) -> bool {
-        let mut names = world.query::<&Name>();
-        names.iter(world).any(|each| each.as_str() == name)
-    }
-
-    /// The recipe name reads `recipe` and no recipe select is up.
-    fn assert_the_name_in_place_of_the_select(world: &mut World, recipe: &str) {
+    /// The recipe name reads `recipe` and no recipe table is up.
+    fn assert_the_name_in_place_of_the_table(world: &mut World, recipe: &str) {
         assert_eq!(
             texts_under(world, PRODUCTION_RECIPE_NAME),
             [recipe],
             "production_sandbox: the detail names the slot's recipe"
         );
         assert!(
-            !named(world, PRODUCTION_RECIPE),
-            "production_sandbox: a slot that runs a recipe shows no recipe select"
+            rows_named(world, PRODUCTION_RECIPE_ROW_PREFIX).is_empty(),
+            "production_sandbox: a slot that runs a recipe shows no recipe table"
         );
     }
 
     /// The detail of the picked Blocked Torpedo slot: its name and a live
-    /// Stop in place of the select, the card counts what HOME holds.
+    /// Stop in place of the table, the card counts what HOME holds.
     fn assert_the_detail(world: &mut World) {
         assert!(
             live(world, PRODUCTION_STOP),
             "production_sandbox: Stop is live on a slot that runs a recipe"
         );
-        assert_the_name_in_place_of_the_select(world, "Torpedo");
+        assert_the_name_in_place_of_the_table(world, "Torpedo");
         let detail = texts_under(
             world,
             nova_protocol::nova_interface::production::prelude::PRODUCTION_DETAIL,
@@ -383,7 +428,7 @@ mod smoke {
         }
         info!(
             "production_sandbox: PASS the Blocked slot's detail holds its name, Stop and the \
-             recipe card, and no select"
+             recipe card, and no table"
         );
     }
 
@@ -565,18 +610,12 @@ mod smoke {
         script
             .step("production sandbox: pick HOME's empty slot for the longer recipe")
             .on_enter(|world: &mut World| pick(world, HOME_ID, 2))
-            .until(ui_node_present(PRODUCTION_RECIPE))
+            .until(ui_node_present(recipe_row(LONG_RECIPE_ID)))
             .deadline(BEAT_SECS)
             .add()
             .click_named(
-                "production sandbox: open the empty slot's recipe list for the head",
-                PRODUCTION_RECIPE,
-                ui_node_present(option(LONG_RECIPE)),
-                BEAT_SECS,
-            )
-            .click_named(
                 "production sandbox: run the longer recipe",
-                &option(LONG_RECIPE),
+                &recipe_row(LONG_RECIPE_ID),
                 ui_node_present(PRODUCTION_RECIPE_NAME),
                 BEAT_SECS,
             )
@@ -627,9 +666,9 @@ mod smoke {
         theme_beat(script, PHOSPHOR_THEME_ID)
     }
 
-    /// The name of a select's list row for `option`.
-    fn option(option: &str) -> String {
-        format!("Select Option {option}")
+    /// The name of the recipe table's row for `recipe`.
+    fn recipe_row(recipe: &str) -> String {
+        format!("{PRODUCTION_RECIPE_ROW_PREFIX}{recipe}")
     }
 
     /// HOME's slot `slot` runs `recipe`.
@@ -650,14 +689,14 @@ mod smoke {
         station_void::open_pane(world, InterfacePaneType::Production);
     }
 
-    /// OUTPOST's open recipe select at the T1 floor: Iron plate is live,
-    /// Steel is dim with its T2 chip and its button takes no pick.
+    /// OUTPOST's recipe table at the T1 floor: Iron plate is live, Steel is
+    /// muted with its T2 chip and its row takes no click.
     fn assert_the_dim_options(world: &mut World) {
         assert!(
-            live(world, &option("Iron plate")),
-            "production_sandbox: OUTPOST's select offers Iron plate"
+            live(world, &recipe_row(OUTPOST_RECIPE)),
+            "production_sandbox: OUTPOST's table offers Iron plate"
         );
-        let steel = option("Steel");
+        let steel = recipe_row(LOCKED_RECIPE);
         let disabled = world
             .query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
             .iter(world)
@@ -666,15 +705,25 @@ mod smoke {
         assert_eq!(
             disabled,
             Some(true),
-            "production_sandbox: OUTPOST's select lists Steel, disabled"
+            "production_sandbox: OUTPOST's table lists Steel, disabled"
+        );
+        let muted = world
+            .query::<(&Name, &TableRow)>()
+            .iter(world)
+            .find(|(name, _)| name.as_str() == steel)
+            .map(|(_, row)| row.muted);
+        assert_eq!(
+            muted,
+            Some(true),
+            "production_sandbox: OUTPOST's Steel row is muted"
         );
         let texts = texts_under(world, &steel);
         assert_eq!(
             texts,
             ["Steel", "T2"],
-            "production_sandbox: the dim Steel option carries its tier chip"
+            "production_sandbox: the muted Steel row carries its tier chip"
         );
-        info!("production_sandbox: PASS OUTPOST's select lists Steel dim with {texts:?}");
+        info!("production_sandbox: PASS OUTPOST's table lists Steel muted with {texts:?}");
     }
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
@@ -695,29 +744,23 @@ mod smoke {
             .add()
             .step("production sandbox: open the Production tab on HOME's slot 3")
             .on_enter(|world: &mut World| pick(world, HOME_ID, 2))
-            .until(ui_node_present(PRODUCTION_RECIPE))
+            .until(ui_node_present(recipe_row(PICKED_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
             .click_named(
-                "production sandbox: open the empty slot's recipe list",
-                PRODUCTION_RECIPE,
-                ui_node_present(option("Frame")),
-                BEAT_SECS,
-            )
-            .click_named(
                 "production sandbox: run Frame in slot 3",
-                &option("Frame"),
+                &recipe_row(PICKED_RECIPE),
                 when(|world| home_slot_makes(world, 2, PICKED_RECIPE)),
                 BEAT_SECS,
             )
-            .step("production sandbox: the name and Stop replace the select")
+            .step("production sandbox: the name and Stop replace the table")
             .until(ui_node_present(PRODUCTION_RECIPE_NAME))
             .deadline(BEAT_SECS)
             .add()
             .step("production sandbox: check the picked slot's detail")
             .on_enter(|world: &mut World| {
-                assert_the_name_in_place_of_the_select(world, "Frame");
-                info!("production_sandbox: PASS a pick shows the recipe's name and Stop, no select");
+                assert_the_name_in_place_of_the_table(world, "Frame");
+                info!("production_sandbox: PASS a pick shows the recipe's name and Stop, no table");
             })
             .until(frames(1))
             .add()
@@ -729,8 +772,8 @@ mod smoke {
                 }),
                 BEAT_SECS,
             )
-            .step("production sandbox: the select comes back on the stopped slot")
-            .until(ui_node_present(PRODUCTION_RECIPE))
+            .step("production sandbox: the table comes back on the stopped slot")
+            .until(ui_node_present(recipe_row(PICKED_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
             .step("production sandbox: the pick and Stop landed")
@@ -855,6 +898,83 @@ mod smoke {
             })
             .until(frames(1))
             .add()
+            .click_named(
+                "production sandbox: arm HOME's + row",
+                &add_row(),
+                ui_node_present(PRODUCTION_BUY_CONFIRM),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the armed buy")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the armed buy and shoot")
+            .on_enter(|world: &mut World| {
+                assert_the_armed_buy(world);
+                shoot(world, ARMED_SHOT);
+            })
+            .until(shot_written(ARMED_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("production sandbox: Esc cancels the armed buy")
+            .on_enter(press_key(KeyCode::Escape))
+            .until(nova_autopilot::prelude::not(ui_node_present(
+                PRODUCTION_BUY_CONFIRM,
+            )))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: let Esc up")
+            .on_enter(release_key(KeyCode::Escape))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the cancel")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    books(world, HOME_ID).map(|books| books.slots.len()),
+                    Some(4),
+                    "production_sandbox: Esc buys nothing"
+                );
+                assert!(
+                    rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
+                    "production_sandbox: Esc takes Confirm down"
+                );
+                info!("production_sandbox: PASS Esc cancels an armed slot buy and spends nothing");
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "production sandbox: arm HOME's + row again",
+                &add_row(),
+                ui_node_present(PRODUCTION_BUY_CONFIRM),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the second arm")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "production sandbox: Confirm the slot buy",
+                PRODUCTION_BUY_CONFIRM,
+                when(|world| books(world, HOME_ID).is_some_and(|books| books.slots.len() == 5)),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the bought slot")
+            .until(ui_node_present(format!("{PRODUCTION_ROW_PREFIX}HOME-5")))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: check the bought slot")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
+                    "production_sandbox: Confirm disarms the buy"
+                );
+                assert_eq!(
+                    rows_named(world, PRODUCTION_ROW_PREFIX),
+                    ["HOME-1", "HOME-2", "HOME-3", "HOME-4", "HOME-5"],
+                    "production_sandbox: Confirm adds HOME's fifth slot"
+                );
+                info!("production_sandbox: PASS Confirm buys the armed slot once");
+            })
+            .until(frames(1))
+            .add()
             .step("production sandbox: open OUTPOST's slot")
             .on_enter(|world: &mut World| pick(world, OUTPOST_ID, 0))
             .until(ui_node_present(PRODUCTION_STOP))
@@ -868,20 +988,11 @@ mod smoke {
                 }),
                 BEAT_SECS,
             )
-            .step("production sandbox: OUTPOST's select comes back")
-            .until(ui_node_present(PRODUCTION_RECIPE))
+            .step("production sandbox: OUTPOST's table comes back")
+            .until(ui_node_present(recipe_row(LOCKED_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
             .step("production sandbox: settle OUTPOST's slot")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .click_named(
-                "production sandbox: open OUTPOST's recipe list",
-                PRODUCTION_RECIPE,
-                ui_node_present(option("Steel")),
-                BEAT_SECS,
-            )
-            .step("production sandbox: settle the recipe list")
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("production sandbox: check the dim options")

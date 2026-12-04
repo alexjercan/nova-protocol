@@ -299,10 +299,10 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
 }
 
 /// Owner report 2026-11-27: the Production selects made no sound when they
-/// opened. The Station select of the head and the Recipe select of the
-/// detail click as they open, as every kit select does.
+/// opened. The Station select of the head clicks as it opens, as every kit
+/// select does, and a live recipe row of the detail clicks as it is picked.
 #[test]
-fn the_station_and_recipe_selects_click_when_they_open() {
+fn the_station_select_and_a_recipe_row_click() {
     use bevy::{ecs::system::RunSystemOnce, ui_widgets::Activate};
     use nova_sound::prelude::UiSfx;
     use nova_ui::{
@@ -317,7 +317,7 @@ fn the_station_and_recipe_selects_click_when_they_open() {
     };
 
     let fixture = Fixture::new();
-    // The recipe select shows on an empty slot only.
+    // The recipe table shows on an empty slot only.
     let row = fixture
         .rows()
         .into_iter()
@@ -340,7 +340,12 @@ fn the_station_and_recipe_selects_click_when_they_open() {
     };
     let detail = SlotDetail {
         row,
-        recipes: vec![(rounds_recipe().id, "PDC round".to_string(), None)],
+        recipes: vec![(
+            rounds_recipe().id,
+            "PDC round".to_string(),
+            ItemCategoryType::Ammo,
+            None,
+        )],
         needs: Vec::new(),
         makes: None,
     };
@@ -362,7 +367,8 @@ fn the_station_and_recipe_selects_click_when_they_open() {
         app.update();
     }
     let _ = take_cues(&mut app);
-    for name in [PRODUCTION_STATION_FILTER, PRODUCTION_RECIPE] {
+    let recipe_row = format!("{PRODUCTION_RECIPE_ROW_PREFIX}{}", rounds_recipe().id);
+    for name in [PRODUCTION_STATION_FILTER, recipe_row.as_str()] {
         let world = app.world_mut();
         let select = world
             .query::<(Entity, &Name)>()

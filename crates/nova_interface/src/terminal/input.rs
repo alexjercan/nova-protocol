@@ -33,6 +33,7 @@ use crate::{
     hull::{HullRuntime, HullSubjectType, HullViewSubject, HullViewType},
     jobs::JobsRuntime,
     pane::InterfacePaneType,
+    production::ProductionRuntime,
     ships::close_hull_info,
 };
 
@@ -52,6 +53,7 @@ pub(crate) struct InterfaceLevels<'w> {
     subject: Option<Res<'w, HullViewSubject>>,
     craft: Option<ResMut<'w, CraftRuntime>>,
     deals: Option<ResMut<'w, DealsRuntime>>,
+    production: Option<ResMut<'w, ProductionRuntime>>,
 }
 
 impl InterfaceLevels<'_> {
@@ -62,8 +64,8 @@ impl InterfaceLevels<'_> {
 
     /// Leave the innermost level the open pane has: a part in hand, the
     /// Hull page's Catalogue view, a Jobs confirm, the hull Info, the
-    /// Inventory's Craft view, or an armed
-    /// station buy. Returns whether one was left. Each level
+    /// Inventory's Craft view, an armed
+    /// station buy or an armed slot buy. Returns whether one was left. Each level
     /// belongs to one pane, so a stale one on another pane does not eat the
     /// press.
     fn leave_one(&mut self) -> bool {
@@ -102,9 +104,12 @@ impl InterfaceLevels<'_> {
                 .deals
                 .as_mut()
                 .is_some_and(|deals| std::mem::take(&mut deals.confirm_buy)),
+            InterfacePaneType::Production => self
+                .production
+                .as_mut()
+                .is_some_and(|production| production.armed.take().is_some()),
             InterfacePaneType::Map
             | InterfacePaneType::Ships
-            | InterfacePaneType::Production
             | InterfacePaneType::Research
             | InterfacePaneType::Factions => false,
         }

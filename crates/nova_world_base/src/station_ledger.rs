@@ -390,13 +390,14 @@ fn batch_needs(recipe: &RecipeDesign) -> BTreeMap<&ItemDesignId, u32> {
 }
 
 /// Buy `ledger`'s next production slot from the player's `balance` at its
-/// price under `rule`. Returns the price paid; refused, changing nothing,
-/// while the balance is short or once the price does not fit in a `u32` of
-/// credits.
+/// price under `rule`, which must be `agreed_cr`. Returns the price paid;
+/// refused, changing nothing, when the price is not `agreed_cr`, while the
+/// balance is short or once the price does not fit in a `u32` of credits.
 pub fn buy_slot(
     ledger: &mut StationLedger,
     balance: &mut u32,
     rule: &StationEconomyRule,
+    agreed_cr: u32,
 ) -> Result<u32, String> {
     let Some(price_cr) = rule.next_slot_price_cr(ledger.slots.len()) else {
         return Err(format!(
@@ -405,6 +406,12 @@ pub fn buy_slot(
             u32::MAX
         ));
     };
+    if price_cr != agreed_cr {
+        return Err(format!(
+            "slot {} costs {price_cr} cr, not the agreed {agreed_cr} cr",
+            ledger.slots.len() + 1
+        ));
+    }
     if *balance < price_cr {
         return Err(format!(
             "{} cr is short of the {price_cr} cr slot price",
@@ -1130,11 +1137,16 @@ pub enum StationLedgerCommand {
     },
     /// Buy the station's next production slot, empty, at its price
     /// ([`StationEconomyRule::next_slot_price_cr`]) from the player ship's
-    /// balance. Works from anywhere; refused while the balance is short or
-    /// once the price does not fit in a `u32` of credits.
+    /// balance. Works from anywhere; refused while the balance is short,
+    /// once the price does not fit in a `u32` of credits, or when the price
+    /// is not `price_cr`.
     BuySlot {
         /// The station.
         station: GeneratedBodyId,
+        /// The price the player agreed to: the slot's price when the button
+        /// was drawn. A next slot whose price is not this one refuses the
+        /// buy, so it never charges a price the player did not see.
+        price_cr: u32,
     },
     /// Settle the books and change nothing: the Ships and Stations tabs read a
     /// station this way when it opens or picks it.
@@ -1265,7 +1277,7 @@ impl StationLedgerCommand {
             | Self::Keep { station, .. }
             | Self::Ignore { station, .. }
             | Self::Make { station, .. }
-            | Self::BuySlot { station }
+            | Self::BuySlot { station, .. }
             | Self::Settle { station }
             | Self::Research { station, .. }
             | Self::CancelResearch { station, .. }
@@ -1725,12 +1737,12 @@ pub(crate) fn apply_station_ledger_commands(
                     }
                 }
             }
-            StationLedgerCommand::BuySlot { .. } => {
+            StationLedgerCommand::BuySlot { price_cr, .. } => {
                 let Ok(mut own) = player.single_mut() else {
                     warn!("station ledger: {command:?} refused: no player ship");
                     continue;
                 };
-                match buy_slot(ledger, &mut own.0, &table.0.stations) {
+                match buy_slot(ledger, &mut own.0, &table.0.stations, *price_cr) {
                     Ok(price_cr) => info!(
                         "station ledger: '{id}' bought slot {} for {price_cr} cr",
                         ledger.slots.len()

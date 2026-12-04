@@ -17,7 +17,7 @@
 //! | - | - | - |
 //! | 1 | `outcome: the stations list pins the docked station and lists the owned stations` | docked at SHOP, the list reads SHOP then HOME, SHOP tagged Docked; SHOP's detail shows Buy station |
 //! | 2 | `outcome: a remote owned station takes a typed transfer and refuses one it cannot pay` | at HOME, a typed 10,000 moves In from the player to HOME; a typed amount past HOME's balance disables Out |
-//! | 3 | `outcome: a remote owned station takes recipe edits` | Show in Production opens HOME's slots; slot 1's Stop and recipe select switch it to Frame and back to Graphite |
+//! | 3 | `outcome: a remote owned station takes recipe edits` | Show in Production opens HOME's slots; slot 1's Stop and recipe table switch it to Frame and back to Graphite |
 //! | 4 | `outcome: an owned escort holds and follows from the Ships pane` | the Escort's Hold puts a `fleet_hold` helm order on it; Assignment Follow takes it off |
 //! | 5 | `outcome: an assignment homes an owned ship at a station on Idle` | the Escort's Assignment HOME puts it on HOME's books on Idle, Repeat on, off the fleet |
 //! | 6 | `outcome: a bought docked station turns into its books in place` | Buy station on SHOP makes SHOP the player's, and the same row's detail shows Credits with In |
@@ -95,7 +95,7 @@ mod walk {
         nova_interface::{
             deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
-            production::prelude::{PRODUCTION_RECIPE, PRODUCTION_STOP},
+            production::prelude::{PRODUCTION_RECIPE_ROW_PREFIX, PRODUCTION_STOP},
             ships::prelude::{SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_ROW_PREFIX},
             stations::prelude::{
                 STATIONS_CREDITS, STATIONS_DETAIL, STATIONS_IN, STATIONS_OUT, STATIONS_ROW_PREFIX,
@@ -251,9 +251,9 @@ mod walk {
             .is_some_and(|make| make.to_string() == recipe)
     }
 
-    /// The name of a select's list row for `option`.
-    fn option(option: &str) -> String {
-        format!("Select Option {option}")
+    /// The name of the recipe table's row for `recipe`.
+    fn recipe_row(recipe: &str) -> String {
+        format!("{PRODUCTION_RECIPE_ROW_PREFIX}{recipe}")
     }
 
     fn shoot_step(
@@ -500,40 +500,28 @@ mod walk {
             .click_named(
                 "ships stations: stop Graphite",
                 PRODUCTION_STOP,
-                ui_node_present(PRODUCTION_RECIPE),
-                BEAT_SECS,
-            )
-            .click_named(
-                "ships stations: open the slot's recipe list",
-                PRODUCTION_RECIPE,
-                ui_node_present(option("Frame")),
+                ui_node_present(recipe_row(OTHER_RECIPE)),
                 BEAT_SECS,
             )
             .click_named(
                 "ships stations: run Frame",
-                &option("Frame"),
+                &recipe_row(OTHER_RECIPE),
                 when(|world| home_makes(world, OTHER_RECIPE)),
                 BEAT_SECS,
             )
-            .step("ships stations: Stop takes the select's place")
+            .step("ships stations: Stop takes the table's place")
             .until(ui_node_present(PRODUCTION_STOP))
             .deadline(BEAT_SECS)
             .add()
             .click_named(
                 "ships stations: stop Frame",
                 PRODUCTION_STOP,
-                ui_node_present(PRODUCTION_RECIPE),
-                BEAT_SECS,
-            )
-            .click_named(
-                "ships stations: open the slot's recipe list again",
-                PRODUCTION_RECIPE,
-                ui_node_present(option("Graphite")),
+                ui_node_present(recipe_row(HOME_RECIPE)),
                 BEAT_SECS,
             )
             .click_named(
                 "ships stations: run Graphite again",
-                &option("Graphite"),
+                &recipe_row(HOME_RECIPE),
                 when(|world| home_makes(world, HOME_RECIPE)),
                 BEAT_SECS,
             )

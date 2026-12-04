@@ -96,6 +96,22 @@ pub(crate) struct SlotRun {
 /// hand and the output has no room.
 pub(crate) const HOLD_FULL: &str = "Hold full";
 
+/// The table's add-slot row of one owned station: the slot it buys next at
+/// the price [`StationLedgerCommand::BuySlot`] charges, and whether the
+/// player's balance covers that price.
+///
+/// [`StationLedgerCommand::BuySlot`]: nova_world_base::prelude::StationLedgerCommand::BuySlot
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct AddSlotRow {
+    pub(crate) station: GeneratedBodyId,
+    /// The station's name.
+    pub(crate) name: String,
+    /// The slot it buys, from 0.
+    pub(crate) slot: usize,
+    pub(crate) price_cr: u32,
+    pub(crate) affordable: bool,
+}
+
 /// One owned station as the rows read it.
 pub(crate) struct StationSlots<'a> {
     pub(crate) id: &'a GeneratedBodyId,
@@ -260,9 +276,15 @@ pub(crate) struct NeedView {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SlotDetail {
     pub(crate) row: SlotRow,
-    /// Every recipe, by output name: the ones the station runs first, then
-    /// the ones its research does not open, each with its tier.
-    pub(crate) recipes: Vec<(RecipeDesignId, String, Option<CraftTierType>)>,
+    /// Every recipe, by output name and output category: the ones the
+    /// station runs first, then the ones its research does not open, each
+    /// with its tier.
+    pub(crate) recipes: Vec<(
+        RecipeDesignId,
+        String,
+        ItemCategoryType,
+        Option<CraftTierType>,
+    )>,
     pub(crate) needs: Vec<NeedView>,
     /// What one batch makes.
     pub(crate) makes: Option<(String, ItemCategoryType, u32)>,
@@ -285,6 +307,31 @@ impl StationsReads<'_, '_> {
                     hold: station.hold,
                     research: station.research,
                     ledger,
+                })
+            })
+            .collect()
+    }
+
+    /// The add-slot row of every owned station, in station order. A
+    /// station whose next price does not fit in a `u32` of credits has
+    /// none, as on the Stations page; so does every station without the
+    /// price table.
+    pub(crate) fn add_slot_rows(&self) -> Vec<AddSlotRow> {
+        let Some(table) = self.table.as_deref() else {
+            return Vec::new();
+        };
+        let player_cr = self.player_cr();
+        self.station_slots()
+            .into_iter()
+            .filter_map(|station| {
+                let slot = station.ledger.slots.len();
+                let price_cr = table.0.stations.next_slot_price_cr(slot)?;
+                Some(AddSlotRow {
+                    station: station.id.clone(),
+                    name: station.name,
+                    slot,
+                    price_cr,
+                    affordable: player_cr >= price_cr,
                 })
             })
             .collect()
@@ -341,25 +388,39 @@ impl StationsReads<'_, '_> {
     pub(crate) fn station_recipes(
         &self,
         research: &StationResearch,
-    ) -> Vec<(RecipeDesignId, String, Option<CraftTierType>)> {
+    ) -> Vec<(
+        RecipeDesignId,
+        String,
+        ItemCategoryType,
+        Option<CraftTierType>,
+    )> {
         let (Some(recipes), Some(items)) = (self.recipes.as_deref(), self.items.as_deref()) else {
             return Vec::new();
         };
         let no_tree = GameResearchTree::default();
         let tree = self.research.as_deref().unwrap_or(&no_tree);
         let station = CraftStationAt::new(tree, research, true);
-        let mut list: Vec<(RecipeDesignId, String, Option<CraftTierType>)> = recipes
+        let mut list: Vec<(
+            RecipeDesignId,
+            String,
+            ItemCategoryType,
+            Option<CraftTierType>,
+        )> = recipes
             .iter()
             .map(|recipe| {
                 let locked = (!recipe.runs_at(Some(&station))).then_some(recipe.tier);
+                let output = recipe.output_item();
                 (
                     recipe.id.clone(),
-                    item_name(items, recipe.output_item()),
+                    item_name(items, output),
+                    items
+                        .get(output)
+                        .map_or(ItemCategoryType::Raw, |design| design.category),
                     locked,
                 )
             })
             .collect();
-        list.sort_by(|a, b| (a.2.is_some(), &a.1).cmp(&(b.2.is_some(), &b.1)));
+        list.sort_by(|a, b| (a.3.is_some(), &a.1).cmp(&(b.3.is_some(), &b.1)));
         list
     }
 

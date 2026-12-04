@@ -228,7 +228,7 @@ fn setup(mut commands: Commands, asset_server: Res<AssetServer>, icons: Res<Inte
             card(kit, "Recipe card", "NEW recipe_card: one look for Catalogue Build, Repair, Craft, Production; Repair and Craft add the amount row with the confirm button at its right end", false, |c| {
                 recipe_short(c, &icons)
             });
-            card(kit, "Recipe card, running", "same card; a Production slot puts the recipe select and Stop in the row above it", false, |c| {
+            card(kit, "Recipe card, running", "same card; a Production slot puts the recipe name and Stop in the row above it", false, |c| {
                 recipe_running(c, &icons)
             });
             card(kit, "Tags and state chips", "tag (words), NEW state_chip (pip + word)", false, tags_and_chips);

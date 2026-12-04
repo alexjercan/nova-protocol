@@ -355,7 +355,7 @@ fn a_station_buys_slots_at_rising_prices_past_the_list_until_the_price_leaves_u3
     assert_eq!(ledger.slots, vec![ProductionSlot::default()]);
 
     let mut balance = 9_999;
-    assert!(buy_slot(&mut ledger, &mut balance, &rule).is_err());
+    assert!(buy_slot(&mut ledger, &mut balance, &rule, 10_000).is_err());
     assert_eq!(
         (ledger.slots.len(), balance),
         (1, 9_999),
@@ -363,8 +363,14 @@ fn a_station_buys_slots_at_rising_prices_past_the_list_until_the_price_leaves_u3
     );
 
     balance = 140_000;
+    assert!(buy_slot(&mut ledger, &mut balance, &rule, 9_000).is_err());
+    assert_eq!(
+        (ledger.slots.len(), balance),
+        (1, 140_000),
+        "a price other than the agreed one buys nothing"
+    );
     for price in [10_000, 15_000, 25_000, 35_000, 45_000] {
-        assert_eq!(buy_slot(&mut ledger, &mut balance, &rule), Ok(price));
+        assert_eq!(buy_slot(&mut ledger, &mut balance, &rule, price), Ok(price));
     }
     assert_eq!((ledger.slots.len(), balance), (6, 10_000));
     assert_eq!(rule.next_slot_price_cr(ledger.slots.len()), Some(55_000));
@@ -378,7 +384,7 @@ fn a_station_buys_slots_at_rising_prices_past_the_list_until_the_price_leaves_u3
     ledger.slots = vec![ProductionSlot::default(); 3];
     assert_eq!(top.next_slot_price_cr(ledger.slots.len()), None);
     assert!(
-        buy_slot(&mut ledger, &mut balance, &top).is_err(),
+        buy_slot(&mut ledger, &mut balance, &top, u32::MAX).is_err(),
         "a price past u32 refuses and never wraps"
     );
     assert_eq!((ledger.slots.len(), balance), (3, u32::MAX));

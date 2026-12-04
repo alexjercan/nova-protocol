@@ -520,6 +520,7 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                           cue: Click| {
                         writer.write(StationLedgerCommand::BuySlot {
                             station: station.clone(),
+                            price_cr: price,
                         });
                         click(cue);
                     },
