@@ -36,7 +36,7 @@ use nova_ui::{
     widget::{panel, ButtonVariant, ThemedRadius, ThemedText},
 };
 use nova_world_base::prelude::{
-    open_world, resume_world, RegisteredScenarios, WorldSaveSession, WorldSaveStatus,
+    open_world, resume_world, LeaveSaveType, RegisteredScenarios, WorldSaveSession,
 };
 
 use crate::{
@@ -72,29 +72,37 @@ pub(crate) struct LeaveOverlay;
 /// the session is spent (the player died): that world is not the saved one,
 /// and the last save stays. Retry stops every save, so nothing is written
 /// before the world reopens.
-pub(crate) fn begin_leave(
-    target: LeaveTarget,
-    commands: &mut Commands,
-    session: &mut WorldSaveSession,
-    pause: &mut NextState<PauseStates>,
-) {
-    match target {
-        LeaveTarget::Menu | LeaveTarget::Exit if !session.is_spent() => session.request_leave(),
-        LeaveTarget::Menu | LeaveTarget::Exit => {}
-        LeaveTarget::Retry => session.stop_saving(),
-    }
-    pause.set_if_different(PauseStates::Paused);
-    commands.insert_resource(PendingLeave { target });
+pub(crate) fn begin_leave(target: LeaveTarget, commands: &mut Commands) {
+    commands.queue(move |world: &mut World| {
+        // Two callers can queue a way out before either command applies.
+        if world.contains_resource::<PendingLeave>() {
+            return;
+        }
+        let Some(mut session) = world.get_resource_mut::<WorldSaveSession>() else {
+            return;
+        };
+        match target {
+            LeaveTarget::Retry => session.stop_saving(),
+            LeaveTarget::Menu | LeaveTarget::Exit if !session.is_spent() => {
+                if session.request_leave().is_err() {
+                    return;
+                }
+            }
+            LeaveTarget::Menu | LeaveTarget::Exit => {}
+        }
+        world
+            .resource_mut::<NextState<PauseStates>>()
+            .set_if_different(PauseStates::Paused);
+        world.insert_resource(PendingLeave { target });
+    });
 }
 
 /// Finish the pending leave once the session allows it.
 ///
-/// Menu and Exit go only when the session is idle AND saved: a request is
-/// idle only after the leave save itself was taken and written, so a saved
-/// status from an earlier crossing cannot end the wait. The pause menu's
-/// clock hold stays for the whole wait; on a failure the overlay asks the
-/// player. A spent session wants no leave save; Menu and Exit go once no
-/// write is in flight.
+/// Menu and Exit go only when their leave save is on disk. The clock hold
+/// stays for the whole wait; on failure the overlay asks the player.
+/// A spent session wants no leave save; Menu and Exit go once no write is
+/// in flight.
 ///
 /// Retry goes once no write is in flight.
 pub(crate) fn drive_pending_leave(
@@ -113,9 +121,7 @@ pub(crate) fn drive_pending_leave(
                 if session.is_writing() {
                     return;
                 }
-            } else if !session.is_idle()
-                || !matches!(session.status(), WorldSaveStatus::Saved { .. })
-            {
+            } else if !matches!(session.leave_save(), Some(LeaveSaveType::Saved { .. })) {
                 return;
             }
             commands.remove_resource::<WorldSaveSession>();
@@ -221,21 +227,15 @@ pub(crate) fn sync_leave_overlay(
     overlays: Query<Entity, With<LeaveOverlay>>,
     mut drawn: Local<Option<(String, String, bool)>>,
 ) {
-    let wanted =
-        pending.zip(session).map(
-            |(pending, session)| match (pending.target, session.status()) {
-                // The title is the whole statement: no body explains a
-                // Retry or a wait.
-                (LeaveTarget::Retry, _) => {
-                    ("Loading last save...".to_string(), String::new(), false)
-                }
-                // A spent session wants no leave save, so none can fail.
-                (_, WorldSaveStatus::Failed(error)) if session.is_idle() && !session.is_spent() => {
-                    ("SAVE FAILED".to_string(), error.to_string(), true)
-                }
-                _ => ("Saving world...".to_string(), String::new(), false),
-            },
-        );
+    let wanted = pending.zip(session).map(|(pending, session)| {
+        match (pending.target, session.leave_save()) {
+            (LeaveTarget::Retry, _) => ("Loading last save...".to_string(), String::new(), false),
+            (_, Some(LeaveSaveType::Failed(error))) if !session.is_spent() => {
+                ("SAVE FAILED".to_string(), error.clone(), true)
+            }
+            _ => ("Saving world...".to_string(), String::new(), false),
+        }
+    });
     if wanted == *drawn && overlays.is_empty() == wanted.is_none() {
         return;
     }
@@ -319,10 +319,14 @@ pub(crate) fn sync_leave_overlay(
 /// Ask for the leave save again after a failure.
 pub(crate) fn on_leave_try_again(
     _activate: On<Activate>,
-    mut session: Option<ResMut<WorldSaveSession>>,
+    pending: Option<Res<PendingLeave>>,
+    session: Option<ResMut<WorldSaveSession>>,
 ) {
-    if let Some(session) = session.as_mut() {
-        session.request_leave();
+    let Some(mut session) = session else {
+        return;
+    };
+    if pending.is_some() && matches!(session.leave_save(), Some(LeaveSaveType::Failed(_))) {
+        let _ = session.request_leave();
     }
 }
 
@@ -362,9 +366,8 @@ pub(crate) fn on_window_close_requested(
     mut commands: Commands,
     game: Option<Res<State<GameStates>>>,
     pending: Option<Res<PendingLeave>>,
-    session: Option<ResMut<WorldSaveSession>>,
+    session: Option<Res<WorldSaveSession>>,
     unsaved: Option<ResMut<UnsavedWork>>,
-    mut pause: ResMut<NextState<PauseStates>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     if closes.read().count() == 0 || pending.is_some() {
@@ -374,12 +377,9 @@ pub(crate) fn on_window_close_requested(
         return;
     }
     let playing = game.is_some_and(|game| *game.get() == GameStates::Playing);
-    match session {
-        Some(mut session) if playing => {
-            begin_leave(LeaveTarget::Exit, &mut commands, &mut session, &mut pause);
-        }
-        _ => {
-            exit.write(AppExit::Success);
-        }
+    if session.is_some() && playing {
+        begin_leave(LeaveTarget::Exit, &mut commands);
+    } else {
+        exit.write(AppExit::Success);
     }
 }

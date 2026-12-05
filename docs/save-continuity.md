@@ -28,10 +28,12 @@ encounter record drops lost bodies on every frame, and a predicted path in
 flight makes the save wait for its publish, as play that never saves does.
 
 One write runs at a time. A snapshot taken while a write runs waits for that
-writer, and a newer snapshot replaces it. Save & Quit keeps the pause hold for
-the whole wait, so the leave save is the world where the pause stopped it. Its
-held frames count toward the settling bound: a body that settles only as the
-world runs fails the leave save, and the player chooses.
+writer. A newer snapshot can replace a waiting crossing snapshot, but not a
+leave snapshot. Save & Quit keeps the pause hold for the whole wait, so the
+leave save is the world where the pause stopped it. Its held frames count toward
+the settling bound. A body that settles only as the world runs fails the leave
+save, and the player chooses. While the leave save is live, no crossing snapshot
+is taken. Save & Quit waits for its own write, not the result of an earlier save.
 
 A Load holds the clocks until the end of the first frame that no
 `WorldResumeCoverMarker` (the loading screen) hides. Every frame under the

@@ -114,7 +114,8 @@ fn the_save_notice_shows_new_saves_for_three_real_seconds_and_keeps_failures() {
     app.world_mut().entity_mut(player).despawn();
     app.world_mut()
         .resource_mut::<WorldSaveSession>()
-        .request_leave();
+        .request_leave()
+        .expect("no leave save is live");
     update_until(&mut app, "the failed leave save", |app| {
         session(app).is_some_and(|session| matches!(session.status(), WorldSaveStatus::Failed(_)))
     });
@@ -130,7 +131,8 @@ fn the_save_notice_shows_new_saves_for_three_real_seconds_and_keeps_failures() {
         .is_some_and(|text| text.starts_with("SAVE FAILED:")));
     app.world_mut()
         .resource_mut::<WorldSaveSession>()
-        .request_leave();
+        .request_leave()
+        .expect("no leave save is live");
     assert!(matches!(
         session(&app).unwrap().status(),
         WorldSaveStatus::Waiting(_)
@@ -577,7 +579,8 @@ fn a_write_in_flight_keeps_the_world_locked_after_a_death_exit() {
     let hold = IoPoolHold::new();
     app.world_mut()
         .resource_mut::<WorldSaveSession>()
-        .request_leave();
+        .request_leave()
+        .expect("no leave save is live");
     app.update();
     let mut session_mut = app.world_mut().resource_mut::<WorldSaveSession>();
     assert!(session_mut.is_writing(), "the leave save is in flight");

@@ -630,13 +630,13 @@ pub(crate) fn on_resume(_activate: On<Activate>, mut next: ResMut<NextState<Paus
 pub(crate) fn on_retry(
     _activate: On<Activate>,
     current: Option<Res<CurrentScenario>>,
-    #[cfg(not(target_arch = "wasm32"))] mut saved: Option<ResMut<WorldSaveSession>>,
+    #[cfg(not(target_arch = "wasm32"))] saved: Option<Res<WorldSaveSession>>,
     mut pause: ResMut<NextState<PauseStates>>,
     mut commands: Commands,
 ) {
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(session) = saved.as_mut() {
-        begin_leave(LeaveTarget::Retry, &mut commands, session, &mut pause);
+    if saved.is_some() {
+        begin_leave(LeaveTarget::Retry, &mut commands);
         return;
     }
     // The button only spawns over a live scenario (setup_pause_ui), but the
@@ -659,7 +659,7 @@ pub(crate) fn on_retry(
 pub(crate) fn on_back_to_menu(
     _activate: On<Activate>,
     #[cfg(not(target_arch = "wasm32"))] mut commands: Commands,
-    #[cfg(not(target_arch = "wasm32"))] mut saved: Option<ResMut<WorldSaveSession>>,
+    #[cfg(not(target_arch = "wasm32"))] saved: Option<Res<WorldSaveSession>>,
     unsaved: Option<ResMut<UnsavedWork>>,
     mut state: ResMut<NextState<GameStates>>,
     mut pause: ResMut<NextState<PauseStates>>,
@@ -668,8 +668,8 @@ pub(crate) fn on_back_to_menu(
         return;
     }
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some(session) = saved.as_mut() {
-        begin_leave(LeaveTarget::Menu, &mut commands, session, &mut pause);
+    if saved.is_some() {
+        begin_leave(LeaveTarget::Menu, &mut commands);
         return;
     }
     state.set(GameStates::MainMenu);

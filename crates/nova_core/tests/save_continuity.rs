@@ -1744,7 +1744,8 @@ fn leave_save(app: &mut App) -> f64 {
     let saved_before = session_saved(app).unwrap_or(0);
     app.world_mut()
         .resource_mut::<WorldSaveSession>()
-        .request_leave();
+        .request_leave()
+        .expect("no leave save is live");
     update_until(app, "the leave save", |app| {
         session_saved(app).is_some_and(|generation| generation > saved_before)
     });

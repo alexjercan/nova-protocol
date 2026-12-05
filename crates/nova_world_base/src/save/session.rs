@@ -7,7 +7,8 @@
 //! live sector, the player, the canister counter, the chart, the jobs and
 //! what the frame showed. Taking it changes nothing in the world. One write
 //! runs at a time, off the main thread. A snapshot taken while a write runs
-//! waits for it, and a newer snapshot replaces it.
+//! waits for it. A newer snapshot can replace a waiting crossing snapshot,
+//! but cannot replace a leave snapshot.
 //!
 //! [`NovaWorldBaseSystems::Checkpoint`]: crate::NovaWorldBaseSystems::Checkpoint
 
@@ -76,7 +77,25 @@ pub enum SaveReason {
     Leave,
 }
 
-/// What the last save did, for the save notice and the leave overlay.
+/// A leave save was refused because one is already live.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LeaveRefusal;
+
+/// What became of the leave save.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LeaveSaveType {
+    /// Wanted, pending or writing.
+    Saving,
+    /// The leave snapshot is on disk.
+    Saved {
+        /// The generation written.
+        generation: u64,
+    },
+    /// The leave snapshot was not taken or written. The last good save stays.
+    Failed(String),
+}
+
+/// What the last save did, for the save notice.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WorldSaveStatus {
     /// A created world that has no save yet.
@@ -121,15 +140,16 @@ pub struct WorldSaveSession {
     role: StartRoleDesignId,
     /// The generation of the last good save, zero before the first.
     generation: u64,
-    writer: Option<Task<Result<u64, String>>>,
+    writer: Option<(SaveReason, Task<Result<u64, String>>)>,
     /// A snapshot taken while `writer` ran. It is written when the writer
     /// ends; its generation is set then.
-    pending: Option<Box<(WorldSaveHeader, WorldSaveState)>>,
+    pending: Option<Box<(SaveReason, WorldSaveHeader, WorldSaveState)>>,
     wanted: Option<SaveReason>,
     /// Frames counted against [`SAVE_SETTLING_FRAMES_MAX`] while `wanted`
     /// waited for a body to settle.
     settling_frames: u32,
     status: WorldSaveStatus,
+    leave: Option<LeaveSaveType>,
     /// The world armed with this session's run.
     armed: bool,
     /// That run ended; nothing is written again.
@@ -187,6 +207,7 @@ impl WorldSaveSession {
             wanted: None,
             settling_frames: 0,
             status,
+            leave: None,
             armed: false,
             spent: false,
         }
@@ -208,13 +229,24 @@ impl WorldSaveSession {
     }
 
     /// Want the leave save. It replaces any save still waiting.
-    pub fn request_leave(&mut self) {
+    /// Refuses a second request while a leave save is live.
+    pub fn request_leave(&mut self) -> Result<(), LeaveRefusal> {
+        if self.leave == Some(LeaveSaveType::Saving) {
+            return Err(LeaveRefusal);
+        }
+        self.leave = Some(LeaveSaveType::Saving);
         self.wanted = Some(SaveReason::Leave);
         self.settling_frames = 0;
         // A save from before the leave is not the leave save.
         if !matches!(self.status, WorldSaveStatus::Writing) {
             self.status = WorldSaveStatus::Waiting("saving before leaving".to_string());
         }
+        Ok(())
+    }
+
+    /// The leave save's own result, or `None` before the first request.
+    pub fn leave_save(&self) -> Option<&LeaveSaveType> {
+        self.leave.as_ref()
     }
 
     /// Never write again. A wanted save and a snapshot that waits for the
@@ -224,9 +256,17 @@ impl WorldSaveSession {
     /// the save.
     pub fn stop_saving(&mut self) {
         self.spent = true;
-        self.wanted = None;
-        self.pending = None;
+        let wanted = self.wanted.take();
+        let pending = self.pending.take();
         self.settling_frames = 0;
+        if wanted == Some(SaveReason::Leave)
+            || pending.is_some_and(|snapshot| snapshot.0 == SaveReason::Leave)
+        {
+            self.fail_save(
+                SaveReason::Leave,
+                "saving stopped; the last save is kept".to_string(),
+            );
+        }
     }
 
     /// The session's run ended, or saving was stopped: nothing is written
@@ -240,27 +280,18 @@ impl WorldSaveSession {
         self.writer.is_some() || self.pending.is_some()
     }
 
-    /// No write runs or waits and no save is wanted. Idle is not saved: after
-    /// [`Self::request_leave`], the leave save is on disk only when the
-    /// session is idle AND the status is [`WorldSaveStatus::Saved`]. A leave
-    /// save that cannot be taken ends [`WorldSaveStatus::Failed`].
+    /// No write runs or waits and no save is wanted.
     pub fn is_idle(&self) -> bool {
         !self.is_writing() && self.wanted.is_none()
     }
 
     /// Record one failed save for the player and the log.
-    fn fail(&mut self, reason: String) {
+    fn fail_save(&mut self, taken: SaveReason, reason: String) {
         error!("nova_world_base: the world save failed: {reason}");
-        self.status = WorldSaveStatus::Failed(reason);
-    }
-
-    /// Drop the wanted save. A dropped leave save is a failure the player
-    /// must see; a dropped crossing save keeps the status it had.
-    pub(crate) fn drop_wanted(&mut self, reason: &str) {
-        if self.wanted.take() == Some(SaveReason::Leave) {
-            self.fail(reason.to_string());
+        if taken == SaveReason::Leave {
+            self.leave = Some(LeaveSaveType::Failed(reason.clone()));
         }
-        self.settling_frames = 0;
+        self.status = WorldSaveStatus::Failed(reason);
     }
 }
 
@@ -505,13 +536,23 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let Some(session) = world.get_resource::<WorldSaveSession>() else {
         return;
     };
-    if session.wanted.is_none() {
+    let Some(wanted) = session.wanted else {
+        return;
+    };
+    if wanted == SaveReason::Crossing && session.leave == Some(LeaveSaveType::Saving) {
+        let mut session = world.resource_mut::<WorldSaveSession>();
+        session.wanted = None;
+        session.settling_frames = 0;
+        info!("nova_world_base: a crossing save is skipped during the leave save");
         return;
     }
     if session.spent {
-        world
-            .resource_mut::<WorldSaveSession>()
-            .drop_wanted("the world ended; the last save is kept");
+        let mut session = world.resource_mut::<WorldSaveSession>();
+        session.wanted = None;
+        session.settling_frames = 0;
+        if wanted == SaveReason::Leave {
+            session.fail_save(wanted, "the world ended; the last save is kept".to_string());
+        }
         return;
     }
     let players: Vec<Entity> = world
@@ -522,9 +563,15 @@ pub(crate) fn snapshot_world(world: &mut World) {
         players.as_slice(),
         world.contains_resource::<WorldConfig<NovaLayeredWorld>>(),
     ) else {
-        world
-            .resource_mut::<WorldSaveSession>()
-            .drop_wanted("no player ship in an open world to save; the last save is kept");
+        let mut session = world.resource_mut::<WorldSaveSession>();
+        session.wanted = None;
+        session.settling_frames = 0;
+        if wanted == SaveReason::Leave {
+            session.fail_save(
+                wanted,
+                "no player ship in an open world to save; the last save is kept".to_string(),
+            );
+        }
         return;
     };
     let player = *player;
@@ -601,13 +648,13 @@ pub(crate) fn snapshot_world(world: &mut World) {
             // A Load's hold is bounded by its own refusal, not by this one.
             let held = time.is_paused() && !ClockFreeze::is_resuming(world.get_resource());
             let mut session = world.resource_mut::<WorldSaveSession>();
-            let leave = session.wanted == Some(SaveReason::Leave);
+            let leave = wanted == SaveReason::Leave;
             session.settling_frames += u32::from(advanced || (leave && held));
             if session.settling_frames > SAVE_SETTLING_FRAMES_MAX {
                 let reason = format!("{unsettled}; it did not settle");
                 session.wanted = None;
                 session.settling_frames = 0;
-                session.fail(reason);
+                session.fail_save(wanted, reason);
             } else {
                 let waiting = WorldSaveStatus::Waiting(unsettled.to_string());
                 // Logged once per reason, not per frame: an unsettled body
@@ -629,7 +676,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
             let mut session = world.resource_mut::<WorldSaveSession>();
             session.wanted = None;
             session.settling_frames = 0;
-            session.fail(unowned.to_string());
+            session.fail_save(wanted, unowned.to_string());
             return;
         }
     };
@@ -877,9 +924,13 @@ pub(crate) fn snapshot_world(world: &mut World) {
     if let Err(error) = checked {
         session.wanted = None;
         session.settling_frames = 0;
-        session.fail(error.to_string());
+        session.fail_save(wanted, error.to_string());
         return;
     }
+    assert!(
+        wanted != SaveReason::Crossing || session.leave != Some(LeaveSaveType::Saving),
+        "a crossing snapshot cannot be taken during a live leave save"
+    );
     session.wanted = None;
     session.settling_frames = 0;
     session.status = WorldSaveStatus::Writing;
@@ -887,26 +938,32 @@ pub(crate) fn snapshot_world(world: &mut World) {
         if session.pending.is_some() {
             info!("nova_world_base: a newer snapshot replaces the one waiting for the writer");
         }
-        session.pending = Some(Box::new((header, state)));
+        session.pending = Some(Box::new((wanted, header, state)));
     } else {
-        session.start_writer(header, state);
+        session.start_writer(wanted, header, state);
     }
 }
 
 impl WorldSaveSession {
     /// Write `header` and `state` as the next generation, off the main
     /// thread.
-    fn start_writer(&mut self, mut header: WorldSaveHeader, mut state: WorldSaveState) {
+    fn start_writer(
+        &mut self,
+        reason: SaveReason,
+        mut header: WorldSaveHeader,
+        mut state: WorldSaveState,
+    ) {
         let generation = self.generation + 1;
         header.generation = generation;
         state.generation = generation;
         let folder = self.folder.clone();
         let lock = Arc::clone(&self._lock);
-        self.writer = Some(IoTaskPool::get().spawn(async move {
+        let writer = IoTaskPool::get().spawn(async move {
             let written = write_world(&folder, &header, &state).map(|()| generation);
             drop(lock);
             written
-        }));
+        });
+        self.writer = Some((reason, writer));
         self.status = WorldSaveStatus::Writing;
     }
 }
@@ -953,7 +1010,7 @@ impl Drop for WorldSaveSession {
     /// Detach a write in flight. Dropping its task would cancel a write that
     /// has not started and release the lock under one that has.
     fn drop(&mut self) {
-        let Some(writer) = self.writer.take() else {
+        let Some((_, writer)) = self.writer.take() else {
             return;
         };
         IoTaskPool::get()
@@ -971,26 +1028,41 @@ impl Drop for WorldSaveSession {
 /// Record what a finished writer did, then start the snapshot that waited
 /// for it. A spent session writes no waiting snapshot.
 pub(crate) fn poll_world_writer(mut session: ResMut<WorldSaveSession>) {
-    let Some(writer) = session.writer.as_mut() else {
+    let Some((taken, writer)) = session.writer.as_mut() else {
         return;
     };
     let Some(written) = block_on(poll_once(writer)) else {
         return;
     };
+    let taken = *taken;
     session.writer = None;
+    assert!(
+        taken != SaveReason::Leave || session.leave == Some(LeaveSaveType::Saving),
+        "a leave writer finished without a live leave save"
+    );
+    // A crossing wanted before this poll still belongs to the live leave
+    // frame. Last must not take it after we publish the terminal result.
+    if taken == SaveReason::Leave && session.wanted == Some(SaveReason::Crossing) {
+        session.wanted = None;
+        session.settling_frames = 0;
+        info!("nova_world_base: a crossing save is skipped during the leave save");
+    }
     match written {
         Ok(generation) => {
             session.generation = generation;
             session.status = WorldSaveStatus::Saved { generation };
+            if taken == SaveReason::Leave {
+                session.leave = Some(LeaveSaveType::Saved { generation });
+            }
         }
-        Err(reason) => {
-            session.fail(reason);
-        }
+        Err(reason) => session.fail_save(taken, reason),
     }
-    if session.spent {
-        session.pending = None;
-    } else if let Some(pending) = session.pending.take() {
-        let (header, state) = *pending;
-        session.start_writer(header, state);
+    if let Some(pending) = session.pending.take() {
+        let (taken, header, state) = *pending;
+        if !session.spent {
+            session.start_writer(taken, header, state);
+        } else if taken == SaveReason::Leave {
+            session.fail_save(taken, "the world ended; the last save is kept".to_string());
+        }
     }
 }

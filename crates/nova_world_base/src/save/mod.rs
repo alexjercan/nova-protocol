@@ -121,7 +121,10 @@ pub use interface::{
     SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 pub(crate) use session::{restore_resumed_world, save_systems, snapshot_world};
-pub use session::{resume_world, ResumedWorld, SaveReason, WorldSaveSession, WorldSaveStatus};
+pub use session::{
+    resume_world, LeaveRefusal, LeaveSaveType, ResumedWorld, SaveReason, WorldSaveSession,
+    WorldSaveStatus,
+};
 pub use ship_legs::SavedShipLeg;
 pub use ship_orders::{
     SavedMiningPhaseType, SavedOrderStandoff, SavedShipAutopilot, SavedShipLegType, SavedShipOrder,

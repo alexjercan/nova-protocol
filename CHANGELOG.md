@@ -227,6 +227,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A save keeps the camera's blend back from autopilot, and a Load resumes it on the same tick. Before, a Load snapped the view to the mouse look.
 - A save is the frame on screen: it is taken at the end of the frame, after the camera and every eased body moved. Before, it could hold the camera or a body a frame behind.
 - Save & Quit saves the world where the pause stopped it, also while an earlier save still writes. Before, the world ran on while the leave save waited.
+- Save & Quit shows its own save failure even while an earlier save writes. An earlier save can no longer make the game quit after Save & Quit fails.
 - A Load holds the restored world until the loading screen is gone, and a key pressed under it does nothing. Before, the world could run under the loading screen.
 - A Load keeps the name of the ship you fly. Before, after a Switch the ship took back the start ship's name on Load.
 - A Load puts a hull you left parked at a station back on its saved dock, with the same ports and joint. Before, it docked again and stood up to 2 cm off its saved place.
