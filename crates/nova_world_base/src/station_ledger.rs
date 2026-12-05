@@ -83,7 +83,7 @@
 //!   worker starts it after its station thaws.
 //! - [`StationLedgerCommand::Ore`] keeps the ore its Mine runs cut
 //!   ([`WorkerRecord::ore`]) and puts it on Mine at the station's nearest
-//!   rock of it. The books keep the ore across every other job.
+//!   rock of it. No other job changes the kept ore.
 //! - [`StationLedgerCommand::Move`] takes its record, free, to another owned
 //!   station's books, its run fitted there.
 //! - [`StationLedgerCommand::Release`] takes a live worker off the books into
@@ -461,8 +461,8 @@ pub struct WorkerRecord {
     /// for the player's own ship.
     pub hire: Option<WorkerHire>,
     /// The ore its Mine runs cut ([`StationLedgerCommand::Ore`]). The books
-    /// keep it across every job and move, not the run, so a worker put on
-    /// Idle or another job and back on Mine cuts the same ore again.
+    /// keep it, not the run: no [`StationLedgerCommand::Job`] or move
+    /// changes it.
     pub ore: MineOreType,
     /// A Switch left the player's own ship here ([`SwitchWorkerLeft`]): on
     /// Idle it hands nothing in, so its hold and balance stay its own until

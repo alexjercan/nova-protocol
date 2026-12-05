@@ -14,9 +14,10 @@
 //! - A ship homed at a station: Hull, Where, Cargo; its Job, Mine, Trade,
 //!   Patrol or Idle ([`StationLedgerCommand::Job`]), a run its station
 //!   cannot fly off, with the fee per run and its Repeat
-//!   ([`StationLedgerCommand::Repeat`]); a miner's Ore under it, Nearest or
-//!   an ore a rock in reach of its station yields; a trader's Trade targets
-//!   (`targets`).
+//!   ([`StationLedgerCommand::Repeat`]); Mine starts on the nearest rock of
+//!   any ore ([`StationLedgerCommand::Ore`]); a miner's Ore under Job,
+//!   Nearest or an ore a rock in reach of its station yields, changes the
+//!   target; a trader's Trade targets (`targets`).
 //! - A hired ship, in the fleet or homed: From, Shift left, Next shift; Hire
 //!   with Repeat and Dismiss ([`HireContractCommand`] in the fleet,
 //!   [`StationLedgerCommand::Hire`] homed).
@@ -72,11 +73,6 @@ pub const SHIPS_INFO: &str = "ShipsInfo";
 pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
 /// The name of a miner's Ore select.
 pub const SHIPS_ORE: &str = "ShipsOre";
-/// The name of the Ore row's label, which reads `Choose ore` in a Mine draft.
-pub const SHIPS_ORE_LABEL: &str = "ShipsOreLabel";
-/// The hover hint of the Ore row's label in a Mine draft: no order is raised
-/// until an Ore pick. It hangs under the row, so it never covers the select.
-pub const MINE_DRAFT_HINT: &str = "Choose ore. No order starts until you pick one.";
 
 /// The hull a row's title renames: a ship of the player's own, never a hire
 /// or an offer.
@@ -119,9 +115,6 @@ const DOCK_LABEL: &str = "Dock at";
 pub(crate) struct DetailView {
     pub(crate) row: ShipRow,
     pub(crate) hire_repeat: bool,
-    /// The row's station ship is in a Mine draft
-    /// ([`ShipsRuntime::mine_draft`]): its Ore select shows off Mine.
-    pub(crate) mine_draft: bool,
 }
 
 /// The detail's head: three tracks on one line. The name takes the first,
@@ -289,7 +282,7 @@ pub(crate) fn spawn_detail(
     });
     match &row.kind {
         ShipRowKindType::Worker { .. } => {
-            spawn_worker(panel, row, view.mine_draft, icons);
+            spawn_worker(panel, row, icons);
         }
         ShipRowKindType::Fleet {
             ship,
@@ -479,14 +472,9 @@ fn spawn_check<'a>(
 }
 
 /// A station ship: Hull, Where, Cargo, a hire's terms; its Assignment;
-/// its Job with the fee and Repeat, and Ore on Mine or in a `mine_draft`;
-/// a hire's Repeat and Dismiss; a trader's Trade targets.
-fn spawn_worker(
-    panel: &mut ChildSpawnerCommands,
-    row: &ShipRow,
-    mine_draft: bool,
-    icons: &InterfaceIcons,
-) {
+/// its Job with the fee and Repeat, and Ore on Mine; a hire's Repeat and
+/// Dismiss; a trader's Trade targets.
+fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &InterfaceIcons) {
     let ShipRowKindType::Worker {
         station,
         worker,
@@ -525,8 +513,6 @@ fn spawn_worker(
                 spawn_head_figure(slot, "Fee per run", u64::from(*fee), short);
             }
         });
-        let draftable = row.mine_draftable();
-        let drafting = mine_draft && draftable;
         block.spawn(start_row()).with_children(|line| {
             line.spawn(segmented_container()).with_children(|seg| {
                 for (job, run) in jobs {
@@ -536,20 +522,17 @@ fn spawn_worker(
                         ButtonCueType::Owned,
                     ));
                     match run {
-                        // A draft lights Mine as the pending pick. The row,
-                        // the table and the books keep the ship's job until
-                        // an Ore pick raises the order.
-                        None if drafting && *job == ShipJobType::Mine => {
-                            option.insert(Selected);
-                        }
-                        // The ship's own job, unlit in a draft: a click drops
-                        // the draft and raises nothing, as the books hold
-                        // that job already.
-                        _ if drafting && *job == row.job => {
-                            option.observe(end_mine_draft(true));
-                        }
                         _ if *job == row.job => {
                             option.insert(Selected);
+                        }
+                        // Mine raises Ore: Job would keep the ore the books
+                        // hold, which may have no rock in reach.
+                        Some(_) if *job == ShipJobType::Mine => {
+                            option.observe(raise_clicked(StationLedgerCommand::Ore {
+                                station: station.clone(),
+                                worker: worker.clone(),
+                                ore: MineOreType::Nearest,
+                            }));
                         }
                         Some(run) => {
                             option.observe(raise_clicked(StationLedgerCommand::Job {
@@ -557,24 +540,6 @@ fn spawn_worker(
                                 worker: worker.clone(),
                                 run: run.clone(),
                             }));
-                            // Silent: the Job click plays the select cue.
-                            if drafting {
-                                option.observe(end_mine_draft(false));
-                            }
-                        }
-                        // Mine opens a draft: the Ore select shows and no
-                        // order starts until an Ore pick.
-                        None if *job == ShipJobType::Mine && draftable => {
-                            let worker = worker.clone();
-                            option.observe(
-                                move |_activate: On<bevy::ui_widgets::Activate>,
-                                      mut runtime: ResMut<ShipsRuntime>,
-                                      bank: Option<Res<SoundBank<UiSfx>>>,
-                                      mut commands: Commands| {
-                                    runtime.mine_draft = Some(worker.clone());
-                                    play_menu_select(&mut commands, bank.as_deref());
-                                },
-                            );
                         }
                         None => {
                             option.insert(bevy::ui::InteractionDisabled);
@@ -590,10 +555,9 @@ fn spawn_worker(
             let mut check = spawn_check(line, SHIPS_REPEAT, *repeat && !idle, !idle);
             observe_repeat(&mut check, &row.kind, *repeat);
         });
-        let shown = row.job == ShipJobType::Mine || drafting;
-        if let Some(ores) = ores.as_ref().filter(|_| shown) {
+        if let Some(ores) = ores {
             block.spawn(start_row()).with_children(|line| {
-                spawn_ore_select(line, station, worker, ores, drafting, icons);
+                spawn_ore_select(line, station, worker, ores, icons);
             });
         }
     });
@@ -612,61 +576,19 @@ fn spawn_worker(
     }
 }
 
-/// Drop the Ships pane's Mine draft on a Job click, with the select cue
-/// when `cue` (a click that raises nothing else).
-fn end_mine_draft(
-    cue: bool,
-) -> impl FnMut(
-    On<bevy::ui_widgets::Activate>,
-    ResMut<ShipsRuntime>,
-    Option<Res<SoundBank<UiSfx>>>,
-    Commands,
-) {
-    move |_activate, mut runtime, bank, mut commands| {
-        if runtime.mine_draft.take().is_some() && cue {
-            play_menu_select(&mut commands, bank.as_deref());
-        }
-    }
-}
-
-/// Ore: a station ship's Ore select, Nearest and each ore in reach of its
+/// Ore: a station miner's Ore select, Nearest and each ore in reach of its
 /// station with its item glyph in the ore's own tone, the ore its books
 /// keep picked; another pick with a rock in reach raises its
-/// [`StationLedgerCommand::Ore`] and ends a Mine draft, whatever the books
-/// answer. In a `drafting` Mine the label reads `Choose ore` and its hover
-/// shows [`MINE_DRAFT_HINT`].
+/// [`StationLedgerCommand::Ore`].
 fn spawn_ore_select(
     line: &mut ChildSpawnerCommands,
     station: &GeneratedBodyId,
     worker: &GeneratedBodyId,
     ores: &OreChoice,
-    drafting: bool,
     icons: &InterfaceIcons,
 ) {
-    // The hint goes on a wrapper: a text node with the tooltip's panel as a
-    // child lays out at zero size. The wrapper spans the row height so the
-    // hint hangs under the select, not over its lower edge.
-    let mut label = line.spawn((
-        Name::new(SHIPS_ORE_LABEL),
-        Node {
-            align_self: AlignSelf::Stretch,
-            align_items: AlignItems::Center,
-            ..default()
-        },
-    ));
-    if drafting {
-        label.insert((
-            Tooltip(MINE_DRAFT_HINT.to_string()),
-            Pickable {
-                should_block_lower: false,
-                is_hoverable: true,
-            },
-        ));
-    } else {
-        label.insert(Pickable::IGNORE);
-    }
-    label.with_child((
-        text(if drafting { "Choose ore" } else { "Ore" }, TextRole::Label),
+    line.spawn((
+        text("Ore", TextRole::Label),
         TextLayout::new(Justify::Left, LineBreak::NoWrap),
         Pickable::IGNORE,
     ));
@@ -692,16 +614,13 @@ fn spawn_ore_select(
         select_icons(options, ores.chosen, MENU_POPUP_Z),
     ))
     .observe(
-        move |change: On<SelectChanged>,
-              mut writer: MessageWriter<StationLedgerCommand>,
-              mut runtime: ResMut<ShipsRuntime>| {
+        move |change: On<SelectChanged>, mut writer: MessageWriter<StationLedgerCommand>| {
             if change.chosen == chosen {
                 return;
             }
             let Some(Some(ore)) = picks.get(change.chosen) else {
                 return;
             };
-            runtime.mine_draft = None;
             writer.write(StationLedgerCommand::Ore {
                 station: station.clone(),
                 worker: worker.clone(),

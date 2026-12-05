@@ -170,8 +170,7 @@ pub(crate) fn home_options(
 
 /// The Job choice of a station ship: Mine, Trade, Patrol and Idle, each
 /// with the run it puts the ship on, `None` while the station cannot run
-/// it (Mine with no rock of the ship's kept ore in reach). Idle is always
-/// open.
+/// it (Mine with no ore-bearing rock in reach). Idle is always open.
 pub(crate) fn job_choices(
     mine: Option<WorkerRunType>,
     trade: Option<WorkerRunType>,
@@ -195,8 +194,8 @@ pub(crate) struct OreOption {
     pub(crate) icon: Option<(ItemCategoryType, UiColorType)>,
     /// The ore the option picks.
     pub(crate) ore: MineOreType,
-    /// A rock of the ore stands in reach of the station, so the pick puts
-    /// the miner on Mine ([`StationLedgerCommand::Ore`]).
+    /// A rock of the ore stands in reach of the station, so the pick can
+    /// change the miner's target ([`StationLedgerCommand::Ore`]).
     pub(crate) open: bool,
 }
 
@@ -351,8 +350,7 @@ pub(crate) enum ShipRowKindType {
         /// The Job choice ([`job_choices`]) its station can run.
         jobs: Vec<(ShipJobType, Option<WorkerRunType>)>,
         /// Its Ore choice ([`ore_choice`]) of the ore its books keep, while
-        /// its job is Mine or Mine is off for that ore: a Mine draft
-        /// ([`ShipRow::mine_draftable`]) shows it then.
+        /// its job is Mine.
         ores: Option<OreChoice>,
         /// Its station's Trade targets, while it flies a Trade run.
         targets: Option<TargetsView>,
@@ -450,23 +448,6 @@ pub(crate) struct ShipFilter {
 }
 
 impl ShipRow {
-    /// Whether Mine on this station ship opens a draft of its Ore select
-    /// and starts nothing: it is off Mine, Mine is off as no rock of its
-    /// kept ore stands in reach, and a rock of another ore does. The
-    /// draft's Ore pick puts it on Mine ([`StationLedgerCommand::Ore`]).
-    pub(crate) fn mine_draftable(&self) -> bool {
-        let ShipRowKindType::Worker { jobs, ores, .. } = &self.kind else {
-            return false;
-        };
-        self.job != ShipJobType::Mine
-            && jobs
-                .iter()
-                .any(|(job, run)| *job == ShipJobType::Mine && run.is_none())
-            && ores
-                .as_ref()
-                .is_some_and(|ores| ores.options.iter().any(|option| option.open))
-    }
-
     /// An offer whose deals the station keeps for its allies.
     pub(crate) fn allies_only(&self) -> bool {
         matches!(
@@ -977,11 +958,8 @@ impl ShipsReads<'_, '_> {
                 let targets = (row.job == ShipJobType::Trade)
                     .then(|| self.targets(station_id, &station.name, ledger))
                     .flatten();
-                let jobs = self.job_options(station_id, &record.ore);
-                let mine_off = jobs
-                    .iter()
-                    .any(|(job, run)| *job == ShipJobType::Mine && run.is_none());
-                let ores = (row.job == ShipJobType::Mine || mine_off)
+                let jobs = self.job_options(station_id);
+                let ores = (row.job == ShipJobType::Mine)
                     .then(|| self.ore_options(station_id, &record.ore))
                     .flatten();
                 row.kind = ShipRowKindType::Worker {
@@ -1005,17 +983,14 @@ impl ShipsReads<'_, '_> {
         }
     }
 
-    /// The runs Job can put a worker of the owned station `station` that
-    /// keeps the ore `ore` on, each from the station's own data: Mine cuts
-    /// at the station's nearest rock of `ore` ([`StationSites::mine_run`])
-    /// and is off while none stands in reach.
-    fn job_options(
-        &self,
-        station: &GeneratedBodyId,
-        ore: &MineOreType,
-    ) -> Vec<(ShipJobType, Option<WorkerRunType>)> {
+    /// The runs Job can put a worker of the owned station `station` on,
+    /// each from the station's own data: Mine cuts at the station's nearest
+    /// ore-bearing rock ([`StationSites::mine_run`]) and is off while none
+    /// stands in reach.
+    fn job_options(&self, station: &GeneratedBodyId) -> Vec<(ShipJobType, Option<WorkerRunType>)> {
         job_choices(
-            self.sites.mine_run(station, ore, self.sectors.as_deref()),
+            self.sites
+                .mine_run(station, &MineOreType::Nearest, self.sectors.as_deref()),
             Some(WorkerRunType::Trade),
             Some(WorkerRunType::Patrol),
         )
