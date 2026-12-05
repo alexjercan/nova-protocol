@@ -188,8 +188,10 @@ pub struct RcsBudget {
     /// damage - the authored section count a hull was BUILT with stays
     /// fixed while sections die, so a crippled hull keeps the magazine it
     /// shipped with rather than shrinking it out from under a pilot who is
-    /// already losing authority. A root with no authored design (a station,
-    /// a hand-built test hull) keeps [`RcsBudget::default`]'s base.
+    /// already losing authority. Stations spawn from a design, so a large
+    /// station takes the larger magazine its section count gives. A root
+    /// with no authored design (a hand-built test hull) keeps
+    /// [`RcsBudget::default`]'s base.
     pub capacity: f32,
     /// Delta-v spent, u/s: `0` is full, `capacity` is empty.
     pub spent: f32,
