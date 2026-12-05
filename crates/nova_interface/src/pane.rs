@@ -1565,7 +1565,7 @@ pub(crate) fn legend_entry() -> Node {
 }
 
 /// One part tile: its category glyph, `count` (`+3`, `2/23` or `23`) and its
-/// name. The Inventory strip block and the Hull Salvage block draw it.
+/// name. The Inventory strip block draws it.
 ///
 /// # Panics
 ///

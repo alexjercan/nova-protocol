@@ -13,11 +13,14 @@
 //! row with no head (the family icon, the keys as Settings draws them, and
 //! Rebind), Repair as a recipe card (the hull plates in, the
 //! seconds over the arrow, the section's integrity out) over the plate
-//! amount line and Repair, and Remove with its verb on the head row over
-//! the parts a removal gives back as `xN`, none while it gives none. The
-//! amount line reads `0 / 0` and Repair is disabled while the hold has no
-//! free plate. A lost section picked in the Missing table shows its head
-//! and the Rebuild block (`super::rebuild`) in place of these.
+//! amount line and Repair, and Remove with no head: a recipe card (the
+//! section's code in, the parts a removal gives back out as `xN`, no out
+//! tile while it gives none) over the Remove verb on its own row. A removal
+//! the full hold refuses shows the hold's free / needed mass in place of the
+//! card; any other refusal shows the verb alone. The amount line reads
+//! `0 / 0` and Repair is disabled while the hold has no free plate. A lost
+//! section picked in the Missing table shows its head and the Rebuild block
+//! (`super::rebuild`) in place of these.
 //!
 //! Touch this module when changing what the side column shows for the ship
 //! or a section.
@@ -116,18 +119,23 @@ pub(crate) struct RepairCardView {
     to: f32,
 }
 
-/// What the Remove block's refund shows: the parts a removal gives back, or
-/// the hold a full hold cannot fit them in.
+/// What the Remove block shows over its verb: the card of an allowed
+/// removal, or the hold a full hold cannot fit its parts in.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum SalvageShown {
-    /// The positive parts; never empty.
-    Parts(BTreeMap<ItemDesignId, u32>),
+    /// The section with `code` and `family`, and the positive parts its
+    /// removal gives back, which may be none.
+    Parts {
+        code: String,
+        family: SectionIconType,
+        parts: BTreeMap<ItemDesignId, u32>,
+    },
     /// The grams the parts need and the grams the hold has free.
     Hold { need_g: u64, free_g: u64 },
 }
 
-/// The Remove block's refund, with what it last drew: `None` while it draws
-/// nothing.
+/// The Remove block's card or Hold line, with what it last drew: `None`
+/// while it draws nothing.
 #[derive(Component, Default)]
 pub(crate) struct HullSalvageRows(Option<SalvageShown>);
 
@@ -251,13 +259,22 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             },
         ));
     });
-    // Last, as the one verb that takes a section away. Remove sits on the
-    // head row, over what a removal gives back.
+    // Last, as the one verb that takes a section away. The verb stands
+    // outside `HullSalvageRows`, so a redraw keeps its entity and observer.
     panel
         .spawn((HullPanelField::Salvage, Name::new("HullSalvage"), block()))
         .with_children(|block| {
-            spawn_block_header(block, "Remove", "", |slot| {
-                slot.spawn((
+            block.spawn((
+                HullSalvageRows::default(),
+                Node {
+                    display: Display::None,
+                    flex_direction: FlexDirection::Column,
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+            block.spawn(verb_row(RowAlign::End)).with_children(|row| {
+                row.spawn((
                     HullPanelButton::Delete,
                     Name::new("HullDelete"),
                     button(ButtonSpec::control("Remove").danger()),
@@ -265,14 +282,6 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
                 ))
                 .observe(on_hull_delete_button);
             });
-            block.spawn((
-                HullSalvageRows::default(),
-                Node {
-                    flex_direction: FlexDirection::Column,
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-            ));
         });
 }
 
@@ -729,13 +738,13 @@ pub(crate) fn update_hull_panel(
     }
 }
 
-/// Rebuild the Section panel's head, the Repair card and the Remove table
-/// when what they show changes: the picked section (live or lost), its
-/// integrity, the plate draft and the free plates, and what a removal gives
-/// back.
+/// Rebuild the Section panel's head, the Repair card and the Remove card or
+/// Hold line when what they show changes: the picked section (live or lost),
+/// its integrity, the plate draft and the free plates, and what a removal
+/// gives back.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the head, the card and the table each read the selection and the hold"
+    reason = "the head and the two cards each read the selection and the hold"
 )]
 pub(crate) fn update_hull_section_views(
     mut commands: Commands,
@@ -747,7 +756,7 @@ pub(crate) fn update_hull_section_views(
     q_inventory: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
     mut q_head: Query<(Entity, &mut HullSectionHead)>,
     mut q_card: Query<(Entity, &mut HullRepairCard)>,
-    mut q_salvage: Query<(Entity, &mut HullSalvageRows)>,
+    mut q_salvage: Query<(Entity, &mut HullSalvageRows, &mut Node)>,
 ) {
     if !runtime.active {
         return;
@@ -823,30 +832,66 @@ pub(crate) fn update_hull_section_views(
     }
 
     let salvage = match &runtime.delete_verdict {
-        Some(Ok(parts)) => Some(
-            parts
+        Some(Ok(parts)) => selected.as_ref().map(|view| SalvageShown::Parts {
+            code: view.code.clone(),
+            family: SectionIconType::of(view.kind),
+            parts: parts
                 .iter()
                 .filter(|(_, count)| **count > 0)
                 .map(|(item, count)| (item.clone(), *count))
-                .collect::<BTreeMap<_, _>>(),
-        )
-        .filter(|parts| !parts.is_empty())
-        .map(SalvageShown::Parts),
+                .collect(),
+        }),
         Some(Err(refusal)) => refusal
             .hold
             .map(|(need_g, free_g)| SalvageShown::Hold { need_g, free_g }),
         None => None,
     };
-    for (entity, mut drawn) in &mut q_salvage {
+    for (entity, mut drawn, mut node) in &mut q_salvage {
         if drawn.0 == salvage {
             continue;
         }
+        // An empty rows node would still take the block's row gap above the
+        // verb.
+        node.display = if salvage.is_some() {
+            Display::Flex
+        } else {
+            Display::None
+        };
         commands.entity(entity).despawn_children();
         commands
             .entity(entity)
             .with_children(|block| match &salvage {
-                Some(SalvageShown::Parts(parts)) => {
-                    spawn_salvage_tiles(block, parts, items, &icons);
+                Some(SalvageShown::Parts {
+                    code,
+                    family,
+                    parts,
+                }) => {
+                    block.spawn(recipe_card(RecipeSpec {
+                        needs: vec![RecipeNeed::count(
+                            code,
+                            icons.section(*family),
+                            family.color(),
+                            1,
+                        )],
+                        // With nothing back the arrow reads no `+`. A space
+                        // holds its line: an empty text measures no height.
+                        over: if parts.is_empty() { " " } else { "+" }.to_string(),
+                        under: String::new(),
+                        progress: None,
+                        out_label: None,
+                        outs: parts
+                            .iter()
+                            .map(|(item, count)| {
+                                let design = items.design(item);
+                                RecipeOut::count(
+                                    &design.name,
+                                    icons.category(design.category),
+                                    category_color(design.category),
+                                    *count,
+                                )
+                            })
+                            .collect(),
+                    }));
                 }
                 Some(SalvageShown::Hold { need_g, free_g }) => {
                     spawn_kv(
@@ -893,30 +938,6 @@ fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipeSpec
             gain: Some((card.from, (card.to - card.from).max(0.0))),
         }],
     }
-}
-
-/// The Remove block's refund: one tile per part a removal gives back, as
-/// `xN`.
-fn spawn_salvage_tiles(
-    block: &mut ChildSpawnerCommands,
-    parts: &BTreeMap<ItemDesignId, u32>,
-    items: &GameItems,
-    icons: &InterfaceIcons,
-) {
-    block.spawn(recipe_need_tiles(
-        parts
-            .iter()
-            .map(|(item, count)| {
-                let design = items.design(item);
-                RecipeNeed::count(
-                    &design.name,
-                    icons.category(design.category),
-                    category_color(design.category),
-                    *count,
-                )
-            })
-            .collect(),
-    ));
 }
 
 #[cfg(test)]

@@ -62,9 +62,11 @@
 //! shows the part in hand under Placing, presses Esc and checks the hand is
 //! empty, the panel back on the selection and the interface still open, rebinds the new
 //! gun to `T` and checks the selection did not step,
-//! checks the Remove block lists the gun's yield, deletes the gun with
-//! Delete and checks it came off, selects the port the dock holds by and
-//! checks its Delete is tagged `PORT` and that the Delete key leaves it on,
+//! checks the Remove block is a recipe card (the section's code in, `+`, the
+//! gun's yield out, no heading, Remove on its own row under it), deletes the
+//! gun with Delete and checks it came off, selects the port the dock holds by
+//! and checks its Delete is tagged `PORT` with no card and that the Delete
+//! key leaves it on,
 //! cycles to a section whose delete would split the ship and checks the
 //! verdict names the sections that would lose the dock and disables Remove,
 //! then in the Phosphor and Hardware themes at 640x600 and 1024x768 shoots
@@ -76,7 +78,12 @@
 //! mating socket, until the station refuses it (or warns that none reaches),
 //! and switches tabs after it: a Map tab click, an Inventory tab click and the
 //! next-tab key twice, which steps on to the Jobs tab and then the Ships
-//! tab while docked. Last it
+//! tab while docked. Back on the Hull tab it cycles to a removal that gives
+//! nothing back and checks the card has no `+` and no out tile, then to one
+//! that gives parts back, fills the hold with Rations (disclosed walk state)
+//! and checks the Hold line in place of the card, empties it, and clicks
+//! Remove on the redrawn card and checks the section came off and the parts
+//! are aboard. Last it
 //! selects the first thruster and checks its Control row shows the Main
 //! Drive keys, rebinds it to `J` and checks the binding, closes the
 //! interface, lets go of the dock with `dock`, holds `J` and checks the
@@ -96,6 +103,7 @@
 //! `sandbox-delete-refused.png`,
 //! `sandbox-delete-split-<phosphor|hardware>-<640|1024>.png`,
 //! `sandbox-delete-enabled-<phosphor|hardware>.png`,
+//! `sandbox-remove-<gun|port|nothing|refund|hold>-<phosphor|hardware>.png`,
 //! `sandbox-pick.png`, `sandbox-catalogue-intake.png`,
 //! `sandbox-station-refusal.png`,
 //! `sandbox-map-after.png`, `sandbox-station.png`,
@@ -926,7 +934,9 @@ mod smoke {
         nova_ship::sections::docking_section::GAP_SLACK,
     };
     use nova_ui::{
-        prelude::VerbGate,
+        prelude::{
+            GateTagOf, RecipeArrowOver, RecipeNeedTile, RecipeOutTile, TooltipPanel, VerbGate,
+        },
         theme::{ActiveUiTheme, SelectedUiTheme},
     };
 
@@ -1803,6 +1813,559 @@ mod smoke {
         Some(lines)
     }
 
+    /// `root` and every entity under it, in tree order.
+    fn tree(world: &World, root: Entity) -> Vec<Entity> {
+        let mut found = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            found.push(entity);
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        found
+    }
+
+    /// Every text and text span under `root`, in tree order, empty ones and
+    /// the hidden hover panels out.
+    fn said(world: &World, root: Entity) -> Vec<String> {
+        let hints: Vec<Entity> = tree(world, root)
+            .into_iter()
+            .filter(|&at| world.get::<TooltipPanel>(at).is_some())
+            .flat_map(|at| tree(world, at))
+            .collect();
+        tree(world, root)
+            .into_iter()
+            .filter(|at| !hints.contains(at))
+            .filter_map(|at| {
+                world
+                    .get::<Text>(at)
+                    .map(|text| text.0.clone())
+                    .or_else(|| world.get::<TextSpan>(at).map(|span| span.0.clone()))
+            })
+            .filter(|text| !text.is_empty())
+            .collect()
+    }
+
+    /// The box of the UI node `entity`, logical pixels.
+    fn node_box(world: &World, entity: Entity) -> Rect {
+        let node = world.get::<ComputedNode>(entity).expect("a laid-out node");
+        let at = world
+            .get::<UiGlobalTransform>(entity)
+            .expect("a placed node");
+        let scale = node.inverse_scale_factor();
+        Rect::from_center_size(at.translation * scale, node.size() * scale)
+    }
+
+    /// The Remove block's parts: its card holder, its verb row, its button
+    /// and the need tiles, out tiles and over texts of its card.
+    struct RemoveBlock {
+        block: Entity,
+        holder: Entity,
+        row: Entity,
+        button: Entity,
+        needs: Vec<Entity>,
+        outs: Vec<Entity>,
+        overs: Vec<Entity>,
+    }
+
+    fn remove_block(world: &World) -> RemoveBlock {
+        let block = named_entity(world, SALVAGE_BLOCK).expect("station sandbox: the Remove block");
+        let children = world.get::<Children>(block).expect("a built Remove block");
+        assert_eq!(
+            children.len(),
+            2,
+            "station sandbox: the Remove block is its card holder and its verb row, with no head"
+        );
+        let (holder, row) = (children[0], children[1]);
+        let button =
+            named_entity(world, DELETE_BUTTON).expect("station sandbox: the Remove button");
+        assert_eq!(
+            world.get::<ChildOf>(button).map(ChildOf::parent),
+            Some(row),
+            "station sandbox: Remove stands on the row under the card"
+        );
+        let all = tree(world, block);
+        let with = |wanted: fn(&World, Entity) -> bool| -> Vec<Entity> {
+            all.iter()
+                .copied()
+                .filter(|&at| wanted(world, at))
+                .collect()
+        };
+        RemoveBlock {
+            block,
+            holder,
+            row,
+            button,
+            needs: with(|world, at| world.get::<RecipeNeedTile>(at).is_some()),
+            outs: with(|world, at| world.get::<RecipeOutTile>(at).is_some()),
+            overs: with(|world, at| world.get::<RecipeArrowOver>(at).is_some()),
+        }
+    }
+
+    /// The parts the selection gives back now, zero counts out, with their
+    /// item names, in the verdict's order.
+    fn refund(world: &World) -> Vec<(String, u32)> {
+        let items = world.resource::<GameItems>();
+        world
+            .resource::<HullRuntime>()
+            .delete_verdict()
+            .and_then(Result::ok)
+            .expect("station sandbox: the selection may come off")
+            .iter()
+            .filter(|(_, count)| **count > 0)
+            .map(|(item, count)| (items.design(item).name.clone(), *count))
+            .collect()
+    }
+
+    fn may_come_off(world: &World, with_parts: bool) -> bool {
+        world
+            .resource::<HullRuntime>()
+            .delete_verdict()
+            .and_then(Result::ok)
+            .is_some_and(|parts| parts.values().any(|count| *count > 0) == with_parts)
+    }
+
+    /// An allowed removal: one need tile with the section's code and `x1`
+    /// left of the arrow, `+` over it and one out tile per refund part with
+    /// `xN` to its right, or neither while nothing comes back; no heading or
+    /// side label; Remove ready on its own row under the card, at the right.
+    fn assert_remove_card(world: &mut World) {
+        let code = selected_code(world).expect("station sandbox: a selection");
+        let parts = refund(world);
+        let shown = remove_block(world);
+        let texts = said(world, shown.block);
+        assert_eq!(delete_gate(world), Some(VerbGate::Ready), "{code} is ready");
+        assert_eq!(
+            shown.needs.len(),
+            1,
+            "station sandbox: one need tile: {texts:?}"
+        );
+        let need = said(world, shown.needs[0]);
+        assert_eq!(
+            (need[0].as_str(), need[1..].concat().as_str()),
+            (code.as_str(), "x1"),
+            "station sandbox: the need tile names the section: {need:?}"
+        );
+        assert_eq!(shown.overs.len(), 1, "station sandbox: one arrow");
+        let over = world
+            .get::<Text>(shown.overs[0])
+            .map(|text| text.0.clone())
+            .expect("the arrow's over line");
+        assert_eq!(
+            over,
+            if parts.is_empty() { " " } else { "+" },
+            "station sandbox: over the arrow for {parts:?}"
+        );
+        let outs: Vec<(String, String)> = shown
+            .outs
+            .iter()
+            .map(|&tile| {
+                let words = said(world, tile);
+                (words[0].clone(), words[1..].concat())
+            })
+            .collect();
+        let wanted: Vec<(String, String)> = parts
+            .iter()
+            .map(|(name, count)| (name.clone(), format!("x{count}")))
+            .collect();
+        assert_eq!(
+            outs, wanted,
+            "station sandbox: one out tile per refund part"
+        );
+        assert!(
+            !texts
+                .iter()
+                .any(|text| ["needs", "gives"].contains(&text.to_ascii_lowercase().as_str())),
+            "station sandbox: the card has no side labels: {texts:?}"
+        );
+        let removes: Vec<&String> = texts
+            .iter()
+            .filter(|text| text.eq_ignore_ascii_case("remove"))
+            .collect();
+        assert!(
+            removes.len() == 1 && said(world, shown.holder).iter().all(|t| t != "Remove"),
+            "station sandbox: Remove is the button's label alone, no heading: {texts:?}"
+        );
+        assert_eq!(said(world, shown.button), ["Remove"]);
+        let cards = world
+            .get::<Children>(shown.holder)
+            .expect("station sandbox: a card");
+        assert_eq!(cards.len(), 1, "station sandbox: one card");
+        let [card, need_box, arrow, button, row, block] = [
+            cards[0],
+            shown.needs[0],
+            shown.overs[0],
+            shown.button,
+            shown.row,
+            shown.block,
+        ]
+        .map(|at| node_box(world, at));
+        let out_boxes: Vec<Rect> = shown.outs.iter().map(|&at| node_box(world, at)).collect();
+        assert!(
+            need_box.max.x <= arrow.min.x + 0.5
+                && arrow.height() > 0.0
+                && out_boxes
+                    .iter()
+                    .all(|out| out.min.x >= arrow.max.x - 0.5 && out.max.x <= card.max.x + 0.5),
+            "station sandbox: need, arrow, outs left to right: {need_box:?}, {arrow:?}, \
+             {out_boxes:?}"
+        );
+        assert!(
+            row.min.y >= card.max.y - 0.5
+                && button.min.y >= card.max.y - 0.5
+                && (button.max.x - card.max.x).abs() <= 1.0
+                && button.min.x > card.center().x
+                && button.max.y <= block.max.y + 0.5,
+            "station sandbox: Remove under the card at the right: card {card:?}, button \
+             {button:?}, block {block:?}"
+        );
+        // A section with a key shows its family icon on the Control row.
+        let control = named_entity(world, HULL_CONTROL).and_then(|row| {
+            let shown = node_box(world, row).height() > 0.0;
+            tree(world, row)
+                .into_iter()
+                .find_map(|at| world.get::<ImageNode>(at))
+                .filter(|_| shown)
+                .map(|image| image.image.clone())
+        });
+        let icon = tree(world, shown.needs[0])
+            .into_iter()
+            .find_map(|at| world.get::<ImageNode>(at))
+            .map(|image| image.image.clone())
+            .expect("station sandbox: the need tile has an icon");
+        if let Some(control) = &control {
+            assert_eq!(
+                &icon, control,
+                "station sandbox: {code} wears its family icon"
+            );
+        }
+        info!(
+            "station sandbox: PASS remove card of {code}: need {need:?}, over {over:?}, outs \
+             {outs:?}, family icon matched the Control row: {}; card {card:?}, button \
+             {button:?}, texts {texts:?}",
+            control.is_some()
+        );
+    }
+
+    /// A refused removal that is not a full hold: no card and no Hold line,
+    /// the disabled verb alone, behind `tag` when the cause is hidden.
+    fn assert_remove_verb_alone(world: &mut World, tag: Option<&str>) {
+        let shown = remove_block(world);
+        let texts = said(world, shown.block);
+        let wanted: Vec<&str> = tag.into_iter().chain(["Remove"]).collect();
+        assert_eq!(texts, wanted, "station sandbox: the verb alone");
+        assert!(
+            shown.needs.is_empty() && shown.outs.is_empty() && shown.overs.is_empty(),
+            "station sandbox: a refused removal shows no card"
+        );
+        assert!(
+            world
+                .get::<Children>(shown.holder)
+                .is_none_or(|children| children.is_empty()),
+            "station sandbox: the card holder is empty"
+        );
+        assert_eq!(
+            world.get::<Node>(shown.holder).map(|node| node.display),
+            Some(Display::None),
+            "station sandbox: the empty holder takes no gap above the verb"
+        );
+        // The verb row starts at the block's own rule and top padding.
+        let style = world.get::<Node>(shown.block).expect("the block's style");
+        let (Val::Px(rule), Val::Px(padding)) = (style.border.top, style.padding.top) else {
+            panic!("station sandbox: the block's rule and padding are pixels");
+        };
+        let [block, row] = [shown.block, shown.row].map(|at| node_box(world, at));
+        let above = row.min.y - block.min.y;
+        assert!(
+            (above - (rule + padding)).abs() <= 1.0,
+            "station sandbox: the verb row sits {above} px under the block top, wanted the \
+             {rule} px rule and {padding} px padding"
+        );
+        let tags = tree(world, shown.row)
+            .into_iter()
+            .filter(|&at| world.get::<GateTagOf>(at).is_some())
+            .count();
+        assert_eq!(tags, usize::from(tag.is_some()), "station sandbox: tags");
+        assert!(world
+            .get::<bevy::ui::InteractionDisabled>(shown.button)
+            .is_some());
+        info!(
+            "station sandbox: PASS refused removal of {:?} shows {texts:?} and no card, \
+             verb row {above} px under the block top ({rule} rule + {padding} padding)",
+            selected_code(world)
+        );
+    }
+
+    /// The Rations that fill the hold for the full-hold refusal, and what the
+    /// walk notes before it: the button, the card and the refund.
+    #[derive(Resource, Clone)]
+    struct SmokeHold {
+        filler: u32,
+        button: Entity,
+        card: Entity,
+        section: Entity,
+        code: String,
+        parts: Vec<(ItemDesignId, u32)>,
+    }
+
+    /// Disclosed walk state: leave less than 2 kg free in the hold, so no
+    /// refund part fits.
+    fn fill_the_hold(world: &mut World) {
+        let section = world
+            .resource::<HullRuntime>()
+            .selected()
+            .expect("station sandbox: a selection");
+        let code = selected_code(world).expect("station sandbox: a code");
+        let parts = world
+            .resource::<HullRuntime>()
+            .delete_verdict()
+            .and_then(Result::ok)
+            .expect("station sandbox: the selection may come off")
+            .iter()
+            .filter(|(_, count)| **count > 0)
+            .map(|(item, count)| (item.clone(), *count))
+            .collect();
+        let shown = remove_block(world);
+        let card = world.get::<Children>(shown.holder).expect("a card")[0];
+        let player = player_root(world).expect("the player ship is live");
+        let items = world.resource::<GameItems>();
+        let ration = ItemDesignId::from("Rations");
+        let hold = world.get::<ShipInventory>(player).expect("a hold");
+        let filler = hold.free_g(items) / items.design(&ration).mass_g;
+        let items = items.clone();
+        if filler > 0 {
+            world
+                .get_mut::<ShipInventory>(player)
+                .expect("a hold")
+                .add(&items, &ration, filler);
+        }
+        info!("station sandbox: filling the hold with {filler} Rations before {code}");
+        world.insert_resource(SmokeHold {
+            filler,
+            button: shown.button,
+            card,
+            section,
+            code,
+            parts,
+        });
+    }
+
+    /// A full hold: the Hold line free / needed over the disabled verb, no
+    /// card and no tag.
+    fn assert_remove_hold(world: &mut World) {
+        let kept = world.resource::<SmokeHold>().clone();
+        let shown = remove_block(world);
+        let texts = said(world, shown.block);
+        assert_eq!(selected_code(world), Some(kept.code.clone()));
+        assert!(
+            shown.needs.is_empty() && shown.outs.is_empty() && shown.overs.is_empty(),
+            "station sandbox: a full hold shows no card: {texts:?}"
+        );
+        assert!(
+            texts.len() >= 3
+                && texts[0] == "Hold"
+                && texts.last().is_some_and(|last| last == "Remove")
+                && texts[1..texts.len() - 1].concat().contains(" / "),
+            "station sandbox: Hold free / need over Remove: {texts:?}"
+        );
+        assert_eq!(delete_gate(world), Some(VerbGate::Disabled));
+        assert!(!tree(world, shown.row)
+            .into_iter()
+            .any(|at| world.get::<GateTagOf>(at).is_some()));
+        assert_eq!(
+            shown.button, kept.button,
+            "station sandbox: the same Remove"
+        );
+        assert!(world.get_entity(kept.card).is_err(), "the card was dropped");
+        let [line, button] = [shown.holder, shown.button].map(|at| node_box(world, at));
+        assert!(
+            line.height() > 0.0 && line.max.y <= button.min.y + 0.5,
+            "station sandbox: the Hold line over Remove: {line:?}, {button:?}"
+        );
+        info!(
+            "station sandbox: PASS full hold refuses {}: {texts:?}, line {line:?}, button \
+             {button:?}, refund {:?}",
+            kept.code, kept.parts
+        );
+    }
+
+    /// Take the filler out of the hold again.
+    fn empty_the_hold(world: &mut World) {
+        let filler = world.resource::<SmokeHold>().filler;
+        if filler > 0 {
+            let player = player_root(world).expect("the player ship is live");
+            world
+                .get_mut::<ShipInventory>(player)
+                .expect("a hold")
+                .remove(&ItemDesignId::from("Rations"), filler);
+        }
+    }
+
+    /// What the hold counts of each refund part, and the live sections,
+    /// before the click on Remove.
+    #[derive(Resource)]
+    struct SmokeClick {
+        held: Vec<u32>,
+        sections: usize,
+    }
+
+    fn held_of_the_refund(world: &World) -> Vec<u32> {
+        let player = player_root(world).expect("the player ship is live");
+        let hold = world.get::<ShipInventory>(player).expect("a hold");
+        world
+            .resource::<SmokeHold>()
+            .parts
+            .iter()
+            .map(|(item, _)| hold.count(item))
+            .collect()
+    }
+
+    /// Shoot `stem` in Phosphor and Hardware, then go back to Phosphor.
+    fn remove_shots(
+        script: AutopilotPlugin<GameStates>,
+        stem: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let mut script = script;
+        for (theme, theme_name) in CARD_THEMES {
+            let shot = format!("sandbox-remove-{stem}-{theme_name}.png");
+            script = switch_theme(script, theme, theme_name, stem)
+                .step(format!(
+                    "station sandbox: shoot Remove {stem} in {theme_name}"
+                ))
+                .on_enter({
+                    let shot = shot.clone();
+                    move |world: &mut World| shoot(world, &shot)
+                })
+                .until(shot_written(shot))
+                .deadline(SHOT_SECS)
+                .add();
+        }
+        let (theme, theme_name) = CARD_THEMES[0];
+        switch_theme(script, theme, theme_name, stem)
+    }
+
+    /// Tap `viewer_next` to a section that may come off, with or without
+    /// parts back, and check and shoot its card.
+    fn remove_card_of(
+        script: AutopilotPlugin<GameStates>,
+        stem: &'static str,
+        with_parts: bool,
+    ) -> AutopilotPlugin<GameStates> {
+        let more: fn(&World) -> bool = if with_parts {
+            |world| !may_come_off(world, true)
+        } else {
+            |world| !may_come_off(world, false)
+        };
+        let script = script
+            .step(format!("station sandbox: cycle to a removal for {stem}"))
+            .each(tap_while("viewer_next", more))
+            .until(Arc::new(move |world: &World| !more(world)))
+            .diagnose(|world| {
+                format!(
+                    "selected {:?}, verdict {:?}",
+                    selected_code(world),
+                    world.resource::<HullRuntime>().delete_verdict()
+                )
+            })
+            .deadline(SETUP_SECS)
+            .add()
+            .step(format!("station sandbox: settle the {stem} card"))
+            .on_enter(release_action("viewer_next"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!("station sandbox: check the {stem} card"))
+            .on_enter(assert_remove_card)
+            .add();
+        remove_shots(script, stem)
+    }
+
+    /// A removal that gives nothing back, then one that gives parts back:
+    /// refused by a full hold, and, the hold emptied and the card drawn
+    /// again, taken off with a click on Remove.
+    fn remove_cases(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = remove_card_of(script, "nothing", false);
+        let script = remove_card_of(script, "refund", true)
+            .step("station sandbox: fill the hold")
+            .on_enter(fill_the_hold)
+            .until(Arc::new(|world: &World| {
+                delete_gate(world) == Some(VerbGate::Disabled)
+                    && salvage_texts(world)
+                        .is_some_and(|texts| texts.iter().any(|text| text == "Hold"))
+            }))
+            .diagnose(|world| format!("salvage {:?}", salvage_texts(world)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station sandbox: settle the full hold")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station sandbox: check the full hold")
+            .on_enter(assert_remove_hold)
+            .add();
+        remove_shots(script, "hold")
+            .step("station sandbox: empty the filler")
+            .on_enter(empty_the_hold)
+            .until(Arc::new(|world: &World| {
+                delete_gate(world) == Some(VerbGate::Ready) && !remove_block(world).needs.is_empty()
+            }))
+            .diagnose(|world| format!("salvage {:?}", salvage_texts(world)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station sandbox: settle the redrawn card")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station sandbox: check the redrawn card")
+            .on_enter(|world: &mut World| {
+                assert_remove_card(world);
+                let kept = world.resource::<SmokeHold>().clone();
+                let shown = remove_block(world);
+                let card = world.get::<Children>(shown.holder).expect("a card")[0];
+                assert_eq!(shown.button, kept.button, "the redraw keeps Remove");
+                assert_ne!(card, kept.card, "the card was drawn again");
+                assert_eq!(
+                    world.resource::<HullRuntime>().selected(),
+                    Some(kept.section)
+                );
+                let held = held_of_the_refund(world);
+                let sections = player_sections(world);
+                world.insert_resource(SmokeClick { held, sections });
+            })
+            .add()
+            .click_named(
+                "station sandbox: click Remove after the redraws",
+                DELETE_BUTTON,
+                Arc::new(|world: &World| {
+                    let section = world.resource::<SmokeHold>().section;
+                    world.get_entity(section).is_err()
+                        && player_sections(world) < world.resource::<SmokeClick>().sections
+                }),
+                BEAT_SECS,
+            )
+            .step("station sandbox: settle the removal")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station sandbox: the click put the parts in the hold")
+            .on_enter(|world: &mut World| {
+                let kept = world.resource::<SmokeHold>().clone();
+                let before = &world.resource::<SmokeClick>().held;
+                let wanted: Vec<u32> = before
+                    .iter()
+                    .zip(&kept.parts)
+                    .map(|(held, (_, count))| held + count)
+                    .collect();
+                assert_eq!(held_of_the_refund(world), wanted, "the refund is aboard");
+                info!(
+                    "station sandbox: PASS a click on Remove after the redraws took {} off: \
+                     {:?}, held {before:?} to {wanted:?}, sections {} to {}",
+                    kept.code,
+                    kept.parts,
+                    world.resource::<SmokeClick>().sections,
+                    player_sections(world)
+                );
+            })
+            .add()
+    }
+
     /// The Placing block's texts in tree order while the panel shows it in
     /// place of the selection; `None` while it is hidden.
     fn held_panel_lines(world: &World) -> Option<Vec<String>> {
@@ -2311,6 +2874,7 @@ mod smoke {
                     Some(VerbGate::Disabled),
                     "a split disables Delete with no word: the red sections say why"
                 );
+                assert_remove_verb_alone(world, None);
                 world.insert_resource(SmokeSplit(split));
             })
             .add();
@@ -2779,6 +3343,10 @@ mod smoke {
             .step("station sandbox: settle the enabled Delete")
             .until(frames(SETTLE_FRAMES))
             .add()
+            .step("station sandbox: the gun's Remove block is a recipe card")
+            .on_enter(assert_remove_card)
+            .add();
+        let script = remove_shots(script, "gun")
             .step("station sandbox: shoot the enabled Delete")
             .on_enter(|world: &mut World| {
                 info!(
@@ -2910,8 +3478,11 @@ mod smoke {
             })
             .until(shot_written(DELETE_REFUSED_SHOT))
             .deadline(SHOT_SECS)
+            .add()
+            .step("station sandbox: the docked port shows its tag and no card")
+            .on_enter(|world: &mut World| assert_remove_verb_alone(world, Some("PORT")))
             .add();
-        let script = read_the_split(script)
+        let script = read_the_split(remove_shots(script, "port"))
             .step("station sandbox: point at a hull section to pick")
             .on_enter(point_at_a_hull)
             .until(Arc::new(|world: &World| {
@@ -3139,7 +3710,7 @@ mod smoke {
             .until(the_interface_shows(InterfacePaneType::Hull))
             .deadline(BEAT_SECS)
             .add();
-        let script = select_the_thruster(script)
+        let script = select_the_thruster(remove_cases(script))
             .step("station sandbox: the thruster shows its Main Drive default")
             .until(Arc::new(on_the_main_drive))
             .diagnose(|world| {

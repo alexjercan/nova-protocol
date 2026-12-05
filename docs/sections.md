@@ -439,10 +439,10 @@ grams for a full hold and, for a split, the sections that would lose the
 dock: every piece of `RefitBuildFaultType::Disconnected { pieces }` but the
 one holding the docked port), with or without a Refit dock. Away from a
 Refit dock the gate is `Hidden` and the Remove block hides with it.
-Otherwise the block's **Remove** head carries **Remove**, a Danger control,
-at its right end. When the removal can go, the block lists the parts it gives
-back as `xN` tiles (`ship::panel`) under the head; a removal that gives back
-nothing lists none. A split or a full hold disables it (the full hold shows `Hold` free / need in
+Otherwise the block has no head and ends in **Remove**, a Danger control, on
+its own row. When the removal can go, a recipe card above it (`hull::panel`)
+takes the section's code in and gives the parts back out as `xN` tiles; a
+removal that gives back nothing draws the section tile alone. A split or a full hold disables it (the full hold shows `Hold` free / need in
 Danger); a last flight computer, last weapon, docked port or other build
 fault tags it (`LAST CONTROLLER`, `LAST WPN`,
 `PORT`, `build_fault_tag`). On a split the Hull view outlines the severed
