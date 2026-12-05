@@ -1,0 +1,11 @@
+# weave-c1 (HEAD 8edac0709): WEAVEPROBE lines for the runner ship 2534v0
+# total engage lines: 524; advance lines: 1
+2026-12-01T09:40:31.935203Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2534v0 to=1 pos=[100, -38, -5]
+2026-12-01T09:40:31.935223Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2534v0 current=1 goal=[73.3, -50, 82.3] pos=[100, -38, -5] dist=92.1 gate=15.0 had_autopilot=false
+2026-12-01T09:40:56.767740Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2534v0 current=1 goal=[73.3, -50, 82.3] pos=[63.71723, -26.194984, 85.29954] dist=25.8 gate=21.4 had_autopilot=false
+2026-12-01T09:40:57.123379Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2534v0 current=1 goal=[73.3, -50, 82.3] pos=[63.710926, -26.201647, 85.30109] dist=25.8 gate=21.4 had_autopilot=false
+2026-12-01T09:40:57.441311Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2534v0 current=1 goal=[73.3, -50, 82.3] pos=[63.704624, -26.20831, 85.302635] dist=25.8 gate=21.4 had_autopilot=false
+...
+2026-12-01T09:43:52.515694Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2534v0 current=1 goal=[73.3, -50, 82.3] pos=[63.689964, -26.22381, 85.30624] dist=25.8 gate=21.4 had_autopilot=false
+2026-12-01T09:43:52.843592Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2534v0 current=1 goal=[73.3, -50, 82.3] pos=[63.689964, -26.22381, 85.30624] dist=25.8 gate=21.4 had_autopilot=false
+2026-12-01T09:43:53.176163Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2534v0 current=1 goal=[73.3, -50, 82.3] pos=[63.689964, -26.22381, 85.30624] dist=25.8 gate=21.4 had_autopilot=false

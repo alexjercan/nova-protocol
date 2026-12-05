@@ -1,0 +1,20 @@
+2026-12-01T10:59:39.977790Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=1 pos=[100, 10, -5]
+2026-12-01T10:59:39.977799Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=1 goal=[73.3, -105, 82.3] pos=[100, 10, -5] dist=146.8 gate=15.0 had_autopilot=false
+2026-12-01T11:00:11.436529Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=2 pos=[77.719406, -84.5079, 82.002]
+2026-12-01T11:00:11.436604Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=2 goal=[3.3, 10, 133.1] pos=[77.719406, -84.5079, 82.002] dist=130.7 gate=21.4 had_autopilot=true
+2026-12-01T11:00:39.917102Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=3 pos=[20.709955, -0.4773524, 132.25708]
+2026-12-01T11:00:39.917141Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=3 goal=[-83.3, -105, 133.1] pos=[20.709955, -0.4773524, 132.25708] dist=147.5 gate=21.4 had_autopilot=true
+2026-12-01T11:01:09.597698Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=4 pos=[-78.41761, -88.44373, 145.15207]
+2026-12-01T11:01:09.597746Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=4 goal=[-153.3, 10, 82.3] pos=[-78.41761, -88.44373, 145.15207] dist=138.7 gate=21.4 had_autopilot=true
+2026-12-01T11:01:39.430075Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=5 pos=[-133.9192, 4.482649, 76.84221]
+2026-12-01T11:01:39.430112Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=5 goal=[-180, -105, 0] pos=[-133.9192, 4.482649, 76.84221] dist=141.5 gate=21.4 had_autopilot=true
+2026-12-01T11:02:00.357989Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=6 pos=[-180.79585, -95.78249, 19.049671]
+2026-12-01T11:02:00.358046Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=6 goal=[-153.3, 10, -82.3] pos=[-180.79585, -95.78249, 19.049671] dist=149.1 gate=21.4 had_autopilot=true
+2026-12-01T11:02:51.076525Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=7 pos=[-147.09927, 5.4481263, -62.449932]
+2026-12-01T11:02:51.076575Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=7 goal=[-83.3, -105, -133.1] pos=[-147.09927, 5.4481263, -62.449932] dist=145.8 gate=21.4 had_autopilot=true
+2026-12-01T11:03:30.605593Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=8 pos=[-86.72795, -86.60182, -142.17282]
+2026-12-01T11:03:30.605635Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=8 goal=[3.3, 10, -133.1] pos=[-86.72795, -86.60182, -142.17282] dist=132.4 gate=21.4 had_autopilot=true
+2026-12-01T11:04:08.446244Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=9 pos=[-12.7284975, 3.9116886, -145.46974]
+2026-12-01T11:04:08.446296Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=9 goal=[73.3, -105, -82.3] pos=[-12.7284975, 3.9116886, -145.46974] dist=152.5 gate=21.4 had_autopilot=true
+2026-12-01T11:04:38.355969Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=0 pos=[56.653046, -93.49012, -87.69821]
+2026-12-01T11:04:38.355999Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=0 goal=[100, 10, 0] pos=[56.653046, -93.49012, -87.69821] dist=142.4 gate=21.4 had_autopilot=true

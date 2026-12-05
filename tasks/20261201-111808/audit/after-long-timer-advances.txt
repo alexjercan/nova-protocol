@@ -1,0 +1,10 @@
++   0.0s advance to 1: pos (1000, 100, -50) m, 50 m from mark 0
++  31.5s advance to 2: pos (777, -845, 820) m, 210 m from mark 1
++  59.9s advance to 3: pos (207, -5, 1323) m, 203 m from mark 2
++  89.6s advance to 4: pos (-784, -884, 1452) m, 211 m from mark 3
++ 119.5s advance to 5: pos (-1339, 45, 768) m, 209 m from mark 4
++ 140.4s advance to 6: pos (-1808, -958, 190) m, 212 m from mark 5
++ 191.1s advance to 7: pos (-1471, 54, -624) m, 213 m from mark 6
++ 230.6s advance to 8: pos (-867, -866, -1422) m, 208 m from mark 7
++ 268.5s advance to 9: pos (-127, 39, -1455) m, 211 m from mark 8
++ 298.4s advance to 0: pos (567, -935, -877) m, 209 m from mark 9

@@ -1,0 +1,20 @@
+== 1024x768 fresh: menu (701, 213, 983, 727) cards (39, 508, 450, 728)
+  current open  60% off   8% menu  15% cards  16% | box (-12, 291, 777, 888) | marks(.=open X=off M=menu C=cards) 0:M 1:. 2:. 3:X 4:X 5:C 6:. 7:. 8:. 9:. | px/100m med 25.3 min 18.2
+  A       open  74% off   1% menu  11% cards  14% | box (62, 216, 760, 774) | marks(.=open X=off M=menu C=cards) 0:M 1:. 2:C 3:X 4:. 5:. 6:. 7:. 8:. 9:. | px/100m med 21.4 min 15.9
+  B       open  72% off   0% menu   8% cards  20% | box (157, 297, 703, 773) | marks(.=open X=off M=menu C=cards) 0:. 1:M 2:. 3:X 4:. 5:C 6:. 7:. 8:. 9:. | px/100m med 19.6 min 15.1
+  C       open  84% off   0% menu   1% cards  15% | box (166, 295, 704, 677) | marks(.=open X=off M=menu C=cards) 0:M 1:. 2:. 3:C 4:. 5:C 6:. 7:. 8:. 9:. | px/100m med 17.2 min 13.2
+== 1024x768 returning: menu (701, 146, 983, 727) cards (39, 632, 450, 728)
+  current open  72% off   8% menu  15% cards   4% | box (-12, 291, 777, 888) | marks(.=open X=off M=menu C=cards) 0:M 1:. 2:. 3:X 4:X 5:. 6:. 7:. 8:. 9:. | px/100m med 25.3 min 18.2
+  A       open  79% off   1% menu  11% cards   9% | box (62, 216, 760, 774) | marks(.=open X=off M=menu C=cards) 0:M 1:. 2:. 3:X 4:. 5:. 6:. 7:. 8:. 9:. | px/100m med 21.4 min 15.9
+  B       open  87% off   0% menu   8% cards   4% | box (157, 297, 703, 773) | marks(.=open X=off M=menu C=cards) 0:. 1:M 2:. 3:X 4:. 5:. 6:. 7:. 8:. 9:. | px/100m med 19.6 min 15.1
+  C       open  95% off   0% menu   1% cards   4% | box (166, 295, 704, 677) | marks(.=open X=off M=menu C=cards) 0:M 1:. 2:. 3:C 4:. 5:. 6:. 7:. 8:. 9:. | px/100m med 17.2 min 13.2
+== 1280x720 fresh: menu (957, 165, 1239, 679) cards (39, 460, 552, 680)
+  current open  74% off   6% menu   0% cards  20% | box (148, 273, 888, 832) | marks(.=open X=off M=menu C=cards) 0:. 1:. 2:. 3:X 4:. 5:C 6:. 7:C 8:. 9:. | px/100m med 23.7 min 17.0
+  A       open  84% off   1% menu   0% cards  16% | box (218, 202, 872, 726) | marks(.=open X=off M=menu C=cards) 0:. 1:. 2:. 3:X 4:. 5:C 6:. 7:. 8:. 9:. | px/100m med 20.1 min 14.9
+  B       open  80% off   0% menu   0% cards  20% | box (308, 278, 819, 725) | marks(.=open X=off M=menu C=cards) 0:. 1:. 2:. 3:X 4:. 5:C 6:. 7:. 8:. 9:. | px/100m med 18.4 min 14.1
+  C       open  81% off   0% menu   0% cards  19% | box (316, 277, 820, 635) | marks(.=open X=off M=menu C=cards) 0:. 1:. 2:. 3:C 4:. 5:C 6:. 7:. 8:. 9:. | px/100m med 16.1 min 12.4
+== 1280x720 returning: menu (957, 98, 1239, 679) cards (39, 584, 552, 680)
+  current open  89% off   6% menu   0% cards   5% | box (148, 273, 888, 832) | marks(.=open X=off M=menu C=cards) 0:. 1:. 2:. 3:X 4:. 5:C 6:. 7:. 8:. 9:. | px/100m med 23.7 min 17.0
+  A       open  90% off   1% menu   0% cards   9% | box (218, 202, 872, 726) | marks(.=open X=off M=menu C=cards) 0:. 1:. 2:. 3:X 4:. 5:. 6:. 7:. 8:. 9:. | px/100m med 20.1 min 14.9
+  B       open  96% off   0% menu   0% cards   3% | box (308, 278, 819, 725) | marks(.=open X=off M=menu C=cards) 0:. 1:. 2:. 3:X 4:. 5:. 6:. 7:. 8:. 9:. | px/100m med 18.4 min 14.1
+  C       open  95% off   0% menu   0% cards   5% | box (316, 277, 820, 635) | marks(.=open X=off M=menu C=cards) 0:. 1:. 2:. 3:C 4:. 5:. 6:. 7:. 8:. 9:. | px/100m med 16.1 min 12.4

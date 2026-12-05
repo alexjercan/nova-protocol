@@ -22,25 +22,33 @@ const TIMER_RESET: &str = "weave_reset";
 const LOOP_CENTER: Meters3 = Meters3::new(-400.0, 0.0, 0.0);
 
 /// The patrol circuit: TEN waypoints on a 1.4 km ring around [`LOOP_CENTER`],
-/// through the middle of the rock band (radius band 1,000-1,900 m, y -600..-280
-/// m). Short ~870 m legs mean the autopilot spends its time decelerating,
-/// turning and detouring instead of cruising - a slow, deliberate thread. The
-/// waypoints are authored mid-band on purpose: the route is NOT threaded
-/// through measured gaps; the field is deterministic (seeded scatter, seeded
-/// silhouettes) but the pilot, not the author, does the dodging. The whole
-/// loop (plus worst-case detours, ~450 m) stays inside the ~2.3 km half-frame.
+/// over the rock band (radius band 1,000-1,900 m, centres y -600..-280 m).
+/// The marks sit alternately above and below the band, so every ~1.44 km leg
+/// dives through it and the pilot, not the author, does the dodging.
+///
+/// No mark may sit inside a rock's GOTO clearance: the meshed rock radius
+/// (47-141 m here, well past the authored 10-30 m) plus about 360 m of tug
+/// radius, avoidance margin and hysteresis. The planner moves such a goal to
+/// the clearance edge, but the patrol measures arrival at the authored mark,
+/// so the tug parks at the edge and never takes the next leg. Mid-band, every
+/// point is inside some clearance. With the seeded scatter, a high mark at
+/// +100 m and a low mark at -1,050 m each clear every rock by at least 77 m.
+/// Recheck both heights when the scatter, its seed, or the rock sizes change.
 const WEAVE_LOOP: [Meters3; 10] = [
-    Meters3::new(1_000.0, -380.0, 0.0),
-    Meters3::new(733.0, -500.0, 823.0),
-    Meters3::new(33.0, -420.0, 1_331.0),
-    Meters3::new(-833.0, -550.0, 1_331.0),
-    Meters3::new(-1_533.0, -350.0, 823.0),
-    Meters3::new(-1_800.0, -480.0, 0.0),
-    Meters3::new(-1_533.0, -400.0, -823.0),
-    Meters3::new(-833.0, -520.0, -1_331.0),
-    Meters3::new(33.0, -360.0, -1_331.0),
-    Meters3::new(733.0, -460.0, -823.0),
+    Meters3::new(1_000.0, WEAVE_HIGH, 0.0),
+    Meters3::new(733.0, WEAVE_LOW, 823.0),
+    Meters3::new(33.0, WEAVE_HIGH, 1_331.0),
+    Meters3::new(-833.0, WEAVE_LOW, 1_331.0),
+    Meters3::new(-1_533.0, WEAVE_HIGH, 823.0),
+    Meters3::new(-1_800.0, WEAVE_LOW, 0.0),
+    Meters3::new(-1_533.0, WEAVE_HIGH, -823.0),
+    Meters3::new(-833.0, WEAVE_LOW, -1_331.0),
+    Meters3::new(33.0, WEAVE_HIGH, -1_331.0),
+    Meters3::new(733.0, WEAVE_LOW, -823.0),
 ];
+/// The heights of the marks over and under the band, metres.
+const WEAVE_HIGH: f32 = 100.0;
+const WEAVE_LOW: f32 = -1_050.0;
 
 /// A navigation drill behind the menu: a mining tug flies a ten-waypoint loop
 /// straight through the backdrop's rock band. There is nothing hostile
@@ -102,8 +110,8 @@ pub(crate) fn menu_weave(
         }),
     });
 
-    // The band itself: a tight, genuinely dense shell in the SAME altitude
-    // slab as the patrol loop - the route runs through it, not above it.
+    // The band itself: a tight, genuinely dense shell between the loop's high
+    // and low marks - every leg runs through it, not above it.
     // min_separation keeps spawned dynamic bodies from being
     // penetration-shoved into each other (worst-case geometric extent is
     // radius * 6, so 30 m nominal rocks need ~360 m plus ship room).
@@ -170,8 +178,9 @@ pub(crate) fn menu_weave(
                     backdrop_camera(Meters3::new(0.0, 1_010.0, 3_380.0)),
                     band,
                     // The rotation limit: the weave has no natural
-                    // ending, so after a couple of laps the menu turns to
-                    // the next backdrop.
+                    // ending, so the menu turns to the next backdrop. A leg
+                    // takes about 30 s, so one visit shows about half the
+                    // loop, not a whole lap.
                     EventActionConfig::TimerStart(TimerStartActionConfig {
                         key: TIMER_ROTATE.to_string(),
                         seconds: crate::scenario_helpers::number(150.0),

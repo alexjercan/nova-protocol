@@ -1,0 +1,12 @@
+2026-12-01T10:56:05.203843Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=1 pos=[100, 10, -5]
+2026-12-01T10:56:05.203853Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=1 goal=[73.3, -105, 82.3] pos=[100, 10, -5] dist=146.8 gate=15.0 had_autopilot=false
+2026-12-01T10:56:37.076592Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=2 pos=[77.69688, -84.604515, 82.00872]
+2026-12-01T10:56:37.076619Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=2 goal=[3.3, 10, 133.1] pos=[77.69688, -84.604515, 82.00872] dist=130.7 gate=21.4 had_autopilot=true
+2026-12-01T10:57:06.057891Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=3 pos=[20.628042, -0.42653608, 132.31013]
+2026-12-01T10:57:06.057947Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=3 goal=[-83.3, -105, 133.1] pos=[20.628042, -0.42653608, 132.31013] dist=147.4 gate=21.4 had_autopilot=true
+2026-12-01T10:57:35.821491Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=4 pos=[-78.42559, -88.33725, 145.18115]
+2026-12-01T10:57:35.821529Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=4 goal=[-153.3, 10, 82.3] pos=[-78.42559, -88.33725, 145.18115] dist=138.7 gate=21.4 had_autopilot=true
+2026-12-01T10:58:05.266716Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=5 pos=[-134.38039, 4.6025987, 76.988]
+2026-12-01T10:58:05.266748Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=5 goal=[-180, -105, 0] pos=[-134.38039, 4.6025987, 76.988] dist=141.5 gate=21.4 had_autopilot=true
+2026-12-01T10:58:26.783180Z  INFO nova_ship::input::ai::passive: WEAVEPROBE advance ship=2536v0 to=6 pos=[-181.5612, -95.922104, 18.955414]
+2026-12-01T10:58:26.783216Z  INFO nova_ship::input::ai::passive: WEAVEPROBE engage ship=2536v0 current=6 goal=[-153.3, 10, -82.3] pos=[-181.5612, -95.922104, 18.955414] dist=149.2 gate=21.4 had_autopilot=true

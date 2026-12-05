@@ -1,0 +1,12 @@
+rocks=34 clear_clearance=36.38 u
+0: (1000, -380, 0) m  margin  -241.0 m  BURIED  nearest rock r=48 m at (943, -381, -161) m
+1: (733, -500, 823) m  margin  -191.2 m  BURIED  nearest rock r=103 m at (954, -576, 969) m
+2: (33, -420, 1331) m  margin  -330.2 m  BURIED  nearest rock r=76 m at (-76, -431, 1334) m
+3: (-833, -550, 1331) m  margin  -144.1 m  BURIED  nearest rock r=47 m at (-643, -445, 1176) m
+4: (-1533, -350, 823) m  margin  -197.4 m  BURIED  nearest rock r=93 m at (-1326, -503, 858) m
+5: (-1800, -480, 0) m  margin  -372.0 m  BURIED  nearest rock r=124 m at (-1864, -490, -96) m
+6: (-1533, -400, -823) m  margin  -189.7 m  BURIED  nearest rock r=106 m at (-1671, -571, -650) m
+7: (-833, -520, -1331) m  margin  -148.5 m  BURIED  nearest rock r=71 m at (-697, -560, -1082) m
+8: (33, -360, -1331) m  margin  -141.3 m  BURIED  nearest rock r=108 m at (-53, -397, -1014) m
+9: (733, -460, -823) m  margin  -189.5 m  BURIED  nearest rock r=105 m at (734, -348, -1079) m
+worst margin -372.0 m
