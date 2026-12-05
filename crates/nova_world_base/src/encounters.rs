@@ -2082,6 +2082,7 @@ mod tests {
             OnDestroyedEventInfo {
                 id: job.id.poster.to_string(),
                 type_name: "spaceship".to_string(),
+                controlled: false,
             }
             .into(),
         ));

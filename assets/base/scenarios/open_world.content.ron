@@ -204,9 +204,10 @@
                 name: OnDestroyed,
                 once: true,
                 filters: [
-                    Entity((
-                        id: Some("player"),
-                    )),
+                    Expression((Equal(
+                        Term(Factor(Event("controlled"))),
+                        Term(Factor(Literal(Boolean(true)))),
+                    ))),
                 ],
                 actions: [
                     Outcome((

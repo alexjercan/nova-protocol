@@ -893,6 +893,7 @@ fn a_destroyed_station_closes_its_books_and_a_destroyed_worker_leaves_them() {
             OnDestroyedEventInfo {
                 id: id.to_string(),
                 type_name: "spaceship".to_string(),
+                controlled: false,
             }
             .into(),
         )

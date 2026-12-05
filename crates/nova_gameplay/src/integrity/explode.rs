@@ -66,7 +66,7 @@ use crate::{
         neutralize::prelude::DefeatedMarker,
     },
     lifetime::TempEntity,
-    prelude::SpaceshipRootMarker,
+    prelude::{PlayerSpaceshipMarker, SpaceshipRootMarker},
 };
 
 /// `ExplodableEntity`, `DetachedPieceMarker`, and the two pieces of a detach
@@ -265,6 +265,7 @@ fn on_destroyed_entity(
             &EntityTypeName,
             Has<SpaceshipRootMarker>,
             Has<DefeatedMarker>,
+            Has<PlayerSpaceshipMarker>,
         ),
         With<IntegrityDestroyMarker>,
     >,
@@ -272,7 +273,7 @@ fn on_destroyed_entity(
     let entity = add.entity;
     trace!("on_destroyed_entity: entity {:?}", entity);
 
-    let Ok((id, type_name, is_ship, already_defeated)) = q_info.get(entity) else {
+    let Ok((id, type_name, is_ship, already_defeated, controlled)) = q_info.get(entity) else {
         return;
     };
 
@@ -304,7 +305,11 @@ fn on_destroyed_entity(
             type_name: type_name.clone(),
         });
     }
-    commands.fire::<OnDestroyedEvent>(OnDestroyedEventInfo { id, type_name });
+    commands.fire::<OnDestroyedEvent>(OnDestroyedEventInfo {
+        id,
+        type_name,
+        controlled,
+    });
 }
 
 /// THE finale: take the destroyed body off its parent and let it tumble away.

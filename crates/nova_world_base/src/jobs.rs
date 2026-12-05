@@ -2369,6 +2369,7 @@ mod tests {
             OnDestroyedEventInfo {
                 id: body.to_string(),
                 type_name: "spaceship".to_string(),
+                controlled: false,
             }
             .into(),
         )

@@ -280,8 +280,9 @@ pub struct OnDefeatedEventInfo {
 #[event_info(OnDestroyedEventInfo)]
 pub struct OnDestroyedEvent;
 
-/// Payload for [`OnDestroyedEvent`]: the destroyed entity's scenario id and type
-/// name (RON keys `id` / `type_name`).
+/// Payload for [`OnDestroyedEvent`]: the destroyed entity's scenario id, type
+/// name and whether the player controlled it (RON keys `id` / `type_name` /
+/// `controlled`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
 pub struct OnDestroyedEventInfo {
     /// Scenario id of the destroyed entity.
@@ -290,6 +291,12 @@ pub struct OnDestroyedEventInfo {
     /// Type name of the destroyed entity.
     #[serde(rename = "type_name")]
     pub type_name: String,
+    /// The player controlled the entity when it was destroyed: the ship or
+    /// station root that carried the player marker. A Switch moves the
+    /// control and leaves every id in place, so a scenario that ends on the
+    /// loss of the player's hull reads this, not an id.
+    #[serde(rename = "controlled")]
+    pub controlled: bool,
 }
 
 /// Event kind fired when a ship is NEUTRALIZED (`onneutralized`) - it was an

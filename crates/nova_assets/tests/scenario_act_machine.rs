@@ -241,6 +241,7 @@ fn destroy(app: &mut App, id: &str) {
     let info = OnDestroyedEventInfo {
         id: id.to_string(),
         type_name: "spaceship".to_string(),
+        controlled: false,
     };
     app.world_mut()
         .run_system_once(move |mut commands: Commands| {

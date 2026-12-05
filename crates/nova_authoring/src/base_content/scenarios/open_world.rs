@@ -30,10 +30,7 @@ use nova_events::prelude::Meters3;
 use nova_scenario::prelude::*;
 use nova_world_base::prelude::OPEN_WORLD_SCENARIO_ID;
 
-use crate::{
-    base_content::assets::BaseContentAssets,
-    scenario_helpers::prelude::{comms, entity},
-};
+use crate::{base_content::assets::BaseContentAssets, scenario_helpers::prelude::comms};
 
 /// The player's ship, by the id events and tools address it with.
 const PLAYER_ID: &str = "player";
@@ -56,6 +53,20 @@ fn job_lost() -> EventFilterConfig {
         text(VariableFactorNode::new_literal(VariableLiteral::String(
             "Lost".to_string(),
         ))),
+    )))
+}
+
+/// A filter that passes the loss of the hull the player controlled:
+/// `event.controlled == true`. A Switch moves the control and keeps every id,
+/// so the hull is never named by id.
+fn controlled_hull() -> EventFilterConfig {
+    EventFilterConfig::Expression(ExpressionFilterConfig(VariableConditionNode::new_equals(
+        VariableExpressionNode::new_term(VariableTermNode::new_factor(
+            VariableFactorNode::new_event_field("controlled"),
+        )),
+        VariableExpressionNode::new_term(VariableTermNode::new_factor(
+            VariableFactorNode::new_literal(VariableLiteral::Boolean(true)),
+        )),
     )))
 }
 
@@ -107,7 +118,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 position: None,
                 name: EventConfig::OnDestroyed,
                 once: true,
-                filters: vec![entity(PLAYER_ID)],
+                filters: vec![controlled_hull()],
                 actions: vec![EventActionConfig::Outcome(OutcomeActionConfig::new(
                     ScenarioOutcomeKind::Defeat,
                     "Your ship was destroyed.",

@@ -26,7 +26,7 @@ The whole vocabulary at a glance:
 | [`OnCinematicFinished`](#cinematic-endings) | `cinematic` | a scene ends, by ANY path |
 | [`OnCinematicSkipped`](#cinematic-endings) | `cinematic` | the player leaves a scene early |
 | [`OnDefeated`](#ondefeated) | `id`, `type_name` | a ship is neutralized or directly destroyed |
-| [`OnDestroyed`](#ondestroyed) | `id`, `type_name` | a scenario object is physically destroyed |
+| [`OnDestroyed`](#ondestroyed) | `id`, `type_name`, `controlled` | a scenario object is physically destroyed |
 | [`OnNeutralized`](#onneutralized) | `id`, `type_name` | an armed ship loses ALL weapons, or the flight computer it had |
 | [`OnEnter`](#onenter) | `id`, `other_id`, `other_type_name` | a body enters a trigger area |
 | [`OnExit`](#onexit) | `id`, `other_id`, `other_type_name` | a body leaves a trigger area |
@@ -479,7 +479,26 @@ edges.
 
 Fires when a scenario object is physically destroyed: an asteroid breaks, or a
 ship dies through the section-explosion pipeline. Payload: `id` and
-`type_name` of the DESTROYED object; there is no other party.
+`type_name` of the DESTROYED object, and `controlled`, true when the player
+controlled it then; there is no other party.
+
+A Switch moves the player's control to another ship or station and keeps
+every id, so the loss of the player's hull is a `controlled` read, not an
+id:
+
+```ron
+(
+    name: OnDestroyed,
+    once: true,
+    filters: [
+        Expression((Equal(
+            Term(Factor(Event("controlled"))),
+            Term(Factor(Literal(Boolean(true)))),
+        ))),
+    ],
+    actions: [Outcome((outcome: Defeat, message: Some("Your ship was destroyed.")))],
+),
+```
 
 ```ron
 (

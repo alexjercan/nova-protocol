@@ -369,6 +369,7 @@ mod tests {
         let info = OnDestroyedEventInfo {
             id: id.to_string(),
             type_name: ASTEROID_TYPE_NAME.to_string(),
+            controlled: false,
         };
         app.world_mut()
             .run_system_once(move |mut commands: Commands| {
@@ -639,6 +640,7 @@ mod tests {
         let info = GameEventInfo::from_data(OnDestroyedEventInfo {
             id: "rock".to_string(),
             type_name: ASTEROID_TYPE_NAME.to_string(),
+            controlled: false,
         });
         assert!(!filter.filter(&world, &info));
         assert!(!filter.filter(&world, &GameEventInfo::default()));

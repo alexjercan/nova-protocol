@@ -1131,6 +1131,7 @@ fn collect_asteroid_remeshes(
                 commands.fire::<OnDestroyedEvent>(OnDestroyedEventInfo {
                     id: id.to_string(),
                     type_name: type_name.to_string(),
+                    controlled: false,
                 });
             }
             commands.entity(*root).try_despawn();

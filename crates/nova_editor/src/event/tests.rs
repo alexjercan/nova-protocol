@@ -874,6 +874,7 @@ fn the_objective_set_is_authored_as_nodes_and_plays_through() {
         OnDestroyedEventInfo {
             id: "hulk_1".to_string(),
             type_name: SPACESHIP_TYPE_NAME.to_string(),
+            controlled: false,
         },
     );
     assert_eq!(standing(&app), vec!["reach", "survive"], "destroy X");
@@ -915,6 +916,7 @@ fn an_objective_stands_until_the_beat_it_names_happens() {
         OnDestroyedEventInfo {
             id: "rock_4".to_string(),
             type_name: SPACESHIP_TYPE_NAME.to_string(),
+            controlled: false,
         },
     );
 
