@@ -8,8 +8,10 @@
 //! armor plate ([`armor_mark`]), a third-tier one composite. Prices are
 //! provisional values, not a balance decision. `strip_yield` is the share of
 //! each part a strip gives back: 0.5 for most sections, 0.3 for the large
-//! drives, whose nozzles and frames do not survive a teardown whole. The
-//! recipe lint holds every row below its own price at strip.
+//! drives, whose nozzles and frames do not survive a teardown whole. A row
+//! whose every part rounds to nothing at its yield names one in `strip_keep`,
+//! so a whole section gives that part back. The recipe lint holds every row
+//! below its own price at strip.
 
 use std::collections::BTreeMap;
 
@@ -32,6 +34,7 @@ fn recipe(credits: u32, parts: &[(&str, u32)], strip_yield: f32) -> BuildRecipe 
             .map(|&(id, count)| (ItemDesignId::from(id), count))
             .collect::<BTreeMap<_, _>>(),
         strip_yield,
+        strip_keep: None,
     }
 }
 
@@ -45,6 +48,7 @@ fn armor_mark(base: BuildRecipe) -> BuildRecipe {
         credits: base.credits * 3 / 2,
         parts,
         strip_yield: base.strip_yield,
+        strip_keep: base.strip_keep,
     }
 }
 
@@ -57,9 +61,12 @@ pub(crate) fn heavy_hull() -> BuildRecipe {
     )
 }
 
-/// Light hull.
+/// Light hull. A whole one gives back its panel.
 pub(crate) fn light_hull() -> BuildRecipe {
-    recipe(80, &[(FRAME, 1), (PANEL, 1)], STRIP_YIELD)
+    BuildRecipe {
+        strip_keep: Some(ItemDesignId::from(PANEL)),
+        ..recipe(80, &[(FRAME, 1), (PANEL, 1)], STRIP_YIELD)
+    }
 }
 
 /// Station truss: two frames.
@@ -72,9 +79,12 @@ pub(crate) fn solar_panel() -> BuildRecipe {
     recipe(40, &[(CIRCUIT, 2), (FRAME, 1), (COMPOSITE, 1)], STRIP_YIELD)
 }
 
-/// Basic thruster.
+/// Basic thruster. A whole one gives back its nozzle.
 pub(crate) fn basic_thruster() -> BuildRecipe {
-    recipe(60, &[(NOZZLE, 1), (FRAME, 1), (PANEL, 1)], STRIP_YIELD)
+    BuildRecipe {
+        strip_keep: Some(ItemDesignId::from(NOZZLE)),
+        ..recipe(60, &[(NOZZLE, 1), (FRAME, 1), (PANEL, 1)], STRIP_YIELD)
+    }
 }
 
 /// Vector thruster.
@@ -177,13 +187,17 @@ pub(crate) fn wide_intake() -> BuildRecipe {
     armor_mark(cargo_intake())
 }
 
-/// Mining beam.
+/// Mining beam. A whole one gives back its capacitor, and so does the long
+/// beam that marks it.
 pub(crate) fn mining_beam() -> BuildRecipe {
-    recipe(
-        100,
-        &[(CAPACITOR, 1), (MECHANISM, 1), (PANEL, 1)],
-        STRIP_YIELD,
-    )
+    BuildRecipe {
+        strip_keep: Some(ItemDesignId::from(CAPACITOR)),
+        ..recipe(
+            100,
+            &[(CAPACITOR, 1), (MECHANISM, 1), (PANEL, 1)],
+            STRIP_YIELD,
+        )
+    }
 }
 
 /// Long mining beam.

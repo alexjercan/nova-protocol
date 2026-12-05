@@ -210,8 +210,9 @@ pub struct HullRuntime {
     pub(crate) refits: bool,
     /// Whether the selection can be deleted now, cached by
     /// `update_hull_delete_verdict`: `None` while there is no selection,
-    /// else the parts a delete gives back or the refusal's gate, with the
-    /// sections a split would cut off the dock.
+    /// else the parts a delete gives back or the refusal, which carries its
+    /// gate, its cause, the same parts and the sections a split would cut off
+    /// the dock.
     pub(crate) delete_verdict: Option<Result<BTreeMap<ItemDesignId, u32>, SectionDeleteRefusal>>,
     /// Draft quantity belongs to this section; changing selection starts at Max.
     /// A full section, or any section before the player ship's inventory
@@ -321,8 +322,8 @@ impl HullRuntime {
     }
 
     /// Whether the selection can be deleted now: `None` while there is no
-    /// selection, else the parts a delete gives back (zero counts included)
-    /// or the gate the refused Delete wears.
+    /// selection, else the parts a delete gives back or the gate the refused
+    /// Delete wears.
     pub fn delete_verdict(&self) -> Option<Result<&BTreeMap<ItemDesignId, u32>, &VerbGate>> {
         self.delete_verdict
             .as_ref()
@@ -1010,8 +1011,8 @@ pub(crate) fn hull_input(
             runtime.rebind_refused = None;
             return;
         }
-        // A refused Delete shows its gate on the button; the key does
-        // nothing more.
+        // A refused Delete is disabled on the button; the key does nothing
+        // more.
         if input.just_pressed("hull_delete") && matches!(runtime.delete_verdict, Some(Ok(_))) {
             deletes.write(SectionDeleteCommand { target: sel });
         }

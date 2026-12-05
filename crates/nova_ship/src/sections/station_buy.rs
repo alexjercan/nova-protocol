@@ -180,6 +180,7 @@ mod tests {
             credits: 30,
             parts: [(plate.clone(), 2)].into(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         // Two sections at 30 + 2 x 10 each; a hold of 5 plates at ask 10.
         let stock = ShipInventory::new(&items, 1_000_000, [(plate, 5)]);

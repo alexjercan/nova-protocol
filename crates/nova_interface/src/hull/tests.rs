@@ -15,7 +15,7 @@ use nova_input::prelude::{InputSource, RegisterInputActions};
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{Amount, AmountChanged, AmountField, VerbGate},
+    prelude::{Amount, AmountChanged, AmountField, Tooltip, VerbGate},
     theme::{ActiveUiTheme, UiColorType},
     widget::{ButtonCueType, TextFieldFocused, ThemedFill, ThemedImageTint},
 };
@@ -1333,8 +1333,9 @@ fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
     app.world_mut().resource_mut::<HullRuntime>().delete_verdict =
         Some(Err(SectionDeleteRefusal {
             gate: VerbGate::Disabled,
+            reason: "Splits ship".to_string(),
+            parts: Default::default(),
             severed: vec![turret],
-            hold: None,
         }));
     app.world_mut()
         .run_system_once(sync_hull_target_face)
@@ -1609,11 +1610,11 @@ fn panel_buttons_raise_section_repair_command() {
     assert_eq!(take_cues(&mut app), [UiSfx::MenuSelect]);
 }
 
-/// A refused delete wears its refusal's gate on the Delete button, and
-/// neither a click on it nor the Delete key raises a command. Away from a
-/// refit the gate hides the Salvage block. An allowed delete readies the
-/// button, and the click and the key each raise one command for the
-/// selection.
+/// A refused delete wears its refusal's gate on the Delete button, with its
+/// cause as the tooltip, and neither a click on it nor the Delete key raises
+/// a command. Away from a refit the gate hides the Salvage block. An allowed
+/// delete readies the button and clears the tooltip, and the click and the
+/// key each raise one command for the selection.
 #[test]
 fn a_refused_delete_gates_the_button_and_raises_nothing() {
     let mut app = App::new();
@@ -1681,23 +1682,26 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
             .map(|(_, node)| node.display)
             .expect("salvage block")
     };
-    let refuse = |app: &mut App, gate: VerbGate| {
+    let refuse = |app: &mut App, gate: VerbGate, reason: &str| {
         let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
         runtime.active = true;
         runtime.selected = Some(turret);
         runtime.delete_verdict = Some(Err(SectionDeleteRefusal {
             gate,
+            reason: reason.to_string(),
+            parts: Default::default(),
             severed: Vec::new(),
-            hold: None,
         }));
     };
-    refuse(&mut app, VerbGate::Tagged("LAST CONTROLLER"));
+    let tooltip = |app: &App| app.world().get::<Tooltip>(delete).map(|tip| tip.0.clone());
+    refuse(&mut app, VerbGate::Disabled, "Last controller");
     app.update();
     assert_eq!(
         app.world().get::<VerbGate>(delete),
-        Some(&VerbGate::Tagged("LAST CONTROLLER")),
-        "a refused delete tags the button with its word"
+        Some(&VerbGate::Disabled),
+        "a refused delete disables the button"
     );
+    assert_eq!(tooltip(&app).as_deref(), Some("Last controller"));
     assert_eq!(salvage_display(&mut app), Display::Flex);
     app.world_mut().trigger(Activate { entity: delete });
     app.world_mut().flush();
@@ -1711,7 +1715,7 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
         "the refused key raises nothing"
     );
 
-    refuse(&mut app, VerbGate::Hidden);
+    refuse(&mut app, VerbGate::Hidden, "");
     app.update();
     assert_eq!(
         salvage_display(&mut app),
@@ -1727,6 +1731,7 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
         Some(&VerbGate::Ready),
         "an allowed delete readies the button"
     );
+    assert_eq!(tooltip(&app).as_deref(), Some(""));
     assert_eq!(salvage_display(&mut app), Display::Flex);
     app.world_mut().trigger(Activate { entity: delete });
     app.world_mut().flush();
@@ -1741,6 +1746,119 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
         [turret],
         "the enabled key raises one command"
     );
+}
+
+/// A refused removal draws the card of what it gives back, the section in and
+/// the parts out, over a disabled Remove with no gate tag whose tooltip is
+/// the cause. With nothing to give back the block is the button alone, also
+/// for an allowed removal of a damaged section whose kept part rounds away.
+#[test]
+fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+    app.init_asset::<Font>();
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
+    app.init_resource::<HeldPart>();
+    app.insert_resource(InterfaceIcons::blank());
+    app.insert_resource(nova_input::prelude::InputBindings::from_actions(
+        flight_bindings(),
+    ));
+    app.insert_resource(test_items());
+    app.add_systems(
+        Update,
+        (update_hull_panel, update_hull_section_views).chain(),
+    );
+    let (_, hull, _, _) = spawn_scripted_ship(app.world_mut());
+    app.world_mut()
+        .run_system_once(assign_section_codes)
+        .unwrap();
+    let root = app.world_mut().spawn_empty().id();
+    app.world_mut()
+        .run_system_once(move |mut commands: Commands| {
+            commands
+                .entity(root)
+                .with_children(|parent| spawn_ship_panel(parent, &InterfaceIcons::blank()));
+        })
+        .unwrap();
+    let remove = app
+        .world_mut()
+        .query::<(Entity, &HullPanelButton)>()
+        .iter(app.world())
+        .find(|(_, button)| **button == HullPanelButton::Delete)
+        .map(|(entity, _)| entity)
+        .expect("remove button");
+    let refuse = |app: &mut App, parts: &[(ItemDesignId, u32)]| {
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
+        runtime.active = true;
+        runtime.selected = Some(hull);
+        runtime.delete_verdict = Some(Err(SectionDeleteRefusal {
+            gate: VerbGate::Disabled,
+            reason: "Docked port".to_string(),
+            parts: parts.iter().cloned().collect(),
+            severed: Vec::new(),
+        }));
+        app.update();
+    };
+    let card_display = |app: &mut App| {
+        app.world_mut()
+            .query_filtered::<&Node, With<panel::HullSalvageRows>>()
+            .single(app.world())
+            .unwrap()
+            .display
+    };
+    let disabled_remove = |app: &App| {
+        assert_eq!(
+            app.world().get::<VerbGate>(remove),
+            Some(&VerbGate::Disabled),
+            "disabled, and a tag comes only from a Tagged gate"
+        );
+        assert_eq!(
+            app.world().get::<Tooltip>(remove).map(|tip| tip.0.as_str()),
+            Some("Docked port")
+        );
+    };
+
+    refuse(
+        &mut app,
+        &[(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
+    );
+    disabled_remove(&app);
+    assert_eq!(card_display(&mut app), Display::Flex);
+    let card = texts_under::<panel::HullSalvageRows>(&mut app);
+    assert!(
+        ["+", "x", "1", "2"]
+            .iter()
+            .all(|want| card.iter().any(|text| text == want)),
+        "the card takes the section in and gives the parts out: {card:?}"
+    );
+
+    refuse(&mut app, &[]);
+    disabled_remove(&app);
+    assert_eq!(card_display(&mut app), Display::None);
+    assert!(texts_under::<panel::HullSalvageRows>(&mut app).is_empty());
+
+    let recipe = BuildRecipe {
+        credits: 80,
+        parts: [("Panel".into(), 1)].into(),
+        strip_yield: 0.5,
+        strip_keep: Some("Panel".into()),
+    };
+    let allow = |app: &mut App, health_share: f32| {
+        let parts = StripTarget {
+            recipe: &recipe,
+            health_share,
+        }
+        .parts();
+        app.world_mut().resource_mut::<HullRuntime>().delete_verdict = Some(Ok(parts));
+        app.update();
+    };
+    allow(&mut app, 1.0);
+    assert_eq!(card_display(&mut app), Display::Flex);
+    allow(&mut app, 0.99);
+    assert_eq!(app.world().get::<VerbGate>(remove), Some(&VerbGate::Ready));
+    assert_eq!(card_display(&mut app), Display::None);
+    assert!(texts_under::<panel::HullSalvageRows>(&mut app).is_empty());
 }
 
 #[test]
@@ -2140,7 +2258,7 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     let card = texts_under::<HullRepairCard>(&mut app);
     let held_none = app
         .world_mut()
-        .query::<&nova_ui::prelude::Tooltip>()
+        .query::<&Tooltip>()
         .iter(app.world())
         .any(|tooltip| tooltip.0 == "Hull plate\nShort, have 0");
     assert!(
@@ -2729,8 +2847,9 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
         app.world_mut().resource_mut::<HullRuntime>().delete_verdict =
             Some(Err(SectionDeleteRefusal {
                 gate: VerbGate::Hidden,
+                reason: String::new(),
+                parts: Default::default(),
                 severed: Vec::new(),
-                hold: None,
             }));
         for _ in 0..2 {
             app.update();

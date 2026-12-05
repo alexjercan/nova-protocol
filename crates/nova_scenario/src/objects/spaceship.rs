@@ -4285,6 +4285,7 @@ mod tests {
             ]
             .into(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         let mut plate = section_prototype("plate");
         plate.base.link_points = cube_points.clone();

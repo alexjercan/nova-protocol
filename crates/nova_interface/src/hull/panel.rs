@@ -14,13 +14,13 @@
 //! Rebind), Repair as a recipe card (the hull plates in, the
 //! seconds over the arrow, the section's integrity out) over the plate
 //! amount line and Repair, and Remove with no head: a recipe card (the
-//! section's code in, the parts a removal gives back out as `xN`, no out
-//! tile while it gives none) over the Remove verb on its own row. A removal
-//! the full hold refuses shows the hold's free / needed mass in place of the
-//! card; any other refusal shows the verb alone. The amount line reads
-//! `0 / 0` and Repair is disabled while the hold has no free plate. A lost
-//! section picked in the Missing table shows its head and the Rebuild block
-//! (`super::rebuild`) in place of these.
+//! section's code in, the parts a removal gives back out as `xN`) over the
+//! Remove verb on its own row. A refused removal draws the same card over a
+//! disabled Remove, whose tooltip names the cause; a removal that gives back
+//! nothing draws no card. The amount line reads `0 / 0` and Repair is
+//! disabled while the hold has no free plate. A lost section picked in the
+//! Missing table shows its head and the Rebuild block (`super::rebuild`) in
+//! place of these.
 //!
 //! Touch this module when changing what the side column shows for the ship
 //! or a section.
@@ -119,23 +119,17 @@ pub(crate) struct RepairCardView {
     to: f32,
 }
 
-/// What the Remove block shows over its verb: the card of an allowed
-/// removal, or the hold a full hold cannot fit its parts in.
+/// What the Remove card shows: the section with `code` and `family`, and the
+/// parts its removal gives back, at least one.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) enum SalvageShown {
-    /// The section with `code` and `family`, and the positive parts its
-    /// removal gives back, which may be none.
-    Parts {
-        code: String,
-        family: SectionIconType,
-        parts: BTreeMap<ItemDesignId, u32>,
-    },
-    /// The grams the parts need and the grams the hold has free.
-    Hold { need_g: u64, free_g: u64 },
+pub(crate) struct SalvageShown {
+    code: String,
+    family: SectionIconType,
+    parts: BTreeMap<ItemDesignId, u32>,
 }
 
-/// The Remove block's card or Hold line, with what it last drew: `None`
-/// while it draws nothing.
+/// The Remove block's card, with what it last drew: `None` while it draws
+/// none.
 #[derive(Component, Default)]
 pub(crate) struct HullSalvageRows(Option<SalvageShown>);
 
@@ -279,6 +273,8 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
                     Name::new("HullDelete"),
                     button(ButtonSpec::control("Remove").danger()),
                     VerbGate::Hidden,
+                    // `update_hull_panel` writes a refusal's cause.
+                    Tooltip::default(),
                 ))
                 .observe(on_hull_delete_button);
             });
@@ -585,7 +581,13 @@ pub(crate) fn update_hull_panel(
     (icons, hud_assets): (Res<InterfaceIcons>, Option<Res<NovaHudAssets>>),
     mut q_keys: Query<(Entity, &mut HullControlKeys)>,
     mut q_part: Query<(&HullPanelField, &mut Node)>,
-    mut q_verb: Query<(Entity, &HullPanelButton, &mut VerbGate, Has<Selected>)>,
+    mut q_verb: Query<(
+        Entity,
+        &HullPanelButton,
+        &mut VerbGate,
+        Option<&mut Tooltip>,
+        Has<Selected>,
+    )>,
     mut q_amount: Query<(Entity, &mut Amount), With<HullRepairQuantity>>,
     q_children: Query<&Children>,
     q_focused: Query<(), (With<AmountField>, With<TextFieldFocused>)>,
@@ -703,7 +705,7 @@ pub(crate) fn update_hull_panel(
         drawn.0.clone_from(&control);
     }
 
-    for (entity, button, mut gate, lit) in &mut q_verb {
+    for (entity, button, mut gate, tooltip, lit) in &mut q_verb {
         let wanted = match button {
             HullPanelButton::Repair if actions.repair_enabled => VerbGate::Ready,
             HullPanelButton::Repair => VerbGate::Disabled,
@@ -712,6 +714,15 @@ pub(crate) fn update_hull_panel(
             HullPanelButton::Delete => delete_gate.clone(),
         };
         gate.set_if_neq(wanted);
+        if let (HullPanelButton::Delete, Some(mut tooltip)) = (button, tooltip) {
+            let reason = match &runtime.delete_verdict {
+                Some(Err(refusal)) => refusal.reason.as_str(),
+                _ => "",
+            };
+            if tooltip.0 != reason {
+                tooltip.0 = reason.to_string();
+            }
+        }
         if *button == HullPanelButton::Rebind {
             // Lit while the capture waits, so the panel shows what owns the keys.
             let armed = runtime.rebinding.is_some();
@@ -738,8 +749,8 @@ pub(crate) fn update_hull_panel(
     }
 }
 
-/// Rebuild the Section panel's head, the Repair card and the Remove card or
-/// Hold line when what they show changes: the picked section (live or lost),
+/// Rebuild the Section panel's head, the Repair card and the Remove card
+/// when what they show changes: the picked section (live or lost),
 /// its integrity, the plate draft and the free plates, and what a removal
 /// gives back.
 #[expect(
@@ -831,21 +842,18 @@ pub(crate) fn update_hull_section_views(
         shown.0.clone_from(&card);
     }
 
-    let salvage = match &runtime.delete_verdict {
-        Some(Ok(parts)) => selected.as_ref().map(|view| SalvageShown::Parts {
+    let salvage = selected.as_ref().and_then(|view| {
+        let parts = match runtime.delete_verdict.as_ref()? {
+            Ok(parts) => parts,
+            Err(refusal) => &refusal.parts,
+        };
+        // A removal that gives back nothing draws no card.
+        (!parts.is_empty()).then(|| SalvageShown {
             code: view.code.clone(),
             family: SectionIconType::of(view.kind),
-            parts: parts
-                .iter()
-                .filter(|(_, count)| **count > 0)
-                .map(|(item, count)| (item.clone(), *count))
-                .collect(),
-        }),
-        Some(Err(refusal)) => refusal
-            .hold
-            .map(|(need_g, free_g)| SalvageShown::Hold { need_g, free_g }),
-        None => None,
-    };
+            parts: parts.clone(),
+        })
+    });
     for (entity, mut drawn, mut node) in &mut q_salvage {
         if drawn.0 == salvage {
             continue;
@@ -858,54 +866,34 @@ pub(crate) fn update_hull_section_views(
             Display::None
         };
         commands.entity(entity).despawn_children();
-        commands
-            .entity(entity)
-            .with_children(|block| match &salvage {
-                Some(SalvageShown::Parts {
-                    code,
-                    family,
-                    parts,
-                }) => {
-                    block.spawn(recipe_card(RecipeSpec {
-                        needs: vec![RecipeNeed::count(
-                            code,
-                            icons.section(*family),
-                            family.color(),
-                            1,
-                        )],
-                        // With nothing back the arrow reads no `+`. A space
-                        // holds its line: an empty text measures no height.
-                        over: if parts.is_empty() { " " } else { "+" }.to_string(),
-                        under: String::new(),
-                        progress: None,
-                        out_label: None,
-                        outs: parts
-                            .iter()
-                            .map(|(item, count)| {
-                                let design = items.design(item);
-                                RecipeOut::count(
-                                    &design.name,
-                                    icons.category(design.category),
-                                    category_color(design.category),
-                                    *count,
-                                )
-                            })
-                            .collect(),
-                    }));
-                }
-                Some(SalvageShown::Hold { need_g, free_g }) => {
-                    spawn_kv(
-                        block,
-                        "Hold",
-                        text(
-                            format!("{} / {}", kg_text(*free_g), kg_text(*need_g)),
-                            TextRole::Value,
-                        ),
-                    )
-                    .insert(Short(true));
-                }
-                None => {}
-            });
+        if let Some(card) = &salvage {
+            let spec = RecipeSpec {
+                needs: vec![RecipeNeed::count(
+                    &card.code,
+                    icons.section(card.family),
+                    card.family.color(),
+                    1,
+                )],
+                over: "+".to_string(),
+                under: String::new(),
+                progress: None,
+                out_label: None,
+                outs: card
+                    .parts
+                    .iter()
+                    .map(|(item, count)| {
+                        let design = items.design(item);
+                        RecipeOut::count(
+                            &design.name,
+                            icons.category(design.category),
+                            category_color(design.category),
+                            *count,
+                        )
+                    })
+                    .collect(),
+            };
+            commands.entity(entity).with_child(recipe_card(spec));
+        }
         drawn.0.clone_from(&salvage);
     }
 }

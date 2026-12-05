@@ -72,6 +72,7 @@ fn recipe(circuits: u32, mechanisms: u32) -> BuildRecipe {
         credits: 10,
         parts,
         strip_yield: 0.5,
+        strip_keep: None,
     }
 }
 

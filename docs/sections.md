@@ -18,8 +18,13 @@ the authored list of looks this section wears as it is damaged (see [Damage is
 two readings](#damage-is-two-readings)).
 
 `build` is a `BuildRecipe` (`nova_gameplay::inventory`): `credits` for the
-work, `parts` as a count per `Parts` item id, and `strip_yield` in `(0, 1]`.
-It has no serde default, so a section without one fails to load.
+work, `parts` as a count per `Parts` item id, `strip_yield` in `(0, 1]` and an
+optional `strip_keep`, one item of `parts`. `build` has no serde default, so a
+section without one fails to load. `strip_keep` defaults to `None`, which means
+no minimum: the recipe may give nothing back, and damage may round any part to
+zero. `lint_section_config` refuses a `strip_keep` outside `parts`; content
+lint and the load gate both run it. The load gate also runs that one rule
+(`lint_strip_keep`) on every inline section of a catalog ship or station.
 `lint_section_recipe` (`nova_scenario/src/lint/ship.rs`) refuses an unknown or
 non-Parts item, a zero count, zero credits, a yield outside `(0, 1]`, and a
 recipe whose yielded parts at bid are worth as much as the recipe at ask. The
@@ -28,7 +33,8 @@ merge lint runs it on every catalog section; the authoring walk and
 in `crates/nova_authoring/src/base_content/sections/recipes.rs`.
 
 A destroyed section drops no canister. Its `BuildRecipe::strip_parts`,
-`floor(strip_yield * count)` of each part, go into the `ShipSalvage` pool
+`floor(strip_yield * count)` of each part and at least one unit of the
+`strip_keep` part, go into the `ShipSalvage` pool
 (`nova_gameplay::inventory`) of the body it hangs off. `SpaceshipRootMarker`
 and `ShipWreckFragmentMarker` require the pool, and the frozen ship and the
 frozen fragment save it. A severed fragment drops its pool where its last
@@ -403,24 +409,26 @@ mates, lowers the root's pinned health by its pool and despawns it.
 `reclad_round_removal` (`shell_skin.rs`) observes the same request and
 re-clads only the cells round the hole. No credits move. The per-frame
 `update_hull_delete_verdict` caches what a delete of the selection gives
-back or the refusal (`HullRuntime::delete_verdict`, a `SectionDeleteRefusal`
-with the Delete's `VerbGate` from `delete_gate`, the hold's free and needed
-grams for a full hold and, for a split, the sections that would lose the
-dock: every piece of `RefitBuildFaultType::Disconnected { pieces }` but the
-one holding the docked port), with or without a Refit dock. Away from a
-Refit dock the gate is `Hidden` and the Remove block hides with it.
-Otherwise the block has no head and ends in **Remove**, a Danger control, on
-its own row. When the removal can go, a recipe card above it (`hull::panel`)
-takes the section's code in and gives the parts back out as `xN` tiles; a
-removal that gives back nothing draws the section tile alone. A split or a full hold disables it (the full hold shows `Hold` free / need in
-Danger); a last flight computer, last weapon, docked port or other build
-fault tags it (`LAST CONTROLLER`, `LAST WPN`,
-`PORT`, `build_fault_tag`). On a split the Hull view outlines the severed
+back or the refusal (`HullRuntime::delete_verdict`), with or without a Refit
+dock. A `SectionDeleteRefusal` holds the Delete's `VerbGate` from
+`delete_gate`, the tooltip's words for the cause, the parts from the same
+`StripTarget::parts` call at the same health share as an allowed delete and,
+for a split, the sections that would lose the dock: every piece of
+`RefitBuildFaultType::Disconnected { pieces }` but the one holding the docked
+port. Away from a Refit dock the gate is `Hidden` and the Remove block hides
+with it. Otherwise the block has no head and ends in **Remove**, a Danger
+control, on its own row. A recipe card above it (`hull::panel`) takes the
+section's code in and gives the parts back out as `xN` tiles, whether or not
+the removal can go; with no part back there is no card. A refused **Remove**
+is disabled, and only its tooltip names the cause: `Docked port`,
+`Splits ship`, `Sockets`, `Blocked lane`, `Thrust too low`,
+`Last controller`, `Last weapon`, `Too few controllers`, or a full hold's
+`Hold: <free> free / <need>`. On a split the Hull view outlines the severed
 sections with the refused ghost's Danger material (`update_hull_blocks`) and
 fills them with a translucent Danger fill (`sync_hull_target_face`, the
 block fill's only writer, which restores the family fill when the verdict
 clears; `HullRuntime::delete_severed`). The Delete key on a refused delete
-buzzes and changes nothing.
+changes nothing.
 
 ### Stripping a docked wreck
 
@@ -454,7 +462,8 @@ station), and a take that would leave a stack or the credits behind
 and its tooltip names the reason, and a press moves nothing.
 The plan sums each live section's `StripTarget::parts`
 (`BuildRecipe::strip_parts_at`: `floor(count * strip_yield * health share)`
-per part) and its `strip_duration_secs`: `STRIP_SECS_PER_PART` (1 s) per
+per part, and `floor(max(count * strip_yield, 1) * health share)` for the
+`strip_keep` part) and its `strip_duration_secs`: `STRIP_SECS_PER_PART` (1 s) per
 recipe part, at least `STRIP_MIN_SECS` (3 s). A small hold is no refusal:
 the strip holds at the first section that does not fit.
 

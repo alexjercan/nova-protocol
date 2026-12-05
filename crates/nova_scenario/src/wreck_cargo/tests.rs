@@ -68,6 +68,7 @@ fn recipe() -> BuildRecipe {
             .map(|(item, count)| (ItemDesignId::from(item), count))
             .collect(),
         strip_yield: 0.3,
+        strip_keep: None,
     }
 }
 

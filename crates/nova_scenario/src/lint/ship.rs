@@ -281,7 +281,8 @@ pub fn lint_ship_design_config(
 /// is a known [`ItemCategoryType::Parts`] item with a count above zero, the
 /// work costs credits, `strip_yield` is in `(0, 1]`, and the strip value at
 /// bid is below the recipe value at ask (`R = credits + sum(n * ask)`,
-/// `S = sum(floor(yield * n) * bid)`). Every finding is an Error.
+/// `S = sum(floor(yield * n) * bid)`, with `max(yield * n, 1)` for the
+/// `strip_keep` part). Every finding is an Error.
 ///
 /// Reads `items` for the parts, so it runs where the effective item catalog
 /// is known: after the merge, in the authoring walk, and on every inline
@@ -423,15 +424,36 @@ pub fn lint_section_requirements(
         .collect()
 }
 
+/// Whether one section's build recipe keeps a part it does not name: a
+/// `strip_keep` outside `parts` is an Error.
+///
+/// Beside [`lint_section_recipe`] and not inside it: the load gate refuses on
+/// this one, also for an inline section of a catalog ship or station, and the
+/// rule needs no item catalog.
+pub fn lint_strip_keep(config: &SectionConfig, source: &str) -> Option<LintIssue> {
+    let kept = config.base.build.strip_keep.as_ref()?;
+    (!config.base.build.parts.contains_key(kept)).then(|| {
+        LintIssue::error(
+            source,
+            format!(
+                "section '{}': build recipe strip_keep '{kept}' is not one of its parts",
+                config.base.id
+            ),
+        )
+    })
+}
+
 /// Static well-formedness of one section's config that the RON parser cannot
 /// catch (a well-typed field can still be nonsense). Checks the generated-part
-/// tier, controller response, weapon reload, and the turret joint tree. Pure
+/// tier, the recipe's kept strip part, controller response, weapon reload, and
+/// the turret joint tree. Pure
 /// over the config, so every consumer - the author CLI's `lint`, the CI gate,
 /// the runtime merge - runs the SAME check on base + mod section catalogs, and
 /// `lint_scenario` runs it on inline turret sections.
 pub fn lint_section_config(config: &SectionConfig, source: &str) -> Vec<LintIssue> {
     let mut issues = Vec::new();
     check_part_tier(config, source, &mut issues);
+    issues.extend(lint_strip_keep(config, source));
     match &config.kind {
         SectionKind::Controller(controller) => {
             check_controller_config(config.base.id.as_str(), controller, source, &mut issues);
@@ -2743,6 +2765,7 @@ mod tests {
                         .map(|&(id, count)| (id.into(), count))
                         .collect(),
                     strip_yield,
+                    strip_keep: None,
                 },
                 advancement: 0.0,
                 draw_weight: 1.0,
@@ -2830,6 +2853,18 @@ mod tests {
         }
         let full = recipe_section(&[("Panel", 2)], 100, 1.0);
         assert!(lint_section_recipe(&full, &items, "pdc").is_empty());
+    }
+
+    #[test]
+    fn a_recipe_that_keeps_a_part_it_does_not_name_is_an_error() {
+        let mut config = recipe_section(&[("Panel", 2)], 100, 0.5);
+        config.base.build.strip_keep = Some("Panel".into());
+        assert!(errors(&lint_section_config(&config, "pdc")).is_empty());
+        config.base.build.strip_keep = Some("Frame".into());
+        let issues = lint_section_config(&config, "pdc");
+        let errs = errors(&issues);
+        assert_eq!(errs.len(), 1, "{issues:?}");
+        assert!(errs[0].message.contains("strip_keep 'Frame'"), "{issues:?}");
     }
 
     /// The money pump: a part whose bid matches its ask, stripped whole,

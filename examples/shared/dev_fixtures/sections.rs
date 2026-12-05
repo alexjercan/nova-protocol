@@ -30,6 +30,7 @@ fn recipe(credits: u32, parts: &[(&str, u32)]) -> BuildRecipe {
         credits,
         parts: parts.iter().map(|&(id, n)| (id.into(), n)).collect(),
         strip_yield: 0.5,
+        strip_keep: None,
     }
 }
 

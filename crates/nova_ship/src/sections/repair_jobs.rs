@@ -863,6 +863,7 @@ mod tests {
             credits: 10,
             parts: [(ItemDesignId::from("Panel"), 2)].into(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         let mut plate_job = RepairJob::plates(Entity::PLACEHOLDER, "HULL-1".into(), 3);
         if let RepairWorkType::Plates { spent, .. } = &mut plate_job.work {

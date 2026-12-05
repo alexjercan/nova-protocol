@@ -138,6 +138,7 @@ static NO_RECIPE: BuildRecipe = BuildRecipe {
     credits: 0,
     parts: BTreeMap::new(),
     strip_yield: 0.0,
+    strip_keep: None,
 };
 
 /// One live section of the docked partner.

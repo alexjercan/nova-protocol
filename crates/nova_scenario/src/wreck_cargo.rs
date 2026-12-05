@@ -3,9 +3,10 @@
 //!
 //! A destroyed section drops no canister. Its share of build parts,
 //! [`BuildRecipe::strip_parts`] of its recipe (`floor(strip_yield * count)`
-//! of each part, so a part whose share rounds down to zero gives nothing),
-//! goes into the [`ShipSalvage`] pool of the body it hangs off: its ship
-//! root, or the severed wreck fragment it was cut onto. A fragment's pool
+//! of each part, at least one unit of its `strip_keep` part; a part that
+//! rounds down to zero gives nothing), goes into the [`ShipSalvage`] pool of
+//! the body it hangs off: its ship root, or the severed wreck fragment it was
+//! cut onto. A fragment's pool
 //! drops where its last section dies. A ship's pool pays out whole in one
 //! of three ways:
 //!

@@ -101,8 +101,8 @@ Every collider size, radius, length and height must be positive and finite.
 
 Every section carries a `build` recipe: the credits and `Parts` items a
 docked station takes to rebuild it after the ship lost it. A section without
-one fails to load. A destroyed section drops no canister: its `strip_yield`
-share of the parts waits on its hull and leaves with the hull's next payout,
+one fails to load. A destroyed section drops no canister: the parts a strip of
+the whole section gives wait on its hull and leave with the hull's next payout,
 when the ship is neutralized, destroyed or stripped.
 
 ```ron
@@ -110,6 +110,7 @@ build: (
     credits: 80,
     parts: {"Frame": 1, "Panel": 1},
     strip_yield: 0.5,
+    strip_keep: Some("Panel"),
 ),
 ```
 
@@ -118,11 +119,17 @@ build: (
 | `credits` | integer | Credits for the work, paid to the station. Above zero. |
 | `parts` | map of item id to count | Part items the build spends. Keys are quoted item ids in the `Parts` category; each count is above zero. |
 | `strip_yield` | number | The share of each part count a strip or the section's destruction gives back, rounded down per part. In `(0, 1]`. |
+| `strip_keep` | optional item id | One item of `parts` that counts at least one unit of a whole section. Leave it out for no minimum. |
 
 A strip is the Inventory pane's salvage of a whole docked wreck (a derelict
 or a neutralized ship). It takes the sections off one at a time, the port
 that holds the dock last, and each part of a section's recipe goes into the
-player's hold as `count * strip_yield * health share`, rounded down. Each
+player's hold as `count * strip_yield * health share`, rounded down. The
+`strip_keep` part goes in as `max(count * strip_yield, 1) * health share`,
+rounded down: a whole section gives at least one, and damage may still round it
+to zero. Without `strip_keep` there is no minimum: a recipe may give nothing
+back even when whole, and damage may round any part to zero. When a removal
+gives nothing back, the Hull page's **Remove** shows no recipe card. Each
 section takes 1 s per recipe part, at least 3 s, and fires `OnStripped` (see
 [Hold events](../events/#hold-events)). When the port comes off, the wreck is
 gone.
@@ -134,7 +141,8 @@ recipe the same way; see [Add](../stations/#add).
 
 Content lint rejects a recipe that names an unknown item or an item outside
 `Parts` (a `Material` such as `Steel` is not a build part), a count of 0,
-`credits: 0`, or a `strip_yield` outside `(0, 1]`. It also rejects a recipe
+`credits: 0`, or a `strip_yield` outside `(0, 1]`. Lint, then load, also refuse
+a `strip_keep` that is not one of the recipe's `parts`. Lint also rejects a recipe
 whose strip pays as much as the build: the yielded parts at bid must be worth
 less than `credits` plus every part at ask. An inline section in a ship design
 is checked the same way.
@@ -154,31 +162,31 @@ third-tier section takes `Composite` (T3).
 <!-- assets/base/sections/base.content.ron, from
      crates/nova_authoring/src/base_content/sections/. -->
 
-| section | advancement | credits | parts | strip_yield |
-|---|---|---|---|---|
-| light hull | 0 | 80 | 1 Frame, 1 Panel | 0.5 |
-| truss | 0.2 | 60 | 2 Frame | 0.5 |
-| reinforced, cargo and tank hull | 0.3 | 160 | 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 |
-| solar panel | 0.5 | 40 | 2 Circuit, 1 Frame, 1 Composite | 0.5 |
-| basic thruster | 0 | 60 | 1 Nozzle, 1 Frame, 1 Panel | 0.5 |
-| vector thruster | 0.25 | 400 | 4 Nozzle, 2 Frame, 2 Panel, 1 ArmorPlate | 0.3 |
-| capital thruster | 0.5 | 1200 | 10 Nozzle, 6 Frame, 4 Panel, 2 Composite | 0.3 |
-| basic controller | 0 | 100 | 2 Circuit, 1 Panel | 0.5 |
-| armoured controller | 0.3 | 150 | 2 Circuit, 1 Panel, 1 ArmorPlate | 0.5 |
-| PDC turret (Kinetic) | 0 | 100 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 |
-| twin PDC turret (Kinetic) | 0 | 100 | 3 Mechanism, 1 Frame, 1 Panel | 0.5 |
-| PDC turret (Pierce) | 0.25 | 100 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 |
-| twin PDC turret (Pierce) | 0.25 | 100 | 3 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 |
-| Serpent and Lance torpedo bay | 0 | 150 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel | 0.5 |
-| Dart torpedo bay | 0.25 | 225 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 ArmorPlate | 0.5 |
-| railgun lance | 0.5 | 300 | 3 Capacitor, 2 Frame, 2 Panel, 1 Composite | 0.5 |
-| heavy lance | 0.6 | 450 | 3 Capacitor, 2 Frame, 2 Panel, 2 Composite | 0.5 |
-| docking port | 0 | 80 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 |
-| wide-gate docking port | 0.3 | 120 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 |
-| cargo intake | 0 | 60 | 2 Mechanism, 1 Frame, 2 Panel | 0.5 |
-| wide intake | 0.3 | 90 | 2 Mechanism, 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 |
-| mining beam | 0 | 100 | 1 Capacitor, 1 Mechanism, 1 Panel | 0.5 |
-| long mining beam | 0.3 | 150 | 1 Capacitor, 1 Mechanism, 1 Panel, 1 ArmorPlate | 0.5 |
+| section | advancement | credits | parts | strip_yield | strip_keep |
+|---|---|---|---|---|---|
+| light hull | 0 | 80 | 1 Frame, 1 Panel | 0.5 | Panel |
+| truss | 0.2 | 60 | 2 Frame | 0.5 | - |
+| reinforced, cargo and tank hull | 0.3 | 160 | 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| solar panel | 0.5 | 40 | 2 Circuit, 1 Frame, 1 Composite | 0.5 | - |
+| basic thruster | 0 | 60 | 1 Nozzle, 1 Frame, 1 Panel | 0.5 | Nozzle |
+| vector thruster | 0.25 | 400 | 4 Nozzle, 2 Frame, 2 Panel, 1 ArmorPlate | 0.3 | - |
+| capital thruster | 0.5 | 1200 | 10 Nozzle, 6 Frame, 4 Panel, 2 Composite | 0.3 | - |
+| basic controller | 0 | 100 | 2 Circuit, 1 Panel | 0.5 | - |
+| armoured controller | 0.3 | 150 | 2 Circuit, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| PDC turret (Kinetic) | 0 | 100 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| twin PDC turret (Kinetic) | 0 | 100 | 3 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| PDC turret (Pierce) | 0.25 | 100 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| twin PDC turret (Pierce) | 0.25 | 100 | 3 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| Serpent and Lance torpedo bay | 0 | 150 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel | 0.5 | - |
+| Dart torpedo bay | 0.25 | 225 | 1 Mechanism, 1 Circuit, 2 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| railgun lance | 0.5 | 300 | 3 Capacitor, 2 Frame, 2 Panel, 1 Composite | 0.5 | - |
+| heavy lance | 0.6 | 450 | 3 Capacitor, 2 Frame, 2 Panel, 2 Composite | 0.5 | - |
+| docking port | 0 | 80 | 2 Mechanism, 1 Frame, 1 Panel | 0.5 | - |
+| wide-gate docking port | 0.3 | 120 | 2 Mechanism, 1 Frame, 1 Panel, 1 ArmorPlate | 0.5 | - |
+| cargo intake | 0 | 60 | 2 Mechanism, 1 Frame, 2 Panel | 0.5 | - |
+| wide intake | 0.3 | 90 | 2 Mechanism, 1 Frame, 2 Panel, 1 ArmorPlate | 0.5 | - |
+| mining beam | 0 | 100 | 1 Capacitor, 1 Mechanism, 1 Panel | 0.5 | Capacitor |
+| long mining beam | 0.3 | 150 | 1 Capacitor, 1 Mechanism, 1 Panel, 1 ArmorPlate | 0.5 | Capacitor |
 
 ### Stats that content lint checks
 

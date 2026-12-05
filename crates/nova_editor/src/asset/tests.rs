@@ -80,6 +80,7 @@ fn test_hull(app: &mut App) -> Content {
         .unwrap_or(BuildRecipe {
             credits: 1,
             strip_yield: 0.5,
+            strip_keep: None,
             ..default()
         });
     let mut config = blank_section("Hull").expect("a hull has a blank");

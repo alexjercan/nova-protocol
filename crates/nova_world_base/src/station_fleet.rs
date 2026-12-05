@@ -2125,6 +2125,7 @@ mod tests {
                         credits: credits_cr,
                         parts: BTreeMap::new(),
                         strip_yield: 0.5,
+                        strip_keep: None,
                     },
                     ..default()
                 },

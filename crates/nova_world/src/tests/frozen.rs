@@ -2406,6 +2406,7 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
                 .map(|(item, count)| (ItemDesignId::from(item), count))
                 .collect(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
     }
     let home = SectorCoord::ORIGIN;

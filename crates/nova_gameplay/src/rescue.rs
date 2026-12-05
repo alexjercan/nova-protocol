@@ -173,6 +173,7 @@ mod tests {
             ]
             .into(),
             strip_yield: 0.5,
+            strip_keep: None,
         }
     }
 
@@ -185,6 +186,7 @@ mod tests {
             ]
             .into(),
             strip_yield: 0.5,
+            strip_keep: None,
         }
     }
 

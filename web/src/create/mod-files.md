@@ -192,6 +192,8 @@ nineteen item kinds:
                 credits: 80,
                 parts: {"Frame": 1, "Panel": 1},
                 strip_yield: 0.5,
+                // Optional: a whole section gives back at least one.
+                strip_keep: Some("Panel"),
             ),
         ),
         kind: Hull((

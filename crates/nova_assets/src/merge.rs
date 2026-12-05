@@ -29,8 +29,8 @@ use nova_gameplay::prelude::{
 use nova_modding::prelude::{BundleAsset, Content, ContentAsset, InstalledCatalog, BASE_MOD_ID};
 use nova_scenario::prelude::{
     GameCampaigns, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
-    GameStationDesigns, MusicTrackDesign, NewGameStart, ScenarioConfig, ShipDesignPrototype,
-    StartRole, StationDesignPrototype,
+    GameStationDesigns, MusicTrackDesign, NewGameStart, ScenarioConfig, SectionSource,
+    ShipDesignPrototype, StartRole, StationDesignPrototype,
 };
 use nova_ship::prelude::*;
 use nova_training::prelude::{Lesson, LessonSeverity, TrainingCatalog};
@@ -76,6 +76,8 @@ use crate::{
 /// [`lint_section_config`](nova_scenario::prelude::lint_section_config), and
 /// every ship design it carries passes
 /// [`section_id_errors`](nova_scenario::prelude::section_id_errors), and every
+/// inline section of its ships and station hulls passes
+/// [`lint_strip_keep`](nova_scenario::prelude::lint_strip_keep), and every
 /// bundle passes the item and recipe rule
 /// ([`item_pack_faults`](crate::items::item_pack_faults)), before anything is
 /// published, used or not, and the finding is charged to the bundle that
@@ -84,7 +86,8 @@ use crate::{
 /// inserts [`FatalAssetFailure`] and publishes nothing. An error in any other
 /// bundle quarantines that whole mod and every enabled mod that depends on it,
 /// and this pass merges without them - so no registry ever holds an invalid
-/// section or a design with a reserved or duplicate section id, and no ship
+/// section, a design with a reserved or duplicate section id or an inline
+/// section that keeps a part it does not name, and no ship
 /// resolves against a prototype or a design its mod took away.
 ///
 /// In [`GameStates::Playing`] a mod this gate would refuse, invalid or
@@ -918,9 +921,10 @@ fn price_table_errors(
 
 /// Every error [`lint_section_config`](nova_scenario::prelude::lint_section_config)
 /// finds in one bundle's sections, plus every
-/// [`section_id_errors`](nova_scenario::prelude::section_id_errors) finds in
-/// one bundle's ship designs and station hulls, charged to `mod_id`. Warnings
-/// are logged here and do not refuse the bundle.
+/// [`section_id_errors`](nova_scenario::prelude::section_id_errors) and every
+/// inline [`lint_strip_keep`](nova_scenario::prelude::lint_strip_keep) finds
+/// in one bundle's ship designs and station hulls, charged to `mod_id`.
+/// Warnings are logged here and do not refuse the bundle.
 ///
 /// A content file that did not load is skipped: the flatten reports it.
 fn section_errors(
@@ -935,7 +939,7 @@ fn section_errors(
         .filter_map(|handle| contents.get(handle))
         .flat_map(|content| content.0.iter());
     for item in items {
-        match item {
+        let (owner, design) = match item {
             Content::Section(config) => {
                 for issue in nova_scenario::prelude::lint_section_config(config, mod_id) {
                     match issue.severity {
@@ -948,27 +952,33 @@ fn section_errors(
                         }
                     }
                 }
+                continue;
             }
-            Content::Ship(prototype) => {
-                for error in nova_scenario::prelude::section_id_errors(&prototype.design) {
-                    errors.push(nova_scenario::prelude::LintIssue {
-                        severity: nova_scenario::prelude::LintSeverity::Error,
-                        scenario: mod_id.to_string(),
-                        message: format!("ship '{}': {error}", prototype.id),
-                    });
+            Content::Ship(prototype) => (format!("ship '{}'", prototype.id), &prototype.design),
+            Content::Station(design) => (format!("station '{}'", design.id), &design.design.hull),
+            _ => continue,
+        };
+        let ids = nova_scenario::prelude::section_id_errors(design)
+            .into_iter()
+            .map(|error| error.to_string());
+        let kept = design
+            .sections
+            .iter()
+            .filter_map(|section| match &section.source {
+                SectionSource::Inline(inline) => {
+                    nova_scenario::prelude::lint_strip_keep(inline, mod_id)
                 }
-            }
-            Content::Station(design) => {
-                for error in nova_scenario::prelude::section_id_errors(&design.design.hull) {
-                    errors.push(nova_scenario::prelude::LintIssue {
-                        severity: nova_scenario::prelude::LintSeverity::Error,
-                        scenario: mod_id.to_string(),
-                        message: format!("station '{}': {error}", design.id),
-                    });
-                }
-            }
-            _ => {}
-        }
+                SectionSource::Prototype { .. } => None,
+            })
+            .map(|issue| issue.message);
+        errors.extend(
+            ids.chain(kept)
+                .map(|message| nova_scenario::prelude::LintIssue {
+                    severity: nova_scenario::prelude::LintSeverity::Error,
+                    scenario: mod_id.to_string(),
+                    message: format!("{owner}: {message}"),
+                }),
+        );
     }
     errors
 }

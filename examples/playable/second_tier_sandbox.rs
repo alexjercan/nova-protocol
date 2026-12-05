@@ -51,8 +51,8 @@
 //! the salvage, Catalogue, pick, Place, put the part on the vacated socket,
 //! check the count, the pose, the charge against the shown price and the
 //! parts taken. The walk sends the socket request a ghost click raises; it
-//! does not aim the ghost. A part Remove refuses is logged with the gate's
-//! tag and left on the hull. `NOVA_CAPTURE=1` shoots the docked flight view,
+//! does not aim the ghost. A part Remove refuses is logged with the words of
+//! its tooltip and left on the hull. `NOVA_CAPTURE=1` shoots the docked flight view,
 //! the Hull pane and each removal and placement.
 
 #[path = "../shared/generated_station.rs"]
@@ -457,7 +457,7 @@ mod smoke {
             pane::InterfacePaneType,
         },
     };
-    use nova_ui::prelude::{RecipeArrowOver, VerbGate};
+    use nova_ui::prelude::{RecipeArrowOver, Tooltip};
 
     use super::*;
 
@@ -660,7 +660,7 @@ mod smoke {
         index: usize,
         /// Frames the candidate on trial has been selected.
         held_frames: u32,
-        /// The gates Remove wore on the refused candidates.
+        /// The tooltips Remove gave on the refused candidates.
         refused: Vec<String>,
         chosen: Option<Entity>,
         /// The chosen section: design id, position, rotation, keys.
@@ -794,10 +794,17 @@ mod smoke {
         if world.resource::<Walk>().trial.held_frames < SETTLE_FRAMES {
             return;
         }
+        let hint = world
+            .try_query::<(&Name, &Tooltip)>()
+            .expect("second_tier_sandbox: tooltips")
+            .iter(world)
+            .find(|(name, _)| name.as_str() == "HullDelete")
+            .map(|(_, hint)| hint.0.clone())
+            .expect("second_tier_sandbox: Remove carries a hover hint");
         let verdict = world
             .resource::<HullRuntime>()
             .delete_verdict()
-            .map(|verdict| verdict.map(|_| ()).map_err(VerbGate::clone));
+            .map(|verdict| verdict.map(|_| ()).map_err(|_| hint));
         let id = design_of(world, wanted)
             .expect("second_tier_sandbox: the candidate is in the design")
             .0;
@@ -805,9 +812,9 @@ mod smoke {
         match verdict {
             None => {}
             Some(Ok(())) => walk.trial.chosen = Some(wanted),
-            Some(Err(gate)) => {
-                info!("second_tier_sandbox: Remove refuses '{id}' ({first}): {gate:?}");
-                walk.trial.refused.push(format!("{id} {gate:?}"));
+            Some(Err(hint)) => {
+                info!("second_tier_sandbox: Remove refuses '{id}' ({first}): {hint:?}");
+                walk.trial.refused.push(format!("{id} {hint:?}"));
                 walk.trial.index += 1;
                 walk.trial.held_frames = 0;
                 if walk.trial.index == walk.trial.candidates.len() {

@@ -944,6 +944,7 @@ mod tests {
             credits: 100,
             parts: [("Panel".into(), 2), ("Composite".into(), 1)].into(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         let hold = |stacks: &[(&str, u32)]| {
             ShipInventory::new(

@@ -2405,6 +2405,7 @@ mod tests {
                 .map(|&(item, count)| (ItemDesignId::from(item), count))
                 .collect(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         for section in &mut packs[0].sections {
             section.base.build = match section.base.id.as_str() {
@@ -2518,6 +2519,7 @@ mod tests {
                 .map(|&(item, count)| (ItemDesignId::from(item), count))
                 .collect(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         for section in &mut packs[0].sections {
             section.base.build = match section.base.id.as_str() {
@@ -2653,6 +2655,7 @@ mod tests {
                     .map(|(item, count)| (ItemDesignId::from(item), count))
                     .collect(),
                 strip_yield: 0.5,
+                strip_keep: None,
             };
         }
         let parts = ShipPartSnapshot::build(

@@ -6,12 +6,12 @@
 //! by, [`remove_build_fault`] must find no new fault, and the parts the strip
 //! rule gives back ([`plan_section_yield`] at the section's health share)
 //! must fit in the hold. [`update_hull_delete_verdict`] runs it for the
-//! selection every frame, and [`delete_gate`] turns a refusal into the
-//! button's [`VerbGate`]: away from a dock that refits the Salvage block
-//! hides; a split disables Delete and the Hull view outlines the sections
-//! that would lose the dock ([`SectionDeleteRefusal::severed`]) in the Danger
-//! colour; a full hold disables it under the hold's free / needed mass in
-//! Danger; every other cause tags it with one word.
+//! selection every frame. In a [`SectionDeleteRefusal`], [`delete_gate`]
+//! hides Remove away from a dock that refits and disables it for every other
+//! cause, which only Remove's tooltip names. A refusal still carries the
+//! parts the strip rule gives back ([`StripTarget::parts`]), so the panel
+//! draws them. For a split the Hull view outlines the sections that would
+//! lose the dock ([`SectionDeleteRefusal::severed`]) in the Danger colour.
 //!
 //! The `hull_delete` key and the enabled button raise a
 //! [`SectionDeleteCommand`]; a refused key does nothing.
@@ -59,20 +59,22 @@ pub(crate) enum SectionDeleteRefusalType {
     Hold(HullStripPauseType),
 }
 
-/// How a delete is refused: the gate Delete wears, with the pieces that
-/// would be cut off when the reason is a split (the live sections of the ship
-/// that are not in the piece holding the docked port) and the hold's mass
-/// when it is full.
+/// How a delete is refused: the gate Remove wears, the words of its
+/// tooltip, the parts the delete would give back and, for a split, the
+/// sections that would be cut off.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SectionDeleteRefusal {
-    /// The gate of the panel's Delete.
+    /// The gate of the panel's Remove.
     pub(crate) gate: VerbGate,
-    /// The sections that would lose the dock; empty unless the reason is a
-    /// split.
+    /// The cause, as Remove's tooltip names it; empty while the gate hides
+    /// Remove.
+    pub(crate) reason: String,
+    /// The parts the strip rule gives back at the section's health share,
+    /// as an allowed delete would.
+    pub(crate) parts: BTreeMap<ItemDesignId, u32>,
+    /// The live sections that would lose the dock (those not in the piece
+    /// holding the docked port); empty unless the reason is a split.
     pub(crate) severed: Vec<Entity>,
-    /// The grams the parts need and the grams the hold has free, while the
-    /// hold is too full for them.
-    pub(crate) hold: Option<(u64, u64)>,
 }
 
 /// What a planned delete takes off and gives back.
@@ -132,30 +134,21 @@ impl ResolvedSite<'_> {
     }
 }
 
-/// The gate of the panel's Delete for `refusal`. Away from a dock that
-/// refits Delete has no place: hidden. A split shows its cause in the view's
-/// red sections and a full hold in the Salvage block's Danger mass, so both
-/// only disable. Every other cause is one tag word.
+/// The gate of the panel's Remove for `refusal`. Away from a dock that
+/// refits Remove has no place: hidden. Every other cause disables it.
 pub(crate) fn delete_gate(refusal: &SectionDeleteRefusalType) -> VerbGate {
     match refusal {
         SectionDeleteRefusalType::NotDocked | SectionDeleteRefusalType::NoRefitService => {
             VerbGate::Hidden
         }
-        SectionDeleteRefusalType::Build(RefitBuildFaultType::Disconnected { .. })
+        SectionDeleteRefusalType::DockedPort
+        | SectionDeleteRefusalType::Build(_)
         | SectionDeleteRefusalType::Hold(_) => VerbGate::Disabled,
-        SectionDeleteRefusalType::DockedPort => VerbGate::Tagged("PORT"),
-        SectionDeleteRefusalType::Build(RefitBuildFaultType::NoController) => {
-            VerbGate::Tagged("LAST CONTROLLER")
-        }
-        SectionDeleteRefusalType::Build(RefitBuildFaultType::LastWeapon) => {
-            VerbGate::Tagged("LAST WPN")
-        }
-        SectionDeleteRefusalType::Build(fault) => VerbGate::Tagged(build_fault_tag(fault)),
     }
 }
 
-/// The one word for a refit that would leave the ship with the post-build
-/// `fault`; Delete and Add share it.
+/// The one word for an add that would leave the ship with the post-build
+/// `fault`.
 pub(crate) fn build_fault_tag(fault: &RefitBuildFaultType) -> &'static str {
     match fault {
         RefitBuildFaultType::Disconnected { .. } => "SPLITS",
@@ -246,10 +239,9 @@ pub fn delete_yield_lines(items: &GameItems, parts: &BTreeMap<ItemDesignId, u32>
 }
 
 /// What deleting live section `target` would do now: its design code and
-/// the planned delete, or the refusal with its reason and, for a split, the
-/// sections that would lose the dock. `None` when `target` is not a live
-/// section of this ship. The one rule the panel's Delete button and
-/// [`apply_hull_delete_commands`] both read.
+/// the planned delete, or the [`SectionDeleteRefusal`]. `None` when `target`
+/// is not a live section of this ship. The one rule the panel's Remove button
+/// and [`apply_hull_delete_commands`] both read.
 pub(crate) fn plan_hull_delete(
     resolved: &ResolvedSite<'_>,
     items: &GameItems,
@@ -257,12 +249,14 @@ pub(crate) fn plan_hull_delete(
     health: Option<&Health>,
     own: &ShipInventory,
 ) -> Option<(String, Result<SectionDelete, SectionDeleteRefusal>)> {
-    let planned = resolved.plan_delete(items, target, health_share(health), own)?;
+    let share = health_share(health);
+    let planned = resolved.plan_delete(items, target, share, own)?;
     let index = resolved
         .live
         .iter()
         .position(|live| live.entity == target)?;
-    let code = design_section_code(resolved.design, &resolved.live[index].id)?;
+    let section = resolved.design.get(&resolved.live[index].id)?;
+    let code = design_section_code(resolved.design, &section.id)?;
     let planned = planned.map_err(|refusal| {
         let severed = match &refusal {
             SectionDeleteRefusalType::Build(RefitBuildFaultType::Disconnected { pieces }) => {
@@ -270,16 +264,38 @@ pub(crate) fn plan_hull_delete(
             }
             _ => Vec::new(),
         };
-        let hold = match &refusal {
-            SectionDeleteRefusalType::Hold(HullStripPauseType::HoldFull { need_g, free_g }) => {
-                Some((*need_g, u64::from(*free_g)))
+        let reason = match &refusal {
+            SectionDeleteRefusalType::NotDocked | SectionDeleteRefusalType::NoRefitService => {
+                String::new()
             }
-            _ => None,
+            SectionDeleteRefusalType::DockedPort => "Docked port".to_string(),
+            SectionDeleteRefusalType::Build(fault) => match fault {
+                RefitBuildFaultType::Disconnected { .. } => "Splits ship",
+                RefitBuildFaultType::InvalidSockets => "Sockets",
+                RefitBuildFaultType::BlockedExit => "Blocked lane",
+                RefitBuildFaultType::Underpowered { .. } => "Thrust too low",
+                RefitBuildFaultType::NoController => "Last controller",
+                RefitBuildFaultType::LastWeapon => "Last weapon",
+                RefitBuildFaultType::Undercontrolled { .. } => "Too few controllers",
+            }
+            .to_string(),
+            SectionDeleteRefusalType::Hold(HullStripPauseType::HoldFull { need_g, free_g }) => {
+                format!(
+                    "Hold: {} free / {}",
+                    kg_text(u64::from(*free_g)),
+                    kg_text(*need_g)
+                )
+            }
+        };
+        let target = StripTarget {
+            recipe: &section.config.base.build,
+            health_share: share,
         };
         SectionDeleteRefusal {
             gate: delete_gate(&refusal),
+            reason,
+            parts: target.parts(),
             severed,
-            hold,
         }
     });
     Some((code, planned))
@@ -303,11 +319,11 @@ pub(crate) fn on_hull_delete_button(
     deletes.write(SectionDeleteCommand { target });
 }
 
-/// Cache [`plan_hull_delete`] for the selection, for the panel's Delete
-/// button and Salvage block, the Hull view's severed blocks, the
-/// `hull_delete` key and [`HullRuntime::delete_verdict`]: the parts, or the
-/// refusal. `None` while there is no selection, a part is in hand or the pane
-/// is closed: the block hides and the key does nothing.
+/// Cache [`plan_hull_delete`] for the selection, for the panel's Remove
+/// block, the Hull view's severed blocks, the `hull_delete` key and
+/// [`HullRuntime::delete_verdict`]: the parts, or the refusal. `None` while
+/// there is no selection, a part is in hand or the pane is closed: the block
+/// hides and the key does nothing.
 pub(crate) fn update_hull_delete_verdict(
     mut runtime: ResMut<HullRuntime>,
     held: Res<HeldPart>,
@@ -488,6 +504,7 @@ mod tests {
                 credits: 10,
                 parts,
                 strip_yield: 0.5,
+                strip_keep: None,
             }
         };
         let design =
@@ -643,11 +660,12 @@ mod tests {
             .map(|verdict| verdict.cloned().map_err(VerbGate::clone))
     }
 
-    /// The hold mass the cached refusal paints in Danger.
-    fn short_hold(app: &App) -> Option<(u64, u64)> {
+    /// The cached refusal of `target` once it is selected.
+    fn refusal(app: &mut App, target: Entity) -> SectionDeleteRefusal {
+        verdict(app, target);
         match &app.world().resource::<HullRuntime>().delete_verdict {
-            Some(Err(refusal)) => refusal.hold,
-            _ => None,
+            Some(Err(refusal)) => refusal.clone(),
+            other => panic!("the delete is not refused: {other:?}"),
         }
     }
 
@@ -715,52 +733,99 @@ mod tests {
         assert_eq!(app.world().resource::<HullRuntime>().selected(), None);
     }
 
+    /// A docked port, a last weapon and a full hold each refuse a delete that
+    /// still carries the parts an allowed delete of the same section gives at
+    /// the same health.
+    #[test]
+    fn a_refused_delete_carries_the_parts_an_allowed_one_gives_at_the_same_health() {
+        let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
+        let damage = |app: &mut App, section: Entity| {
+            app.world_mut().get_mut::<Health>(section).unwrap().current = 70.0;
+        };
+        damage(&mut app, ship.gun);
+        let gun = BTreeMap::from([("Circuit".into(), 2)]);
+        assert_eq!(
+            verdict(&mut app, ship.gun),
+            Some(Ok(gun.clone())),
+            "7 tenths of a 6 circuit gun at a half yield"
+        );
+
+        app.world_mut()
+            .entity_mut(ship.gun_b)
+            .insert(SectionInactiveMarker);
+        let last = refusal(&mut app, ship.gun);
+        assert_eq!((last.reason.as_str(), &last.parts), ("Last weapon", &gun));
+
+        // 20 kg of circuits, with room for 15.
+        let (mut small, small_ship) = docked_app(15_000, vec![StationServiceType::Refit]);
+        damage(&mut small, small_ship.gun);
+        let full = refusal(&mut small, small_ship.gun);
+        assert_eq!(
+            (full.reason.as_str(), &full.parts),
+            ("Hold: 15 kg free / 20 kg", &gun)
+        );
+
+        // The port comes off while the dock holds by another section.
+        let connection = app
+            .world()
+            .get::<DockedShip>(ship.player)
+            .unwrap()
+            .connection;
+        let hold_by = |app: &mut App, section: Entity| {
+            app.world_mut()
+                .get_mut::<DockingConnection>(connection)
+                .unwrap()
+                .first_section = section;
+        };
+        hold_by(&mut app, ship.gun_b);
+        let port = BTreeMap::from([("Circuit".into(), 1)]);
+        assert_eq!(verdict(&mut app, ship.port), Some(Ok(port.clone())));
+        hold_by(&mut app, ship.port);
+        let held = refusal(&mut app, ship.port);
+        assert_eq!((held.reason.as_str(), &held.parts), ("Docked port", &port));
+    }
+
     /// A delete that would split the ship, take its last working computer,
     /// its last working weapon or its last working drive, let go of the
     /// dock, overfill the hold or happen away from a refit is refused before
-    /// any press: hidden away from a refit, disabled for a split (which names
-    /// every section off the port's piece as severed) and a full hold (whose
-    /// mass the block paints), tagged with one word otherwise. A command
-    /// raised for it anyway changes nothing. A dead gun comes off while a
-    /// working one stays.
+    /// any press: hidden away from a refit, else disabled with its cause as
+    /// the tooltip words. A split names every section off the port's piece as
+    /// severed. A command raised for it anyway changes nothing. A dead gun
+    /// comes off while a working one stays.
     #[test]
     fn a_delete_is_refused_by_its_gate_and_changes_nothing() {
         let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
-        assert_eq!(verdict(&mut app, ship.hull), Some(Err(VerbGate::Disabled)));
+        let refused = |app: &mut App, target: Entity| {
+            let refusal = refusal(app, target);
+            assert_eq!(refusal.gate, VerbGate::Disabled);
+            refusal.reason
+        };
+        assert_eq!(refused(&mut app, ship.hull), "Splits ship");
         // The hull joins everything: without it the port's piece is the port
         // alone, and the computer, the drive and the guns lose the dock.
         let mut cut = vec![ship.computer, ship.drive, ship.gun, ship.gun_b];
         cut.sort();
         assert_eq!(severed(&app), cut);
-        assert_eq!(
-            verdict(&mut app, ship.computer),
-            Some(Err(VerbGate::Tagged("LAST CONTROLLER")))
-        );
+        assert_eq!(refused(&mut app, ship.computer), "Last controller");
         assert!(
             severed(&app).is_empty(),
             "only a split names severed sections"
         );
-        assert_eq!(
-            verdict(&mut app, ship.drive),
-            Some(Err(VerbGate::Tagged("THRUST")))
-        );
+        assert_eq!(refused(&mut app, ship.drive), "Thrust too low");
         assert!(matches!(verdict(&mut app, ship.gun), Some(Ok(_))));
         app.world_mut()
             .entity_mut(ship.gun_b)
             .insert(SectionInactiveMarker);
         assert_eq!(
-            verdict(&mut app, ship.gun),
-            Some(Err(VerbGate::Tagged("LAST WPN"))),
+            refused(&mut app, ship.gun),
+            "Last weapon",
             "a dead gun leaves the working one the last"
         );
         assert!(
             matches!(verdict(&mut app, ship.gun_b), Some(Ok(_))),
             "a dead gun comes off"
         );
-        assert_eq!(
-            verdict(&mut app, ship.port),
-            Some(Err(VerbGate::Tagged("PORT")))
-        );
+        assert_eq!(refused(&mut app, ship.port), "Docked port");
         assert!(severed(&app).is_empty());
         delete(&mut app, ship.port);
         assert_eq!(
@@ -772,10 +837,9 @@ mod tests {
         // 30 kg of circuits and 40 kg of mechanism, with room for 50.
         let (mut small, small_ship) = docked_app(50_000, vec![StationServiceType::Refit]);
         assert_eq!(
-            verdict(&mut small, small_ship.gun),
-            Some(Err(VerbGate::Disabled))
+            refused(&mut small, small_ship.gun),
+            "Hold: 50 kg free / 70 kg"
         );
-        assert_eq!(short_hold(&small), Some((70_000, 50_000)));
         delete(&mut small, small_ship.gun);
 
         let (mut storage, storage_ship) = docked_app(1_000_000, vec![StationServiceType::Storage]);

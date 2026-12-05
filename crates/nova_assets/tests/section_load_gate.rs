@@ -17,8 +17,8 @@ use bevy::{
 use nova_assets::prelude::*;
 use nova_events::units::prelude::{Meters, Meters3};
 use nova_gameplay::prelude::{
-    AssetRef, CraftTierType, GameStates, ItemDesignId, ResearchEffectType, ResearchGenerationType,
-    ResearchNodeDesign, ResearchNodeDesignId,
+    AssetRef, BuildRecipe, CraftTierType, GameStates, ItemDesignId, ResearchEffectType,
+    ResearchGenerationType, ResearchNodeDesign, ResearchNodeDesignId,
 };
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
@@ -318,6 +318,88 @@ fn an_invalid_unused_mod_section_quarantines_the_whole_mod() {
         disabled[0].1
     );
     assert!(!app.world().resource::<EnabledMods>().0.contains("badmine"));
+}
+
+#[test]
+fn a_recipe_that_keeps_a_part_it_does_not_name_quarantines_the_mod() {
+    let mut app = headless_app();
+    let base = shipped_base(&mut app);
+    let Content::Section(mut section) = hull("badkeep_hull") else {
+        unreachable!("`hull` builds a section");
+    };
+    section.base.build = BuildRecipe {
+        credits: 80,
+        parts: [("Panel".into(), 1)].into(),
+        strip_yield: 0.5,
+        strip_keep: Some("Frame".into()),
+    };
+    let badkeep = bundle_entry(
+        &mut app,
+        "badkeep",
+        false,
+        &[],
+        vec![Content::Section(section)],
+    );
+    merge(&mut app, vec![base, badkeep]);
+
+    assert!(app.world().get_resource::<FatalAssetFailure>().is_none());
+    assert!(!section_ids(&app).iter().any(|id| id == "badkeep_hull"));
+    let disabled = disabled(&app);
+    assert_eq!(disabled.len(), 1, "{disabled:?}");
+    assert_eq!(disabled[0].0, "badkeep");
+    assert!(
+        disabled[0].1.contains("strip_keep 'Frame'"),
+        "the reason names the kept part: {}",
+        disabled[0].1
+    );
+}
+
+#[test]
+fn a_catalog_ship_whose_inline_section_keeps_a_part_it_does_not_name_quarantines_the_mod() {
+    let mut app = headless_app();
+    let base = shipped_base(&mut app);
+    let Content::Section(mut section) = hull("inline_hull") else {
+        unreachable!("`hull` builds a section");
+    };
+    section.base.build = BuildRecipe {
+        credits: 80,
+        parts: [("Panel".into(), 1)].into(),
+        strip_yield: 0.5,
+        strip_keep: Some("Frame".into()),
+    };
+    let ship = Content::Ship(ShipDesignPrototype {
+        id: "inline_ship".into(),
+        name: "inline ship".to_string(),
+        design: ShipDesign {
+            sections: vec![SpaceshipSectionConfig {
+                id: "hull".to_string(),
+                position: Vec3::ZERO,
+                rotation: Quat::IDENTITY,
+                source: SectionSource::Inline(*section),
+            }],
+            ..default()
+        },
+    });
+    let badkeep = bundle_entry(&mut app, "badkeep", false, &[], vec![ship]);
+    merge(&mut app, vec![base, badkeep]);
+
+    assert!(app.world().get_resource::<FatalAssetFailure>().is_none());
+    assert!(
+        !app.world()
+            .resource::<GameShipDesigns>()
+            .iter()
+            .any(|ship| ship.id.as_str() == "inline_ship"),
+        "the ship leaves with its mod"
+    );
+    let disabled = disabled(&app);
+    assert_eq!(disabled.len(), 1, "{disabled:?}");
+    assert_eq!(disabled[0].0, "badkeep");
+    assert!(
+        disabled[0].1.contains("ship 'inline_ship'")
+            && disabled[0].1.contains("strip_keep 'Frame'"),
+        "the reason names the ship and the kept part: {}",
+        disabled[0].1
+    );
 }
 
 #[test]

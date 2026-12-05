@@ -399,3 +399,50 @@ mod ammunition_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod recipe_tests {
+    use nova_gameplay::prelude::{BuildRecipe, ItemDesignId};
+
+    use super::*;
+
+    /// A whole light hull, basic thruster or mining beam gives back one part
+    /// where its yield alone gives none. Every other base section keeps no
+    /// part and returns what its yield gives.
+    #[test]
+    fn only_four_base_sections_keep_a_part_their_yield_rounds_away() {
+        let kept = [
+            ("light_hull_section", "Panel"),
+            ("basic_thruster_section", "Nozzle"),
+            ("mining_beam_section", "Capacitor"),
+            ("long_mining_beam_section", "Capacitor"),
+        ];
+        let refund = |recipe: &BuildRecipe| -> Vec<(ItemDesignId, u32)> {
+            recipe
+                .strip_parts()
+                .map(|(item, count)| (item.clone(), count))
+                .collect()
+        };
+        let mut found = 0;
+        for section in section_catalog(&BaseContentAssets::from_paths()) {
+            let id = section.base.id.as_str();
+            let build = &section.base.build;
+            let by_yield = refund(&BuildRecipe {
+                strip_keep: None,
+                ..build.clone()
+            });
+            match kept.iter().find(|(kept, _)| *kept == id) {
+                Some((_, part)) => {
+                    assert!(by_yield.is_empty(), "'{id}': {by_yield:?}");
+                    assert_eq!(refund(build), [(ItemDesignId::from(*part), 1)], "'{id}'");
+                    found += 1;
+                }
+                None => {
+                    assert_eq!(build.strip_keep, None, "'{id}'");
+                    assert_eq!(refund(build), by_yield, "'{id}'");
+                }
+            }
+        }
+        assert_eq!(found, kept.len());
+    }
+}

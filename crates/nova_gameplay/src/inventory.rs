@@ -1862,6 +1862,18 @@ pub struct BuildRecipe {
     /// The share of each part count a strip returns, rounded down per part,
     /// in `(0, 1]`.
     pub strip_yield: f32,
+    /// The one part that counts as at least one unit of a whole section: it
+    /// returns `floor(max(count * strip_yield, 1) * health share)`, and every
+    /// other part `floor(count * strip_yield * health share)`. `None` means
+    /// no minimum: the recipe may give nothing back, and damage may round any
+    /// part to zero. Damage may also round the kept part to zero. The item is
+    /// one of [`parts`](Self::parts); content lint and the load gate refuse
+    /// another.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub strip_keep: Option<ItemDesignId>,
 }
 
 impl BuildRecipe {
@@ -1890,15 +1902,21 @@ impl BuildRecipe {
 
     /// The parts a strip of a section at health `share` (current over max)
     /// returns: `floor(count * strip_yield * share)` of each part, rounded
-    /// down once, in id order. A share outside `[0, 1]` is clamped, so a
-    /// strip never returns more than [`strip_parts`](Self::strip_parts). A
-    /// part whose share rounds down to zero is left out.
+    /// down once, in id order. The [`strip_keep`](Self::strip_keep) part
+    /// counts `max(count * strip_yield, 1)` before the share. A share outside
+    /// `[0, 1]` is clamped, so a strip never returns more than
+    /// [`strip_parts`](Self::strip_parts). A part that rounds down to zero is
+    /// left out.
     pub fn strip_parts_at(&self, share: f32) -> impl Iterator<Item = (&ItemDesignId, u32)> + '_ {
         let share = f64::from(share.clamp(0.0, 1.0));
         self.parts.iter().filter_map(move |(item, &count)| {
-            // `strip_yield` and `share` are in `[0, 1]`, so the product is at
-            // most `count`.
-            let returned = (f64::from(count) * f64::from(self.strip_yield) * share).floor() as u32;
+            let mut whole = f64::from(count) * f64::from(self.strip_yield);
+            if self.strip_keep.as_ref() == Some(item) {
+                whole = whole.max(1.0);
+            }
+            // `strip_yield` and `share` are in `[0, 1]` and a count is above
+            // zero, so the product is at most `count`.
+            let returned = (whole * share).floor() as u32;
             (returned > 0).then_some((item, returned))
         })
     }
@@ -3421,6 +3439,7 @@ mod rebuild_tests {
             ]
             .into(),
             strip_yield: 0.5,
+            strip_keep: None,
         }
     }
 
@@ -3622,6 +3641,7 @@ mod rebuild_tests {
             credits: 10,
             parts: [("Panel".into(), 2)].into(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         assert_eq!(field_rebuild_duration_secs(&small), FIELD_REBUILD_MIN_SECS);
         assert!(field_rebuild_duration_secs(&small) > PLATE_REPAIR_SECS);
@@ -3633,6 +3653,7 @@ mod rebuild_tests {
             credits: 10,
             parts: [("Frame".into(), 40)].into(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         assert_eq!(
             field_rebuild_duration_secs(&large),
@@ -3662,6 +3683,7 @@ mod strip_tests {
             credits: 160,
             parts: [("Panel".into(), 6), ("Frame".into(), 2)].into(),
             strip_yield: 0.5,
+            strip_keep: None,
         }
     }
 
@@ -3690,6 +3712,45 @@ mod strip_tests {
             for (item, count) in recipe.strip_parts_at(share) {
                 assert!(count <= recipe.strip_parts().find(|(i, _)| *i == item).unwrap().1);
             }
+        }
+    }
+
+    /// A kept part counts one unit of a whole section: a whole one gives it
+    /// back and damage still rounds it away. Every other part, and a recipe
+    /// that keeps nothing, returns what the yield alone gives.
+    #[test]
+    fn a_kept_part_is_one_unit_before_damage_and_changes_no_other_part() {
+        let plain = BuildRecipe {
+            credits: 160,
+            parts: [
+                ("Circuit".into(), 4),
+                ("Frame".into(), 1),
+                ("Panel".into(), 1),
+            ]
+            .into(),
+            strip_yield: 0.5,
+            strip_keep: None,
+        };
+        let kept = BuildRecipe {
+            strip_keep: Some("Panel".into()),
+            ..plain.clone()
+        };
+        let at = |recipe: &BuildRecipe, share: f32| target(recipe, share).parts();
+        assert_eq!(at(&plain, 1.0), [("Circuit".into(), 2)].into());
+        assert_eq!(
+            at(&kept, 1.0),
+            [("Circuit".into(), 2), ("Panel".into(), 1)].into()
+        );
+        for share in [0.99, 0.5, 0.1, 0.0] {
+            assert_eq!(at(&kept, share), at(&plain, share), "at {share}");
+        }
+        // A kept part whose yield already gives a unit is not raised.
+        let ample = BuildRecipe {
+            strip_keep: Some("Circuit".into()),
+            ..plain.clone()
+        };
+        for share in [1.0, 0.5, 0.1] {
+            assert_eq!(at(&ample, share), at(&plain, share), "at {share}");
         }
     }
 
@@ -3906,6 +3967,7 @@ mod strip_tests {
             credits: 80,
             parts: [("Panel".into(), 2)].into(),
             strip_yield: 0.5,
+            strip_keep: None,
         };
         assert_eq!(strip_duration_secs(&light), STRIP_MIN_SECS);
         assert_eq!(strip_duration_secs(&recipe()), 8.0 * STRIP_SECS_PER_PART);

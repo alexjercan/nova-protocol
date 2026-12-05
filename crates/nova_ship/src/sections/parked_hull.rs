@@ -306,6 +306,7 @@ pub(crate) mod tests {
             credits,
             parts: [("plate".into(), plates)].into_iter().collect(),
             strip_yield: 0.5,
+            strip_keep: None,
         }
     }
 

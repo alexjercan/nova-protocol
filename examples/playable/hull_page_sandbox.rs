@@ -65,7 +65,9 @@
 //! under that tall detail, at its head and its end, then presses the step's
 //! Cancel. It checks Buy on the kinetic PDC, presses Place, adds the part at a free
 //! socket and checks the charge against the shown price. It checks that
-//! Remove refuses that only gun as `LAST WPN`, places a second kinetic PDC
+//! Remove on that only gun is disabled and untagged under the gun's refund
+//! card, that a click leaves it on, and that its tooltip reads `Last weapon`,
+//! places a second kinetic PDC
 //! from a recipe put in the hold (disclosed walk state), selects it, presses
 //! Remove and checks the section count and the refund in the hold, puts the
 //! rest of one recipe in the hold (disclosed walk state), picks the PDC in
@@ -1884,6 +1886,8 @@ mod smoke {
     /// The Remove then Place flow's notes.
     #[derive(Resource, Default)]
     struct Vacated {
+        /// The live kinetic PDCs before the refused Remove was clicked.
+        guns: usize,
         /// The live kinetic PDCs before the second one.
         first: Vec<Entity>,
         /// The second PDC, its design id and its design pose.
@@ -2007,6 +2011,77 @@ mod smoke {
             .map(|second| second.0)
     }
 
+    const REMOVE_BUTTON: &str = "HullDelete";
+    const LAST_WEAPON: &str = "Last weapon";
+
+    /// The text of the hover panel under Remove while it shows.
+    fn remove_hint_shown(world: &World) -> Option<String> {
+        let button = named(world, REMOVE_BUTTON)?;
+        let panel = world.get::<Children>(button)?.iter().find(|&child| {
+            world.get::<TooltipPanel>(child).is_some()
+                && world
+                    .get::<Node>(child)
+                    .is_some_and(|node| node.display == Display::Flex)
+        })?;
+        world
+            .get::<Children>(panel)?
+            .iter()
+            .find_map(|child| world.get::<Text>(child))
+            .map(|text| text.0.clone())
+    }
+
+    /// Remove on the only gun: disabled and untagged, hinting why, under the
+    /// card of what the gun would give back.
+    fn assert_the_last_gun_refused(world: &mut World) {
+        assert_eq!(
+            gate(world, REMOVE_BUTTON),
+            Some(VerbGate::Disabled),
+            "hull_page_sandbox: Remove keeps the last gun"
+        );
+        let button = named(world, REMOVE_BUTTON).expect("hull_page_sandbox: Remove");
+        assert!(world.get::<InteractionDisabled>(button).is_some());
+        assert_eq!(
+            world.get::<Tooltip>(button).map(|hint| hint.0.as_str()),
+            Some(LAST_WEAPON)
+        );
+        let block = named(world, "HullSalvage").expect("hull_page_sandbox: the Remove block");
+        let nodes = nodes_under(world, block);
+        assert!(
+            !nodes.iter().any(|&at| world.get::<GateTagOf>(at).is_some()),
+            "hull_page_sandbox: Remove wears no tag"
+        );
+        let said = words(world, &nodes);
+        // An out tile's `x` and count are spans of their own.
+        let joined = said.concat();
+        let items = world.resource::<GameItems>();
+        for (item, count) in pdc_recipe_strip(world) {
+            let name = &items.design(&item).name;
+            assert!(
+                joined.contains(&format!("{name}x{count}")),
+                "hull_page_sandbox: the card gives back {name} x{count}: {said:?}"
+            );
+        }
+        info!("hull_page_sandbox: PASS Remove refuses the only gun with {LAST_WEAPON:?}: {said:?}");
+    }
+
+    /// What a whole kinetic PDC strips to.
+    fn pdc_recipe_strip(world: &World) -> Vec<(ItemDesignId, u32)> {
+        let parts: Vec<(ItemDesignId, u32)> = world
+            .resource::<GameSections>()
+            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
+            .expect("hull_page_sandbox: the catalog has the kinetic PDC")
+            .base
+            .build
+            .strip_parts_at(1.0)
+            .map(|(item, count)| (item.clone(), count))
+            .collect();
+        assert!(
+            !parts.is_empty(),
+            "hull_page_sandbox: the gun gives parts back"
+        );
+        parts
+    }
+
     /// The only gun stays: place a second, Remove it, then Place another from
     /// the Catalogue on the socket it left.
     fn remove_then_place(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
@@ -2022,12 +2097,40 @@ mod smoke {
         let script = select(script, "the only gun", first_pdc)
             .step("hull page sandbox: the only gun is refused")
             .on_enter(|world: &mut World| {
+                assert_the_last_gun_refused(world);
+                let sections = kinetic_pdcs(world).len();
+                world.resource_mut::<Vacated>().guns = sections;
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "hull page sandbox: click the disabled Remove of the only gun",
+                REMOVE_BUTTON,
+                pointer_released(),
+                BEAT_SECS,
+            )
+            .step("hull page sandbox: settle the refused click")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: hover the disabled Remove")
+            .on_enter(hover_named(REMOVE_BUTTON))
+            .each(|world, _, _| keep_hovering_named(REMOVE_BUTTON)(world))
+            .until(when(|world| {
+                remove_hint_shown(world).as_deref() == Some(LAST_WEAPON)
+            }))
+            .diagnose(|world| format!("hint {:?}", remove_hint_shown(world)))
+            .deadline(BEAT_SECS)
+            .add();
+        let script = shots(script, "hull-remove-last-weapon")
+            .step("hull page sandbox: the click left the only gun on")
+            .on_enter(|world: &mut World| {
+                assert_the_last_gun_refused(world);
                 assert_eq!(
-                    gate(world, "HullDelete"),
-                    Some(VerbGate::Tagged("LAST WPN")),
-                    "hull_page_sandbox: Remove keeps the last gun"
+                    kinetic_pdcs(world).len(),
+                    world.resource::<Vacated>().guns,
+                    "hull_page_sandbox: a refused Remove takes nothing off"
                 );
-                info!("hull_page_sandbox: PASS Remove refuses the only gun: LAST WPN");
+                info!("hull_page_sandbox: PASS a click on the disabled Remove changed no gun");
                 let recipe = pdc_recipe(world);
                 put_in_the_hold(world, &recipe);
             })

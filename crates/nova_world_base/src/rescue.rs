@@ -509,6 +509,7 @@ mod tests {
                         credits: 50,
                         parts: [(panel.clone(), 2)].into(),
                         strip_yield: 0.5,
+                        strip_keep: None,
                     },
                     ..default()
                 },

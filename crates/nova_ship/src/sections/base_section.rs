@@ -381,7 +381,9 @@ pub struct BaseSectionConfig {
     /// and what a strip returns. Required in RON; content lint refuses a
     /// recipe that names an unknown or non-Parts item, a zero count, zero
     /// credits, a `strip_yield` outside `(0, 1]` or a strip worth as much as
-    /// the build (`lint_section_recipe`).
+    /// the build (`lint_section_recipe`). Content lint and the load gate
+    /// refuse a `strip_keep` that is not one of its parts
+    /// (`lint_section_config`).
     pub build: BuildRecipe,
     /// The lowest civilization advancement, in `[0, 1]`, that builds this
     /// section as a generated-ship part. Required in RON; content lint and

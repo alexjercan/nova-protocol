@@ -79,6 +79,7 @@ pub(crate) fn fixture_recipe() -> nova_gameplay::prelude::BuildRecipe {
         credits: 1,
         parts: Default::default(),
         strip_yield: 0.5,
+        strip_keep: None,
     }
 }
 
