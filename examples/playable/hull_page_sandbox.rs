@@ -27,9 +27,10 @@
 //!    parts table with its type filter and its Preparation column; the Light
 //!    Hull Section reads Ready, a part the station sells reads Buy. Click a
 //!    row: the detail shows its name with the Preparation chip at the right,
-//!    its preview and facts, Against the picked section, one verb (Place or
-//!    Craft) with Swap beside it, Total time and Cost under Craft, and the
-//!    part's recipe card. On Buy the bought parts carry a credit tag and a
+//!    its preview and facts, one verb (Place or Craft), Total time and Cost
+//!    under Craft, and the part's recipe card. To change a fitted part,
+//!    select it, Remove it, then Place the new one on its socket. On Buy the
+//!    bought parts carry a credit tag and a
 //!    Raw table lists them; on Craft and Unavailable a Craft head shows the
 //!    component chain and Raw. In progress under the detail shows only while
 //!    the craft queue holds a step.
@@ -48,8 +49,9 @@
 //! Inventory tab does, presses Max and Repair and checks the job under In
 //! progress, closes the interface until the job ends and checks the plate
 //! healed, then selects the bow again and opens the Catalogue. It checks
-//! the detail card's layout in each Preparation state: Ready on the Light
-//! Hull Section (with Swap for the bow), Buy on the Basic Thruster Section,
+//! the detail card's layout in each Preparation state, and that no card shows
+//! a Swap or an Against text: Ready on the Light Hull Section with the bow
+//! selected, Buy on the Basic Thruster Section,
 //! then Unavailable on the Mining Beam Section, whose card it scrolls to the
 //! Raw table. Before the scroll it checks the tagged verbs, each by walk
 //! state it takes back: `HOLD` on Craft with the hold filled with Rations
@@ -62,7 +64,14 @@
 //! Twin PDC Turret and checks that In progress keeps its row and Cancel
 //! under that tall detail, at its head and its end, then presses the step's
 //! Cancel. It checks Buy on the kinetic PDC, presses Place, adds the part at a free
-//! socket and checks the charge against the shown price. In Sections it
+//! socket and checks the charge against the shown price. It checks that
+//! Remove refuses that only gun as `LAST WPN`, places a second kinetic PDC
+//! from a recipe put in the hold (disclosed walk state), selects it, presses
+//! Remove and checks the section count and the refund in the hold, puts the
+//! rest of one recipe in the hold (disclosed walk state), picks the PDC in
+//! the Catalogue, presses Place, clicks the vacated socket and checks the
+//! count, the pose, the charge against the shown price and the parts taken.
+//! In Sections it
 //! adds [`LOST_PLATES`] plates to the ship's design that have no live
 //! section, as a ship that lost them carries (disclosed walk state), checks
 //! that the Missing table runs past the side column, and turns the wheel
@@ -79,6 +88,9 @@
 //! `hull-catalogue-in-progress-tall-*.png`,
 //! `hull-catalogue-craft-*.png`, `hull-catalogue-queued-*.png`,
 //! `hull-catalogue-buy-pdc-*.png`, `hull-catalogue-placed-*.png`,
+//! `hull-catalogue-second-*.png`, `hull-second-placed-*.png`,
+//! `hull-remove-offer-*.png`, `hull-removed-*.png`,
+//! `hull-catalogue-replace-*.png`, `hull-replaced-*.png`,
 //! `hull-scroll-overflow-*.png`, `hull-scroll-end-*.png` and
 //! `hull-catalogue-long-name-*.png`.
 
@@ -739,7 +751,6 @@ mod smoke {
         /// The verb is Craft, not Place.
         craft: bool,
         gate: VerbGate,
-        swap: bool,
     }
 
     /// The Raw table under `area`: its head words, then each row's words.
@@ -961,7 +972,6 @@ mod smoke {
                 chip: "Unavailable",
                 craft: true,
                 gate: VerbGate::Tagged("HOLD"),
-                swap: false,
             },
             "hull-catalogue-hold",
         );
@@ -996,7 +1006,6 @@ mod smoke {
                 chip: "Unavailable",
                 craft: true,
                 gate: VerbGate::Tagged("PRICE"),
-                swap: false,
             },
             "hull-catalogue-price-craft",
         );
@@ -1007,7 +1016,6 @@ mod smoke {
                 chip: "Unavailable",
                 craft: false,
                 gate: VerbGate::Tagged("PRICE"),
-                swap: true,
             },
             "hull-catalogue-price-place",
         );
@@ -1255,15 +1263,7 @@ mod smoke {
             "hull_page_sandbox: {state} {verb} takes a press only while Ready"
         );
         assert_the_gate_tag(world, detail, button, &card.gate);
-        let swap = found(world, detail, "HullSwap");
-        assert_eq!(swap.is_some(), card.swap, "hull_page_sandbox: {state} Swap");
-        if let Some(swap) = swap {
-            let (swap, verb) = (rect(world, swap), rect(world, button));
-            assert!(
-                (swap.center().y - verb.center().y).abs() <= 1.0 && swap.max.x <= verb.min.x,
-                "hull_page_sandbox: Swap sits beside the verb: {swap:?}, {verb:?}"
-            );
-        }
+        let selection = assert_no_swap_or_against(world);
         // An Unavailable Place has every part covered: nothing to craft.
         let craft_state = card.craft && matches!(state, "Craft" | "Unavailable");
         let figures = ["Total time", "Cost"].map(|word| said.iter().any(|each| each == word));
@@ -1386,7 +1386,6 @@ mod smoke {
         };
         mark("preview", found(world, detail, "HullPartPreview"));
         mark("Size", text_node(world, &nodes, "Size"));
-        mark("Against", text_node(world, &nodes, "Against"));
         mark("verb", Some(button));
         mark("Total time", text_node(world, &nodes, "Total time"));
         mark(
@@ -1433,12 +1432,56 @@ mod smoke {
             .map(|text| text.0.clone());
         let chain_words = chain.map(|chain| words(world, &nodes_under(world, chain)));
         info!(
-            "hull_page_sandbox: PASS {state} card of {name}: {verb} {:?}, Swap {}, figures \
+            "hull_page_sandbox: PASS {state} card of {name}: {verb} {:?}, {selection}, figures \
              {figures:?}, tiles {tiles:?}, over {over:?}, tags {tags:?}, chain {chain_words:?}, \
              Raw {raw:?}; order {tops:?}; {boxes}; detail content minus panel {spare} px; \
              {chips} chips with no hover",
-            gate, card.swap
+            gate
         );
+    }
+
+    /// No node offers a swap or compares against the selection: no text or
+    /// span starts `Swap` or `Against`, and no node is named for the verb.
+    /// Returns the selection and the picked part it was read with.
+    fn assert_no_swap_or_against(world: &mut World) -> String {
+        let mut said: Vec<String> = world
+            .query::<&Text>()
+            .iter(world)
+            .map(|text| text.0.clone())
+            .collect();
+        said.extend(
+            world
+                .query::<&TextSpan>()
+                .iter(world)
+                .map(|span| span.0.clone()),
+        );
+        let found: Vec<&String> = said
+            .iter()
+            .filter(|text| {
+                let text = text.trim().to_ascii_lowercase();
+                text.starts_with("swap") || text.starts_with("against")
+            })
+            .collect();
+        assert!(
+            found.is_empty(),
+            "hull_page_sandbox: a Swap or Against text is up: {found:?}"
+        );
+        assert!(
+            named(world, "HullSwap").is_none(),
+            "hull_page_sandbox: a Swap verb is up"
+        );
+        let runtime = world.resource::<HullRuntime>();
+        let (selected, picked) = (
+            runtime.selected(),
+            runtime.catalogue_picked().map(str::to_string),
+        );
+        let code = selected
+            .and_then(|section| world.get::<SectionCode>(section))
+            .map(|code| code.0.clone());
+        format!(
+            "no Swap or Against among {} texts with {code:?} selected and {picked:?} picked",
+            said.len()
+        )
     }
 
     const DETAIL: &str = "HullCatalogueDetail";
@@ -1580,6 +1623,8 @@ mod smoke {
         sections: usize,
         shown: String,
         aims: Vec<Vec3>,
+        /// The design section and socket the ghost stood on at the click.
+        aimed: Option<(String, String)>,
     }
 
     fn live_sections(world: &World) -> usize {
@@ -1661,6 +1706,7 @@ mod smoke {
             stock: books(world, station),
             sections: live_sections(world),
             aims: free_socket_aims(world),
+            aimed: None,
             payment,
             shown,
         };
@@ -1727,29 +1773,66 @@ mod smoke {
                 chip: "Buy",
                 craft: false,
                 gate: VerbGate::Ready,
-                swap: false,
             },
             "hull-catalogue-buy-pdc",
         );
-        let script = script
-            .step("hull page sandbox: note the books before Place")
+        click_the_ghost(
+            take_in_hand(script, "on Buy"),
+            "the free socket",
+            "hull-catalogue-placed",
+        )
+    }
+
+    /// Note the books, then press Place on the picked kinetic PDC.
+    fn take_in_hand(
+        script: AutopilotPlugin<GameStates>,
+        beat: &str,
+    ) -> AutopilotPlugin<GameStates> {
+        script
+            .step(format!(
+                "hull page sandbox: note the books before Place {beat}"
+            ))
             .on_enter(note_the_place)
             .until(frames(1))
             .add()
             .click_named(
-                "hull page sandbox: press Place on Buy",
+                &format!("hull page sandbox: press Place {beat}"),
                 "HullPlace",
                 when(|world| {
                     world.resource::<HeldPart>().id() == Some(PDC_KINETIC_TURRET_SECTION_ID)
                 }),
                 BEAT_SECS,
             )
-            .step("hull page sandbox: let the Sections view return")
+            .step(format!(
+                "hull page sandbox: let the Sections view return {beat}"
+            ))
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("hull page sandbox: aim the ghost at a free socket")
+    }
+
+    /// The ghost stands valid; after a Remove, on the vacated socket.
+    fn ghost_ready(world: &World) -> bool {
+        let Some((section, point, valid)) = hull_ghost_aim(world) else {
+            return false;
+        };
+        valid
+            && world
+                .get_resource::<Vacated>()
+                .and_then(|vacated| vacated.refill.clone())
+                .is_none_or(|wanted| wanted == (section, point))
+    }
+
+    /// Aim the ghost with the pointer, click `what`, check the charge, shoot
+    /// `stem` and put the part away.
+    fn click_the_ghost(
+        script: AutopilotPlugin<GameStates>,
+        what: &str,
+        stem: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step(format!("hull page sandbox: aim the ghost at {what}"))
             .each(|world, _, frame| {
-                if hull_ghost_aim(world).is_some_and(|(_, _, valid)| valid) || frame % 6 != 0 {
+                if ghost_ready(world) || frame % 6 != 0 {
                     return;
                 }
                 let aims = &world.resource::<Placing>().aims;
@@ -1758,40 +1841,383 @@ mod smoke {
                     move_cursor(pixel)(world);
                 }
             })
-            .until(when(|world| {
-                hull_ghost_aim(world).is_some_and(|(_, _, valid)| valid)
-            }))
+            .until(when(ghost_ready))
             .diagnose(|world| format!("aim {:?}", hull_ghost_aim(world)))
             .deadline(BEAT_SECS)
             .add()
-            .step("hull page sandbox: press on the ghost")
-            .on_enter(press_mouse(MouseButton::Left))
+            .step(format!("hull page sandbox: press on the ghost at {what}"))
+            .on_enter(|world: &mut World| {
+                let aimed = hull_ghost_aim(world).map(|(section, point, _)| (section, point));
+                world.resource_mut::<Placing>().aimed = aimed;
+                press_mouse(MouseButton::Left)(world);
+            })
             .until(pointer_pressed())
             .deadline(BEAT_SECS)
             .add()
-            .step("hull page sandbox: release on the ghost")
+            .step(format!("hull page sandbox: release on the ghost at {what}"))
             .on_enter(release_mouse(MouseButton::Left))
             .until(when(|world| {
                 live_sections(world) > world.resource::<Placing>().sections
             }))
             .deadline(BEAT_SECS)
             .add()
-            .step("hull page sandbox: settle the placed part")
+            .step(format!("hull page sandbox: settle the part on {what}"))
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("hull page sandbox: check the charge")
+            .step(format!("hull page sandbox: check the charge on {what}"))
             .on_enter(assert_the_charge)
             .add();
-        shots(script, "hull-catalogue-placed")
-            .step("hull page sandbox: Esc puts the part away")
+        shots(script, stem)
+            .step(format!(
+                "hull page sandbox: Esc puts the part away after {what}"
+            ))
             .on_enter(press_key(KeyCode::Escape))
             .until(when(|world| world.resource::<HeldPart>().id().is_none()))
             .deadline(BEAT_SECS)
             .add()
-            .step("hull page sandbox: let Esc up")
+            .step(format!("hull page sandbox: let Esc up after {what}"))
             .on_enter(release_key(KeyCode::Escape))
             .until(frames(SETTLE_FRAMES))
             .add()
+    }
+
+    /// The Remove then Place flow's notes.
+    #[derive(Resource, Default)]
+    struct Vacated {
+        /// The live kinetic PDCs before the second one.
+        first: Vec<Entity>,
+        /// The second PDC, its design id and its design pose.
+        second: Option<(Entity, String, Vec3, Quat)>,
+        /// The design section and socket the second PDC was placed on: the
+        /// socket its Remove vacates, which the replacement must fill.
+        socket: Option<(String, String)>,
+        /// [`Self::socket`] once the section is gone.
+        refill: Option<(String, String)>,
+        /// The live sections and the hold before the Remove, and the parts
+        /// the verdict gives back.
+        sections: usize,
+        hold: Option<ShipInventory>,
+        refund: Vec<(ItemDesignId, u32)>,
+    }
+
+    /// The live sections of the kinetic PDC.
+    fn kinetic_pdcs(world: &World) -> Vec<Entity> {
+        let Some(player) = player(world) else {
+            return Vec::new();
+        };
+        let Some(design) = world.get::<ShipDesignSections>(player) else {
+            return Vec::new();
+        };
+        world
+            .get::<Children>(player)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|&child| {
+                world.get::<EntityId>(child).is_some_and(|id| {
+                    design.get(&id.0).is_some_and(|section| {
+                        section.config.base.id == PDC_KINETIC_TURRET_SECTION_ID
+                    })
+                })
+            })
+            .collect()
+    }
+
+    /// The design pose of the live section `section`.
+    fn design_pose(world: &World, section: Entity) -> (String, Vec3, Quat) {
+        let player = player(world).expect("hull_page_sandbox: a player");
+        let id = world
+            .get::<EntityId>(section)
+            .expect("hull_page_sandbox: a live section has its id")
+            .0
+            .clone();
+        let found = world
+            .get::<ShipDesignSections>(player)
+            .and_then(|design| design.get(&id))
+            .expect("hull_page_sandbox: the design has the section");
+        (id, found.position, found.rotation)
+    }
+
+    /// Disclosed walk state: put `parts` in the player's hold.
+    fn put_in_the_hold(world: &mut World, parts: &[(ItemDesignId, u32)]) {
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
+        let items = world.resource::<GameItems>().clone();
+        let mut hold = world
+            .get_mut::<ShipInventory>(player)
+            .expect("hull_page_sandbox: a hold");
+        for (item, count) in parts {
+            hold.add(&items, item, *count);
+        }
+        info!("hull_page_sandbox: walk state, into the hold: {parts:?}");
+    }
+
+    /// The parts of one kinetic PDC recipe.
+    fn pdc_recipe(world: &World) -> Vec<(ItemDesignId, u32)> {
+        world
+            .resource::<GameSections>()
+            .get_section(PDC_KINETIC_TURRET_SECTION_ID)
+            .expect("hull_page_sandbox: the catalog has the kinetic PDC")
+            .base
+            .build
+            .parts
+            .iter()
+            .map(|(item, &count)| (item.clone(), count))
+            .collect()
+    }
+
+    /// Tap the select key until `wanted` names the selected section.
+    fn select(
+        script: AutopilotPlugin<GameStates>,
+        beat: &str,
+        wanted: fn(&World) -> Option<Entity>,
+    ) -> AutopilotPlugin<GameStates> {
+        script
+            .step(format!("hull page sandbox: select {beat}"))
+            .each(move |world, _, frame| {
+                let selected = world.resource::<HullRuntime>().selected();
+                if frame % 2 == 0 && selected != wanted(world) {
+                    press_action("viewer_next")(world);
+                } else {
+                    release_action("viewer_next")(world);
+                }
+            })
+            .until(when(move |world| {
+                let wanted = wanted(world);
+                wanted.is_some() && world.resource::<HullRuntime>().selected() == wanted
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(format!(
+                "hull page sandbox: let the select key up on {beat}"
+            ))
+            .on_enter(release_action("viewer_next"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+    }
+
+    fn first_pdc(world: &World) -> Option<Entity> {
+        world.resource::<Vacated>().first.first().copied()
+    }
+
+    fn second_pdc(world: &World) -> Option<Entity> {
+        world
+            .resource::<Vacated>()
+            .second
+            .as_ref()
+            .map(|second| second.0)
+    }
+
+    /// The only gun stays: place a second, Remove it, then Place another from
+    /// the Catalogue on the socket it left.
+    fn remove_then_place(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let part = PDC_KINETIC_TURRET_SECTION_ID;
+        let script = script
+            .step("hull page sandbox: note the first PDC")
+            .on_enter(|world: &mut World| {
+                let first = kinetic_pdcs(world);
+                assert_eq!(first.len(), 1, "hull_page_sandbox: one kinetic PDC so far");
+                world.insert_resource(Vacated { first, ..default() });
+            })
+            .add();
+        let script = select(script, "the only gun", first_pdc)
+            .step("hull page sandbox: the only gun is refused")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    gate(world, "HullDelete"),
+                    Some(VerbGate::Tagged("LAST WPN")),
+                    "hull_page_sandbox: Remove keeps the last gun"
+                );
+                info!("hull_page_sandbox: PASS Remove refuses the only gun: LAST WPN");
+                let recipe = pdc_recipe(world);
+                put_in_the_hold(world, &recipe);
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "hull page sandbox: open the Catalogue for a second gun",
+                &format!("{HULL_VIEW_PREFIX}Catalogue"),
+                when(|world| ui_node_present(format!("{HULL_PART_FILTER_PREFIX}All"))(world)),
+                BEAT_SECS,
+            );
+        let script = check_card(
+            pick(script, "All", part),
+            Card {
+                part,
+                chip: "Ready",
+                craft: false,
+                gate: VerbGate::Ready,
+            },
+            "hull-catalogue-second",
+        );
+        let script = click_the_ghost(
+            take_in_hand(script, "for a second gun"),
+            "a second free socket",
+            "hull-second-placed",
+        )
+        .step("hull page sandbox: note the second PDC")
+        .on_enter(|world: &mut World| {
+            let first = world.resource::<Vacated>().first.clone();
+            let added: Vec<Entity> = kinetic_pdcs(world)
+                .into_iter()
+                .filter(|pdc| !first.contains(pdc))
+                .collect();
+            assert_eq!(added.len(), 1, "hull_page_sandbox: one more kinetic PDC");
+            let (id, position, rotation) = design_pose(world, added[0]);
+            let socket = world.resource::<Placing>().aimed.clone();
+            let mut vacated = world.resource_mut::<Vacated>();
+            vacated.second = Some((added[0], id, position, rotation));
+            vacated.socket = socket;
+        })
+        .add();
+        let script = select(script, "the second gun", second_pdc)
+            .step("hull page sandbox: read the Remove offer")
+            .on_enter(|world: &mut World| {
+                assert_eq!(gate(world, "HullDelete"), Some(VerbGate::Ready));
+                let refund: Vec<(ItemDesignId, u32)> = world
+                    .resource::<HullRuntime>()
+                    .delete_verdict()
+                    .and_then(Result::ok)
+                    .expect("hull_page_sandbox: the second gun may come off")
+                    .iter()
+                    .filter(|(_, count)| **count > 0)
+                    .map(|(item, &count)| (item.clone(), count))
+                    .collect();
+                assert!(
+                    !refund.is_empty(),
+                    "hull_page_sandbox: the PDC gives parts back"
+                );
+                let sections = live_sections(world);
+                let player = player(world).expect("hull_page_sandbox: a player");
+                let hold = world.get::<ShipInventory>(player).cloned();
+                let mut vacated = world.resource_mut::<Vacated>();
+                (vacated.refund, vacated.sections, vacated.hold) = (refund, sections, hold);
+            })
+            .add();
+        let script = shots(script, "hull-remove-offer")
+            .click_named(
+                "hull page sandbox: press Remove",
+                "HullDelete",
+                when(|world| {
+                    let gone = second_pdc(world).is_some_and(|pdc| world.get_entity(pdc).is_err());
+                    gone && live_sections(world) < world.resource::<Vacated>().sections
+                }),
+                BEAT_SECS,
+            )
+            .step("hull page sandbox: settle the removal")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: check the removal")
+            .on_enter(|world: &mut World| {
+                let player = player(world).expect("hull_page_sandbox: a player");
+                let hold = world
+                    .get::<ShipInventory>(player)
+                    .cloned()
+                    .expect("hull_page_sandbox: a hold");
+                let sections = live_sections(world);
+                let vacated = world.resource::<Vacated>();
+                let before = vacated.hold.as_ref().expect("the hold before");
+                assert_eq!(sections, vacated.sections - 1, "one section fewer");
+                for (item, count) in &vacated.refund {
+                    assert_eq!(
+                        hold.count(item),
+                        before.count(item) + count,
+                        "hull_page_sandbox: the refund of {item:?} is aboard"
+                    );
+                }
+                let held: Vec<(ItemDesignId, u32, u32)> = vacated
+                    .refund
+                    .iter()
+                    .map(|(item, _)| (item.clone(), before.count(item), hold.count(item)))
+                    .collect();
+                info!(
+                    "hull_page_sandbox: PASS Remove took the second gun off: sections {} to \
+                     {sections}, refund {:?}, hold (item, before, after) {held:?}",
+                    vacated.sections, vacated.refund
+                );
+                // Disclosed walk state: the rest of one recipe, so the Place
+                // takes the refunded parts with it from the hold.
+                let rest: Vec<(ItemDesignId, u32)> = pdc_recipe(world)
+                    .into_iter()
+                    .filter_map(|(item, count)| {
+                        count
+                            .checked_sub(hold.count(&item))
+                            .filter(|&short| short > 0)
+                            .map(|short| (item, short))
+                    })
+                    .collect();
+                put_in_the_hold(world, &rest);
+                let mut vacated = world.resource_mut::<Vacated>();
+                vacated.refill = vacated.socket.clone();
+                assert!(vacated.refill.is_some(), "the vacated socket is known");
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add();
+        let script = shots(script, "hull-removed").click_named(
+            "hull page sandbox: open the Catalogue for the replacement",
+            &format!("{HULL_VIEW_PREFIX}Catalogue"),
+            when(|world| ui_node_present(format!("{HULL_PART_FILTER_PREFIX}All"))(world)),
+            BEAT_SECS,
+        );
+        let script = check_card(
+            pick(script, "All", part),
+            Card {
+                part,
+                chip: "Ready",
+                craft: false,
+                gate: VerbGate::Ready,
+            },
+            "hull-catalogue-replace",
+        );
+        let script = take_in_hand(script, "for the replacement")
+            .step("hull page sandbox: the replacement takes the refunded parts")
+            .on_enter(|world: &mut World| {
+                let from_hold = world.resource::<Placing>().payment.from_hold.clone();
+                for (item, count) in &world.resource::<Vacated>().refund {
+                    assert!(
+                        from_hold.get(item).is_some_and(|taken| taken >= count),
+                        "hull_page_sandbox: Place takes the refunded {item:?}: {from_hold:?}"
+                    );
+                }
+                assert!(world.resource::<Placing>().payment.bought.is_empty());
+            })
+            .add();
+        let script = click_the_ghost(script, "the vacated socket", "hull-replaced")
+            .step("hull page sandbox: check the replacement")
+            .on_enter(|world: &mut World| {
+                let first = world.resource::<Vacated>().first.clone();
+                let added: Vec<Entity> = kinetic_pdcs(world)
+                    .into_iter()
+                    .filter(|pdc| !first.contains(pdc))
+                    .collect();
+                assert_eq!(added.len(), 1, "hull_page_sandbox: the gun is replaced");
+                let (id, position, rotation) = design_pose(world, added[0]);
+                let sections = live_sections(world);
+                let vacated = world.resource::<Vacated>();
+                let (old, old_id, old_position, old_rotation) =
+                    vacated.second.clone().expect("the removed gun");
+                assert_ne!(added[0], old);
+                assert!(
+                    position.abs_diff_eq(old_position, 1e-4)
+                        && rotation.abs_diff_eq(old_rotation, 1e-4),
+                    "hull_page_sandbox: the new gun stands where the old one did: {position:?} \
+                     {rotation:?}, was {old_position:?} {old_rotation:?}"
+                );
+                assert_eq!(sections, vacated.sections, "the count is back");
+                let placing = world.resource::<Placing>();
+                info!(
+                    "hull_page_sandbox: PASS Place filled the vacated socket {:?}: '{old_id}' out, \
+                     '{id}' in at {position:?}, sections {sections}, shown {} and charged {}, \
+                     from hold {:?}",
+                    vacated.refill,
+                    placing.shown,
+                    placing.payment.price_cr,
+                    placing.payment.from_hold
+                );
+                world.resource_mut::<Vacated>().refill = None;
+            })
+            .add();
+        // The sweep's frames read the gun the first placement left, as before.
+        select(script, "the first gun again", first_pdc)
     }
 
     /// The rows of the sweep: each part, then whether its head held the chip.
@@ -1836,6 +2262,12 @@ mod smoke {
 
     /// Every listed part's card keeps its chip on the head row at the right.
     fn assert_the_sweep(world: &mut World) {
+        assert!(
+            world.resource::<HullRuntime>().selected().is_some(),
+            "hull_page_sandbox: the long-name card is read with a selection"
+        );
+        let read = assert_no_swap_or_against(world);
+        info!("hull_page_sandbox: PASS the long-name card: {read}");
         let read = &world.resource::<Sweep>().read;
         for (name, on_row, boxes) in read {
             let verdict = if *on_row { "PASS" } else { "FAIL" };
@@ -1944,7 +2376,8 @@ mod smoke {
     }
 
     /// With an empty craft queue no In progress shows under the picked held
-    /// part; the detail renders one preview and Swap names the bow.
+    /// part; the detail renders one preview and, with the bow selected and a
+    /// fitting part picked, offers no swap and no comparison.
     fn assert_the_catalogue(world: &mut World) {
         let progress = named(world, HULL_PROGRESS_PANEL)
             .expect("hull_page_sandbox: the side column has its In progress panel");
@@ -1957,13 +2390,17 @@ mod smoke {
             named(world, HULL_PART_PREVIEW_SCENE).is_some(),
             "hull_page_sandbox: the detail renders one preview"
         );
-        let code = bow_code(world);
-        let swap = texts_under(world, "HullSwap");
-        assert!(
-            swap.iter().any(|text| text.contains(&code)),
-            "hull_page_sandbox: Swap names the selected {code}: {swap:?}"
+        assert_eq!(
+            world.resource::<HullRuntime>().selected(),
+            bow(world),
+            "hull_page_sandbox: the bow stays selected under the Catalogue"
         );
-        info!("hull_page_sandbox: PASS Swap {code}, one preview, no In progress");
+        assert_eq!(
+            world.resource::<HullRuntime>().catalogue_picked(),
+            Some(HELD_PART)
+        );
+        let read = assert_no_swap_or_against(world);
+        info!("hull_page_sandbox: PASS one preview, no In progress; {read}");
     }
 
     /// The player ship's craft queue: each step's id and recipe.
@@ -2308,7 +2745,6 @@ mod smoke {
                 chip: "Ready",
                 craft: false,
                 gate: VerbGate::Ready,
-                swap: true,
             },
             "hull-catalogue",
         );
@@ -2319,7 +2755,6 @@ mod smoke {
                 chip: "Buy",
                 craft: false,
                 gate: VerbGate::Ready,
-                swap: false,
             },
             "hull-catalogue-buy",
         );
@@ -2330,7 +2765,6 @@ mod smoke {
                 chip: "Unavailable",
                 craft: true,
                 gate: VerbGate::Disabled,
-                swap: false,
             },
             "hull-catalogue-unavailable",
         );
@@ -2370,7 +2804,6 @@ mod smoke {
                 chip: "Craft",
                 craft: true,
                 gate: VerbGate::Ready,
-                swap: false,
             },
             "hull-catalogue-craft",
         )
@@ -2397,7 +2830,6 @@ mod smoke {
                 chip: "Queued",
                 craft: false,
                 gate: VerbGate::Disabled,
-                swap: false,
             },
             "hull-catalogue-queued",
         );
@@ -2422,7 +2854,7 @@ mod smoke {
             .step("hull page sandbox: check the cancel")
             .on_enter(assert_the_cancelled_part)
             .add();
-        let script = place_a_bought_part(script)
+        let script = remove_then_place(place_a_bought_part(script))
             .click_named(
                 "hull page sandbox: back to Sections",
                 &format!("{HULL_VIEW_PREFIX}Sections"),

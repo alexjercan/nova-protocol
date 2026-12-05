@@ -823,13 +823,13 @@ fn offset_ship_app() -> (App, Entity, Entity, Entity) {
     (app, hull, turret, thruster)
 }
 
-/// A station add or swap changes the ship while its pane is open: the new
-/// section gets a block in the schematic, and the block of a section the swap
-/// took away goes with it. The scene is built once at open, so without the
+/// A station refit changes the ship while its pane is open: an added section
+/// gets a block in the schematic, and the block of a section taken away goes
+/// with it. The scene is built once at open, so without the
 /// reconcile the new section has a badge but no block, and the old block
 /// points at a despawned section.
 #[test]
-fn a_section_added_or_swapped_while_the_pane_is_open_gets_its_block() {
+fn an_added_section_gets_a_block_and_a_removed_one_loses_it_while_the_pane_is_open() {
     let (mut app, hull, turret, _thruster) = offset_ship_app();
     let ship = app.world().get::<ChildOf>(hull).unwrap().0;
     let added = app
@@ -863,7 +863,7 @@ fn a_section_added_or_swapped_while_the_pane_is_open_gets_its_block() {
     );
     assert!(
         !blocks.contains(&turret),
-        "the swapped-out section has no block: {blocks:?}"
+        "the removed section has no block: {blocks:?}"
     );
     assert_eq!(blocks.len(), 3, "one block per live section: {blocks:?}");
 }

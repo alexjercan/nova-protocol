@@ -1047,22 +1047,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "system_station_swap",
-        &[
-            "a cross-family swap is refused",
-            "a section is swapped at a station",
-            "a swapped section survives a freeze and thaw",
-            "a tab switch closes the catalogue and its camera",
-        ],
-    ),
-    (
-        "system_station_swap_intake",
-        &[
-            "a generated station offers the wide intake as a swap",
-            "an intake swap keeps the hold",
-        ],
-    ),
-    (
         "system_contraband_trade",
         &[
             "a lawful station docks a hull that carries contraband",
@@ -1073,6 +1057,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
     (
         "system_station_add",
         &[
+            "a tab switch closes the catalogue and its camera",
             "an add at an occupied point is refused",
             "a section is added to a base hull",
             "a base hull's added section survives a freeze and thaw",
@@ -1410,7 +1395,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 692;
+const SYSTEMS_INVARIANTS: usize = 687;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

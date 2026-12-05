@@ -110,7 +110,7 @@ So the Serpent is what you fire at something that shoots back, and the Lance at 
 
 ### The Dart
 
-**Dart** - the fast straight torpedo. It flies the Lance's bare intercept at a cruise of 450 m/s against 350. Over a 3 km run-in it arrives in 7.9 seconds where a Lance on the same range takes 9.3, and against a target running at 150 m/s it closes about a third faster. Point defense solves it as it solves a Lance: one stock mount spends 110 rounds and kills it 1.08 km out. It is a later grade, not a trade. The bay opens at advancement 0.25, so the waystation does not build it, and its recipe adds one armor plate to the bay's parts at 225 credits against 150. A shipyard that builds it swaps it in for either of the other two bays.
+**Dart** - the fast straight torpedo. It flies the Lance's bare intercept at a cruise of 450 m/s against 350. Over a 3 km run-in it arrives in 7.9 seconds where a Lance on the same range takes 9.3, and against a target running at 150 m/s it closes about a third faster. Point defense solves it as it solves a Lance: one stock mount spends 110 rounds and kills it 1.08 km out. It is a later grade, not a trade. The bay opens at advancement 0.25, so the waystation does not build it, and its recipe adds one armor plate to the bay's parts at 225 credits against 150.
 
 <!-- Dart figures: the table on `dart` in crates/nova_authoring/src/base_content/sections/torpedo_bay.rs. The 9.3 s Lance figure is the same run of the real-body rig as the widget above. Closing rate: 359 - 150 = 209 m/s against 306 - 150 = 156 m/s. -->
 

@@ -382,7 +382,6 @@ mod tests {
                 short: false,
                 note: "40 cr".to_string(),
                 recipe: Vec::new(),
-                alternate: None,
                 placeable: true,
                 own: false,
             },
@@ -392,7 +391,6 @@ mod tests {
                 short: false,
                 note: "12 cr".to_string(),
                 recipe: Vec::new(),
-                alternate: None,
                 placeable: true,
                 own: false,
             },
@@ -427,7 +425,6 @@ mod tests {
             short: false,
             note: "40 cr".to_string(),
             recipe: Vec::new(),
-            alternate: None,
             placeable,
             own: false,
         };

@@ -23,8 +23,8 @@
 //!
 //! What to try:
 //!
-//! 1. the Hull tab: rebuild sections, open the Catalogue to swap the
-//!    selected section or place a part with the ghost (R rolls it, F cycles
+//! 1. the Hull tab: rebuild sections, open the Catalogue to place a part
+//!    with the ghost (R rolls it, F cycles
 //!    its mating socket; a click buys the parts the hold lacks at the
 //!    station's ask), pick a part off the ship with Q, drag the view with the
 //!    right button to the docked station (dim outlines, on the ship's -X

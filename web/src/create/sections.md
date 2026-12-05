@@ -129,9 +129,8 @@ gone.
 
 A rebuild takes the parts from the ship's hold first and buys the rest from
 the station's stock at ask. The ship pays the recipe's `credits` plus the
-bought parts; see [Rebuild](../stations/#rebuild). A swap or an add pays
-the new part's recipe the same way; see [Swap](../stations/#swap) and
-[Add](../stations/#add).
+bought parts; see [Rebuild](../stations/#rebuild). An add pays the new part's
+recipe the same way; see [Add](../stations/#add).
 
 Content lint rejects a recipe that names an unknown item or an item outside
 `Parts` (a `Material` such as `Steel` is not a build part), a count of 0,
@@ -1246,7 +1245,7 @@ hold, the intake takes one, at any speed, into the ship's
 canisters out through it. Two ship: `cargo_intake_section`, a 3x2x1 box on
 the top deck of the mining tug, the salvage hauler and the line warship, door
 up, and `wide_intake_section`, the same box with a 160 m pull at 10 m/s and
-a 28 x 18 m opening that swaps for it at a shipyard. The base intake pulls
+a 28 x 18 m opening. The base intake pulls
 120 m at 8 m/s.
 
 ```ron
@@ -1333,7 +1332,7 @@ on the `-Z` face: that face is the door.
 `-Z` face that cuts ore from the nearest asteroid it meets within reach, without a travel lock. Two ship:
 `mining_beam_section`, a 1x1x1 emitter at the tip of the mining tug's bow
 boom, and `long_mining_beam_section`, the same emitter reaching 160 m every
-0.8 s that swaps for it at a shipyard.
+0.8 s.
 
 ```ron
 kind: Mining((

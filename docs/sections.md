@@ -235,40 +235,6 @@ ship or station: its craft site (`CraftStations::site`) is the station it is
 docked at, or the hull itself while it is a station. A Switch moves no queue:
 each hull keeps its own.
 
-### Swapping a section
-
-While docked to a station that offers `Refit`, the Hull pane footer's
-Catalogue button, left of Fit and Reset, or the interface toggle key
-(`InterfaceToggleType::Catalogue` in `pane.rs`, `toggle_ship_catalogue`)
-opens the parts gallery
-(`nova_ship::gallery`, the editor's picker) over the pane
-(`nova_interface/src/hull/catalogue.rs`). A placeable part the
-selected live section can be swapped for gets Swap as the focus card's second
-verb (`GalleryAlternate`), labelled with the swap price
-(`Swap PDC-2, 100 cr`), or a second note line with the refusal's tag word
-(`Swap PDC-2  SPLITS`, `swap_refusal_tag`), when
-`section_swap_family`
-accepts the part, and only when the part's prototype is in the station's
-`StationBuilds` (`nova_gameplay::markers`, read through
-`StationPartner.builds`). The family rule is
-the same `SectionKind::class` and the same `SectionFootprint` read from the
-authored collider, and another prototype. `plan_section_swap` checks the
-gate, the family and the payment;
-`plan_recipe_payment` (`nova_gameplay::inventory`) is the one payment rule a
-rebuild and a swap share. On a click, `swap_build_fault` runs the generator's
-post-build checks on the ship the swap leaves: one socket graph, clear exit
-lanes and the thrust floor (`ShipMeasure::of_working`, `ship_measure.rs`,
-shared with `nova_world_base::ship_layout`; a collapse-disabled drive pushes
-nothing, and the flight computer count binds authored hulls and the
-generator only). Only a fault the swap adds refuses it. A confirmed swap moves parts and credits (cause
-`Swap` on both parties), pushes `ShipInventoryReport::Swapped`
-(`OnSwapped`), and triggers `SectionSwapRequest`. `swap_design_section`
-(`nova_scenario/src/objects/spaceship.rs`) makes the root's design inline,
-points the section at the new prototype, moves the root's pinned health by
-the two parts' pool difference, and respawns the section at full health with
-the binding the old part flew with. The old part is not refunded. A freeze
-and a save keep the inline design, so the swap persists.
-
 ### Adding a section
 
 The catalogue lists each part that is not `hide_in_editor`. A host that
@@ -323,8 +289,8 @@ apply: `From the hold N`, `Bought N at <ask> cr, <total> cr`, and
 `Missing N` (a short part is not placeable but its row stays at full alpha).
 `supply: None` is a part the station does not build: the row is muted, with
 the plain required count, no price and no tooltip. The split is
-pointer-only; a keyboard user reads the quantity and total cells, the
-note's tag word and the Swap button's price. Place on the focus
+pointer-only; a keyboard user reads the quantity and total cells and the
+note's tag word. Place on the focus
 card puts a part in hand (`HeldPart`, shared with the editor).
 While a part is in hand, the placement ghost
 (`nova_interface/src/hull/ghost.rs`) casts the pointer's ray into the Hull
@@ -350,8 +316,12 @@ moves the ghost to another point. It refuses an occupied point and a part
 with no socket. `section_add_clear` adds the refusal for a collider overlap
 with a design section it does not mate (`section_colliders_overlap`), and
 `section_add_fit` adds a post-build fault the add makes (`add_build_fault`:
-the swap's checks through `refit_build_fault`, with `placement_blocks_an_exit`
-for the lanes) and refuses `Obstructed` when the part's collider overlaps a
+the generator's post-build checks through `refit_build_fault`: one socket
+graph, clear exit lanes (`placement_blocks_an_exit`) and the thrust floor
+(`ShipMeasure::of_working`, `ship_measure.rs`, shared with
+`nova_world_base::ship_layout`; a collapse-disabled drive pushes nothing, and
+the flight computer count binds authored hulls and the generator only)) and
+refuses `Obstructed` when the part's collider overlaps a
 collider outside the ship. It also refuses `Berth` when the add leaves a
 docking port that cannot hold `largest_visitor` (`add_blocks_a_berth`), the
 largest hull any civilization sends: the part stands in a port's corridor, or
@@ -367,7 +337,7 @@ good. A ship kept off every free pair logs the wait once
 root and of every other ship docked to it, such as its parked hulls, in
 ship-root space, within `PARTNER_REACH_MARGIN` cells of the ship's reach),
 and `sync_hull_station_blocks` draws the same boxes as dim outlines in the
-Hull view, not selectable. A swap does not check the station. The ghost block
+Hull view, not selectable. The ghost block
 shows at the pose with a Nominal outline for a valid add and a Danger outline
 for a refusal, and its callout beside the pointer shows the price, or the
 refusal's tag word (`add_refusal_tag`: `TAKEN`, `BLOCKED`, `OVERLAP`,
@@ -397,7 +367,7 @@ moving another. A confirmed add moves parts and credits (cause `Add`), pushes
 `add_design_section` (`nova_scenario/src/objects/spaceship.rs`) makes the
 design inline with the section appended, writes the binding into the player's
 `input_mapping`, grows the root's pinned health by the part's pool, and spawns
-the section at full health. `reselect_swapped_section` selects the new section
+the section at full health. `reselect_placed_section` selects the new section
 once it is live, and `hull_input` eases the orbit pivot onto it at the same
 radius. `hull_input` consumes a selection only when the section is in the pane
 list, because an added section is selected before `HullSections` lists it.
@@ -412,7 +382,7 @@ key (Delete) and the panel's Delete button raise `SectionDeleteCommand` for
 the selected live section (`nova_interface/src/hull/delete.rs`).
 `ResolvedSite::plan_delete` refuses, in order: no dock, a dock with no
 Refit, the player's port the dock holds by (`ResolvedSite::port`), a fault
-`remove_build_fault` finds (the swap's checks through `refit_build_fault`,
+`remove_build_fault` finds (the add's checks through `refit_build_fault`,
 which can only open lanes, plus the last WORKING flight computer as
 `NoController` and the last WORKING weapon of an armed ship as `LastWeapon`,
 so a dock never hands the neutralize rule a beaten ship:
@@ -668,7 +638,7 @@ At another hull's site the parts come from the hull's hold first and the
 rest are bought from the station; the price goes to the station. A station
 at its own site pays from its own books: parts from its hold, the recipe's
 credits spent from its balance, nothing bought. A Thruster is refused on a
-station (`SectionAddRefusalType::NoDrive`, `SectionSwapRefusalType::NoDrive`).
+station (`SectionAddRefusalType::NoDrive`).
 The fit counts the sections of every ship docked at the station.
 
 The Ships pane lists the docked station's own workers on offer as rows with
@@ -2277,18 +2247,12 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_gameplay/src/inventory.rs`; the pane:
   `crates/nova_interface/src/hull/rebuild.rs`; proof:
   `examples/systems/system_station_rebuild.rs`.
-- Section swap: `section_swap_family`, `plan_section_swap`,
-  `swap_build_fault`, `SectionSwapRequest` -
-  `crates/nova_ship/src/sections/design_sections.rs`; `ShipMeasure` -
-  `crates/nova_ship/src/sections/ship_measure.rs`; `swap_design_section` -
-  `crates/nova_scenario/src/objects/spaceship.rs`; the pane:
-  `crates/nova_interface/src/hull/catalogue.rs` and `refit.rs`; proof:
-  `examples/systems/system_station_swap.rs`.
 - Section add: `free_link_points`, `section_add_pose`, `section_add_clear`,
   `section_add_fit`, `add_build_fault`, `added_section_binds`,
   `added_section_id`, `plan_section_add`, `SectionAddRequest` -
   `crates/nova_ship/src/sections/section_add.rs`; `link_point_pose`,
   `nearest_link_point` - `crates/nova_ship/src/sections/link_points.rs`;
+  `ShipMeasure` - `crates/nova_ship/src/sections/ship_measure.rs`;
   `add_design_section` - `crates/nova_scenario/src/objects/spaceship.rs`; the
   pane: `crates/nova_interface/src/hull/catalogue.rs`, `ghost.rs` and
   `refit.rs`; proof:

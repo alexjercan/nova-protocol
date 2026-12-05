@@ -639,12 +639,12 @@ pub(super) fn track_ship_order_reports(
 }
 
 /// Drain every ship's [`ShipInventoryReports`] into the hold events: pickup,
-/// jettison, trade, credits change, repair, rebuild, swap, strip, store and
+/// jettison, trade, credits change, repair, rebuild, add, strip, store and
 /// withdraw.
 ///
 /// The intake pushes in the same fixed tick this drains, so a pickup reaches
 /// its handler in the frame it happened; a pane pushes in `Update`, so a
-/// trade, take, repair, rebuild, swap, store or withdraw reaches its handler
+/// trade, take, repair, rebuild, add, store or withdraw reaches its handler
 /// on the next fixed tick. Draining
 /// preserves the order the reports were queued in: a trade's two balance
 /// moves fire before the trade itself, which queued last.
@@ -780,26 +780,6 @@ pub(crate) fn track_ship_inventory_reports(
                         id,
                         type_name,
                         section,
-                        parts: parts
-                            .into_iter()
-                            .map(|(item, count)| (item.to_string(), count))
-                            .collect(),
-                        price_cr,
-                    });
-                }
-                ShipInventoryReport::Swapped {
-                    section,
-                    from,
-                    to,
-                    parts,
-                    price_cr,
-                } => {
-                    commands.fire::<OnSwappedEvent>(SwappedEventInfo {
-                        id,
-                        type_name,
-                        section,
-                        from,
-                        to,
                         parts: parts
                             .into_iter()
                             .map(|(item, count)| (item.to_string(), count))

@@ -1687,7 +1687,7 @@
     // Jobs, Roster; at least one, each once. Craft runs the Station recipes. `research` lists the research
     // nodes the station holds: known ids, each once, the root
     // `base/t1_core` among them, and every node a held one needs. The
-    // sections those nodes open are what it crafts (swap, add, rebuild).
+    // sections those nodes open are what it crafts (add, rebuild).
     // `advancement`
     // is in [0, 1]: it runs a Station recipe only when it reaches the floor
     // of the recipe's tier (T1 0, T2 0.25, T3 0.5). `storage_cap_g`

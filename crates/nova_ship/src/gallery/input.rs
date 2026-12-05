@@ -496,7 +496,6 @@ mod tests {
             short,
             note: String::new(),
             recipe: Vec::new(),
-            alternate: None,
             placeable,
             own: false,
         };
@@ -510,7 +509,6 @@ mod tests {
                 selected: 1,
                 ..default()
             });
-            app.add_message::<GalleryAlternate>();
             app.add_observer(super::super::ui::on_gallery_action);
             app.world_mut().spawn((
                 GalleryHost {

@@ -230,8 +230,7 @@ pub struct HullRuntime {
     pub(crate) rebind_swallow: bool,
     /// Whether the structural mate overlay is visible.
     pub(crate) show_mates: bool,
-    /// The design section id a swap replaced or an add made, selected once
-    /// its new entity is live.
+    /// The design section id an add placed, selected once its entity is live.
     pub(crate) reselect: Option<String>,
     /// How the part in hand ([`HeldPart`]) mates its socket, stepped by
     /// `hull_part_roll` and `hull_part_socket`. Back to the part as drawn
@@ -354,7 +353,7 @@ impl HullRuntime {
 /// Build the schematic block scene + camera when the Hull pane opens, tear it down on
 /// close, and keep one block per live section while it is open.
 ///
-/// A station add, swap or rebuild changes the section tree under an open
+/// A station add, delete or rebuild changes the section tree under an open
 /// pane. Only the blocks and the mate overlay follow it; the camera, its
 /// orbit and the selection stay as the player left them.
 #[expect(

@@ -41,10 +41,10 @@ use crate::prelude::*;
 /// Glob-import surface: `use nova_ship::gallery::prelude::*`.
 pub mod prelude {
     pub use super::{
-        catalog::browsable, draw_socket, gallery_open, GalleryAction, GalleryAlternate,
-        GalleryCategory, GalleryCell, GalleryEntry, GalleryGizmos, GalleryHost, GalleryItem,
-        GalleryLayout, GalleryListing, GalleryRecipeItem, GalleryRecipeSupply, GalleryState,
-        HeldPart, PartsGalleryPlugin, PartsGallerySystems,
+        catalog::browsable, draw_socket, gallery_open, GalleryAction, GalleryCategory, GalleryCell,
+        GalleryEntry, GalleryGizmos, GalleryHost, GalleryItem, GalleryLayout, GalleryListing,
+        GalleryRecipeItem, GalleryRecipeSupply, GalleryState, HeldPart, PartsGalleryPlugin,
+        PartsGallerySystems,
     };
 }
 
@@ -158,9 +158,6 @@ pub struct GalleryEntry {
     /// the top of the clipping details column, so a short host clips it
     /// before it moves the buttons.
     pub recipe: Vec<GalleryRecipeItem>,
-    /// A second verb on the focus card beside Place, as its button label;
-    /// pressing it writes [`GalleryAlternate`].
-    pub alternate: Option<String>,
     /// Whether the host can craft this part at all. A host lists a part it
     /// cannot craft with `false` and says why in `note`; the grid and the
     /// focus card draw it muted, and the card disables Place.
@@ -249,14 +246,6 @@ impl GalleryRecipeSupply {
     pub fn total_cr(self) -> u64 {
         self.price.buy_cr(self.bought)
     }
-}
-
-/// The focus card's second verb was pressed for catalog id `id`. The host
-/// that listed the verb acts on it; the gallery closes.
-#[derive(Message, Clone, Debug, PartialEq, Eq)]
-pub struct GalleryAlternate {
-    /// The catalog id the verb was offered for.
-    pub id: String,
 }
 
 /// How many tiles a page holds, and in what shape.
@@ -510,7 +499,6 @@ impl Plugin for PartsGalleryPlugin {
         app.init_resource::<GalleryLayout>();
         app.init_resource::<FocusView>();
         app.init_resource::<HeldPart>();
-        app.add_message::<GalleryAlternate>();
         app.add_message::<ClaimKeyboard>();
         // A tile is a preview section whose meshes arrive as children; the
         // host's layers have to reach them.
@@ -761,7 +749,6 @@ mod tests {
         world.insert_resource(catalog_of(&["hull_a"]));
         world.init_resource::<GalleryLayout>();
         world.init_resource::<HeldPart>();
-        world.init_resource::<Messages<GalleryAlternate>>();
         world.insert_resource(GalleryState {
             open: true,
             category: GalleryCategory::Weapons,
@@ -829,7 +816,6 @@ mod tests {
         world.insert_resource(catalog_of(&["hull_a"]));
         world.init_resource::<GalleryLayout>();
         world.init_resource::<HeldPart>();
-        world.init_resource::<Messages<GalleryAlternate>>();
         world.insert_resource(GalleryState {
             category: GalleryCategory::Structure,
             filter: "hauler".to_string(),

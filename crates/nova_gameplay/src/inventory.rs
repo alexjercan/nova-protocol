@@ -22,7 +22,7 @@
 //! A recipe (`crate::crafting`) turns items in the hold into another item
 //! over a timed craft job.
 //! Every section config carries a [`BuildRecipe`]; a Hull pane rebuild or
-//! swap at a docked station pays it by the [`plan_recipe_payment`] rule, and
+//! add at a docked station pays it by the [`plan_recipe_payment`] rule, and
 //! a field rebuild away from a station takes its parts from the hold
 //! ([`plan_section_rebuild`] with [`RebuildSiteType::Field`]). A living
 //! station that offers Storage keeps a capped [`StationStorage`] beside its
@@ -788,21 +788,6 @@ pub enum ShipInventoryReport {
         parts: BTreeMap<ItemDesignId, u32>,
         /// Credits the ship paid the station; zero for a field rebuild; for
         /// a rescue, the section's share of the charge after the fee.
-        price_cr: u32,
-    },
-    /// A Hull pane swap at a docked station spent the offered part's
-    /// [`BuildRecipe`] and replaced a live section with it.
-    Swapped {
-        /// Pane code of the swapped section (`PDC-1`); a swap keeps the
-        /// section's family, so the code holds.
-        section: String,
-        /// The section prototype id the section was.
-        from: String,
-        /// The section prototype id it is now.
-        to: String,
-        /// Every part the recipe spent, from the hold and bought together.
-        parts: BTreeMap<ItemDesignId, u32>,
-        /// Credits the ship paid the station.
         price_cr: u32,
     },
     /// A Hull pane add at a docked station spent the offered part's
@@ -2220,7 +2205,7 @@ pub enum RecipePaymentRefusalType {
 /// credits, moved by the station's `refit_percent` research bonus and
 /// rounded down, plus the bought parts. Checks run in [`RecipePaymentRefusalType`]
 /// order. Every part resolves in `items`. The one payment rule a rebuild and
-/// a swap share.
+/// an add share.
 pub fn plan_recipe_payment(
     items: &GameItems,
     (recipe, refit_percent): (&BuildRecipe, i32),

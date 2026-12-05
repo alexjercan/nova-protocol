@@ -1,6 +1,6 @@
 //! second_tier_sandbox: start docked at a yard that builds every second-tier
-//! section, with the recipe parts and the credits aboard, and swap the
-//! first-tier parts of a shipped hull for them.
+//! section, with the recipe parts and the credits aboard, and fit them to a
+//! shipped hull in place of its first-tier parts.
 //!
 //! A generated yard stands in a void, Neutral and living, at advancement
 //! 0.65: past the 0.6 the heavy railgun opens at. A civilization knows a part
@@ -8,11 +8,11 @@
 //! seed whose build list names all six second-tier parts. `--hull` chooses
 //! the shipped hull the player flies, by the first-tier parts it carries:
 //!
-//! | `--hull` | hull | swaps it can make |
+//! | `--hull` | hull | first-tier parts |
 //! | - | - | - |
-//! | `picket` (default) | `patrol_picket` | torpedo bay to Dart bay, cargo intake to wide intake, docking port to wide port, controller to armoured controller |
-//! | `tug` | `mining_tug` | mining beam to long mining beam, cargo intake, docking port, controller |
-//! | `warship` | `line_warship` | railgun lance to heavy railgun, two torpedo bays, cargo intake, two docking ports, four controllers |
+//! | `picket` (default) | `patrol_picket` | torpedo bay, cargo intake, docking port, controller |
+//! | `tug` | `mining_tug` | mining beam, cargo intake, docking port, controller |
+//! | `warship` | `line_warship` | railgun lance, torpedo bays, cargo intake, docking ports, controllers |
 //!
 //! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: one recipe of the
 //! second-tier part for every first-tier part on the hull, an alloy plate in
@@ -22,15 +22,19 @@
 //!
 //! 1. press Tab and open the Hull tab;
 //! 2. click a first-tier part on the hull;
-//! 3. open the Catalogue and click the second-tier part of the same kind;
-//! 4. click Swap on its card. The recipe parts leave the hold and the fee
+//! 3. click Remove. Its salvage goes into the hold. Remove refuses the last
+//!    controller and the port the ship is docked by, so the picket and the
+//!    tug keep their one controller;
+//! 4. open the Catalogue, click the second-tier part of the same kind and
+//!    click Place;
+//! 5. click the vacated socket. The recipe parts leave the hold and the fee
 //!    goes to the yard;
-//! 5. press Tab, then D to undock, and use the part: F launches a torpedo,
-//!    R fires the railgun, V deploys the mining beam. A rock stands 700 m
-//!    off the yard as a target.
+//! 6. a weapon with no other of its class aboard comes up unbound: select it
+//!    and Rebind it. Press Tab, then D to undock, and use the part. A rock
+//!    stands 700 m off the yard as a target.
 //!
 //! The diagnostics layer (F3) is on at start: in flight, one panel line per
-//! swap with how many of each part the hull carries now; always, the count
+//! upgrade with how many of each part the hull carries now; always, the count
 //! of second-tier parts mounted and the credits.
 //!
 //! ```text
@@ -41,9 +45,15 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk checks the staging: docked and at rest, the yard builds all six
-//! parts and refits, and the hold pays every swap the hull can make. It
-//! opens the Hull pane and exits. `NOVA_CAPTURE=1` shoots the docked flight
-//! view and the Hull pane.
+//! parts and refits, each second-tier part has the class and the footprint of
+//! its first-tier part, and the hold pays each. It opens the Hull pane and
+//! tries each upgrade the hull carries: select, Remove, check the count and
+//! the salvage, Catalogue, pick, Place, put the part on the vacated socket,
+//! check the count, the pose, the charge against the shown price and the
+//! parts taken. The walk sends the socket request a ghost click raises; it
+//! does not aim the ghost. A part Remove refuses is logged with the gate's
+//! tag and left on the hull. `NOVA_CAPTURE=1` shoots the docked flight view,
+//! the Hull pane and each removal and placement.
 
 #[path = "../shared/generated_station.rs"]
 mod generated_station;
@@ -88,7 +98,7 @@ impl SandboxHullType {
 #[command(version = "1.0.0")]
 #[command(
     about = "Start docked at a yard that builds every second-tier section, with the recipe \
-             parts aboard, and swap the first-tier parts of a shipped hull for them",
+             parts aboard, to fit in place of the first-tier parts of a shipped hull",
     long_about = None
 )]
 struct Cli {
@@ -97,14 +107,27 @@ struct Cli {
     hull: SandboxHullType,
 }
 
-/// Each first-tier part and the second-tier part a yard swaps it for.
-const SWAPS: [(&str, &str); 6] = [
-    ("torpedo_section", "dart_torpedo_section"),
-    ("railgun_lance_section", "heavy_railgun_section"),
-    ("mining_beam_section", "long_mining_beam_section"),
-    ("cargo_intake_section", "wide_intake_section"),
-    ("docking_port_section", "wide_docking_port_section"),
-    ("basic_controller_section", "armoured_controller_section"),
+/// Each first-tier part, the second-tier part that takes its socket and the
+/// Catalogue filter that lists it.
+const UPGRADES: [(&str, &str, &str); 6] = [
+    ("torpedo_section", "dart_torpedo_section", "Ordnance"),
+    ("railgun_lance_section", "heavy_railgun_section", "Weapons"),
+    (
+        "mining_beam_section",
+        "long_mining_beam_section",
+        "Structure",
+    ),
+    ("cargo_intake_section", "wide_intake_section", "Structure"),
+    (
+        "docking_port_section",
+        "wide_docking_port_section",
+        "Docking",
+    ),
+    (
+        "basic_controller_section",
+        "armoured_controller_section",
+        "Control",
+    ),
 ];
 
 /// The yard's scenario id and name.
@@ -122,7 +145,7 @@ const YARD_POSITION: Meters3 = Meters3::new(0.0, 0.0, 0.0);
 const PLAYER_POSITION: Meters3 = Meters3::new(0.0, 0.0, 600.0);
 /// The player's ship name.
 const PLAYER_NAME: &str = "Refit";
-/// The fixture balance: every swap of the warship costs under 6,000 cr.
+/// The fixture balance: every upgrade of the warship costs under 6,000 cr.
 const PLAYER_CREDITS: u32 = 20_000;
 
 /// The target rock: its id, its park and its nominal radius. The meshed
@@ -139,11 +162,11 @@ fn main() -> bevy::app::AppExit {
         .build();
     app.insert_resource(cli);
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "Docked at a yard with the parts aboard: Tab, Hull, click a part, Catalogue, Swap.",
+        "Docked at a yard with the parts aboard: Tab, Hull, click a part, Remove, Catalogue, Place.",
     ));
     app.add_systems(
         PostUpdate,
-        draw_the_swaps
+        draw_the_upgrades
             .in_set(DiagnosticsSystems)
             .after(TransformSystems::Propagate)
             .run_if(in_state(GameStates::Playing)),
@@ -172,7 +195,7 @@ fn second_tier_plugin(app: &mut App) {
 /// # Panics
 ///
 /// When no seed under [`YARD_SEEDS`] builds them: the sandbox has no yard to
-/// swap at.
+/// refit at.
 fn the_yard(
     loaded: &LoadedSectionPacks,
     research: &GameResearchTree,
@@ -191,9 +214,9 @@ fn the_yard(
             (seed, yard)
         })
         .find(|(_, yard)| {
-            SWAPS
+            UPGRADES
                 .iter()
-                .all(|(_, second)| builds(research, yard).iter().any(|id| id == second))
+                .all(|(_, second, _)| builds(research, yard).iter().any(|id| id == second))
         })
         .unwrap_or_else(|| {
             panic!(
@@ -218,13 +241,13 @@ fn builds(research: &GameResearchTree, design: &StationDesign) -> Vec<String> {
 ///
 /// # Panics
 ///
-/// When the catalog lacks a part of [`SWAPS`].
+/// When the catalog lacks a part of [`UPGRADES`].
 fn recipe_stock(hull: &ResolvedShipDesign, sections: &GameSections) -> BTreeMap<ItemDesignId, u32> {
     let mut stock = BTreeMap::new();
     for mounted in &hull.sections {
-        let Some((_, second)) = SWAPS
+        let Some((_, second, _)) = UPGRADES
             .iter()
-            .find(|(first, _)| mounted.config.base.id == *first)
+            .find(|(first, _, _)| mounted.config.base.id == *first)
         else {
             continue;
         };
@@ -341,8 +364,9 @@ fn mounted(hull: &ShipDesignSections, id: &str) -> usize {
         .count()
 }
 
-/// The panel: one line per swap the hull can make or has made, and the keys.
-fn draw_the_swaps(
+/// The panel: one line per upgrade the hull has room for or carries, and the
+/// keys.
+fn draw_the_upgrades(
     mut panel: ResMut<DiagnosticsPanel>,
     sections: Res<GameSections>,
     pause: Option<Res<State<PauseStates>>>,
@@ -368,27 +392,27 @@ fn draw_the_swaps(
     };
     let interface = station_void::interface_up(pause.as_deref());
     let (mut left, mut done) = (0, 0);
-    for (first, second) in SWAPS {
-        let (have, swapped) = (mounted(hull, first), mounted(hull, second));
+    for (first, second, _) in UPGRADES {
+        let (have, fitted) = (mounted(hull, first), mounted(hull, second));
         left += have;
-        done += swapped;
+        done += fitted;
         // The Hull pane's legend stands where the panel drops to while the
         // interface is up, so the table shows in flight only.
-        if have + swapped == 0 || interface {
+        if have + fitted == 0 || interface {
             continue;
         }
         let built = q_yard
             .iter()
             .any(|builds| builds.0.iter().any(|id| id == second));
         panel.line(format!(
-            "{} x{have} -> {} x{swapped}{}",
+            "{} x{have} -> {} x{fitted}{}",
             name(first),
             name(second),
             if built { "" } else { " (no yard builds it)" }
         ));
     }
     panel.line(format!(
-        "Second-tier parts mounted: {done}, first-tier parts left to swap: {left}, {} cr",
+        "Second-tier parts mounted: {done}, first-tier parts aboard: {left}, {} cr",
         credits.0
     ));
     if let Some((_, rock)) = q_rock.iter().find(|(id, _)| id.0 == ROCK_ID) {
@@ -407,10 +431,10 @@ fn draw_the_swaps(
     } else if interface {
         panel.hint(
             "Ship",
-            "click a part, Catalogue, the second-tier part, Swap",
+            "click a part, Remove, Catalogue, the new part, Place, the socket",
         );
     } else {
-        panel.hint("TAB", "Hull > a part > Catalogue > Swap");
+        panel.hint("TAB", "Hull > a part > Remove > Catalogue > Place");
         panel.hint("D", "undock");
     }
 }
@@ -418,10 +442,22 @@ fn draw_the_swaps(
 mod smoke {
     use std::sync::Arc;
 
+    use nova_input::prelude::InputSource;
     use nova_protocol::{
-        nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
-        nova_interface::pane::InterfacePaneType,
+        nova_debug::harness::{
+            press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
+        },
+        nova_interface::{
+            hull::{
+                prelude::{
+                    HullRuntime, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
+                },
+                SectionAddCommand,
+            },
+            pane::InterfacePaneType,
+        },
     };
+    use nova_ui::prelude::{RecipeArrowOver, VerbGate};
 
     use super::*;
 
@@ -429,6 +465,8 @@ mod smoke {
     const LOAD_SECS: f32 = 300.0;
     /// Seconds any later beat may stall before the walk fails it.
     const BEAT_SECS: f32 = 60.0;
+    /// Seconds the select key gets to walk the candidates of one upgrade.
+    const SELECT_SECS: f32 = 300.0;
     /// Frames a view gets to settle before a shot.
     const SETTLE_FRAMES: u32 = 10;
 
@@ -441,8 +479,8 @@ mod smoke {
     }
 
     /// The staging: docked and at rest at a living yard that refits and
-    /// builds all six parts, on a hull with a first-tier part to swap, with
-    /// a hold and a balance that pay every swap.
+    /// builds all six parts, on a hull with first-tier parts to upgrade, with
+    /// a hold and a balance that pay each upgrade.
     fn assert_the_staging(world: &mut World) {
         let yard =
             station_void::station_root(world, YARD_ID).expect("second_tier_sandbox: the yard");
@@ -478,8 +516,8 @@ mod smoke {
             world.get::<ShipInventory>(player).expect("a player hold"),
             world.get::<ShipCredits>(player).expect("a balance").0,
         );
-        let mut swaps = 0;
-        for (first, second) in SWAPS {
+        let mut kinds = 0;
+        for (first, second, _) in UPGRADES {
             assert!(
                 builds.iter().any(|id| id == second),
                 "second_tier_sandbox: the yard builds '{second}': {builds:?}"
@@ -491,14 +529,20 @@ mod smoke {
             else {
                 continue;
             };
-            swaps += 1;
+            kinds += 1;
             let offered = sections
                 .get_section(second)
                 .expect("second_tier_sandbox: the catalog ships every second-tier part");
+            let shape = |part: &SectionConfig| {
+                (
+                    part.kind.class(),
+                    SectionFootprint::from_collider(part.base.collider.unwrap_or_default()),
+                )
+            };
             assert_eq!(
-                section_swap_family(&current.config, offered),
-                Ok(()),
-                "second_tier_sandbox: '{second}' is of the family of '{first}'"
+                shape(&current.config),
+                shape(offered),
+                "second_tier_sandbox: '{second}' has the class and footprint of '{first}'"
             );
             let payment = plan_recipe_payment(
                 items,
@@ -517,21 +561,23 @@ mod smoke {
                 "second_tier_sandbox: the hold carries every part of '{second}': {payment:?}"
             );
             info!(
-                "second_tier_sandbox: PASS '{first}' x{} swaps for '{second}' at {} cr from the hold",
+                "second_tier_sandbox: PASS the hold pays '{second}' for '{first}' x{} at {} cr",
                 mounted(&hull, first),
                 payment.price_cr
             );
         }
         assert!(
-            swaps >= 4,
-            "second_tier_sandbox: the hull carries first-tier parts to swap, found {swaps} kinds"
+            kinds >= 4,
+            "second_tier_sandbox: the hull carries first-tier parts to upgrade, found {kinds} kinds"
         );
-        info!("second_tier_sandbox: PASS staged docked with {swaps} kinds of swap, {credits} cr");
+        info!(
+            "second_tier_sandbox: PASS staged docked with {kinds} kinds of upgrade, {credits} cr"
+        );
     }
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
-        AutopilotPlugin::<GameStates>::new()
+        let script = AutopilotPlugin::<GameStates>::new()
             .step("second tier sandbox: load the void and dock")
             .enter(GameStates::Loading)
             .until(when(|world| {
@@ -567,6 +613,637 @@ mod smoke {
             .on_enter(|world: &mut World| shoot(world, SHIP_SHOT))
             .until(shot_written(SHIP_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
+            .add();
+        UPGRADES
+            .iter()
+            .fold(script, |script, &(first, second, filter)| {
+                upgrade(script, first, second, filter)
+            })
+            .step("second tier sandbox: sum up the upgrades")
+            .on_enter(|world: &mut World| {
+                let walk = world.resource::<Walk>();
+                assert!(
+                    !walk.fitted.is_empty(),
+                    "second_tier_sandbox: no upgrade went by Remove then Place: {:?}",
+                    walk.kept
+                );
+                info!(
+                    "second_tier_sandbox: PASS Remove then Place fitted {}: {:?}; not fitted {}: \
+                     {:?}",
+                    walk.fitted.len(),
+                    walk.fitted,
+                    walk.kept.len(),
+                    walk.kept
+                );
+            })
+            .until(frames(SETTLE_FRAMES))
             .add()
+    }
+
+    /// What the upgrades did, and the one in progress.
+    #[derive(Resource, Default)]
+    struct Walk {
+        trial: Trial,
+        /// The parts that went on by Remove then Place.
+        fitted: Vec<&'static str>,
+        /// The parts that did not, each with why.
+        kept: Vec<String>,
+    }
+
+    /// One upgrade in progress.
+    #[derive(Default)]
+    struct Trial {
+        /// Nothing left to do for this upgrade: its remaining beats pass.
+        skip: bool,
+        /// The live sections of the first-tier part, and the one on trial.
+        candidates: Vec<Entity>,
+        index: usize,
+        /// Frames the candidate on trial has been selected.
+        held_frames: u32,
+        /// The gates Remove wore on the refused candidates.
+        refused: Vec<String>,
+        chosen: Option<Entity>,
+        /// The chosen section: design id, position, rotation, keys.
+        old: Option<(String, Vec3, Quat, Option<Vec<InputSource>>)>,
+        /// The salvage the verdict shows.
+        refund: Vec<(ItemDesignId, u32)>,
+        /// The live sections and the books before the beat under check.
+        sections: usize,
+        own: Option<(ShipInventory, u32)>,
+        yard: Option<(ShipInventory, u32)>,
+        payment: Option<RecipePayment>,
+        shown: String,
+        /// The live sections of the second-tier part before the add.
+        had: Vec<Entity>,
+        /// The socket request that fills the vacated pose.
+        request: Option<SectionAddCommand>,
+    }
+
+    fn skipped(world: &World) -> bool {
+        world
+            .get_resource::<Walk>()
+            .is_some_and(|walk| walk.trial.skip)
+    }
+
+    /// `done`, or nothing left to do for this upgrade.
+    fn or_skipped(done: Arc<Predicate>) -> Arc<Predicate> {
+        when(move |world| skipped(world) || done(world))
+    }
+
+    fn player(world: &World) -> Entity {
+        world
+            .try_query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
+            .and_then(|mut query| query.iter(world).next())
+            .expect("second_tier_sandbox: a player")
+    }
+
+    fn live_sections(world: &World) -> Vec<Entity> {
+        world
+            .get::<Children>(player(world))
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|&child| world.get::<SectionMarker>(child).is_some())
+            .collect()
+    }
+
+    /// The design section of the live section `section`.
+    fn design_of(world: &World, section: Entity) -> Option<(String, String, Vec3, Quat)> {
+        let id = &world.get::<EntityId>(section)?.0;
+        let found = world.get::<ShipDesignSections>(player(world))?.get(id)?;
+        Some((
+            id.clone(),
+            found.config.base.id.clone(),
+            found.position,
+            found.rotation,
+        ))
+    }
+
+    fn live_of(world: &World, prototype: &str) -> Vec<Entity> {
+        live_sections(world)
+            .into_iter()
+            .filter(|&section| {
+                design_of(world, section).is_some_and(|(_, found, _, _)| found == prototype)
+            })
+            .collect()
+    }
+
+    /// The keys the live section `section` is bound to, if it takes input.
+    fn keys(world: &World, section: Entity) -> Option<Vec<InputSource>> {
+        world
+            .get::<SpaceshipTorpedoInputBinding>(section)
+            .map(|binding| binding.0.clone())
+            .or_else(|| {
+                world
+                    .get::<SpaceshipRailgunInputBinding>(section)
+                    .map(|binding| binding.0.clone())
+            })
+            .or_else(|| {
+                world
+                    .get::<SpaceshipMiningInputBinding>(section)
+                    .map(|binding| binding.0.clone())
+            })
+    }
+
+    fn books(world: &World, ship: Entity) -> (ShipInventory, u32) {
+        (
+            world
+                .get::<ShipInventory>(ship)
+                .expect("second_tier_sandbox: a hold")
+                .clone(),
+            world
+                .get::<ShipCredits>(ship)
+                .expect("second_tier_sandbox: a balance")
+                .0,
+        )
+    }
+
+    /// Start the upgrade from `first` to `second`.
+    fn begin(world: &mut World, first: &'static str, second: &'static str) {
+        let candidates = live_of(world, first);
+        let skip = candidates.is_empty();
+        if skip {
+            info!("second_tier_sandbox: the hull carries no '{first}': no '{second}'");
+        }
+        world.get_resource_or_insert_with(Walk::default).trial = Trial {
+            skip,
+            candidates,
+            ..default()
+        };
+    }
+
+    /// Tap the select key to the candidate on trial and read its Remove: take
+    /// the first that may come off.
+    fn find_a_removable_one(world: &mut World, frame: u32, first: &str, second: &str) {
+        let trial = &world.resource::<Walk>().trial;
+        if trial.skip || trial.chosen.is_some() {
+            return;
+        }
+        let wanted = trial.candidates[trial.index];
+        if world.resource::<HullRuntime>().selected() != Some(wanted) {
+            if frame % 2 == 0 {
+                press_action("viewer_next")(world);
+            } else {
+                release_action("viewer_next")(world);
+            }
+            world.resource_mut::<Walk>().trial.held_frames = 0;
+            return;
+        }
+        release_action("viewer_next")(world);
+        world.resource_mut::<Walk>().trial.held_frames += 1;
+        if world.resource::<Walk>().trial.held_frames < SETTLE_FRAMES {
+            return;
+        }
+        let verdict = world
+            .resource::<HullRuntime>()
+            .delete_verdict()
+            .map(|verdict| verdict.map(|_| ()).map_err(VerbGate::clone));
+        let id = design_of(world, wanted)
+            .expect("second_tier_sandbox: the candidate is in the design")
+            .0;
+        let mut walk = world.resource_mut::<Walk>();
+        match verdict {
+            None => {}
+            Some(Ok(())) => walk.trial.chosen = Some(wanted),
+            Some(Err(gate)) => {
+                info!("second_tier_sandbox: Remove refuses '{id}' ({first}): {gate:?}");
+                walk.trial.refused.push(format!("{id} {gate:?}"));
+                walk.trial.index += 1;
+                walk.trial.held_frames = 0;
+                if walk.trial.index == walk.trial.candidates.len() {
+                    walk.trial.skip = true;
+                    let why = format!("{second}: Remove refused {:?}", walk.trial.refused);
+                    walk.kept.push(why);
+                }
+            }
+        }
+    }
+
+    fn note_the_removal(world: &mut World) {
+        if skipped(world) {
+            return;
+        }
+        let chosen = world.resource::<Walk>().trial.chosen.expect("a candidate");
+        let (id, _, position, rotation) = design_of(world, chosen).expect("a design section");
+        let old = (id, position, rotation, keys(world, chosen));
+        let refund: Vec<(ItemDesignId, u32)> = world
+            .resource::<HullRuntime>()
+            .delete_verdict()
+            .and_then(Result::ok)
+            .expect("second_tier_sandbox: Remove is still offered")
+            .iter()
+            .map(|(item, &count)| (item.clone(), count))
+            .collect();
+        let sections = live_sections(world).len();
+        let own = books(world, player(world));
+        let trial = &mut world.resource_mut::<Walk>().trial;
+        (trial.old, trial.refund, trial.sections, trial.own) =
+            (Some(old), refund, sections, Some(own));
+    }
+
+    fn check_the_removal(world: &mut World) {
+        if skipped(world) {
+            return;
+        }
+        let (hold, credits) = books(world, player(world));
+        let sections = live_sections(world).len();
+        let trial = &world.resource::<Walk>().trial;
+        let (before, before_cr) = trial.own.as_ref().expect("the books before");
+        let id = &trial.old.as_ref().expect("the old section").0;
+        assert_eq!(sections, trial.sections - 1, "one section fewer");
+        for (item, count) in &trial.refund {
+            assert_eq!(
+                hold.count(item),
+                before.count(item) + count,
+                "second_tier_sandbox: the salvage {item:?} of '{id}' is aboard"
+            );
+        }
+        info!(
+            "second_tier_sandbox: PASS Remove took '{id}' off: sections {} to {sections}, \
+             salvage {:?} aboard, balance {before_cr} to {credits}",
+            trial.sections, trial.refund
+        );
+    }
+
+    /// Read the books, the shown price and the socket request that fills the
+    /// vacated pose.
+    fn note_the_place(world: &mut World, second: &'static str) {
+        if skipped(world) {
+            return;
+        }
+        let ship = player(world);
+        let yard = station_void::station_root(world, YARD_ID).expect("a yard");
+        let (own, yard_books) = (books(world, ship), books(world, yard));
+        let offered = world
+            .resource::<GameSections>()
+            .get_section(second)
+            .expect("second_tier_sandbox: the part")
+            .clone();
+        let payment = plan_recipe_payment(
+            world.resource::<GameItems>(),
+            (&offered.base.build, 0),
+            &yard_books.0,
+            yard_books.1,
+            &own.0,
+            own.1,
+        )
+        .unwrap_or_else(|refusal| panic!("second_tier_sandbox: Place pays {second}: {refusal:?}"));
+        let mut names = world.query::<(Entity, &Name)>();
+        let area = names
+            .iter(world)
+            .find(|(_, name)| name.as_str() == HULL_CRAFT_CARD)
+            .map(|(entity, _)| entity)
+            .expect("second_tier_sandbox: the recipe area");
+        let mut stack = vec![area];
+        let mut shown = None;
+        while let Some(entity) = stack.pop() {
+            if world.get::<RecipeArrowOver>(entity).is_some() {
+                shown = world.get::<Text>(entity).map(|text| text.0.clone());
+            }
+            stack.extend(world.get::<Children>(entity).into_iter().flatten().copied());
+        }
+        let shown = shown.expect("second_tier_sandbox: the card shows a price");
+        let digits: String = shown.chars().filter(char::is_ascii_digit).collect();
+        assert_eq!(
+            digits.parse::<u32>().ok(),
+            Some(payment.price_cr),
+            "second_tier_sandbox: the card shows the price Place charges: {shown}"
+        );
+
+        let (_, old_position, old_rotation, _) = world
+            .resource::<Walk>()
+            .trial
+            .old
+            .clone()
+            .expect("the old section");
+        let live: Vec<String> = live_sections(world)
+            .into_iter()
+            .filter_map(|section| world.get::<EntityId>(section).map(|id| id.0.clone()))
+            .collect();
+        let design = world
+            .get::<ShipDesignSections>(ship)
+            .expect("a design")
+            .clone();
+        let placed: Vec<RefitPlacedSection<'_>> = design
+            .0
+            .iter()
+            .map(|section| RefitPlacedSection {
+                position: section.position,
+                rotation: section.rotation,
+                config: &section.config,
+                working: live.contains(&section.id),
+            })
+            .collect();
+        let live_indices: Vec<usize> = design
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, section)| live.contains(&section.id))
+            .map(|(index, _)| index)
+            .collect();
+        let outside = world.resource::<HullRuntime>().station_colliders().to_vec();
+        let visitor = largest_visitor();
+        let mut request: Option<(bool, SectionAddCommand)> = None;
+        let mut faults = Vec::new();
+        for &index in &live_indices {
+            for point in free_link_points(&placed, index) {
+                for source in 0..offered.base.link_points.len() {
+                    for roll in 0..4 {
+                        let mount = MountPose { source, roll };
+                        let fit = section_add_fit(
+                            &placed,
+                            &live_indices,
+                            index,
+                            point,
+                            &offered,
+                            mount,
+                            &outside,
+                            &visitor,
+                        );
+                        let (position, rotation) = match fit {
+                            Ok(pose) => pose,
+                            Err(fault) => {
+                                faults.push(format!("{fault:?}"));
+                                continue;
+                            }
+                        };
+                        if !position.abs_diff_eq(old_position, 1e-3) {
+                            continue;
+                        }
+                        let turned_alike = rotation.angle_between(old_rotation) < 1e-2;
+                        if request
+                            .as_ref()
+                            .is_none_or(|(alike, _)| !alike && turned_alike)
+                        {
+                            let section = &design.0[index];
+                            request = Some((
+                                turned_alike,
+                                SectionAddCommand {
+                                    section: section.id.clone(),
+                                    point: section.config.base.link_points[point].id.clone(),
+                                    prototype: second.to_string(),
+                                    mount,
+                                },
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        let had = live_of(world, second);
+        let sections = live.len();
+        let mut walk = world.resource_mut::<Walk>();
+        match request {
+            Some((alike, request)) => {
+                info!(
+                    "second_tier_sandbox: '{second}' fits the vacated pose on '{}' socket '{}', \
+                     rotation kept {alike}",
+                    request.section, request.point
+                );
+                walk.trial.request = Some(request);
+            }
+            None => {
+                faults.sort();
+                faults.dedup();
+                walk.trial.skip = true;
+                walk.kept.push(format!(
+                    "{second}: removed, but no socket gives the vacated pose; faults {faults:?}"
+                ));
+            }
+        }
+        let trial = &mut walk.trial;
+        (trial.own, trial.yard, trial.payment, trial.shown) =
+            (Some(own), Some(yard_books), Some(payment), shown);
+        (trial.had, trial.sections) = (had, sections);
+    }
+
+    fn check_the_place(world: &mut World, second: &'static str) {
+        if skipped(world) {
+            return;
+        }
+        let ship = player(world);
+        let yard = station_void::station_root(world, YARD_ID).expect("a yard");
+        let ((hold, credits), (_, yard_cr)) = (books(world, ship), books(world, yard));
+        let sections = live_sections(world).len();
+        let had = world.resource::<Walk>().trial.had.clone();
+        let added: Vec<Entity> = live_of(world, second)
+            .into_iter()
+            .filter(|section| !had.contains(section))
+            .collect();
+        assert_eq!(added.len(), 1, "second_tier_sandbox: one more '{second}'");
+        let (id, _, position, _) = design_of(world, added[0]).expect("a design section");
+        let new_keys = keys(world, added[0]);
+        let trial = &world.resource::<Walk>().trial;
+        let (old_id, old_position, _, old_keys) = trial.old.as_ref().expect("the old section");
+        let (before, before_cr) = trial.own.as_ref().expect("the books before");
+        let before_yard_cr = trial.yard.as_ref().expect("the yard before").1;
+        let payment = trial.payment.as_ref().expect("the payment");
+        assert_eq!(sections, trial.sections + 1, "one section more");
+        assert!(position.abs_diff_eq(*old_position, 1e-3));
+        assert_eq!(
+            (credits, yard_cr),
+            (
+                before_cr - payment.price_cr,
+                before_yard_cr + payment.price_cr
+            ),
+            "second_tier_sandbox: Place charged the shown {}",
+            trial.shown
+        );
+        assert!(payment.bought.is_empty());
+        for (item, &count) in &payment.from_hold {
+            assert_eq!(
+                hold.count(item),
+                before.count(item) - count,
+                "hold {item:?}"
+            );
+        }
+        info!(
+            "second_tier_sandbox: PASS Place put '{second}' ('{id}') where '{old_id}' stood: \
+             sections {} to {sections}, shown {} and charged {} cr, balance {before_cr} to \
+             {credits}, from hold {:?}, keys {old_keys:?} to {new_keys:?}",
+            trial.sections, trial.shown, payment.price_cr, payment.from_hold
+        );
+        world.resource_mut::<Walk>().fitted.push(second);
+    }
+
+    /// [`AutopilotPlugin::click_named`], passed when the upgrade is skipped.
+    fn click(
+        script: AutopilotPlugin<GameStates>,
+        label: String,
+        name: String,
+        landed: Arc<Predicate>,
+    ) -> AutopilotPlugin<GameStates> {
+        let (aim, re_aim) = (hover_named(name.clone()), keep_hovering_named(name.clone()));
+        script
+            .step(format!("{label}: aim"))
+            .on_enter(move |world: &mut World| {
+                if !skipped(world) {
+                    aim(world);
+                }
+            })
+            .each(move |world, _, _| {
+                if !skipped(world) {
+                    re_aim(world);
+                }
+            })
+            .until(or_skipped(pointer_over_node(name.clone())))
+            .diagnose(pointer_hover_diagnosis(name))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(format!("{label}: press"))
+            .on_enter(|world: &mut World| {
+                if !skipped(world) {
+                    press_mouse(MouseButton::Left)(world);
+                }
+            })
+            .until(or_skipped(pointer_pressed()))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(format!("{label}: release"))
+            .on_enter(|world: &mut World| {
+                if !skipped(world) {
+                    release_mouse(MouseButton::Left)(world);
+                }
+            })
+            .until(or_skipped(landed))
+            .deadline(BEAT_SECS)
+            .add()
+    }
+
+    fn settle(script: AutopilotPlugin<GameStates>, label: String) -> AutopilotPlugin<GameStates> {
+        script.step(label).until(frames(SETTLE_FRAMES)).add()
+    }
+
+    fn picture(
+        script: AutopilotPlugin<GameStates>,
+        label: String,
+        file: String,
+    ) -> AutopilotPlugin<GameStates> {
+        let (shot, written) = (file.clone(), shot_written(file));
+        script
+            .step(label)
+            .on_enter(move |world: &mut World| {
+                if !skipped(world) {
+                    shoot(world, &shot);
+                }
+            })
+            .until(or_skipped(written))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+    }
+
+    /// Remove one `first`, then Place `second` in its pose.
+    fn upgrade(
+        script: AutopilotPlugin<GameStates>,
+        first: &'static str,
+        second: &'static str,
+        filter: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let at = format!("second tier sandbox: {second}");
+        let script = script
+            .step(format!("{at}: begin"))
+            .on_enter(move |world: &mut World| begin(world, first, second))
+            .until(frames(1))
+            .add()
+            .step(format!("{at}: select a '{first}' that may come off"))
+            .each(move |world, _, frame| find_a_removable_one(world, frame, first, second))
+            .until(or_skipped(when(|world| {
+                world.resource::<Walk>().trial.chosen.is_some()
+            })))
+            .deadline(SELECT_SECS)
+            .add()
+            .step(format!("{at}: note the removal"))
+            .on_enter(note_the_removal)
+            .until(frames(1))
+            .add();
+        let script = click(
+            script,
+            format!("{at}: Remove"),
+            "HullDelete".to_string(),
+            when(|world| {
+                let chosen = world.resource::<Walk>().trial.chosen;
+                chosen.is_some_and(|section| world.get_entity(section).is_err())
+            }),
+        );
+        let script = settle(script, format!("{at}: settle the removal"))
+            .step(format!("{at}: check the removal"))
+            .on_enter(check_the_removal)
+            .until(frames(1))
+            .add();
+        let script = picture(
+            script,
+            format!("{at}: shoot the removal"),
+            format!("second-tier-{second}-removed.png"),
+        );
+        let filter_button = format!("{HULL_PART_FILTER_PREFIX}{filter}");
+        let row = format!("{HULL_PART_PREFIX}{second}");
+        let script = click(
+            script,
+            format!("{at}: open the Catalogue"),
+            "HullView-Catalogue".to_string(),
+            ui_node_present(filter_button.clone()),
+        );
+        let script = click(
+            script,
+            format!("{at}: filter to {filter}"),
+            filter_button,
+            ui_node_present(row.clone()),
+        );
+        let script = click(
+            settle(script, format!("{at}: let the rows fill")),
+            format!("{at}: pick the part"),
+            row,
+            when(move |world| {
+                world.resource::<HullRuntime>().catalogue_picked() == Some(second)
+                    && ui_node_present(HULL_CRAFT_CARD)(world)
+            }),
+        );
+        let script = settle(script, format!("{at}: let the card fill"))
+            .step(format!("{at}: note the books before Place"))
+            .on_enter(move |world: &mut World| note_the_place(world, second))
+            .until(frames(1))
+            .add();
+        let script = click(
+            script,
+            format!("{at}: Place"),
+            "HullPlace".to_string(),
+            when(move |world| world.resource::<HeldPart>().id() == Some(second)),
+        );
+        let script = settle(script, format!("{at}: let the Sections view return"))
+            .step(format!("{at}: put the part on the vacated socket"))
+            .on_enter(|world: &mut World| {
+                if !skipped(world) {
+                    let request = world.resource::<Walk>().trial.request.clone();
+                    world.write_message(request.expect("a socket request"));
+                }
+            })
+            .until(or_skipped(when(|world| {
+                live_sections(world).len() > world.resource::<Walk>().trial.sections
+            })))
+            .deadline(BEAT_SECS)
+            .add();
+        let script = settle(script, format!("{at}: settle the part"))
+            .step(format!("{at}: check the part"))
+            .on_enter(move |world: &mut World| check_the_place(world, second))
+            .until(frames(1))
+            .add()
+            .step(format!("{at}: Esc puts the part away"))
+            .on_enter(|world: &mut World| {
+                if world.resource::<HeldPart>().id().is_some() {
+                    press_key(KeyCode::Escape)(world);
+                }
+            })
+            .until(when(|world| world.resource::<HeldPart>().id().is_none()))
+            .deadline(BEAT_SECS)
+            .add()
+            .step(format!("{at}: let Esc up"))
+            .on_enter(release_key(KeyCode::Escape))
+            .until(frames(SETTLE_FRAMES))
+            .add();
+        picture(
+            script,
+            format!("{at}: shoot the part"),
+            format!("second-tier-{second}-placed.png"),
+        )
     }
 }

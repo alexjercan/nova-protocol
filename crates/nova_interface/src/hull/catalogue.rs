@@ -19,17 +19,14 @@
 //! detail panel shows the picked part, top to bottom:
 //!
 //! 1. its name and type, with its Preparation chip at the right end;
-//! 2. its turning 3D preview and its Size, Mass, Armor and Sockets, then,
-//!    when the part can replace the selected section, a table of the two
-//!    against each other;
+//! 2. its turning 3D preview and its Size, Mass, Armor and Sockets;
 //! 3. the action slot, one verb by Preparation: Place for Ready, Buy and
 //!    Queued, Craft for Craft and for Unavailable with a short recipe part.
 //!    Unavailable with every part covered has a price that cannot be paid:
 //!    Place, tagged `PRICE`. A Craft refused for a full hold is tagged
-//!    `HOLD`, for fees the station balance cannot take `PRICE`. Swap sits
-//!    beside the verb when the Against table shows. Under Craft, the Total
-//!    time and Cost (fees and purchases, red past the balance) of what it
-//!    queues, while its plan has them;
+//!    `HOLD`, for fees the station balance cannot take `PRICE`. Under
+//!    Craft, the Total time and Cost (fees and purchases, red past the
+//!    balance) of what it queues, while its plan has them;
 //! 4. the section's recipe card, with no side labels: each recipe part as
 //!    `xN`, in the danger tone while the hold and the station's stock
 //!    together fall short, and Place's price. While Place buys parts, each
@@ -64,9 +61,9 @@
 //! Craft writes a [`CraftStartCommand`] for the missing parts
 //! ([`section_parts_build`]); it never builds the section. Place puts the
 //! part in hand ([`HeldPart`]) and returns to the Sections view, where the
-//! placement ghost (`super::ghost`) shows where a click adds it. Swap raises
-//! a [`SectionSwapCommand`] for the selected section. Place is disabled
-//! unless the parts are ready or bought and the balance covers the price.
+//! placement ghost (`super::ghost`) shows where a click adds it. Place is
+//! disabled unless the parts are ready or bought and the balance covers the
+//! price.
 //!
 //! The rows' Preparation is planned again only when a planning input
 //! changes ([`CatalogueRowsKey`]); the picked part's detail plans every
@@ -96,10 +93,8 @@ use nova_ui::{
 use super::{
     app::{spawn_hull_view_switch, HullCataloguePage, HullScrollMarker},
     panel::{mass_text, size_text, MASS_UNIT},
-    rebuild::{ResolvedSite, StationSite},
-    refit::{swap_refusal_gate, SectionSwapCommand},
+    rebuild::StationSite,
     scene::{HullCameraMarker, HullRuntime, HullViewType},
-    sections::design_section_code,
 };
 use crate::{
     craft::{
@@ -163,14 +158,6 @@ const PART_COLUMNS: &[TableColumn] = &[
         .end()
         .sortable(),
     TableColumn::new("Preparation", ColumnWidthType::Px(140.0)).sortable(),
-];
-
-/// The Against table's columns: the value's name, the selected section's
-/// value and the part's. The block's head names the section's code.
-const AGAINST_COLUMNS: [TableColumn; 3] = [
-    TableColumn::new("", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Fitted", ColumnWidthType::Px(80.0)).end(),
-    TableColumn::new("This", ColumnWidthType::Px(80.0)).end(),
 ];
 
 /// The Catalogue view's filter, sort and picked part. Kept while the pane
@@ -535,7 +522,6 @@ pub(crate) struct HullJobRows(Option<Option<QueueView>>);
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct DetailView {
     row: PartRow,
-    against: Option<AgainstView>,
     /// Buy's Raw table of what Place takes and buys ([`place_raw`]); `None`
     /// for every other Preparation.
     place_raw: Option<RawView>,
@@ -557,16 +543,6 @@ pub(crate) struct BuildView {
     gate: VerbGate,
     /// The ship's balance, which the Cost turns red past.
     own_cr: u32,
-}
-
-/// The selected section the picked part can replace, against the part.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct AgainstView {
-    section: String,
-    code: String,
-    mass: f32,
-    armor: f32,
-    gate: VerbGate,
 }
 
 /// Marks the detail panel's preview, which shows [`HullPartPreview`]'s image.
@@ -731,17 +707,17 @@ fn spawn_preparation_legend(panel: &mut ChildSpawnerCommands) {
 
 /// Keep the Catalogue view current while it shows: rebuild the list when a
 /// row, the filter, the sort or the pick changes, the detail when the
-/// picked part, its price or Preparation, its Craft block, or its swap
-/// against the selected section changes, and the In progress rows when the
-/// queue changes; the panel hides while the queue is empty. With no valid pick the first shown
-/// row is picked. Runs only once the recipe catalog lands with the mod
-/// merge, as the Craft view does: the item and section catalogs stand as
-/// empty defaults from the ship plugin's build until the merge replaces
-/// them, and the recipe catalog has no default. Each catalog is a plain
-/// `Res`, so a run without one fails system parameter validation.
+/// picked part, its price or Preparation or its Craft block changes, and
+/// the In progress rows when the queue changes; the panel hides while the
+/// queue is empty. With no valid pick the first shown row is picked. Runs
+/// only once the recipe catalog lands with the mod merge, as the Craft view
+/// does: the item and section catalogs stand as empty defaults from the ship
+/// plugin's build until the merge replaces them, and the recipe catalog has
+/// no default. Each catalog is a plain `Res`, so a run without one fails
+/// system parameter validation.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the listing, the three panels, the craft plan, the swap plan and the row cache"
+    reason = "the listing, the three panels, the craft plan and the row cache"
 )]
 pub(crate) fn update_hull_catalogue(
     mut commands: Commands,
@@ -825,19 +801,13 @@ pub(crate) fn update_hull_catalogue(
     }
 
     // TODO: the picked part's detail replans every frame while the Catalogue
-    // is open: its missing parts' plan, its queue view and the swap check,
-    // though it redraws only on a changed view. No cost is measured. Key it
-    // as the rows are ([`CatalogueRowsKey`], plus the selection and
-    // placement the swap reads) only after a measurement shows a need.
-    // Remove this TODO when that key lands or a measurement shows no need.
+    // is open: its missing parts' plan and its queue view, though it redraws
+    // only on a changed view. No cost is measured. Key it as the rows are
+    // ([`CatalogueRowsKey`]) only after a measurement shows a need. Remove
+    // this TODO when that key lands or a measurement shows no need.
     let detail = picked
         .and_then(|id| rows.into_iter().find(|row| row.id == id))
         .map(|row| {
-            let against = site
-                .resolve(StationServiceType::Refit)
-                .and_then(|resolved| {
-                    against_view(&resolved, &runtime, items, &sections, &row, &ships)
-                });
             let build = build_view(
                 (&recipes, &sections),
                 &row.id,
@@ -853,7 +823,6 @@ pub(crate) fn update_hull_catalogue(
                 .map(|payment| place_raw(payment, items, &craft));
             DetailView {
                 row,
-                against,
                 place_raw,
                 build,
             }
@@ -943,39 +912,6 @@ fn build_view(
         refusal,
         gate,
         own_cr: ships.ship(site.ship).3,
-    })
-}
-
-/// The selected section `row`'s part can replace, with Swap's gate, or
-/// `None` when nothing is selected or the part is of another kind or
-/// footprint.
-fn against_view(
-    resolved: &ResolvedSite<'_>,
-    runtime: &HullRuntime,
-    items: &GameItems,
-    sections: &GameSections,
-    row: &PartRow,
-    ships: &InventoryShips,
-) -> Option<AgainstView> {
-    let offered = sections.get_section(&row.id)?;
-    let section = resolved.selected_section(runtime.selected)?;
-    section_swap_family(&section.config, offered).ok()?;
-    let code = design_section_code(resolved.design, &section.id)?;
-    let (_, own, _, own_cr) = ships.ship(resolved.player);
-    let partner = resolved.site_stock(|site| {
-        let (_, stock, _, credits) = ships.ship(site);
-        Some((stock, credits))
-    });
-    let gate = match resolved.plan_swap(items, section, offered, own, own_cr, partner) {
-        Ok(_) => VerbGate::Ready,
-        Err(refusal) => swap_refusal_gate(&refusal),
-    };
-    Some(AgainstView {
-        section: section.id.clone(),
-        code,
-        mass: section_mass(&section.config),
-        armor: section.config.base.health,
-        gate,
     })
 }
 
@@ -1132,8 +1068,8 @@ fn spawn_part_row(
 }
 
 /// Spawn the detail panel from `detail`, top to bottom: the head with the
-/// Preparation chip at its right end, the preview, the facts, the Against
-/// table, the action slot, then the recipe area ([`spawn_part_recipe`]).
+/// Preparation chip at its right end, the preview, the facts, the action
+/// slot, then the recipe area ([`spawn_part_recipe`]).
 fn spawn_part_detail(
     panel: &mut ChildSpawnerCommands,
     detail: &DetailView,
@@ -1185,9 +1121,6 @@ fn spawn_part_detail(
                 text(row.sockets.to_string(), TextRole::Value),
             );
         });
-    if let Some(against) = &detail.against {
-        spawn_against(panel, against, row);
-    }
     let refusal = detail
         .build
         .as_ref()
@@ -1203,9 +1136,6 @@ fn spawn_part_detail(
     }
     panel.spawn(block()).with_children(|slot| {
         slot.spawn(verb_row(RowAlign::End)).with_children(|verbs| {
-            if let Some(against) = &detail.against {
-                spawn_swap(verbs, against, &row.id);
-            }
             // Unavailable with every recipe part covered is a price Place
             // cannot pay: nothing to craft.
             let covered = !row.needs.iter().any(|need| need.4);
@@ -1230,27 +1160,6 @@ fn spawn_part_detail(
         }
     });
     spawn_part_recipe(panel, detail, icons);
-}
-
-/// Spawn Swap, which raises a [`SectionSwapCommand`] for the section of
-/// `against` and the part `prototype`.
-fn spawn_swap(verbs: &mut ChildSpawnerCommands, against: &AgainstView, prototype: &str) {
-    let (section, prototype) = (against.section.clone(), prototype.to_string());
-    // The swap's apply plays the cue.
-    gated_verb(
-        verbs,
-        "HullSwap".to_string(),
-        ButtonSpec::control(format!("Swap {}", against.code)),
-        against.gate.clone(),
-    )
-    .observe(
-        move |_activate: On<Activate>, mut swaps: MessageWriter<SectionSwapCommand>| {
-            swaps.write(SectionSwapCommand {
-                section: section.clone(),
-                prototype: prototype.clone(),
-            });
-        },
-    );
 }
 
 /// Spawn Place, ready while [`PartRow::ready`], which puts the part of `row`
@@ -1416,40 +1325,6 @@ fn spawn_part_recipe(
                 });
             }
         });
-}
-
-/// The Against block: the selected section's Mass and Armor beside the
-/// part's.
-fn spawn_against(panel: &mut ChildSpawnerCommands, against: &AgainstView, row: &PartRow) {
-    let cols = &AGAINST_COLUMNS;
-    spawn_block(panel, &format!("Against {}", against.code), ()).with_children(|block| {
-        block.spawn(data_table(cols, None)).with_children(|table| {
-            for (label, this, that) in [
-                (
-                    "Mass",
-                    (mass_text(against.mass), MASS_UNIT),
-                    (mass_text(row.mass), MASS_UNIT),
-                ),
-                (
-                    "Armor",
-                    (format!("{:.0}", against.armor), ""),
-                    (format!("{:.0}", row.armor), ""),
-                ),
-            ] {
-                table.spawn(table_row()).with_children(|cells| {
-                    cells
-                        .spawn(table_cell(&cols[0]))
-                        .with_child(cell_text(label, CellInkType::Body));
-                    for (index, (value, unit)) in [(1, this), (2, that)] {
-                        cells.spawn(table_cell(&cols[index])).with_child((
-                            value_unit_toned(value, unit, UiColorType::TextBody),
-                            CellInkType::Body,
-                        ));
-                    }
-                });
-            }
-        });
-    });
 }
 
 /// Keep the picked part's 3D preview while the Catalogue view shows: a

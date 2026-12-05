@@ -268,7 +268,7 @@ scenario_events! {
     OnTraded => OnTradedEvent { label: "On Traded", category: Trade },
     /// A ship's credits balance moved (`id` = the ship; `previous_cr`,
     /// `current_cr`, `delta_cr`, `cause` = `Trade`, `Take`, `Rebuild`,
-    /// `Swap`, `Add`, `EscortHire`, `StationBuy`, `JobReward`,
+    /// `Add`, `EscortHire`, `StationBuy`, `JobReward`,
     /// `JobRefresh`, `Ceasefire`, `Craft`, `Cheat`, `Scenario`, `Rescue` or
     /// `GoalReward`).
     /// Once per ship per change, so a trade raises one for each party.
@@ -281,12 +281,6 @@ scenario_events! {
     /// = the ship; `section` = the pane code such as `PDC-1`, `parts` = every
     /// part spent, `price_cr` = credits paid). Once per rebuild.
     OnRebuilt => OnRebuiltEvent { label: "On Rebuilt", category: Trade },
-    /// A Hull pane swap at a docked station replaced a live section with a
-    /// part of the same family and footprint (`id` = the ship; `section` =
-    /// the pane code such as `PDC-1`, `from` and `to` = the section prototype
-    /// ids, `parts` = every part spent, `price_cr` = credits paid). Once per
-    /// swap.
-    OnSwapped => OnSwappedEvent { label: "On Swapped", category: Trade },
     /// A Hull pane add at a docked station mounted a new section at a free
     /// socket (`id` = the ship; `section` = the new pane code such as
     /// `PDC-3`, `part` = the section prototype id, `at` and `point` = the

@@ -107,12 +107,12 @@ pub(crate) struct LiveSection {
     pub(crate) working: bool,
 }
 
-/// The read-only facts a station service (a rebuild or a swap) is planned
+/// The read-only facts a station service (a rebuild or a refit) is planned
 /// from: the player ship's design and live sections, and the station it is
 /// docked with.
 ///
 /// A run that hides Refit has no station that offers it: the layout stays
-/// as the scenario spawned it, so no catalogue, add, swap or delete runs.
+/// as the scenario spawned it, so no catalogue, add or delete runs.
 #[derive(SystemParam)]
 pub(crate) struct StationSite<'w, 's> {
     features: Option<Res<'w, InterfaceFeatures>>,

@@ -51,12 +51,11 @@
 //! Rebuild, or as a timed field rebuild from the hold's parts while the
 //! ship is undocked.
 //!
-//! Catalogue (`catalogue`) is a parts table beside the part detail. Swap
-//! raises a `SectionSwapCommand` for the selected section; Place puts the
-//! part in hand (`HeldPart`) and returns to Sections: a ghost block follows
-//! the pointer over the view, snapped to the free socket nearest it, with
-//! its price or refusal tag beside it, and a click on a valid ghost raises a
-//! `SectionAddCommand`. While the part is in hand the Section panel shows it
+//! Catalogue (`catalogue`) is a parts table beside the part detail. Place
+//! puts the part in hand (`HeldPart`) and returns to Sections: a ghost block
+//! follows the pointer over the view, snapped to the free socket nearest it,
+//! with its price or refusal tag beside it, and a click on a valid ghost
+//! raises a `SectionAddCommand`. While the part is in hand the Section panel shows it
 //! in a Placing block in place of the selection. With no part in hand, a
 //! click on a block selects its section. Esc in Catalogue returns to
 //! Sections.
@@ -79,11 +78,11 @@
 //! | --- | --- |
 //! | `sections` | Section codes, the live section view and the repair seam. |
 //! | `app` | The page layout, the view switch and the repair action handler. |
-//! | `panel` | The Hull panel summary and the Section panel's head, Repair card and Remove table. |
+//! | `panel` | The Hull panel summary and the Section panel's head, Repair card and Remove card. |
 //! | `rebuild` | The Missing table, the Rebuild block and the rebuild action handler. |
 //! | `repair_jobs` | The In progress table: running repair jobs, their bars and Cancel. |
 //! | `rescue` | The Distress block: the SOS call a stranded ship places, its bar and Cancel. |
-//! | `refit` | The Swap and Add action handlers and their refusal tags. |
+//! | `refit` | The Add action handler, its refusal tags and the refit readings. |
 //! | `delete` | The Delete action: its rule, handler and gate. |
 //! | `catalogue` | The Catalogue view: the parts table, the part detail and its preview. |
 //! | `ghost` | The placement ghost, its callout, and the view's pointer and click. |
@@ -129,7 +128,7 @@ pub use self::{
         socket_lane_open, HullPlacement, HULL_GHOST_CALLOUT,
     },
     held::HULL_HELD_PANEL,
-    refit::{SectionAddCommand, SectionSwapCommand},
+    refit::SectionAddCommand,
     scene::{
         cuboid_edges, ease_orbit_center, hull_framing, HullRuntime, HullViewType,
         HULL_BLOCK_FILL_SCALE,
@@ -159,7 +158,7 @@ pub mod prelude {
         held::HULL_HELD_PANEL,
         panel::{HULL_CONTROL, HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY},
         rebuild::HULL_MISSING,
-        refit::{SectionAddCommand, SectionSwapCommand},
+        refit::SectionAddCommand,
         repair_jobs::HULL_REPAIR_JOBS,
         scene::{
             cuboid_edges, ease_orbit_center, hull_framing, HullRuntime, HullViewType,
@@ -205,7 +204,6 @@ impl Plugin for HullPanePlugin {
         app.init_resource::<HullPlacementPreview>();
         app.add_message::<SectionRepairCommand>();
         app.add_message::<SectionRebuildCommand>();
-        app.add_message::<SectionSwapCommand>();
         app.add_message::<SectionAddCommand>();
         app.add_message::<SectionDeleteCommand>();
         app.add_systems(
@@ -216,10 +214,9 @@ impl Plugin for HullPanePlugin {
                     assign_section_codes,
                     apply_hull_section_commands,
                     apply_hull_rebuild_commands,
-                    apply_hull_swap_commands,
                     apply_hull_add_commands,
                     apply_hull_delete_commands,
-                    reselect_swapped_section,
+                    reselect_placed_section,
                     manage_hull_scene,
                     update_hull_view,
                     sync_hull_station_blocks.run_if(hull_view_editable),

@@ -24,7 +24,7 @@ use nova_scenario::prelude::{
     ShipDesign, ShipDesignSource, StationDesign,
 };
 use nova_ship::prelude::{
-    design_envelope, section_swap_family, DesignPort, DesignSection, GameSections, GameStyles,
+    design_envelope, DesignPort, DesignSection, GameSections, GameStyles, SectionFootprint,
     BASIC_CONTROLLER_SECTION_ID, DOCKING_PORT_SECTION_ID, RAILGUN_LANCE_SECTION_ID,
     TORPEDO_SECTION_ID,
 };
@@ -394,7 +394,7 @@ fn builds(parts: &ShipPartSnapshot, design: &StationDesign) -> Vec<String> {
 
 /// The second tier of every kind that had one variant, and the Dart bay over
 /// the Serpent bay, as `(base, variant)`. Each variant shares its base's kind
-/// and collider footprint, so the catalogue offers it as a swap, and
+/// and collider footprint, so it fits the cell its base vacates, and
 /// generated stations of a civilization that knows one build it. A station
 /// builds every part its civilization knows, mounted or not, so the builds
 /// census below can land any variant but the heavy lance, which opens past
@@ -408,12 +408,12 @@ const SECOND_TIER: [(&str, &str); 6] = [
     (TORPEDO_SECTION_ID, "dart_torpedo_section"),
 ];
 
-/// Every second-tier variant swaps for its base, and over the eight census
-/// civilizations at advancement 0.5 some generated station builds one: a
-/// known draw at 50 % per civilization lands a station that upgrades a
-/// section the player already flies.
+/// Every second-tier variant fits the cell its base vacates, and over the
+/// eight census civilizations at advancement 0.5 some generated station
+/// builds one: a known draw at 50 % per civilization lands a station that
+/// upgrades a section the player already flies.
 #[test]
-fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
+fn generated_stations_build_second_tier_sections_that_fit_their_base_cell() {
     let parts = ShipPartSnapshot::build(
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
@@ -429,10 +429,17 @@ fn generated_stations_build_second_tier_sections_that_swap_for_their_base() {
                 .find(|section| section.base.id == id)
                 .unwrap_or_else(|| panic!("the catalog ships '{id}'"))
         };
+        let shape = |id: &str| {
+            let config = section(id);
+            (
+                config.kind.class(),
+                SectionFootprint::from_collider(config.base.collider.unwrap_or_default()).0,
+            )
+        };
         assert_eq!(
-            section_swap_family(section(base), section(variant)),
-            Ok(()),
-            "'{variant}' swaps for '{base}'"
+            shape(variant),
+            shape(base),
+            "'{variant}' has the class and footprint of '{base}'"
         );
     }
 

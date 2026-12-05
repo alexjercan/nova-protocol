@@ -17,7 +17,7 @@
 //! piece. Its parts went to the stripping ship's hold, so the section and its
 //! art simply leave: [`strip_section`] prunes it from its neighbours'
 //! [`ConnectedTo`] as the destroy path does, lowers the hull's pinned health
-//! maximum by its pool as a swap does, and despawns it. A stripped section is
+//! maximum by its pool, and despawns it. A stripped section is
 //! then a design section with no live entity, as a destroyed one is, so a
 //! freeze, a thaw and a save keep it stripped.
 //!

@@ -911,7 +911,7 @@ fn skin_parts<'a>(
 /// Runs on the `Added<SectionLinkPoints>` edge the integrity graph is built
 /// off. Every section of a fresh ship lands in one run of commands, so the
 /// batch is the whole ship the first time this sees it, and the whole skin is
-/// laid once. A station add, swap or rebuild spawns sections into a ship that
+/// laid once. A station add or rebuild spawns sections into a ship that
 /// already wears its skin; then only the cells whose plate the new structure
 /// changes are re-clad ([`changed_cells`]): the plate there comes off and the
 /// derived one goes on. Everywhere else the hull keeps what it wears, so a

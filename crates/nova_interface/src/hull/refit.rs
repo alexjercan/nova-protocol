@@ -1,10 +1,4 @@
-//! The Hull pane's Swap and Add actions and the rules they share.
-//!
-//! The station catalogue (`super::catalogue`) raises a [`SectionSwapCommand`]
-//! from a row's Swap button; [`apply_hull_swap_commands`] plans it with
-//! [`plan_section_swap`], checks the ship it leaves with [`swap_build_fault`],
-//! takes the parts and the credits, and raises the [`SectionSwapRequest`] the
-//! scenario crate replaces the section from.
+//! The Hull pane's Add action and the refit readings it shares.
 //!
 //! The placement ghost (`super::ghost`) raises a [`SectionAddCommand`] when a
 //! click lands on a valid ghost; [`apply_hull_add_commands`] fits it with
@@ -12,17 +6,12 @@
 //! and the credits, and raises the [`SectionAddRequest`] the scenario crate
 //! adds the section from.
 //!
-//! A refusal is one tag word ([`payment_refusal_tag`], [`add_refusal_tag`])
-//! or Swap's gate ([`swap_refusal_gate`]); a refused command changes nothing
-//! and buzzes.
+//! A refusal is one tag word ([`payment_refusal_tag`], [`add_refusal_tag`]);
+//! a refused command changes nothing and buzzes.
 //!
-//! Touch this module when changing what Swap or Add takes or how a refusal
-//! reads.
+//! Touch this module when changing what Add takes or how a refusal reads.
 
-use std::{
-    collections::BTreeMap,
-    hash::{DefaultHasher, Hash, Hasher},
-};
+use std::hash::{DefaultHasher, Hash, Hasher};
 
 use bevy::prelude::*;
 use nova_events::prelude::{CreditChangeCauseType, EntityId};
@@ -30,7 +19,6 @@ use nova_gameplay::prelude::*;
 use nova_input::prelude::InputSource;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
-use nova_ui::prelude::VerbGate;
 use nova_world_base::prelude::largest_visitor;
 
 use super::{
@@ -40,39 +28,14 @@ use super::{
     sections::{code_prefix, design_section_code},
 };
 
-/// A request to swap one live section of the player ship for another
-/// catalogue part, raised by the catalogue's Swap verb.
-#[derive(Message, Clone, Debug)]
-pub struct SectionSwapCommand {
-    /// The design section id.
-    pub section: String,
-    /// The catalogue part to put in its place.
-    pub prototype: String,
-}
-
 /// The word for a recipe that cannot be paid: the price itself when the
-/// ship is short of credits, else what is short. Swap, Add and the
-/// catalogue's tiles share it.
+/// ship is short of credits, else what is short. Add and the Placing block
+/// share it.
 pub(crate) fn payment_refusal_tag(refusal: &RecipePaymentRefusalType) -> String {
     match refusal {
         RecipePaymentRefusalType::MissingParts { .. } => "PARTS".to_string(),
         RecipePaymentRefusalType::InsufficientCredits { need, .. } => cr_text(*need),
         RecipePaymentRefusalType::CreditOverflow => "PRICE".to_string(),
-    }
-}
-
-/// Swap's gate for a refused swap: disabled while a part or the balance is
-/// short, tagged with the fault word when the swapped ship would not hold,
-/// hidden when the part cannot replace the section here at all.
-pub(crate) fn swap_refusal_gate(refusal: &SectionSwapRefusalType) -> VerbGate {
-    match refusal {
-        SectionSwapRefusalType::Payment(_) => VerbGate::Disabled,
-        SectionSwapRefusalType::Build(fault) => VerbGate::Tagged(build_fault_tag(fault)),
-        SectionSwapRefusalType::NotDocked
-        | SectionSwapRefusalType::NoRefitService
-        | SectionSwapRefusalType::NotBuilt
-        | SectionSwapRefusalType::NoDrive
-        | SectionSwapRefusalType::Family(_) => VerbGate::Hidden,
     }
 }
 
@@ -83,21 +46,6 @@ impl ResolvedSite<'_> {
         let selected = selected?;
         let live = self.live.iter().find(|live| live.entity == selected)?;
         self.design.get(&live.id)
-    }
-
-    /// Plan swapping design section `section` for `offered` against the hold
-    /// `own`, the balance `own_cr` and the docked partner's stock and balance.
-    pub(crate) fn plan_swap(
-        &self,
-        items: &GameItems,
-        section: &DesignSection,
-        offered: &SectionConfig,
-        own: &ShipInventory,
-        own_cr: u32,
-        partner: Option<(&ShipInventory, u32)>,
-    ) -> Result<RecipePayment, SectionSwapRefusalType> {
-        let partner = self.station_partner(partner);
-        plan_section_swap(items, &section.config, offered, partner, own, own_cr)
     }
 
     /// The ship the live sections make, at their design mounts, in
@@ -126,120 +74,11 @@ impl ResolvedSite<'_> {
             })
             .collect()
     }
-
-    /// The post-build fault swapping design section `section` for `offered`
-    /// adds to the ship its live sections make, at their design mounts.
-    pub(crate) fn swap_fault(
-        &self,
-        section: &DesignSection,
-        offered: &SectionConfig,
-    ) -> Option<RefitBuildFaultType> {
-        let placed = self.placed();
-        let index = self
-            .live
-            .iter()
-            .position(|live| live.id == section.id)
-            .expect("a swapped section is live");
-        swap_build_fault(&placed, index, offered)
-    }
 }
 
-/// Apply [`SectionSwapCommand`]s by the [`plan_section_swap`] rule and the
-/// [`swap_build_fault`] check: take the hold's parts, buy the rest from the
-/// station at ask, pay the price to the station, queue one `Swapped` report,
-/// and raise the [`SectionSwapRequest`] that replaces the section at full
-/// health. The old part is not refunded. A refusal changes nothing and
-/// buzzes.
-pub(crate) fn apply_hull_swap_commands(
-    mut messages: MessageReader<SectionSwapCommand>,
-    mut runtime: ResMut<HullRuntime>,
-    mut commands: Commands,
-    items: Option<Res<GameItems>>,
-    sections: Option<Res<GameSections>>,
-    site: StationSite,
-    mut q_holds: SiteHolds,
-    bank: Option<Res<SoundBank<UiSfx>>>,
-) {
-    if messages.is_empty() {
-        return;
-    }
-    let (Some(resolved), Some(items), Some(sections)) =
-        (site.resolve(StationServiceType::Refit), items, sections)
-    else {
-        messages.clear();
-        return;
-    };
-    // One swap a frame: the site was read before it, and the section it
-    // replaces keeps its old part until the commands run.
-    let mut swapped = false;
-    for command in messages.read() {
-        if swapped {
-            continue;
-        }
-        let section = resolved.design.get(&command.section).unwrap_or_else(|| {
-            panic!(
-                "swap: the player ship's design has no section '{}'",
-                command.section
-            )
-        });
-        let offered = sections.get_section(&command.prototype).unwrap_or_else(|| {
-            panic!(
-                "swap: the section catalogue has no part '{}'",
-                command.prototype
-            )
-        });
-        let code =
-            design_section_code(resolved.design, &section.id).expect("a design section has a code");
-        let planned = {
-            let (own, own_cr, _) = q_holds
-                .get(resolved.player)
-                .expect("the player ship carries a ShipInventory and ShipCredits");
-            let partner = resolved.site_stock(|site| {
-                q_holds
-                    .get(site)
-                    .ok()
-                    .map(|(stock, credits, _)| (stock, credits.0))
-            });
-            resolved
-                .plan_swap(&items, section, offered, own, own_cr.0, partner)
-                .and_then(|payment| match resolved.swap_fault(section, offered) {
-                    Some(fault) => Err(SectionSwapRefusalType::Build(fault)),
-                    None => Ok(payment),
-                })
-        };
-        let payment = match planned {
-            Ok(payment) => payment,
-            Err(_) => {
-                play_menu_deny(&mut commands, bank.as_deref());
-                continue;
-            }
-        };
-        resolved.pay(&mut q_holds, &payment, CreditChangeCauseType::Swap);
-        let (.., mut own_reports) = q_holds
-            .get_mut(resolved.player)
-            .expect("the controlled hull carries a hold");
-        let parts: BTreeMap<ItemDesignId, u32> = offered.base.build.parts.clone();
-        own_reports.0.push(ShipInventoryReport::Swapped {
-            section: code.clone(),
-            from: section.config.base.id.clone(),
-            to: offered.base.id.clone(),
-            parts,
-            price_cr: payment.price_cr,
-        });
-        commands.trigger(SectionSwapRequest {
-            entity: resolved.player,
-            section: section.id.clone(),
-            prototype: offered.base.id.clone(),
-        });
-        runtime.reselect = Some(section.id.clone());
-        play_menu_select(&mut commands, bank.as_deref());
-        swapped = true;
-    }
-}
-
-/// Select the section a swap replaced or an add made once its new entity is
-/// live, so the panel shows it.
-pub(crate) fn reselect_swapped_section(
+/// Select the section an add placed once its entity is live, so the panel
+/// shows it.
+pub(crate) fn reselect_placed_section(
     mut runtime: ResMut<HullRuntime>,
     q_player: Query<&Children, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
     q_sections: Query<&EntityId, With<SectionMarker>>,

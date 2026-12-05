@@ -461,9 +461,9 @@ required-features = ["debug"]
 
 # Second-tier sections by hand: start docked at a generated yard that builds
 # all six, on a shipped hull (--hull picket|tug|warship) with the recipe parts
-# and credits aboard. Swap in the Hull pane, undock and use the part. Nothing
-# ends it; under NOVA_AUTOPILOT a smoke walk checks that the hold pays each
-# swap.
+# and credits aboard. In the Hull pane Remove the old part and Place the new
+# one on its socket, undock and use it. Nothing ends it; under NOVA_AUTOPILOT a
+# smoke walk checks that the hold pays each part and tries each upgrade.
 [[example]]
 name = "second_tier_sandbox"
 path = "examples/playable/second_tier_sandbox.rs"
@@ -1268,24 +1268,9 @@ name = "system_station_rebuild"
 path = "examples/systems/system_station_rebuild.rs"
 required-features = ["debug"]
 
-# A live PDC swapped at a living station for another PDC from the Hull pane:
-# a thruster swap refused with its reason, the recipe paid like a rebuild, the
-# old code and key kept, and the swap kept through a freeze and thaw.
-[[example]]
-name = "system_station_swap"
-path = "examples/systems/system_station_swap.rs"
-required-features = ["debug"]
-
-# A cargo intake swapped for the wide intake at a generated station whose
-# civilization knows it: the catalogue offers the swap at the planned price
-# and the hold comes out as it went in.
-[[example]]
-name = "system_station_swap_intake"
-path = "examples/systems/system_station_swap_intake.rs"
-required-features = ["debug"]
-
 # A kinetic PDC added at a free socket of a base hull through the Hull pane
-# and of a generated hull: an add at a taken socket refused, the binding
+# and of a generated hull: a tab switch closes the Catalogue and its camera,
+# an add at a taken socket refused, the binding
 # taken from the sibling turrets, and each add kept through a freeze and thaw.
 [[example]]
 name = "system_station_add"

@@ -367,8 +367,8 @@ pub struct StationDesign {
     /// The services a docked ship may use here. At least one.
     pub services: Vec<StationServiceType>,
     /// The research nodes the station holds ([`StationResearch`]): the
-    /// sections they open are what its catalogue lists and what a swap, an
-    /// add or a rebuild may craft here, whatever parts the holds carry.
+    /// sections they open are what its catalogue lists and what an add
+    /// or a rebuild may craft here, whatever parts the holds carry.
     /// Each a node of the merged tree, listed once, the root among them,
     /// closed under prerequisites. A generated station writes the set its
     /// civilization generates at its advancement.

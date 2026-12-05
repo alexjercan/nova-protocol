@@ -155,7 +155,6 @@ fn gallery_entries(
                     format!("Placing it declares {owner} as a dependency")
                 }),
                 recipe: Vec::new(),
-                alternate: None,
                 placeable: true,
                 own: holds(id),
             }

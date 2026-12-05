@@ -8,7 +8,9 @@
 //! walk lists every free socket of a live section, in design order, that a
 //! kinetic PDC fits at, by the pane's own rule. An add at a mated socket of
 //! the first one's section is refused with its reason and changes nothing.
-//! Then the player opens the Hull pane's Catalogue, narrows it to Weapons,
+//! The player opens the Hull pane's Catalogue; a click on the Map tab closes
+//! the catalogue and its camera, and it stays closed back on the Hull tab.
+//! Then the player opens the Catalogue again, narrows it to Weapons,
 //! clicks the kinetic PDC's tile and Place on its card, points at the free
 //! sockets in turn until the ghost stands valid at one, and clicks the view. In the second round the scenario is swapped
 //! for one where the player flies a generated armored hull whose turrets are
@@ -22,6 +24,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
+//! | 0 | `outcome: a tab switch closes the catalogue and its camera` | on the Map tab and back on the Hull tab: no part preview, and the Hull page is on Sections |
 //! | 1 | `outcome: an add at an occupied point is refused` | the design, the live sections, the holds and the balances are as they were |
 //! | 2 | `outcome: a section is added to a base hull` | the ghost callout gave the price; the PDC is live at full health at the pose the aimed point gives, under the next PDC code, with an empty binding Rebind sets; the generator's post-build checks pass on the live ship; the design is inline and names it; the parts and the price moved; `OnAdded` fired once |
 //! | 3 | `outcome: a base hull's added section survives a freeze and thaw` | the thawed hull has the PDC whole, with its binding |
@@ -31,7 +34,8 @@
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
 //! NOVA_AUTOPILOT=1 cargo run --example system_station_add --features debug
-//! # look for: `station add probe: refused`,
+//! # look for: `station add probe: a tab switch closed the catalogue`,
+//! #           `station add probe: refused`,
 //! #           `station add probe: added to the base hull`,
 //! #           `station add probe: added to the generated hull`,
 //! #           `autopilot: cycle complete, no panic`
@@ -48,7 +52,7 @@ use nova_protocol::prelude::*;
 #[derive(Parser)]
 #[command(name = "system_station_add")]
 #[command(version = "1.0.0")]
-#[command(about = "A kinetic PDC is placed at a free socket of a base hull with the Hull pane's ghost and of a generated hull, an add at a taken socket is refused, and each add survives a freeze and thaw. Autopilot-only correctness range", long_about = None)]
+#[command(about = "A kinetic PDC is placed at a free socket of a base hull with the Hull pane's ghost and of a generated hull, a tab switch closes the catalogue, an add at a taken socket is refused, and each add survives a freeze and thaw. Autopilot-only correctness range", long_about = None)]
 struct Cli;
 
 /// The waystation's park, down -Z from the player.
@@ -271,8 +275,8 @@ mod walk {
         nova_events::engine::GameEvent,
         nova_interface::{
             hull::{
-                hull_ghost_aim, hull_view_window_px, HullRuntime, SectionAddCommand, SectionCode,
-                HULL_GHOST_CALLOUT,
+                hull_ghost_aim, hull_view_window_px, prelude::HULL_PART_PREVIEW_SCENE, HullRuntime,
+                HullViewType, SectionAddCommand, SectionCode, HULL_GHOST_CALLOUT,
             },
             pane::InterfacePaneType,
         },
@@ -749,6 +753,103 @@ mod walk {
         });
     }
 
+    /// The part preview scenes, by name: the Hull pane's resource is crate
+    /// private. A renamed scene fails the open assert, not the closed one.
+    fn part_previews(world: &World) -> usize {
+        world.try_query::<&Name>().map_or(0, |mut names| {
+            names
+                .iter(world)
+                .filter(|name| name.as_str() == HULL_PART_PREVIEW_SCENE)
+                .count()
+        })
+    }
+
+    /// The open Catalogue view draws one part preview.
+    fn assert_the_catalogue_open(world: &mut World) {
+        assert_eq!(
+            part_previews(world),
+            1,
+            "station add probe: the open catalogue has one part preview"
+        );
+        assert_eq!(
+            world.resource::<HullRuntime>().view(),
+            HullViewType::Catalogue
+        );
+        info!("station add probe: the catalogue is open with one part preview");
+    }
+
+    /// A tab switch left the Catalogue view: no part preview, and the Hull
+    /// page back on Sections.
+    fn assert_the_catalogue_closed(world: &mut World) {
+        let pane = *world.resource::<InterfacePaneType>();
+        assert_eq!(
+            part_previews(world),
+            0,
+            "station add probe: no part preview on the {pane:?} pane"
+        );
+        assert_eq!(
+            world.resource::<HullRuntime>().view(),
+            HullViewType::Sections,
+            "station add probe: the catalogue is closed on the {pane:?} pane"
+        );
+    }
+
+    /// Claim 0: back on the Hull tab, the catalogue stays closed.
+    fn assert_no_reopen(world: &mut World) {
+        assert_the_catalogue_closed(world);
+        info!("station add probe: a tab switch closed the catalogue");
+        let elapsed = world.resource::<Time>().elapsed_secs();
+        nova_probe::probe_marker(
+            world,
+            "outcome: a tab switch closes the catalogue and its camera",
+            serde_json::json!({ "t": elapsed }),
+        );
+    }
+
+    /// Open the Catalogue, leave the Hull tab by the Map tab, come back and
+    /// check the catalogue stayed closed.
+    fn switch_tabs_off_the_catalogue(
+        script: AutopilotPlugin<GameStates>,
+    ) -> AutopilotPlugin<GameStates> {
+        script
+            .click_named(
+                "station add: open the catalogue before a tab switch",
+                "HullView-Catalogue",
+                ui_node_present("HullPartFilter-All"),
+                SESSION_SECS,
+            )
+            .step("station add: settle the first catalogue")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station add: assert the catalogue is open")
+            .on_enter(assert_the_catalogue_open)
+            .until(frames(1))
+            .add()
+            .click_named(
+                "station add: switch to the Map tab",
+                "InterfaceTabMap",
+                the_interface_shows(InterfacePaneType::Map),
+                SESSION_SECS,
+            )
+            .step("station add: assert the tab switch closed the catalogue")
+            .on_enter(assert_the_catalogue_closed)
+            .until(frames(1))
+            .add()
+            .click_named(
+                "station add: return to the Hull tab",
+                "InterfaceTabHull",
+                the_interface_shows(InterfacePaneType::Hull),
+                SESSION_SECS,
+            )
+            .step("station add: settle the returned schematic")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station add: assert no reopen")
+            .on_enter(assert_no_reopen)
+            .until(frames(1))
+            .add()
+    }
+
     /// The design, the live sections, the holds and the balances are as
     /// they were before the round's add.
     fn assert_nothing_changed(world: &World, what: &str) {
@@ -1220,27 +1321,28 @@ mod walk {
         .step("station add: assert the refusal")
         .on_enter(assert_the_refusal)
         .until(frames(1))
-        .add()
-        .click_named(
-            "station add: open the catalogue",
-            "HullView-Catalogue",
-            ui_node_present("HullPartFilter-All"),
-            SESSION_SECS,
-        )
-        .step("station add: settle the catalogue")
-        .until(frames(SETTLE_FRAMES))
-        .add()
-        .click_named(
-            "station add: narrow the catalogue to Weapons",
-            &format!("HullPartFilter-{}", GalleryCategory::Weapons.label()),
-            when(|world| {
-                world.resource::<HullRuntime>().catalogue_filter() == GalleryCategory::Weapons
-            }),
-            SESSION_SECS,
-        )
-        .step("station add: settle the Weapons catalogue")
-        .until(frames(SETTLE_FRAMES))
         .add();
+        let script = switch_tabs_off_the_catalogue(script)
+            .click_named(
+                "station add: open the catalogue",
+                "HullView-Catalogue",
+                ui_node_present("HullPartFilter-All"),
+                SESSION_SECS,
+            )
+            .step("station add: settle the catalogue")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "station add: narrow the catalogue to Weapons",
+                &format!("HullPartFilter-{}", GalleryCategory::Weapons.label()),
+                when(|world| {
+                    world.resource::<HullRuntime>().catalogue_filter() == GalleryCategory::Weapons
+                }),
+                SESSION_SECS,
+            )
+            .step("station add: settle the Weapons catalogue")
+            .until(frames(SETTLE_FRAMES))
+            .add();
         let script = script
             .step("station add: shoot the catalogue")
             .on_enter(|world: &mut World| shoot(world, OFFER_SHOT))

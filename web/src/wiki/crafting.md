@@ -143,7 +143,7 @@ A research pack is craft-only: no market buys, sells or stocks it, and no job as
 <!-- assets/base/sections/base.content.ron build.parts and build.credits,
      from crates/nova_authoring/src/base_content/sections/. -->
 
-A section's parts are what a rebuild, a swap or an add spends, and what a strip gives back. The first-tier row of each family takes only ship-made parts.
+A section's parts are what a rebuild or an add spends, and what a strip gives back. The first-tier row of each family takes only ship-made parts.
 
 | Family | First tier | Higher tiers |
 | --- | --- | --- |

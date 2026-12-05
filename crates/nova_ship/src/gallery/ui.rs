@@ -28,8 +28,8 @@ use nova_ui::{
 use super::{
     catalog::{self, GalleryCategory},
     scene::spawn_tile,
-    GalleryAlternate, GalleryEntry, GalleryHost, GalleryLayout, GalleryListing, GalleryRecipeItem,
-    GalleryState, HeldPart,
+    GalleryEntry, GalleryHost, GalleryLayout, GalleryListing, GalleryRecipeItem, GalleryState,
+    HeldPart,
 };
 use crate::prelude::*;
 
@@ -66,10 +66,6 @@ pub enum GalleryAction {
     Back,
     /// Put the selected prototype in hand and close.
     Place,
-    /// The host's second verb for the selected prototype
-    /// ([`GalleryEntry::alternate`](super::GalleryEntry::alternate)), then
-    /// close.
-    Alternate,
     /// Select a tile and open its focus card.
     Focus(usize),
     /// Narrow the list to one section kind.
@@ -885,7 +881,7 @@ fn focus_body(
                             }
                         });
                 });
-                // The price, or a swap's tag line, over the verbs.
+                // The price or the refusal, over the verbs.
                 if let Some(entry) = entry.filter(|entry| entry.placeable && !entry.note.is_empty())
                 {
                     card.spawn((
@@ -900,15 +896,6 @@ fn focus_body(
                         ButtonCueType::Back,
                         GalleryAction::Back,
                     ));
-                    if let Some(label) = entry.and_then(|entry| entry.alternate.as_deref()) {
-                        verbs.spawn((
-                            Name::new("Gallery Alternate Button"),
-                            button(ButtonSpec::control(label)),
-                            // Its host answers the message, and can refuse.
-                            ButtonCueType::Owned,
-                            GalleryAction::Alternate,
-                        ));
-                    }
                     // Enter places only what is ready, so a blocked part's
                     // verb carries no key chip. A muted card says why; a short
                     // one shows its price in Danger over a disabled Place.
@@ -1048,7 +1035,6 @@ pub(crate) fn on_gallery_action(
     layout: Res<GalleryLayout>,
     mut state: ResMut<GalleryState>,
     mut held: ResMut<HeldPart>,
-    mut alternates: MessageWriter<GalleryAlternate>,
 ) {
     let Ok(action) = actions.get(activate.entity) else {
         return;
@@ -1089,13 +1075,6 @@ pub(crate) fn on_gallery_action(
                 return;
             };
             held.0 = Some(id);
-            state.open = false;
-            state.focused = false;
-        }
-        GalleryAction::Alternate => {
-            if let Some(id) = state.selected_id(&sections, listing) {
-                alternates.write(GalleryAlternate { id });
-            }
             state.open = false;
             state.focused = false;
         }

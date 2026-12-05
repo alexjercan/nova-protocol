@@ -55,7 +55,6 @@ The whole vocabulary at a glance:
 | [`OnCreditsChanged`](#hold-events) | `id`, `type_name`, `previous_cr`, `current_cr`, `delta_cr`, `cause` | a ship's credits move |
 | [`OnRepaired`](#hold-events) | `id`, `type_name`, `section`, `item`, `count` | a Hull pane repair job ends, having fitted plates on a section |
 | [`OnRebuilt`](#hold-events) | `id`, `type_name`, `section`, `parts`, `price_cr` | the Hull pane rebuilds a lost section at a docked station, a field rebuild job ends, or an SOS rescue rebuilds one |
-| [`OnSwapped`](#hold-events) | `id`, `type_name`, `section`, `from`, `to`, `parts`, `price_cr` | the Hull pane swaps a section for another part at a docked station |
 | [`OnAdded`](#hold-events) | `id`, `type_name`, `section`, `part`, `at`, `point`, `parts`, `price_cr` | the Hull pane adds a part at a free socket at a docked station |
 | [`OnEscortHired`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Ships pane hires a station worker into the fleet, or a Repeat hire pays its next shift |
 | [`OnStationBought`](#hold-events) | `id`, `type_name`, `station`, `price_cr` | the Stations pane buys the docked station from its civilization |
@@ -901,10 +900,9 @@ inventory, so a handler counts occurrences, not frames.
 | `OnPickedUp` | the ship whose intake took the stack | none | `canister`, `item`, `count` |
 | `OnJettisoned` | the ship whose intake dropped the stack | none | `canister`, `item`, `count` |
 | `OnTraded` | the ship traded WITH | the player's ship | `trade` (`Buy` or `Sell`, from the player's side), `item`, `count`, `price_cr` |
-| `OnCreditsChanged` | the ship whose purse moved | none | `previous_cr`, `current_cr`, `delta_cr` (signed), `cause` (`Trade`, `Take`, `Rebuild`, `Swap`, `Add`, `EscortHire`, `StationBuy`, `JobReward`, `GoalReward`, `Ceasefire`, `Craft`, `Rescue`, `Scenario` or `Cheat`) |
+| `OnCreditsChanged` | the ship whose purse moved | none | `previous_cr`, `current_cr`, `delta_cr` (signed), `cause` (`Trade`, `Take`, `Rebuild`, `Add`, `EscortHire`, `StationBuy`, `JobReward`, `GoalReward`, `Ceasefire`, `Craft`, `Rescue`, `Scenario` or `Cheat`) |
 | `OnRepaired` | the repaired ship | none | `section` (the Hull pane code, `CTL-1`), `item`, `count` (plates the job fitted; one event when the job ends, stops or is cancelled with at least one plate fitted) |
 | `OnRebuilt` | the rebuilt ship | none | `section` (the code the lost section had, `PDC-1`), `parts` (every recipe part, item id to count; for an SOS rescue, only those taken from the hold), `price_cr` (work plus bought parts; 0 for a field rebuild; for an SOS rescue, the section's share of the charge after the fee) |
-| `OnSwapped` | the refitted ship | none | `section` (the Hull pane code, `PDC-1`), `from` and `to` (the old and new section prototype ids), `parts` (every part of the new part's recipe), `price_cr` (work plus bought parts) |
 | `OnAdded` | the refitted ship | none | `section` (the new section's Hull pane code, `PDC-3`), `part` (its section prototype id), `at` and `point` (the code and socket id it mounts on), `parts` (every part of its recipe), `price_cr` (work plus bought parts) |
 | `OnEscortHired` | the ship that hired | none | `escort` (the worker's generated id), `hull` (its name), `price_cr` (one shift's job fee) |
 | `OnStationBought` | the ship that bought | none | `station` (the station's id, `sector_0_n1_0_cluster_0_n1_0_station_0`), `price_cr` (its sections, hold and credits at ask, times 2) |
@@ -933,8 +931,7 @@ four rations is one event with `count: 4`. The credits move it causes raises
 one `OnCreditsChanged` per party, `cause: Trade`, in the same frame; the
 loot-take of a dead ship's purse raises one with `cause: Take`; a rebuild
 raises one per party with `cause: Rebuild`, the ship paying and the station
-paid, a swap one per party with `cause: Swap`, and an add one per party
-with `cause: Add`. An escort hire, and each
+paid, and an add one per party with `cause: Add`. An escort hire, and each
 next shift a Repeat hire pays, raises one, for the player only, with
 `cause: EscortHire`: the fee goes to no one. A Switch moves no credits and
 raises none of these events. A station buy raises
@@ -955,7 +952,7 @@ once per confirmed move and move no credits, so they raise no
 [`TakeItems`](../actions/#takeitems) action changes a hold and raises none
 of these events.
 
-Trades, stores, withdraws, repairs, rebuilds, swaps, adds, escort hires and station buys come from the interface panes, which run while the world
+Trades, stores, withdraws, repairs, rebuilds, adds, escort hires and station buys come from the interface panes, which run while the world
 is paused: their events arrive on the first simulation tick after the pane
 closes. Intake and mining events arrive the frame the hold changes.
 
@@ -983,8 +980,8 @@ A prospecting berth that wants one of each:
 ```
 
 The example mod's `example_prospect` scenario runs all but `OnRebuilt`,
-`OnSwapped`, `OnAdded`, `OnEscortHired`, `OnStationBought`, `OnStripped`,
-`OnStored` and `OnWithdrawn`.
+`OnAdded`, `OnEscortHired`, `OnStationBought`, `OnStripped`, `OnStored` and
+`OnWithdrawn`.
 
 </details>
 

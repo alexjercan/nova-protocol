@@ -17,7 +17,7 @@
 //! [`MIN_THRUST_PER_TONNE`](nova_ship::prelude::MIN_THRUST_PER_TONNE) per
 //! tonne of the whole ship, and the ship carries one flight computer per
 //! [`TONNES_PER_CONTROLLER`](nova_ship::prelude::TONNES_PER_CONTROLLER) tonnes:
-//! the floors a section swap at a station also holds a ship to. A spine plan
+//! the thrust floor a section refit at a station also holds a ship to. A spine plan
 //! shrinks until its cubes leave room for the fittings under its size's
 //! section budget: [`MAX_SHIP_SECTIONS`], or a [`ShipSizeType::Budget`]'s own
 //! `sections`.

@@ -67,23 +67,23 @@ pub mod prelude {
         OnShipOrderInterruptedEventInfo, OnShipOrderResumedEvent, OnShipOrderResumedEventInfo,
         OnStanceChangedEvent, OnStartEvent, OnStartEventInfo, OnStationBoughtEvent,
         OnStopCompleteEvent, OnStopCompleteEventInfo, OnStoredEvent, OnStrippedEvent,
-        OnSwappedEvent, OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent, OnTravelLockEndEvent,
+        OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent, OnTravelLockEndEvent,
         OnTravelLockStartEvent, OnUndockedEvent, OnUpdateEvent, OnUpdateEventInfo,
         OnWithdrawnEvent, OrbitEventInfo, RebuiltEventInfo, RepairedEventInfo,
         ScenarioAddressableMarker, SectorEnteredEventInfo, ShipOrderKind, StanceChangedEventInfo,
-        StationBoughtEventInfo, StorageEventInfo, StrippedEventInfo, SwappedEventInfo,
-        TradedEventInfo, ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME,
-        CANISTER_FIELD_NAME, CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME,
-        CURRENT_CREDITS_FIELD_NAME, DELTA_CREDITS_FIELD_NAME, DERELICT_STATION_TYPE_NAME,
-        ENTITY_ID_COMPONENT_NAME, ENTITY_OTHER_ID_COMPONENT_NAME,
-        ENTITY_OTHER_TYPE_NAME_COMPONENT_NAME, ENTITY_TYPE_NAME_COMPONENT_NAME,
-        ITEM_COUNT_FIELD_NAME, ITEM_FIELD_NAME, JOB_DROP_CAUSE_FIELD_NAME, JOB_KIND_FIELD_NAME,
-        JOB_POST_KEY_FIELD_NAME, JOB_REWARD_FIELD_NAME, JOB_STATION_FIELD_NAME, LIGHT_TYPE_NAME,
-        LIVING_STATION_TYPE_NAME, PLANET_TYPE_NAME, PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME,
-        REFUSAL_REASON_FIELD_NAME, REFUSED_ACTION_FIELD_NAME, SECTION_FIELD_NAME,
-        SECTOR_FIELD_NAME, SECTOR_FROM_FIELD_NAME, SHIP_ORDER_FIELD_NAME,
-        SHIP_ORDER_KIND_FIELD_NAME, SPACESHIP_TYPE_NAME, STANCE_CIVILIZATION_FIELD_NAME,
-        STANCE_FROM_FIELD_NAME, STANCE_TO_FIELD_NAME, TIMER_KEY_FIELD_NAME, TRADE_FIELD_NAME,
+        StationBoughtEventInfo, StorageEventInfo, StrippedEventInfo, TradedEventInfo,
+        ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME, CANISTER_FIELD_NAME,
+        CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME, CURRENT_CREDITS_FIELD_NAME,
+        DELTA_CREDITS_FIELD_NAME, DERELICT_STATION_TYPE_NAME, ENTITY_ID_COMPONENT_NAME,
+        ENTITY_OTHER_ID_COMPONENT_NAME, ENTITY_OTHER_TYPE_NAME_COMPONENT_NAME,
+        ENTITY_TYPE_NAME_COMPONENT_NAME, ITEM_COUNT_FIELD_NAME, ITEM_FIELD_NAME,
+        JOB_DROP_CAUSE_FIELD_NAME, JOB_KIND_FIELD_NAME, JOB_POST_KEY_FIELD_NAME,
+        JOB_REWARD_FIELD_NAME, JOB_STATION_FIELD_NAME, LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME,
+        PLANET_TYPE_NAME, PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME, REFUSAL_REASON_FIELD_NAME,
+        REFUSED_ACTION_FIELD_NAME, SECTION_FIELD_NAME, SECTOR_FIELD_NAME, SECTOR_FROM_FIELD_NAME,
+        SHIP_ORDER_FIELD_NAME, SHIP_ORDER_KIND_FIELD_NAME, SPACESHIP_TYPE_NAME,
+        STANCE_CIVILIZATION_FIELD_NAME, STANCE_FROM_FIELD_NAME, STANCE_TO_FIELD_NAME,
+        TIMER_KEY_FIELD_NAME, TRADE_FIELD_NAME,
     };
 }
 
@@ -989,8 +989,6 @@ pub enum CreditChangeCauseType {
     Take,
     /// A rebuild at a docked station paid for a section's recipe.
     Rebuild,
-    /// A swap at a docked station paid for the offered section's recipe.
-    Swap,
     /// An add at a docked station paid for the new section's recipe.
     Add,
     /// One shift of a station worker hired as an escort: its job fee, paid
@@ -1028,7 +1026,6 @@ impl CreditChangeCauseType {
             CreditChangeCauseType::Trade => "Trade",
             CreditChangeCauseType::Take => "Take",
             CreditChangeCauseType::Rebuild => "Rebuild",
-            CreditChangeCauseType::Swap => "Swap",
             CreditChangeCauseType::Add => "Add",
             CreditChangeCauseType::EscortHire => "EscortHire",
             CreditChangeCauseType::StationBuy => "StationBuy",
@@ -1307,47 +1304,6 @@ pub struct RebuiltEventInfo {
     pub parts: std::collections::BTreeMap<String, u32>,
     /// Credits the ship paid: the recipe's work plus the bought parts at ask
     /// at a station, 0 for a field rebuild.
-    #[serde(rename = "price_cr")]
-    pub price_cr: u32,
-}
-
-/// A Hull pane swap at a docked station replaced a live section with a part
-/// of the same family and footprint (`onswapped`).
-///
-/// One event per swap the rule allows; a refused swap fires nothing. The
-/// credits it paid also raise one `OnCreditsChanged` per party.
-#[derive(Debug, Clone, EventKind, Reflect)]
-#[event_name("onswapped")]
-#[event_info(SwappedEventInfo)]
-pub struct OnSwappedEvent;
-
-/// Payload for [`OnSwappedEvent`]: the ship (`id` / `type_name`), the pane
-/// code of the swapped section, the section prototype it was and is now,
-/// every part the recipe spent and the credits the ship paid the station.
-///
-/// A swap keeps the section's id and family, so its pane code holds.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
-pub struct SwappedEventInfo {
-    /// Scenario id of the ship.
-    #[serde(rename = "id")]
-    pub id: String,
-    /// Type name of that ship.
-    #[serde(rename = "type_name")]
-    pub type_name: String,
-    /// Pane section code of the swapped section.
-    #[serde(rename = "section")]
-    pub section: String,
-    /// The section prototype id the section was.
-    #[serde(rename = "from")]
-    pub from: String,
-    /// The section prototype id it is now.
-    #[serde(rename = "to")]
-    pub to: String,
-    /// Every part the offered part's recipe spent, as a count per item design
-    /// id, from the hold and bought together.
-    #[serde(rename = "parts")]
-    pub parts: std::collections::BTreeMap<String, u32>,
-    /// Credits the ship paid: the recipe's work plus the bought parts at ask.
     #[serde(rename = "price_cr")]
     pub price_cr: u32,
 }
@@ -1878,7 +1834,6 @@ mod inventory_event_tests {
             CreditChangeCauseType::Trade,
             CreditChangeCauseType::Take,
             CreditChangeCauseType::Rebuild,
-            CreditChangeCauseType::Swap,
             CreditChangeCauseType::Add,
             CreditChangeCauseType::EscortHire,
             CreditChangeCauseType::StationBuy,

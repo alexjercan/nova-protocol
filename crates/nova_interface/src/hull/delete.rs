@@ -155,7 +155,7 @@ pub(crate) fn delete_gate(refusal: &SectionDeleteRefusalType) -> VerbGate {
 }
 
 /// The one word for a refit that would leave the ship with the post-build
-/// `fault`; Delete, Swap and Add share it.
+/// `fault`; Delete and Add share it.
 pub(crate) fn build_fault_tag(fault: &RefitBuildFaultType) -> &'static str {
     match fault {
         RefitBuildFaultType::Disconnected { .. } => "SPLITS",

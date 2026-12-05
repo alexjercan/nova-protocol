@@ -11,7 +11,7 @@ Each station has its own research: a set of nodes from one research tree. The no
 
 | What | From the station's research |
 | --- | --- |
-| Sections it builds | The sections its nodes open. It rebuilds, swaps in and adds only these. |
+| Sections it builds | The sections its nodes open. It rebuilds and adds only these. |
 | Station recipes it crafts | The station recipes its nodes open, for you in the [Craft view](../interface/#crafting) and in its own [Production](../interface/#production) slots. A ship recipe runs on any ship and no node opens it. |
 | Its tier | The highest tier its nodes open: T1, T2 or T3. The Craft view chip reads it, as `STATION T2`. |
 | Bonuses | The sum of its nodes' bonuses, see [Bonuses](#bonuses). |
