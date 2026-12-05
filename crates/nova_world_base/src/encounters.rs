@@ -892,9 +892,9 @@ pub(crate) fn hail_on_dock(
 
 /// Pay the held, done hail job `job` where it stands ([`plan_hail_pay`]):
 /// the player's balance takes the reward under the cause `JobReward`, the
-/// job is listed completed, [`JobHandedIn`] is raised and the live encounter
-/// ends. A balance the reward would overflow pays nothing and leaves the
-/// job held and done; [`end_encounters`] tries again.
+/// job is listed completed, [`JobHandedIn`] is raised for the paying `hull`
+/// and the live encounter ends. A balance the reward would overflow pays
+/// nothing and leaves the job held and done; [`end_encounters`] tries again.
 fn pay_hail(
     commands: &mut Commands,
     record: &mut Encounters,
@@ -902,6 +902,7 @@ fn pay_hail(
     credits: &mut ShipCredits,
     reports: &mut ShipInventoryReports,
     job: &Job,
+    hull: Entity,
 ) {
     match plan_hail_pay(job, credits.0, jobs.is_done(&job.id)) {
         Ok(plan) => {
@@ -914,7 +915,7 @@ fn pay_hail(
                 "nova_world_base: the hail job '{}' pays {} cr",
                 job.id, plan.reward_cr
             );
-            commands.trigger(JobHandedIn { job, code });
+            commands.trigger(JobHandedIn { job, code, hull });
             record.end();
         }
         Err(refusal) => warn!(
@@ -930,13 +931,16 @@ pub(crate) fn pay_hail_on_done(
     mut commands: Commands,
     mut record: ResMut<Encounters>,
     mut jobs: ResMut<Jobs>,
-    mut player: Query<(&mut ShipCredits, &mut ShipInventoryReports), With<PlayerSpaceshipMarker>>,
+    mut player: Query<
+        (Entity, &mut ShipCredits, &mut ShipInventoryReports),
+        With<PlayerSpaceshipMarker>,
+    >,
 ) {
     let job = &done.event().job;
     if !job.id.is_hail() {
         return;
     }
-    let Ok((mut credits, mut reports)) = player.single_mut() else {
+    let Ok((hull, mut credits, mut reports)) = player.single_mut() else {
         return;
     };
     pay_hail(
@@ -946,6 +950,7 @@ pub(crate) fn pay_hail_on_done(
         &mut credits,
         &mut reports,
         job,
+        hull,
     );
 }
 
@@ -1130,6 +1135,7 @@ pub(crate) fn end_encounters(
     standing: Query<(&GeneratedBodyId, &GlobalTransform, Has<NeutralizedMarker>)>,
     mut player: Query<
         (
+            Entity,
             &GlobalTransform,
             &mut ShipCredits,
             &mut ShipInventoryReports,
@@ -1140,7 +1146,7 @@ pub(crate) fn end_encounters(
     let Some(live) = record.live.clone() else {
         return;
     };
-    let Ok((player_at, mut credits, mut reports)) = player.single_mut() else {
+    let Ok((hull, player_at, mut credits, mut reports)) = player.single_mut() else {
         return;
     };
     let player_at = player_at.translation();
@@ -1170,6 +1176,7 @@ pub(crate) fn end_encounters(
                 &mut credits,
                 &mut reports,
                 &job,
+                hull,
             );
             if record.live.is_none() {
                 return;

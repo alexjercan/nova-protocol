@@ -208,7 +208,7 @@ mod tests {
         ));
         {
             let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
-            action.action(&mut world, &GameEventInfo { data: None });
+            action.action(&mut world, &GameEventInfo::default());
         }
         // Nothing lands before the drain: the action only queues.
         assert_eq!(app.world().resource::<CurrentOutcome>().0, None);
@@ -248,7 +248,7 @@ mod tests {
         });
         {
             let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
-            action.action(&mut world, &GameEventInfo { data: None });
+            action.action(&mut world, &GameEventInfo::default());
         }
         NovaEventWorld::state_to_world_system(app.world_mut());
         assert!(

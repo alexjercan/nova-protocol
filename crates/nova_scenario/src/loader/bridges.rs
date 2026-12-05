@@ -87,9 +87,18 @@ fn fire_job_done(done: On<JobDone>, mut commands: Commands) {
     }
 }
 
-fn fire_job_handed_in(handed_in: On<JobHandedIn>, mut commands: Commands) {
+/// Binds the paid hull itself to `other_id`, so a `$other_id` grant pays
+/// that hull even if a Switch takes its id or its addressability before the
+/// handler runs. `other_id` is the hull's id when the hand-in is raised, and
+/// empty for a hull with none.
+fn fire_job_handed_in(handed_in: On<JobHandedIn>, q_id: Query<&EntityId>, mut commands: Commands) {
     if let Some(info) = job_event_info(&handed_in.job) {
-        commands.fire::<OnJobHandedInEvent>(info);
+        let other_id = q_id
+            .get(handed_in.hull)
+            .map_or_else(|_| String::new(), |id| id.0.clone());
+        let info = GameEventInfo::from(JobHandedInEventInfo::new(info, other_id))
+            .with_other_hull(handed_in.hull);
+        commands.trigger(GameEvent::new(OnJobHandedInEvent::name(), info));
     }
 }
 
@@ -185,6 +194,14 @@ mod tests {
             .collect()
     }
 
+    /// `job_fields` with the paid hull's `other_id`, in field-name order.
+    fn handed_in_fields(job_fields: &[(&str, &str)], hull: &str) -> Vec<(String, String)> {
+        let mut pairs = job_fields.to_vec();
+        pairs.push((ENTITY_OTHER_ID_COMPONENT_NAME, hull));
+        pairs.sort_by_key(|(name, _)| *name);
+        fields(&pairs)
+    }
+
     #[test]
     fn each_job_step_fires_its_event_once_with_the_job_s_fields() {
         let job = recovery();
@@ -198,12 +215,14 @@ mod tests {
             (JOB_STATION_FIELD_NAME, station.as_str()),
         ];
         let mut app = bridge_app();
+        let hull = app.world_mut().spawn(EntityId::new("owned_hull_0")).id();
 
         app.world_mut().trigger(JobAccepted { job: job.clone() });
         app.world_mut().trigger(JobDone { job: job.clone() });
         app.world_mut().trigger(JobHandedIn {
             job: job.clone(),
             code: "JOB-1".to_string(),
+            hull,
         });
         app.world_mut().flush();
 
@@ -212,7 +231,10 @@ mod tests {
             [
                 (OnJobAcceptedEvent::name(), fields(&job_fields)),
                 (OnJobDoneEvent::name(), fields(&job_fields)),
-                (OnJobHandedInEvent::name(), fields(&job_fields)),
+                (
+                    OnJobHandedInEvent::name(),
+                    handed_in_fields(&job_fields, "owned_hull_0")
+                ),
             ]
         );
     }
@@ -231,12 +253,14 @@ mod tests {
             reward: JobReward::flat(380),
         };
         let mut app = bridge_app();
+        let hull = app.world_mut().spawn(EntityId::new("player")).id();
 
         app.world_mut().trigger(JobAccepted { job: job.clone() });
         app.world_mut().trigger(JobDone { job: job.clone() });
         app.world_mut().trigger(JobHandedIn {
             job: job.clone(),
             code: "JOB-1".to_string(),
+            hull,
         });
         for cause in [JobDropCauseType::Lost, JobDropCauseType::Abandoned] {
             app.world_mut().trigger(JobDropped {
@@ -274,11 +298,13 @@ mod tests {
             (JOB_STATION_FIELD_NAME, station.as_str()),
         ];
         let mut app = bridge_app();
+        let hull = app.world_mut().spawn(EntityId::new("player")).id();
 
         app.world_mut().trigger(JobAccepted { job: job.clone() });
         app.world_mut().trigger(JobHandedIn {
             job: job.clone(),
             code: "JOB-1".to_string(),
+            hull,
         });
         app.world_mut().trigger(JobDropped {
             job: job.clone(),
@@ -292,7 +318,10 @@ mod tests {
             app.world().resource::<Fired>().0,
             [
                 (OnJobAcceptedEvent::name(), fields(&job_fields)),
-                (OnJobHandedInEvent::name(), fields(&job_fields)),
+                (
+                    OnJobHandedInEvent::name(),
+                    handed_in_fields(&job_fields, "player")
+                ),
                 (OnJobDroppedEvent::name(), fields(&dropped)),
             ]
         );

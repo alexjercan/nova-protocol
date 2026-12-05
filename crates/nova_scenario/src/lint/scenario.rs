@@ -1761,7 +1761,8 @@ fn check_object_names(
                     scenario,
                     format!(
                         "{tag} `{}` is '{}', a payload binding only ObjectiveMarkerAttach, \
-                         ObjectiveMarkerDetach, SetStance, PostJob and PlaySound read",
+                         ObjectiveMarkerDetach, SetStance, PostJob, PlaySound and GrantCredits \
+                         read",
                         named.field, named.text
                     ),
                 ));
@@ -1831,6 +1832,7 @@ fn reads_payload_binding(action: &EventActionConfig) -> bool {
             | EventActionConfig::SetStance(_)
             | EventActionConfig::PostJob(_)
             | EventActionConfig::PlaySound(_)
+            | EventActionConfig::GrantCredits(_)
     )
 }
 
@@ -2642,6 +2644,9 @@ fn check_action_payload_reads(
         }) => {
             check_binding_payload("PlaySound", "at", body, scope, scenario, issues);
         }
+        EventActionConfig::GrantCredits(config) => {
+            check_grant_binding(&config.ship, scope, scenario, issues);
+        }
         _ => {}
     }
 
@@ -2662,6 +2667,33 @@ fn check_action_payload_reads(
         for action in &step.actions {
             check_action_payload_reads(action, PayloadScopeType::Step, scenario, issues);
         }
+    }
+}
+
+/// A `GrantCredits` binding pays the hull an event's raiser bound, never an
+/// id read from the payload, and only the hand-in bridge binds one: to
+/// `other_id`, the hull that handed the job in. Any other binding would be
+/// refused on every run.
+fn check_grant_binding(
+    ship: &str,
+    scope: PayloadScopeType,
+    scenario: &str,
+    issues: &mut Vec<LintIssue>,
+) {
+    if payload_binding(ship).is_none() {
+        return;
+    }
+    let bound = ship == PAYLOAD_OTHER_REFERENCE
+        && matches!(scope, PayloadScopeType::Event(EventConfig::OnJobHandedIn));
+    if !bound {
+        issues.push(LintIssue::error(
+            scenario,
+            format!(
+                "GrantCredits `ship` is '{ship}'; a grant binds only \
+                 '{PAYLOAD_OTHER_REFERENCE}' in an OnJobHandedIn handler, the hull that handed the \
+                 job in"
+            ),
+        ));
     }
 }
 
@@ -2991,7 +3023,8 @@ mod tests {
              'sector_n2_0_0_background_rock_3', which exists only at runtime",
             "object 'sector_n2_0_0_background_rock_3' field 'id' spells a generated body id",
             "DespawnScenarioObject `id` is '$other_id', a payload binding only \
-             ObjectiveMarkerAttach, ObjectiveMarkerDetach, SetStance, PostJob and PlaySound read",
+             ObjectiveMarkerAttach, ObjectiveMarkerDetach, SetStance, PostJob, PlaySound and \
+             GrantCredits read",
             "ObjectiveMarkerDetach `target_id` is '$target'; a payload binding is '$id' or \
              '$other_id'",
             "entity filter names the generated body 'sector_n2_0_0_background_rock_3'",

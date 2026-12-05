@@ -636,7 +636,7 @@ mod tests {
                 label: Some("TIME".to_string()),
                 visible: true,
             });
-            show.action(&mut world, &GameEventInfo { data: None });
+            show.action(&mut world, &GameEventInfo::default());
         }
         NovaEventWorld::state_to_world_system(app.world_mut());
 
@@ -655,7 +655,7 @@ mod tests {
                 label: None,
                 visible: false,
             });
-            clear.action(&mut world, &GameEventInfo { data: None });
+            clear.action(&mut world, &GameEventInfo::default());
         }
         NovaEventWorld::state_to_world_system(app.world_mut());
         assert!(

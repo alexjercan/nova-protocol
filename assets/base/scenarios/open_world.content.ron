@@ -240,12 +240,8 @@
                 once: true,
                 actions: [
                     GrantCredits((
-                        ship: "player",
+                        ship: "$other_id",
                         amount: 50,
-                    )),
-                    NarrativeCue((
-                        speaker: "Station Control",
-                        text: "First delivery logged. A 50 cr bonus is on your account. The board has more work.",
                     )),
                 ],
             ),
@@ -262,6 +258,22 @@
                     NarrativeCue((
                         speaker: "Station Control",
                         text: "Contract void. The target of the job is lost. The board has other work.",
+                    )),
+                ],
+            ),
+            (
+                name: OnCreditsChanged,
+                once: true,
+                filters: [
+                    Expression((Equal(
+                        Term(Factor(Event("cause"))),
+                        Term(Factor(Literal(String("Scenario")))),
+                    ))),
+                ],
+                actions: [
+                    NarrativeCue((
+                        speaker: "Station Control",
+                        text: "First delivery logged. A 50 cr bonus is on your account. The board has more work.",
                     )),
                 ],
             ),

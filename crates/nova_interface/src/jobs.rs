@@ -1791,6 +1791,7 @@ fn apply_job_commands(
         commands.trigger(JobHandedIn {
             job: handed_in,
             code,
+            hull: *player,
         });
         info!(
             "nova_interface: handed in the job '{}' ({title}) for {} cr",

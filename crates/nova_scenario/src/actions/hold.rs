@@ -93,45 +93,108 @@ pub fn refuse_action(
 /// A positive `amount` grants and a negative one charges. The balance stays
 /// in `0..=u32::MAX`: a charge past zero is refused with
 /// `insufficient_credits`, a grant past the limit with `credit_overflow`,
-/// and an id no live ship carries with `unknown_ship`. A refused action
-/// moves no credits. A write that goes through raises `OnCreditsChanged`
-/// with cause `Scenario`.
+/// and an id no live ship carries with `unknown_ship`. `$other_id` under
+/// `OnJobHandedIn` pays the hull that handed the job in, the entity itself:
+/// a Switch that takes its id or its addressability first does not move
+/// the grant, and a hull gone by then is refused with `unknown_ship`, never
+/// looked up by id. A refused action moves no credits. A write that goes
+/// through raises `OnCreditsChanged` with cause `Scenario`.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct GrantCreditsActionConfig {
-    /// The `EntityId` of the scoped ship or station.
+    /// The `EntityId` of the scoped ship or station, or `$other_id` under
+    /// `OnJobHandedIn`: the hull that handed the job in.
     #[reflect(@Names::Object)]
     pub ship: String,
     /// Credits to add. Negative charges. Zero is a lint error.
     pub amount: i32,
 }
 
+/// What a grant pays.
+#[derive(Debug)]
+enum GrantTargetType {
+    /// The scoped ship that carries this literal id when the grant runs.
+    Id(String),
+    /// The hull the firing event's raiser bound to `other_id`
+    /// ([`GameEventInfo::other_hull`]); `None` when it bound none.
+    BoundHull(Option<Entity>),
+}
+
 impl EventAction<NovaEventWorld> for GrantCreditsActionConfig {
-    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
-        let id = self.ship.clone();
+    fn action(&self, world: &mut NovaEventWorld, info: &GameEventInfo) {
+        let reference = self.ship.clone();
+        // Lint lets only `$other_id` under `OnJobHandedIn` through; any
+        // other binding finds no hull and is refused.
+        let target = match payload_binding(&self.ship) {
+            None => GrantTargetType::Id(self.ship.clone()),
+            Some(_) => GrantTargetType::BoundHull(
+                info.other_hull()
+                    .filter(|_| self.ship == PAYLOAD_OTHER_REFERENCE),
+            ),
+        };
         let amount = self.amount;
-        debug!("GrantCredits: '{id}' {amount:+} cr");
+        debug!("GrantCredits: '{reference}' ({target:?}) {amount:+} cr");
 
         world.push_command(move |commands| {
-            commands.queue(move |world: &mut World| grant_credits(world, &id, amount));
+            commands
+                .queue(move |world: &mut World| grant_credits(world, &reference, target, amount));
         });
     }
 }
 
-/// Move `amount` credits onto the ship `id`, or refuse and change nothing.
-fn grant_credits(world: &mut World, id: &str, amount: i32) {
+/// Move `amount` credits onto the ship `target` names, or refuse and change
+/// nothing.
+fn grant_credits(world: &mut World, reference: &str, target: GrantTargetType, amount: i32) {
     const ACTION: &str = "GrantCredits";
 
-    let Some(ship) = scoped_ship(world, id) else {
-        refuse_action(
-            world,
-            ACTION,
-            id,
-            ActionRefusalType::UnknownShip,
-            "no live scoped ship carries the id",
-        );
-        return;
+    let (ship, id) = match target {
+        GrantTargetType::Id(id) => {
+            let Some(ship) = scoped_ship(world, &id) else {
+                refuse_action(
+                    world,
+                    ACTION,
+                    &id,
+                    ActionRefusalType::UnknownShip,
+                    "no live scoped ship carries the id",
+                );
+                return;
+            };
+            (ship, id)
+        }
+        GrantTargetType::BoundHull(None) => {
+            refuse_action(
+                world,
+                ACTION,
+                reference,
+                ActionRefusalType::UnknownShip,
+                "the firing event bound no hull",
+            );
+            return;
+        }
+        GrantTargetType::BoundHull(Some(hull)) => {
+            let live = world
+                .get_entity(hull)
+                .is_ok_and(|root| root.contains::<SpaceshipRootMarker>());
+            if !live {
+                refuse_action(
+                    world,
+                    ACTION,
+                    reference,
+                    ActionRefusalType::UnknownShip,
+                    "the hull the firing event bound is gone",
+                );
+                return;
+            }
+            (hull, reference.to_string())
+        }
     };
+    // A parked hull has no id, and the hold tracker raises nothing for a
+    // root without one: such a write raises its own `OnCreditsChanged`.
+    let unnamed = world.get::<EntityId>(ship).is_none().then(|| {
+        world
+            .get::<EntityTypeName>(ship)
+            .map_or_else(String::new, |name| name.0.clone())
+    });
     let mut purse = world.query::<(&mut ShipCredits, &mut ShipInventoryReports)>();
     let (mut credits, mut reports) = purse
         .get_mut(world, ship)
@@ -147,13 +210,32 @@ fn grant_credits(world: &mut World, id: &str, amount: i32) {
         refuse_action(
             world,
             ACTION,
-            id,
+            &id,
             refusal,
             format_args!("it holds {held} cr and the action adds {amount} cr"),
         );
         return;
     };
-    reports.change_credits(&mut credits, current_cr, CreditChangeCauseType::Scenario);
+    let Some(type_name) = unnamed else {
+        reports.change_credits(&mut credits, current_cr, CreditChangeCauseType::Scenario);
+        return;
+    };
+    if held == current_cr {
+        return;
+    }
+    credits.0 = current_cr;
+    world.trigger(GameEvent::new(
+        OnCreditsChangedEvent::name(),
+        CreditsChangedEventInfo {
+            id: String::new(),
+            type_name,
+            previous_cr: held,
+            current_cr,
+            delta_cr: CreditsChangedEventInfo::delta(held, current_cr),
+            cause: CreditChangeCauseType::Scenario,
+        }
+        .into(),
+    ));
 }
 
 /// Put items into the hold of one ship or station.

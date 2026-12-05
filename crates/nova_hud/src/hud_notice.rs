@@ -1510,6 +1510,7 @@ mod tests {
         app.world_mut().trigger(JobHandedIn {
             job,
             code: "JOB-2".to_string(),
+            hull: Entity::PLACEHOLDER,
         });
         app.update();
         assert_eq!(newest(&mut app), ("JOB-2 PAID 1,460 CR".to_string(), 1.0));
@@ -1572,6 +1573,7 @@ mod tests {
         app.world_mut().trigger(JobHandedIn {
             job,
             code: "JOB-1".to_string(),
+            hull: Entity::PLACEHOLDER,
         });
         app.update();
         assert_eq!(newest(&mut app), ("JOB-1 PAID 300 CR".to_string(), 1.0));
@@ -1812,6 +1814,7 @@ mod tests {
                 reward: JobReward::flat(400),
             },
             code: code.to_string(),
+            hull: Entity::PLACEHOLDER,
         }
     }
 

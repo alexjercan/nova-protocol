@@ -107,9 +107,7 @@ fn entity_filter() -> EntityFilterConfig {
 
 /// Event info carrying the entity fields the entity filter reads.
 fn matching_info() -> GameEventInfo {
-    GameEventInfo {
-        data: Some(serde_json::json!({ "id": "player", "type": "ship" })),
-    }
+    GameEventInfo::from_data(serde_json::json!({ "id": "player", "type": "ship" }))
 }
 
 /// Build a headless app with `GameEventsPlugin` and `total` spawned handlers,
@@ -165,9 +163,7 @@ fn bench_filter_entity(c: &mut Criterion) {
     let world = NovaEventWorld::default();
     let filter = entity_filter();
     let hit = matching_info();
-    let miss = GameEventInfo {
-        data: Some(serde_json::json!({ "id": "enemy", "type": "ship" })),
-    };
+    let miss = GameEventInfo::from_data(serde_json::json!({ "id": "enemy", "type": "ship" }));
 
     let mut group = c.benchmark_group("filter_entity");
     group.bench_function("match", |b| {

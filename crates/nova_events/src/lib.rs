@@ -51,11 +51,11 @@ pub mod prelude {
         ActionRefusedEventInfo, AddedEventInfo, CargoEventInfo, CinematicEventInfo,
         CreditChangeCauseType, CreditsChangedEventInfo, DockingEventInfo, EntityId, EntityTypeName,
         EscortHiredEventInfo, GoalStepEventInfo, ItemTradeType, JobDropCauseType,
-        JobDroppedEventInfo, JobEventInfo, LockEventInfo, MinedEventInfo, OnActionRefusedEvent,
-        OnAddedEvent, OnCinematicFinishedEvent, OnCinematicSkippedEvent, OnCombatLockEndEvent,
-        OnCombatLockStartEvent, OnCreditsChangedEvent, OnDefeatedEvent, OnDefeatedEventInfo,
-        OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent, OnEnterEventInfo,
-        OnEscortHiredEvent, OnExitEvent, OnExitEventInfo, OnGoalStepDoneEvent,
+        JobDroppedEventInfo, JobEventInfo, JobHandedInEventInfo, LockEventInfo, MinedEventInfo,
+        OnActionRefusedEvent, OnAddedEvent, OnCinematicFinishedEvent, OnCinematicSkippedEvent,
+        OnCombatLockEndEvent, OnCombatLockStartEvent, OnCreditsChangedEvent, OnDefeatedEvent,
+        OnDefeatedEventInfo, OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent,
+        OnEnterEventInfo, OnEscortHiredEvent, OnExitEvent, OnExitEventInfo, OnGoalStepDoneEvent,
         OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo,
         OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo, OnJettisonedEvent, OnJobAcceptedEvent,
         OnJobDoneEvent, OnJobDroppedEvent, OnJobHandedInEvent, OnMinedEvent, OnNeutralizedEvent,
@@ -1195,7 +1195,8 @@ pub struct OnCreditsChangedEvent;
 /// balance before and after, the signed difference, and the cause.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Reflect)]
 pub struct CreditsChangedEventInfo {
-    /// Scenario id of the ship whose balance moved.
+    /// Scenario id of the ship whose balance moved; empty for a parked hull,
+    /// which has none, that a scenario grant paid.
     #[serde(rename = "id")]
     pub id: String,
     /// Type name of that ship.
@@ -1455,7 +1456,7 @@ pub struct OnJobDoneEvent;
 /// and neither does a completed job restored by a Load.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("onjobhandedin")]
-#[event_info(JobEventInfo)]
+#[event_info(JobHandedInEventInfo)]
 pub struct OnJobHandedInEvent;
 
 /// A held job ended with no hand-in (`onjobdropped`).
@@ -1502,8 +1503,7 @@ pub struct GoalStepEventInfo {
     pub reward_cr: u32,
 }
 
-/// Payload for [`OnJobAcceptedEvent`], [`OnJobDoneEvent`] and
-/// [`OnJobHandedInEvent`]: the job.
+/// Payload for [`OnJobAcceptedEvent`] and [`OnJobDoneEvent`]: the job.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default, Reflect)]
 pub struct JobEventInfo {
     /// The job's id, `<station id>#<slot>.<posting>` for a slot job,
@@ -1594,6 +1594,48 @@ impl JobDroppedEventInfo {
 impl Default for JobDroppedEventInfo {
     fn default() -> Self {
         Self::new(JobEventInfo::default(), JobDropCauseType::Lost)
+    }
+}
+
+/// Payload for [`OnJobHandedInEvent`]: the job's [`JobEventInfo`] fields and
+/// the hull the reward was paid to.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default, Reflect)]
+pub struct JobHandedInEventInfo {
+    /// The job's id; see [`JobEventInfo::id`].
+    #[serde(rename = "id")]
+    pub id: String,
+    /// The kind of job; see [`JobEventInfo::kind`].
+    #[serde(rename = "kind")]
+    pub kind: String,
+    /// Scenario id of the station that posted the job; see
+    /// [`JobEventInfo::station`].
+    #[serde(rename = "station")]
+    pub station: String,
+    /// The reward the hand-in paid, in credits.
+    #[serde(rename = "reward_cr")]
+    pub reward_cr: u32,
+    /// The job's authored key; see [`JobEventInfo::post_key`].
+    #[serde(rename = "post_key")]
+    pub post_key: String,
+    /// Scenario id of the hull the reward was paid to: the hull the player
+    /// controlled at the hand-in, whatever the player controls later. Empty
+    /// for a hull with no id. A handler pays that hull itself with the
+    /// `$other_id` binding, which the raiser binds to the entity.
+    #[serde(rename = "other_id")]
+    pub other_id: String,
+}
+
+impl JobHandedInEventInfo {
+    /// The payload for `job` handed in by the hull `other_id`.
+    pub fn new(job: JobEventInfo, other_id: String) -> Self {
+        Self {
+            id: job.id,
+            kind: job.kind,
+            station: job.station,
+            reward_cr: job.reward_cr,
+            post_key: job.post_key,
+            other_id,
+        }
     }
 }
 

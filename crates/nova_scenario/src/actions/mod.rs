@@ -164,6 +164,8 @@ pub const PAYLOAD_OTHER_REFERENCE: &str = "$other_id";
 /// `$` is outside snake_case, so no authored id can collide with a binding.
 /// The two objective-marker actions, `SetStance`, `PostJob` and `PlaySound`
 /// read a binding; the lint refuses it on every other reference field.
+/// `GrantCredits` takes `$other_id` too, but pays the hull the event bound
+/// ([`GameEventInfo::other_hull`]), not the field's id.
 pub fn payload_binding(reference: &str) -> Option<&'static str> {
     match reference {
         PAYLOAD_SUBJECT_REFERENCE => Some(ENTITY_ID_COMPONENT_NAME),

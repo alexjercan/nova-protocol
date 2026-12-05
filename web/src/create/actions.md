@@ -1573,6 +1573,7 @@ Grant credits to one ship or station, or charge it.
 ```ron
 GrantCredits((ship: "player", amount: 500)),    // grant 500 cr
 GrantCredits((ship: "player", amount: -200)),   // charge 200 cr
+GrantCredits((ship: "$other_id", amount: 50)),  // under OnJobHandedIn: the hull that handed the job in
 ```
 
 <details class="explain">
@@ -1580,7 +1581,7 @@ GrantCredits((ship: "player", amount: -200)),   // charge 200 cr
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `ship` | string | required | scoped ship or station; the id a `SpawnStartRole` gives the player's ship works |
+| `ship` | string | required | scoped ship or station; the id a `SpawnStartRole` gives the player's ship works - or `$other_id` in an [`OnJobHandedIn`](../events/#onjobhandedin) handler, the hull that handed the job in |
 | `amount` | integer | required | credits to add; a negative amount charges |
 
 The write is all or nothing. A balance stays between 0 and 4,294,967,295 cr.
@@ -1591,12 +1592,18 @@ An action that cannot run moves no credits, logs an error and raises
 |---|---|
 | `insufficient_credits` | the charge is larger than the balance |
 | `credit_overflow` | the grant would pass the limit of a balance |
-| `unknown_ship` | no live ship or station carries the id |
+| `unknown_ship` | no live ship or station carries the id, or the hull that handed the job in is gone |
+
+`$other_id` pays the hull itself, not whatever carries its id when the
+grant runs: a Switch that leaves the hull, parks it and takes its id first
+does not move the grant, and a hull that is gone by then is refused, never
+looked up by id.
 
 A write that goes through raises
-[`OnCreditsChanged`](../events/#hold-events) with `cause: Scenario`. An
-`amount` of 0, and an id the scenario gives to a body that is neither a ship
-nor a station, fail lint.
+[`OnCreditsChanged`](../events/#hold-events) with `cause: Scenario`; for a
+parked hull, which has no id, its `id` is empty. An `amount` of 0, an id the
+scenario gives to a body that is neither a ship nor a station, and any other
+binding fail lint.
 
 </details>
 

@@ -1043,7 +1043,7 @@ mod tests {
             {
                 let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
                 EventActionConfig::SpawnScenarioObject(config)
-                    .action(&mut world, &GameEventInfo { data: None });
+                    .action(&mut world, &GameEventInfo::default());
             }
             NovaEventWorld::state_to_world_system(app.world_mut());
             app.update();
@@ -1152,7 +1152,7 @@ mod tests {
             {
                 let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
                 EventActionConfig::SpawnScenarioObject(config)
-                    .action(&mut world, &GameEventInfo { data: None });
+                    .action(&mut world, &GameEventInfo::default());
             }
             drain(app.world_mut());
             let world = app.world_mut();

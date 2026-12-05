@@ -198,6 +198,10 @@ where
 pub struct GameEventInfo {
     /// Optional serialized data for the event.
     pub data: Option<serde_json::Value>,
+    /// The exact hull the Rust code that raised the event bound to its
+    /// `other_id` ([`Self::with_other_hull`]). Not part of `data`: no JSON,
+    /// save or content can set it, so only a runtime raiser hands it on.
+    other_hull: Option<Entity>,
 }
 
 impl GameEventInfo {
@@ -218,11 +222,29 @@ impl GameEventInfo {
                 None
             }
         };
-        Self { data: json_value }
+        Self {
+            data: json_value,
+            other_hull: None,
+        }
     }
 }
 
 impl GameEventInfo {
+    /// `self` with `hull` bound to `other_id`: the exact hull a handler's
+    /// `$other_id` grant pays, which no later loss of its id or of its
+    /// addressability moves.
+    #[must_use]
+    pub fn with_other_hull(mut self, hull: Entity) -> Self {
+        self.other_hull = Some(hull);
+        self
+    }
+
+    /// The hull bound to `other_id` by [`Self::with_other_hull`], or `None`
+    /// for an event its raiser bound no hull on.
+    pub fn other_hull(&self) -> Option<Entity> {
+        self.other_hull
+    }
+
     /// One payload field as the scalar an expression can read: text, a number
     /// or a boolean.
     ///

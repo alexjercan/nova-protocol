@@ -17,10 +17,11 @@
 //! hold with the objective; `OnResume` sets it again, a no-op on a held chip
 //! and on a Load after the open, where there is nothing to hold.
 //! Station control speaks three times, once each per world: when the first
-//! job's work is done it sends the player back to the poster, on the first
-//! hand-in it pays [`FIRST_DELIVERY_BONUS_CR`] over the reward, and when the
-//! world takes a held job it calls the contract void. A procurement has no
-//! work in the world, so the hand-in line does not wait on the first one.
+//! job's work is done it sends the player back to the poster, when the first
+//! hand-in's [`FIRST_DELIVERY_BONUS_CR`] lands on the hull that handed it in
+//! it says so, and when the world takes a held job it calls the contract
+//! void. A procurement has no work in the world, so the hand-in line does
+//! not wait on the first one.
 //! The jobs the player takes and the start role's goal are the open
 //! world's aims, and neither runs on scenario objectives. The one outcome is
 //! the player's death, a Defeat with nothing queued: the menu offers Load last
@@ -32,8 +33,22 @@ use nova_world_base::prelude::OPEN_WORLD_SCENARIO_ID;
 
 use crate::{base_content::assets::BaseContentAssets, scenario_helpers::prelude::comms};
 
-/// The player's ship, by the id events and tools address it with.
+/// The id `SpawnStartRole` gives the ship the player starts in. A Switch
+/// moves the control to other hulls and leaves this id on the start ship.
 const PLAYER_ID: &str = "player";
+
+/// A filter that passes a balance a scenario action moved:
+/// `event.cause == "Scenario"`. The first-delivery bonus is this scenario's
+/// one `GrantCredits`, so the filter passes only a bonus that was paid.
+fn bonus_paid() -> EventFilterConfig {
+    let text = |factor| VariableExpressionNode::new_term(VariableTermNode::new_factor(factor));
+    EventFilterConfig::Expression(ExpressionFilterConfig(VariableConditionNode::new_equals(
+        text(VariableFactorNode::new_event_field("cause")),
+        text(VariableFactorNode::new_literal(VariableLiteral::String(
+            "Scenario".to_string(),
+        ))),
+    )))
+}
 
 /// The first-step cue a fresh world posts, by the id its completion names.
 /// The first interface open completes it.
@@ -157,19 +172,12 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 name: EventConfig::OnJobHandedIn,
                 once: true,
                 filters: vec![],
-                actions: vec![
-                    EventActionConfig::GrantCredits(GrantCreditsActionConfig {
-                        ship: PLAYER_ID.to_string(),
-                        amount: FIRST_DELIVERY_BONUS_CR,
-                    }),
-                    comms(
-                        STATION_CONTROL,
-                        format!(
-                            "First delivery logged. A {FIRST_DELIVERY_BONUS_CR} cr bonus is on \
-                             your account. The board has more work."
-                        ),
-                    ),
-                ],
+                // The hull that handed the job in, even if the player
+                // switches away before the grant runs.
+                actions: vec![EventActionConfig::GrantCredits(GrantCreditsActionConfig {
+                    ship: PAYLOAD_OTHER_REFERENCE.to_string(),
+                    amount: FIRST_DELIVERY_BONUS_CR,
+                })],
             },
             ScenarioEventConfig {
                 label: None,
@@ -180,6 +188,22 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 actions: vec![comms(
                     STATION_CONTROL,
                     "Contract void. The target of the job is lost. The board has other work.",
+                )],
+            },
+            // Last, so the handlers above keep the indexes a save names. A
+            // refused bonus moves no credits and posts no line.
+            ScenarioEventConfig {
+                label: None,
+                position: None,
+                name: EventConfig::OnCreditsChanged,
+                once: true,
+                filters: vec![bonus_paid()],
+                actions: vec![comms(
+                    STATION_CONTROL,
+                    format!(
+                        "First delivery logged. A {FIRST_DELIVERY_BONUS_CR} cr bonus is on your \
+                         account. The board has more work."
+                    ),
                 )],
             },
         ],

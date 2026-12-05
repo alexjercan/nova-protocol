@@ -113,6 +113,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New content kind `Encounter`: `id`, `weight`, `player` (`Any` or `Armed`) and `kind` (`Hail` with `job` and `line`, `Ambush` or `Derelict`). A mod adds one or replaces a base one by id.
 - A job hailed in space fires no job events: `OnJobAccepted`, `OnJobDone`, `OnJobHandedIn` and `OnJobDropped` follow station board and `PostJob` jobs only.
 - `OnDestroyed` carries `controlled`: true when the player controlled the destroyed ship or station. The Open World's Defeat reads it, so it follows the hull you control after a Switch.
+- `OnJobHandedIn` carries `other_id`, and `GrantCredits` takes `$other_id` there: it pays the hull that handed the job in, after a Switch too. The Open World pays its first-delivery bonus so.
 - **(breaking)** A start role's `jobs` is `Mining`, `Salvage`, `Trade`, `Bounty`, `Patrol` or `Raid`. `Combat` is gone and `Trade` has new weights.
 - **(breaking)** A role `goal` is `steps: [(kind, reward_cr)]`, with kind `StationsOwned(stations: n)`. `StationNetwork` is gone; `CargoRuns` counts Procure, Supply, Escort; `Outlaw` any ship raided.
 - New events `OnGoalStepDone` and `OnGoalStepHandedIn` carry `step` and `reward_cr`; a goal step's pay fires `OnCreditsChanged` with cause `GoalReward`.

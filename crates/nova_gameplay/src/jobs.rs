@@ -1899,6 +1899,9 @@ pub struct JobHandedIn {
     /// The code the job was held under ([`Jobs::mark_code`]), read before
     /// the hand-in took it off the held list.
     pub code: String,
+    /// The hull the reward was paid to: the hull the player controlled at
+    /// the hand-in. A later Switch does not change it.
+    pub hull: Entity,
 }
 
 /// Raised where a held job is dropped ([`Jobs::drop`]): by the open world

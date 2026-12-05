@@ -64,7 +64,7 @@ The whole vocabulary at a glance:
 | [`OnWithdrawn`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | the player withdraws a stack from a docked station's storage, or Take all or Strip takes one from a dead station's |
 | [`OnJobAccepted`](#onjobaccepted) | `id`, `kind`, `station`, `reward_cr`, `post_key` | the Jobs pane accepts a board offer; `id` is the job's id; a refused accept, a hail job and a Load fire none |
 | [`OnJobDone`](#onjobdone) | `id`, `kind`, `station`, `reward_cr`, `post_key` | a held job's work in the world is finished and the job waits for its hand-in; a `Procure`, a hail job and a Load fire none |
-| [`OnJobHandedIn`](#onjobhandedin) | `id`, `kind`, `station`, `reward_cr`, `post_key` | the Jobs pane hands a held job in at its posting station and the reward is paid; a refused hand-in and a hail job fire none |
+| [`OnJobHandedIn`](#onjobhandedin) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `other_id` | the Jobs pane hands a held job in at its posting station and the reward is paid; a refused hand-in and a hail job fire none |
 | [`OnJobDropped`](#onjobdropped) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `cause` | a held job ends with no hand-in: `cause` is `Lost` (the world took it) or `Abandoned` (the Drop button); a hail job fires none |
 | [`OnGoalStepDone`](#goal-events) | `step`, `reward_cr` | the start role goal's current step reads met and waits for its hand-in; a Load fires none |
 | [`OnGoalStepHandedIn`](#goal-events) | `step`, `reward_cr` | the Jobs pane hands the current goal step in and its reward is paid |
@@ -992,8 +992,8 @@ The example mod's `example_prospect` scenario runs all but `OnRebuilt`,
 
 Four events follow one job of a generated world from the accept to its
 end: a job of a station board or a job a [`PostJob`](../actions/#postjob)
-action posted. All four carry the same job fields; `OnJobDropped` adds
-`cause`.
+action posted. All four carry the same job fields; `OnJobHandedIn` adds
+`other_id` and `OnJobDropped` adds `cause`.
 
 A job hailed in space, which a stranded hull of an
 [encounter](../mod-files/#encounters) offers, fires no job events. Its pay
@@ -1007,6 +1007,7 @@ the player's ship.
 | `station` | text | the scenario id of the station that posted the job, the part of `id` before `#` |
 | `reward_cr` | number | the reward the hand-in pays, in credits |
 | `post_key` | text | the `key` of the [`PostJob`](../actions/#postjob) that posted the job; empty for a job a board or a visitor posted |
+| `other_id` | text | `OnJobHandedIn` only: the scenario id of the hull the reward was paid to, the hull the player controlled at the hand-in |
 | `cause` | text | `OnJobDropped` only: `Lost` or `Abandoned` |
 
 | a job's life | events, in order |
@@ -1035,9 +1036,8 @@ Read a field with [`event.<field>`](../expressions/#event-fields):
 <details class="explain">
 <summary>Show explanation</summary>
 
-`id` is the JOB's id, not an entity id: there is no `type_name` and no
-`other_id`, and an `Entity` filter on `id` matches a job id here, not a
-scenario object.
+`id` is the JOB's id, not an entity id: there is no `type_name`, and an
+`Entity` filter on `id` matches a job id here, not a scenario object.
 
 Only a generated world posts job boards. A scenario with no `world:` line
 (a `Void` world) that names one of the four is a lint error: the event can
@@ -1083,6 +1083,32 @@ Fires once per successful hand-in from the Jobs pane, after the reward is
 paid and the job is listed completed. A refused hand-in fires nothing. The
 payout itself is two [`OnCreditsChanged`](#hold-events) events with cause
 `JobReward`, one for each party, raised before this one.
+
+`other_id` names the hull that handed the job in, read at the hand-in, and
+is empty for a hull with no id. A Switch afterwards does not change it. Pay
+that hull a bonus with [`GrantCredits`](../actions/#grantcredits)
+`$other_id`, which pays the hull itself even after a Switch takes its id,
+and post the line on the `OnCreditsChanged` it raises, so a refused grant
+posts nothing:
+
+```ron
+(
+    name: OnJobHandedIn,
+    once: true,
+    actions: [GrantCredits((ship: "$other_id", amount: 50))],
+),
+(
+    name: OnCreditsChanged,
+    once: true,
+    filters: [
+        Expression((Equal(
+            Term(Factor(Event("cause"))),
+            Term(Factor(Literal(String("Scenario")))),
+        ))),
+    ],
+    actions: [NarrativeCue((speaker: "Station Control", text: "Bonus paid."))],
+),
+```
 
 ## OnJobDropped
 
