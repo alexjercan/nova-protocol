@@ -788,6 +788,7 @@ fn spawn_rebuild_card(
                 tone: category_color(*category),
                 need: *need,
                 tally: RecipeTallyType::Have(*have),
+                bought: None,
             })
             .collect(),
         over: view.over.clone(),

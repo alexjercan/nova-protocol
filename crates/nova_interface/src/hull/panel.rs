@@ -875,6 +875,7 @@ fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipeSpec
             tone: category_color(card.category),
             need: card.need,
             tally: RecipeTallyType::Have(card.have),
+            bought: None,
         }],
         over: format!("{} s", card.secs),
         under: String::new(),

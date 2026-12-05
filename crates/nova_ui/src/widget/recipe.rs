@@ -7,7 +7,9 @@
 //! tile does, so every tile's tooltip names the whole item; a need tile with
 //! a held count adds it on a second line, `Have M`; a need the player is
 //! short of frames itself in the danger tone, paints its count red and adds
-//! `Short, have M`, so the colour is not the only sign. The arrow runs
+//! `Short, have M`, so the colour is not the only sign. A need the caller buys
+//! ([`RecipeNeed::bought`]) takes an amber frame and tint, with the credit
+//! mark and the count bought at its top right. The arrow runs
 //! empty while the recipe waits and fills while it runs ([`RecipeArrow`]).
 //! A repair's out tile carries a gain bar: what the part has, and what the
 //! repair adds.
@@ -25,8 +27,8 @@
 use bevy::prelude::*;
 
 use super::{
-    metrics::TEXT_LABEL, text, TextRole, ThemedImageTint, ThemedRoleFill, ThemedSurface,
-    ThemedText, Tooltip, UiPaintType, UiSurfaceType, UiText,
+    metrics::TEXT_LABEL, text, TextRole, ThemedBorder, ThemedFill, ThemedImageTint, ThemedRadius,
+    ThemedRoleFill, ThemedSurface, ThemedText, Tooltip, UiPaintType, UiSurfaceType, UiText,
 };
 use crate::theme::{UiColorType, BORDER_W};
 
@@ -51,6 +53,18 @@ const ARROW_LINE_H: f32 = 2.0;
 const ARROW_HEAD: [f32; 8] = [10.0, 9.0, 8.0, 6.0, 5.0, 4.0, 3.0, 1.0];
 /// The height of a repair tile's gain bar.
 const GAIN_H: f32 = 6.0;
+/// The room a bought need keeps clear at its right for its tag.
+const BOUGHT_PAD: f32 = 30.0;
+/// The side of the credit mark in a bought need's tag.
+const BOUGHT_ICON_PX: f32 = 12.0;
+/// How far the tag stands in from the tile's frame.
+const BOUGHT_INSET: f32 = 4.0;
+/// The gap between the tag's credit mark and its count.
+const BOUGHT_GAP: f32 = 2.0;
+/// The alpha of a bought need's amber frame.
+const BOUGHT_FRAME_ALPHA: f32 = 0.75;
+/// The alpha of a bought need's amber tint.
+const BOUGHT_TINT_ALPHA: f32 = 0.07;
 
 /// What a need tile reads beside its count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +112,9 @@ pub struct RecipeNeed {
     pub need: u32,
     /// The held count, or a count alone.
     pub tally: RecipeTallyType,
+    /// How many of the need the caller buys, with the credit mark; `None`
+    /// draws no tag.
+    pub bought: Option<(u32, Handle<Image>)>,
 }
 
 impl RecipeNeed {
@@ -109,6 +126,7 @@ impl RecipeNeed {
             tone,
             need: count,
             tally: RecipeTallyType::Count,
+            bought: None,
         }
     }
 
@@ -443,8 +461,9 @@ fn count_span(run: String, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// A need tile: `xN`, framed red with a red count when short. Its tooltip
-/// names the item, with the held count or the shortage under it.
+/// A need tile: `xN`, framed red with a red count when short, or under a
+/// [`bought_tag`] while the caller buys some. Its tooltip names the item, with
+/// the held count or the shortage under it.
 fn need_tile(need: RecipeNeed) -> impl Bundle {
     let short = need.is_short();
     let count_tone = if short {
@@ -468,17 +487,80 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
         RecipeTallyType::CountShort => Some(SHORT_TOOLTIP.to_string()),
     };
     let hint = tile_hint(&need.name, tally);
+    let mut node = tile_node();
+    if need.bought.is_some() {
+        node.padding.right = px(BOUGHT_PAD);
+    }
     (
         RecipeNeedTile,
-        tile_node(),
+        node,
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         surface,
         hint,
         Children::spawn((
+            // First, so the icon and the words draw over its tint.
+            SpawnIter(need.bought.into_iter().map(bought_tag)),
             Spawn(tile_icon(need.icon, need.tone)),
             Spawn(tile_words(need.name, line)),
         )),
+    )
+}
+
+/// The tag of a bought need: an amber frame and tint laid over the tile's own
+/// face and frame, with the credit mark and the `count` bought at its top
+/// right.
+fn bought_tag((count, credit): (u32, Handle<Image>)) -> impl Bundle {
+    (
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(-BORDER_W),
+            right: px(-BORDER_W),
+            top: px(-BORDER_W),
+            bottom: px(-BORDER_W),
+            border: UiRect::all(px(BORDER_W)),
+            padding: UiRect {
+                top: px(BOUGHT_INSET),
+                right: px(BOUGHT_INSET),
+                ..default()
+            },
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::FlexEnd,
+            align_items: AlignItems::FlexStart,
+            column_gap: px(BOUGHT_GAP),
+            ..default()
+        },
+        BorderColor::all(Color::NONE),
+        BackgroundColor(Color::NONE),
+        ThemedBorder::alpha(UiColorType::Accent, BOUGHT_FRAME_ALPHA),
+        ThemedFill::alpha(UiColorType::Accent, BOUGHT_TINT_ALPHA),
+        ThemedRadius::control(),
+        Pickable::IGNORE,
+        children![
+            (
+                ImageNode::new(credit),
+                Node {
+                    width: px(BOUGHT_ICON_PX),
+                    height: px(BOUGHT_ICON_PX),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                ThemedImageTint::new(UiColorType::Accent),
+                Pickable::IGNORE,
+            ),
+            (
+                UiText,
+                Text::new(count.to_string()),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                TextFont {
+                    font_size: FontSize::Px(TEXT_LABEL),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(UiColorType::Accent),
+                Pickable::IGNORE,
+            ),
+        ],
     )
 }
 
@@ -732,6 +814,7 @@ mod tests {
             tone: UiColorType::Text,
             need,
             tally: RecipeTallyType::Have(have),
+            bought: None,
         };
         assert!(need(1, 0).is_short());
         assert!(!need(2, 2).is_short());

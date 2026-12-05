@@ -317,6 +317,7 @@ fn spawn_recipe(
                     tone: category_color(need.category),
                     need: need.need,
                     tally: RecipeTallyType::Have(need.have),
+                    bought: None,
                 })
                 .collect(),
             over: arrow_words(run),

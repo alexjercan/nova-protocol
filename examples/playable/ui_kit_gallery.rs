@@ -777,6 +777,7 @@ fn need(
         tone: category_color(category),
         need,
         tally: RecipeTallyType::Have(have),
+        bought: None,
     }
 }
 
@@ -801,7 +802,7 @@ fn recipe_short(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             over: "12 s".to_string(),
             under: String::new(),
             progress: None,
-            out_label: "Makes",
+            out_label: Some("Makes"),
             outs: vec![RecipeOut::count(
                 "Steel",
                 icons.category(ItemCategoryType::Material),
@@ -847,7 +848,7 @@ fn recipe_running(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             over: "5 s".to_string(),
             under: "of 12 s".to_string(),
             progress: Some(0.6),
-            out_label: "Makes",
+            out_label: Some("Makes"),
             outs: vec![RecipeOut::count(
                 "Steel",
                 icons.category(ItemCategoryType::Material),

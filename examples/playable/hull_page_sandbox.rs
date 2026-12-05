@@ -24,13 +24,15 @@
 //!    reads `1 / N`; Max, then Repair. The job shows under In progress;
 //! 4. close Tab: the job runs on the game clock and the plate heals;
 //! 5. Tab, Hull, click the plate again, then Catalogue in the switch: the
-//!    parts table with its
-//!    type filter and its Preparation column; the Light Hull Section reads
-//!    Ready, a part the station sells reads Buy, its hover the parts it
-//!    buys and the price. Click a row: the detail shows its preview, the
-//!    Craft card with Materials needed only for the parts still missing,
-//!    Against the picked section, Swap and Place; In progress under it
-//!    shows only while the craft queue holds a step.
+//!    parts table with its type filter and its Preparation column; the Light
+//!    Hull Section reads Ready, a part the station sells reads Buy. Click a
+//!    row: the detail shows its name with the Preparation chip at the right,
+//!    its preview and facts, Against the picked section, one verb (Place or
+//!    Craft) with Swap beside it, Total time and Cost under Craft, and the
+//!    part's recipe card. On Buy the bought parts carry a credit tag and a
+//!    Raw table lists them; on Craft and Unavailable a Craft head shows the
+//!    component chain and Raw. In progress under the detail shows only while
+//!    the craft queue holds a step.
 //!
 //! The diagnostics layer (F3) is on at start: in flight, the hull plates
 //! aboard and the running jobs.
@@ -45,25 +47,40 @@
 //! disabled, puts [`PLATES`] hull plates in the hold the way a buy on the
 //! Inventory tab does, presses Max and Repair and checks the job under In
 //! progress, closes the interface until the job ends and checks the plate
-//! healed, then selects the bow again, opens the Catalogue, filters it to
-//! Structure, picks the Light Hull Section and checks its Preparation, its
-//! Craft card with no Materials needed or Craft, no In progress with an
-//! empty queue, and Swap for the bow. It checks that the Mining Beam
-//! Section reads Unavailable with a short hover, puts the Graphite and
-//! Ceramic of one Capacitor in the hold (disclosed walk state), checks that
-//! the part reads Craft with Craft ready, presses Craft and checks that one
-//! Capacitor and no section is queued, the part reads Queued and In
-//! progress lists the step, then presses its Cancel and checks that In
-//! progress hides. Last, back in
-//! Sections, it adds [`LOST_PLATES`] plates to the ship's design that have
-//! no live section, as a ship that lost them carries (disclosed walk
-//! state), checks that the Missing table runs past the side column, and
-//! turns the wheel over the column until the last Missing row is in view.
+//! healed, then selects the bow again and opens the Catalogue. It checks
+//! the detail card's layout in each Preparation state: Ready on the Light
+//! Hull Section (with Swap for the bow), Buy on the Basic Thruster Section,
+//! then Unavailable on the Mining Beam Section, whose card it scrolls to the
+//! Raw table. Before the scroll it checks the tagged verbs, each by walk
+//! state it takes back: `HOLD` on Craft with the hold filled with Rations
+//! and the Capacitor's inputs in the station's Storage, `PRICE` on Craft
+//! with the chain's ores in the hold and the station's balance at the `u32`
+//! limit, and at that balance `PRICE` on the Light Hull Section's Place. It
+//! then puts the Graphite and Ceramic of one Capacitor in the hold
+//! (disclosed walk state), checks Craft, presses Craft and checks that one
+//! Capacitor and no section is queued and the card reads Queued, picks the
+//! Twin PDC Turret and checks that In progress keeps its row and Cancel
+//! under that tall detail, at its head and its end, then presses the step's
+//! Cancel. It checks Buy on the kinetic PDC, presses Place, adds the part at a free
+//! socket and checks the charge against the shown price. In Sections it
+//! adds [`LOST_PLATES`] plates to the ship's design that have no live
+//! section, as a ship that lost them carries (disclosed walk state), checks
+//! that the Missing table runs past the side column, and turns the wheel
+//! over the column until the last Missing row is in view. Last, back in the
+//! Catalogue, it picks every row and checks that the chip stays on the head
+//! row at the right.
 //! `NOVA_CAPTURE=1` shoots each view in Phosphor and Hardware:
 //! `hull-sections-*.png`, `hull-repair-zero-*.png`,
-//! `hull-repair-running-*.png`, `hull-catalogue-*.png`,
-//! `hull-catalogue-queued-*.png`,
-//! `hull-scroll-overflow-*.png` and `hull-scroll-end-*.png`.
+//! `hull-repair-running-*.png`, `hull-catalogue-*.png` (Ready),
+//! `hull-catalogue-buy-*.png`, `hull-catalogue-unavailable-*.png`,
+//! `hull-catalogue-hold-*.png`, `hull-catalogue-price-craft-*.png`,
+//! `hull-catalogue-price-place-*.png`,
+//! `hull-catalogue-unavailable-raw-*.png` (the detail panel scrolled),
+//! `hull-catalogue-in-progress-tall-*.png`,
+//! `hull-catalogue-craft-*.png`, `hull-catalogue-queued-*.png`,
+//! `hull-catalogue-buy-pdc-*.png`, `hull-catalogue-placed-*.png`,
+//! `hull-scroll-overflow-*.png`, `hull-scroll-end-*.png` and
+//! `hull-catalogue-long-name-*.png`.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -96,6 +113,12 @@ const HELD_PART: &str = LIGHT_HULL_SECTION_ID;
 const CRAFTED_PART: &str = "mining_beam_section";
 /// What the walk puts in the hold for one Capacitor.
 const CAPACITOR_INPUTS: [(&str, u32); 2] = [("Graphite", 2), ("Ceramic", 1)];
+/// The ores of the whole chain of one Capacitor, whose steps charge fees.
+const CAPACITOR_ORES: [(&str, u32); 3] = [("CarbonOre", 4), ("WaterIce", 1), ("StoneOre", 2)];
+/// What fills the hold: no recipe of the Capacitor chain takes it.
+const FILLER: &str = "Rations";
+/// A part whose Unavailable card is taller than the detail's share.
+const TALL_PART: &str = "pdc_twin_kinetic_turret_section";
 /// The fixture balance.
 const CREDITS: u32 = 20_000;
 /// The hull plates the walk puts in the hold after the `0 / 0` check.
@@ -268,24 +291,29 @@ fn draw_the_ship(
 mod smoke {
     use std::sync::Arc;
 
+    use bevy::ui::InteractionDisabled;
     use nova_protocol::{
         nova_debug::harness::{
             press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
         },
         nova_interface::{
-            craft::prelude::craft_cancel_name,
+            craft::prelude::{craft_cancel_name, CRAFT_CHAIN, CRAFT_RAW},
             hull::prelude::{
-                design_section_code, HullRuntime, HullViewType, SectionCode, HULL_CRAFT,
-                HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
-                HULL_PART_PREVIEW_SCENE, HULL_PROGRESS_PANEL, HULL_REPAIR_CARD, HULL_REPAIR_JOBS,
-                HULL_SECTION_HEAD, HULL_SIDE_COLUMN, HULL_SUMMARY, HULL_VIEW_PREFIX,
+                design_section_code, hull_ghost_aim, hull_view_window_px, HullRuntime,
+                HullViewType, SectionCode, HULL_CRAFT, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX,
+                HULL_PART_PREFIX, HULL_PART_PREVIEW_SCENE, HULL_PROGRESS_PANEL, HULL_REPAIR_CARD,
+                HULL_REPAIR_JOBS, HULL_SECTION_HEAD, HULL_SIDE_COLUMN, HULL_SUMMARY,
+                HULL_VIEW_PREFIX,
             },
             pane::InterfacePaneType,
         },
     };
     use nova_ui::{
-        prelude::{Amount, Tooltip, VerbGate},
-        theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
+        prelude::{
+            Amount, GateTagOf, RecipeArrowOver, RecipeNeedTile, StateChip, TableRow, ThemedBorder,
+            Tooltip, TooltipPanel, VerbGate,
+        },
+        theme::{SelectedUiTheme, UiColorType, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
     use super::*;
@@ -379,23 +407,6 @@ mod smoke {
             }
         }
         texts
-    }
-
-    /// Every hover text under the UI node named `name`, depth first.
-    fn tooltips_under(world: &World, name: &str) -> Vec<String> {
-        let root =
-            named(world, name).unwrap_or_else(|| panic!("hull_page_sandbox: a node named {name}"));
-        let mut tips = Vec::new();
-        let mut stack = vec![root];
-        while let Some(entity) = stack.pop() {
-            if let Some(tip) = world.get::<Tooltip>(entity) {
-                tips.push(tip.0.clone());
-            }
-            if let Some(children) = world.get::<Children>(entity) {
-                stack.extend(children.iter().rev());
-            }
-        }
-        tips
     }
 
     fn gate(world: &World, name: &str) -> Option<VerbGate> {
@@ -552,9 +563,1370 @@ mod smoke {
         info!("hull_page_sandbox: PASS the repair runs: {listed:?}");
     }
 
+    /// `root` and every UI node under it, depth first, hover panels left out.
+    fn nodes_under(world: &World, root: Entity) -> Vec<Entity> {
+        let mut nodes = Vec::new();
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            if world.get::<TooltipPanel>(entity).is_some() {
+                continue;
+            }
+            nodes.push(entity);
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        nodes
+    }
+
+    /// The texts and spans of `nodes`.
+    fn words(world: &World, nodes: &[Entity]) -> Vec<String> {
+        nodes
+            .iter()
+            .filter_map(|&entity| {
+                world
+                    .get::<Text>(entity)
+                    .map(|text| text.0.clone())
+                    .or_else(|| world.get::<TextSpan>(entity).map(|span| span.0.clone()))
+            })
+            .filter(|text| !text.trim().is_empty())
+            .collect()
+    }
+
+    /// The node named `name` under `root`.
+    fn found(world: &World, root: Entity, name: &str) -> Option<Entity> {
+        nodes_under(world, root).into_iter().find(|&entity| {
+            world
+                .get::<Name>(entity)
+                .is_some_and(|each| each.as_str() == name)
+        })
+    }
+
+    /// The first text node under `root` that reads `word`, case ignored.
+    fn text_node(world: &World, nodes: &[Entity], word: &str) -> Option<Entity> {
+        nodes.iter().copied().find(|&entity| {
+            world
+                .get::<Text>(entity)
+                .is_some_and(|text| text.0.eq_ignore_ascii_case(word))
+        })
+    }
+
+    /// The box of the UI node `entity`, logical pixels.
+    fn rect(world: &World, entity: Entity) -> Rect {
+        let node = world.get::<ComputedNode>(entity).expect("a laid-out node");
+        let at = world
+            .get::<UiGlobalTransform>(entity)
+            .expect("a placed UI node")
+            .translation;
+        let scale = node.inverse_scale_factor();
+        Rect::from_center_size(at * scale, node.size() * scale)
+    }
+
+    fn part_name(world: &World, part: &str) -> String {
+        world
+            .resource::<GameSections>()
+            .get_section(part)
+            .unwrap_or_else(|| panic!("hull_page_sandbox: the catalog has '{part}'"))
+            .base
+            .name
+            .clone()
+    }
+
+    fn item_name(world: &World, item: &ItemDesignId) -> String {
+        world.resource::<GameItems>().design(item).name.clone()
+    }
+
+    /// The hold and balance of `ship`.
+    fn books(world: &World, ship: Entity) -> (ShipInventory, u32) {
+        (
+            world
+                .get::<ShipInventory>(ship)
+                .expect("hull_page_sandbox: a hold")
+                .clone(),
+            world
+                .get::<ShipCredits>(ship)
+                .expect("hull_page_sandbox: a balance")
+                .0,
+        )
+    }
+
+    /// What Place pays for `part` from the live holds and balances, with no
+    /// research bonus: the void gives none.
+    fn payment_of(world: &mut World, part: &str) -> RecipePayment {
+        let station = station_void::station_root(world, STATION_ID)
+            .expect("hull_page_sandbox: the waystation is up");
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
+        let (own, own_cr) = books(world, player);
+        let (stock, stock_cr) = books(world, station);
+        let recipe = world
+            .resource::<GameSections>()
+            .get_section(part)
+            .expect("hull_page_sandbox: the part")
+            .base
+            .build
+            .clone();
+        plan_recipe_payment(
+            world.resource::<GameItems>(),
+            (&recipe, 0),
+            &stock,
+            stock_cr,
+            &own,
+            own_cr,
+        )
+        .unwrap_or_else(|refusal| panic!("hull_page_sandbox: Place pays {part}: {refusal:?}"))
+    }
+
+    /// Every chip drawn carries no hover, on itself, inside it or around it.
+    fn assert_no_chip_hover(world: &mut World) -> usize {
+        let chips: Vec<Entity> = world
+            .query_filtered::<Entity, With<StateChip>>()
+            .iter(world)
+            .collect();
+        for &chip in &chips {
+            let inside = nodes_under(world, chip);
+            let around = std::iter::successors(Some(chip), |&at| {
+                world.get::<ChildOf>(at).map(ChildOf::parent)
+            });
+            let hover: Vec<&str> = inside
+                .into_iter()
+                .chain(around)
+                .filter_map(|at| world.get::<Tooltip>(at).map(|tip| tip.0.as_str()))
+                .collect();
+            assert!(
+                hover.is_empty(),
+                "hull_page_sandbox: a chip has a hover: {hover:?}"
+            );
+        }
+        chips.len()
+    }
+
+    /// The detail card's head: whether the chip stands on the name's row, at
+    /// the head's right end, clear of the name; with the boxes read.
+    fn head_row(world: &World, name: &str) -> (bool, String) {
+        let area = named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
+        let detail = world
+            .get::<ChildOf>(area)
+            .expect("the area sits in the detail")
+            .parent();
+        let head = world.get::<Children>(detail).expect("a built detail")[0];
+        let nodes = nodes_under(world, head);
+        let title = text_node(world, &nodes, name)
+            .unwrap_or_else(|| panic!("hull_page_sandbox: the head names {name}"));
+        let chips: Vec<Entity> = nodes
+            .iter()
+            .copied()
+            .filter(|&at| world.get::<StateChip>(at).is_some())
+            .collect();
+        assert_eq!(chips.len(), 1, "hull_page_sandbox: one chip in the head");
+        let [head, title, chip, detail] =
+            [head, title, chips[0], detail].map(|entity| rect(world, entity));
+        let on_row = chip.center().y >= title.min.y
+            && chip.center().y <= title.max.y
+            && (chip.max.x - head.max.x).abs() <= 0.5
+            && title.max.x <= chip.min.x + 0.5
+            && head.max.x <= detail.max.x + 0.5;
+        (
+            on_row,
+            format!("head {head:?}, name {title:?}, chip {chip:?}, detail {detail:?}"),
+        )
+    }
+
+    /// What the detail card shows in one Preparation state.
+    #[derive(Clone)]
+    struct Card {
+        part: &'static str,
+        chip: &'static str,
+        /// The verb is Craft, not Place.
+        craft: bool,
+        gate: VerbGate,
+        swap: bool,
+    }
+
+    /// The Raw table under `area`: its head words, then each row's words.
+    fn raw_table(world: &World, area: Entity) -> Option<(Vec<String>, Vec<Vec<String>>)> {
+        let table = found(world, area, CRAFT_RAW)?;
+        let (mut head, mut rows) = (Vec::new(), Vec::new());
+        for &child in world.get::<Children>(table).expect("a built table") {
+            let said = words(world, &nodes_under(world, child));
+            if world.get::<TableRow>(child).is_some() {
+                rows.push(said);
+            } else {
+                head.extend(said);
+            }
+        }
+        Some((head, rows))
+    }
+
+    /// The need tiles under `root` that wear the credit tag: the item and the
+    /// count in the tag, which stands at the tile's top right with the mark.
+    fn tagged_tiles(world: &World, root: Entity) -> Vec<(String, u32)> {
+        let mut tagged = Vec::new();
+        for tile in nodes_under(world, root) {
+            if world.get::<RecipeNeedTile>(tile).is_none() {
+                continue;
+            }
+            let Some(tag) = world.get::<Children>(tile).and_then(|children| {
+                children.iter().find(|&child| {
+                    world
+                        .get::<ThemedBorder>(child)
+                        .is_some_and(|border| border.color == UiColorType::Accent)
+                })
+            }) else {
+                continue;
+            };
+            let item = world
+                .get::<Tooltip>(tile)
+                .and_then(|tip| tip.0.lines().next().map(str::to_string))
+                .expect("hull_page_sandbox: a tile names its item");
+            let inside = nodes_under(world, tag);
+            let mark = inside
+                .iter()
+                .copied()
+                .find(|&at| world.get::<ImageNode>(at).is_some())
+                .expect("hull_page_sandbox: the tag has its credit mark");
+            let count = inside
+                .iter()
+                .copied()
+                .find(|&at| world.get::<Text>(at).is_some())
+                .expect("hull_page_sandbox: the tag has its count");
+            let [tile_box, mark_box, count_box] = [tile, mark, count].map(|at| rect(world, at));
+            assert!(
+                mark_box.width() > 0.0
+                    && mark_box.max.x <= count_box.min.x + 0.5
+                    && tile_box.max.x - count_box.max.x <= 6.5
+                    && count_box.min.y - tile_box.min.y <= 6.5,
+                "hull_page_sandbox: the tag of {item} stands at the top right: tile {tile_box:?}, \
+                 mark {mark_box:?}, count {count_box:?}"
+            );
+            let count = world
+                .get::<Text>(count)
+                .and_then(|text| text.0.parse().ok())
+                .expect("hull_page_sandbox: the tag counts");
+            tagged.push((item, count));
+        }
+        tagged.sort();
+        tagged
+    }
+
+    /// A [`VerbGate::Tagged`] verb shows its word right before itself, on its
+    /// row and inside the detail; any other verb has no tag there.
+    fn assert_the_gate_tag(world: &World, detail: Entity, button: Entity, gate: &VerbGate) {
+        let row = world
+            .get::<ChildOf>(button)
+            .expect("a verb sits in its row")
+            .parent();
+        let siblings = world.get::<Children>(row).expect("a filled verb row");
+        let before = siblings
+            .iter()
+            .position(|each| each == button)
+            .and_then(|at| at.checked_sub(1))
+            .map(|at| siblings[at])
+            .filter(|&at| world.get::<GateTagOf>(at).is_some());
+        let VerbGate::Tagged(word) = gate else {
+            assert_eq!(
+                before, None,
+                "hull_page_sandbox: a {gate:?} verb has no tag"
+            );
+            return;
+        };
+        let tag = before.unwrap_or_else(|| panic!("hull_page_sandbox: the verb is tagged {word}"));
+        let said = words(world, &nodes_under(world, tag));
+        assert_eq!(said, [*word], "hull_page_sandbox: the tag word");
+        let [tag, verb, detail] = [tag, button, detail].map(|at| rect(world, at));
+        assert!(
+            tag.width() > 0.0
+                && tag.max.x <= verb.min.x + 0.5
+                && (tag.center().y - verb.center().y).abs() <= 2.0
+                && tag.min.x >= detail.min.x
+                && verb.max.x <= detail.max.x + 0.5
+                && verb.max.y <= detail.max.y + 0.5,
+            "hull_page_sandbox: {word} stands before its verb: tag {tag:?}, verb {verb:?}, \
+             detail {detail:?}"
+        );
+        info!("hull_page_sandbox: PASS the verb is tagged {said:?}: tag {tag:?}, verb {verb:?}");
+    }
+
+    /// The balance the station had before [`refused_crafts`] filled it.
+    #[derive(Resource)]
+    struct StationBalance(u32);
+
+    fn change_the_hold(world: &mut World, items: &[(&str, u32)], add: bool) {
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
+        let designs = world.resource::<GameItems>().clone();
+        let mut hold = world
+            .get_mut::<ShipInventory>(player)
+            .expect("hull_page_sandbox: a hold");
+        for &(item, count) in items {
+            if add {
+                hold.add(&designs, &item.into(), count);
+            } else {
+                hold.remove(&item.into(), count);
+            }
+        }
+    }
+
+    fn change_the_storage(world: &mut World, add: bool) {
+        let station = station_void::station_root(world, STATION_ID)
+            .expect("hull_page_sandbox: the waystation is up");
+        let designs = world.resource::<GameItems>().clone();
+        let mut storage = world
+            .get_mut::<StationStorage>(station)
+            .expect("hull_page_sandbox: the waystation stores");
+        for (item, count) in CAPACITOR_INPUTS {
+            if add {
+                storage.add(&designs, &item.into(), count);
+            } else {
+                storage.remove(&item.into(), count);
+            }
+        }
+    }
+
+    /// The rations that [`fill_the_hold`] added.
+    #[derive(Resource)]
+    struct Filler(u32);
+
+    /// Leave less room in the hold than one Capacitor weighs, with Rations,
+    /// and put its inputs in the station's Storage: crafting from there adds
+    /// the Capacitor to the load and takes nothing off it.
+    fn fill_the_hold(world: &mut World) {
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
+        let items = world.resource::<GameItems>();
+        let hold = world
+            .get::<ShipInventory>(player)
+            .expect("hull_page_sandbox: a hold");
+        let each = items.design(&FILLER.into()).mass_g;
+        let count = hold.free_g(items) / each;
+        let free = hold.free_g(items) - count * each;
+        let made = items.design(&"Capacitor".into()).mass_g;
+        assert!(
+            count > 0 && free < made,
+            "hull_page_sandbox: {count} {FILLER} leave {free} g, under {made} g"
+        );
+        info!("hull_page_sandbox: filling the hold with {count} {FILLER}, {free} g free");
+        world.insert_resource(Filler(count));
+        change_the_hold(world, &[(FILLER, count)], true);
+        change_the_storage(world, true);
+    }
+
+    fn empty_the_filler(world: &mut World) {
+        let count = world.resource::<Filler>().0;
+        change_the_hold(world, &[(FILLER, count)], false);
+        change_the_storage(world, false);
+    }
+
+    fn set_station_balance(world: &mut World, credits: u32) -> u32 {
+        let station = station_void::station_root(world, STATION_ID)
+            .expect("hull_page_sandbox: the waystation is up");
+        let mut balance = world
+            .get_mut::<ShipCredits>(station)
+            .expect("hull_page_sandbox: a station balance");
+        std::mem::replace(&mut balance.0, credits)
+    }
+
+    /// A step that waits for the verb `name` to read `wanted`.
+    fn wait_for_gate(
+        script: AutopilotPlugin<GameStates>,
+        step: &'static str,
+        act: fn(&mut World),
+        name: &'static str,
+        wanted: VerbGate,
+    ) -> AutopilotPlugin<GameStates> {
+        let seen = wanted.clone();
+        script
+            .step(format!("hull page sandbox: {step}"))
+            .on_enter(act)
+            .until(when(move |world| gate(world, name).as_ref() == Some(&seen)))
+            .diagnose(move |world| format!("{name} {:?}, wanted {wanted:?}", gate(world, name)))
+            .deadline(BEAT_SECS)
+            .add()
+    }
+
+    /// The three refusals that tag a verb, from the Unavailable Mining Beam,
+    /// each by disclosed walk state that is taken back after its frame:
+    /// `HOLD` on Craft with a full hold, `PRICE` on Craft when the craft fees
+    /// would not fit the station's balance, and `PRICE` on Place when the
+    /// price of a covered part would not.
+    fn refused_crafts(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = wait_for_gate(
+            script,
+            "fill the hold, the Capacitor inputs in Storage",
+            fill_the_hold,
+            HULL_CRAFT,
+            VerbGate::Tagged("HOLD"),
+        );
+        let script = check_card(
+            script,
+            Card {
+                part: CRAFTED_PART,
+                chip: "Unavailable",
+                craft: true,
+                gate: VerbGate::Tagged("HOLD"),
+                swap: false,
+            },
+            "hull-catalogue-hold",
+        );
+        let script = wait_for_gate(
+            script,
+            "empty the filler",
+            empty_the_filler,
+            HULL_CRAFT,
+            VerbGate::Disabled,
+        );
+        let script = wait_for_gate(
+            script,
+            "put the Capacitor chain's ores in the hold",
+            |world| change_the_hold(world, &CAPACITOR_ORES, true),
+            HULL_CRAFT,
+            VerbGate::Ready,
+        );
+        let script = wait_for_gate(
+            script,
+            "fill the station's balance",
+            |world| {
+                let before = set_station_balance(world, u32::MAX);
+                world.insert_resource(StationBalance(before));
+            },
+            HULL_CRAFT,
+            VerbGate::Tagged("PRICE"),
+        );
+        let script = check_card(
+            script,
+            Card {
+                part: CRAFTED_PART,
+                chip: "Unavailable",
+                craft: true,
+                gate: VerbGate::Tagged("PRICE"),
+                swap: false,
+            },
+            "hull-catalogue-price-craft",
+        );
+        let script = check_card(
+            pick(script, "All", HELD_PART),
+            Card {
+                part: HELD_PART,
+                chip: "Unavailable",
+                craft: false,
+                gate: VerbGate::Tagged("PRICE"),
+                swap: true,
+            },
+            "hull-catalogue-price-place",
+        );
+        let script = wait_for_gate(
+            script,
+            "give the station its balance back",
+            |world| {
+                let before = world.resource::<StationBalance>().0;
+                set_station_balance(world, before);
+            },
+            "HullPlace",
+            VerbGate::Ready,
+        );
+        let script = wait_for_gate(
+            pick(script, "Structure", CRAFTED_PART),
+            "see Craft ready with the ores",
+            |_| {},
+            HULL_CRAFT,
+            VerbGate::Ready,
+        );
+        wait_for_gate(
+            script,
+            "take the ores back",
+            |world| change_the_hold(world, &CAPACITOR_ORES, false),
+            HULL_CRAFT,
+            VerbGate::Disabled,
+        )
+    }
+
+    /// In progress keeps its whole height under a detail taller than its
+    /// share: every row and Cancel stand inside the panel, the column and the
+    /// window, and the detail above takes the rest, at least half, and has
+    /// more content than it shows.
+    fn assert_the_queue_under_a_tall_detail(world: &mut World) {
+        let progress = named(world, HULL_PROGRESS_PANEL).expect("hull_page_sandbox: In progress");
+        let detail = named(world, DETAIL).expect("hull_page_sandbox: the detail");
+        let column = world
+            .get::<ChildOf>(progress)
+            .expect("In progress sits in the column")
+            .parent();
+        assert_eq!(
+            world.get::<ChildOf>(detail).map(ChildOf::parent),
+            Some(column),
+            "hull_page_sandbox: the detail and In progress share a column"
+        );
+        assert_eq!(progress_display(world), Some(Display::Flex));
+        let cancel = named(world, &craft_cancel_name(0)).expect("hull_page_sandbox: Cancel");
+        let nodes = nodes_under(world, progress);
+        assert!(
+            nodes.contains(&cancel),
+            "hull_page_sandbox: Cancel is its row's"
+        );
+        let window = Rect::new(0.0, 0.0, 1920.0, 1080.0);
+        let [panel, held, above] = [progress, column, detail].map(|at| rect(world, at));
+        let inside = |outer: Rect, inner: Rect| {
+            inner.min.x >= outer.min.x - 0.5
+                && inner.min.y >= outer.min.y - 0.5
+                && inner.max.x <= outer.max.x + 0.5
+                && inner.max.y <= outer.max.y + 0.5
+        };
+        assert!(
+            inside(held, panel) && inside(window, held) && above.max.y <= panel.min.y + 0.5,
+            "hull_page_sandbox: In progress stands at the column's foot: panel {panel:?}, \
+             column {held:?}, detail {above:?}"
+        );
+        let mut texts = Vec::new();
+        for &at in &nodes {
+            if let Some(text) = world
+                .get::<Text>(at)
+                .filter(|text| !text.0.trim().is_empty())
+            {
+                let shown = rect(world, at);
+                assert!(
+                    shown.height() > 0.0 && inside(panel, shown),
+                    "hull_page_sandbox: '{}' shows inside In progress: {shown:?}, {panel:?}",
+                    text.0
+                );
+                texts.push(text.0.clone());
+            }
+            // A text span is a child with no box of its own.
+            let Some(computed) = world.get::<ComputedNode>(at) else {
+                continue;
+            };
+            let scrolls = world
+                .get::<Node>(at)
+                .is_some_and(|node| node.overflow.y == OverflowAxis::Scroll);
+            assert!(
+                !scrolls || computed.content_size().y <= computed.size().y + 0.5,
+                "hull_page_sandbox: the queue rows are not clipped: {} in {}",
+                computed.content_size().y,
+                computed.size().y
+            );
+        }
+        assert!(
+            texts.iter().any(|text| text == "Capacitor")
+                && texts.iter().any(|text| text == "Cancel"),
+            "hull_page_sandbox: the row and Cancel: {texts:?}"
+        );
+        let button = rect(world, cancel);
+        assert!(
+            button.height() > 0.0 && inside(panel, button) && inside(window, button),
+            "hull_page_sandbox: Cancel shows whole: {button:?}, {panel:?}"
+        );
+        let squeezed = world
+            .get::<ComputedNode>(progress)
+            .expect("a laid-out panel");
+        assert!(
+            squeezed.content_size().y <= squeezed.size().y + 0.5,
+            "hull_page_sandbox: In progress is not squeezed: {} in {}",
+            squeezed.content_size().y,
+            squeezed.size().y
+        );
+        let computed = world
+            .get::<ComputedNode>(detail)
+            .expect("a laid-out detail");
+        let spare =
+            (computed.content_size().y - computed.size().y) * computed.inverse_scale_factor();
+        assert!(
+            spare > 0.0 && above.height() >= held.height() * 0.5 - 1.0,
+            "hull_page_sandbox: the tall detail overflows its share: {spare} px, {above:?} of \
+             {held:?}"
+        );
+        info!(
+            "hull_page_sandbox: PASS In progress whole under a tall detail at scroll {}: panel \
+             {panel:?}, Cancel {button:?}, texts {texts:?}; detail {above:?} of column {held:?}, \
+             {spare} px past it",
+            detail_scroll(world)
+        );
+    }
+
+    fn detail_spare(world: &World) -> f32 {
+        named(world, DETAIL)
+            .and_then(|detail| world.get::<ComputedNode>(detail))
+            .map_or(0.0, |node| {
+                (node.content_size().y - node.size().y) * node.inverse_scale_factor()
+            })
+    }
+
+    /// With the Capacitor queued, pick the Twin PDC Turret, whose Unavailable
+    /// card is taller than the detail's share: check In progress at the
+    /// detail's head and at its end, and shoot it.
+    fn queue_under_a_tall_detail(
+        script: AutopilotPlugin<GameStates>,
+    ) -> AutopilotPlugin<GameStates> {
+        let script = pick(script, "All", TALL_PART)
+            .step("hull page sandbox: settle the tall detail")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: check In progress under the tall detail")
+            .on_enter(|world: &mut World| {
+                let row = format!("{HULL_PART_PREFIX}{TALL_PART}");
+                let said = texts_under(world, &row);
+                assert!(
+                    said.iter().any(|text| text == "Unavailable"),
+                    "hull_page_sandbox: the Twin PDC reads Unavailable: {said:?}"
+                );
+                assert_the_queue_under_a_tall_detail(world);
+            })
+            .add();
+        shots(script, "hull-catalogue-in-progress-tall")
+            .step("hull page sandbox: point at the tall detail")
+            .each(|world, _, _| keep_hovering_named(DETAIL)(world))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: scroll the tall detail to its end")
+            .each(|world, _, frame| {
+                keep_hovering_named(DETAIL)(world);
+                if frame % 2 == 1 && detail_scroll(world) < detail_spare(world) - 0.5 {
+                    scroll_lines(-1.0)(world);
+                }
+            })
+            .until(when(|world| {
+                detail_scroll(world) >= detail_spare(world) - 0.5
+            }))
+            .diagnose(|world| format!("{} of {}", detail_scroll(world), detail_spare(world)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("hull page sandbox: settle the detail's end")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: check In progress at the detail's end")
+            .on_enter(assert_the_queue_under_a_tall_detail)
+            .add()
+            .step("hull page sandbox: scroll the tall detail back")
+            .each(|world, _, frame| {
+                keep_hovering_named(DETAIL)(world);
+                if frame % 2 == 1 && detail_scroll(world) > 0.0 {
+                    scroll_lines(1.0)(world);
+                }
+            })
+            .until(when(|world| detail_scroll(world) == 0.0))
+            .diagnose(|world| format!("scroll {}", detail_scroll(world)))
+            .deadline(BEAT_SECS)
+            .add()
+    }
+
+    /// The detail card of `card`, top to bottom, as the approved layout draws
+    /// its Preparation state.
+    fn assert_card(world: &mut World, card: Card) {
+        let chips = assert_no_chip_hover(world);
+        let name = part_name(world, card.part);
+        let payment = (card.chip == "Buy").then(|| payment_of(world, card.part));
+        let state = card.chip;
+        let (on_row, boxes) = head_row(world, &name);
+        assert!(
+            on_row,
+            "hull_page_sandbox: {state} {name}: the chip stands on the head row: {boxes}"
+        );
+        let area = named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
+        let detail = world
+            .get::<ChildOf>(area)
+            .expect("the area sits in the detail")
+            .parent();
+        let parts = world
+            .get::<Children>(detail)
+            .expect("a built detail")
+            .to_vec();
+        let nodes = nodes_under(world, detail);
+        let said = words(world, &nodes);
+        let head_words = words(world, &nodes_under(world, parts[0]));
+        assert!(
+            head_words.iter().any(|word| word == state),
+            "hull_page_sandbox: the chip reads {state}: {head_words:?}"
+        );
+        let (verb, other) = if card.craft {
+            (HULL_CRAFT, "HullPlace")
+        } else {
+            ("HullPlace", HULL_CRAFT)
+        };
+        assert!(
+            found(world, detail, other).is_none(),
+            "hull_page_sandbox: {state} shows one verb, not {other}"
+        );
+        let button = found(world, detail, verb)
+            .unwrap_or_else(|| panic!("hull_page_sandbox: {state} shows {verb}"));
+        let gate = world.get::<VerbGate>(button).cloned();
+        assert_eq!(
+            gate,
+            Some(card.gate.clone()),
+            "hull_page_sandbox: {state} {verb}"
+        );
+        assert_eq!(
+            world.get::<InteractionDisabled>(button).is_some(),
+            card.gate != VerbGate::Ready,
+            "hull_page_sandbox: {state} {verb} takes a press only while Ready"
+        );
+        assert_the_gate_tag(world, detail, button, &card.gate);
+        let swap = found(world, detail, "HullSwap");
+        assert_eq!(swap.is_some(), card.swap, "hull_page_sandbox: {state} Swap");
+        if let Some(swap) = swap {
+            let (swap, verb) = (rect(world, swap), rect(world, button));
+            assert!(
+                (swap.center().y - verb.center().y).abs() <= 1.0 && swap.max.x <= verb.min.x,
+                "hull_page_sandbox: Swap sits beside the verb: {swap:?}, {verb:?}"
+            );
+        }
+        // An Unavailable Place has every part covered: nothing to craft.
+        let craft_state = card.craft && matches!(state, "Craft" | "Unavailable");
+        let figures = ["Total time", "Cost"].map(|word| said.iter().any(|each| each == word));
+        assert_eq!(
+            figures, [craft_state; 2],
+            "hull_page_sandbox: {state} Total time and Cost: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|word| {
+                let word = word.to_ascii_lowercase();
+                word == "needs"
+                    || word == "makes"
+                    || word.starts_with("buys")
+                    || word.contains("materials needed")
+            }),
+            "hull_page_sandbox: {state} has no old label: {said:?}"
+        );
+        let recipe = world.get::<Children>(area).expect("a built recipe area")[0];
+        let tags = tagged_tiles(world, recipe);
+        let mut bought: Vec<(String, u32)> = payment.as_ref().map_or_else(Vec::new, |payment| {
+            payment
+                .bought
+                .iter()
+                .map(|(item, &count)| (item_name(world, item), count))
+                .collect()
+        });
+        bought.sort();
+        assert_eq!(
+            tags, bought,
+            "hull_page_sandbox: {state} tags what Place buys"
+        );
+        assert_eq!(
+            tagged_tiles(world, area),
+            bought,
+            "hull_page_sandbox: {state} tags the section recipe alone"
+        );
+        let raw = raw_table(world, area);
+        assert_eq!(
+            raw.is_some(),
+            craft_state || state == "Buy",
+            "hull_page_sandbox: {state} Raw table"
+        );
+        if let (Some(payment), Some((head, rows))) = (&payment, &raw) {
+            let column = |word: &str| {
+                head.iter()
+                    .position(|each| each == word)
+                    .unwrap_or_else(|| {
+                        panic!("hull_page_sandbox: the Raw head has {word}: {head:?}")
+                    })
+            };
+            let mut items: Vec<ItemDesignId> = payment
+                .from_hold
+                .keys()
+                .chain(payment.bought.keys())
+                .cloned()
+                .collect();
+            items.sort();
+            items.dedup();
+            assert_eq!(
+                rows.len(),
+                items.len(),
+                "hull_page_sandbox: Buy Raw rows: {rows:?}"
+            );
+            for (item, row) in items.iter().zip(rows) {
+                let held = payment.from_hold.get(item).copied().unwrap_or(0);
+                let buys = payment.bought.get(item).copied().unwrap_or(0);
+                let cell = |count: u32| {
+                    if count == 0 {
+                        "-".to_string()
+                    } else {
+                        count.to_string()
+                    }
+                };
+                assert_eq!(row.len(), head.len(), "hull_page_sandbox: {head:?} {row:?}");
+                assert_eq!(
+                    [
+                        &row[column("Item")],
+                        &row[column("Need")],
+                        &row[column("Storage")],
+                        &row[column("Craft")],
+                        &row[column("Buy")],
+                        &row[column("Missing")],
+                    ],
+                    [
+                        &item_name(world, item),
+                        &cell(held + buys),
+                        &cell(held),
+                        &"-".to_string(),
+                        &cell(buys),
+                        &"-".to_string(),
+                    ],
+                    "hull_page_sandbox: the Buy Raw row"
+                );
+            }
+        }
+        // The Craft head and the chain, outside the Raw table, whose head has
+        // a Craft column.
+        let table = found(world, area, CRAFT_RAW);
+        let chain = found(world, area, CRAFT_CHAIN);
+        let outside: Vec<Entity> = nodes_under(world, area)
+            .into_iter()
+            .filter(|&at| {
+                !std::iter::successors(Some(at), |&at| {
+                    world.get::<ChildOf>(at).map(ChildOf::parent)
+                })
+                .any(|at| Some(at) == table)
+            })
+            .collect();
+        let craft_head = text_node(world, &outside, "Craft");
+        assert_eq!(
+            (craft_head.is_some(), chain.is_some()),
+            (craft_state, craft_state),
+            "hull_page_sandbox: {state} Craft head and chain"
+        );
+        let mut order = vec![("head", parts[0])];
+        let mut mark = |word: &'static str, at: Option<Entity>| {
+            if let Some(at) = at {
+                order.push((word, at));
+            }
+        };
+        mark("preview", found(world, detail, "HullPartPreview"));
+        mark("Size", text_node(world, &nodes, "Size"));
+        mark("Against", text_node(world, &nodes, "Against"));
+        mark("verb", Some(button));
+        mark("Total time", text_node(world, &nodes, "Total time"));
+        mark(
+            "Cost",
+            text_node(world, &nodes, "Cost").filter(|_| craft_state),
+        );
+        mark("recipe", Some(recipe));
+        mark("Craft", craft_head);
+        mark("chain", chain);
+        mark("Raw", text_node(world, &nodes_under(world, area), "Raw"));
+        mark("Raw table", table);
+        let tops: Vec<(&str, f32)> = order
+            .iter()
+            .map(|&(word, at)| (word, rect(world, at).min.y))
+            .collect();
+        assert!(
+            tops.windows(2).all(|pair| pair[0].1 < pair[1].1),
+            "hull_page_sandbox: {state} order: {tops:?}"
+        );
+        let panel = world
+            .get::<ComputedNode>(detail)
+            .expect("a laid-out detail");
+        let scale = panel.inverse_scale_factor();
+        let spare = (panel.content_size().y - panel.size().y) * scale;
+        let figures: Vec<&String> = said
+            .iter()
+            .skip_while(|word| *word != "Total time")
+            .take_while(|_| craft_state)
+            .take(6)
+            .collect();
+        let tiles: Vec<String> = nodes_under(world, recipe)
+            .into_iter()
+            .filter(|&at| world.get::<RecipeNeedTile>(at).is_some())
+            .filter_map(|at| {
+                world
+                    .get::<Tooltip>(at)
+                    .map(|tip| tip.0.replace('\n', ", "))
+            })
+            .collect();
+        let over = nodes_under(world, recipe)
+            .into_iter()
+            .find(|&at| world.get::<RecipeArrowOver>(at).is_some())
+            .and_then(|at| world.get::<Text>(at))
+            .map(|text| text.0.clone());
+        let chain_words = chain.map(|chain| words(world, &nodes_under(world, chain)));
+        info!(
+            "hull_page_sandbox: PASS {state} card of {name}: {verb} {:?}, Swap {}, figures \
+             {figures:?}, tiles {tiles:?}, over {over:?}, tags {tags:?}, chain {chain_words:?}, \
+             Raw {raw:?}; order {tops:?}; {boxes}; detail content minus panel {spare} px; \
+             {chips} chips with no hover",
+            gate, card.swap
+        );
+    }
+
+    const DETAIL: &str = "HullCatalogueDetail";
+
+    /// The whole Raw table stands inside the detail panel.
+    fn raw_in_view(world: &World) -> bool {
+        match (ui_node_rect(world, CRAFT_RAW), ui_node_rect(world, DETAIL)) {
+            (Some(raw), Some(detail)) => raw.min.y >= detail.min.y && raw.max.y <= detail.max.y,
+            _ => false,
+        }
+    }
+
+    fn detail_scroll(world: &World) -> f32 {
+        named(world, DETAIL)
+            .and_then(|detail| world.get::<ScrollPosition>(detail))
+            .map_or(0.0, |scroll| scroll.0.y)
+    }
+
+    /// The Unavailable card is taller than the panel: turn the wheel over it
+    /// until the whole Raw table shows, check its Missing cells, shoot it and
+    /// turn back to the head.
+    fn scroll_to_the_raw_table(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step("hull page sandbox: point at the detail panel")
+            .each(|world, _, _| keep_hovering_named(DETAIL)(world))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: scroll the detail to the Raw table")
+            .each(|world, _, frame| {
+                keep_hovering_named(DETAIL)(world);
+                if frame % 2 == 1 && !raw_in_view(world) {
+                    scroll_lines(-1.0)(world);
+                }
+            })
+            .until(when(raw_in_view))
+            .diagnose(|world| {
+                format!(
+                    "raw {:?}, detail {:?}",
+                    ui_node_rect(world, CRAFT_RAW),
+                    ui_node_rect(world, DETAIL)
+                )
+            })
+            .deadline(BEAT_SECS)
+            .add()
+            .step("hull page sandbox: settle the Raw table")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: check the Missing cells")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    raw_in_view(world),
+                    "hull_page_sandbox: the Raw table stays in view"
+                );
+                let area =
+                    named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
+                let (head, rows) = raw_table(world, area).expect("hull_page_sandbox: a Raw table");
+                let missing = head
+                    .iter()
+                    .position(|word| word == "Missing")
+                    .expect("hull_page_sandbox: the Raw head has Missing");
+                let short: Vec<&Vec<String>> =
+                    rows.iter().filter(|row| row[missing] != "-").collect();
+                assert!(
+                    !short.is_empty(),
+                    "hull_page_sandbox: Unavailable lists what is missing: {rows:?}"
+                );
+                info!(
+                    "hull_page_sandbox: PASS the wheel brought the Raw table into the detail \
+                     panel at scroll {}: Missing {short:?}",
+                    detail_scroll(world)
+                );
+            })
+            .add();
+        shots(script, "hull-catalogue-unavailable-raw")
+            .step("hull page sandbox: scroll the detail back to its head")
+            .each(|world, _, frame| {
+                keep_hovering_named(DETAIL)(world);
+                if frame % 2 == 1 && detail_scroll(world) > 0.0 {
+                    scroll_lines(1.0)(world);
+                }
+            })
+            .until(when(|world| detail_scroll(world) == 0.0))
+            .diagnose(|world| format!("scroll {}", detail_scroll(world)))
+            .deadline(BEAT_SECS)
+            .add()
+    }
+
+    /// The check of one card as a script step.
+    fn check_card(
+        script: AutopilotPlugin<GameStates>,
+        card: Card,
+        stem: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step(format!("hull page sandbox: settle {stem} card"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!("hull page sandbox: check {stem} card"))
+            .on_enter(move |world: &mut World| assert_card(world, card.clone()))
+            .add();
+        shots(script, stem)
+    }
+
+    /// Click the filter option `label`, then the row of `part`.
+    fn pick(
+        script: AutopilotPlugin<GameStates>,
+        label: &'static str,
+        part: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        script
+            .click_named(
+                &format!("hull page sandbox: filter to {label} for {part}"),
+                &format!("{HULL_PART_FILTER_PREFIX}{label}"),
+                when(move |world| ui_node_present(format!("{HULL_PART_PREFIX}{part}"))(world)),
+                BEAT_SECS,
+            )
+            .step(format!(
+                "hull page sandbox: let the {label} rows fill for {part}"
+            ))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                &format!("hull page sandbox: pick {part} under {label}"),
+                &format!("{HULL_PART_PREFIX}{part}"),
+                when(move |world| {
+                    world.resource::<HullRuntime>().catalogue_picked() == Some(part)
+                        && ui_node_present(HULL_CRAFT_CARD)(world)
+                }),
+                BEAT_SECS,
+            )
+    }
+
+    /// What a Place from the catalogue starts from.
+    #[derive(Resource, Clone)]
+    struct Placing {
+        payment: RecipePayment,
+        own: (ShipInventory, u32),
+        stock: (ShipInventory, u32),
+        sections: usize,
+        shown: String,
+        aims: Vec<Vec3>,
+    }
+
+    fn live_sections(world: &World) -> usize {
+        let Some(player) = player(world) else {
+            return 0;
+        };
+        world.get::<Children>(player).map_or(0, |children| {
+            children
+                .iter()
+                .filter(|&child| world.get::<SectionMarker>(child).is_some())
+                .count()
+        })
+    }
+
+    /// A point beside each free socket of each live design section.
+    fn free_socket_aims(world: &mut World) -> Vec<Vec3> {
+        let (design, children) = world
+            .query_filtered::<(&ShipDesignSections, &Children), With<PlayerSpaceshipMarker>>()
+            .iter(world)
+            .next()
+            .expect("hull_page_sandbox: the player's design");
+        let live: Vec<&str> = children
+            .iter()
+            .filter_map(|child| world.get::<EntityId>(child))
+            .map(|id| id.0.as_str())
+            .collect();
+        let placed: Vec<RefitPlacedSection<'_>> = design
+            .0
+            .iter()
+            .map(|section| RefitPlacedSection {
+                position: section.position,
+                rotation: section.rotation,
+                config: &section.config,
+                working: true,
+            })
+            .collect();
+        design
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(_, section)| live.contains(&section.id.as_str()))
+            .flat_map(|(index, section)| {
+                free_link_points(&placed, index)
+                    .into_iter()
+                    .map(move |point| {
+                        let (socket, _) = link_point_pose(
+                            section.position,
+                            section.rotation,
+                            &section.config.base.link_points[point],
+                        );
+                        socket.lerp(section.position, 0.15)
+                    })
+            })
+            .collect()
+    }
+
+    /// Read the books, the shown price and the free sockets before Place.
+    fn note_the_place(world: &mut World) {
+        let part = PDC_KINETIC_TURRET_SECTION_ID;
+        let payment = payment_of(world, part);
+        let station = station_void::station_root(world, STATION_ID)
+            .expect("hull_page_sandbox: the waystation is up");
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
+        let area = named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
+        let shown = nodes_under(world, area)
+            .into_iter()
+            .find(|&at| world.get::<RecipeArrowOver>(at).is_some())
+            .and_then(|at| world.get::<Text>(at))
+            .map(|text| text.0.clone())
+            .expect("hull_page_sandbox: the card shows a price");
+        let digits: String = shown.chars().filter(char::is_ascii_digit).collect();
+        assert_eq!(
+            digits.parse::<u32>().ok(),
+            Some(payment.price_cr),
+            "hull_page_sandbox: the card shows the price Place charges: {shown}"
+        );
+        let placing = Placing {
+            own: books(world, player),
+            stock: books(world, station),
+            sections: live_sections(world),
+            aims: free_socket_aims(world),
+            payment,
+            shown,
+        };
+        world.insert_resource(placing);
+    }
+
+    /// The add took the shown price, the hold's parts and the bought parts.
+    fn assert_the_charge(world: &mut World) {
+        let before = world.resource::<Placing>().clone();
+        let station = station_void::station_root(world, STATION_ID)
+            .expect("hull_page_sandbox: the waystation is up");
+        let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
+        let (own, own_cr) = books(world, player);
+        let (stock, stock_cr) = books(world, station);
+        let price = before.payment.price_cr;
+        assert_eq!(
+            (own_cr, stock_cr),
+            (before.own.1 - price, before.stock.1 + price),
+            "hull_page_sandbox: Place charged the shown {}",
+            before.shown
+        );
+        for (item, &count) in &before.payment.from_hold {
+            assert_eq!(
+                own.count(item),
+                before.own.0.count(item) - count,
+                "hold {item:?}"
+            );
+        }
+        for (item, &count) in &before.payment.bought {
+            assert_eq!(
+                stock.count(item),
+                before.stock.0.count(item) - count,
+                "stock {item:?}"
+            );
+            assert_eq!(
+                own.count(item),
+                before.own.0.count(item),
+                "hold keeps {item:?}"
+            );
+        }
+        assert_eq!(live_sections(world), before.sections + 1);
+        info!(
+            "hull_page_sandbox: PASS Place charged {} (shown {}): balance {} to {own_cr}, \
+             station {} to {stock_cr}, from hold {:?}, bought {:?}, sections {} to {}",
+            price,
+            before.shown,
+            before.own.1,
+            before.stock.1,
+            before.payment.from_hold,
+            before.payment.bought,
+            before.sections,
+            live_sections(world)
+        );
+    }
+
+    /// Buy on the kinetic PDC, then Place: add it at a free socket, check the
+    /// charge and put the part away.
+    fn place_a_bought_part(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let part = PDC_KINETIC_TURRET_SECTION_ID;
+        let script = check_card(
+            pick(script, "All", part),
+            Card {
+                part,
+                chip: "Buy",
+                craft: false,
+                gate: VerbGate::Ready,
+                swap: false,
+            },
+            "hull-catalogue-buy-pdc",
+        );
+        let script = script
+            .step("hull page sandbox: note the books before Place")
+            .on_enter(note_the_place)
+            .until(frames(1))
+            .add()
+            .click_named(
+                "hull page sandbox: press Place on Buy",
+                "HullPlace",
+                when(|world| {
+                    world.resource::<HeldPart>().id() == Some(PDC_KINETIC_TURRET_SECTION_ID)
+                }),
+                BEAT_SECS,
+            )
+            .step("hull page sandbox: let the Sections view return")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: aim the ghost at a free socket")
+            .each(|world, _, frame| {
+                if hull_ghost_aim(world).is_some_and(|(_, _, valid)| valid) || frame % 6 != 0 {
+                    return;
+                }
+                let aims = &world.resource::<Placing>().aims;
+                let aim = aims[(frame / 6) as usize % aims.len()];
+                if let Some(pixel) = hull_view_window_px(world, aim) {
+                    move_cursor(pixel)(world);
+                }
+            })
+            .until(when(|world| {
+                hull_ghost_aim(world).is_some_and(|(_, _, valid)| valid)
+            }))
+            .diagnose(|world| format!("aim {:?}", hull_ghost_aim(world)))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("hull page sandbox: press on the ghost")
+            .on_enter(press_mouse(MouseButton::Left))
+            .until(pointer_pressed())
+            .deadline(BEAT_SECS)
+            .add()
+            .step("hull page sandbox: release on the ghost")
+            .on_enter(release_mouse(MouseButton::Left))
+            .until(when(|world| {
+                live_sections(world) > world.resource::<Placing>().sections
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("hull page sandbox: settle the placed part")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: check the charge")
+            .on_enter(assert_the_charge)
+            .add();
+        shots(script, "hull-catalogue-placed")
+            .step("hull page sandbox: Esc puts the part away")
+            .on_enter(press_key(KeyCode::Escape))
+            .until(when(|world| world.resource::<HeldPart>().id().is_none()))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("hull page sandbox: let Esc up")
+            .on_enter(release_key(KeyCode::Escape))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+    }
+
+    /// The rows of the sweep: each part, then whether its head held the chip.
+    #[derive(Resource, Default)]
+    struct Sweep {
+        parts: Vec<String>,
+        at: usize,
+        since: u32,
+        read: Vec<(String, bool, String)>,
+    }
+
+    /// Pick one row after another and read each card's head.
+    fn sweep_the_heads(world: &mut World, _elapsed: f32, frame: u32) {
+        let (parts, at, since) = {
+            let sweep = world.resource::<Sweep>();
+            (sweep.parts.clone(), sweep.at, sweep.since)
+        };
+        let Some(part) = parts.get(at) else {
+            return;
+        };
+        let row = format!("{HULL_PART_PREFIX}{part}");
+        match frame - since {
+            0 => hover_named(row)(world),
+            3 => press_mouse(MouseButton::Left)(world),
+            6 => release_mouse(MouseButton::Left)(world),
+            15 => {
+                assert_eq!(
+                    world.resource::<HullRuntime>().catalogue_picked(),
+                    Some(part.as_str()),
+                    "hull_page_sandbox: the click picks {part}"
+                );
+                let name = part_name(world, part);
+                let (on_row, boxes) = head_row(world, &name);
+                let mut sweep = world.resource_mut::<Sweep>();
+                sweep.read.push((name, on_row, boxes));
+                sweep.at += 1;
+                sweep.since = frame + 1;
+            }
+            _ => {}
+        }
+    }
+
+    /// Every listed part's card keeps its chip on the head row at the right.
+    fn assert_the_sweep(world: &mut World) {
+        let read = &world.resource::<Sweep>().read;
+        for (name, on_row, boxes) in read {
+            let verdict = if *on_row { "PASS" } else { "FAIL" };
+            info!("hull_page_sandbox: {verdict} head row of {name}: {boxes}");
+        }
+        let off: Vec<&String> = read
+            .iter()
+            .filter(|(_, on_row, _)| !on_row)
+            .map(|(name, ..)| name)
+            .collect();
+        assert!(
+            off.is_empty(),
+            "hull_page_sandbox: the chip leaves the head row for {off:?}"
+        );
+        info!(
+            "hull_page_sandbox: PASS the chip holds the head row on all {} parts",
+            read.len()
+        );
+    }
+
+    /// Open the Catalogue again, sweep every row's head, shoot the longest
+    /// name and judge the sweep.
+    fn sweep_the_catalogue(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .click_named(
+                "hull page sandbox: open the Catalogue for the sweep",
+                &format!("{HULL_VIEW_PREFIX}Catalogue"),
+                when(|world| ui_node_present(format!("{HULL_PART_FILTER_PREFIX}All"))(world)),
+                BEAT_SECS,
+            )
+            .step("hull page sandbox: settle the reopened Catalogue")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "hull page sandbox: filter to All for the sweep",
+                &format!("{HULL_PART_FILTER_PREFIX}All"),
+                when(|world| ui_node_present(format!("{HULL_PART_PREFIX}{HELD_PART}"))(world)),
+                BEAT_SECS,
+            )
+            .step("hull page sandbox: list the rows")
+            .on_enter(|world: &mut World| {
+                let mut parts: Vec<String> = world
+                    .query::<&Name>()
+                    .iter(world)
+                    .filter_map(|name| name.as_str().strip_prefix(HULL_PART_PREFIX))
+                    .map(str::to_string)
+                    .collect();
+                parts.sort_by_key(|part| std::cmp::Reverse(part_name(world, part).len()));
+                info!("hull_page_sandbox: {} rows to sweep", parts.len());
+                world.insert_resource(Sweep {
+                    parts,
+                    // Step frames count from 1.
+                    since: 1,
+                    ..default()
+                });
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("hull page sandbox: sweep the heads")
+            .each(sweep_the_heads)
+            .until(when(|world| {
+                let sweep = world.resource::<Sweep>();
+                sweep.at == sweep.parts.len()
+            }))
+            .diagnose(|world| {
+                let sweep = world.resource::<Sweep>();
+                format!("row {} of {:?}", sweep.at, sweep.parts)
+            })
+            .deadline(BEAT_SECS * 3.0)
+            .add()
+            .step("hull page sandbox: pick the longest name")
+            .on_enter(|world: &mut World| {
+                let first = world.resource::<Sweep>().parts[0].clone();
+                click_named(format!("{HULL_PART_PREFIX}{first}"))(world);
+            })
+            .until(pointer_pressed())
+            .deadline(BEAT_SECS)
+            .add()
+            .step("hull page sandbox: let the longest name up")
+            .on_enter(release_mouse(MouseButton::Left))
+            .until(frames(SETTLE_FRAMES))
+            .add();
+        shots(script, "hull-catalogue-long-name")
+            .step("hull page sandbox: judge the sweep")
+            .on_enter(assert_the_sweep)
+            .add()
+    }
+
     /// Under All, the Light Hull Section's row reads Ready and the PDC,
-    /// whose recipe is not aboard, reads Buy; the Buy chip's hover lists the
-    /// parts it buys, each with its count, then the row's price.
+    /// whose recipe is not aboard, reads Buy; the legend and the rows' chips
+    /// have no hover.
     fn assert_the_preparation(world: &mut World) {
         let held = texts_under(world, &format!("{HULL_PART_PREFIX}{HELD_PART}"));
         assert!(
@@ -567,42 +1939,13 @@ mod smoke {
             bought.iter().any(|text| text == "Buy"),
             "hull_page_sandbox: a part with no recipe aboard reads Buy: {bought:?}"
         );
-        let hover = tooltips_under(world, &pdc);
-        assert!(
-            hover.iter().any(|tip| {
-                tip.starts_with("Buys ")
-                    && tip.contains(" x")
-                    && tip.ends_with(" cr")
-                    && bought.iter().any(|text| tip.ends_with(&format!("; {text} cr")))
-            }),
-            "hull_page_sandbox: the Buy hover lists the buys and the row's price: {hover:?} {bought:?}"
-        );
-        info!("hull_page_sandbox: PASS the Preparation column: {held:?}, {bought:?}, {hover:?}");
+        let chips = assert_no_chip_hover(world);
+        info!("hull_page_sandbox: PASS the Preparation column: {held:?}, {bought:?}; {chips} chips with no hover");
     }
 
-    /// The picked Light Hull Section's Craft card counts each part as `xN`
-    /// with no held count; with every part held nothing is missing, so the
-    /// card shows no Materials needed, Raw or Craft; with an empty craft
-    /// queue no In progress shows; the detail renders one preview.
+    /// With an empty craft queue no In progress shows under the picked held
+    /// part; the detail renders one preview and Swap names the bow.
     fn assert_the_catalogue(world: &mut World) {
-        let card = texts_under(world, HULL_CRAFT_CARD);
-        assert!(
-            card.iter().any(|text| text.trim() == "x")
-                && !card.iter().any(|text| text.trim() == "have"),
-            "hull_page_sandbox: the Craft card counts each part as xN: {card:?}"
-        );
-        assert!(
-            card.first()
-                .is_some_and(|text| text.eq_ignore_ascii_case("craft"))
-                && !card.iter().any(|text| text.eq_ignore_ascii_case("recipe"))
-                && !card.iter().any(|text| {
-                    ["materials needed", "raw"]
-                        .iter()
-                        .any(|missing| text.eq_ignore_ascii_case(missing))
-                })
-                && named(world, HULL_CRAFT).is_none(),
-            "hull_page_sandbox: a held part shows no missing-parts plan: {card:?}"
-        );
         let progress = named(world, HULL_PROGRESS_PANEL)
             .expect("hull_page_sandbox: the side column has its In progress panel");
         assert_eq!(
@@ -620,7 +1963,7 @@ mod smoke {
             swap.iter().any(|text| text.contains(&code)),
             "hull_page_sandbox: Swap names the selected {code}: {swap:?}"
         );
-        info!("hull_page_sandbox: PASS the Craft card and Swap {code}: {card:?}");
+        info!("hull_page_sandbox: PASS Swap {code}, one preview, no In progress");
     }
 
     /// The player ship's craft queue: each step's id and recipe.
@@ -643,49 +1986,8 @@ mod smoke {
             .map(|node| node.display)
     }
 
-    /// [`CRAFTED_PART`]'s row before the walk hands the Capacitor inputs:
-    /// Unavailable, its hover a short reason.
-    fn assert_the_unavailable_part(world: &mut World) {
-        let row = format!("{HULL_PART_PREFIX}{CRAFTED_PART}");
-        let texts = texts_under(world, &row);
-        let hover = tooltips_under(world, &row);
-        assert!(
-            texts.iter().any(|text| text == "Unavailable")
-                && hover.iter().any(|tip| !tip.is_empty() && tip.len() <= 60),
-            "hull_page_sandbox: the part reads Unavailable with a short reason: {texts:?} {hover:?}"
-        );
-        info!("hull_page_sandbox: PASS Unavailable with a short hover: {hover:?}");
-    }
-
-    /// With the Capacitor inputs aboard, [`CRAFTED_PART`] reads Craft, its
-    /// hover plain, and Craft is ready under Materials needed.
-    fn assert_the_craft_part(world: &mut World) {
-        let row = format!("{HULL_PART_PREFIX}{CRAFTED_PART}");
-        let hover = tooltips_under(world, &row);
-        assert!(
-            texts_under(world, &row).iter().any(|text| text == "Craft")
-                && hover.iter().any(|tip| tip == "Missing parts craftable"),
-            "hull_page_sandbox: the part reads Craft: {hover:?}"
-        );
-        let card = texts_under(world, HULL_CRAFT_CARD);
-        assert!(
-            gate(world, HULL_CRAFT) == Some(VerbGate::Ready)
-                && card
-                    .iter()
-                    .any(|text| text.eq_ignore_ascii_case("materials needed"))
-                && card.iter().any(|text| text == "Capacitor"),
-            "hull_page_sandbox: Craft is ready for the Capacitor: {card:?}"
-        );
-        assert_eq!(
-            progress_display(world),
-            Some(Display::None),
-            "hull_page_sandbox: no In progress before Craft"
-        );
-        info!("hull_page_sandbox: PASS the part reads Craft and Craft is ready: {card:?}");
-    }
-
-    /// One Craft queued the Capacitor alone, never the section; the row reads
-    /// Queued and In progress shows the step.
+    /// One Craft queued the Capacitor alone, an ordinary component and never
+    /// the section; the row reads Queued and In progress shows the step.
     fn assert_the_queued_part(world: &mut World) {
         let steps = queue(world);
         assert!(
@@ -712,7 +2014,15 @@ mod smoke {
                 && !progress.iter().any(|text| text.contains("Mining Beam")),
             "hull_page_sandbox: In progress lists the Capacitor, not the section: {progress:?}"
         );
-        info!("hull_page_sandbox: PASS Craft queued one Capacitor, In progress: {progress:?}");
+        assert!(
+            steps
+                .iter()
+                .all(|(_, recipe)| !recipe.contains(CRAFTED_PART)),
+            "hull_page_sandbox: no step makes the section: {steps:?}"
+        );
+        info!(
+            "hull_page_sandbox: PASS Craft queued {steps:?}, no section, In progress: {progress:?}"
+        );
     }
 
     /// Cancel emptied the queue: In progress hides and the part reads Craft.
@@ -991,10 +2301,41 @@ mod smoke {
             .step("hull page sandbox: check the Catalogue")
             .on_enter(assert_the_catalogue)
             .add();
-        let script = shots(script, "hull-catalogue")
-            .step("hull page sandbox: check the Unavailable part")
-            .on_enter(assert_the_unavailable_part)
-            .add()
+        let script = check_card(
+            script,
+            Card {
+                part: HELD_PART,
+                chip: "Ready",
+                craft: false,
+                gate: VerbGate::Ready,
+                swap: true,
+            },
+            "hull-catalogue",
+        );
+        let script = check_card(
+            pick(script, "All", BASIC_THRUSTER_SECTION_ID),
+            Card {
+                part: BASIC_THRUSTER_SECTION_ID,
+                chip: "Buy",
+                craft: false,
+                gate: VerbGate::Ready,
+                swap: false,
+            },
+            "hull-catalogue-buy",
+        );
+        let script = check_card(
+            pick(script, "Structure", CRAFTED_PART),
+            Card {
+                part: CRAFTED_PART,
+                chip: "Unavailable",
+                craft: true,
+                gate: VerbGate::Disabled,
+                swap: false,
+            },
+            "hull-catalogue-unavailable",
+        );
+        let script = scroll_to_the_raw_table(refused_crafts(script));
+        let script = script
             .step("hull page sandbox: hand the Capacitor inputs")
             .on_enter(|world: &mut World| {
                 let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
@@ -1018,33 +2359,49 @@ mod smoke {
                 &format!("{HULL_PART_PREFIX}{CRAFTED_PART}"),
                 when(|world| {
                     world.resource::<HullRuntime>().catalogue_picked() == Some(CRAFTED_PART)
-                        && ui_node_present(HULL_CRAFT)(world)
+                        && gate(world, HULL_CRAFT) == Some(VerbGate::Ready)
                 }),
                 BEAT_SECS,
-            )
-            .step("hull page sandbox: let the Craft block fill")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("hull page sandbox: check Craft")
-            .on_enter(assert_the_craft_part)
-            .add()
-            .click_named(
-                "hull page sandbox: Craft the missing part",
-                HULL_CRAFT,
-                when(|world| !queue(world).is_empty()),
-                BEAT_SECS,
-            )
-            .step("hull page sandbox: let In progress show")
-            .until(ui_node_present(HULL_PROGRESS_PANEL))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("hull page sandbox: settle In progress")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("hull page sandbox: check Queued and In progress")
-            .on_enter(assert_the_queued_part)
-            .add();
-        let script = shots(script, "hull-catalogue-queued")
+            );
+        let script = check_card(
+            script,
+            Card {
+                part: CRAFTED_PART,
+                chip: "Craft",
+                craft: true,
+                gate: VerbGate::Ready,
+                swap: false,
+            },
+            "hull-catalogue-craft",
+        )
+        .click_named(
+            "hull page sandbox: Craft the missing part",
+            HULL_CRAFT,
+            when(|world| !queue(world).is_empty()),
+            BEAT_SECS,
+        )
+        .step("hull page sandbox: let In progress show")
+        .until(ui_node_present(HULL_PROGRESS_PANEL))
+        .deadline(BEAT_SECS)
+        .add()
+        .step("hull page sandbox: settle In progress")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("hull page sandbox: check Queued and In progress")
+        .on_enter(assert_the_queued_part)
+        .add();
+        let script = check_card(
+            script,
+            Card {
+                part: CRAFTED_PART,
+                chip: "Queued",
+                craft: false,
+                gate: VerbGate::Disabled,
+                swap: false,
+            },
+            "hull-catalogue-queued",
+        );
+        let script = queue_under_a_tall_detail(script)
             // The walk queues no other craft, so the Capacitor is step 0.
             .step("hull page sandbox: find the step's Cancel")
             .until(when(|world| {
@@ -1064,7 +2421,8 @@ mod smoke {
             .add()
             .step("hull page sandbox: check the cancel")
             .on_enter(assert_the_cancelled_part)
-            .add()
+            .add();
+        let script = place_a_bought_part(script)
             .click_named(
                 "hull page sandbox: back to Sections",
                 &format!("{HULL_VIEW_PREFIX}Sections"),
@@ -1124,6 +2482,6 @@ mod smoke {
                 );
             })
             .add();
-        shots(script, "hull-scroll-end")
+        sweep_the_catalogue(shots(script, "hull-scroll-end"))
     }
 }

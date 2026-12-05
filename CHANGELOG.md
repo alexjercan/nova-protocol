@@ -156,7 +156,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
 - Hull page: the ship you fly. Sections lists Hull %, Damaged and Missing above zero, jobs, a key row, Repair and Remove; Catalogue lists parts with a 3D preview, Swap and Place.
-- Hull Catalogue Preparation: Ready, Buy, Queued, Craft or Unavailable, with a short hover. Craft queues only the parts hold, station and queue lack; the Craft view's In progress panel sits below.
+- Hull Catalogue card: Ready, Buy, Queued, Craft or Unavailable, with one slot for Place or Craft. Buy tags bought parts and lists Raw. Craft queues only missing parts; In progress below.
 - Section mass reads in tonnes, 1 t per solid 1x1x1 cell, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
 - Repair is a recipe card: plates as xN, name and held on hover, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.

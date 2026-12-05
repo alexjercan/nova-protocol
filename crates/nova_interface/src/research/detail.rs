@@ -155,6 +155,7 @@ fn spawn_station(
                 tone: category_color(pack.category),
                 need: pack.queue,
                 tally: RecipeTallyType::Have(pack.have),
+                bought: None,
             };
             let tone = if need.is_short() {
                 UiColorType::Danger
@@ -409,6 +410,7 @@ fn spawn_research(
                     tone: category_color(pack.category),
                     need: pack.need,
                     tally: RecipeTallyType::Have(pack.have),
+                    bought: None,
                 })
                 .collect(),
             over,

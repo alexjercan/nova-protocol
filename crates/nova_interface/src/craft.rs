@@ -325,7 +325,8 @@ pub(crate) enum CraftSourceType {
 pub(crate) struct RawColumnsType {
     /// Own ships docked here are a source.
     ships: bool,
-    /// The docked partner trades, so the plan can buy.
+    /// The Buy column: a craft plan can buy while the docked partner trades;
+    /// [`place_raw`] always draws it.
     buy: bool,
 }
 
@@ -484,8 +485,9 @@ impl RawRow {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RawView {
     columns: RawColumnsType,
-    /// Each item the chain takes in craft order, then each item the craft
-    /// asks for.
+    /// A craft plan's rows: each item the chain takes in craft order, each
+    /// item the craft asks for, then each uncraftable one. [`place_raw`]'s
+    /// rows: the recipe parts in id order, with no asked item.
     rows: Vec<RawRow>,
 }
 
@@ -924,14 +926,6 @@ pub(crate) fn parts_build<'r>(
 /// Why the Hull catalogue cannot make a section's parts ready now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PartsRefusalType {
-    /// Place can never pay for the parts the holds cover, as
-    /// [`plan_recipe_payment`] refuses: its price is past any ship balance
-    /// ([`RecipePaymentRefusalType::InsufficientCredits`] against
-    /// `u32::MAX`), or the station's balance cannot take it
-    /// ([`RecipePaymentRefusalType::CreditOverflow`]). A missing part takes
-    /// the craft path instead, and the player's own balance is Place's
-    /// separate price check.
-    Payment(RecipePaymentRefusalType),
     /// No recipe that runs here makes a missing part: the first, in id
     /// order, with its missing units.
     Uncraftable { item: ItemDesignId, count: u32 },
@@ -999,7 +993,7 @@ impl PartsBuild<'_> {
     /// here makes follows as a Raw row of Missing units. Nothing held,
     /// bought for Place or owed by the queue counts. `None` while nothing is
     /// to build, or while no plan at all can be made, so no empty Raw table
-    /// shows; the Preparation chip then gives the reason.
+    /// shows.
     pub(crate) fn rows(
         &self,
         recipes: &GameRecipes,
@@ -1088,6 +1082,42 @@ impl CraftSite {
                     .collect()
             }),
         }
+    }
+}
+
+/// The Raw table of what Place takes and buys by `payment` at `site`: one row
+/// per part, in id order, with the units from the ship's hold under Storage
+/// and the units from the station's stock under Buy. The Buy column shows
+/// whether or not the docked partner trades, as Place buys from its stock.
+pub(crate) fn place_raw(payment: &RecipePayment, items: &GameItems, site: &CraftSite) -> RawView {
+    let parts: BTreeSet<&ItemDesignId> = payment
+        .from_hold
+        .keys()
+        .chain(payment.bought.keys())
+        .collect();
+    let units = |taken: &std::collections::BTreeMap<ItemDesignId, u32>, item: &ItemDesignId| {
+        taken.get(item).copied().unwrap_or(0)
+    };
+    RawView {
+        columns: RawColumnsType {
+            buy: true,
+            ..RawColumnsType::of(site)
+        },
+        rows: parts
+            .into_iter()
+            .map(|item| {
+                let design = items.design(item);
+                RawRow {
+                    name: design.name.clone(),
+                    category: design.category,
+                    storage: units(&payment.from_hold, item),
+                    ships: 0,
+                    made: 0,
+                    bought: units(&payment.bought, item),
+                    short: 0,
+                }
+            })
+            .collect(),
     }
 }
 
@@ -1847,11 +1877,11 @@ fn spawn_card(head: &mut ChildSpawnerCommands, card: &CardView) {
 }
 
 /// Spawn a step chain, one row per step; then the Raw table under its
-/// head. The Raw table runs in craft order: one row per item the chain
-/// takes, then each asked item's row. A row reads the units it takes
+/// head, its rows in [`RawView`] order. A row reads the units it takes
 /// (Need), then where they come from: Storage, Ships, made by a step
-/// (Craft), estimated to buy (Buy) and covered by nothing (Missing, in the
-/// danger tone), a dim `-` for none. The column heads name each source; the
+/// (Craft), bought (Buy: a craft plan's estimate, exact from [`place_raw`])
+/// and covered by nothing (Missing, in the danger tone), a dim `-` for
+/// none. The column heads name each source; the
 /// head has no hover. Every Raw name shows in full on hover, since a long
 /// one ends in `...`.
 pub(crate) fn spawn_steps_and_raw(
