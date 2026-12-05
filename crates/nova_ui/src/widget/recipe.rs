@@ -1,6 +1,7 @@
 //! The recipe card: one look for everything that turns goods into goods or
 //! into a repair. Needs on the left, an arrow with the time (or the cost)
-//! in the middle, what it makes or gives on the right.
+//! in the middle, what it makes or gives on the right. The sides carry the
+//! labels `Needs` and the out label (`Makes`, `Gives`), or none at all.
 //!
 //! A need tile shows `xN`, what one run takes. A tile's name ends where the
 //! tile does, so every tile's tooltip names the whole item; a need tile with
@@ -164,8 +165,9 @@ pub struct RecipeSpec {
     pub under: String,
     /// The share of the run done, while it runs.
     pub progress: Option<f32>,
-    /// The out side's label: `Makes`, `Gives`.
-    pub out_label: &'static str,
+    /// The out side's label, `Makes` or `Gives`, with `Needs` over the
+    /// needs; `None` labels neither side and lifts the arrow to the tiles.
+    pub out_label: Option<&'static str>,
     /// The outputs.
     pub outs: Vec<RecipeOut>,
 }
@@ -248,12 +250,17 @@ pub fn recipe_card(spec: RecipeSpec) -> impl Bundle {
             },
             Children::spawn((
                 Spawn(side(
-                    Some("Needs"),
+                    out_label.map(|_| "Needs"),
                     needs.into_iter().map(need_tile).collect::<Vec<_>>(),
                 )),
-                Spawn(arrow(over, under, progress, ARROW_DROP)),
+                Spawn(arrow(
+                    over,
+                    under,
+                    progress,
+                    if out_label.is_some() { ARROW_DROP } else { 0.0 },
+                )),
                 Spawn(side(
-                    Some(out_label),
+                    out_label,
                     outs.into_iter().map(out_tile).collect::<Vec<_>>(),
                 )),
             )),

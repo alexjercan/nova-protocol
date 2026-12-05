@@ -280,7 +280,7 @@ fn a_recipe_card_keeps_its_height_with_or_without_an_under_line() {
         over: "40 s".to_string(),
         under: under.to_string(),
         progress: None,
-        out_label: "Makes",
+        out_label: Some("Makes"),
         outs: vec![RecipeOut::count(
             "Steel",
             Handle::default(),

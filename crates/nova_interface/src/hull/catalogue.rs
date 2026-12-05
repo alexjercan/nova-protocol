@@ -1362,7 +1362,7 @@ fn spawn_part_detail(
                 over: row.price_cr.map_or_else(|| "-".to_string(), cr_text),
                 under: String::new(),
                 progress: None,
-                out_label: "Makes",
+                out_label: Some("Makes"),
                 outs: vec![RecipeOut::count(
                     &row.name,
                     icons.section(row.family),

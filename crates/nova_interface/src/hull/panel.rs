@@ -879,7 +879,7 @@ fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipeSpec
         over: format!("{} s", card.secs),
         under: String::new(),
         progress: None,
-        out_label: "Gives",
+        out_label: Some("Gives"),
         outs: vec![RecipeOut {
             name: card.code.clone(),
             icon: icons.section(card.family),

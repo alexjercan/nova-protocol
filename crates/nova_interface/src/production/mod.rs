@@ -7,10 +7,11 @@
 //! Missing, Time left), then a `+` row per station the Station select shows:
 //! the station, the slot it buys next and its price. A press arms the buy
 //! and spends nothing: the detail panel shows the station, the slot, the
-//! price and the balance, with Cancel and Confirm, and only Confirm buys the
-//! slot ([`StationLedgerCommand::BuySlot`] at the armed price, which the
-//! ledger refuses if the price has changed), after it reads the station's
-//! next slot, its price and the balance again and finds them as armed. Esc,
+//! price and the balance, with Cancel and Confirm, and only Confirm or a
+//! second press on the armed row buys the slot
+//! ([`StationLedgerCommand::BuySlot`] at the armed price, which the ledger
+//! refuses if the price has changed), after it reads the station's next
+//! slot, its price and the balance again and finds them as armed. Esc,
 //! Cancel, any other press, a pane switch, closing the interface, a change
 //! of the slot or the price and a balance short of it disarm it
 //! ([`ProductionRuntime::armed`]). The row is dim and takes no press while
@@ -515,8 +516,8 @@ fn spawn_table(
 
 /// One station's `+` row: the station, `+`, and Buy slot at its price. A
 /// press arms the buy, which the detail panel confirms, and spends nothing;
-/// the row stays selected while armed. A row the balance does not cover is
-/// dim and takes no press.
+/// the row stays selected while armed, and a second press on it buys as
+/// Confirm does. A row the balance does not cover is dim and takes no press.
 fn spawn_add_slot_row(table: &mut ChildSpawnerCommands, add: &AddSlotRow, armed: bool) {
     let mut entity = table.spawn((
         Name::new(format!("{PRODUCTION_ADD_SLOT_PREFIX}{}", add.station)),
@@ -553,9 +554,27 @@ fn spawn_add_slot_row(table: &mut ChildSpawnerCommands, add: &AddSlotRow, armed:
     let add = add.clone();
     entity.observe(
         move |_activate: On<Activate>,
+              reads: StationsReads,
               mut runtime: ResMut<ProductionRuntime>,
+              mut writer: MessageWriter<StationLedgerCommand>,
               bank: Option<Res<SoundBank<UiSfx>>>,
               mut commands: Commands| {
+            // The second press confirms here, not through the Confirm
+            // button: a quick double press can land before Confirm spawns.
+            if runtime
+                .armed
+                .as_ref()
+                .is_some_and(|armed| armed.station == add.station)
+            {
+                buy_armed_slot(
+                    &reads,
+                    &mut runtime,
+                    &mut writer,
+                    bank.as_deref(),
+                    &mut commands,
+                );
+                return;
+            }
             runtime.armed = Some(add.clone());
             play_menu_select(&mut commands, bank.as_deref());
         },

@@ -793,7 +793,7 @@ fn spawn_rebuild_card(
         over: view.over.clone(),
         under: String::new(),
         progress: None,
-        out_label: "Gives",
+        out_label: Some("Gives"),
         outs: vec![RecipeOut::count(
             &view.code,
             icons.section(view.family),

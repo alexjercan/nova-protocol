@@ -4,6 +4,7 @@
 //! and Stop on a slot that runs one, above the slot's recipe card. While a
 //! `+` row's buy is armed, the panel shows that buy in place of the slot:
 //! the slot and its station, Price and You have, then Cancel and Confirm.
+//! Confirm, or a second press on the armed row, buys it.
 
 use bevy::{prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -200,11 +201,7 @@ pub(crate) fn spawn_buy_slot(panel: &mut ChildSpawnerCommands, add: &AddSlotRow,
     });
 }
 
-/// Buy the armed slot: read the station's `+` row again and raise
-/// [`StationLedgerCommand::BuySlot`] at the armed price only while it reads
-/// as armed, the same slot at the same price that the balance covers; else
-/// buy nothing and buzz. Either way the buy disarms. The ledger refuses the
-/// buy if the price changes before it applies.
+/// Confirm buys the armed slot ([`buy_armed_slot`]).
 fn on_buy_slot_confirm(
     _activate: On<Activate>,
     reads: StationsReads,
@@ -212,6 +209,28 @@ fn on_buy_slot_confirm(
     mut writer: MessageWriter<StationLedgerCommand>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
+) {
+    buy_armed_slot(
+        &reads,
+        &mut runtime,
+        &mut writer,
+        bank.as_deref(),
+        &mut commands,
+    );
+}
+
+/// Buy the armed slot, for Confirm and for a second press on the armed `+`
+/// row alike: read the station's `+` row again and raise
+/// [`StationLedgerCommand::BuySlot`] at the armed price only while it reads
+/// as armed, the same slot at the same price that the balance covers; else
+/// buy nothing and buzz. Either way the buy disarms. The ledger refuses the
+/// buy if the price changes before it applies.
+pub(crate) fn buy_armed_slot(
+    reads: &StationsReads,
+    runtime: &mut ProductionRuntime,
+    writer: &mut MessageWriter<StationLedgerCommand>,
+    bank: Option<&SoundBank<UiSfx>>,
+    commands: &mut Commands,
 ) {
     let Some(armed) = runtime.armed.take() else {
         return;
@@ -225,15 +244,16 @@ fn on_buy_slot_confirm(
             station: armed.station,
             price_cr: armed.price_cr,
         });
-        play_menu_select(&mut commands, bank.as_deref());
+        play_menu_select(commands, bank);
     } else {
-        play_menu_deny(&mut commands, bank.as_deref());
+        play_menu_deny(commands, bank);
     }
 }
 
 /// Recipe: on an empty slot the recipe table alone; on a slot that runs a
 /// recipe, Running or Blocked, its name and Stop, which empties the slot
-/// ([`StationLedgerCommand::Make`] with no recipe). Then the recipe card.
+/// ([`StationLedgerCommand::Make`] with no recipe). Then the recipe card,
+/// its sides unlabeled as in Inventory Craft.
 /// The table is the panel's last part, so a long one scrolls with the
 /// detail panel and pushes no control out of view.
 fn spawn_recipe(
@@ -304,7 +324,7 @@ fn spawn_recipe(
             over,
             under,
             progress: run.left_secs.map(|_| run.progress),
-            out_label: "Makes",
+            out_label: None,
             outs: vec![RecipeOut::count(
                 out,
                 icons.category(*category),

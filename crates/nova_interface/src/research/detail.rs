@@ -413,7 +413,7 @@ fn spawn_research(
             over,
             under,
             progress: arrow,
-            out_label: "Makes",
+            out_label: Some("Makes"),
             outs: vec![RecipeOut {
                 name: row.name.clone(),
                 icon: icons.category(category),

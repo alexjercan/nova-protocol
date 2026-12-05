@@ -34,7 +34,7 @@
 //! 5. in Production the `+` row under HOME's slots arms the buy of slot 5:
 //!    the detail shows its price, your balance, Cancel and Confirm, and
 //!    nothing is spent. `Esc`, Cancel or any other button cancels it;
-//!    Confirm buys the slot.
+//!    Confirm, or a second press on the `+` row, buys the slot.
 //!
 //! ```text
 //! nix develop --command cargo run --example production_sandbox --features debug
@@ -48,7 +48,9 @@
 //! that Buy slot stays up for the fifth at the list's last step on, clicks
 //! HOME's `+` row and checks that it arms the buy and spends nothing
 //! (`production-buy-armed.png`), cancels it with `Esc`, arms it again and
-//! Confirms, and checks that HOME has five slots. Before the Stations tab it shoots
+//! Confirms, checks that HOME has five slots, then double-presses the `+`
+//! row and checks that the first press spends nothing and the pair buys one
+//! slot at its quote. Before the Stations tab it shoots
 //! `production-game.png` and, in the Hardware theme,
 //! `production-game-hardware.png` with `NOVA_CAPTURE=1`. Then it stops
 //! OUTPOST's slot, checks that its recipe table holds Steel muted and disabled, and
@@ -208,7 +210,10 @@ fn stage_the_slots(world: &mut World) {
 mod smoke {
     use std::sync::Arc;
 
-    use bevy::ui::UiGlobalTransform;
+    use bevy::{
+        ecs::message::{MessageCursor, Messages},
+        ui::UiGlobalTransform,
+    };
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
@@ -225,7 +230,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{EllipsisText, TableRow, Tooltip, TooltipPanel},
+        prelude::{EllipsisText, RecipeNeedTile, RecipeOutTile, TableRow, Tooltip, TooltipPanel},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -340,6 +345,82 @@ mod smoke {
         format!("{PRODUCTION_ADD_SLOT_PREFIX}{}", body_id(HOME_ID))
     }
 
+    /// The rapid double press on HOME's `+` row: slot 6's price when it
+    /// began, the balance then, and every buy of a HOME slot written since.
+    #[derive(Resource)]
+    struct RapidBuy {
+        quote_cr: u32,
+        credits_cr: u32,
+        cursor: MessageCursor<StationLedgerCommand>,
+        buys: Vec<u32>,
+    }
+
+    /// Add the prices of the HOME slot buys written since the last read.
+    fn read_buys(world: &mut World) {
+        world.resource_scope(|world, mut rapid: Mut<RapidBuy>| {
+            let messages = world.resource::<Messages<StationLedgerCommand>>();
+            let RapidBuy { cursor, buys, .. } = &mut *rapid;
+            buys.extend(cursor.read(messages).filter_map(|command| match command {
+                StationLedgerCommand::BuySlot { station, price_cr }
+                    if *station == body_id(HOME_ID) =>
+                {
+                    Some(*price_cr)
+                }
+                _ => None,
+            }));
+        });
+    }
+
+    /// Between the presses, after the first one's release: no buy is
+    /// written, HOME keeps five slots and the balance is whole.
+    fn assert_the_first_press_spent_nothing(world: &mut World) {
+        let rapid = world.resource::<RapidBuy>();
+        assert!(
+            rapid.buys.is_empty(),
+            "production_sandbox: the first press writes no buy: {:?}",
+            rapid.buys
+        );
+        assert_eq!(
+            ships_stations_void::player_credits(world),
+            rapid.credits_cr,
+            "production_sandbox: the first press spends nothing"
+        );
+        assert_eq!(
+            books(world, HOME_ID).map(|books| books.slots.len()),
+            Some(5),
+            "production_sandbox: the first press buys no slot"
+        );
+        info!("production_sandbox: PASS the first of a double press spends nothing");
+    }
+
+    /// After the double press: one buy at the quote, one slot more, the
+    /// balance down by the quote, and nothing left armed.
+    fn assert_one_buy_at_the_quote(world: &mut World) {
+        read_buys(world);
+        let rapid = world.resource::<RapidBuy>();
+        let (quote_cr, credits_cr) = (rapid.quote_cr, rapid.credits_cr);
+        assert_eq!(
+            rapid.buys,
+            [quote_cr],
+            "production_sandbox: the double press writes one buy at the quote"
+        );
+        assert_eq!(
+            books(world, HOME_ID).map(|books| books.slots.len()),
+            Some(6),
+            "production_sandbox: the double press buys one slot"
+        );
+        assert_eq!(
+            ships_stations_void::player_credits(world),
+            credits_cr - quote_cr,
+            "production_sandbox: the double press spends the quote once"
+        );
+        assert!(
+            rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
+            "production_sandbox: the buy leaves nothing armed"
+        );
+        info!("production_sandbox: PASS a double press on + buys one slot at {quote_cr} cr");
+    }
+
     /// The armed `+` row bought nothing: HOME keeps four slots, and the
     /// detail shows slot 5's price, the balance, Cancel and Confirm.
     fn assert_the_armed_buy(world: &mut World) {
@@ -420,15 +501,38 @@ mod smoke {
             world,
             nova_protocol::nova_interface::production::prelude::PRODUCTION_DETAIL,
         );
-        for word in ["Torpedo", "Steel", "Makes"] {
+        for word in ["Torpedo", "Steel", "x", "2"] {
             assert!(
                 detail.iter().any(|text| text == word),
                 "production_sandbox: the detail reads {word}: {detail:?}"
             );
         }
+        for word in ["Needs", "Makes"] {
+            assert!(
+                !detail.iter().any(|text| text == word),
+                "production_sandbox: the recipe card labels no side, as Craft's: {detail:?}"
+            );
+        }
+        let mut tiles = world.query_filtered::<
+            (&UiGlobalTransform, Has<RecipeNeedTile>),
+            Or<(With<RecipeNeedTile>, With<RecipeOutTile>)>,
+        >();
+        let (needs, outs): (Vec<_>, Vec<_>) = tiles.iter(world).partition(|(_, need)| *need);
+        let need_x = needs
+            .iter()
+            .map(|(at, _)| at.translation.x)
+            .fold(f32::MIN, f32::max);
+        let out_x = outs
+            .iter()
+            .map(|(at, _)| at.translation.x)
+            .fold(f32::MAX, f32::min);
+        assert!(
+            !needs.is_empty() && !outs.is_empty() && need_x < out_x,
+            "production_sandbox: the card keeps its tiles, needs left of outs"
+        );
         info!(
             "production_sandbox: PASS the Blocked slot's detail holds its name, Stop and the \
-             recipe card, and no table"
+             unlabeled recipe card, needs left of outs, and no table"
         );
     }
 
@@ -973,6 +1077,69 @@ mod smoke {
                 );
                 info!("production_sandbox: PASS Confirm buys the armed slot once");
             })
+            .until(frames(1))
+            .add()
+            .step("production sandbox: quote HOME's sixth slot")
+            .on_enter(|world: &mut World| {
+                let quote_cr = world
+                    .resource::<GamePriceTable>()
+                    .0
+                    .stations
+                    .next_slot_price_cr(5)
+                    .expect("production_sandbox: slot 6 has a price");
+                let cursor = world
+                    .resource::<Messages<StationLedgerCommand>>()
+                    .get_cursor_current();
+                let credits_cr = ships_stations_void::player_credits(world);
+                world.insert_resource(RapidBuy {
+                    quote_cr,
+                    credits_cr,
+                    cursor,
+                    buys: Vec::new(),
+                });
+            })
+            .until(frames(1))
+            .add()
+            // Press, release, press, release on four frames in a row, as
+            // `double_click_named` does, with the first press checked between.
+            .step("production sandbox: double press HOME's + row")
+            .on_enter(click_named(add_row()))
+            .each(|world: &mut World, _, frame| {
+                read_buys(world);
+                match frame {
+                    1 => release_mouse(MouseButton::Left)(world),
+                    2 => {
+                        info!(
+                            "production_sandbox: the second press lands with Confirm {}",
+                            if rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty() {
+                                "not up"
+                            } else {
+                                "up"
+                            }
+                        );
+                        click_named(add_row())(world);
+                    }
+                    3 => {
+                        assert_the_first_press_spent_nothing(world);
+                        release_mouse(MouseButton::Left)(world);
+                    }
+                    _ => {}
+                }
+            })
+            .until(and(frames(4), pointer_released()))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: the double press buys slot 6")
+            .each(|world: &mut World, _, _| read_buys(world))
+            .until(ui_node_present(format!("{PRODUCTION_ROW_PREFIX}HOME-6")))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: settle the double press")
+            .each(|world: &mut World, _, _| read_buys(world))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the double press")
+            .on_enter(assert_one_buy_at_the_quote)
             .until(frames(1))
             .add()
             .step("production sandbox: open OUTPOST's slot")
