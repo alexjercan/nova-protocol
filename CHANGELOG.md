@@ -138,7 +138,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Hull pane lists running repairs with a bar, the time left and Cancel. In flight the speed chip shows the first job, and a notice says how each one ends.
 - The Hull pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The speed chip shows a red SOS icon; a notice says how it ends.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory Craft view: the site's recipes with icons, tiers and costs; the picked item's detail above the queue, which takes at most half and scrolls; Raw: Need, Storage, Ships, Craft, Buy, Missing.
+- Inventory: Craft lists recipes with icons, tiers, costs and Raw counts by source. Craft and Items show the craft queue with Cancel under the detail, in at most half the column.
 - Inventory Craft view: double-click a recipe to Craft it at the amount shown, only while Craft is enabled.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's hold count, its hand-in rule, the Objectives head count and the Inventory result line.

@@ -227,6 +227,9 @@ mod smoke {
 
     use super::*;
 
+    /// The Craft view's mount of the craft queue.
+    const CRAFT_PROGRESS: &str = "CraftProgressPanel";
+
     /// Seconds the walk gives the void to load and the dock to take.
     const LOAD_SECS: f32 = 120.0;
     /// Seconds any later beat may stall before the walk fails it.
@@ -372,12 +375,45 @@ mod smoke {
         )
     }
 
-    fn reach(world: &World, name: &str) -> Option<Reach> {
-        let target = world
-            .try_query::<(Entity, &Name, &InheritedVisibility)>()?
+    /// The entity named `name` under the node named `panel`. The Craft view
+    /// and the Items view mount the craft queue under the same names, so a
+    /// queue node is looked up in the panel on screen.
+    fn node_in(world: &World, panel: &str, name: &str) -> Option<Entity> {
+        let root = world
+            .try_query::<(Entity, &Name)>()?
             .iter(world)
-            .find(|(_, each, shown)| each.as_str() == name && shown.get())
-            .map(|(entity, ..)| entity)?;
+            .find(|(_, each)| each.as_str() == panel)
+            .map(|(entity, _)| entity)?;
+        let mut stack = vec![root];
+        while let Some(entity) = stack.pop() {
+            if world
+                .get::<Name>(entity)
+                .is_some_and(|each| each.as_str() == name)
+            {
+                return Some(entity);
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter());
+            }
+        }
+        None
+    }
+
+    /// The visible node called `name`, under the node named `panel` if one
+    /// is given.
+    fn reach(world: &World, panel: Option<&str>, name: &str) -> Option<Reach> {
+        let target = match panel {
+            Some(panel) => node_in(world, panel, name).filter(|entity| {
+                world
+                    .get::<InheritedVisibility>(*entity)
+                    .is_some_and(|shown| shown.get())
+            })?,
+            None => world
+                .try_query::<(Entity, &Name, &InheritedVisibility)>()?
+                .iter(world)
+                .find(|(_, each, shown)| each.as_str() == name && shown.get())
+                .map(|(entity, ..)| entity)?,
+        };
         let viewport = ancestors(world, target).find(|at| {
             world
                 .get::<Node>(*at)
@@ -393,8 +429,8 @@ mod smoke {
     /// Why the node called `name` is not wholly on screen: nothing visible
     /// carries the name, no wheel viewport holds it, or its viewport is at
     /// the end it must travel to.
-    fn reach_diagnosis(world: &World, name: &str) -> String {
-        let Some(reach) = reach(world, name) else {
+    fn reach_diagnosis(world: &World, panel: Option<&str>, name: &str) -> String {
+        let Some(reach) = reach(world, panel, name) else {
             return format!("nothing visible is named `{name}`");
         };
         let Some(viewport) = reach.viewport else {
@@ -429,41 +465,59 @@ mod smoke {
         /// whole node is on screen, the pointer over the viewport's shown
         /// part as a player's is. A node already on screen passes at once.
         fn into_view(self, label: &str, name: String) -> Self;
+
+        /// [`IntoView::into_view`] for the node called `name` under the node
+        /// named `panel`.
+        fn into_view_in(self, label: &str, panel: &'static str, name: String) -> Self;
     }
 
     impl IntoView for AutopilotPlugin<GameStates> {
         fn into_view(self, label: &str, name: String) -> Self {
-            let (wheel, done, diagnose) = (name.clone(), name.clone(), name);
-            self.step(format!("{label}: wheel it into view"))
-                .each(move |world, _, frame| {
-                    let Some(reach) = reach(world, &wheel) else {
-                        return;
-                    };
-                    let Some(viewport) = reach.viewport.filter(|_| !reach.whole()) else {
-                        return;
-                    };
-                    let Some(over) = reach_of(world, viewport) else {
-                        return;
-                    };
-                    move_cursor(over.center())(world);
-                    // A notch every other frame lands on the hover the
-                    // previous frame registered.
-                    if frame % 2 == 1 {
-                        let lines = if reach.target.max.y > reach.shown.max.y {
-                            -1.0
-                        } else {
-                            1.0
-                        };
-                        scroll_lines(lines)(world);
-                    }
-                })
-                .until(when(move |world| {
-                    reach(world, &done).is_some_and(|reach| reach.whole())
-                }))
-                .diagnose(move |world| reach_diagnosis(world, &diagnose))
-                .deadline(BEAT_SECS)
-                .add()
+            wheel_into_view(self, label, None, name)
         }
+
+        fn into_view_in(self, label: &str, panel: &'static str, name: String) -> Self {
+            wheel_into_view(self, label, Some(panel), name)
+        }
+    }
+
+    fn wheel_into_view(
+        script: AutopilotPlugin<GameStates>,
+        label: &str,
+        panel: Option<&'static str>,
+        name: String,
+    ) -> AutopilotPlugin<GameStates> {
+        let (wheel, done, diagnose) = (name.clone(), name.clone(), name);
+        script
+            .step(format!("{label}: wheel it into view"))
+            .each(move |world, _, frame| {
+                let Some(reach) = reach(world, panel, &wheel) else {
+                    return;
+                };
+                let Some(viewport) = reach.viewport.filter(|_| !reach.whole()) else {
+                    return;
+                };
+                let Some(over) = reach_of(world, viewport) else {
+                    return;
+                };
+                move_cursor(over.center())(world);
+                // A notch every other frame lands on the hover the
+                // previous frame registered.
+                if frame % 2 == 1 {
+                    let lines = if reach.target.max.y > reach.shown.max.y {
+                        -1.0
+                    } else {
+                        1.0
+                    };
+                    scroll_lines(lines)(world);
+                }
+            })
+            .until(when(move |world| {
+                reach(world, panel, &done).is_some_and(|reach| reach.whole())
+            }))
+            .diagnose(move |world| reach_diagnosis(world, panel, &diagnose))
+            .deadline(BEAT_SECS)
+            .add()
     }
 
     /// The shown part of a viewport, where the pointer must be for the wheel
@@ -481,6 +535,11 @@ mod smoke {
             .find(|(_, each)| each.as_str() == name)
             .map(|(entity, _)| entity)
             .unwrap_or_else(|| panic!("craft_sandbox: a node named {name}"));
+        texts_of(world, root)
+    }
+
+    /// Every text under `root`, depth first.
+    fn texts_of(world: &World, root: Entity) -> Vec<String> {
         let mut texts = Vec::new();
         let mut stack = vec![root];
         while let Some(entity) = stack.pop() {
@@ -1036,7 +1095,9 @@ mod smoke {
 
     /// Undocked, the steel step waits and shows Dock.
     fn assert_the_dock_chip(world: &mut World) {
-        let row = texts_under(world, &craft_step_name(STEEL_STEP));
+        let step = node_in(world, CRAFT_PROGRESS, &craft_step_name(STEEL_STEP))
+            .expect("craft_sandbox: the steel step is drawn on the Craft view");
+        let row = texts_of(world, step);
         assert!(
             row.contains(&"Dock".to_string()),
             "craft_sandbox: the undocked Station step shows Dock: {row:?}"
@@ -1359,8 +1420,9 @@ mod smoke {
             .until(frames(1))
             .add();
         shots(script, "craft-undocked")
-            .into_view(
+            .into_view_in(
                 "craft sandbox: cancel the steel",
+                CRAFT_PROGRESS,
                 craft_cancel_name(STEEL_STEP),
             )
             .click_named(

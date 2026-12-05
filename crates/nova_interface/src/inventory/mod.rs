@@ -18,7 +18,11 @@
 //! ship, Hold, Items and Value, the hold bar, then one row per filter
 //! category with its items, weight and value.
 //!
-//! Every verb is in the detail panel. A row of your ship shows the verb that
+//! Under the detail panel, in the same column, stands the Craft view's In
+//! progress panel with its Cancel verbs (`crate::craft`), only while the
+//! craft queue holds a step. The detail and the queue scroll apart.
+//!
+//! Every item verb is in the detail panel. A row of your ship shows the verb that
 //! moves it to the Target; a row of the Target shows the verb that brings it
 //! aboard. The rule is by ownership (`verbs`): a partner the player does not
 //! own trades, Sell and Buy; everything else, an owned station, an own ship,

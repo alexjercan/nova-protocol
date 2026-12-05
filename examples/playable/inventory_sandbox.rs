@@ -37,10 +37,16 @@
 //! picked, and a smoke walk checks the summary of the stocked hold, the
 //! Target list, the Sell and Buy verbs, Give to SHOP
 //! Storage, a filter, the read-only HOME Target and the Craft view at SHOP, then undocks, docks at HOME and
-//! checks Give and Take with a Give that moves no credits. With
+//! checks Give and Take with a Give that moves no credits. Before it
+//! leaves SHOP, it reads the queue under the Items detail against the Craft
+//! view's, cancels both chains there with the pointer and finds the detail
+//! filling the column over the empty queue; it wheels the detail and the
+//! queue apart where one overflows. With
 //! `NOVA_CAPTURE=1` it shoots `hold-empty.png`, `hold-full.png`,
 //! `hold-picked.png`, `inventory-items.png`, `inventory-craft-one.png`,
-//! `inventory-craft-max.png`, `inventory-craft.png` and
+//! `inventory-craft-max.png`, `inventory-craft.png`,
+//! `inventory-items-queue.png`, `inventory-items-cancel.png`,
+//! `inventory-craft-cancel.png`, `inventory-items-empty.png` and
 //! `inventory-owned.png`, each again in the Hardware theme
 //! (`-hardware.png`), and exits.
 
@@ -189,6 +195,11 @@ mod smoke {
     const SETTLE_FRAMES: u32 = 20;
     /// Frames a theme switch gets to repaint.
     const THEME_FRAMES: u32 = 30;
+    /// The craft queue's mounts: under the Items detail and on Craft.
+    const ITEMS_PROGRESS: &str = "InventoryProgressPanel";
+    const CRAFT_PROGRESS: &str = "CraftProgressPanel";
+    /// A row of the hold that no Craft takes.
+    const OWN_ROUNDS: &str = "InventoryRowOwnPdcRound";
     /// The draft's verb button.
     const VERB: &str = "InventoryDraftConfirm";
     /// The rows the walk picks.
@@ -216,6 +227,25 @@ mod smoke {
             .iter(world)
             .find(|(_, each)| each.as_str() == name)
             .map(|(entity, _)| entity)
+    }
+
+    /// The entity named `name` under the node named `panel`. The Craft view
+    /// and the Items view mount the craft queue under the same names, so a
+    /// queue node is looked up in the panel on screen.
+    fn node_in(world: &mut World, panel: &str, name: &str) -> Option<Entity> {
+        let mut stack = vec![node(world, panel)?];
+        while let Some(entity) = stack.pop() {
+            if world
+                .get::<Name>(entity)
+                .is_some_and(|each| each.as_str() == name)
+            {
+                return Some(entity);
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter());
+            }
+        }
+        None
     }
 
     /// The texts and spans under `root`, in tree order.
@@ -656,7 +686,7 @@ mod smoke {
                         "inventory_sandbox: {kept} in the Craft panel: {card:?}"
                     );
                 }
-                assert_cancel_whole(world, 1);
+                assert_cancel_whole(world, "CraftProgressPanel", 1);
                 info!("inventory_sandbox: PASS one Hull plate reads its two-step chain and Raw");
             })
             .until(frames(1))
@@ -753,13 +783,15 @@ mod smoke {
                     (2, "Iron plate"),
                     (3, "Hull plate"),
                 ] {
-                    let job = texts_under(world, &craft_step_name(index));
+                    let row = node_in(world, "CraftProgressPanel", &craft_step_name(index))
+                        .unwrap_or_else(|| panic!("inventory_sandbox: step {index} is drawn"));
+                    let job = texts_of(world, row);
                     assert!(
                         job.iter().any(|text| text == name),
                         "inventory_sandbox: In progress step {index} is {name}: {job:?}"
                     );
                 }
-                assert_cancel_whole(world, 3);
+                assert_cancel_whole(world, "CraftProgressPanel", 3);
                 let rows = names_with(world, "CraftRow-");
                 assert!(
                     rows.len() > 3,
@@ -795,13 +827,13 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "inventory-craft");
-        let script = script
-            .click_named(
-                "inventory sandbox: back to Items",
-                &named(INVENTORY_VIEW_PREFIX, "Items"),
-                when(|world| !world.resource::<CraftRuntime>().is_open()),
-                BEAT_SECS,
-            )
+        let script = script.click_named(
+            "inventory sandbox: back to Items",
+            &named(INVENTORY_VIEW_PREFIX, "Items"),
+            when(|world| !world.resource::<CraftRuntime>().is_open()),
+            BEAT_SECS,
+        );
+        let script = items_queue(script)
             .step("inventory sandbox: close the interface and undock")
             .on_enter(|world: &mut World| {
                 world
@@ -928,6 +960,419 @@ mod smoke {
         shots(script, "inventory-owned")
     }
 
+    /// Whether the Items detail reads `text`.
+    fn detail_names(world: &World, text: &str) -> bool {
+        let Some(mut names) = world.try_query::<(Entity, &Name)>() else {
+            return false;
+        };
+        let mut stack: Vec<Entity> = names
+            .iter(world)
+            .filter(|(_, name)| name.as_str() == INVENTORY_DETAIL)
+            .map(|(entity, _)| entity)
+            .collect();
+        while let Some(entity) = stack.pop() {
+            if world.get::<Text>(entity).is_some_and(|each| each.0 == text) {
+                return true;
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter());
+            }
+        }
+        false
+    }
+
+    /// The ids of the player's queued craft steps, front first.
+    fn queue_ids(world: &World) -> Vec<u32> {
+        world
+            .try_query_filtered::<&ShipCraftQueue, With<PlayerSpaceshipMarker>>()
+            .and_then(|mut query| {
+                query
+                    .iter(world)
+                    .next()
+                    .map(|queue| queue.steps.iter().map(|step| step.id).collect())
+            })
+            .unwrap_or_default()
+    }
+
+    /// The border box of `entity` in window logical pixels.
+    fn box_of(world: &World, entity: Entity) -> Rect {
+        let ui_scale = world.get_resource::<UiScale>().map_or(1.0, |scale| scale.0);
+        let node = world.get::<ComputedNode>(entity).expect("a laid-out node");
+        let centre = world
+            .get::<UiGlobalTransform>(entity)
+            .expect("a laid-out node")
+            .translation;
+        let scale = node.inverse_scale_factor() * ui_scale;
+        Rect::from_center_size(centre * scale, node.size() * scale)
+    }
+
+    fn display_of(world: &mut World, name: &str) -> Display {
+        let entity =
+            node(world, name).unwrap_or_else(|| panic!("inventory_sandbox: a node named {name}"));
+        world
+            .get::<Node>(entity)
+            .expect("inventory_sandbox: a UI node")
+            .display
+    }
+
+    /// The queue rows' scrolling viewport of the queue panel `panel`.
+    fn queue_rows(world: &mut World, panel: &str) -> Entity {
+        let root = node(world, panel).unwrap_or_else(|| panic!("inventory_sandbox: {panel}"));
+        let children: Vec<Entity> = world
+            .get::<Children>(root)
+            .expect("inventory_sandbox: a queue panel has a head and rows")
+            .iter()
+            .collect();
+        children
+            .into_iter()
+            .find(|child| {
+                // Every `Node` has a `ScrollPosition`; only the rows scroll.
+                world
+                    .get::<Node>(*child)
+                    .is_some_and(|node| node.overflow.y == bevy::ui::OverflowAxis::Scroll)
+            })
+            .expect("inventory_sandbox: the queue rows scroll")
+    }
+
+    /// Both mounts of the queue read the same steps and the same texts, and
+    /// the queue's steps are `ids`.
+    fn assert_one_queue(world: &mut World, ids: &[u32]) {
+        assert_eq!(queue_ids(world), ids, "inventory_sandbox: the one queue");
+        for id in 0..4 {
+            for panel in [ITEMS_PROGRESS, CRAFT_PROGRESS] {
+                assert_eq!(
+                    node_in(world, panel, &craft_step_name(id)).is_some(),
+                    ids.contains(&id),
+                    "inventory_sandbox: step {id} in {panel}"
+                );
+            }
+        }
+        let items = texts_under(world, ITEMS_PROGRESS);
+        let craft = texts_under(world, CRAFT_PROGRESS);
+        assert_eq!(
+            items, craft,
+            "inventory_sandbox: both queue panels read the same"
+        );
+        info!("inventory_sandbox: PASS both queue panels hold steps {ids:?} and read {items:?}");
+    }
+
+    /// The Items column: the detail over the queue panel, which takes at most
+    /// half and ends inside the column.
+    fn assert_the_items_column(world: &mut World) {
+        assert_eq!(display_of(world, ITEMS_PROGRESS), Display::Flex);
+        let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
+        let queue = node(world, ITEMS_PROGRESS).expect("inventory_sandbox: the queue");
+        let column = world
+            .get::<ChildOf>(detail)
+            .map(ChildOf::parent)
+            .expect("inventory_sandbox: the detail sits in its column");
+        assert_eq!(
+            world.get::<ChildOf>(queue).map(ChildOf::parent),
+            Some(column),
+            "inventory_sandbox: one column holds the detail and the queue"
+        );
+        let (column, detail, queue) = (
+            box_of(world, column),
+            box_of(world, detail),
+            box_of(world, queue),
+        );
+        assert!(
+            detail.height() > 0.0
+                && queue.height() > 0.0
+                && queue.min.y >= detail.max.y - 0.5
+                && (queue.min.x - detail.min.x).abs() <= 0.5
+                && (queue.width() - detail.width()).abs() <= 0.5
+                && queue.height() <= column.height() / 2.0 + 0.5
+                && detail.min.y >= column.min.y - 0.5
+                && queue.max.y <= column.max.y + 0.5,
+            "inventory_sandbox: the queue stands under the detail: column {column:?}, detail \
+             {detail:?}, queue {queue:?}"
+        );
+        info!(
+            "inventory_sandbox: PASS the queue stands under the detail: column {column:?}, \
+             detail {detail:?}, queue {queue:?}"
+        );
+    }
+
+    /// The Items queue shows whole: its rows viewport holds every row, and
+    /// the rows `steps` with the Cancel of each of `tops` lie inside it, the
+    /// panel and the column. Reads the detail's and the queue's heights out.
+    fn assert_the_queue_whole(world: &mut World, steps: &[u32], tops: &[u32]) {
+        let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
+        let queue = node(world, ITEMS_PROGRESS).expect("inventory_sandbox: the queue");
+        let column = world
+            .get::<ChildOf>(detail)
+            .map(ChildOf::parent)
+            .expect("inventory_sandbox: the detail sits in its column");
+        let rows = queue_rows(world, ITEMS_PROGRESS);
+        let content = |world: &World, entity: Entity| {
+            let node = world.get::<ComputedNode>(entity).expect("a laid-out node");
+            node.content_size().y * node.inverse_scale_factor()
+        };
+        let (detail_content, rows_content) = (content(world, detail), content(world, rows));
+        let [column, detail, queue, rows] =
+            [column, detail, queue, rows].map(|entity| box_of(world, entity));
+        let inside = |inner: Rect, outer: Rect| {
+            inner.min.x >= outer.min.x - 0.5
+                && inner.min.y >= outer.min.y - 0.5
+                && inner.max.x <= outer.max.x + 0.5
+                && inner.max.y <= outer.max.y + 0.5
+        };
+        assert!(
+            rows_content <= rows.height() + 0.5 && inside(rows, queue) && inside(queue, column),
+            "inventory_sandbox: the queue shows whole: column {column:?}, queue {queue:?}, rows \
+             {rows:?} holding {rows_content}"
+        );
+        let names = steps
+            .iter()
+            .map(|id| craft_step_name(*id))
+            .chain(tops.iter().map(|id| craft_cancel_name(*id)));
+        for name in names {
+            let entity = node_in(world, ITEMS_PROGRESS, &name)
+                .unwrap_or_else(|| panic!("inventory_sandbox: {name} is drawn"));
+            let own = box_of(world, entity);
+            assert!(
+                own.height() > 0.0 && inside(own, rows) && inside(own, column),
+                "inventory_sandbox: {name} {own:?} is not clipped by {rows:?}"
+            );
+        }
+        info!(
+            "inventory_sandbox: PASS the queue shows whole, steps {steps:?}, Cancel {tops:?}; \
+             heights: column {}, detail {} (content {detail_content}), queue {} (rows {}, \
+             content {rows_content})",
+            column.height(),
+            detail.height(),
+            queue.height(),
+            rows.height()
+        );
+    }
+
+    /// `ui_node_rect` resolves the Cancel of `step` to the Items panel's
+    /// copy, so the click that follows lands there.
+    fn assert_the_aim(world: &mut World, step: u32) {
+        let name = craft_cancel_name(step);
+        let aim = ui_node_rect(world, &name)
+            .unwrap_or_else(|| panic!("inventory_sandbox: {name} is laid out"));
+        let panel = node(world, ITEMS_PROGRESS).expect("inventory_sandbox: the queue");
+        let own = node_in(world, ITEMS_PROGRESS, &name)
+            .unwrap_or_else(|| panic!("inventory_sandbox: {name} in {ITEMS_PROGRESS}"));
+        let (panel, own) = (box_of(world, panel), box_of(world, own));
+        assert!(
+            panel.contains(aim.center()) && own.contains(aim.center()),
+            "inventory_sandbox: {name} aims inside the Items panel: aim {aim:?}, panel \
+             {panel:?}, verb {own:?}"
+        );
+        assert_cancel_whole(world, ITEMS_PROGRESS, step);
+        info!("inventory_sandbox: PASS {name} in the Items panel is whole at {own:?}");
+    }
+
+    /// Wheel over the queue rows (`over_queue`) or over the detail: if that
+    /// viewport overflows, it scrolls and the other stays; if not, say so.
+    fn wheel_alone(
+        script: AutopilotPlugin<GameStates>,
+        over_queue: bool,
+    ) -> AutopilotPlugin<GameStates> {
+        let what = if over_queue { "queue" } else { "detail" };
+        let pair = move |world: &mut World| {
+            let queue = queue_rows(world, ITEMS_PROGRESS);
+            let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
+            if over_queue {
+                (queue, detail)
+            } else {
+                (detail, queue)
+            }
+        };
+        let offset = |world: &World, entity: Entity| {
+            world
+                .get::<ScrollPosition>(entity)
+                .expect("inventory_sandbox: a viewport")
+                .0
+                .y
+        };
+        let overflow = |world: &World, entity: Entity| {
+            let node = world.get::<ComputedNode>(entity).expect("a laid-out node");
+            (node.content_size().y - node.size().y) * node.inverse_scale_factor()
+        };
+        script
+            .step(format!("inventory sandbox: aim at the Items {what}"))
+            .on_enter(move |world: &mut World| {
+                let (over, _) = pair(world);
+                let centre = box_of(world, over).center();
+                move_cursor(centre)(world);
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!("inventory sandbox: wheel over the Items {what}"))
+            .on_enter(move |world: &mut World| {
+                let (over, other) = pair(world);
+                let before = Wheeled(offset(world, over), offset(world, other));
+                world.insert_resource(before);
+                if overflow(world, over) > 0.5 {
+                    scroll_lines(-1.0)(world);
+                }
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!("inventory sandbox: check the {what} wheel"))
+            .on_enter(move |world: &mut World| {
+                let (over, other) = pair(world);
+                let before = *world.resource::<Wheeled>();
+                let spare = overflow(world, over);
+                if spare <= 0.5 {
+                    info!(
+                        "inventory_sandbox: SKIP wheel over the Items {what}: it does not \
+                         overflow (content minus viewport {spare} px)"
+                    );
+                    return;
+                }
+                let now = Wheeled(offset(world, over), offset(world, other));
+                assert!(
+                    now.0 > before.0 && now.1 == before.1,
+                    "inventory_sandbox: wheel over the {what} scrolls it alone: {before:?} to \
+                     {now:?}"
+                );
+                info!(
+                    "inventory_sandbox: PASS wheel over the Items {what} scrolls it alone: \
+                     {before:?} to {now:?}, overflow {spare} px"
+                );
+            })
+            .until(frames(1))
+            .add()
+    }
+
+    /// On the Items view with the two Hull plate chains queued: the queue
+    /// under the detail reads as on Craft, its Cancel cancels in the one
+    /// queue, the detail and the queue scroll apart, and with an empty queue
+    /// the detail fills the column.
+    fn items_queue(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .click_named(
+                "inventory sandbox: pick the hold's rounds over the queue",
+                OWN_ROUNDS,
+                when(|world| detail_names(world, "PDC round")),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle the Items queue")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: check the Items queue")
+            .on_enter(|world: &mut World| {
+                assert_one_queue(world, &[0, 1, 2, 3]);
+                assert_the_items_column(world);
+                assert_the_queue_whole(world, &[0, 1, 2, 3], &[1, 3]);
+                assert_cancel_whole(world, ITEMS_PROGRESS, 1);
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "inventory-items-queue");
+        let script = wheel_alone(wheel_alone(script, true), false)
+            .step("inventory sandbox: aim at the second chain's Cancel")
+            .on_enter(|world: &mut World| {
+                assert_the_aim(world, 3);
+                let player = player(world);
+                let ore = held(world, player, "IronOre");
+                world.insert_resource(OreBefore(ore));
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: cancel the second chain on Items",
+                &craft_cancel_name(3),
+                when(|world| queue_ids(world).len() < 4),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle the Cancel")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: check the Cancel")
+            .on_enter(|world: &mut World| {
+                assert_one_queue(world, &[0, 1]);
+                assert_the_items_column(world);
+                assert_the_queue_whole(world, &[0, 1], &[1]);
+                let player = player(world);
+                let (before, ore) = (
+                    world.resource::<OreBefore>().0,
+                    held(world, player, "IronOre"),
+                );
+                assert!(
+                    ore > before,
+                    "inventory_sandbox: Cancel refunds the ore: {before} to {ore}"
+                );
+                info!("inventory_sandbox: PASS Cancel on Items refunds ore {before} to {ore}");
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "inventory-items-cancel")
+            .click_named(
+                "inventory sandbox: Craft after the Cancel",
+                &named(INVENTORY_VIEW_PREFIX, "Craft"),
+                when(|world| world.resource::<CraftRuntime>().is_open()),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle Craft after the Cancel")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: Craft reads the same queue")
+            .on_enter(|world: &mut World| {
+                assert_one_queue(world, &[0, 1]);
+                assert_eq!(display_of(world, CRAFT_PROGRESS), Display::Flex);
+                assert_cancel_whole(world, CRAFT_PROGRESS, 1);
+                info!("inventory_sandbox: PASS the Craft view shows the queue after the Cancel");
+            })
+            .until(frames(1))
+            .add();
+        let script = shots(script, "inventory-craft-cancel")
+            .click_named(
+                "inventory sandbox: Items after the Cancel",
+                &named(INVENTORY_VIEW_PREFIX, "Items"),
+                when(|world| !world.resource::<CraftRuntime>().is_open()),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle Items after the Cancel")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: aim at the last Cancel")
+            .on_enter(|world: &mut World| assert_the_aim(world, 1))
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: cancel the last chain on Items",
+                &craft_cancel_name(1),
+                when(|world| queue_ids(world).is_empty()),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle the empty queue")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: the empty queue hides its panel")
+            .on_enter(|world: &mut World| {
+                assert!(queue_ids(world).is_empty());
+                for panel in [ITEMS_PROGRESS, CRAFT_PROGRESS] {
+                    assert_eq!(display_of(world, panel), Display::None, "{panel}");
+                }
+                assert_eq!(ui_node_rect(world, ITEMS_PROGRESS), None);
+                let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
+                let column = world
+                    .get::<ChildOf>(detail)
+                    .map(ChildOf::parent)
+                    .expect("inventory_sandbox: the detail sits in its column");
+                let (column, detail) = (box_of(world, column), box_of(world, detail));
+                assert!(
+                    (detail.min.y - column.min.y).abs() <= 0.5
+                        && (detail.max.y - column.max.y).abs() <= 0.5,
+                    "inventory_sandbox: the detail fills the column: column {column:?}, detail \
+                     {detail:?}"
+                );
+                info!(
+                    "inventory_sandbox: PASS the empty queue hides its panel and the detail fills \
+                     the column: column {column:?}, detail {detail:?}"
+                );
+            })
+            .until(frames(1))
+            .add();
+        shots(script, "inventory-items-empty")
+    }
+
     /// The step chain's item names, top row first, each row's inputs then
     /// its output, are `names`.
     fn assert_chain(world: &mut World, names: &[&str]) {
@@ -970,13 +1415,13 @@ mod smoke {
         );
     }
 
-    /// The Cancel of queue step `step` lies inside its cell's content box,
-    /// so the cell's clip cuts none of it (owner, 2026-11-30: its left edge
-    /// was cut off).
-    fn assert_cancel_whole(world: &mut World, step: u32) {
+    /// The Cancel of queue step `step` in the node named `panel` lies inside
+    /// its cell's content box, so the cell's clip cuts none of it (owner,
+    /// 2026-11-30: its left edge was cut off).
+    fn assert_cancel_whole(world: &mut World, panel: &str, step: u32) {
         let name = craft_cancel_name(step);
-        let cancel =
-            node(world, &name).unwrap_or_else(|| panic!("inventory_sandbox: {name} is drawn"));
+        let cancel = node_in(world, panel, &name)
+            .unwrap_or_else(|| panic!("inventory_sandbox: {name} is drawn in {panel}"));
         let cell = world
             .get::<ChildOf>(cancel)
             .map(ChildOf::parent)
@@ -1000,6 +1445,14 @@ mod smoke {
             "inventory_sandbox: {name} {verb:?} lies inside its cell {room:?}"
         );
     }
+
+    /// The offsets of the wheeled viewport and of the other one.
+    #[derive(Resource, Clone, Copy, Debug)]
+    struct Wheeled(f32, f32);
+
+    /// The Iron ore aboard before a Cancel.
+    #[derive(Resource)]
+    struct OreBefore(u32);
 
     /// The player is docked at HOME.
     #[derive(Resource)]

@@ -1,7 +1,9 @@
 //! The Inventory pane's Items view: the head with the Items and Craft
 //! switch and the category filter, Your ship's table and the Target table
 //! with its Target select, and the detail panel: the picked row with its
-//! move section, or with nothing picked the hold summary.
+//! move section, or with nothing picked the hold summary. Under the detail
+//! stands the craft queue's In progress panel, which the Craft view's systems
+//! fill and scroll.
 //!
 //! The view opens with nothing picked. A click picks a row; the pick lasts
 //! until its row leaves the shown rows (sold, moved, filtered out) or a
@@ -41,7 +43,10 @@ use super::{
     TakeAllCommand,
 };
 use crate::{
-    craft::{craft_body, CraftRuntime},
+    craft::{
+        craft_body, over_job_panel, side_column, spawn_job_panel, CraftRuntime, CraftViewport,
+        JobHead, JobPanel, JobRows,
+    },
     icons::InterfaceIcons,
     pane::{gated_verb, interface_shown, InterfacePaneType},
     ships::{mass_pair, mass_text},
@@ -421,7 +426,8 @@ pub(crate) struct SectionScroll(pub(crate) TableSideType);
 #[derive(Component)]
 pub(crate) struct ItemsDetail;
 
-/// A scrolling viewport of the Items view.
+/// A table or detail viewport of the Items view, which
+/// [`scroll_inventory_pane`] scrolls.
 #[derive(Component)]
 pub(crate) struct ItemsScroll;
 
@@ -494,14 +500,32 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                                 }
                             });
                     });
-                split.spawn((
-                    ItemsDetail,
-                    ItemsScroll,
-                    Name::new(INVENTORY_DETAIL),
-                    detail_panel(Overflow::scroll_y()),
-                    ScrollPosition::default(),
-                    Hovered::default(),
-                ));
+                split.spawn(side_column()).with_children(|column| {
+                    column
+                        .spawn((
+                            ItemsDetail,
+                            ItemsScroll,
+                            Name::new(INVENTORY_DETAIL),
+                            detail_panel(Overflow::scroll_y()),
+                            ScrollPosition::default(),
+                            Hovered::default(),
+                        ))
+                        .entry::<Node>()
+                        // A zero basis keeps a tall detail from squeezing
+                        // the queue: the detail takes what the queue leaves,
+                        // at least half, and scrolls the rest.
+                        .and_modify(|mut node| {
+                            node.flex_grow = 1.0;
+                            node.flex_basis = px(0);
+                        })
+                        .and_modify(over_job_panel);
+                    spawn_job_panel(
+                        column,
+                        (JobPanel, Name::new("InventoryProgressPanel")),
+                        JobHead,
+                        (JobRows, CraftViewport),
+                    );
+                });
             });
         craft_body(pane, icons);
     });

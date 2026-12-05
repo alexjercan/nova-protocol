@@ -25,7 +25,8 @@
 //!   Waiting, and a station step away from a Craft station whose research
 //!   opens it shows Dock. A step the player asked for carries Cancel, disabled
 //!   while what it holds would not fit the hold. The head shows Done in. A
-//!   long queue scrolls under its head. The Hull catalogue shows the same
+//!   long queue scrolls under its head. The Items view mounts it a second
+//!   time under its detail panel, and the Hull catalogue shows the same
 //!   panel ([`spawn_job_panel`]).
 //! - The Craft panel over it: the picked recipe's head, Total time and
 //!   Cost (each non-zero part of fees and buys), the amount row (field,
@@ -534,15 +535,17 @@ pub(crate) struct CraftHead;
 #[derive(Component)]
 pub(crate) struct RecipesScroll;
 
-/// The In progress block's rows.
+/// The rows of an In progress panel of the Inventory pane.
 #[derive(Component)]
 pub(crate) struct JobRows;
 
-/// The In progress block's head.
+/// The head of an In progress panel of the Inventory pane.
 #[derive(Component)]
 pub(crate) struct JobHead;
 
-/// The In progress panel, shown only while the queue holds a step.
+/// An In progress panel of the Inventory pane, shown only while the queue
+/// holds a step. The Items view and the Craft view each mount one, and
+/// [`update_craft_view`] fills both.
 #[derive(Component)]
 pub(crate) struct JobPanel;
 
@@ -568,8 +571,9 @@ pub(crate) struct CardSteps;
 #[derive(Component)]
 pub(crate) struct CardFoot;
 
-/// A Craft view viewport the wheel scrolls while the pointer is over it:
-/// the Recipes table, the In progress rows, the chain and Raw part.
+/// A viewport [`scroll_craft_recipes`] scrolls while the pointer is over it:
+/// the Recipes table, the chain and Raw part, and the In progress rows of the
+/// Craft and Items views.
 #[derive(Component)]
 pub(crate) struct CraftViewport;
 
@@ -1518,7 +1522,8 @@ pub(crate) fn craft_body(pane: &mut ChildSpawnerCommands, icons: &InterfaceIcons
 }
 
 /// The side column of a list-and-detail page whose detail stands over an In
-/// progress panel: the Craft view's, and the Hull catalogue's.
+/// progress panel: the Craft view's, the Items view's and the Hull
+/// catalogue's.
 pub(crate) fn side_column() -> Node {
     Node {
         width: px(metrics::SIDE_PANEL_W),
@@ -2545,8 +2550,7 @@ fn take_craft_inputs(ships: &mut InventoryShips, site: &CraftSite, plan: &CraftP
     }
 }
 
-/// Wheel-scroll the Craft view viewport under the pointer: the Recipes
-/// table, the In progress rows or the chain and Raw part.
+/// Wheel-scroll the [`CraftViewport`] under the pointer.
 pub(crate) fn scroll_craft_recipes(
     mut wheel: MessageReader<MouseWheel>,
     q_scroll: Query<
