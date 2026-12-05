@@ -697,18 +697,13 @@ fn spawn_table_row(
 /// Move each row's bar and time left, and the detail card's arrow, to the
 /// slot's run now: they move every frame and a rebuild would drop an open
 /// select list.
-#[expect(clippy::type_complexity, reason = "the moving parts in one set")]
 pub(crate) fn sync_slot_runs(
     reads: StationsReads,
     mut q_bars: Query<(&SlotBar, &mut Bar)>,
-    mut q_left: Query<
-        (&SlotLeft, &mut Text),
-        (Without<RecipeArrowOver>, Without<RecipeArrowUnder>),
-    >,
+    mut q_left: Query<(&SlotLeft, &mut Text), Without<RecipeArrowOver>>,
     q_card: Query<&SlotCard>,
     mut q_arrow: Query<&mut RecipeArrow>,
-    mut q_over: Query<&mut Text, (With<RecipeArrowOver>, Without<RecipeArrowUnder>)>,
-    mut q_under: Query<&mut Text, (With<RecipeArrowUnder>, Without<RecipeArrowOver>)>,
+    mut q_over: Query<&mut Text, With<RecipeArrowOver>>,
 ) {
     if q_bars.is_empty() && q_left.is_empty() && q_card.is_empty() {
         return;
@@ -743,15 +738,10 @@ pub(crate) fn sync_slot_runs(
             arrow.progress = progress;
         }
     }
-    let (over, under) = arrow_words(&run);
+    let over = arrow_words(&run);
     for mut text in &mut q_over {
         if text.0 != over {
             text.0.clone_from(&over);
-        }
-    }
-    for mut text in &mut q_under {
-        if text.0 != under {
-            text.0.clone_from(&under);
         }
     }
 }

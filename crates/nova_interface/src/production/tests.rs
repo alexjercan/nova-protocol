@@ -263,10 +263,7 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
     assert!((run.progress - 0.5).abs() < 1e-6, "45 of 90 s");
     assert_eq!(run.left_secs, Some(45));
     assert_eq!(run.duration_secs, Some(90.0));
-    assert_eq!(
-        arrow_words(&run),
-        ("45 s".to_string(), "of 90 s".to_string())
-    );
+    assert_eq!(arrow_words(&run), "45 s");
 
     let stations = fixture.stations();
     let blocked = slot_run(
@@ -281,7 +278,7 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
     );
     assert_eq!(blocked.left_secs, None);
     assert_eq!(blocked.progress, 0.0);
-    assert_eq!(arrow_words(&blocked), ("90 s".to_string(), String::new()));
+    assert_eq!(arrow_words(&blocked), "90 s");
     assert_eq!(
         slot_run(
             &stations[0],

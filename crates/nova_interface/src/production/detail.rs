@@ -49,13 +49,12 @@ const RECIPE_COLUMNS: &[TableColumn] = &[
 /// The word an empty slot's head and row read.
 pub(crate) const EMPTY: &str = "Empty";
 
-/// The over and under words of a recipe arrow for `run`: the time left
-/// over `of` the batch while it runs, else the batch time alone.
-pub(crate) fn arrow_words(run: &SlotRun) -> (String, String) {
-    let duration = run.duration_secs.unwrap_or(0.0);
+/// The words over a recipe arrow for `run`: the time left while it runs,
+/// else the batch time.
+pub(crate) fn arrow_words(run: &SlotRun) -> String {
     match run.left_secs {
-        Some(left) => (format!("{left} s"), format!("of {} s", secs(duration))),
-        None => (format!("{} s", secs(duration)), String::new()),
+        Some(left) => format!("{left} s"),
+        None => format!("{} s", secs(run.duration_secs.unwrap_or(0.0))),
     }
 }
 
@@ -308,7 +307,6 @@ fn spawn_recipe(
         let Some((out, category, count)) = &view.makes else {
             return;
         };
-        let (over, under) = arrow_words(run);
         block.spawn(recipe_card(RecipeSpec {
             needs: view
                 .needs
@@ -321,8 +319,8 @@ fn spawn_recipe(
                     tally: RecipeTallyType::Have(need.have),
                 })
                 .collect(),
-            over,
-            under,
+            over: arrow_words(run),
+            under: String::new(),
             progress: run.left_secs.map(|_| run.progress),
             out_label: None,
             outs: vec![RecipeOut::count(
