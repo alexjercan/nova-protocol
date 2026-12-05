@@ -186,7 +186,7 @@ pub(super) fn update_radar_search(
 /// cannot designate what the radar cannot see), and a combat sweep never
 /// offers a cargo canister.
 fn pickable(contact: &SensorContact, combat: bool, is_canister: impl Fn(Entity) -> bool) -> bool {
-    contact.in_sight && !(combat && is_canister(contact.entity))
+    contact.sight == SightType::Clear && !(combat && is_canister(contact.entity))
 }
 
 /// The radar's pick rule: the NEAREST body under the screen centre.
@@ -288,7 +288,11 @@ mod tests {
                 is_ship: true,
                 is_torpedo: false,
                 neutralized: false,
-                in_sight,
+                sight: if in_sight {
+                    SightType::Clear
+                } else {
+                    SightType::Blocked
+                },
             })
             .collect()
     }

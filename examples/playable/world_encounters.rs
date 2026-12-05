@@ -1660,9 +1660,9 @@ fn record_unarmed_enemy_beat(world: &mut World) {
     let player = hull(world, PLAYER_ID);
     let hulk = hull(world, HULK_ID);
     let sees_player = world.get::<SensorContacts>(hulk).is_some_and(|contacts| {
-        contacts
-            .iter()
-            .any(|contact| contact.entity == player && contact.in_sight && contact.is_hostile())
+        contacts.iter().any(|contact| {
+            contact.entity == player && contact.sight == SightType::Clear && contact.is_hostile()
+        })
     });
     let distance_m =
         Meters3::from_engine(live_center(world, hulk).0 - live_center(world, player).0)

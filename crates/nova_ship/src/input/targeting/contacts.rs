@@ -150,7 +150,7 @@ pub(super) fn update_contacts_and_locks(
                 .filter(|contact| {
                     contact.is_hostile()
                         && contact.is_combat_target()
-                        && contact.in_sight
+                        && contact.sight == SightType::Clear
                         && !contact.neutralized
                 })
                 .map(|contact| (contact.entity, contact.anchor)),

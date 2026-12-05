@@ -874,7 +874,7 @@ fn assert_the_fragment_is_its_own_contact(world: &mut World) {
          hull that came off is a body of its own and a scanner standing next to it must see it"
     );
     assert!(
-        contact.is_some_and(|contact| contact.in_sight),
+        contact.is_some_and(|contact| contact.sight == SightType::Clear),
         "wreck lock: the fragment is a contact but not in sight at {:.0} m; a lock is a radio \
          link and one cannot be taken through cover",
         range.get()
@@ -895,7 +895,7 @@ fn assert_the_fragment_is_its_own_contact(world: &mut World) {
         serde_json::json!({
             "t": elapsed,
             "range_m": range.get(),
-            "in_sight": contact.is_some_and(|contact| contact.in_sight),
+            "in_sight": contact.is_some_and(|contact| contact.sight == SightType::Clear),
             "is_ship": contact.is_some_and(|contact| contact.is_ship),
         }),
     );

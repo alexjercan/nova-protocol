@@ -47,9 +47,25 @@ pub const AI_SENSOR_RANGE: f32 = 2_000.0;
 #[reflect(Component)]
 pub struct SensorRange(pub f32);
 
+/// Whether the sensor pass asked for the line to one contact, and the answer.
+///
+/// Explicit rather than a bool, so a contact nobody asked about is published
+/// as neither visible nor hidden. An NPC observer asks only about the contacts
+/// its acquisition can pick ([`SensorContact::is_acquirable`]); a player and
+/// any other observer ask about every contact.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SightType {
+    /// Asked: nothing that stops radar stands on the line.
+    Clear,
+    /// Asked: a radar occluder stands on the line.
+    Blocked,
+    /// Not asked: no consumer of this observer reads the line to it.
+    Unchecked,
+}
+
 /// One body an observing ship can see this frame.
 ///
-/// `in_sight` is REPORTED rather than applied: a contact behind cover stays in
+/// `sight` is REPORTED rather than applied: a contact behind cover stays in
 /// the set. Both lock slots then drop it - a designation is the same radio
 /// link a weapons lock is - but the upkeep needs the difference between a body
 /// it cannot SEE and a body that is no longer there, because those are two
@@ -70,8 +86,8 @@ pub struct SensorContact {
     /// Already neutralized - collected, because the HUD still names a
     /// surrendered ship, and skipped by anything that picks a fight.
     pub neutralized: bool,
-    /// Nothing that stops radar stands on the line to it.
-    pub in_sight: bool,
+    /// Whether the line to it was asked, and what it answered.
+    pub sight: SightType,
 }
 
 impl SensorContact {
@@ -84,6 +100,13 @@ impl SensorContact {
     /// Hostile to the observer.
     pub fn is_hostile(&self) -> bool {
         self.relation == Relation::Hostile
+    }
+
+    /// What NPC acquisition may pick: a hostile ship or committed torpedo
+    /// that is not neutralized. The sensor pass asks an NPC observer's line
+    /// only for these, so the pass and the pick cannot disagree on the set.
+    pub fn is_acquirable(&self) -> bool {
+        !self.neutralized && self.is_hostile() && self.is_combat_target()
     }
 }
 
@@ -119,10 +142,13 @@ impl SensorContacts {
         self.entries.iter().find(|contact| contact.entity == target)
     }
 
-    /// Whether `target` is visible AND has a clear line - what a live radio
-    /// link needs.
+    /// Whether `target` is visible AND its line was asked and is
+    /// [`SightType::Clear`] - what a live radio link needs. An
+    /// [`SightType::Unchecked`] contact is not in sight; only an NPC observer
+    /// publishes one.
     pub fn in_sight(&self, target: Entity) -> bool {
-        self.get(target).is_some_and(|contact| contact.in_sight)
+        self.get(target)
+            .is_some_and(|contact| contact.sight == SightType::Clear)
     }
 
     /// The range `target` returned when this ship's hold on it began, world
@@ -194,7 +220,11 @@ type ObserverQuery<'w, 's> = Query<
         Option<&'static TravelLock>,
         Option<&'static CombatLock>,
         Option<&'static RadarState>,
-        (Has<AISpaceshipMarker>, Has<AINonCombatant>),
+        (
+            Has<AISpaceshipMarker>,
+            Has<AINonCombatant>,
+            Has<PlayerSpaceshipMarker>,
+        ),
     ),
     With<SpaceshipRootMarker>,
 >;
@@ -232,7 +262,12 @@ fn class_range(settings: &TargetingSettings, cap: f32, signature: Option<f32>) -
 ///   damage does shorten the range a NEW lock can be taken at.
 /// - Line of sight is asked LAST, after the cheap component and range
 ///   rejects, so a frame pays for one ray per body the ship could otherwise
-///   see rather than one per body in the world.
+///   see rather than one per body in the world. An NPC observer (an AI marker
+///   without the player marker) asks it only for an
+///   [`is_acquirable`](SensorContact::is_acquirable) contact - its one reader
+///   is acquisition, which picks nothing else - and publishes every other
+///   contact [`SightType::Unchecked`]. Every other observer asks it for every
+///   contact.
 pub(crate) fn update_sensor_contacts(
     scan: RadarScan,
     settings: Res<TargetingSettings>,
@@ -251,7 +286,7 @@ pub(crate) fn update_sensor_contacts(
         travel,
         combat,
         radar,
-        (ai, non_combatant),
+        (ai, non_combatant, player),
     ) in &mut q_observers
     {
         // A non-combatant AI scans nothing: it picks no target
@@ -271,6 +306,7 @@ pub(crate) fn update_sensor_contacts(
         // scanner agrees with the COM-anchored crosshair after losing
         // sections.
         let origin = live_structure_anchor(transform, com);
+        let npc = ai && !player;
         let incumbents = [
             travel.and_then(|lock| lock.0),
             combat.and_then(|lock| lock.0),
@@ -328,7 +364,7 @@ pub(crate) fn update_sensor_contacts(
                 if anchor.distance_squared(origin) > max_range * max_range {
                     return None;
                 }
-                Some(SensorContact {
+                let mut contact = SensorContact {
                     entity,
                     anchor,
                     relation: ship_relation(
@@ -343,8 +379,16 @@ pub(crate) fn update_sensor_contacts(
                     is_ship,
                     is_torpedo,
                     neutralized,
-                    in_sight: !scan.is_occluded(observer, origin, anchor, entity),
-                })
+                    sight: SightType::Unchecked,
+                };
+                if !npc || contact.is_acquirable() {
+                    contact.sight = if scan.is_occluded(observer, origin, anchor, entity) {
+                        SightType::Blocked
+                    } else {
+                        SightType::Clear
+                    };
+                }
+                Some(contact)
             },
         ));
         // Nearest first, then by place: the query runs in entity order, which

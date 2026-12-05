@@ -161,7 +161,10 @@ fn pick_ai_target(
 /// acquisition drives engagement, so a ship in `Idle` still scans.
 ///
 /// Range, relation and line of sight all come off [`SensorContacts`], which
-/// the shared pass published for this ship this frame. That is the player's
+/// the shared pass published for this ship this frame. The pass asks this
+/// ship's line only for an [`is_acquirable`](SensorContact::is_acquirable)
+/// contact - the same filter as here - so a [`SightType::Clear`] here is the
+/// ray any observer would cast. That is the player's
 /// rule applied to the machine, out of ONE collection: a hostile behind an
 /// asteroid or a planetoid ([`RadarOccluder`]) is not a candidate, so cover
 /// works in both directions, and it has TEETH - a ship that loses its pick
@@ -197,7 +200,7 @@ pub(super) fn update_ai_target(
             continue;
         }
         let candidates = contacts.iter().filter_map(|contact| {
-            if contact.neutralized || !contact.in_sight || !contact.is_hostile() {
+            if !contact.is_acquirable() || contact.sight != SightType::Clear {
                 return None;
             }
             let kind = if contact.is_ship {

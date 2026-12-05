@@ -42,7 +42,10 @@
 //!
 //! [`SensorContacts`] is where "what can this ship see" is decided, ONCE per
 //! observing ship per frame, under one range/visibility/relation policy that
-//! the player's locks, the radar picker and an AI picket all read. The
+//! the player's locks, the radar picker and an AI picket all read. An NPC
+//! observer's line is asked only for what its acquisition can pick; every
+//! other contact it publishes is [`SightType::Unchecked`], never visible or
+//! hidden. The
 //! scanner-wave RANGE model (LockSignature) is the target's half of it and
 //! [`SensorRange`] the observer's; [`ThreatContacts`] keeps the ranked hostile
 //! set alive for the edge-indicator arrows. All state lives on the ship root
@@ -86,7 +89,9 @@ pub use self::{
     contacts::LockFocus,
     gesture::RADAR_TAP_SECS,
     radar::RADAR_PICK_TOLERANCE,
-    sensing::{SensorContact, SensorContacts, SensorRange, AI_SENSOR_RANGE, PLAYER_SENSOR_RANGE},
+    sensing::{
+        SensorContact, SensorContacts, SensorRange, SightType, AI_SENSOR_RANGE, PLAYER_SENSOR_RANGE,
+    },
     state::{
         targeting_state, CombatLock, CombatLockDrop, CombatLockDropped, LockClearedToast,
         LockSignature, RadarDenied, RadarLockAcquired, RadarOccluder, RadarRetargeted, RadarSlot,
@@ -101,7 +106,7 @@ pub mod prelude {
         targeting_state, CombatLock, CombatLockDrop, CombatLockDropped, ComponentLock,
         ComponentLockMode, LockClearedToast, LockFocus, LockSignature, RadarDenied,
         RadarLockAcquired, RadarOccluder, RadarRetargeted, RadarSlot, RadarState, SensorContact,
-        SensorContactSystems, SensorContacts, SensorRange, SpaceshipTargetingPlugin,
+        SensorContactSystems, SensorContacts, SensorRange, SightType, SpaceshipTargetingPlugin,
         SpaceshipTargetingSystems, TargetingSettings, ThreatContacts, TravelLock, WeaponsHot,
         AI_SENSOR_RANGE, PLAYER_SENSOR_RANGE, RADAR_PICK_TOLERANCE, RADAR_TAP_SECS,
     };
