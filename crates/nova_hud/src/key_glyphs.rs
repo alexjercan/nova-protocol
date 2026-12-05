@@ -33,12 +33,18 @@
 //! empty box.
 
 use bevy::{platform::collections::HashMap, prelude::*};
+use nova_input::prelude::BindingChip;
+use nova_ui::{
+    theme::UiColorType,
+    widget::{ThemedImageTint, ThemedText, UiText},
+};
 
-/// The `KeyGlyphs` lookup, `KeyCap`, the glyph asset-path helpers and `KEY_GLYPH_DIR`.
+/// The `KeyGlyphs` lookup, `KeyCap`, the glyph asset-path helpers, `KEY_GLYPH_DIR` and the
+/// binding-chip renderer.
 pub mod prelude {
     pub use super::{
-        key_glyph_asset_paths, key_glyph_stem, trimmed_cap, KeyCap, KeyGlyphs, KEY_GLYPH_DIR,
-        KEY_GLYPH_FILES, PAD_GLYPH_DIR, PAD_GLYPH_FILES,
+        key_glyph_asset_paths, key_glyph_stem, spawn_binding_chips, trimmed_cap, KeyCap, KeyGlyphs,
+        CHIP_GLYPH_PX, KEY_GLYPH_DIR, KEY_GLYPH_FILES, PAD_GLYPH_DIR, PAD_GLYPH_FILES,
     };
 }
 
@@ -455,6 +461,69 @@ impl KeyGlyphs {
     /// one keycap, which [`KeyGlyphs::measure_caps`] scans once and fans out.
     pub fn len(&self) -> usize {
         self.0.len()
+    }
+}
+
+/// The keycap picture height in a binding row, in logical pixels. Width
+/// follows the art, so this is the one number that sets the row rhythm.
+pub const CHIP_GLYPH_PX: f32 = 20.0;
+
+/// Draw one binding column: a keycap picture per chip where the glyph pack has
+/// art for it, the chip's own text otherwise, and "Unbound" for no chips.
+///
+/// A keycap is sized off its measured cap rect ([`KeyCap::node`]), so the wide
+/// ones (Space, Shift, Tab) keep their proportions instead of being squashed
+/// into a square. `glyph_tint` of `None` draws the art as drawn. Settings'
+/// Controls tab and the Hull page's section Controls row both use this.
+pub fn spawn_binding_chips(
+    slot: &mut ChildSpawnerCommands,
+    chips: &[BindingChip],
+    glyphs: Option<&KeyGlyphs>,
+    text_color: UiColorType,
+    // `None` = the art as drawn. A disabled row passes a tint so the PICTURE
+    // greys with its text: while the tint reached the text branch alone, an
+    // unchangeable row - Escape, Aim - drew a full-brightness keycap
+    // indistinguishable from the rebindable row under it.
+    glyph_tint: Option<UiColorType>,
+) {
+    if chips.is_empty() {
+        slot.spawn((
+            UiText,
+            Text::new("Unbound"),
+            TextFont {
+                font_size: FontSize::Px(12.0),
+                ..default()
+            },
+            TextColor(Color::NONE),
+            ThemedText::new(text_color),
+        ));
+        return;
+    }
+    for chip in chips {
+        let cap =
+            glyphs.and_then(|glyphs| chip.glyph.as_deref().and_then(|label| glyphs.get(label)));
+        match cap {
+            Some(cap) => {
+                let (image, node) = cap.node(CHIP_GLYPH_PX);
+                let mut cap =
+                    slot.spawn((Name::new(format!("Keycap: {}", chip.text)), image, node));
+                if let Some(tint) = glyph_tint {
+                    cap.insert(ThemedImageTint::new(tint));
+                }
+            }
+            None => {
+                slot.spawn((
+                    UiText,
+                    Text::new(chip.text.clone()),
+                    TextFont {
+                        font_size: FontSize::Px(12.0),
+                        ..default()
+                    },
+                    TextColor(Color::NONE),
+                    ThemedText::new(text_color),
+                ));
+            }
+        }
     }
 }
 

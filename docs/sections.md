@@ -71,8 +71,8 @@ survives the loss and a save.
 
 A thruster with no `SpaceshipThrusterInputBinding` fires on the Main Drive:
 `manual_burn_system` (`nova_ship/src/flight/manual.rs`) balances only thrusters
-without one. The Hull pane's Control line names the `main_drive` keys from
-`InputBindings` (`HullSectionView::binding_text`). Rebind gives the thruster
+without one. The Hull pane's control row shows the `main_drive` keys from
+`InputBindings` as keycaps (`HullSectionView::binding_chips`). Rebind gives the thruster
 its own key or pad button, which fires it alone and takes it off the balance;
 reserved flight sources, keys and pad buttons alike, are refused. Backspace
 while rebinding a thruster removes the component (`apply_hull_rebind`), and
@@ -186,8 +186,9 @@ station's spawn point at rest with the chase camera (`shift_chase_cameras`),
 puts each undocked fleet escort at a clear slot on its `AIFollow::side`, and
 inserts `StationBerth` (`Rescue { frames_left }`). Every end writes one
 `RescueCallEnded`. The save keeps a running call on the ship's frozen state.
-The berth is not saved: a save between the
-answer and the dock loads the paid, fixed ship undocked beside the station.
+The save also records a pending berth and its remaining rescue frames in
+`SavedControls`; Load restores the pending berth rather than treating
+it as a completed dock. See [Save and Load continuity](save-continuity.md).
 
 ### Craft queue
 
@@ -438,10 +439,10 @@ grams for a full hold and, for a split, the sections that would lose the
 dock: every piece of `RefitBuildFaultType::Disconnected { pieces }` but the
 one holding the docked port), with or without a Refit dock. Away from a
 Refit dock the gate is `Hidden` and the Remove block hides with it.
-Otherwise the block shows **Remove section**, a Danger control, as its verb.
-When the removal can go, the block lists the parts it gives back as a
-**Gives back** table (`ship::panel`) over an enabled **Remove section**. A
-split or a full hold disables it (the full hold shows `Hold` free / need in
+Otherwise the block's **Remove** head carries **Remove**, a Danger control,
+at its right end. When the removal can go, the block lists the parts it gives
+back as `xN` tiles (`ship::panel`) under the head; a removal that gives back
+nothing lists none. A split or a full hold disables it (the full hold shows `Hold` free / need in
 Danger); a last flight computer, last weapon, docked port or other build
 fault tags it (`LAST CONTROLLER`, `LAST WPN`,
 `PORT`, `build_fault_tag`). On a split the Hull view outlines the severed
@@ -525,7 +526,8 @@ No station sells a ship: a hire (below) is the one way a ship joins the
 player's fleet. The player flies another ship of its own or of its fleet
 only by a Switch. A ship the player owns and does not fly is a fleet escort
 (a hull it left by a Switch, or a worker released from an owned station's
-books) or a hull parked at a station port.
+books), a worker of an owned station (by Assign, or a hull it left by a
+Switch onto that station) or a hull parked at a station port.
 
 A design's envelope (`design_envelope`) is
 its section colliders plus, when it wears the derived skin (`ShipSkin`), the
@@ -562,9 +564,9 @@ A rescue not docked within `RESCUE_BERTH_FRAMES` frames in which
 `Time<Virtual>` advances ends with `RescueEndType::NoBerth` and leaves the
 paid, fixed ship beside the station to dock by itself.
 A parked hull is inert: no driver, Neutral, every capability off, not
-lootable, no credits. Every parked hull is the player's: a Switch at a
-station leaves it there (`spawn_parked_hull`), docked at the port the
-player's ship held. It carries `ParkedHull(station)`
+lootable, no credits. Every parked hull is the player's: a Switch to
+another hull at a station leaves it there (`spawn_parked_hull`), docked at
+the port the player's ship held. It carries `ParkedHull(station)`
 (`nova_ship/src/sections/parked_hull.rs`) and `OwnedShipMarker`; the
 station's `ParkedHulls` despawns them with it. A parked hull is no
 persistent body of its own: `freeze_station` records each in
@@ -616,11 +618,19 @@ moves the control in place:
 - The root left takes up its own terms. A station gets its AI back and a
   `StationPost::Fixed` at its centre of mass. A ship carries `FlownTerms`
   while controlled: a worker flies its run again; a fleet ship returns to
-  its slot and hire; a ship of your own parks where it lies at the station
-  it is docked at (`ParkedHull`), or, docked to the target, joins the fleet.
-  A Switch that needs a fleet slot and finds none is refused (`FleetFull`).
+  its slot and hire. A ship of your own docked at the station taken becomes
+  its worker on Idle as an Assign makes one (`StationAssignment`, the
+  escort's AI, no `OwnedShipMarker`, a body of the station's cell); with no
+  `GeneratedBodyId` it takes one under `OWNED_HULL_STEM` from
+  `OwnedHullIdAllocator`, or the Switch is refused (`IdsExhausted`). Inside
+  the Switch, `SwitchWorkerLeft` books it with `hand_in_held`, so Idle hands
+  in nothing until a Job other than Idle. A ship of your own docked at a
+  station when another hull there is taken parks where it lies
+  (`ParkedHull`); docked to the target, it joins the fleet. A Switch that
+  needs a fleet slot and finds none is refused (`FleetFull`).
 
-Each hull keeps its name, id, hold, balance, craft queue and jobs. A
+Each hull keeps its name, id, hold, balance, craft queue and jobs; a ship
+left as a worker with no `GeneratedBodyId` takes a minted one. A
 controlled ship belongs to no cell: the save keeps it in the player's record
 (`SavedControlledType::Ship`, with its `FlownTermsType`). A controlled
 station stays a body of its cell: the save keeps it in its cell's record
@@ -645,6 +655,11 @@ Flight reads the controlled root, ship or station. RCS and turning work on
 any controlled root at the ship's `rcs_accel`; the station keeper stands
 down on a controlled station, and holds RCS and turn during a DOCK final
 approach at it. A D press on a hub does nothing, and its hint hides.
+X on a controlled station brakes it toward world rest on its finite RCS
+magazine; a dry magazine ends the brake short of rest. Where the local
+well's pull is past the RCS gravity authority, X ends at once and brakes
+nothing; its hint stays lit. SHIFT + X matches the travel lock's velocity
+as on a ship. GOTO and ORBIT stay off: a station has no drive.
 
 The refit site (`StationSite`, `nova_interface/src/ship/rebuild.rs`) is the
 living station the controlled root is docked at, or the root itself while

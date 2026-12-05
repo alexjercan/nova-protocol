@@ -61,8 +61,11 @@
 //! hired from it ends its hire and stays in the fleet as the player's own
 //! ship. [`own_station_workers`] puts each live worker on the books on the
 //! player's side and out of its old civilization's market, on the frame
-//! after the buy and again when a frozen one thaws. A worker's record goes
-//! when it is destroyed.
+//! after the buy and again when a frozen one thaws. A Switch onto the
+//! station from the player's own ship docked at it books that ship inside
+//! the Switch ([`SwitchWorkerLeft`]), on Idle with its hand-in held
+//! ([`WorkerRecord::hand_in_held`]) until a Job other than Idle. A worker's
+//! record goes when it is destroyed.
 //!
 //! A ship's home is an owned station's books or the player's fleet. The
 //! Ships pane's Assignment moves it between them, and these commands change
@@ -118,7 +121,9 @@ use nova_gameplay::prelude::{
     StationBuilds, StationEconomyRule, StationMarker, StationResearch, StationStorage, TradeIntent,
     TradeKeepType, TraderMarket, WorkerRunType, WorldClock,
 };
-use nova_scenario::prelude::{ore_for_asteroid_kind, AsteroidKind, AsteroidMarker};
+use nova_scenario::prelude::{
+    ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, OwnedHullIdAllocator, SwitchWorkerLeft,
+};
 use nova_ship::prelude::{
     cancel_ship_order, AIFollow, AISpaceshipMarker, DockedShip, DockingReleaseRequest,
     ShipHelmOrder, FLEET_SIDES,
@@ -459,6 +464,11 @@ pub struct WorkerRecord {
     /// keep it across every job and move, not the run, so a worker put on
     /// Idle or another job and back on Mine cuts the same ore again.
     pub ore: MineOreType,
+    /// A Switch left the player's own ship here ([`SwitchWorkerLeft`]): on
+    /// Idle it hands nothing in, so its hold and balance stay its own until
+    /// a [`StationLedgerCommand::Job`] or [`StationLedgerCommand::Ore`]
+    /// gives it work that is not Idle.
+    pub hand_in_held: bool,
 }
 
 impl WorkerRecord {
@@ -476,6 +486,7 @@ impl WorkerRecord {
             refit_patrol: false,
             hire: None,
             ore: MineOreType::Nearest,
+            hand_in_held: false,
         }
     }
 }
@@ -1322,6 +1333,37 @@ pub(crate) fn build(app: &mut App) {
     );
     app.configure_sets(Update, StationLedgerSystems.run_if(content_loaded));
     app.add_observer(close_ledgers_on_loss);
+    app.add_observer(book_switch_worker);
+}
+
+/// Put the ship a Switch left on its station's books, before the Switch
+/// returns: the worker tick drops a worker the books do not name. Its
+/// hand-in is held until the player gives it work.
+///
+/// # Panics
+///
+/// On a station with no ledger, or a worker already on the books: the
+/// Switch takes only a station of your own, whose books open when it
+/// becomes yours, and leaves only a ship that was no worker.
+fn book_switch_worker(left: On<SwitchWorkerLeft>, mut ledgers: ResMut<StationLedgers>) {
+    let SwitchWorkerLeft {
+        station, worker, ..
+    } = left.event();
+    let ledger = ledgers
+        .get_mut(station)
+        .unwrap_or_else(|| panic!("station ledger: '{station}' has no books for '{worker}'"));
+    assert!(
+        !ledger.workers.contains_key(worker),
+        "station ledger: '{worker}' is already on the books of '{station}'"
+    );
+    ledger.workers.insert(
+        worker.clone(),
+        WorkerRecord {
+            hand_in_held: true,
+            ..WorkerRecord::new()
+        },
+    );
+    info!("station ledger: '{worker}' of '{station}' is left by a Switch on Idle");
 }
 
 /// The item catalog, the recipes and the price table are loaded: the menu
@@ -2246,6 +2288,9 @@ fn job_worker(
     record.short = false;
     record.due = *run != WorkerRunType::Idle;
     record.refit_patrol = *run == WorkerRunType::Patrol;
+    if *run != WorkerRunType::Idle {
+        record.hand_in_held = false;
+    }
     match at {
         WorkerAtType::Live(entity) => {
             let (_, id, mut assignment, order, ..) = workers
@@ -2908,11 +2953,17 @@ pub(crate) fn close_ledgers_on_loss(event: On<GameEvent>, mut ledgers: ResMut<St
     }
 }
 
-/// Forget every ledger on every frame `Cleanup` drops the frozen ledger.
-pub(crate) fn clear_station_ledgers(mut ledgers: ResMut<StationLedgers>) {
+/// Forget every ledger, and start the owned hull ids again at zero, on every
+/// frame `Cleanup` drops the frozen ledger: a new world holds no minted id,
+/// and a Load resumes the saved counter after this.
+pub(crate) fn clear_station_ledgers(
+    mut ledgers: ResMut<StationLedgers>,
+    mut owned_hull_ids: ResMut<OwnedHullIdAllocator>,
+) {
     if !ledgers.is_empty() {
         ledgers.clear();
     }
+    *owned_hull_ids = OwnedHullIdAllocator::default();
 }
 
 #[cfg(test)]

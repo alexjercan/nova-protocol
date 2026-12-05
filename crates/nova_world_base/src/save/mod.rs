@@ -66,7 +66,7 @@ use std::{
 use bevy::prelude::*;
 use bevy_rand::prelude::WyRand;
 use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
-use nova_events::prelude::{EntityId, GeneratedBodyId};
+use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     kg_text, research_queue_fault, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType,
     Encounters, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
@@ -353,6 +353,9 @@ pub struct WorldSaveState {
     /// The first cargo canister id the world had not minted. Every saved
     /// canister id is below it.
     pub canister_ids_next: u64,
+    /// The first owned hull id index the world had not minted. Every saved id
+    /// under [`OWNED_HULL_STEM`] has an index below it.
+    pub owned_hull_ids_next: u32,
     /// Every combat transient in flight in the window.
     pub transients: Vec<FrozenTransient>,
     /// What every live ship in the window was fighting: an AI ship's picks
@@ -1215,8 +1218,9 @@ fn check_worker_run(ship: &FrozenShip, worker: &str) -> Result<(), String> {
 }
 
 /// Every saved ledger books a saved owned station and every saved owned
-/// station has one; every worker on a ledger is a saved ship assigned to
-/// that station; no ledger stamp is ahead of the clock or past finite.
+/// station has one; every worker on a ledger is a saved ship, in a cell or
+/// the one the player controls, assigned to that station; no ledger stamp
+/// is ahead of the clock or past finite.
 pub(crate) fn check_saved_ledgers(state: &WorldSaveState) -> Result<(), String> {
     let mut owned = BTreeSet::new();
     let mut assigned = BTreeMap::new();
@@ -1235,6 +1239,13 @@ pub(crate) fn check_saved_ledgers(state: &WorldSaveState) -> Result<(), String> 
                 }
             }
             _ => {}
+        }
+    }
+    // A worker the player controls is saved in the player's record, not in
+    // a cell, and stays on its station's books.
+    if let Some((id, ship)) = state.player.controlled_ship() {
+        if let Some(assignment) = ship.assignment() {
+            assigned.insert(id.to_string(), assignment.station.to_string());
         }
     }
     let now = state.clock.play_seconds;
@@ -1996,6 +2007,14 @@ enum SavedIdFault {
         /// The saved next canister id.
         next: u64,
     },
+    /// A saved owned hull id at or past the saved next owned hull id: a
+    /// resumed allocator would mint it again.
+    OwnedHullUnminted {
+        /// The saved hull's id.
+        id: GeneratedBodyId,
+        /// The saved next owned hull id.
+        next: u32,
+    },
     /// A saved reference that names nothing the save keeps.
     Dangling(String),
 }
@@ -2017,6 +2036,10 @@ impl std::fmt::Display for SavedIdFault {
                 "the saved canister {} was never minted: the next canister id is {next}",
                 id.0
             ),
+            Self::OwnedHullUnminted { id, next } => write!(
+                f,
+                "the saved owned hull {id} was never minted: the next owned hull id is {next}"
+            ),
             Self::Dangling(reason) => f.write_str(reason),
         }
     }
@@ -2024,11 +2047,12 @@ impl std::fmt::Display for SavedIdFault {
 
 /// Every saved body id is well formed and names one body, every saved
 /// canister id names one canister below the saved next canister id, every
-/// saved reference names a body, bay or canister the save keeps, a
-/// torpedo that tracks a transient names another saved transient, and every
-/// ship docked inside a station record is a ship with an id that docks
-/// through a port of its own hull at a port of the station no other ship
-/// takes.
+/// owned hull id of the player, a saved body or a station's worker is below
+/// the saved next owned hull id, every saved reference names a body, bay or
+/// canister the save keeps, a torpedo that tracks a transient names another
+/// saved transient, and every ship docked inside a station record is a ship
+/// with an id that docks through a port of its own hull at a port of the
+/// station no other ship takes.
 ///
 /// The ledger refuses a duplicate inside one cell when it freezes; this also
 /// covers ids across cells and the player. A save checks before it writes,
@@ -2160,6 +2184,19 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
         .into_iter()
         .chain(state.player.fleet.iter().map(|escort| escort.id.0.as_str()))
         .chain(bodies.iter().filter_map(|body| body.id()));
+    let owned_hull_minted = |id: &GeneratedBodyId| {
+        if id.stem == OWNED_HULL_STEM && id.index >= state.owned_hull_ids_next {
+            return Err(SavedIdFault::OwnedHullUnminted {
+                id: id.clone(),
+                next: state.owned_hull_ids_next,
+            });
+        }
+        Ok(())
+    };
+    // A worker's record can name a hull no saved body keeps.
+    for (_, ledger) in state.ledgers.iter() {
+        ledger.workers.keys().try_for_each(owned_hull_minted)?;
+    }
     for id in ids_saved {
         if id.contains('/')
             && id
@@ -2167,6 +2204,11 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
                 .any(|part| part.is_empty() || part.contains('/'))
         {
             return Err(SavedIdFault::Malformed(EntityId::new(id)));
+        }
+        // A wreck keeps the id of the hull it broke from as its base.
+        let base = id.split("/wreck/").next().unwrap_or(id);
+        if let Ok(generated) = base.parse::<GeneratedBodyId>() {
+            owned_hull_minted(&generated)?;
         }
         if !ids.insert(id) {
             return Err(SavedIdFault::Duplicate(EntityId::new(id)));

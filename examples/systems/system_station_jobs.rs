@@ -13,9 +13,10 @@
 //! each frame until the dock takes; the walk never flies the approach
 //! (`system_station_docking` does). On the Jobs tab it picks each board row
 //! in turn to read its Accept, checks that every row is one line, reads the
-//! reward terms the detail panel lists for the job that pays the most of
-//! them, picks and accepts the lightest procurement, undocks, reads the
-//! held job in the Map's chart view, leaves to the main menu, reads the
+//! reward total and no term in the detail panel of the job that pays the
+//! most terms, picks and accepts the lightest procurement, undocks, selects
+//! the held job's job mark in the Map's Sectors view, leaves to the main
+//! menu, reads the
 //! leave save off disk through [`open_world`], loads the world again
 //! through the Load screen,
 //! docks again, bumps the play-time clock past the offer window and reads
@@ -32,7 +33,7 @@
 //! | - | - | - |
 //! | 1 | `outcome: a docked station posts a seeded board` | the station root carries [`JOBS_PER_BOARD`] valid jobs of its own, one of them a procurement, and the Jobs tab lists every title; each escort or neutralize row reads `Weapon` red under Ship needs and, its row greys its Accept; every other row's Accept stays live |
 //! | 2 | `outcome: an accept holds the job` | after the job's row is picked and its row's Accept clicked, the job is held, gone from Available and listed once under Assigned |
-//! | 3 | `outcome: the chart view marks the held job` | undocked, the chart view labels the job `JOB-1`; a click shows JOB, its title and its reward |
+//! | 3 | `outcome: the chart view marks the held job` | undocked, the Sectors view draws the job mark `JOBS (x, y, z)` of the held job's cell; selected, its label alone is drawn selected and the Map panel heads the cell and lists `JOB-1` and the job's title as Assigned |
 //! | 4 | `outcome: the leave save holds the job` | the leave save, read with [`open_world`], holds the one job, no completed id and each slot's offer as the board posted it |
 //! | 5 | `outcome: a loaded world restores the job and the board` | after the Load the job is held again and the station posts the same board, the saved offers |
 //! | 6 | `outcome: a passed window renews the unheld offers and pins the held job` | docked again, once the clock passes the offer window the two unheld slots renew, stamped at the clock, and the tab lists them with their reward, while the held slot and job stand unchanged |
@@ -51,9 +52,9 @@
 //! ```
 //! `NOVA_CAPTURE=1` also writes `station-jobs-board.png` of the Jobs tab,
 //! `station-jobs-refused.png` of the first refused row picked, its Ship
-//! needs red and its row's Accept greyed, `station-jobs-terms.png` of the
-//! detail panel listing a reward's terms,
-//! `station-jobs-map.png` of the chart view and `station-jobs-renewed.png`
+//! needs red and its row's Accept greyed, `station-jobs-detail.png` of the
+//! detail panel with the reward total and no term,
+//! `station-jobs-map.png` of the Sectors view and `station-jobs-renewed.png`
 //! of the Jobs tab after the passed-window renewal.
 
 use bevy::prelude::*;
@@ -128,13 +129,14 @@ mod walk {
                 JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
                 JOBS_DETAIL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN_PREFIX,
             },
+            map::prelude::MAP_MARK_JOBS,
             pane::InterfacePaneType,
         },
         prelude::*,
     };
     use nova_ui::{
         prelude::{EllipsisText, Selected, ThemedText, UiColorType, VerbGate},
-        widget::TextFieldValue,
+        widget::{DetailName, TextFieldValue},
     };
     use nova_world::prelude::{desired_sectors, SectorClusterTypes, SectorRoot, WorldConfig};
 
@@ -1109,38 +1111,97 @@ mod walk {
         info!("station jobs: holds '{}' ({title})", job.id);
     }
 
-    /// Claim 3: the chart view labels the job and its panel reads it.
+    /// The cell the Sectors view marks the held job in: its located body's,
+    /// or the poster's for a procurement, which has none.
+    fn the_job_cell(world: &World) -> SectorCoord {
+        let (_, job) = the_job(world);
+        job.located_body()
+            .map_or(job.target.origin, |body| body.origin)
+    }
+
+    /// The `Name` of the held job's job mark label on the Sectors view.
+    fn the_job_mark(world: &World) -> String {
+        format!("MapChartMarkJOBS {}", the_job_cell(world))
+    }
+
+    /// The held job's job mark label stands on the Sectors view.
+    fn the_job_mark_stands() -> Arc<Predicate> {
+        when(|world| named(world, &the_job_mark(world)).is_some())
+    }
+
+    /// The chart labels drawn selected. A clickable label takes `ZIndex(1)`,
+    /// the selected one `ZIndex(2)` (`spawn_chart_label`).
+    fn selected_marks(world: &World) -> Vec<String> {
+        world
+            .try_query::<(&Name, &ZIndex)>()
+            .map(|mut query| {
+                query
+                    .iter(world)
+                    .filter(|(name, z)| name.as_str().starts_with("MapChartMark") && z.0 == 2)
+                    .map(|(name, _)| name.to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The head of the Map panel, the selected mark's detail.
+    fn map_panel_head(world: &World) -> Option<String> {
+        let mut stack = vec![named(world, "MapPanel")?];
+        while let Some(entity) = stack.pop() {
+            if world.get::<DetailName>(entity).is_some() {
+                return world.get::<Text>(entity).map(|text| text.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter());
+            }
+        }
+        None
+    }
+
+    /// Claim 3: the Sectors view draws the held job's job mark; selected,
+    /// its label alone is drawn selected, and the Map panel heads its cell
+    /// and lists the job by code and title as Assigned.
     fn assert_the_chart_view(world: &mut World) {
         let (_, job) = the_job(world);
-        let items = world.resource::<GameItems>().clone();
-        let title = job.title(&items);
-        let shown = texts(world);
+        let title = job.title(world.resource::<GameItems>());
+        let code = world
+            .resource::<Jobs>()
+            .mark_code(&job.id)
+            .expect("station jobs: a held job has a code");
+        assert_eq!(
+            code, "JOB-1",
+            "station jobs: the held job is the first marked"
+        );
+        let mark = the_job_mark(world);
+        let selected = selected_marks(world);
+        assert_eq!(
+            selected,
+            [mark.clone()],
+            "station jobs: the job mark's label alone is drawn selected"
+        );
+        let cell = the_job_cell(world);
+        let head = map_panel_head(world);
+        assert_eq!(
+            head,
+            Some(format!("{}, {}, {}", cell.x, cell.y, cell.z)),
+            "station jobs: the Map panel heads the job mark's cell"
+        );
+        let rows = texts_named(world, MAP_MARK_JOBS);
+        let line = format!("{code}  {title}");
         assert!(
-            shown.contains(&"JOB-1".to_string()),
-            "station jobs: the chart view labels the job JOB-1: {shown:?}"
+            rows.contains(&line),
+            "station jobs: the job mark lists '{line}': {rows:?}"
         );
         assert!(
-            shown.contains(&title),
-            "station jobs: the panel names the job: {shown:?}"
+            rows.iter().any(|text| text == "Assigned"),
+            "station jobs: the job mark lists the job as Assigned: {rows:?}"
         );
-        // The Reward key value: its label word and its figure; the ` cr`
-        // unit is a span under the figure.
-        assert!(
-            shown.contains(&"Reward".to_string()),
-            "station jobs: the panel shows a Reward row: {shown:?}"
-        );
-        let want = job.reward.total_cr().to_string();
-        let reward = shown
-            .iter()
-            .find(|text| text.replace(',', "") == want)
-            .cloned()
-            .unwrap_or_else(|| panic!("station jobs: the Reward row reads {want}: {shown:?}"));
         nova_probe::probe_marker(
             world,
             "outcome: the chart view marks the held job",
-            serde_json::json!({ "code": "JOB-1", "title": title, "reward": reward }),
+            serde_json::json!({ "mark": mark, "code": code, "title": title }),
         );
-        info!("station jobs: the chart view shows JOB-1: {title}, {reward}");
+        info!("station jobs: the chart view selects {mark}: {line}, Assigned");
     }
 
     /// Claim 4: the leave save holds the job, its slot's first posting and
@@ -1328,8 +1389,12 @@ mod walk {
         let shown = texts(world);
         let items = world.resource::<GameItems>().clone();
         let title = job.title(&items);
+        // An Assigned row reads `JOB-n  <title>`.
+        let held_row = format!("  {title}");
         assert!(
-            !shown.contains(&title),
+            !shown
+                .iter()
+                .any(|text| *text == title || text.ends_with(&held_row)),
             "station jobs: the completed job is off both lists: {shown:?}"
         );
         nova_probe::probe_marker(
@@ -1568,10 +1633,17 @@ mod walk {
             renewed_ids.push(new.id);
         }
         let held_title = held.title(&items);
+        let held_row = format!(
+            "{}  {held_title}",
+            world
+                .resource::<Jobs>()
+                .mark_code(&held.id)
+                .expect("a held job has a mark code")
+        );
         let (available, assigned) = section_texts(world);
         assert!(
             !available.contains(&held_title)
-                && assigned.iter().filter(|text| **text == held_title).count() == 1,
+                && assigned.iter().filter(|text| **text == held_row).count() == 1,
             "station jobs: the held title is listed once, under Assigned: Available \
              {available:?}, Assigned {assigned:?}"
         );
@@ -1879,31 +1951,32 @@ mod walk {
         .step("station jobs: settle the map")
         .until(frames(SETTLE_FRAMES))
         .add();
-        let script = tap(
-            script,
-            "the chart key",
-            "map_chart",
-            a_text_reads(|text| text == "JOB-1"),
-        )
-        .step("station jobs: settle the chart view")
-        .until(frames(SETTLE_FRAMES))
-        .add()
-        .step("station jobs: select the job on the chart")
-        .on_enter(|world: &mut World| activate_named(world, "MapChartMarkJOB-1"))
-        .until(a_text_reads(|text| text == "Reward"))
-        .deadline(BEAT_SECS)
-        .add()
-        .step("station jobs: settle the panel")
-        .until(frames(SETTLE_FRAMES))
-        .add()
-        .step("station jobs: assert the chart view")
-        .on_enter(assert_the_chart_view)
-        .add()
-        .step("station jobs: shoot the chart view")
-        .on_enter(|world: &mut World| shoot(world, MAP_SHOT))
-        .until(shot_written(MAP_SHOT))
-        .deadline(BEAT_SECS)
-        .add();
+        let script = tap(script, "the chart key", "map_chart", the_job_mark_stands())
+            .step("station jobs: settle the chart view")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station jobs: select the job mark on the chart")
+            .on_enter(|world: &mut World| {
+                let mark = the_job_mark(world);
+                activate_named(world, &mark);
+            })
+            .until(and(
+                ui_node_present(MAP_MARK_JOBS),
+                a_text_reads(|text| text == "Assigned"),
+            ))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station jobs: settle the panel")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station jobs: assert the chart view")
+            .on_enter(assert_the_chart_view)
+            .add()
+            .step("station jobs: shoot the chart view")
+            .on_enter(|world: &mut World| shoot(world, MAP_SHOT))
+            .until(shot_written(MAP_SHOT))
+            .deadline(BEAT_SECS)
+            .add();
         let script = tap(script, "the interface key", "interface_toggle", unpaused())
             .step("station jobs: open the pause menu")
             .on_enter(press_key(KeyCode::Escape))

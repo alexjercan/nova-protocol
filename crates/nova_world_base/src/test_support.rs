@@ -20,9 +20,9 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     spaceship_scenario_object, CurrentScenario, GameShipDesigns, GameStartRoles, GeneratedMarks,
-    InterfaceFeatureType, MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession, RoleGoal,
-    RoleGoalStep, RoleGoalType, ScenarioConfig, ScenarioMusic, ScenarioWorldType, SpaceshipConfig,
-    SpentHandlers, StartKit, StartRole,
+    InterfaceFeatureType, MusicDirector, MusicHits, NovaEventWorld, OpenWorldSession,
+    OwnedHullIdAllocator, RoleGoal, RoleGoalStep, RoleGoalType, ScenarioConfig, ScenarioMusic,
+    ScenarioWorldType, SpaceshipConfig, SpentHandlers, StartKit, StartRole,
 };
 use nova_ship::prelude::{
     targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
@@ -206,6 +206,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     world.init_resource::<WorldClock>();
     world.init_resource::<nova_gameplay::prelude::PresentationClock>();
     world.init_resource::<CargoCanisterIdAllocator>();
+    world.init_resource::<OwnedHullIdAllocator>();
     world.init_resource::<Time<Virtual>>();
     world.init_resource::<Time<Real>>();
     // The save writes the predicted path's age on the fixed clock.

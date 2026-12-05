@@ -390,8 +390,7 @@ pub struct MatchRefusal(pub MatchRefusalType);
 /// Why a MATCH was refused or ended short of the match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MatchRefusalType {
-    /// The chord was pressed with no travel lock, or on a lock with no
-    /// velocity to match.
+    /// The chord was pressed on a travel lock with no velocity to match.
     NoTarget,
     /// The hull's `rcs_enabled` capability is off.
     RcsDisabled,
@@ -406,7 +405,9 @@ pub enum MatchRefusalType {
 /// The autopilot's goal.
 #[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 pub enum AutopilotAction {
-    /// Kill all velocity: flip retrograde and burn to rest.
+    /// Kill all velocity: flip retrograde and burn to rest. A station the
+    /// player controls has no drive: it brakes toward world rest on its finite
+    /// RCS, and only inside the RCS gravity authority.
     Stop,
     /// Fly to `target` and come to rest one resolved margin off its surface -
     /// centre distance is the target's radius plus this hull's plus the margin.

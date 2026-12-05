@@ -9,10 +9,12 @@
 //!
 //! The Section panel shows the picked section: its code, name, a state chip
 //! while it is damaged and its integrity bar, then Type, Size and Mass. Its
-//! blocks follow, each shown only while its verb works here: Controls with
-//! the binding and Rebind, Repair as a recipe card (the hull plates in, the
+//! blocks follow, each shown only while its verb works here: the Control
+//! row with no head (the family icon, the keys as Settings draws them, and
+//! Rebind), Repair as a recipe card (the hull plates in, the
 //! seconds over the arrow, the section's integrity out) over the plate
-//! amount line and Repair, and Remove with what a removal gives back. The
+//! amount line and Repair, and Remove with its verb on the head row over
+//! the parts a removal gives back as `xN`, none while it gives none. The
 //! amount line reads `0 / 0` and Repair is disabled while the hold has no
 //! free plate. A lost section picked in the Missing table shows its head
 //! and the Rebuild block (`super::rebuild`) in place of these.
@@ -24,7 +26,8 @@ use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
-use nova_input::prelude::InputBindings;
+use nova_hud::prelude::{spawn_binding_chips, NovaHudAssets};
+use nova_input::prelude::{BindingChip, InputBindings};
 use nova_ship::prelude::{section_mass, DesignSection, RepairJobKey, ShipRepairJobs};
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{HullRenameTargetType, OwnedHulls};
@@ -49,6 +52,9 @@ pub const HULL_SUMMARY: &str = "HullSummary";
 pub const HULL_SECTION_HEAD: &str = "HullSectionHead";
 /// The name of the Repair block's recipe card, for driven runs.
 pub const HULL_REPAIR_CARD: &str = "HullRepairCard";
+/// The name of the Control row's keys, for driven runs: a keycap child is
+/// named `Keycap: <key>`, a key with no art is its text.
+pub const HULL_CONTROL: &str = "HullControl";
 
 /// The Hull panel's summary, with what it last drew so it rebuilds only on
 /// a change.
@@ -88,6 +94,10 @@ pub(crate) struct SectionHeadView {
     mass: String,
 }
 
+/// The Control row's family icon and keys, with what it last drew.
+#[derive(Component, Default)]
+pub(crate) struct HullControlKeys(Option<(SectionIconType, Vec<BindingChip>)>);
+
 /// The Repair block's recipe card, with what it last drew.
 #[derive(Component, Default)]
 pub(crate) struct HullRepairCard(Option<RepairCardView>);
@@ -106,17 +116,17 @@ pub(crate) struct RepairCardView {
     to: f32,
 }
 
-/// What the Remove block's table shows: the parts a removal gives back, or
+/// What the Remove block's refund shows: the parts a removal gives back, or
 /// the hold a full hold cannot fit them in.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum SalvageShown {
-    /// The positive parts.
+    /// The positive parts; never empty.
     Parts(BTreeMap<ItemDesignId, u32>),
     /// The grams the parts need and the grams the hold has free.
     Hold { need_g: u64, free_g: u64 },
 }
 
-/// The Remove block's table, with what it last drew: `None` while it draws
+/// The Remove block's refund, with what it last drew: `None` while it draws
 /// nothing.
 #[derive(Component, Default)]
 pub(crate) struct HullSalvageRows(Option<SalvageShown>);
@@ -124,12 +134,6 @@ pub(crate) struct HullSalvageRows(Option<SalvageShown>);
 /// The width of the Hull head's name, and of its field while open: a longer
 /// name ends in an ellipsis.
 const HEAD_NAME_W: f32 = 320.0;
-
-/// The Remove block's table columns.
-const SALVAGE_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Gives back", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Count", ColumnWidthType::Px(72.0)).end(),
-];
 
 /// Build the Hull panel's summary: [`update_hull_summary`] fills it.
 pub(crate) fn spawn_hull_summary(panel: &mut ChildSpawnerCommands) {
@@ -160,22 +164,43 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             ..default()
         },
     ));
-    spawn_block(panel, "Controls", HullPanelField::Control).with_children(|block| {
-        block.spawn((
-            HullPanelField::Control,
-            Name::new("HullControl"),
-            text("", TextRole::Value),
-        ));
-        block.spawn(verb_row(RowAlign::End)).with_children(|row| {
-            row.spawn((
-                HullPanelButton::Rebind,
-                Name::new("HullRebind"),
-                button(ButtonSpec::control("Rebind")),
-                VerbGate::Hidden,
-            ))
-            .observe(on_hull_rebind_button);
+    // One row with no head: the section's family icon and its keys as
+    // Settings draws them, then Rebind.
+    panel
+        .spawn((HullPanelField::Control, block()))
+        .with_children(|block| {
+            block
+                .spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(metrics::GAP),
+                    flex_shrink: 0.0,
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        HullControlKeys::default(),
+                        Name::new(HULL_CONTROL),
+                        Node {
+                            flex_direction: FlexDirection::Row,
+                            flex_wrap: FlexWrap::Wrap,
+                            align_items: AlignItems::Center,
+                            column_gap: Val::Px(metrics::GAP_S),
+                            row_gap: Val::Px(metrics::GAP_S),
+                            flex_grow: 1.0,
+                            min_width: Val::Px(0.0),
+                            ..default()
+                        },
+                    ));
+                    row.spawn((
+                        HullPanelButton::Rebind,
+                        Name::new("HullRebind"),
+                        button(ButtonSpec::control("Rebind")),
+                        VerbGate::Hidden,
+                    ))
+                    .observe(on_hull_rebind_button);
+                });
         });
-    });
     spawn_block(panel, "Repair", HullPanelField::RepairForm).with_children(|form| {
         form.spawn((
             HullRepairCard::default(),
@@ -226,31 +251,29 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             },
         ));
     });
-    // Last, as the one verb that takes a section away.
-    spawn_block(
-        panel,
-        "Remove",
-        (HullPanelField::Salvage, Name::new("HullSalvage")),
-    )
-    .with_children(|block| {
-        block.spawn((
-            HullSalvageRows::default(),
-            Node {
-                flex_direction: FlexDirection::Column,
-                flex_shrink: 0.0,
-                ..default()
-            },
-        ));
-        block.spawn(verb_row(RowAlign::End)).with_children(|row| {
-            row.spawn((
-                HullPanelButton::Delete,
-                Name::new("HullDelete"),
-                button(ButtonSpec::control("Remove section").danger()),
-                VerbGate::Hidden,
-            ))
-            .observe(on_hull_delete_button);
+    // Last, as the one verb that takes a section away. Remove sits on the
+    // head row, over what a removal gives back.
+    panel
+        .spawn((HullPanelField::Salvage, Name::new("HullSalvage"), block()))
+        .with_children(|block| {
+            spawn_block_header(block, "Remove", "", |slot| {
+                slot.spawn((
+                    HullPanelButton::Delete,
+                    Name::new("HullDelete"),
+                    button(ButtonSpec::control("Remove").danger()),
+                    VerbGate::Hidden,
+                ))
+                .observe(on_hull_delete_button);
+            });
+            block.spawn((
+                HullSalvageRows::default(),
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
         });
-    });
 }
 
 /// The hull's integrity in whole percent: the sum of the sections' hit
@@ -550,8 +573,9 @@ pub(crate) fn update_hull_panel(
     mut runtime: ResMut<HullRuntime>,
     sections: HullSections,
     input_bindings: Res<InputBindings>,
-    mut q_text: Query<(&HullPanelField, &mut Text)>,
-    mut q_part: Query<(&HullPanelField, &mut Node), Without<Text>>,
+    (icons, hud_assets): (Res<InterfaceIcons>, Option<Res<NovaHudAssets>>),
+    mut q_keys: Query<(Entity, &mut HullControlKeys)>,
+    mut q_part: Query<(&HullPanelField, &mut Node)>,
     mut q_verb: Query<(Entity, &HullPanelButton, &mut VerbGate, Has<Selected>)>,
     mut q_amount: Query<(Entity, &mut Amount), With<HullRepairQuantity>>,
     q_children: Query<&Children>,
@@ -626,11 +650,10 @@ pub(crate) fn update_hull_panel(
         && selected
             .as_ref()
             .is_some_and(|view| view.bindings.is_some());
-    let control = selected
-        .as_ref()
-        .filter(|_| !read_only)
-        .and_then(|view| view.binding_text(&input_bindings))
-        .or_else(|| rebind.then(|| "--".to_string()));
+    let control = selected.as_ref().filter(|_| !read_only).and_then(|view| {
+        view.binding_chips(&input_bindings)
+            .map(|chips| (SectionIconType::of(view.kind), chips))
+    });
     let lost = !read_only && runtime.selected_lost.is_some();
     runtime.panel_repair_enabled = actions.repair_enabled;
     runtime.panel_repairable = repairable;
@@ -652,14 +675,23 @@ pub(crate) fn update_hull_panel(
         }
     }
 
-    for (field, mut text) in &mut q_text {
-        if *field != HullPanelField::Control {
+    // Measured keycaps land after the first draw: their arrival redraws.
+    let glyphs_changed = hud_assets
+        .as_ref()
+        .is_some_and(|assets| assets.is_changed());
+    let glyphs = hud_assets.as_deref().map(|assets| &assets.key_glyphs);
+    for (entity, mut drawn) in &mut q_keys {
+        if drawn.0 == control && !glyphs_changed {
             continue;
         }
-        let value = control.as_deref().unwrap_or_default();
-        if text.0 != value {
-            text.0 = value.to_string();
+        commands.entity(entity).despawn_children();
+        if let Some((family, chips)) = &control {
+            commands.entity(entity).with_children(|keys| {
+                keys.spawn(cell_icon(icons.section(*family), family.color()));
+                spawn_binding_chips(keys, chips, glyphs, UiColorType::TextBody, None);
+            });
         }
+        drawn.0.clone_from(&control);
     }
 
     for (entity, button, mut gate, lit) in &mut q_verb {
@@ -791,13 +823,15 @@ pub(crate) fn update_hull_section_views(
     }
 
     let salvage = match &runtime.delete_verdict {
-        Some(Ok(parts)) => Some(SalvageShown::Parts(
+        Some(Ok(parts)) => Some(
             parts
                 .iter()
                 .filter(|(_, count)| **count > 0)
                 .map(|(item, count)| (item.clone(), *count))
-                .collect(),
-        )),
+                .collect::<BTreeMap<_, _>>(),
+        )
+        .filter(|parts| !parts.is_empty())
+        .map(SalvageShown::Parts),
         Some(Err(refusal)) => refusal
             .hold
             .map(|(need_g, free_g)| SalvageShown::Hold { need_g, free_g }),
@@ -812,7 +846,7 @@ pub(crate) fn update_hull_section_views(
             .entity(entity)
             .with_children(|block| match &salvage {
                 Some(SalvageShown::Parts(parts)) => {
-                    spawn_salvage_table(block, parts, items, &icons);
+                    spawn_salvage_tiles(block, parts, items, &icons);
                 }
                 Some(SalvageShown::Hold { need_g, free_g }) => {
                     spawn_kv(
@@ -860,31 +894,28 @@ fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipeSpec
     }
 }
 
-/// The Remove block's table: one row per part a removal gives back.
-fn spawn_salvage_table(
+/// The Remove block's refund: one tile per part a removal gives back, as
+/// `xN`.
+fn spawn_salvage_tiles(
     block: &mut ChildSpawnerCommands,
     parts: &BTreeMap<ItemDesignId, u32>,
     items: &GameItems,
     icons: &InterfaceIcons,
 ) {
-    let cols = SALVAGE_COLUMNS;
-    block.spawn(data_table(cols, None)).with_children(|table| {
-        for (item, count) in parts {
-            let design = items.design(item);
-            table.spawn(table_row()).with_children(|cells| {
-                cells.spawn(table_cell(&cols[0])).with_children(|cell| {
-                    cell.spawn(cell_icon(
-                        icons.category(design.category),
-                        category_color(design.category),
-                    ));
-                    cell.spawn(cell_text(design.name.clone(), CellInkType::Body));
-                });
-                cells
-                    .spawn(table_cell(&cols[1]))
-                    .with_child(cell_text(count.to_string(), CellInkType::Body));
-            });
-        }
-    });
+    block.spawn(recipe_need_tiles(
+        parts
+            .iter()
+            .map(|(item, count)| {
+                let design = items.design(item);
+                RecipeNeed::count(
+                    &design.name,
+                    icons.category(design.category),
+                    category_color(design.category),
+                    *count,
+                )
+            })
+            .collect(),
+    ));
 }
 
 #[cfg(test)]

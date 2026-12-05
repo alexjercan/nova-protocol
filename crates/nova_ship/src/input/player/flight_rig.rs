@@ -510,13 +510,16 @@ pub(super) fn on_flight_burn_input_completed(
     intent.burn = 0.0;
 }
 
-/// X: STOP. Shift + X: MATCH, which takes the hull's velocity onto the
-/// travel lock's on the RCS alone ([`AutopilotAction::MatchTarget`]).
+/// X: STOP. Shift + X with a travel lock: MATCH, which takes the hull's
+/// velocity onto the lock's on the RCS alone
+/// ([`AutopilotAction::MatchTarget`]). Shift + X with no travel lock is
+/// plain X.
 ///
 /// The chord reads the RCS modifier's held state, not [`RcsActive`], so a
-/// hull whose RCS is withheld still hears MATCH and refuses it rather than
-/// braking. Enhanced input writes every action's state before it triggers
-/// any event, so a SHIFT pressed in the same frame counts.
+/// locked hull whose RCS is withheld or empty still hears MATCH and refuses
+/// it rather than braking. A lock with no velocity refuses too. Enhanced
+/// input writes every action's state before it triggers any event, so a
+/// SHIFT pressed in the same frame counts.
 pub(super) fn on_autopilot_stop_input(
     _: On<Start<AutopilotStopInput>>,
     mut commands: Commands,
@@ -549,7 +552,8 @@ pub(super) fn on_autopilot_stop_input(
     }
     let action = autopilot.map(|ap| ap.action);
     let capabilities = ship_capabilities(entity, &q_capabilities);
-    if crate::camera::action_held(&q_modifier) {
+    let lock = travel.and_then(|travel| travel.0);
+    if lock.is_some() && crate::camera::action_held(&q_modifier) {
         if let Some(AutopilotAction::MatchTarget { .. }) = action {
             debug!("on_autopilot_stop_input: disengaging MATCH");
             commands.entity(entity).remove::<Autopilot>();
@@ -560,11 +564,8 @@ pub(super) fn on_autopilot_stop_input(
             debug!("on_autopilot_stop_input: STOP is not enabled, so neither is MATCH");
             return;
         }
-        let Some(target) = travel
-            .and_then(|travel| travel.0)
-            .filter(|target| q_motion.contains(*target))
-        else {
-            debug!("on_autopilot_stop_input: no travel lock with a velocity to match");
+        let Some(target) = lock.filter(|target| q_motion.contains(*target)) else {
+            debug!("on_autopilot_stop_input: the travel lock has no velocity to match");
             refusals.write(MatchRefusal(MatchRefusalType::NoTarget));
             return;
         };
@@ -1518,10 +1519,12 @@ mod tests {
         assert!(match_refusals(&app).is_empty(), "nothing was refused");
     }
 
-    /// Shift + X with no matchable lock, the RCS withheld or an empty magazine
-    /// posts its refusal and flies nothing: it never falls through to STOP.
+    /// Shift + X with no travel lock is plain X: it engages STOP and posts no
+    /// refusal. Over a lock with no velocity, the RCS withheld or an empty
+    /// magazine it posts its refusal and flies nothing: it never falls
+    /// through to STOP.
     #[test]
-    fn shift_x_refuses_with_a_notice_and_never_stops() {
+    fn shift_x_without_a_lock_stops_and_with_a_lock_refuses_with_a_notice() {
         let (mut app, ship, _) = match_rig_app();
         let chord = |app: &mut App| {
             keys(app).press(KeyCode::ShiftLeft);
@@ -1533,6 +1536,17 @@ mod tests {
 
         app.world_mut().entity_mut(ship).insert(TravelLock(None));
         chord(&mut app);
+        assert_eq!(
+            engaged(&app, ship),
+            Some(AutopilotAction::Stop),
+            "with no lock the chord is plain STOP"
+        );
+        assert!(
+            match_refusals(&app).is_empty(),
+            "with no lock the chord posts no MATCH refusal"
+        );
+        app.world_mut().entity_mut(ship).remove::<Autopilot>();
+
         let still = app.world_mut().spawn_empty().id();
         app.world_mut()
             .entity_mut(ship)
@@ -1559,7 +1573,6 @@ mod tests {
         assert_eq!(
             match_refusals(&app),
             vec![
-                MatchRefusalType::NoTarget,
                 MatchRefusalType::NoTarget,
                 MatchRefusalType::RcsDisabled,
                 MatchRefusalType::RcsEmpty,

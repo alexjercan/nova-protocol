@@ -38,6 +38,7 @@ fn stations_app() -> App {
     let items = test_items();
     app.insert_resource(items.clone());
     app.init_resource::<Seen>();
+    app.init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
     app.add_systems(Update, read_stations);
     let mut ledgers = StationLedgers::default();
     ledgers.open(body("home"), StationLedger::open(0.0, Default::default()));

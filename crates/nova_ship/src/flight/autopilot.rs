@@ -224,8 +224,9 @@ pub(super) struct FlightEnvironment<'a> {
     /// The station a DOCK approach flies to, as this tick reads it; `None`
     /// for every other action and for a station that is gone.
     pub(super) dock: Option<DockTarget<'a>>,
-    /// The MATCH target root's velocity, engine units per second; `None` for
-    /// every other action and for a target that is gone.
+    /// The velocity an RCS-only match flies to, engine units per second: the
+    /// MATCH target root's, or world rest for a STOP on a player-controlled
+    /// station. `None` for every other action and for a target that is gone.
     pub(super) match_velocity: Option<Vec3>,
     /// Whether the MATCH target is docked to this hull. A docked pair moves
     /// as one body, but the two roots' velocities still differ by the pair's
@@ -393,9 +394,11 @@ pub(super) enum DisengageType {
     /// No free pair of the DOCK approach has a corridor its hull can close
     /// along without touching anything, or the station's hull is unmeasured.
     NoSafeDockPath,
-    /// The MATCH hull's `rcs_enabled` capability is off.
+    /// An RCS-only maneuver's `rcs_enabled` capability is off: a MATCH, or
+    /// a STOP on a player-controlled station with no live engine.
     RcsDisabled,
-    /// The MATCH hull's RCS magazine is empty.
+    /// An RCS-only maneuver's magazine is empty: a MATCH, or a STOP on a
+    /// player-controlled station with no live engine.
     RcsEmpty,
 }
 
@@ -1234,9 +1237,14 @@ pub(super) fn autopilot_system(
             // plans on the pair's mass, centre of mass, velocity and reach.
             // A suppressed partner's maneuver is frozen, not released.
             (Option<&DockedShip>, Option<&DockedAssembly>),
-            // The camera's burn command: cleared every tick, set from this
+            // Whether the player flies it and whether it is a station, and
+            // the camera's burn command: cleared every tick, set from this
             // tick's forward allocation.
-            (Has<PlayerSpaceshipMarker>, Option<&mut MainDriveCommanded>),
+            (
+                Has<PlayerSpaceshipMarker>,
+                Has<StationMarker>,
+                Option<&mut MainDriveCommanded>,
+            ),
         ),
         With<SpaceshipRootMarker>,
     >,
@@ -1343,7 +1351,7 @@ pub(super) fn autopilot_system(
         rcs_budget,
         mut rcs_intent,
         (docked, assembly),
-        (is_player, mut commanded),
+        (is_player, is_station, mut commanded),
     ) in &mut q_ship
     {
         if let Some(commanded) = commanded.as_deref_mut() {
@@ -1454,6 +1462,7 @@ pub(super) fn autopilot_system(
                 AutopilotAction::MatchTarget { target } => {
                     q_motion.get(target).ok().map(|velocity| velocity.0)
                 }
+                AutopilotAction::Stop if is_player && is_station => Some(Vec3::ZERO),
                 _ => None,
             },
             match_docked: match autopilot.action {
@@ -1785,6 +1794,20 @@ pub(super) fn autopilot_step(
         hottest_input = hottest_input.max(engine.input);
     }
     if engines.is_empty() {
+        // A station has no drive (a Thruster is refused on it), so the
+        // player's STOP on one flies the MATCH step to world rest on the RCS
+        // alone, and only inside the RCS gravity authority. Where the local
+        // pull exceeds that safety margin, the pull lands after the release
+        // check, and a release could report rest to a station already moving.
+        if matches!(autopilot.action, AutopilotAction::Stop)
+            && env.match_velocity.is_some()
+            && rcs_has_gravity_authority(
+                local_gravity_accel(env.wells, com_world, gravity_settings),
+                settings.rcs_accel,
+            )
+        {
+            return match_target_step(autopilot, body, helm, env);
+        }
         return disengaged(DisengageType::NoLiveEngines);
     }
     // Avian publishes a root's mass a tick after its colliders land, and

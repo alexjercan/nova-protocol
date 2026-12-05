@@ -209,8 +209,9 @@ fn spawn_owned(
 }
 
 /// The head: the name with its pen, bounded and cut with an ellipsis, then
-/// Show on map, which opens the Map's Sectors view on the station's mark,
-/// with Switch beside it while the station may take the control.
+/// Show on map at the right end, which opens the Map's Sectors view on the
+/// station's mark, with Switch beside it while the station may take the
+/// control.
 fn spawn_owned_head(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
     let station = view.id.clone();
     panel
@@ -218,6 +219,7 @@ fn spawn_owned_head(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
             Node {
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
+                justify_content: JustifyContent::SpaceBetween,
                 column_gap: px(metrics::GAP),
                 min_height: px(metrics::CONTROL_H),
                 flex_shrink: 0.0,

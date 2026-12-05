@@ -338,6 +338,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         },
         sectors: FrozenSectors::default(),
         canister_ids_next: 12,
+        owned_hull_ids_next: 0,
         transients: Vec::new(),
         combat: Vec::new(),
         ship_orders: Vec::new(),
@@ -1083,8 +1084,7 @@ fn the_first_frame_and_a_leave_each_write_a_save() {
     );
 
     world.entity_mut(player).insert(ShipCredits(410));
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     assert!(!world.resource::<WorldSaveSession>().is_idle());
@@ -1128,8 +1128,7 @@ fn spawn_target(world: &mut World, id: &str) -> Entity {
 
 /// Save `world`'s session with a leave save and return the catalog digest.
 fn leave_and_save(world: &mut World) -> u64 {
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(world);
@@ -1448,8 +1447,7 @@ fn a_world_whose_waypoint_the_chart_or_the_order_does_not_hold_is_refused_on_ope
             mark: Vec3::X,
         },
     ));
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     for _ in 0..3 {
@@ -1570,8 +1568,7 @@ fn a_save_whose_goto_or_lock_names_a_body_with_no_id_fails() {
         Autopilot::engage(AutopilotAction::Goto { target: waypoint }),
         TravelLock(Some(waypoint)),
     ));
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -2198,8 +2195,7 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
     });
     frame(&mut world);
     frame(&mut world);
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -2344,8 +2340,7 @@ fn a_met_goal_is_not_listed_among_a_save_header_s_open_objectives() {
     world.resource_mut::<GoalRecord>().paid_at = vec![30.0, 60.0];
     frame(&mut world);
     frame(&mut world);
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -2382,8 +2377,7 @@ fn a_saved_clock_resumes_at_the_play_time_it_was_written_with() {
     world.insert_resource(WorldClock {
         play_seconds: 123.5,
     });
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -2447,8 +2441,7 @@ fn a_saved_stance_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
     world
         .resource_mut::<CivilizationStances>()
         .provoke(robbed, StanceType::Neutral, 150.0);
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -2602,8 +2595,7 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
     let saved_stances = world.resource::<CivilizationStances>().clone();
     let saved_chart = world.resource::<Chart>().clone();
 
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -3269,8 +3261,7 @@ fn a_held_hail_job_with_no_live_encounter_fails_the_save_and_is_refused_on_open(
     let root = tempfile::tempdir().unwrap();
     let (mut world, _) = armed_session(root.path());
     *world.resource_mut::<Jobs>() = held.clone();
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -3334,8 +3325,7 @@ fn paid_goal_steps_and_the_met_stamp_survive_a_load_and_a_forged_record_is_refus
         hulls_taken: 2,
     };
     *world.resource_mut::<GoalRecord>() = paid.clone();
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -3455,8 +3445,7 @@ fn a_saved_posting_record_resumes_with_its_offers_and_a_held_job_outlives_its_sl
         .resource_mut::<JobPostings>()
         .post(offers.clone(), 50.0);
     world.resource_mut::<Jobs>().accept(held.clone());
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -3607,8 +3596,7 @@ fn a_scenario_posting_is_saved_and_a_load_restores_it_and_a_save_without_one_rea
             .post_scenario(offer.clone(), 50.0);
     }
     world.resource_mut::<Jobs>().accept(held.clone());
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -3720,8 +3708,7 @@ fn a_dropped_job_id_is_saved_and_load_restores_it() {
     world.resource_mut::<Jobs>().drop(&held.id);
     assert!(world.resource::<Jobs>().is_dropped(&held.id));
     assert!(!world.resource::<Jobs>().holds(&held.id));
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -3914,8 +3901,7 @@ fn a_world_that_disarms_and_rearms_never_overwrites_its_save() {
             ["state.1.ron", "world.lock", "world.ron"]
         );
 
-        world
-            .resource_mut::<WorldSaveSession>()
+        world.resource_mut::<WorldSaveSession>()
             .request_leave()
             .expect("no leave save is live");
         run_until_idle(&mut world);
@@ -3999,8 +3985,7 @@ fn with_no_player_a_crossing_writes_nothing_and_a_leave_fails() {
     );
     assert_eq!(files(&root.path().join("session")), ["world.lock"]);
 
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -4019,8 +4004,7 @@ fn a_leave_save_that_never_settles_fails_at_the_bound() {
     let (mut world, player) = armed_session(root.path());
     run_until_idle(&mut world);
     world.entity_mut(player).insert(IntegrityDestroyMarker);
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     let advance = |world: &mut World, by: Duration| {
@@ -4179,8 +4163,7 @@ fn spawn_round(world: &mut World, owner: Entity) -> Entity {
 fn loaded_with_a_round(root: &Path) -> World {
     let (mut saved, player) = armed_session(root);
     spawn_round(&mut saved, player);
-    saved
-        .resource_mut::<WorldSaveSession>()
+    saved.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut saved);
@@ -4449,8 +4432,7 @@ fn a_save_waits_out_a_live_blast_and_a_dying_torpedo_part() {
     world
         .entity_mut(slug)
         .insert((RailgunSlugProjectileMarker, RoundRake::new(0.5)));
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     let waiting = |world: &mut World| {
@@ -4562,8 +4544,7 @@ fn a_damage_spark_does_not_fail_the_save() {
         "the failing section actually threw a damage spark"
     );
 
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -4796,8 +4777,7 @@ fn a_resumed_shot_still_belongs_to_its_shooter() {
     spawn_torpedo_fixture(&mut world, player, None);
     spawn_torpedo_fixture(&mut world, fallen, None);
     world.entity_mut(fallen).despawn();
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -4865,8 +4845,7 @@ fn a_resumed_shot_still_belongs_to_its_shooter() {
     let saved = std::fs::read(folder.join("state.2.ron")).unwrap();
     let drone = world.spawn(Name::new("Unnamed Drone")).id();
     spawn_round(&mut world, drone);
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -4985,8 +4964,7 @@ fn a_moving_wreck_and_the_torpedo_tracking_it_come_back_together() {
         .entity_mut(torpedo)
         .insert((TorpedoTargetChosen, TorpedoTargetEntity(wreck)));
 
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -5055,8 +5033,7 @@ fn a_torpedo_tracking_a_torpedo_resumes_on_it() {
         .entity_mut(a)
         .insert((TorpedoTargetChosen, TorpedoTargetEntity(b)));
 
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -5124,8 +5101,7 @@ fn a_torpedo_tracking_a_torpedo_resumes_on_it() {
     world.despawn(b);
     let translation = world.get::<Transform>(a).unwrap().translation;
     let linear = world.get::<LinearVelocity>(a).unwrap().0;
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -5323,8 +5299,7 @@ fn a_save_with_a_duplicate_id_fails_and_keeps_the_last_save() {
     let folder = root.path().join("session");
     let saved = std::fs::read(folder.join("state.1.ron")).unwrap();
     let refused = |world: &mut World, expected: &str| {
-        world
-            .resource_mut::<WorldSaveSession>()
+        world.resource_mut::<WorldSaveSession>()
             .request_leave()
             .expect("no leave save is live");
         run_until_idle(world);
@@ -5373,8 +5348,7 @@ fn a_save_with_a_duplicate_id_fails_and_keeps_the_last_save() {
     world.entity_mut(ghost).despawn();
     spawn_round(&mut world, ghost);
     world.insert_resource(ledger(&[(east, &["rock_1/wreck/hull/wreck/plate"])]));
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -5758,8 +5732,7 @@ fn a_save_with_a_duplicate_or_unminted_canister_fails_and_keeps_the_last_save() 
     let folder = root.path().join("session");
     let saved = std::fs::read(folder.join("state.1.ron")).unwrap();
     let refused = |world: &mut World, expected: &str| {
-        world
-            .resource_mut::<WorldSaveSession>()
+        world.resource_mut::<WorldSaveSession>()
             .request_leave()
             .expect("no leave save is live");
         run_until_idle(world);
@@ -6302,8 +6275,7 @@ fn a_save_holding_an_item_the_catalog_lacks_fails_and_keeps_the_last_save() {
     world
         .entity_mut(player)
         .insert(ShipInventory::new(&extended, 10_000, [(item, 1)]));
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -6339,8 +6311,7 @@ fn a_save_over_a_physics_transient_with_no_record_fails_and_keeps_the_last_save(
         RigidBody::Dynamic,
         Transform::IDENTITY,
     ));
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -8665,8 +8636,7 @@ fn a_fleet_escort_docked_with_no_dock_order_fails_the_save() {
             },
         ],
     );
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     run_until_idle(&mut world);
@@ -9601,8 +9571,7 @@ fn a_save_waits_while_the_interface_is_on_screen() {
         shown: true,
         state: SavedInterfaceState::default(),
     });
-    world
-        .resource_mut::<WorldSaveSession>()
+    world.resource_mut::<WorldSaveSession>()
         .request_leave()
         .expect("no leave save is live");
     for _ in 0..3 {

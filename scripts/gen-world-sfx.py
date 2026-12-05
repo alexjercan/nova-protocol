@@ -653,43 +653,58 @@ def impact_rock(rng):
 
 
 def destroy_section(rng):
-    """A section failing: metal tearing, then the piece letting go.
+    """A section failing, heard through the hull it was bolted to.
 
-    Not an explosion. There is no air to carry a blast wave, so what the pilot
-    hears through the hull is structural - a tear, a collapse, and debris
-    rattling off the plating on the way out.
+    Not an explosion. There is no air to carry a blast wave, so the pilot
+    hears the loss as structure: a low concussion, the frame groaning as the
+    piece lets go, and a few dull knocks of debris off the plating. Weight
+    comes first and the edge is one short crack below 3 kHz. Broadband noise
+    above 2 kHz and hard saturation read as hiss and crunch, so neither is
+    used here.
     """
-    duration = 0.9
+    duration = 1.0
     out = silence(duration)
 
-    # The tear: ragged noise across the mids and into the top, so the failure
-    # has an edge and not only weight.
-    tear = white(0.16, rng) * env_exp(0.16, 0.0015, 0.030)
-    out = place(out, saturate(bandpass(tear, 380.0, 4800.0, order=2) * 1.8, 1.6) * 0.7, 0.0)
-    shear = white(0.09, rng) * env_exp(0.09, 0.0004, 0.011)
-    out = place(out, highpass(shear, 3600.0, order=3) * 0.42, 0.0)
+    # The concussion: a rounded low thump that drops in pitch as it dies.
+    thump = osc(0.4, 110.0, slide_to=55.0) * env_exp(0.4, 0.004, 0.08)
+    out = place(out, thump * 0.5, 0.0)
 
-    # The collapse: the mass going.
-    collapse = white(0.45, rng) * env_exp(0.45, 0.002, 0.075)
-    collapse = bandpass(collapse, 55.0, 340.0, order=3)
-    collapse += sweep(0.45, 150.0, 38.0, curve=1.6) * env_exp(0.45, 0.002, 0.06) * 0.6
-    out = place(out, saturate(collapse * 1.9, 2.2), 0.010)
+    # The body: band-limited noise with a slower rise than a transient.
+    body = bandpass(white(0.7, rng), 140.0, 1100.0, order=2) * env_exp(0.7, 0.006, 0.11)
+    out = place(out, saturate(body * 1.3, 1.2) * 0.8, 0.002)
 
-    # Debris off the plating: a scatter of short strikes, thinning out.
-    for index in range(14):
-        at = 0.05 + 0.55 * (index / 14.0) ** 1.7 + float(rng.uniform(0.0, 0.03))
-        gain = float(rng.uniform(0.10, 0.34)) * (1.0 - index / 16.0)
-        hit = white(0.05, rng) * env_exp(0.05, 0.0002, 0.004)
-        hit = modes(
-            hit,
+    # The edge: one band-limited crack, short, over the body.
+    crack = bandpass(white(0.05, rng), 700.0, 3000.0, order=2) * env_exp(0.05, 0.001, 0.008)
+    out = place(out, crack * 0.9, 0.0)
+
+    # The groan: hull modes rung by a soft push as the frame gives.
+    push = bandpass(white(0.9, rng), 120.0, 900.0, order=2) * env_exp(0.9, 0.03, 0.16)
+    groan = modes(
+        push,
+        [
+            (float(rng.uniform(170.0, 210.0)), 0.45, 1.0),
+            (float(rng.uniform(290.0, 340.0)), 0.35, 0.7),
+            (float(rng.uniform(470.0, 540.0)), 0.25, 0.4),
+        ],
+    )
+    out = place(out, groan / (np.max(np.abs(groan)) + 1e-9) * 0.3, 0.04)
+
+    # Debris: a few dull knocks, thinning out.
+    for index in range(7):
+        at = 0.08 + 0.55 * (index / 7.0) ** 1.4 + float(rng.uniform(0.0, 0.03))
+        gain = float(rng.uniform(0.10, 0.24)) * (1.0 - index / 9.0)
+        knock = lowpass(white(0.04, rng), 1800.0, order=2) * env_exp(0.04, 0.0005, 0.006)
+        knock = modes(
+            knock,
             [
-                (float(rng.uniform(600.0, 1900.0)), 0.05, 1.0),
-                (float(rng.uniform(1900.0, 3600.0)), 0.03, 0.5),
+                (float(rng.uniform(320.0, 900.0)), 0.06, 1.0),
+                (float(rng.uniform(900.0, 1500.0)), 0.04, 0.4),
             ],
         )
-        out = place(out, hit * gain * 2.4, at)
+        out = place(out, knock / (np.max(np.abs(knock)) + 1e-9) * gain, at)
 
     return out
+
 
 
 def destroy_rock(rng):
@@ -726,44 +741,54 @@ def destroy_rock(rng):
 def destroy_ship(rng):
     """A whole hull going.
 
-    The longest cue in the game, and it earns the length: it has to be
-    obviously bigger than a section failing, and the only honest way to do
-    that is to let it go on. The spine fails, the mass falls, the bays cook
-    off one at a time, and the debris keeps arriving for two seconds.
+    The section-loss voice made bigger and longer: a deeper concussion, a
+    spine groan that keeps ringing, uneven secondary thumps as bays let go,
+    and debris that keeps arriving. It must read as larger than one section,
+    and it does that with length and depth, not with level or hiss.
     """
-    duration = 2.4
+    duration = 2.6
     out = silence(duration)
 
-    snap = white(0.10, rng) * env_exp(0.10, 0.0008, 0.012)
-    out = place(out, saturate(bandpass(snap, 300.0, 5000.0, order=2) * 1.8, 1.6) * 1.90, 0.0)
+    thump = osc(0.7, 80.0, slide_to=36.0) * env_exp(0.7, 0.008, 0.16)
+    out = place(out, thump * 0.55, 0.0)
 
-    fall = white(1.0, rng) * env_exp(1.0, 0.004, 0.170)
-    fall = bandpass(fall, 32.0, 300.0, order=3)
-    fall += sweep(1.0, 130.0, 24.0, curve=1.8) * env_exp(1.0, 0.004, 0.150) * 0.7
-    out = place(out, saturate(fall * 2.2, 2.8) * 1.25, 0.008)
+    body = bandpass(white(1.4, rng), 90.0, 850.0, order=2) * env_exp(1.4, 0.010, 0.24)
+    out = place(out, saturate(body * 1.3, 1.2) * 0.8, 0.004)
 
-    # Secondaries. Uneven spacing, because five evenly spaced bursts is a
-    # rhythm and a ship coming apart does not have one.
-    for at in (0.18, 0.36, 0.52, 0.79, 1.12):
-        burst = white(0.30, rng) * env_exp(0.30, 0.0009, 0.038)
-        burst = bandpass(burst, 55.0, 900.0, order=2)
-        gain = float(rng.uniform(0.45, 0.85))
-        out = place(out, saturate(burst * 1.8, 2.0) * gain, at + float(rng.uniform(0.0, 0.03)))
+    crack = bandpass(white(0.07, rng), 600.0, 2800.0, order=2) * env_exp(0.07, 0.0015, 0.012)
+    out = place(out, crack * 0.85, 0.0)
 
-    for index in range(38):
-        at = 0.10 + 2.05 * (index / 38.0) ** 1.5 + float(rng.uniform(0.0, 0.04))
-        gain = float(rng.uniform(0.08, 0.30)) * (1.0 - index / 44.0)
-        hit = white(0.06, rng) * env_exp(0.06, 0.0002, 0.005)
-        hit = modes(
-            hit,
+    push = bandpass(white(2.2, rng), 80.0, 700.0, order=2) * env_exp(2.2, 0.05, 0.4)
+    groan = modes(
+        push,
+        [
+            (float(rng.uniform(95.0, 115.0)), 0.9, 1.0),
+            (float(rng.uniform(165.0, 195.0)), 0.7, 0.8),
+            (float(rng.uniform(280.0, 330.0)), 0.5, 0.5),
+        ],
+    )
+    out = place(out, groan / (np.max(np.abs(groan)) + 1e-9) * 0.4, 0.05)
+
+    # Secondaries. Uneven spacing, because evenly spaced bursts are a rhythm
+    # and a ship coming apart does not have one.
+    for at in (0.24, 0.47, 0.81, 1.26):
+        size = float(rng.uniform(0.35, 0.6))
+        second = osc(0.4, float(rng.uniform(85.0, 115.0)), slide_to=45.0) * env_exp(0.4, 0.006, 0.08)
+        second += bandpass(white(0.4, rng), 110.0, 900.0, order=2) * env_exp(0.4, 0.006, 0.09) * 1.2
+        out = place(out, second / (np.max(np.abs(second)) + 1e-9) * size, at + float(rng.uniform(0.0, 0.03)))
+
+    for index in range(16):
+        at = 0.12 + 1.9 * (index / 16.0) ** 1.4 + float(rng.uniform(0.0, 0.04))
+        gain = float(rng.uniform(0.08, 0.20)) * (1.0 - index / 20.0)
+        knock = lowpass(white(0.05, rng), 1600.0, order=2) * env_exp(0.05, 0.0005, 0.007)
+        knock = modes(
+            knock,
             [
-                (float(rng.uniform(400.0, 1800.0)), 0.06, 1.0),
-                (float(rng.uniform(1800.0, 4200.0)), 0.035, 0.5),
+                (float(rng.uniform(260.0, 800.0)), 0.07, 1.0),
+                (float(rng.uniform(800.0, 1400.0)), 0.05, 0.4),
             ],
         )
-        out = place(out, hit * gain * 7.5, at)
-
-    out = place(out, lowpass(white(1.6, rng) * env_exp(1.6, 0.03, 0.34), 220.0, order=2) * 0.5, 0.02)
+        out = place(out, knock / (np.max(np.abs(knock)) + 1e-9) * gain, at)
 
     return out
 

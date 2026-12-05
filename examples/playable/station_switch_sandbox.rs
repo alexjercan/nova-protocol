@@ -13,14 +13,14 @@
 //!    Confirm: SHOP is yours. Press the pen beside its name, type a name
 //!    and press Enter: the list names SHOP so;
 //! 2. SHOP's detail shows Switch. Press it: the camera orbits SHOP, `D`
-//!    (Undock) is gone from the hints and your tender stays docked, parked
-//!    at SHOP with no input;
+//!    (Undock) is gone from the hints and your tender stays docked with no
+//!    input, as SHOP's worker on Idle;
 //! 3. RCS moves SHOP as it moves a ship; let go and SHOP coasts, nothing
 //!    holds it on its post. SHOP's guns are yours;
 //! 4. the Hull tab shows SHOP under a `Station` tag with Catalogue: parts
 //!    come from SHOP's hold and credits; a Thruster reads NO DRIVE. The
 //!    Inventory tab's Craft view runs recipes on SHOP;
-//! 5. the Ships tab lists your tender parked at SHOP: rename it with the
+//! 5. the Ships tab lists your tender as SHOP's worker: rename it with the
 //!    pen beside its name, and Switch on its row gives you the tender back, and
 //!    SHOP holds a fixed post where it stands.
 //!
@@ -35,7 +35,7 @@
 //! SHOP's guns, holds SHIFT and moves the mouse forward to push SHOP on its
 //! RCS and checks that it coasts once SHIFT lets go, opens the Catalogue and the Craft view, picks
 //! the tender on the Ships tab and checks that its detail names SHOP, the
-//! station it is parked at, renames the tender on its Ships row as it
+//! station it works for, renames the tender on its Ships row as it
 //! renamed SHOP, clicks Switch on the tender's Ships row and checks the
 //! control back on the tender and SHOP's fixed post. Raising the guns
 //! writes the component the player's key writes; the RCS push is the keys
@@ -110,6 +110,8 @@ mod smoke {
     use bevy::input::keyboard::Key;
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
+        nova_events::prelude::GeneratedBodyId,
+        nova_gameplay::prelude::{OwnedShipMarker, StationAssignment, WorkerRunType},
         nova_interface::{
             craft::CRAFT_SITE_CHIP,
             deals::prelude::StationBuyCommand,
@@ -168,8 +170,8 @@ mod smoke {
     #[derive(Resource, Default)]
     pub(super) struct HeldMouse(Option<Vec2>);
 
-    /// The tender's root, recorded while it holds the control: parked, it
-    /// loses its scenario id.
+    /// The tender's root, recorded while it holds the control: left as
+    /// SHOP's worker, it takes a minted id.
     #[derive(Resource, Default)]
     pub(super) struct Tender(Option<Entity>);
 
@@ -479,48 +481,55 @@ mod smoke {
             when(|world| player(world) == Some(shop(world))),
             BEAT_SECS,
         );
-        let script = close(script, "on SHOP")
-            .step("station switch sandbox: check the control on SHOP")
-            .on_enter(|world: &mut World| {
-                let (shop, tender) = (shop(world), tender(world));
-                assert!(
-                    matches!(
-                        world.get::<SpaceshipController>(shop),
-                        Some(SpaceshipController::Player(_))
-                    ),
-                    "station_switch_sandbox: SHOP flies on the player controller"
-                );
-                // The waystation is unarmed, so this holds for no turret
-                // until a station design carries one.
-                let bound = turrets_bound(world, shop);
-                assert!(
-                    bound.iter().all(|each| *each),
-                    "station_switch_sandbox: every SHOP turret takes the player's binding: \
+        let script =
+            close(script, "on SHOP")
+                .step("station switch sandbox: check the control on SHOP")
+                .on_enter(|world: &mut World| {
+                    let (shop, tender) = (shop(world), tender(world));
+                    assert!(
+                        matches!(
+                            world.get::<SpaceshipController>(shop),
+                            Some(SpaceshipController::Player(_))
+                        ),
+                        "station_switch_sandbox: SHOP flies on the player controller"
+                    );
+                    // The waystation is unarmed, so this holds for no turret
+                    // until a station design carries one.
+                    let bound = turrets_bound(world, shop);
+                    assert!(
+                        bound.iter().all(|each| *each),
+                        "station_switch_sandbox: every SHOP turret takes the player's binding: \
                      {bound:?}"
-                );
-                assert!(
+                    );
+                    let home = world.get::<GeneratedBodyId>(shop).cloned();
+                    assert!(
                     station_void::docked_station_of(world, tender) == Some(shop)
-                        && world.get::<ParkedHull>(tender) == Some(&ParkedHull(shop))
+                        && world.get::<StationAssignment>(tender).is_some_and(|assignment| {
+                            Some(&assignment.station) == home.as_ref()
+                                && assignment.run == WorkerRunType::Idle
+                        })
+                        && world.get::<ParkedHull>(tender).is_none()
+                        && world.get::<OwnedShipMarker>(tender).is_none()
                         && world.get::<PlayerSpaceshipMarker>(tender).is_none()
                         && turrets_bound(world, tender).iter().all(|each| !each),
-                    "station_switch_sandbox: the tender stays docked, parked at SHOP, with no \
-                     player input"
+                    "station_switch_sandbox: the tender stays docked as SHOP's worker on Idle, \
+                     with no player input"
                 );
-                assert!(
-                    camera_on(world, shop) && !camera_on(world, tender),
-                    "station_switch_sandbox: the chase camera orbits SHOP"
-                );
-                assert!(
-                    !world.resource::<FlightVerbHints>().dock.shown,
-                    "station_switch_sandbox: Undock is hidden on SHOP"
-                );
-                if let Some(mut raised) = world.get_mut::<WeaponsRaised>(shop) {
-                    raised.0 = true;
-                }
-                info!("station_switch_sandbox: PASS the Switch moves the control onto SHOP");
-            })
-            .until(frames(SETTLE_FRAMES))
-            .add();
+                    assert!(
+                        camera_on(world, shop) && !camera_on(world, tender),
+                        "station_switch_sandbox: the chase camera orbits SHOP"
+                    );
+                    assert!(
+                        !world.resource::<FlightVerbHints>().dock.shown,
+                        "station_switch_sandbox: Undock is hidden on SHOP"
+                    );
+                    if let Some(mut raised) = world.get_mut::<WeaponsRaised>(shop) {
+                        raised.0 = true;
+                    }
+                    info!("station_switch_sandbox: PASS the Switch moves the control onto SHOP");
+                })
+                .until(frames(SETTLE_FRAMES))
+                .add();
         let script = shoot_in_themes(script, "station-switch-guns")
             .step("station switch sandbox: lower SHOP's guns and push it on RCS")
             .on_enter(|world: &mut World| {
@@ -637,10 +646,10 @@ mod smoke {
                 let texts = texts_under(world, SHIPS_DETAIL);
                 assert!(
                     texts.iter().any(|text| text == station),
-                    "station_switch_sandbox: the parked tender's detail names {station}, the \
-                     station it is parked at: {texts:?}"
+                    "station_switch_sandbox: the tender's detail names {station}, the \
+                     station it works for: {texts:?}"
                 );
-                info!("station_switch_sandbox: PASS the parked tender names its station");
+                info!("station_switch_sandbox: PASS the tender names its station");
             })
             .until(frames(1))
             .add();
@@ -666,9 +675,8 @@ mod smoke {
                     "station_switch_sandbox: the chase camera orbits the tender again"
                 );
                 assert!(
-                    world.resource::<FlightVerbHints>().dock.shown
-                        && world.get::<ParkedHull>(tender).is_none(),
-                    "station_switch_sandbox: the tender leaves its berth and Undock shows again"
+                    world.resource::<FlightVerbHints>().dock.shown,
+                    "station_switch_sandbox: Undock shows again on the tender"
                 );
                 assert!(
                     world.get::<PlayerSpaceshipMarker>(shop).is_none()

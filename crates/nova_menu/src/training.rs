@@ -37,7 +37,7 @@ use bevy::{
     ui_widgets::{observe, Activate, Button},
 };
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{KeyGlyphs, NovaHudAssets};
+use nova_hud::prelude::{spawn_binding_chips, KeyGlyphs, NovaHudAssets};
 use nova_input::prelude::InputBindings;
 use nova_scenario::prelude::GameScenarios;
 use nova_training::prelude::*;
@@ -60,7 +60,7 @@ use crate::{
     menu_ui::{MenuCardFrame, MENU_CARD_MARGIN},
     safe_mode::ModReportOverlay,
     scenarios::NewGameScenario,
-    settings::{spawn_binding_chips, FieldNoteSetting, TrainingPromptSetting},
+    settings::{FieldNoteSetting, TrainingPromptSetting},
     widgets::{back_button, close_screen, row_group, MenuScreen},
     world_setup::WorldSetupOverlay,
 };

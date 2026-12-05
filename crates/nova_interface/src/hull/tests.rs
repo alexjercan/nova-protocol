@@ -1800,17 +1800,9 @@ fn update_ship_panel_reflects_selection() {
     }
     app.update();
 
-    let field_text = |app: &mut App, want: HullPanelField| -> String {
-        app.world_mut()
-            .query::<(&HullPanelField, &Text)>()
-            .iter(app.world())
-            .find(|(field, _)| **field == want)
-            .map(|(_, text)| text.0.clone())
-            .expect("panel field text")
-    };
     let shown = |app: &mut App, want: HullPanelField| -> bool {
         app.world_mut()
-            .query_filtered::<(&HullPanelField, &Node), Without<Text>>()
+            .query::<(&HullPanelField, &Node)>()
             .iter(app.world())
             .find(|(field, _)| **field == want)
             .map(|(_, node)| node.display != Display::None)
@@ -1851,10 +1843,13 @@ fn update_ship_panel_reflects_selection() {
         "a damaged hull with plates is repairable -> repair enabled",
     );
 
-    // The turret's binding takes its labelled row.
+    // The turret's binding takes its row, a key per source; with no
+    // keycap art loaded each key reads its text.
     app.world_mut().resource_mut::<HullRuntime>().selected = Some(turret);
     app.update();
-    assert_eq!(field_text(&mut app, HullPanelField::Control), "K / LMB");
+    let mut keys = texts_under::<panel::HullControlKeys>(&mut app);
+    keys.sort();
+    assert_eq!(keys, ["K", "Left Mouse"]);
     assert!(shown(&mut app, HullPanelField::Control));
 
     // A move of the amount row is the draft; one past the free plates drops
@@ -2716,7 +2711,7 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
 
         let block = |app: &mut App, field: HullPanelField| {
             app.world_mut()
-                .query_filtered::<(Entity, &HullPanelField), Without<Text>>()
+                .query::<(Entity, &HullPanelField)>()
                 .iter(app.world())
                 .find(|(_, shown)| **shown == field)
                 .map(|(entity, _)| entity)

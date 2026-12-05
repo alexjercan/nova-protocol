@@ -38,7 +38,7 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use bevy::{log::info_span, math::Quat};
-use nova_events::prelude::{GeneratedBodyId, Meters, Meters3};
+use nova_events::prelude::{GeneratedBodyId, Meters, Meters3, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     AssetRef, CivilizationId, ClusterType, ShipRoleType, StationAssignment, TraderMarket,
     WorkerRunType,
@@ -664,8 +664,9 @@ pub fn sector_id(coord: SectorCoord, name: &str, index: usize) -> GeneratedBodyI
 /// [`SectorFault::Config`] on `sector_edge` for an edge that is not a finite
 /// positive length, and [`SectorFault::InvalidGeometry`] for a cell whose
 /// centre has no finite position in meters;
-/// [`SectorFault::Manifest`] for the wrong cell, an object outside its cell or
-/// overlapping another, an id another cell owns, a non-finite initial
+/// [`SectorFault::Manifest`] for the wrong cell, an id under the reserved
+/// [`OWNED_HULL_STEM`], an object outside its cell or overlapping another, an
+/// id another cell owns, a non-finite initial
 /// velocity, a rock with no silhouette seed, a texture or destroy sound that
 /// is a runtime handle or a lock signature that is not a finite positive
 /// length, a blank planet name or a planet config [`PlanetConfig::validate`] refuses, a ship
@@ -716,6 +717,15 @@ pub fn validate_manifest(
                 id: id.to_string(),
                 field: "id",
                 value: format!("generated in {}, not the requested {coord}", id.origin),
+            });
+        }
+        // A Switch mints this stem for a player hull; a generated body under
+        // it could take the id of one.
+        if id.stem == OWNED_HULL_STEM {
+            return Err(SectorFault::Manifest {
+                id: id.to_string(),
+                field: "id",
+                value: format!("uses the reserved stem '{OWNED_HULL_STEM}'"),
             });
         }
         if !ids.insert(id.clone()) {

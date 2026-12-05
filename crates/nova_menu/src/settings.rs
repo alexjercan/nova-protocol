@@ -14,7 +14,9 @@ use bevy::{
 };
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{KeyGlyphs, NovaHudAssets, RibbonModeType};
+use nova_hud::prelude::{
+    spawn_binding_chips, KeyGlyphs, NovaHudAssets, RibbonModeType, CHIP_GLYPH_PX,
+};
 use nova_input::prelude::*;
 use nova_ship::prelude::{
     SpaceshipMiningInputBinding, SpaceshipRailgunInputBinding, SpaceshipThrusterInputBinding,
@@ -29,7 +31,7 @@ use nova_ui::{
         metrics::{GAP, GAP_L, GAP_S},
         segmented_container, segmented_container_wrapping, segmented_option, segmented_option_fit,
         slider_track, text, ButtonCueType, ButtonSpec, ButtonValue, ButtonVariant, Selected,
-        TextRole, ThemedImageTint, ThemedText, UiText,
+        TextRole, ThemedText, UiText,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -1994,71 +1996,9 @@ fn spawn_chip(
     });
 }
 
-/// Draw one binding column: a KEYCAP per chip where the pack has art for it,
-/// the chip's own text where it does not.
-///
-/// A keycap is sized off its measured cap rect ([`KeyCap::node`]), so the wide
-/// ones (Space, Shift, Tab) keep their proportions instead of being squashed
-/// into a square.
-pub(crate) fn spawn_binding_chips(
-    slot: &mut ChildSpawnerCommands,
-    chips: &[BindingChip],
-    glyphs: Option<&KeyGlyphs>,
-    text_color: UiColorType,
-    // `None` = the art as drawn. A disabled row passes a tint so the PICTURE
-    // greys with its text: while the tint reached the text branch alone, an
-    // unchangeable row - Escape, Aim - drew a full-brightness keycap
-    // indistinguishable from the rebindable row under it.
-    glyph_tint: Option<UiColorType>,
-) {
-    if chips.is_empty() {
-        slot.spawn((
-            UiText,
-            Text::new("Unbound"),
-            TextFont {
-                font_size: FontSize::Px(12.0),
-                ..default()
-            },
-            TextColor(Color::NONE),
-            ThemedText::new(text_color),
-        ));
-        return;
-    }
-    for chip in chips {
-        let cap =
-            glyphs.and_then(|glyphs| chip.glyph.as_deref().and_then(|label| glyphs.get(label)));
-        match cap {
-            Some(cap) => {
-                let (image, node) = cap.node(CHIP_GLYPH_PX);
-                let mut cap =
-                    slot.spawn((Name::new(format!("Keycap: {}", chip.text)), image, node));
-                if let Some(tint) = glyph_tint {
-                    cap.insert(ThemedImageTint::new(tint));
-                }
-            }
-            None => {
-                slot.spawn((
-                    UiText,
-                    Text::new(chip.text.clone()),
-                    TextFont {
-                        font_size: FontSize::Px(12.0),
-                        ..default()
-                    },
-                    TextColor(Color::NONE),
-                    ThemedText::new(text_color),
-                ));
-            }
-        }
-    }
-}
-
 /// How wide each device column of a Controls row is. Fixed so the two columns
 /// line up down the tab whatever a row happens to be bound to.
 const CHIP_WIDTH: f32 = 132.0;
-
-/// How tall a keycap picture is drawn in a Controls chip. Width follows the
-/// art, so this is the ONE number that sets the row rhythm.
-const CHIP_GLYPH_PX: f32 = 20.0;
 
 /// Mirror a volume slider's value onto its track's resource as it is dragged.
 /// bevy's `slider_self_update` (registered alongside this) commits the value

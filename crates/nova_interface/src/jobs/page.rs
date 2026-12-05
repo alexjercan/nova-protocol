@@ -640,14 +640,59 @@ pub(super) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView) 
 }
 
 /// A job's detail: head, bar, key values, sources, verbs.
+///
+/// The head is one line, not the wrapping [`detail_head`]: a title wider
+/// than the panel would push the kind tag off its right edge. The title
+/// gives up its width first and ends in `...`; its hover reads it whole.
 fn spawn_job_detail(panel: &mut ChildSpawnerCommands, job: &JobDetail) {
     panel
-        .spawn(detail_head(&job.title, job.code.as_deref().unwrap_or("")))
+        .spawn((
+            Node {
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP),
+                min_height: px(metrics::CONTROL_H),
+                flex_shrink: 0.0,
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
         .with_children(|head| {
-            head.spawn(tag(job.kind, UiColorType::Text));
-            if job.done {
-                head.spawn(state_chip("Done", StateChipType::Working));
+            head.spawn((
+                Node {
+                    min_width: px(0),
+                    overflow: Overflow::clip(),
+                    ..default()
+                },
+                Tooltip(job.title.clone()),
+                Pickable {
+                    should_block_lower: false,
+                    is_hoverable: true,
+                },
+            ))
+            .with_child((
+                DetailName,
+                text_toned(job.title.clone(), TextRole::Title, UiColorType::Text),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                EllipsisText(job.title.clone()),
+            ));
+            if let Some(code) = &job.code {
+                head.spawn(detail_sub(code.clone()));
             }
+            head.spawn(Node {
+                margin: UiRect::left(Val::Auto),
+                flex_direction: FlexDirection::Row,
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP),
+                flex_shrink: 0.0,
+                ..default()
+            })
+            .with_children(|end| {
+                end.spawn(tag(job.kind, UiColorType::Text));
+                if job.done {
+                    end.spawn(state_chip("Done", StateChipType::Working));
+                }
+            });
         });
     spawn_meter(panel, &job.meter);
     panel.spawn(kv_list()).with_children(|kv| {

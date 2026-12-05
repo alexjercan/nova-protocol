@@ -41,12 +41,14 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Start credits are 2,200 cr for the industrial and the transport, 1,800 cr for the bounty hunter, the military and the pirate, and 1,500 cr for the scavenger. Before, 1,000 to 2,200 cr.
 - A station board asks for raw material by the lot of four: 8 to 32 units of an ore, up from 2 to 8, so an ore run pays about what another job pays for its time.
 - RCS input with Shift held now ends a MATCH and flies at once: a wheel step or a deliberate mouse move, not a settling hand. Before, the mouse did nothing until MATCH ended or Shift + X again.
+- Shift + X with no travel lock now does what X does: STOP. Before, it posted `MATCH: NO TARGET` and flew nothing. With a lock it is still MATCH.
 - A ship with no live flight computer, undocked, now settles its tumble: the spin halves every 8 s, under the 5 deg/s dock limit in about 30 s. Its drift stays. Before, a wreck kept its spin.
 - The 5 m/s dock limit is now measured between the two port faces, spin included. Before, it compared the hull centres, so a port a turning hull swung could dock too fast.
 - Generated stations have 2 more docking ports, 4 to 10, each at the tip of its own arm, so every port holds a ship at once. One is kept for you; a new game starts docked at it.
 - Generated stations grow to fit their port arms, reaching up to 1.5 km from the centre at the most advanced. An escort's hauler waits 2 km off its station, up from 1 km.
 - **(breaking)** Stations no longer sell ships: a ship joins your fleet only by Hire.
-- **(breaking)** Switch hands your control to a ship or station of yours docked with you or at your station: fly it, fire its guns, refit and craft on it. The hull you leave keeps its own job.
+- **(breaking)** Switch hands you a ship or station of yours docked with you or at your station: fly it, fire its guns, refit, craft. X brakes a station on its RCS. The hull you leave keeps its job.
+- Switch onto the station your ship is docked at leaves that ship as the station's Idle worker, assignable in the Ships pane. It keeps its hold and credits until you give it a job.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
@@ -137,7 +139,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Inventory Craft view: the site's recipes with icons, tiers and costs; the picked item's detail above the queue, which takes at most half and scrolls; Raw: Need, Storage, Ships, Craft, Buy, Missing.
 - Inventory Craft view: double-click a recipe to Craft it at the amount shown, only while Craft is enabled.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
-- The Map, Hull, Jobs and Inventory panes drop lines that repeat what a row, count, badge or bar shows, such as a job's hold count, its hand-in rule and the Inventory result line.
+- The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's hold count, its hand-in rule, the Objectives head count and the Inventory result line.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
 - The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
 - The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
@@ -151,7 +153,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Hull page: the ship you fly. Sections lists Hull %, Damaged and Missing above zero, running jobs, Repair and Remove; Catalogue lists parts with a 3D preview, Swap and Place.
+- Hull page: the ship you fly. Sections lists Hull %, Damaged and Missing above zero, jobs, a key row, Repair and Remove; Catalogue lists parts with a 3D preview, Swap and Place.
 - Hull Catalogue Preparation: Ready, Buy, Queued, Craft or Unavailable, with a short hover. Craft queues only the parts hold, station and queue lack; the Craft view's In progress panel sits below.
 - Section mass reads in tonnes, 1 t per solid 1x1x1 cell, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
@@ -195,7 +197,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out from anywhere, buys slots, lists its slots, research queue, stock and ships, and Shows on map. Buy station docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input, time left. An empty slot lists recipes as icon rows, locked dim; a set one shows its name and Stop.
 - Production pane: a `+` row arms a slot buy; Confirm in the detail buys it once the slot, price and balance still match. Esc, Cancel, another button, pane switch or close cancels it.
-- Research pane after Production: an owned station's tree with a line per need, panned on both axes, a Queue overlay at its foot, Research, Cancel, First, Up and Down. A Locked node queues its needs.
+- Research pane: a station's tree, a line per need, panned both ways; a Queue overlay in the same node style as the tree. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
 - Stations hub Research section with Show in Research, and a Map Open in Research row for an owned station: each opens Research on that station.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory Items view: your ship and a Target table: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own, else Give and Take. No pick shows the hold.
@@ -215,12 +217,14 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Background music: 10 songs play by situation (menu, cruise, enemies near, combat, docked) with fades and gaps. Pause ducks it. A Load plays on the saved song from its place.
 - Settings gain a Music slider, and `volume music` sets it. A v0.17 settings file loads its `music_volume` into the slider again.
 - The RCS hiss is 6 dB quieter: about half as loud, and 10 dB under the guns.
+- A section breaking off and a hull collapsing have new, darker sounds: a low concussion, a hull groan and dull debris in place of the hissing crunch.
+- Explosions are 9 dB quieter, a hull collapse and the railgun 5 dB, the drive hum 6 dB. No world sound now drowns out a hull alarm, and the drive sits closer to the music.
 
 ### Fixes
 
+- A text field types only keys pressed while it has the caret. Before, keys pressed with the interface open typed into the next field you clicked.
 - A Load resumes the moment you saved: a GOTO's detour corner, who last hit each hull, kill credit, Neutral grudges, the cheat mark, AI lance and bay cooldowns. Before, each reset on Load.
 - A Load also resumes a turret's wait to its next shot, the point-defence release grace, a follower's formation pace, a running hull strip and a hauler's flight leg. Before, each reset on Load.
-- A text field types only keys pressed while it has the caret. Before, keys pressed with the interface open typed into the next field you clicked.
 - A Load also keeps what each AI ship and turret aims at, a deployed mining beam, worker Dock and Mine orders, a pending berth, engine throttles, camera looks and random draws. Before, each reset.
 - A save mid-script keeps each sequence and cinematic at its step, script helm orders, AI range retunes, orbit laps, locks, area occupants, held chips and a held helm. Before, each waited or reset.
 - A save as a railgun slug rakes a hull keeps its rake, and a save keeps a scripted camera shot and its blend at its age. Before, the save waited for the slug and the shot reset on Load.
@@ -244,7 +248,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A Recover job counts only what you take off its wreck while docked and still carry. Before, items already in the hold or bought elsewhere counted toward it.
 - A tapped burn key no longer leaves the drive hum on for about a second: the hum ends with the plume. The RCS hiss stops within 0.12 s of the last push.
 - World sounds no longer crackle or jump in level when the camera turns or moves fast, as in a hard turn or a burn. Before, the drive hum and RCS hiss stepped by several dB a frame.
-- The menu duel no longer ends half a second after the first hit: the interceptor breaks the raider as the two ships cross, and the siege torpedo still fires at a winner that has lost its guns.
+- The menu duel no longer ends half a second after the first hit: the interceptor breaks the raider in view on its first pass, and the siege torpedo still fires at a winner that has lost its guns.
 - The menu asteroid weave no longer stops at its second mark: the tug flies marks above and below the rock band and dives through it on every leg.
 - Jobs, Inventory, Scenarios and Load lists: a hovered row on the list's top or bottom edge shows its whole outline. Before, the list's edge cut that line.
 - The Map panel names a GOTO on a body it does not plot, such as a scenario beacon, and its range. Before, it read `GOTO target lost` while the ship flew there.

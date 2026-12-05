@@ -28,7 +28,7 @@
 //!    what HOME has, red where HOME is short. The station select switches
 //!    to OUTPOST;
 //! 5. on the Stations tab, HOME's Research section reads its queue, its
-//!    head and Time; Show in Research opens Research on HOME with nothing
+//!    head and Work time; Show in Research opens Research on HOME with nothing
 //!    picked.
 //!
 //! ```text

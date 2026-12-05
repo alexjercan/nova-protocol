@@ -117,6 +117,8 @@ fn inventory_rig() -> (PanePointerRig, Entity) {
 /// [`inventory_rig`], with `before` run on the app before the pane spawns.
 fn inventory_rig_with(before: impl FnOnce(&mut App)) -> (PanePointerRig, Entity) {
     let mut rig = pane_pointer_rig();
+    rig.app
+        .init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
     before(&mut rig.app);
     // The kit's gates, amount rows and short tones live in `NovaUiPlugin`,
     // which goes in before any button, as in the game.

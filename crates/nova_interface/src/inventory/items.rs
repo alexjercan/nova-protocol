@@ -1557,13 +1557,14 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
 /// Spawn the detail of `view` into the panel, its amount row at `start`.
 fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
     panel
-        .spawn(detail_head(&view.name, ""))
+        .spawn(detail_head(&view.name, &view.sub))
         .with_children(|head| {
             head.spawn(tag(
                 category_label(view.category),
                 category_color(view.category),
-            ));
-            head.spawn(detail_sub(view.sub.clone()));
+            ))
+            .entry::<Node>()
+            .and_modify(|mut node| node.margin.left = Val::Auto);
         });
     panel
         .spawn(Node {

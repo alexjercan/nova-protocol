@@ -28,7 +28,7 @@
 //! toggles structural mates; `P` repairs, `B` replaces the selected
 //! bindable section's input, and Delete removes the selected section while
 //! docked at a station that refits, its parts back in the hold. A removal
-//! that would split the ship disables Remove section and fills and outlines
+//! that would split the ship disables Remove and fills and outlines
 //! the sections that would lose the dock in red. While the repair amount
 //! field has the caret, these keys type into it instead. The hints name
 //! only the keys that apply now.
@@ -157,7 +157,7 @@ pub mod prelude {
             socket_lane_open, HullPlacement, HULL_GHOST_CALLOUT,
         },
         held::HULL_HELD_PANEL,
-        panel::{HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY},
+        panel::{HULL_CONTROL, HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY},
         rebuild::HULL_MISSING,
         refit::{SectionAddCommand, SectionSwapCommand},
         repair_jobs::HULL_REPAIR_JOBS,

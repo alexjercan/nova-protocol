@@ -1,0 +1,122 @@
+[
+ {
+  "file": "assets/base/music/ambient_soundtrack.ogg",
+  "sha256": "fe90c0bf21088068",
+  "dur_s": 419.5,
+  "ch": 0,
+  "peak_dbfs": 2.65,
+  "true_peak_dbtp": 2.66,
+  "rms_dbfs": -17.08,
+  "crest_db": 19.73,
+  "looped_lufs": -18.29,
+  "max_momentary_lufs": -10.29
+ },
+ {
+  "file": "assets/base/music/exploration_theme.ogg",
+  "sha256": "93852fa3261a166b",
+  "dur_s": 134.4,
+  "ch": 0,
+  "peak_dbfs": -6.83,
+  "true_peak_dbtp": -6.82,
+  "rms_dbfs": -25.08,
+  "crest_db": 18.25,
+  "looped_lufs": -26.06,
+  "max_momentary_lufs": -19.65
+ },
+ {
+  "file": "assets/base/music/hidden_nebula.ogg",
+  "sha256": "d7ed21256dddf54e",
+  "dur_s": 261.15,
+  "ch": 0,
+  "peak_dbfs": 1.1,
+  "true_peak_dbtp": 1.11,
+  "rms_dbfs": -13.89,
+  "crest_db": 15.0,
+  "looped_lufs": -18.81,
+  "max_momentary_lufs": -13.83
+ },
+ {
+  "file": "assets/base/music/intense_electronic_action.ogg",
+  "sha256": "14559c14ff383955",
+  "dur_s": 166.034,
+  "ch": 0,
+  "peak_dbfs": 2.75,
+  "true_peak_dbtp": 2.79,
+  "rms_dbfs": -12.83,
+  "crest_db": 15.58,
+  "looped_lufs": -13.71,
+  "max_momentary_lufs": -10.66
+ },
+ {
+  "file": "assets/base/music/little_blue_speck.ogg",
+  "sha256": "ce212510fddf3d6f",
+  "dur_s": 242.88,
+  "ch": 0,
+  "peak_dbfs": 2.82,
+  "true_peak_dbtp": 2.87,
+  "rms_dbfs": -6.65,
+  "crest_db": 9.46,
+  "looped_lufs": -12.81,
+  "max_momentary_lufs": -6.93
+ },
+ {
+  "file": "assets/base/music/stellar_cruise.ogg",
+  "sha256": "737d341f73ece102",
+  "dur_s": 341.95,
+  "ch": 0,
+  "peak_dbfs": 2.52,
+  "true_peak_dbtp": 2.52,
+  "rms_dbfs": -6.43,
+  "crest_db": 8.95,
+  "looped_lufs": -10.23,
+  "max_momentary_lufs": -5.6
+ },
+ {
+  "file": "assets/base/music/the_hunter.ogg",
+  "sha256": "231dda24091387e5",
+  "dur_s": 336.102,
+  "ch": 0,
+  "peak_dbfs": 2.78,
+  "true_peak_dbtp": 2.78,
+  "rms_dbfs": -11.63,
+  "crest_db": 14.41,
+  "looped_lufs": -12.56,
+  "max_momentary_lufs": -7.91
+ },
+ {
+  "file": "assets/base/music/uncharted.ogg",
+  "sha256": "310ec5535175f1c1",
+  "dur_s": 212.35,
+  "ch": 0,
+  "peak_dbfs": 2.74,
+  "true_peak_dbtp": 2.86,
+  "rms_dbfs": -8.49,
+  "crest_db": 11.23,
+  "looped_lufs": -12.62,
+  "max_momentary_lufs": -8.95
+ },
+ {
+  "file": "assets/base/music/unknown.ogg",
+  "sha256": "acabb3f5ea0b462e",
+  "dur_s": 258.61,
+  "ch": 0,
+  "peak_dbfs": 2.02,
+  "true_peak_dbtp": 2.08,
+  "rms_dbfs": -6.37,
+  "crest_db": 8.39,
+  "looped_lufs": -9.89,
+  "max_momentary_lufs": -6.22
+ },
+ {
+  "file": "assets/base/music/unseen.ogg",
+  "sha256": "9f9bd5150ca37528",
+  "dur_s": 174.54,
+  "ch": 0,
+  "peak_dbfs": 0.97,
+  "true_peak_dbtp": 1.55,
+  "rms_dbfs": -11.23,
+  "crest_db": 12.2,
+  "looped_lufs": -13.31,
+  "max_momentary_lufs": -9.93
+ }
+]

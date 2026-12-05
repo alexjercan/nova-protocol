@@ -6,27 +6,29 @@
 //! bought. One row per item on the list: Have, the Target field
 //! ([`StationLedgerCommand::Keep`] on submit), what the next run does with
 //! it, `Sell` the surplus or `Buy` the shortfall ([`keep_shortfall`]), and
-//! Remove ([`StationLedgerCommand::Ignore`]), which takes it off. Add item
-//! puts an item not on the list back on it at [`KEEP_ADD_COUNT`].
+//! Remove ([`StationLedgerCommand::Ignore`]), which takes it off. Add item is
+//! a table of the items off the list; a click on a row puts its item on the
+//! list at [`KEEP_ADD_COUNT`].
 
 use std::collections::BTreeMap;
 
-use bevy::{prelude::*, ui_widgets::Activate};
+use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Activate};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::*;
 use nova_world_base::prelude::StationLedgerCommand;
 
+use super::ShipsScroll;
 use crate::{icons::InterfaceIcons, inventory::category_color};
 
-/// The name of the Trade targets' Add item list.
+/// The name of the Trade targets' Add item table.
 pub const SHIPS_TARGET_ADD: &str = "ShipsTargetAdd";
+/// The name prefix of a row of the Add item table; the item id follows.
+pub const SHIPS_TARGET_ADD_ROW_PREFIX: &str = "ShipsTargetAddRow-";
 /// The name prefix of a Target field; the item id follows.
 pub const SHIPS_TARGET_PREFIX: &str = "ShipsTarget-";
 /// The name prefix of a row's Remove; the item id follows.
 pub const SHIPS_TARGET_REMOVE_PREFIX: &str = "ShipsTargetRemove-";
-/// The first option of the Add item list, shown while nothing is picked.
-const ADD_LABEL: &str = "Add item";
 /// What Add item keeps of the item it adds.
 pub(crate) const KEEP_ADD_COUNT: u32 = 10;
 /// The longest target a field takes.
@@ -41,6 +43,9 @@ const TARGET_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Next run", ColumnWidthType::Px(78.0)).end(),
     TableColumn::new("", ColumnWidthType::Px(ICON_BUTTON_PX)).end(),
 ];
+
+/// The Add item table's column: the item.
+const ADD_COLUMNS: &[TableColumn] = &[TableColumn::new("Item", ColumnWidthType::Share(1.0))];
 
 /// What a trader's next run does with one item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,8 +97,9 @@ pub(crate) struct TargetsView {
     pub(crate) traders: usize,
     /// The items on the list, by item name.
     pub(crate) rows: Vec<TargetRow>,
-    /// The items off the list, which Add item offers, by name.
-    pub(crate) addable: Vec<(ItemDesignId, String)>,
+    /// The items off the list, which Add item offers, by name, each with its
+    /// category.
+    pub(crate) addable: Vec<(ItemDesignId, String, ItemCategoryType)>,
 }
 
 /// The Trade targets of the station `station` that holds `hold` and keeps
@@ -132,10 +138,10 @@ pub(crate) fn targets_view(
         })
         .collect();
     rows.sort_by(|a, b| a.name.cmp(&b.name));
-    let mut addable: Vec<(ItemDesignId, String)> = items
+    let mut addable: Vec<(ItemDesignId, String, ItemCategoryType)> = items
         .iter()
         .filter(|design| !keep.contains_key(&design.id))
-        .map(|design| (design.id.clone(), design.name.clone()))
+        .map(|design| (design.id.clone(), design.name.clone(), design.category))
         .collect();
     addable.sort_by(|a, b| a.1.cmp(&b.1));
     TargetsView {
@@ -154,7 +160,8 @@ pub(crate) struct TargetField {
     item: ItemDesignId,
 }
 
-/// Spawn the Trade targets block of `view`.
+/// Spawn the Trade targets block of `view`, then its Add item block while
+/// any item is off the list.
 pub(crate) fn spawn_targets(
     panel: &mut ChildSpawnerCommands,
     view: &TargetsView,
@@ -220,39 +227,73 @@ pub(crate) fn spawn_targets(
                     });
                 }
             });
-        if view.addable.is_empty() {
-            return;
-        }
-        let mut options = vec![ADD_LABEL.to_string()];
-        options.extend(view.addable.iter().map(|(_, name)| name.clone()));
-        let picks: Vec<ItemDesignId> = view.addable.iter().map(|(id, _)| id.clone()).collect();
-        let station = view.station.clone();
-        block
-            .spawn(control_row(JustifyContent::FlexStart))
-            .with_children(|row| {
-                row.spawn((
-                    Name::new(SHIPS_TARGET_ADD),
-                    select(options, 0, MENU_POPUP_Z),
-                ))
-                .entry::<Node>()
-                .and_modify(|mut node| node.flex_grow = 1.0)
-                .entity()
-                .observe(
-                    move |change: On<SelectChanged>,
-                          mut writer: MessageWriter<StationLedgerCommand>| {
-                        let Some(item) = change.chosen.checked_sub(1).and_then(|at| picks.get(at))
-                        else {
-                            return;
-                        };
-                        writer.write(StationLedgerCommand::Keep {
-                            station: station.clone(),
-                            item: item.clone(),
-                            count: KEEP_ADD_COUNT,
-                        });
-                    },
-                );
-            });
     });
+    if view.addable.is_empty() {
+        return;
+    }
+    // At most half the detail, then the list scrolls inside, as the Craft
+    // progress panel and the Research Queue overlay do: a long catalogue
+    // never pushes the ship's verbs under it. The list is a ShipsScroll, so
+    // once it overflows it takes the wheel over it from the detail
+    // (`scroll_ships_pane`).
+    panel
+        .spawn(block())
+        .entry::<Node>()
+        .and_modify(|mut node| node.max_height = percent(50))
+        .entity()
+        .with_children(|block| {
+            block.spawn(block_header("Add item", ""));
+            block
+                .spawn((
+                    ShipsScroll,
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        min_height: px(0),
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
+                    ScrollPosition::default(),
+                    Hovered::default(),
+                ))
+                .with_children(|scroll| {
+                    scroll
+                        .spawn((Name::new(SHIPS_TARGET_ADD), data_table(ADD_COLUMNS, None)))
+                        .with_children(|table| {
+                            for (item, name, category) in &view.addable {
+                                let keep = StationLedgerCommand::Keep {
+                                    station: view.station.clone(),
+                                    item: item.clone(),
+                                    count: KEEP_ADD_COUNT,
+                                };
+                                table
+                                    .spawn((
+                                        Name::new(format!("{SHIPS_TARGET_ADD_ROW_PREFIX}{item}")),
+                                        table_row(),
+                                    ))
+                                    .with_children(|cells| {
+                                        cells.spawn(table_cell(&ADD_COLUMNS[0])).with_children(
+                                            |cell| {
+                                                cell.spawn(cell_icon(
+                                                    icons.category(*category),
+                                                    category_color(*category),
+                                                ));
+                                                cell.spawn(cell_text(
+                                                    name.clone(),
+                                                    CellInkType::Body,
+                                                ));
+                                            },
+                                        );
+                                    })
+                                    .observe(
+                                        move |_activate: On<Activate>,
+                                              mut writer: MessageWriter<StationLedgerCommand>| {
+                                            writer.write(keep.clone());
+                                        },
+                                    );
+                            }
+                        });
+                });
+        });
 }
 
 /// Keep what a submitted Target field holds. An empty field keeps none.
@@ -356,7 +397,11 @@ mod tests {
         );
         assert_eq!(
             view.addable,
-            [(ItemDesignId::from("Copper"), "Copper".to_string())]
+            [(
+                ItemDesignId::from("Copper"),
+                "Copper".to_string(),
+                ItemCategoryType::Raw
+            )]
         );
     }
 
@@ -372,7 +417,11 @@ mod tests {
             .map(|row| (row.name.as_str(), row.target, row.next))
             .collect();
         assert_eq!(rows, [("Copper", 0, NextRunType::Sell(7))]);
-        let addable: Vec<&str> = view.addable.iter().map(|(_, name)| name.as_str()).collect();
+        let addable: Vec<&str> = view
+            .addable
+            .iter()
+            .map(|(_, name, _)| name.as_str())
+            .collect();
         assert_eq!(
             addable,
             ["Fuel", "Ice", "Iron ore"],
@@ -396,8 +445,16 @@ mod tests {
         assert_eq!(
             view.addable,
             [
-                (ItemDesignId::from("Copper"), "Copper".to_string()),
-                (ItemDesignId::from("Fuel"), "Fuel".to_string()),
+                (
+                    ItemDesignId::from("Copper"),
+                    "Copper".to_string(),
+                    ItemCategoryType::Raw,
+                ),
+                (
+                    ItemDesignId::from("Fuel"),
+                    "Fuel".to_string(),
+                    ItemCategoryType::Raw,
+                ),
             ]
         );
         let panel = app.world_mut().spawn(Node::default()).id();
@@ -417,12 +474,11 @@ mod tests {
 
         let remove = named(app.world_mut(), &format!("{SHIPS_TARGET_REMOVE_PREFIX}Ice"));
         app.world_mut().trigger(Activate { entity: remove });
-        let add = named(app.world_mut(), SHIPS_TARGET_ADD);
-        // Option 0 is the Add item label; 2 is Fuel.
-        app.world_mut().trigger(SelectChanged {
-            entity: add,
-            chosen: 2,
-        });
+        let add = named(
+            app.world_mut(),
+            &format!("{SHIPS_TARGET_ADD_ROW_PREFIX}Fuel"),
+        );
+        app.world_mut().trigger(Activate { entity: add });
 
         let messages = app.world().resource::<Messages<StationLedgerCommand>>();
         let sent: Vec<StationLedgerCommand> =

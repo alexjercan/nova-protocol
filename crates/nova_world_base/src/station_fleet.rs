@@ -56,7 +56,9 @@
 //! home passes the gate again before it leaves. A worker the books do not name drops its assignment. An Idle
 //! worker of an owned station ([`StationLedgerCommand::Job`], or a lost
 //! site) flies home on a Dock order, hands in what it carries and stays
-//! docked under that order: it starts no run and pays nothing.
+//! docked under that order: it starts no run and pays nothing. A ship a
+//! Switch left there ([`WorkerRecord::hand_in_held`]) hands in nothing until
+//! a Job other than Idle.
 //!
 //! An order home is never cancelled for another leg: a worker that turns
 //! for home docks there. A worker docked at a station that is neither its
@@ -558,14 +560,21 @@ pub(crate) fn drive_worker_runs(
             if assignment.run == WorkerRunType::Idle {
                 // An Idle worker of an owned station waits docked home: it
                 // hands in what it carries and starts nothing. The order
-                // holds it so its own AI never flies the docked hull.
-                hand_in_idle(
-                    &mut commands,
-                    &items,
-                    (&mut holds, &mut balances),
-                    (worker, id),
-                    station.entity,
-                );
+                // holds it so its own AI never flies the docked hull. A ship
+                // a Switch left keeps its hold until the player gives it work.
+                let held = ledgers
+                    .get(&assignment.station)
+                    .and_then(|ledger| ledger.workers.get(id))
+                    .is_some_and(|record| record.hand_in_held);
+                if !held {
+                    hand_in_idle(
+                        &mut commands,
+                        &items,
+                        (&mut holds, &mut balances),
+                        (worker, id),
+                        station.entity,
+                    );
+                }
                 if order.is_none() {
                     install(
                         &mut commands,

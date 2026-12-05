@@ -132,7 +132,7 @@ pub(crate) struct FactionsView {
     /// The body the parts were built into: a body rebuilt in one frame
     /// (a pane set again) holds none of them.
     pub(crate) body: Option<Entity>,
-    pub(crate) head: Option<(usize, FactionsFilter)>,
+    pub(crate) head: Option<FactionsFilter>,
     pub(crate) table: Option<(Vec<FactionRow>, Option<CivilizationId>, Option<TableSort>)>,
     pub(crate) detail: Option<FactionDetail>,
 }
@@ -293,15 +293,15 @@ pub(crate) fn update_factions_view(
     let (shown, picked, detail) = reads.read(&runtime);
     let runtime = &mut *runtime;
     runtime.picked = picked;
-    let head_view = (shown.len(), runtime.filter);
-    if runtime.view.head != Some(head_view) {
+    let filter = runtime.filter;
+    if runtime.view.head != Some(filter) {
         commands.entity(head).despawn_children();
         commands.entity(head).with_children(|head| {
-            spawn_block_header(head, "Factions", head_view.0.to_string(), |slot| {
-                spawn_head_slot(slot, head_view.1);
+            spawn_block_header(head, "Factions", "", |slot| {
+                spawn_head_slot(slot, filter);
             });
         });
-        runtime.view.head = Some(head_view);
+        runtime.view.head = Some(filter);
     }
     let table = (shown, picked, runtime.sort);
     if runtime.view.table.as_ref() != Some(&table) {

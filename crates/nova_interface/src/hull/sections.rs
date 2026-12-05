@@ -10,7 +10,7 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
-use nova_input::prelude::{InputBindings, InputSource};
+use nova_input::prelude::{BindingChip, InputBindings, InputSource};
 use nova_ship::prelude::*;
 use nova_ui::theme::UiColorType;
 
@@ -274,29 +274,30 @@ pub struct HullSectionView {
 }
 
 impl HullSectionView {
-    /// The section's player binding as the panel's Control row reads it:
-    /// its sources, the live Main Drive keys in `bindings` for a thruster
-    /// with no key of its own (`Main Drive: W / Space`), `UNBOUND` for a
-    /// weapon or tool with none, or `None` for a section that takes no
-    /// player input.
-    pub fn binding_text(&self, bindings: &InputBindings) -> Option<String> {
+    /// The section's player binding as the panel's Control row draws it, a
+    /// keycap per chip: its sources, the live Main Drive keys in `bindings`
+    /// for a thruster with no key of its own, no chip for a weapon or tool
+    /// with none (the row reads Unbound), or `None` for a section that takes
+    /// no player input.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `bindings` has no Main Drive action.
+    pub fn binding_chips(&self, bindings: &InputBindings) -> Option<Vec<BindingChip>> {
         if self.main_drive {
             return Some(match bindings.get(MAIN_DRIVE_ACTION) {
-                Some(drive) => format!("{}: {}", drive.label, drive.keyboard_display()),
+                Some(drive) => drive.keyboard_chips(),
                 None => panic!("the input table has no {MAIN_DRIVE_ACTION} action"),
             });
         }
         self.bindings.as_ref().map(|bindings| {
-            if bindings.is_empty() {
-                return "UNBOUND".to_string();
-            }
-            // Every source has a label - the fallback that printed a `Binding`
-            // debug string went with the type that could fail to name one.
             bindings
                 .iter()
-                .map(InputSource::label)
-                .collect::<Vec<_>>()
-                .join(" / ")
+                .map(|source| BindingChip {
+                    text: source.readout_label(),
+                    glyph: Some(source.glyph_label()),
+                })
+                .collect()
         })
     }
 
@@ -470,7 +471,7 @@ impl HullSections<'_, '_> {
                             .or_else(|| railgun_bindings.map(|bindings| bindings.0.clone()))
                             .or_else(|| mining_bindings.map(|bindings| bindings.0.clone()))
                             // A weapon or tool fires only on a binding, so one
-                            // with none reads UNBOUND and Rebind gives it one;
+                            // with none reads Unbound and Rebind gives it one;
                             // a thruster with none fires on the Main Drive.
                             .or_else(|| takes_a_player_binding(kind).then(Vec::new)),
                         inactive,

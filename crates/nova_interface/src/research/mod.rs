@@ -13,14 +13,16 @@
 //! scrolls it down, the wheel's sideways motion and the wheel with Shift
 //! scroll it across, and a press dragged past [`PAN_THRESHOLD`] pans it and
 //! picks nothing on release. The Queue overlay stands over the viewport's
-//! foot while the queue holds a node: the queue head first, each node with
-//! its share done, in rows that wrap, and the whole queue's work time. It
+//! foot while the queue holds a node: the queue head first, each node as
+//! the tree draws it, in rows that wrap, and the whole queue's work time. It
 //! grows upward to half the viewport, then scrolls inside; it never moves
 //! the tree. The tree takes a clearance under it as tall as the overlay, so
 //! its last row pans clear of the overlay.
 //!
 //! A click on a node picks it ([`ResearchRuntime::picked`]); a click on the
-//! picked node clears the pick, and the detail panel shows the station's
+//! picked node clears the pick. A double click on a node picks it and starts
+//! it as its Research verb does, and does nothing more on a node whose
+//! detail offers no Research verb. The detail panel shows the station's
 //! research: its tier, Bonuses and the packs its queue needs against the
 //! hold. A picked node's detail holds the only verbs (`detail`): Research
 //! or Cancel at the end of the share bar, and First, Up and Down for a
@@ -55,6 +57,7 @@ use nova_ui::{
     prelude::*,
     screen::{max_scroll_x, max_scroll_y, wheel_delta},
     theme::{UiColorType, BORDER_W},
+    widget::DoubleClick,
 };
 use nova_world_base::prelude::StationLedgerCommand;
 
@@ -120,6 +123,8 @@ pub struct ResearchRuntime {
     /// A link chose [`Self::station`]: the next open keeps it, not the
     /// station the tab opens on.
     pub(crate) linked: bool,
+    /// The node the last click landed on, for a double click.
+    pub(crate) click: DoubleClick<ResearchNodeDesignId>,
     /// The parts last built.
     pub(crate) view: ResearchView,
 }
@@ -285,7 +290,7 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
                                     max_height: percent(50),
                                     flex_direction: FlexDirection::Column,
                                     row_gap: px(metrics::GAP_S),
-                                    padding: UiRect::top(px(metrics::GAP_S)),
+                                    padding: UiRect::all(px(metrics::GAP)),
                                     border: UiRect::top(px(BORDER_W)),
                                     ..default()
                                 },
@@ -429,9 +434,9 @@ pub(crate) fn update_research_view(
             }
             commands.entity(overlay).despawn_children();
             if let Some(view) = queued {
-                commands
-                    .entity(overlay)
-                    .with_children(|overlay| spawn_queue(overlay, view, progress, y));
+                commands.entity(overlay).with_children(|overlay| {
+                    spawn_queue(overlay, view, tree.1.as_ref(), progress, y);
+                });
             }
         }
         runtime.view.tree = Some(tree);
@@ -572,7 +577,14 @@ fn spawn_tree(
             }
             for place in &layout.chips {
                 if let Some(row) = view.node(&place.node) {
-                    spawn_node_chip(canvas, row, place.at, picked == Some(&row.id), progress);
+                    spawn_node_chip(
+                        canvas,
+                        row,
+                        RESEARCH_NODE_PREFIX,
+                        Some(place.at),
+                        picked == Some(&row.id),
+                        progress,
+                    );
                 }
             }
         });
@@ -628,22 +640,29 @@ fn spawn_tier_head(
         ));
 }
 
-/// One node chip at `at`: its name and state, then its units bar while it
-/// has units done or runs. The chip is filled, so a link that crosses its
-/// column runs behind it.
+/// One node chip, named `prefix` and the node id: its name and state, then
+/// its units bar while it has units done or runs. `Some(at)` places it on
+/// the tree canvas; `None` lays it in its parent's flow, as the Queue
+/// overlay does. The chip is filled, so a link that crosses its column runs
+/// behind it.
 fn spawn_node_chip(
-    canvas: &mut ChildSpawnerCommands,
+    parent: &mut ChildSpawnerCommands,
     row: &NodeRow,
-    at: Vec2,
+    prefix: &str,
+    at: Option<Vec2>,
     picked: bool,
     progress: f32,
 ) {
-    canvas
+    let (position_type, left, top) = match at {
+        Some(at) => (PositionType::Absolute, px(at.x), px(at.y)),
+        None => (PositionType::Relative, Val::Auto, Val::Auto),
+    };
+    parent
         .spawn((
             Node {
-                position_type: PositionType::Absolute,
-                left: px(at.x),
-                top: px(at.y),
+                position_type,
+                left,
+                top,
                 width: px(CHIP_W),
                 height: px(CHIP_H),
                 flex_direction: FlexDirection::Column,
@@ -659,7 +678,7 @@ fn spawn_node_chip(
         ))
         .with_children(|tile| {
             let mut chip = tile.spawn((
-                Name::new(format!("{RESEARCH_NODE_PREFIX}{}", row.id)),
+                Name::new(format!("{prefix}{}", row.id)),
                 ResearchNodeChip(row.id.clone()),
                 table_row(),
                 ButtonCueType::Owned,
@@ -701,11 +720,12 @@ fn spawn_node_chip(
 }
 
 /// The Queue overlay's contents: its head with the whole queue's work
-/// time, then a chip per queued node, head first, with its share done, in
-/// rows that wrap and scroll from `y`. The chips are the count.
+/// time, then a node chip per queued node as the tree draws it, head first,
+/// in rows that wrap and scroll from `y`. The chips are the count.
 fn spawn_queue(
     overlay: &mut ChildSpawnerCommands,
     view: &StationResearchView,
+    picked: Option<&ResearchNodeDesignId>,
     progress: f32,
     y: f32,
 ) {
@@ -763,26 +783,14 @@ fn spawn_queue(
                 ))
                 .with_children(|bar| {
                     for row in view.queued() {
-                        bar.spawn(Node {
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::Center,
-                            column_gap: px(metrics::GAP_S),
-                            ..default()
-                        })
-                        .with_children(|entry| {
-                            entry
-                                .spawn((
-                                    Name::new(format!("{RESEARCH_QUEUE_PREFIX}{}", row.id)),
-                                    ResearchNodeChip(row.id.clone()),
-                                    chip(&row.name, None),
-                                    ButtonCueType::Owned,
-                                ))
-                                .observe(on_research_node);
-                            entry.spawn((
-                                ResearchPercent(row.id.clone()),
-                                text(percent_done(row.fraction(progress)), TextRole::Label),
-                            ));
-                        });
+                        spawn_node_chip(
+                            bar,
+                            row,
+                            RESEARCH_QUEUE_PREFIX,
+                            None,
+                            picked == Some(&row.id),
+                            progress,
+                        );
                     }
                 });
         });
@@ -924,13 +932,22 @@ fn set_text(text: &mut Text, want: String) {
     }
 }
 
-/// Pick the clicked node, or clear the pick on the picked one. The release
-/// of a press that panned the tree picks nothing.
+/// Pick the clicked node, or clear the pick on the picked one. The second
+/// click of a double click picks the node and starts it as the detail's
+/// Research verb does: the same [`StationLedgerCommand::Research`], only
+/// for a node that verb is offered on. The release of a press that panned
+/// the tree picks nothing and starts nothing.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the chip, the pan, the pane state, the click clock, the cue and the command"
+)]
 fn on_research_node(
     activate: On<Activate>,
     q_chip: Query<&ResearchNodeChip>,
     q_drag: Query<&ResearchTreeDrag>,
+    time: Res<Time<Real>>,
     mut runtime: ResMut<ResearchRuntime>,
+    mut writer: MessageWriter<StationLedgerCommand>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
 ) {
@@ -938,13 +955,28 @@ fn on_research_node(
         return;
     };
     if q_drag.iter().any(|drag| drag.panning) {
+        // A pan between two clicks makes them no double.
+        runtime.click = DoubleClick::default();
         return;
     }
-    runtime.picked = if runtime.picked.as_ref() == Some(id) {
-        None
+    let double = runtime.click.press(id.clone(), time.elapsed_secs());
+    if double {
+        runtime.picked = Some(id.clone());
+        if let Some((Some(view), _)) = &runtime.view.tree {
+            if view.node(id).is_some_and(|row| row.state.startable()) {
+                writer.write(StationLedgerCommand::Research {
+                    station: view.id.clone(),
+                    node: id.clone(),
+                });
+            }
+        }
     } else {
-        Some(id.clone())
-    };
+        runtime.picked = if runtime.picked.as_ref() == Some(id) {
+            None
+        } else {
+            Some(id.clone())
+        };
+    }
     play_menu_select(&mut commands, bank.as_deref());
 }
 

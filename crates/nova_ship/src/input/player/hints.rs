@@ -90,11 +90,12 @@ pub struct FlightVerbHints {
     /// Whether a roll key is held, so the ROLL chip paints hot.
     pub roll_held: bool,
     /// The hint for what the STOP key does now (flip retrograde and burn to
-    /// rest). While the RCS modifier is held ([`rcs_held`](Self::rcs_held)) it
-    /// is the MATCH chord's hint, gated like the chord.
+    /// rest). While the RCS modifier is held ([`rcs_held`](Self::rcs_held))
+    /// over a travel lock it is the MATCH chord's hint, gated like the chord.
+    /// With no lock the chord is plain STOP.
     pub stop: VerbHint,
     /// The word the STOP chip reads, named by the press and nothing else:
-    /// MATCH while the RCS modifier is held, else STOP. A flying match does
+    /// MATCH while the RCS modifier is held over a travel lock, else STOP. A flying match does
     /// not change it, because the plain key then brakes.
     pub stop_verb: StopVerbType,
     /// Whether the maneuver the chip's word names is flying now, so the same
@@ -275,10 +276,12 @@ pub fn dock_refusal_line(name: &str, refusal: DockRefusalType) -> Option<String>
 
 /// Resolve the verb hints from the live world: availability from the same
 /// state the input observers AND the autopilot gate on (lock, dominant
-/// well, engagement, and a flyable ship - a live flight computer plus at
-/// least one live engine, else autopilot_system strips the maneuver on its
-/// next tick and a lit hint would be a lie), labels from the LIVE bindings
-/// table so a rebind cannot desync the hints.
+/// well, engagement, and the hardware a command needs - a live flight
+/// computer plus at least one live engine, or for a station's STOP the
+/// computer alone), labels from the LIVE bindings table so a rebind cannot
+/// desync the hints. A lit hint says the command has its hardware, not that
+/// it succeeds in the current gravity: no hint checks the RCS gravity
+/// authority.
 #[expect(clippy::type_complexity, reason = "one query per private action type")]
 pub(super) fn update_flight_verb_hints(
     mut hints: ResMut<FlightVerbHints>,
@@ -374,13 +377,17 @@ pub(super) fn update_flight_verb_hints(
     let partner_lock =
         travel.is_some_and(|target| connection.is_some_and(|connection| connection.joins(target)));
     // The autopilot needs a live flight computer and at least one live
-    // engine or it disengages on its next tick; a hint below that bar
-    // would light a key that visibly does nothing. The burn needs only the
-    // engine.
+    // engine or it disengages on its next tick, so a hint below that bar is
+    // dark. The burn needs only the engine.
     let thrusters =
         ship.is_some_and(|ship| q_thruster.iter().any(|&ChildOf(parent)| parent == ship));
-    let hardware =
-        thrusters && ship.is_some_and(|ship| ship_has_attitude_authority(ship, &q_computer));
+    let computer = ship.is_some_and(|ship| ship_has_attitude_authority(ship, &q_computer));
+    let hardware = thrusters && computer;
+    // A station's STOP brakes on its RCS alone, so its hardware is the
+    // computer (`autopilot_step`). Past the RCS gravity authority the STOP
+    // ends on its first tick; the hint stays lit, as a drive ship's does
+    // in any well.
+    let stop_hardware = hardware || (hub && computer);
     // The individual maneuvers are the SHIP's own capabilities, read from the
     // same root the input observers read, so a lit hint and a firing key can
     // never disagree. Kept SEPARATE from `hardware` above (which only asks "is
@@ -401,7 +408,9 @@ pub(super) fn update_flight_verb_hints(
     let roll_held = crate::camera::action_held(&sections.roll_left)
         || crate::camera::action_held(&sections.roll_right);
     let stopping = matches!(autopilot.map(|ap| ap.action), Some(AutopilotAction::Stop));
-    let (stop_verb, stop_flying) = if rcs_held {
+    // `on_autopilot_stop_input`'s chord: with no travel lock it is plain X.
+    let match_chord = rcs_held && travel.is_some();
+    let (stop_verb, stop_flying) = if match_chord {
         (StopVerbType::Match, matching)
     } else {
         (StopVerbType::Stop, stopping)
@@ -505,12 +514,12 @@ pub(super) fn update_flight_verb_hints(
             key: label("autopilot_stop"),
             shown: rig_exists,
             // The gate of what this press would do. The chord needs the
-            // modifier down; with it up the key is plain STOP, also over a
-            // flying match, which it replaces with a STOP burn.
-            available: if rcs_held {
+            // modifier down and a travel lock; else the key is plain STOP,
+            // also over a flying match, which it replaces with a STOP burn.
+            available: if match_chord {
                 match_available
             } else {
-                helm_gate(hardware && capabilities.stop_enabled).available
+                helm_gate(stop_hardware && capabilities.stop_enabled).available
             },
             ..default()
         },
@@ -1174,7 +1183,7 @@ mod tests {
     }
 
     #[test]
-    fn holding_the_rcs_modifier_turns_the_stop_hint_into_match() {
+    fn holding_the_rcs_modifier_over_a_travel_lock_turns_the_stop_hint_into_match() {
         let (mut world, ship, modifier) = match_world();
         world.run_system_once(update_flight_verb_hints).unwrap();
         let hints = world.resource::<FlightVerbHints>();
@@ -1185,15 +1194,20 @@ mod tests {
         world.entity_mut(modifier).insert(TriggerState::Fired);
         world.run_system_once(update_flight_verb_hints).unwrap();
         let hints = world.resource::<FlightVerbHints>();
-        assert_eq!(hints.stop_verb, StopVerbType::Match);
+        assert_eq!(hints.stop_verb, StopVerbType::Stop, "no lock: plain STOP");
         assert!(hints.rcs_held);
-        assert!(!hints.stop.available, "no travel lock, nothing to match");
+        assert!(
+            hints.stop.available,
+            "no travel lock, the chord is plain STOP"
+        );
 
         let target = world.spawn(LinearVelocity(Vec3::X)).id();
         world.entity_mut(ship).insert(TravelLock(Some(target)));
         world.run_system_once(update_flight_verb_hints).unwrap();
+        let hints = world.resource::<FlightVerbHints>();
+        assert_eq!(hints.stop_verb, StopVerbType::Match);
         assert!(
-            world.resource::<FlightVerbHints>().stop.available,
+            hints.stop.available,
             "a moving travel lock and a filled magazine light MATCH"
         );
         assert!(

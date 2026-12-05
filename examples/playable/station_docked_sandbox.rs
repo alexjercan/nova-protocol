@@ -77,11 +77,11 @@
 //! and switches tabs after it: a Map tab click, an Inventory tab click and the
 //! next-tab key twice, which steps on to the Jobs tab and then the Ships
 //! tab while docked. Last it
-//! selects the first thruster and checks its Control line names the Main
+//! selects the first thruster and checks its Control row shows the Main
 //! Drive keys, rebinds it to `J` and checks the binding, closes the
 //! interface, lets go of the dock with `dock`, holds `J` and checks the
 //! thruster's throttle reaches 1, then reopens the Hull tab, rebinds and
-//! presses Backspace and checks the Main Drive line is back. Before the
+//! presses Backspace and checks the Main Drive keys are back. Before the
 //! Hull tab walk it closes the interface, waits for both sleeves of every
 //! berth to reach out, checks the player stands one cell off its station port
 //! with no two envelopes overlapping, and frames a close-up of the player's
@@ -787,7 +787,15 @@ mod ship_overlay {
         if let Some(view) =
             selected.and_then(|selected| views.iter().find(|view| view.entity == selected))
         {
-            let binding = view.binding_text(world.resource::<nova_input::prelude::InputBindings>());
+            let binding = view
+                .binding_chips(world.resource::<nova_input::prelude::InputBindings>())
+                .map(|chips| {
+                    chips
+                        .iter()
+                        .map(|chip| chip.text.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" / ")
+                });
             if let Some(verdict) = &delete {
                 details.push(match verdict {
                     Ok(parts) => {
@@ -912,8 +920,8 @@ mod smoke {
             press_action, release_action, shoot, AutopilotPlugin, Predicate, CAPTURE_RESOLUTION,
         },
         nova_interface::hull::{
-            hull_ghost_aim, hull_hovered_section, hull_placement, hull_view_window_px, HullRuntime,
-            SectionCode, HULL_HELD_PANEL,
+            hull_ghost_aim, hull_hovered_section, hull_placement, hull_view_window_px,
+            prelude::HULL_CONTROL, HullRuntime, SectionCode, HULL_HELD_PANEL,
         },
         nova_ship::sections::docking_section::GAP_SLACK,
     };
@@ -1028,10 +1036,18 @@ mod smoke {
     const BERTH_SIGHT_PROBE: f32 = 0.2;
     /// Seconds a click or a key gets to land.
     const BEAT_SECS: f32 = 60.0;
-    /// How far inside the Hull view's top-left corner the walk points at
+    /// How far inside the Hull view's top-right corner the walk points at
     /// empty space, in pixels: clear of the ship, which the view frames in
-    /// its middle.
+    /// its middle, and of the overlays the view's siblings own (the
+    /// Sections/Catalogue switch top left, the legend bottom left, Fit and
+    /// Reset bottom right), which take the pointer from the view.
     const EMPTY_INSET_PX: f32 = 24.0;
+
+    /// The point [`EMPTY_INSET_PX`] inside the Hull view `view`'s top-right
+    /// corner.
+    fn empty_view_point(view: Rect) -> Vec2 {
+        Vec2::new(view.max.x - EMPTY_INSET_PX, view.min.y + EMPTY_INSET_PX)
+    }
     /// The Hull pane's 3D view.
     const SHIP_VIEWPORT: &str = "HullViewport";
     /// The window shapes the split is shot at: the smallest the Hull pane
@@ -1606,13 +1622,29 @@ mod smoke {
             .map(|input| input.0)
     }
 
-    /// The Hull panel's Control row text.
-    fn control_text(world: &World) -> Option<String> {
-        let mut labels = world.try_query::<(&Name, &Text)>()?;
-        labels
+    /// The Hull panel's Control row keys in order: a keycap's key, or the
+    /// text of a key with no art.
+    fn control_text(world: &World) -> Option<Vec<String>> {
+        let mut names = world.try_query::<(Entity, &Name)>()?;
+        let (row, _) = names
             .iter(world)
-            .find(|(name, _)| name.as_str() == "HullControl")
-            .map(|(_, text)| text.0.clone())
+            .find(|(_, name)| name.as_str() == HULL_CONTROL)?;
+        let mut keys = Vec::new();
+        let mut stack = vec![row];
+        while let Some(entity) = stack.pop() {
+            if let Some(key) = world
+                .get::<Name>(entity)
+                .and_then(|name| name.as_str().strip_prefix("Keycap: "))
+            {
+                keys.push(key.to_string());
+            } else if let Some(text) = world.get::<Text>(entity) {
+                keys.push(text.0.clone());
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        Some(keys)
     }
 
     /// Whether the player ship is docked.
@@ -1622,11 +1654,10 @@ mod smoke {
             .is_some_and(|mut docked| docked.iter(world).next().is_some())
     }
 
-    /// The Control row names the Main Drive keys, read off the live table.
+    /// The Control row shows the Main Drive keys, read off the live table.
     fn on_the_main_drive(world: &World) -> bool {
         thruster_own_binding(world).is_none()
-            && control_text(world)
-                .is_some_and(|text| text.starts_with("Main Drive: ") && text.contains("Space"))
+            && control_text(world).is_some_and(|keys| keys.iter().any(|key| key == "Space"))
     }
 
     fn select_the_thruster(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
@@ -2272,7 +2303,7 @@ mod smoke {
                 );
                 assert_eq!(
                     delete_button(world),
-                    Some(("Remove section".to_string(), false)),
+                    Some(("Remove".to_string(), false)),
                     "a split mutes Delete"
                 );
                 assert_eq!(
@@ -2354,7 +2385,7 @@ mod smoke {
                 );
                 // Off the button, so the enabled face is shot unhovered.
                 let view = ui_node_rect(world, SHIP_VIEWPORT).expect("the Hull view is laid out");
-                move_cursor(view.min + Vec2::splat(EMPTY_INSET_PX))(world);
+                move_cursor(empty_view_point(view))(world);
             })
             .until(Arc::new(|world: &World| {
                 delete_button(world).is_some_and(|(_, enabled)| enabled)
@@ -2730,13 +2761,10 @@ mod smoke {
             .add()
             .step("station sandbox: the Salvage block names the yield")
             .until(Arc::new(|world: &World| {
-                delete_button(world)
-                    .is_some_and(|(label, enabled)| enabled && label == "Remove section")
+                delete_button(world).is_some_and(|(label, enabled)| enabled && label == "Remove")
                     && delete_gate(world) == Some(VerbGate::Ready)
-                    && salvage_texts(world).is_some_and(|texts| {
-                        texts.iter().any(|text| text == "+1")
-                            && texts.iter().any(|text| text == "Mechanism")
-                    })
+                    && salvage_texts(world)
+                        .is_some_and(|texts| texts.iter().any(|text| text == "Mechanism"))
             }))
             .diagnose(|world| {
                 format!(
@@ -2820,11 +2848,10 @@ mod smoke {
             .add()
             .step("station sandbox: the docked port's Delete is muted")
             .until(Arc::new(|world: &World| {
-                delete_button(world)
-                    .is_some_and(|(label, enabled)| !enabled && label == "Remove section")
+                delete_button(world).is_some_and(|(label, enabled)| !enabled && label == "Remove")
                     && delete_gate(world) == Some(DOCKED_PORT_GATE)
                     && salvage_texts(world)
-                        .is_some_and(|texts| !texts.iter().any(|text| text == "Gives back"))
+                        .is_some_and(|texts| !texts.iter().any(|text| text == "Mechanism"))
             }))
             .diagnose(|world| {
                 format!(
@@ -2943,7 +2970,7 @@ mod smoke {
             .step("station sandbox: point at empty space in the view")
             .each(|world, _, _| {
                 if let Some(view) = ui_node_rect(world, SHIP_VIEWPORT) {
-                    move_cursor(view.min + Vec2::splat(EMPTY_INSET_PX))(world);
+                    move_cursor(empty_view_point(view))(world);
                 }
             })
             .until(Arc::new(|world: &World| {
@@ -3150,7 +3177,7 @@ mod smoke {
             .add()
             .step("station sandbox: the Control row names the own key")
             .until(Arc::new(|world: &World| {
-                control_text(world).is_some_and(|text| text == "J")
+                control_text(world).is_some_and(|keys| keys == ["J"])
             }))
             .diagnose(|world| format!("control {:?}", control_text(world)))
             .deadline(BEAT_SECS)

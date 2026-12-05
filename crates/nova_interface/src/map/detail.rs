@@ -1182,7 +1182,7 @@ fn spawn_objectives(
     panel
         .spawn((Name::new(MAP_OBJECTIVES), block()))
         .with_children(|block| {
-            block.spawn(block_header("Objectives", objectives.len().to_string()));
+            block.spawn(block_header("Objectives", ""));
             for row in objectives {
                 match row {
                     ObjectiveRowView::Job {

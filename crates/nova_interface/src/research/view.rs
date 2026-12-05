@@ -60,6 +60,12 @@ impl NodeStateType {
             Self::Done | Self::Ready | Self::Locked => None,
         }
     }
+
+    /// Whether the detail offers the Research verb in this state, and a
+    /// double click on the node starts it: not Done, and not queued.
+    pub(crate) fn startable(self) -> bool {
+        self != Self::Done && self.place().is_none()
+    }
 }
 
 /// One node of the tree as the station holds it.

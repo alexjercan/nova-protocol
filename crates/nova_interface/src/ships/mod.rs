@@ -51,7 +51,11 @@ use bevy::{
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
-use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
+use nova_ui::{
+    prelude::*,
+    screen::{max_scroll_y, wheel_delta},
+    theme::UiColorType,
+};
 use nova_world_base::prelude::{
     FleetOrderCommand, HullRenameCommand, HullRenameTargetType, StationLedgerCommand,
 };
@@ -82,7 +86,10 @@ pub mod prelude {
             SHIPS_ORE_LABEL, SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
-        targets::{SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_TARGET_REMOVE_PREFIX},
+        targets::{
+            SHIPS_TARGET_ADD, SHIPS_TARGET_ADD_ROW_PREFIX, SHIPS_TARGET_PREFIX,
+            SHIPS_TARGET_REMOVE_PREFIX,
+        },
         view::{ShipJobFilterType, ShipKeyType},
         ShipsRuntime, SHIPS_DETAIL, SHIPS_JOB_PREFIX, SHIPS_PANE, SHIPS_ROW_PREFIX,
         SHIPS_ROW_REPEAT_PREFIX, SHIPS_STATE_FILTER, SHIPS_STATION_FILTER, SHIPS_TABLE,
@@ -218,7 +225,8 @@ pub(crate) struct ShipsTableScroll;
 #[derive(Component)]
 pub(crate) struct ShipsDetail;
 
-/// A scrolling viewport of the pane: the table or the detail.
+/// A scrolling viewport of the pane: the table, the detail, or a trader's
+/// Add item list in the detail.
 #[derive(Component)]
 pub(crate) struct ShipsScroll;
 
@@ -752,22 +760,37 @@ fn on_ships_row(
     }
 }
 
-/// Wheel-scroll the table or the detail while the pointer is over it.
+/// Wheel-scroll the viewport under the pointer: the table, the detail, or
+/// a trader's Add item list. The list stands inside the detail. A list that
+/// overflows takes the wheel over it, even at its end, so the detail around
+/// it stays put; a list that fits passes the wheel to the detail, so it is
+/// no dead spot in a detail that still scrolls.
 pub(crate) fn scroll_ships_pane(
     mut wheel: MessageReader<MouseWheel>,
-    q_panel: Query<
-        (&mut ScrollPosition, Option<&ComputedNode>, Option<&Hovered>),
+    mut q_panel: Query<
+        (
+            &mut ScrollPosition,
+            Option<&ComputedNode>,
+            &Hovered,
+            Has<ShipsDetail>,
+        ),
         With<ShipsScroll>,
     >,
 ) {
-    if !q_panel
-        .iter()
-        .any(|(_, _, hovered)| hovered.is_some_and(Hovered::get))
-    {
-        wheel.clear();
+    let dy: f32 = wheel.read().map(|ev| wheel_delta(ev).y).sum();
+    if dy == 0.0 {
         return;
     }
-    drive_wheel_scroll(wheel, q_panel);
+    // The detail is hovered too while the pointer is over the list in it.
+    let inner = q_panel
+        .iter()
+        .any(|(_, node, hovered, detail)| hovered.get() && !detail && max_scroll_y(node) > 0.0);
+    for (mut scroll, node, hovered, detail) in &mut q_panel {
+        if !hovered.get() || (inner && detail) {
+            continue;
+        }
+        scroll.0.y = (scroll.0.y - dy).clamp(0.0, max_scroll_y(node));
+    }
 }
 
 /// Close the open option lists when the pane `pane` leaves the screen: a

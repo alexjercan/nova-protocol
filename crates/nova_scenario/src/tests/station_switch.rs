@@ -4,7 +4,9 @@
 
 use avian3d::prelude::*;
 use bevy::{ecs::system::RunSystemOnce, prelude::*, time::TimeUpdateStrategy};
-use nova_events::prelude::{EntityId, GeneratedBodyId, MetersPerSecond3, SectorCoord};
+use nova_events::prelude::{
+    EntityId, GeneratedBodyId, MetersPerSecond3, SectorCoord, OWNED_HULL_STEM,
+};
 use nova_gameplay::{
     prelude::*,
     test_support::{settle, test_items, unfinished_integrity_physics_app},
@@ -354,7 +356,8 @@ fn player_at_an_owned_yard(app: &mut App) -> (Entity, Entity) {
 /// Docked at a station it owns, the player switches to it. The station
 /// takes the marker, the player controller and its gun's binding; the ship
 /// left keeps no binding, no point-defense mount and no RCS command, and
-/// parks where it lies at the station, docked, as the player's own.
+/// stays where it lies at the station, docked, as its worker on Idle under
+/// the first owned hull id.
 #[test]
 fn a_switch_onto_a_station_moves_the_control_and_leaves_the_ship_no_input() {
     let mut app = app();
@@ -380,12 +383,26 @@ fn a_switch_onto_a_station_moves_the_control_and_leaves_the_ship_no_input() {
         Some(Vec3::ZERO),
         "the ship left keeps no RCS command"
     );
-    assert_eq!(world.get::<ParkedHull>(ship), Some(&ParkedHull(station)));
-    assert!(world.get::<OwnedShipMarker>(ship).is_some());
+    let worker = GeneratedBodyId::new(SectorCoord::ORIGIN, OWNED_HULL_STEM, 0);
+    assert_eq!(
+        world.get::<StationAssignment>(ship),
+        Some(&StationAssignment {
+            station: yard_id(),
+            run: WorkerRunType::Idle,
+        })
+    );
+    assert_eq!(world.get::<GeneratedBodyId>(ship), Some(&worker));
+    assert_eq!(
+        world.get::<EntityId>(ship).map(|id| id.0.clone()),
+        Some(worker.to_string())
+    );
+    assert_eq!(world.get::<Allegiance>(ship), Some(&Allegiance::Player));
+    assert!(world.get::<ParkedHull>(ship).is_none());
+    assert!(world.get::<OwnedShipMarker>(ship).is_none());
     assert!(docked_with(world, ship, station), "the ship stays docked");
     assert!(
         pose(world, ship).0.distance(at) < 0.5,
-        "the ship parks where it lies"
+        "the ship stays where it lies"
     );
 }
 

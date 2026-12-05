@@ -1,0 +1,6 @@
+duel-w4-1: first_plate=26.25682492700003 rival_defeated=26.99229085300003 victor_defeated=None
+duel-w4-2: first_plate=26.497542320999983 rival_defeated=26.997542320999983 victor_defeated=None
+duel-w4-3: first_plate=26.429447159000006 rival_defeated=27.168582816000004 victor_defeated=None
+duel-w2-1: first_plate=26.628703854999998 rival_defeated=29.158144126 victor_defeated=51.05717755099998
+duel-w2-2: first_plate=26.51608971800001 rival_defeated=29.05179275300001 victor_defeated=51.028741169
+duel-w2-3: first_plate=26.60260007100001 rival_defeated=29.187455018000005 victor_defeated=51.08868367500001

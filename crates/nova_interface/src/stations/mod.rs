@@ -12,10 +12,10 @@
 //! An owned station's detail is a hub (`detail`):
 //!
 //! - Head: its name with the pen that renames it in place
-//!   ([`rename_title`](crate::rename::rename_title)), and Show on map, which
-//!   opens the Map's Sectors view on the station's mark. Beside it, Switch,
-//!   while the station lives and is together with the hull the player
-//!   controls: the control moves to it
+//!   ([`rename_title`](crate::rename::rename_title)), and Show on map at the
+//!   right end, which opens the Map's Sectors view on the station's mark.
+//!   Beside it, Switch, while the station lives and is together with the
+//!   hull the player controls: the control moves to it
 //!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)) and the ship
 //!   left parks in place at it. Under them, its Credits, Hold, Ships and
 //!   Production running; the Production figure's tooltip names each research

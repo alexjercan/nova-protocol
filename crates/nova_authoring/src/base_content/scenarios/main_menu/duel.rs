@@ -259,10 +259,13 @@ const RIVAL_COLLAPSE_THRESHOLD: f32 = 0.8;
 ///
 /// The rival is 2960 health of 60-health plates, so a fifth of it is 592. Two
 /// mounts put 200 rounds a second on it from 1.8 km: a round of 8 takes the
-/// fifth in half a second and the fight is over before the ships meet. This
-/// value takes most of it on the closing run and the rest at the merge: the
-/// rival comes apart as the two ships cross or in the 3 s after.
-const VICTOR_PDC_DAMAGE: f32 = 1.0;
+/// fifth in half a second and the fight is over before the ships meet. At 1
+/// the first pass broke only two plates and the rival fell on the second
+/// pass, 27 s after the first hit. At 4 the rival fell within a second of the
+/// first hit, still at the frame's top edge behind the menu title. This value
+/// takes the fifth on the first pass after about 3 s of fire, once the rival
+/// has come out into the open frame, where it breaks up in view.
+const VICTOR_PDC_DAMAGE: f32 = 2.0;
 /// Low enough that the rounds the rival lands before its own hull masks its
 /// guns cannot break a 60-health plate. Both of the victor's mounts stand on
 /// one outboard plate each, and a victor with no gun is neutralized: the

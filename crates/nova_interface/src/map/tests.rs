@@ -3091,6 +3091,7 @@ fn detail_resources(app: &mut App) {
     app.init_resource::<CivilizationStances>();
     app.init_resource::<GoalProgress>();
     app.init_resource::<GoalRecord>();
+    app.init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
 }
 
 /// A selected contact fills the detail panel with its head and key values,

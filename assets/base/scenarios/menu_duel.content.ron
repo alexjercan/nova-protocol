@@ -519,7 +519,7 @@
                                     "pdc_port": (
                                         config: (
                                             kind: Some(Turret((
-                                                bullet_damage: Some(1.0),
+                                                bullet_damage: Some(2.0),
                                                 ammunition: Some(Limited(1000)),
                                             ))),
                                         ),
@@ -527,7 +527,7 @@
                                     "pdc_starboard": (
                                         config: (
                                             kind: Some(Turret((
-                                                bullet_damage: Some(1.0),
+                                                bullet_damage: Some(2.0),
                                                 ammunition: Some(Limited(1000)),
                                             ))),
                                         ),

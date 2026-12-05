@@ -264,6 +264,12 @@ fn parse_canonical_u32(digits: &str) -> Option<u32> {
     digits.parse().ok()
 }
 
+/// The stem of a [`GeneratedBodyId`] minted for a player hull that had no
+/// generated id when a Switch left it as a station worker. No generator may
+/// place a body under it: the cell manifest check refuses one, so a minted
+/// id never collides with a generated one.
+pub const OWNED_HULL_STEM: &str = "owned_hull";
+
 /// The id of one body a generator placed in a cell: the cell it was generated
 /// in, the generator's stem for what it placed, and the body's index under
 /// that stem. `Display` writes it as the scenario id the body wears,

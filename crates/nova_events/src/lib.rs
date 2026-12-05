@@ -44,7 +44,7 @@ pub mod prelude {
         },
         generated::{
             GeneratedBodyId, NotAGeneratedBodyId, SectorCoord, WorldExtentFaultType,
-            WorldExtentType,
+            WorldExtentType, OWNED_HULL_STEM,
         },
         scale::LOAD_LIMIT,
         units::prelude::*,

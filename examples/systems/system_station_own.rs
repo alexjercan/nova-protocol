@@ -37,7 +37,7 @@
 //! | 4 | `outcome: a bought station stays the player's across a retire and a thaw` | after the jump the station's cell is frozen and its record is owned; after the jump back the thawed station is owned, on the Player side and named `Owned station`, and admits an Enemy-flagged ship its side would refuse |
 //! | 5 | `outcome: the leave save holds the station owned` | the saved sector's station record is owned, and the saved chart holds it owned |
 //! | 6 | `outcome: a loaded station is still the player's` | after Load the station is owned, on the Player side and named `Owned station`; Enemy-flagged, the admission names no refusal; the chart holds it owned; the player docks |
-//! | 7 | `outcome: the Map's chart view shows the station as the player's` | the chart view labels the station `STN-n`; selected, the station's label is the only one drawn selected, and the Map panel heads `STN-n` and `Owned station` with separate `Station` and `Owned` tags |
+//! | 7 | `outcome: the Map's chart view shows the station as the player's` | Show on map in the station's Stations detail opens the chart view with the station selected: the chart view labels the station `STN-n`; the station's label is the only one drawn selected, and the Map panel heads `STN-n` and `Owned station` with separate `Station` and `Owned` tags |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -50,7 +50,8 @@
 //! as `station-own-buy.png`, the docked pair at the loaded owned station as
 //! `station-own-docked.png`, its Stations detail there as
 //! `station-own-owned.png` and
-//! the Map's chart view with the station selected as `station-own-chart.png`.
+//! the Map's chart view that Show on map opens with the station selected as
+//! `station-own-chart.png`.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -121,7 +122,7 @@ mod walk {
         nova_interface::{
             deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
-            stations::prelude::{STATIONS_DETAIL, STATIONS_IN},
+            stations::prelude::{STATIONS_DETAIL, STATIONS_IN, STATIONS_SHOW_ON_MAP},
         },
         nova_world_base::prelude::WorldSaveState,
         prelude::*,
@@ -1176,14 +1177,6 @@ mod walk {
             .collect()
     }
 
-    fn a_text_reads(check: impl Fn(&str) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
-        when(move |world| {
-            world
-                .try_query::<&Text>()
-                .is_some_and(|mut query| query.iter(world).any(|text| check(&text.0)))
-        })
-    }
-
     /// The station's chart code, from the chart's found order.
     fn station_code(world: &World) -> String {
         let id = station_id(world);
@@ -1194,18 +1187,6 @@ mod walk {
             .position(|station| station.id == id)
             .expect("station own: the chart holds the station");
         format!("STN-{}", index + 1)
-    }
-
-    /// Select the station's mark on the chart view by its code.
-    fn select_the_mark(world: &mut World) {
-        let target = format!("MapChartMark{}", station_code(world));
-        let label = world
-            .query::<(Entity, &Name)>()
-            .iter(world)
-            .find(|(_, name)| name.as_str() == target)
-            .map(|(entity, _)| entity)
-            .unwrap_or_else(|| panic!("station own: no label named '{target}'"));
-        world.trigger(bevy::ui_widgets::Activate { entity: label });
     }
 
     /// The Map's side panel, where the selected mark's detail shows.
@@ -1548,36 +1529,23 @@ mod walk {
             .until(shot_written(DOCKED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add();
-        let script = shoot_the_block(script, "owned", STATIONS_IN, OWNED_SHOT).click_named(
-            "station own: open the Map pane",
-            "InterfaceTabMap",
-            the_interface_shows(InterfacePaneType::Map),
-            BEAT_SECS,
-        );
-        tap(
-            script,
-            "the chart key",
-            "map_chart",
-            a_text_reads(|text| text.starts_with("STN-")),
-        )
-        .step("station own: settle the chart view")
-        .until(frames(SETTLE_FRAMES))
-        .add()
-        .step("station own: select the station on the chart")
-        .on_enter(select_the_mark)
-        .until(the_panel_shows_the_station())
-        .deadline(BEAT_SECS)
-        .add()
-        .step("station own: settle the panel")
-        .until(frames(SETTLE_FRAMES))
-        .add()
-        .step("station own: assert the chart view")
-        .on_enter(assert_the_chart_view)
-        .add()
-        .step("station own: shoot the chart view")
-        .on_enter(|world: &mut World| shoot(world, CHART_SHOT))
-        .until(shot_written(CHART_SHOT))
-        .deadline(SHOT_DEADLINE_SECS)
-        .add()
+        shoot_the_block(script, "owned", STATIONS_IN, OWNED_SHOT)
+            .click_named(
+                "station own: Show on map from the Stations detail",
+                STATIONS_SHOW_ON_MAP,
+                the_panel_shows_the_station(),
+                BEAT_SECS,
+            )
+            .step("station own: settle the panel")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station own: assert the chart view")
+            .on_enter(assert_the_chart_view)
+            .add()
+            .step("station own: shoot the chart view")
+            .on_enter(|world: &mut World| shoot(world, CHART_SHOT))
+            .until(shot_written(CHART_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
     }
 }

@@ -174,8 +174,12 @@ impl SoundCategoryType {
     ///
     /// Realism sets the order: quiet machinery sits well under the guns, the
     /// guns sit under the explosions and the railgun, and a ship collapsing is
-    /// the loudest thing there is. The levels started from the mix the game
-    /// had before equalization, then moved the machinery down past the guns.
+    /// the loudest thing in the world. The cockpit alarm sets the ceiling: at
+    /// its reference distance no single world voice peaks over a hull or lock
+    /// warning (50 ms K-weighted peak), so the warning is never masked by the
+    /// event it warns about. One explosion sits about 5 dB under the collapse,
+    /// so the four a breaking hull may stack reach the alarm, not past it. The
+    /// drive hum at full thrust sits about 8 LU over the music, not 14.
     /// The RCS hiss shares the guns' reference distance and sits 10 dB under
     /// them at every range, with a narrow loop range: it runs under most
     /// flying, so it is a bed, not a cue. A torpedo's launch and ignition sit
@@ -193,9 +197,9 @@ impl SoundCategoryType {
         use SoundBus::{Effect, Music, Ui};
         //                      bus     dB     ref m   max m   voices repeat prio loop dB
         match self {
-            Self::Collapse => row(Effect, -1.0, 600.0, 10_000.0, 2, 0.10, 0, None),
-            Self::Explosion => row(Effect, -3.0, 400.0, 8_000.0, 4, 0.06, 0, None),
-            Self::HeavyWeapon => row(Effect, -1.0, 400.0, 8_000.0, 2, 0.0, 0, None),
+            Self::Collapse => row(Effect, -6.0, 600.0, 10_000.0, 2, 0.10, 0, None),
+            Self::Explosion => row(Effect, -12.0, 400.0, 8_000.0, 4, 0.06, 0, None),
+            Self::HeavyWeapon => row(Effect, -6.0, 400.0, 8_000.0, 2, 0.0, 0, None),
             Self::Launch => row(Effect, -9.0, 250.0, 5_000.0, 2, 0.10, 0, None),
             Self::Ignition => row(Effect, -12.0, 250.0, 5_000.0, 2, 0.10, 0, None),
             Self::Weapon => row(Effect, -14.0, 200.0, 3_000.0, 6, 0.05, 0, None),
@@ -207,7 +211,7 @@ impl SoundCategoryType {
             Self::Pickup => row(Effect, -16.0, 30.0, 600.0, 1, 0.0, 0, None),
             Self::Mining => row(Effect, -14.0, 60.0, 1_500.0, 1, 0.0, 0, None),
             Self::DryFire => row(Effect, -20.0, 20.0, 300.0, 1, 0.0, 0, None),
-            Self::Drive => row(Effect, -2.0, 250.0, 6_000.0, 1, 0.0, 2, Some((-18.0, 0.0))),
+            Self::Drive => row(Effect, -8.0, 250.0, 6_000.0, 1, 0.0, 2, Some((-18.0, 0.0))),
             Self::Rcs => row(Effect, -24.0, 200.0, 1_500.0, 1, 0.0, 1, Some((-8.0, 0.0))),
             Self::Charge => row(Effect, -6.0, 100.0, 3_000.0, 1, 0.0, 3, Some((-9.0, 0.0))),
             Self::Alarm => row(Ui, -5.0, 0.0, 0.0, 1, 0.0, 0, None),

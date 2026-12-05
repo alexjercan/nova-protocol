@@ -34,8 +34,8 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     freeze_fleet, freeze_ship, save_music, CurrentScenario, FlownTerms, GameShipDesigns,
-    GameStartRoles, OpenWorldSession, ResumedScenario, ResumedSpaceship, ResumedStationControl,
-    SavedScenario, ShipDesignSource, StartRoleDesignId,
+    GameStartRoles, OpenWorldSession, OwnedHullIdAllocator, ResumedScenario, ResumedSpaceship,
+    ResumedStationControl, SavedScenario, ShipDesignSource, StartRoleDesignId,
 };
 use nova_ship::prelude::{CameraView, ResumedCameraView};
 use nova_world::prelude::{
@@ -311,6 +311,8 @@ pub struct ResumedWorld {
     pub station_visits: StationVisits,
     /// The owned stations' books the save holds.
     pub ledgers: StationLedgers,
+    /// The first owned hull id index the save had not minted.
+    pub owned_hull_ids_next: u32,
     /// The play-time clock the save holds.
     pub clock: WorldClock,
     /// The player's table of civilization stances the save holds.
@@ -324,9 +326,10 @@ pub struct ResumedWorld {
 }
 
 /// Seed `world` with everything a Load resumes: the session, the saved
-/// ledger, chart and jobs, the player ship the scenario's player spawn thaws, the camera view
-/// its controller opens at, the seed and start role, the canister counter past every saved
-/// id, and the saved transients and player controls, with the clocks held until they are back.
+/// ledger, chart, jobs and owned hull counter, the player ship the scenario's player spawn
+/// thaws, the camera view its controller opens at, the seed and start role, the canister counter
+/// past every saved id, and the saved transients and player controls, with the clocks held until
+/// they are back.
 ///
 /// An armed world is disarmed first. The saved ledger is restored only on
 /// the frame the world arms, and "Load last save" resumes over a live world
@@ -343,6 +346,7 @@ pub fn resume_world(
         player,
         sectors,
         canister_ids_next,
+        owned_hull_ids_next,
         transients,
         combat,
         ship_orders,
@@ -374,6 +378,7 @@ pub fn resume_world(
         postings,
         station_visits,
         ledgers,
+        owned_hull_ids_next,
         clock,
         stances,
         goal,
@@ -430,9 +435,10 @@ pub(crate) fn save_systems() -> ScheduleConfigs<ScheduleSystem> {
         .run_if(resource_exists::<WorldSaveSession>)
 }
 
-/// Seed the ledger, the chart, the jobs, the postings, the station visits,
-/// the clock, the civilization stances, the goal record and the encounters
-/// `Cleanup` just cleared with the save's, on the frame the world arms.
+/// Seed the ledger, the owned hull counter, the chart, the jobs, the
+/// postings, the station visits, the clock, the civilization stances, the
+/// goal record and the encounters `Cleanup` just cleared with the save's, on
+/// the frame the world arms.
 ///
 /// # Panics
 ///
@@ -454,6 +460,7 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
         postings,
         station_visits,
         ledgers,
+        owned_hull_ids_next,
         clock,
         stances,
         goal,
@@ -468,6 +475,10 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
     *world.resource_mut::<JobPostings>() = postings;
     *world.resource_mut::<StationVisits>() = station_visits;
     world.resource_mut::<StationLedgers>().restore(ledgers);
+    // `Cleanup` started the counter at zero for the new world this frame.
+    world
+        .resource_mut::<OwnedHullIdAllocator>()
+        .resume_after(owned_hull_ids_next);
     *world.resource_mut::<WorldClock>() = clock;
     *world.resource_mut::<CivilizationStances>() = stances;
     *world.resource_mut::<GoalRecord>() = goal;
@@ -751,6 +762,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .resource::<CargoCanisterIdAllocator>()
         .next_unminted()
         .0;
+    let owned_hull_ids_next = world.resource::<OwnedHullIdAllocator>().next_unminted();
     let player_sector = world.resource::<CurrentSector>().0;
     let chart = world.resource::<Chart>().clone();
     let jobs = world.resource::<Jobs>().clone();
@@ -857,6 +869,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         },
         sectors,
         canister_ids_next,
+        owned_hull_ids_next,
         transients,
         combat,
         ship_orders,

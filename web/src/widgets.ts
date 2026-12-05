@@ -14448,20 +14448,20 @@ function soundLevelRow(
 }
 
 // The balance table, row for row and in its order, from
-// crates/nova_sound/src/category.rs `SoundCategoryType::spec` :185-214 (bus,
+// crates/nova_sound/src/category.rs `SoundCategoryType::spec` :200-230 (bus,
 // dB, reference m, max m and loop dB columns; the `what` words follow each
 // variant's doc comment). The widget test reads the rows back from that file.
 export const SOUND_ROWS: SoundLevelRow[] = [
-    soundLevelRow("Collapse", "a ship coming apart", "Effect", -1, 600, 10000),
+    soundLevelRow("Collapse", "a ship coming apart", "Effect", -6, 600, 10000),
     soundLevelRow(
         "Explosion",
         "a section, rock or warhead",
         "Effect",
-        -3,
+        -12,
         400,
         8000
     ),
-    soundLevelRow("HeavyWeapon", "the railgun report", "Effect", -1, 400, 8000),
+    soundLevelRow("HeavyWeapon", "the railgun report", "Effect", -6, 400, 8000),
     soundLevelRow(
         "Launch",
         "a torpedo leaving its tube",
@@ -14526,7 +14526,7 @@ export const SOUND_ROWS: SoundLevelRow[] = [
         "Drive",
         "a main drive hum",
         "Effect",
-        -2,
+        -8,
         250,
         6000,
         [-18, 0]

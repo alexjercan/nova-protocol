@@ -157,6 +157,7 @@ mod smoke {
     use std::sync::Arc;
 
     use avian3d::prelude::{AngularVelocity, LinearVelocity, Position};
+    use bevy::ui_widgets::Activate;
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
@@ -165,8 +166,8 @@ mod smoke {
             ships::prelude::{
                 ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_DISMISS, SHIPS_DOCK,
                 SHIPS_HIRE, SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_ROW_PREFIX, SHIPS_SWITCH,
-                SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_TARGET_REMOVE_PREFIX,
-                SHIPS_WORKER_JOB_PREFIX,
+                SHIPS_TARGET_ADD, SHIPS_TARGET_ADD_ROW_PREFIX, SHIPS_TARGET_PREFIX,
+                SHIPS_TARGET_REMOVE_PREFIX, SHIPS_WORKER_JOB_PREFIX,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_CREDITS, STATIONS_ROW_PREFIX,
@@ -174,7 +175,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Select, SelectChanged, Selected},
+        prelude::Selected,
         theme::{ActiveUiTheme, SelectedUiTheme},
     };
     use ships_stations_void::{
@@ -395,9 +396,11 @@ mod smoke {
                     !targets.iter().any(|target| target == REMOVED_ITEM),
                     "ships_stations_sandbox: a removed item has no Trade targets row: {targets:?}"
                 );
-                let name = item_name(world, REMOVED_ITEM);
                 assert!(
-                    add_options(world).contains(&name),
+                    up(
+                        world,
+                        &format!("{SHIPS_TARGET_ADD_ROW_PREFIX}{REMOVED_ITEM}")
+                    ),
                     "ships_stations_sandbox: Add item lists the removed item"
                 );
                 info!(
@@ -438,16 +441,12 @@ mod smoke {
             .add()
             .step("ships stations sandbox: Add Salvaged parts back")
             .on_enter(|world: &mut World| {
-                let name = item_name(world, REMOVED_ITEM);
-                let chosen = add_options(world)
-                    .iter()
-                    .position(|option| *option == name)
-                    .expect("Add item lists the removed item");
-                let add = ui_entity(world, SHIPS_TARGET_ADD).expect("Add item is up");
-                world.trigger(SelectChanged {
-                    entity: add,
-                    chosen,
-                });
+                let row = ui_entity(
+                    world,
+                    &format!("{SHIPS_TARGET_ADD_ROW_PREFIX}{REMOVED_ITEM}"),
+                )
+                .expect("Add item lists the removed item");
+                world.trigger(Activate { entity: row });
             })
             .until(when(listed))
             .deadline(BEAT_SECS)
@@ -468,16 +467,6 @@ mod smoke {
             .add()
     }
 
-    /// The display name of the item `id`.
-    fn item_name(world: &World, id: &str) -> String {
-        world
-            .resource::<GameItems>()
-            .iter()
-            .find(|design| design.id == ItemDesignId::from(id))
-            .map(|design| design.name.clone())
-            .expect("the item is in the catalogue")
-    }
-
     /// The node named `name`.
     fn ui_entity(world: &mut World, name: &str) -> Option<Entity> {
         let mut named = world.query::<(Entity, &Name)>();
@@ -485,14 +474,6 @@ mod smoke {
             .iter(world)
             .find(|(_, each)| each.as_str() == name)
             .map(|(entity, _)| entity)
-    }
-
-    /// The options the Add item select lists.
-    fn add_options(world: &mut World) -> Vec<String> {
-        ui_entity(world, SHIPS_TARGET_ADD)
-            .and_then(|add| world.get::<Select>(add))
-            .map(|select| select.options.clone())
-            .unwrap_or_default()
     }
 
     /// The Home Lighter's run.
