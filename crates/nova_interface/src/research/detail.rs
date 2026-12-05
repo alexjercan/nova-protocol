@@ -287,7 +287,8 @@ fn spawn_node(
 }
 
 /// The Research section: the share bar with Research or Cancel at its end,
-/// First, Up and Down for a queued node, then the pack card.
+/// First, Up and Down for a queued node, then the pack card, its sides
+/// unlabeled as in Inventory Craft.
 fn spawn_research(
     panel: &mut ChildSpawnerCommands,
     view: &NodeDetail,
@@ -413,7 +414,7 @@ fn spawn_research(
             over,
             under,
             progress: arrow,
-            out_label: Some("Makes"),
+            out_label: None,
             outs: vec![RecipeOut {
                 name: row.name.clone(),
                 icon: icons.category(category),
