@@ -3094,11 +3094,11 @@ fn detail_resources(app: &mut App) {
     app.init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
 }
 
-/// A selected contact fills the detail panel with its head and key values,
-/// and nothing picked reads the Objectives overview; a held selection
-/// respawns nothing.
+/// With nothing picked the detail body is empty in the Local view and reads
+/// the Objectives overview in the Sectors view. A selected contact fills it
+/// with its head and key values; a held selection respawns nothing.
 #[test]
-fn a_selected_contact_fills_the_detail_panel_and_a_held_selection_writes_nothing() {
+fn a_local_panel_with_nothing_picked_is_empty_and_a_held_selection_writes_nothing() {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.insert_resource(InterfaceIcons::blank());
@@ -3136,11 +3136,16 @@ fn a_selected_contact_fills_the_detail_panel_and_a_held_selection_writes_nothing
         ))
         .id();
     app.world_mut().resource_mut::<MapRuntime>().active = true;
+    app.world_mut().resource_mut::<MapRuntime>().chart = true;
     settle(app);
     assert!(
         named(app.world_mut(), MAP_OBJECTIVES).is_some(),
-        "nothing picked: the Objectives overview"
+        "Sectors, nothing picked: the Objectives overview"
     );
+    app.world_mut().resource_mut::<MapRuntime>().chart = false;
+    settle(app);
+    let texts = detail_texts(app.world_mut());
+    assert!(texts.is_empty(), "Local, nothing picked: {texts:?}");
 
     app.world_mut().resource_mut::<MapRuntime>().selected = Some(raider);
     settle(app);

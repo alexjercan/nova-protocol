@@ -38,8 +38,9 @@ pub(crate) struct MapPanelMarker;
 
 /// The detail panel's scrolling body, which
 /// [`update_map_detail`](super::update_map_detail) fills: the selection's
-/// head, key values and Open in rows, or with nothing picked the
-/// Objectives and Standing sections.
+/// head, key values and Open in rows, or with nothing picked in Sectors
+/// the Objectives and Standing sections. Local with nothing picked leaves
+/// it empty.
 #[derive(Component)]
 pub(crate) struct MapPanelBodyMarker;
 

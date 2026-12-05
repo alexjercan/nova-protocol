@@ -17,9 +17,9 @@
 //! A body a held job marks heads with the job, the first by accept order:
 //! `JOB-n`, its title, its kind and Assigned or Done; the body moves to a
 //! Target row with its stance tag. A station keeps its own head and wears a
-//! `JOB-n` tag per job. With nothing picked the body reads Objectives, whose
-//! job rows pick the job mark of the job's cell in the Sectors view, and
-//! Standing ([`standing_rows`]), read only.
+//! `JOB-n` tag per job. With nothing picked the body is empty in the Local
+//! view. In the Sectors view it reads Objectives, whose job rows pick the job
+//! mark of the job's cell, and Standing ([`standing_rows`]), read only.
 //!
 //! The sim is paused while the interface shows, so every value is static:
 //! the body is respawned only when what it reads differs
@@ -242,8 +242,8 @@ pub(crate) enum ObjectiveRowView {
 /// What the detail body last showed.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum MapDetailView {
-    /// Nothing picked: Objectives while the run shows Jobs, and Standing
-    /// while it shows Factions.
+    /// The Sectors view with nothing picked: Objectives while the run shows
+    /// Jobs, and Standing while it shows Factions.
     Overview {
         goal: Option<String>,
         objectives: Option<Vec<ObjectiveRowView>>,
@@ -713,8 +713,8 @@ impl DetailFacts<'_> {
         view
     }
 
-    /// The overview: the open objectives while the run shows Jobs, and every
-    /// civilization's standing while it shows Factions.
+    /// The Sectors overview: the open objectives while the run shows Jobs, and
+    /// every civilization's standing while it shows Factions.
     fn overview(&self, progress: &GoalProgress, record: &GoalRecord) -> MapDetailView {
         let objectives = open_objectives(
             self.chart, self.jobs, self.items, self.hold, progress, record,
@@ -769,7 +769,8 @@ impl DetailFacts<'_> {
 /// Rebuild the detail body from the pick whenever what it reads changes:
 /// the Local contact or the Sectors mark, the chart, the jobs, the player's
 /// hold, the stances, the dock, the body the well films or the play second.
-/// Respawns the body only on a difference.
+/// With no pick the body is empty (`None`) in the Local view and holds the
+/// overview in the Sectors view. Respawns the body only on a difference.
 #[expect(
     clippy::too_many_arguments,
     reason = "the records the body reads and the dock its Station row reads"
@@ -803,7 +804,7 @@ pub(crate) fn update_map_detail(
     q_body: Query<Entity, With<MapPanelBodyMarker>>,
     icons: Res<InterfaceIcons>,
     bodies: PictureBodies,
-    mut built: Local<Option<(MapDetailBuild, MapDetailView)>>,
+    mut built: Local<Option<(MapDetailBuild, Option<MapDetailView>)>>,
 ) {
     let Ok(body) = q_body.single() else {
         *built = None;
@@ -888,11 +889,11 @@ pub(crate) fn update_map_detail(
         })
     };
     let view = match pick {
-        Some(pick) => MapDetailView::Pick(PickView {
+        Some(pick) => Some(MapDetailView::Pick(PickView {
             picture: build.picture,
             ..pick
-        }),
-        None => facts.overview(&progress, &record),
+        })),
+        None => runtime.chart.then(|| facts.overview(&progress, &record)),
     };
     if built.as_ref().is_some_and(|(_, last)| *last == view) {
         *built = Some((build, view));
@@ -902,12 +903,15 @@ pub(crate) fn update_map_detail(
         .entity(body)
         .despawn_related::<Children>()
         .with_children(|panel| match &view {
-            MapDetailView::Pick(pick) => spawn_pick(panel, pick, &icons, runtime.picture.as_ref()),
-            MapDetailView::Overview {
+            None => {}
+            Some(MapDetailView::Pick(pick)) => {
+                spawn_pick(panel, pick, &icons, runtime.picture.as_ref());
+            }
+            Some(MapDetailView::Overview {
                 goal,
                 objectives,
                 standing,
-            } => spawn_overview(
+            }) => spawn_overview(
                 panel,
                 goal.as_deref(),
                 objectives.as_deref(),
@@ -1156,8 +1160,8 @@ fn spawn_open_row(block: &mut ChildSpawnerCommands, row: &OpenRowView, icons: &I
     });
 }
 
-/// Nothing picked: Objectives, then Standing, each only while the run shows
-/// its feature.
+/// The Sectors overview: Objectives, then Standing, each only while the run
+/// shows its feature.
 fn spawn_overview(
     panel: &mut ChildSpawnerCommands,
     goal: Option<&str>,

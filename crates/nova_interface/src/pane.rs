@@ -1305,9 +1305,20 @@ pub(crate) type PaneKeyHint = (
 );
 
 /// The keys the Map view's hint overlay names. Every name must be
-/// registered. The view keys and the layer keys stay bound but unlisted: the
-/// overlay's buttons carry the layer and Reframe keys.
+/// registered. The turn, tilt, selection-step, layer and Reframe keys stay
+/// bound but unlisted: the overlay's buttons carry the layer and Reframe keys.
 const MAP_KEY_HINTS: &[PaneKeyHint] = &[
+    (
+        "Move",
+        &[
+            "viewer_pan_forward",
+            "viewer_pan_left",
+            "viewer_pan_back",
+            "viewer_pan_right",
+        ],
+        None,
+        HintWhenType::Always,
+    ),
     ("Go to", &["map_goto"], None, HintWhenType::Always),
     ("Sectors", &["map_chart"], None, HintWhenType::MapContacts),
     ("Local", &["map_chart"], None, HintWhenType::MapChart),

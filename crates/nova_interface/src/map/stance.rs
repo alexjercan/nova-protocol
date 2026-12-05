@@ -1,9 +1,9 @@
 //! The Map's read-only Standing: where every civilization the player has met
 //! stands.
 //!
-//! With nothing picked the detail panel's Standing section lists one row per
-//! met civilization ([`CivilizationStances::met`]): its name, its seeded
-//! advancement and its table stance tag ([`standing_rows`]). What
+//! With nothing picked in Sectors the detail panel's Standing section lists
+//! one row per met civilization ([`CivilizationStances::met`]): its name, its
+//! seeded advancement and its table stance tag ([`standing_rows`]). What
 //! moves a standing, and the Ceasefire that ends a war, live on the Factions
 //! pane; the Map holds no verb.
 //!

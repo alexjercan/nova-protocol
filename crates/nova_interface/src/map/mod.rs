@@ -21,8 +21,9 @@
 //! pick's icon when it has no live body to film, a few key values or
 //! the jobs of a job mark, and Open in rows that switch to the page that
 //! owns the thing with it picked; a station a civilization keeps links its
-//! Faction. With nothing picked it reads Objectives and Standing, read only:
-//! the Map holds no diplomacy verb, the Factions pane does.
+//! Faction. With nothing picked, Sectors reads Objectives and Standing, read
+//! only: the Map holds no diplomacy verb, the Factions pane does. Local with
+//! nothing picked leaves the body empty.
 //!
 //! `map_goto` or Go to sets a flight
 //! [`Autopilot`](nova_ship::prelude::Autopilot) GOTO and the travel lock on
@@ -55,7 +56,7 @@
 //! | `contacts` | The shared contact model. |
 //! | `app` | The pane's components, panel and overlay layout, and runtime state. |
 //! | `chart` | The Sectors view of the player's chart, its picking and its legend. |
-//! | `detail` | The detail panel body for a pick, or Objectives and Standing. |
+//! | `detail` | The detail panel body for a pick, or Sectors' Objectives and Standing. |
 //! | `picture` | The pick camera that films the picked body into the image well. |
 //! | `stance` | The read-only Standing rows. |
 //! | `scene` | The Local 3D scene, its camera, the projected blips and the panel foot. |
