@@ -2432,7 +2432,7 @@ fn a_station_blip_relabels_from_stn_to_its_chart_code_when_the_chart_finds_it() 
 /// The chart view's way back to its overview: a first click on a mark
 /// selects it and moves the orbit centre onto its cell with the radius and
 /// angles kept, a second click clears it with the view kept, and Reframe
-/// clears a selection and frames the whole grid.
+/// clears a selection and centres the player's sector at the opening zoom.
 #[test]
 fn a_second_click_on_the_selected_chart_mark_and_reframe_return_the_chart_to_its_overview() {
     let mut app = map_input_app();
@@ -2507,7 +2507,7 @@ fn a_second_click_on_the_selected_chart_mark_and_reframe_return_the_chart_to_its
             MAP_THETA_DEFAULT,
             MAP_PHI_DEFAULT
         ),
-        "Reframe frames the whole grid"
+        "Reframe centres the player's sector at the opening zoom"
     );
 }
 

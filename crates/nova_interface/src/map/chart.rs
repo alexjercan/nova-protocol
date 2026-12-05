@@ -23,7 +23,7 @@
 //! layer in place of the grid, and nothing round them: the view shows the
 //! world's size with no text. Its layer steps only over the extent's layers,
 //! the stepper hides when the extent holds one, and the opening framing
-//! centres the extent.
+//! centres the extent. Reframe centres the player's sector instead.
 //!
 //! A click on a label selects what it names and focuses the view on its
 //! cell; a click on a drawn cell of the focused layer selects the cell. A click on
@@ -360,8 +360,10 @@ pub(crate) fn step_chart_layer(
     }
 }
 
-/// Drop the Sectors selection and put the view back on its opening framing
-/// on the home layer: `viewer_reframe` and Reframe in that view.
+/// Drop the Sectors selection and centre the player's sector on the home
+/// layer at the opening zoom and angles ([`frame_chart`]): the Sectors half
+/// of [`reset_map_view`]. A bounded world keeps its extent-fit radius but
+/// not its extent-centred opening.
 pub(crate) fn reframe_chart(
     runtime: &mut MapRuntime,
     orbit: &mut MapOrbit,
@@ -373,6 +375,9 @@ pub(crate) fn reframe_chart(
     };
     runtime.chart_layer = chart_home_layer(&extent.0, player_cell);
     frame_chart(orbit, &extent.0, player_cell);
+    // Chart space puts the player's cell at the origin.
+    orbit.center.x = 0.0;
+    orbit.center.z = 0.0;
 }
 
 /// Switch between the Local and the Sectors view while the map owns the

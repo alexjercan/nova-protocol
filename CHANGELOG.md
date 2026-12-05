@@ -189,6 +189,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A cell, job mark, beacon or far station shows its icon.
 - Map: a body a held job marks reads `JOB-n` and heads its detail with the job, its Target and a Jobs row per job. Job mark rows read the code and open Jobs; Show on map lights the row.
+- Map Reframe (T) clears the pick and centres the ship or station you control at the opening zoom. Before, it centred the pick.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
 - The Load preview's chart marks stations and one unlabelled job mark per sector, like Map Sectors. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.

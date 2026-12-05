@@ -451,14 +451,13 @@ pub(crate) fn map_input(
                 - i32::from(input.just_pressed("map_layer_down"));
             step_chart_layer(&mut runtime, Some(orbit.reborrow()), step, &extent.0);
         }
-        // Re-frame on the selected object (or the player if nothing is picked);
-        // on the chart, drop the selection and return to the overview.
         if input.just_pressed("viewer_reframe") {
-            if runtime.chart {
-                reframe_chart(&mut runtime, &mut orbit, chart_world.extent.as_deref());
-            } else {
-                reframe_map(&mut orbit, &contacts, &mut runtime);
-            }
+            reset_map_view(
+                &mut runtime,
+                &mut orbit,
+                &contacts,
+                chart_world.extent.as_deref(),
+            );
         }
     }
 
@@ -1500,8 +1499,9 @@ pub(crate) fn refresh_map_legend(
     *shown = (runtime.chart, marks);
 }
 
-/// Put the map back on its opening framing around the selected contact, or
-/// the player with nothing picked. Shared by `viewer_reframe` and Reframe.
+/// Put the Local view on its opening framing around the selected contact, or
+/// the controlled hull with nothing picked: the switch back from Sectors
+/// ([`switch_map_view`]) and [`reset_map_view`].
 pub(crate) fn reframe_map(orbit: &mut MapOrbit, contacts: &MapContacts, runtime: &mut MapRuntime) {
     orbit.center = focus_point(contacts, runtime.selected);
     orbit.radius = map_radius_default(map_spread(contacts, orbit.center));
@@ -1510,9 +1510,25 @@ pub(crate) fn reframe_map(orbit: &mut MapOrbit, contacts: &MapContacts, runtime:
     runtime.focused_on = runtime.selected;
 }
 
-/// Reframe the map, or drop the Sectors selection and return to the home
-/// layer while that view shows ([`reframe_chart`]), when the Reframe button
-/// is activated.
+/// Reset the view, by `viewer_reframe` or the Reframe button. Local drops the
+/// contact selection and frames the controlled hull at the opening zoom, or
+/// the world origin with none ([`MapContacts::focus`]). Sectors centres the
+/// player's sector on its home layer ([`reframe_chart`]).
+pub(crate) fn reset_map_view(
+    runtime: &mut MapRuntime,
+    orbit: &mut MapOrbit,
+    contacts: &MapContacts,
+    extent: Option<&ChartExtent>,
+) {
+    if runtime.chart {
+        reframe_chart(runtime, orbit, extent);
+    } else {
+        runtime.selected = None;
+        reframe_map(orbit, contacts, runtime);
+    }
+}
+
+/// Reset the view ([`reset_map_view`]) when the Reframe button is activated.
 pub(crate) fn on_map_reframe_button(
     _activate: On<Activate>,
     contacts: MapContacts,
@@ -1521,10 +1537,6 @@ pub(crate) fn on_map_reframe_button(
     mut q_camera: Query<&mut MapOrbit, With<MapCameraMarker>>,
 ) {
     if let Ok(mut orbit) = q_camera.single_mut() {
-        if runtime.chart {
-            reframe_chart(&mut runtime, &mut orbit, extent.as_deref());
-        } else {
-            reframe_map(&mut orbit, &contacts, &mut runtime);
-        }
+        reset_map_view(&mut runtime, &mut orbit, &contacts, extent.as_deref());
     }
 }

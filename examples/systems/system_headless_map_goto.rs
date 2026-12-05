@@ -90,12 +90,11 @@ fn main() -> bevy::app::AppExit {
             }))
             .deadline(BEAT_DEADLINE_SECS)
             .add()
-            // The map opens framed tight on the player, and the whole belt sits
-            // outside even the max wheel zoom - a run against the real scenario
-            // found that, not the trace. So the walk does what the map DESIGN
-            // says: cycle the selection ring onto a contact with the registry's
-            // own `viewer_next` (the packet lane, key resolved from the table,
-            // works on a hidden blip), then re-frame the camera on it.
+            // Cycle the selection ring onto a contact with the registry's own
+            // `viewer_next` (the packet lane, key resolved from the table, works
+            // on a hidden blip), then Reset: it clears the ring and frames the
+            // player at the zoom that fits the plotted contacts. A run without
+            // these beats stalled at the release beat; the cause is not traced.
             .step("map goto: viewer_next cycles the ring onto a contact")
             .each(|world: &mut World, _, frame| pulse_action(world, "viewer_next", frame))
             .until(a_blip_is_ringed())
@@ -114,19 +113,14 @@ fn main() -> bevy::app::AppExit {
             .step("map goto: release viewer_reframe")
             .on_enter(release_action_key("viewer_reframe"))
             .add()
-            // The click target is a contact the map is SHOWING that the ring is
-            // not already on - the click needs a ring to move, or the selection
-            // beat proves nothing.
+            // The click target is a contact the map is SHOWING and has not
+            // selected, or the selection beat proves nothing.
             //
             // Off the picture rather than off the contact list, because
             // selecting a contact snaps the map's focus onto it
-            // (`map_focus_follow`): cycling the ring away from a framed contact
-            // carries the camera off with it, and the belt is wider than the
-            // wheel's whole zoom range, so the contact just left behind is
-            // gone for good. What the map shows NOW is what a pointer can
-            // reach. A frame showing no second blip takes a wheel notch out as
-            // a net.
-            .step("map goto: the reframe put a second blip on the picture")
+            // (`map_focus_follow`). What the map shows NOW is what a pointer can
+            // reach. A frame showing no blip takes a wheel notch out as a net.
+            .step("map goto: the reset put a blip on the picture")
             .each(pick_the_target)
             .until(the_target_is_picked())
             .diagnose(shown_codes)
@@ -674,7 +668,7 @@ fn census_the_map(world: &mut World) {
 
     assert!(
         !the_target_is_selected()(world),
-        "the click has to have a ring to MOVE onto the target, or the selection \
+        "the target must not be selected before the click, or the selection \
          beat after it proves nothing"
     );
 
