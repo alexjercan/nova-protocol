@@ -46,7 +46,7 @@ pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
 pub const STATIONS_SHOW_SHIPS: &str = "StationsShowShips";
 /// The name of the head's Show on map.
 pub const STATIONS_SHOW_ON_MAP: &str = "StationsShowOnMap";
-/// The name of an owned station's Switch to its helm.
+/// The name of the head's Switch to the station's helm.
 pub const STATIONS_SWITCH: &str = "StationsSwitch";
 /// The name of the Open in Market row's verb.
 pub const STATIONS_OPEN_MARKET: &str = "StationsOpenMarket";
@@ -206,21 +206,11 @@ fn spawn_owned(
     spawn_research(panel, view);
     spawn_inventory(panel, view, icons);
     spawn_ships(panel, view);
-    if let Some(station) = view.switch {
-        panel.spawn(detail_verbs()).with_children(|verbs| {
-            gated_verb(
-                verbs,
-                STATIONS_SWITCH.to_string(),
-                ButtonSpec::control("Switch").primary(),
-                VerbGate::Ready,
-            )
-            .observe(raise(ShipSwitchCommand { target: station }));
-        });
-    }
 }
 
 /// The head: the name with its pen, bounded and cut with an ellipsis, then
-/// Show on map, which opens the Map's Sectors view on the station's mark.
+/// Show on map, which opens the Map's Sectors view on the station's mark,
+/// with Switch beside it while the station may take the control.
 fn spawn_owned_head(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
     let station = view.id.clone();
     panel
@@ -253,23 +243,46 @@ fn spawn_owned_head(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
                 &view.name,
                 RenamePlaceType::Stations,
             ));
-            gated_verb(
-                head,
-                STATIONS_SHOW_ON_MAP.to_string(),
-                ButtonSpec::row("Show on map"),
-                VerbGate::Ready,
-            )
-            .observe(
-                move |_activate: On<Activate>,
-                      mut map: ResMut<MapRuntime>,
-                      mut pane: ResMut<InterfacePaneType>,
-                      cue: Click| {
-                    map.chart_show = Some(MapChartMarkType::Station(station.clone()));
-                    map.view_requested = Some(true);
-                    *pane = InterfacePaneType::Map;
-                    click(cue);
+            // One group, so Switch stays beside Show on map wherever the
+            // head puts it.
+            head.spawn((
+                Node {
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    column_gap: px(metrics::GAP),
+                    flex_shrink: 0.0,
+                    ..default()
                 },
-            );
+                Pickable::IGNORE,
+            ))
+            .with_children(|verbs| {
+                gated_verb(
+                    verbs,
+                    STATIONS_SHOW_ON_MAP.to_string(),
+                    ButtonSpec::row("Show on map"),
+                    VerbGate::Ready,
+                )
+                .observe(
+                    move |_activate: On<Activate>,
+                          mut map: ResMut<MapRuntime>,
+                          mut pane: ResMut<InterfacePaneType>,
+                          cue: Click| {
+                        map.chart_show = Some(MapChartMarkType::Station(station.clone()));
+                        map.view_requested = Some(true);
+                        *pane = InterfacePaneType::Map;
+                        click(cue);
+                    },
+                );
+                if let Some(target) = view.switch {
+                    gated_verb(
+                        verbs,
+                        STATIONS_SWITCH.to_string(),
+                        ButtonSpec::control("Switch").primary(),
+                        VerbGate::Ready,
+                    )
+                    .observe(raise(ShipSwitchCommand { target }));
+                }
+            });
         });
 }
 

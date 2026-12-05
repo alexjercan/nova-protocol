@@ -577,9 +577,9 @@ only docks are its own parked hulls retires.
 The Ships pane (`nova_interface/src/ships/`) lists every ship the player
 owns or hires as a table row (`ShipsReads` in `ships/view.rs`), each owned
 hull parked at a station too, with no price. The picked row's detail
-(`ships/detail.rs`) holds Switch (`SHIPS_SWITCH`) for a fleet or owned ship
-the player may fly, and Info (`SHIPS_INFO`) for an offer. Switch raises
-`ShipSwitchCommand`, which `deals/switch.rs` applies
+(`ships/detail.rs`) holds Switch (`SHIPS_SWITCH`) in its head for a fleet or
+owned ship the player may fly, and Info (`SHIPS_INFO`) for an offer. Switch
+raises `ShipSwitchCommand`, which `deals/switch.rs` applies
 (`apply_ship_switch_commands`). Info (`ships/hull_info.rs`) sets
 `HullViewSubject` to the row's hull and opens the Hull pane: `HullSections`
 lists that hull's sections, `assign_section_codes` codes them, and the view
@@ -630,8 +630,8 @@ controller and takes the marker, and the fleet thaws to follow it
 (`ResumedStationControl`).
 
 The Ships pane offers Switch (`SHIPS_SWITCH`) on fleet, parked and worker
-rows, and the Stations pane (`STATIONS_SWITCH`) on an owned station's
-detail, each while the rule holds; both raise `ShipSwitchCommand`
+rows, and the Stations pane (`STATIONS_SWITCH`) beside Show on map on an
+owned station's detail, each in the detail's head while the rule holds; both raise `ShipSwitchCommand`
 (`nova_interface/src/deals/switch.rs`). The Inventory pane lists the hold
 of a docked `OwnedShipMarker` ship as storage. `OwnedShipMarker`
 (`nova_gameplay`) is the one record that a ship is the player's: a parked

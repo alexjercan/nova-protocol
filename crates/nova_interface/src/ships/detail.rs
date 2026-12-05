@@ -64,7 +64,7 @@ pub const SHIPS_DISMISS: &str = "ShipsDismiss";
 pub const SHIPS_HIRE_REPEAT: &str = "ShipsHireRepeat";
 /// The name of an offer's Hire.
 pub const SHIPS_HIRE: &str = "ShipsHire";
-/// The name of a row's Switch.
+/// The name of the head's Switch.
 pub const SHIPS_SWITCH: &str = "ShipsSwitch";
 /// The name of an offer's Info.
 pub const SHIPS_INFO: &str = "ShipsInfo";
@@ -93,24 +93,22 @@ fn rename_target(kind: &ShipRowKindType) -> Option<HullRenameTargetType> {
     }
 }
 
-/// The row's last block: the Switch to its live root `hull`, while the rule
-/// allows it: no verb row at all while it is hidden.
-fn spawn_hull_verbs(panel: &mut ChildSpawnerCommands, hull: Option<Entity>, switch: &VerbGate) {
+/// The head's Switch to the row's live root `hull`, after its state, while
+/// the rule allows it: none while it is hidden.
+fn spawn_hull_verbs(status: &mut ChildSpawnerCommands, hull: Option<Entity>, switch: &VerbGate) {
     let Some(target) = hull else {
         return;
     };
     if matches!(switch, VerbGate::Hidden) {
         return;
     }
-    panel.spawn(detail_verbs()).with_children(|verbs| {
-        gated_verb(
-            verbs,
-            SHIPS_SWITCH.to_string(),
-            ButtonSpec::control("Switch").primary(),
-            switch.clone(),
-        )
-        .observe(raise(ShipSwitchCommand { target }));
-    });
+    gated_verb(
+        status,
+        SHIPS_SWITCH.to_string(),
+        ButtonSpec::control("Switch").primary(),
+        switch.clone(),
+    )
+    .observe(raise(ShipSwitchCommand { target }));
 }
 
 /// The Dock at list's first option, shown while nothing is picked.
@@ -127,9 +125,9 @@ pub(crate) struct DetailView {
 }
 
 /// The detail's head: three tracks on one line. The name takes the first,
-/// the station the second, each half of what the status in the third leaves,
-/// so the station stands at the same place whatever the name's length. A
-/// long name or station ends in an ellipsis.
+/// the station the second, each half of what the status and Switch in the
+/// third leave, so the station stands at the same place whatever the name's
+/// length. A long name or station ends in an ellipsis.
 fn head_tracks() -> Node {
     Node {
         display: Display::Grid,
@@ -262,20 +260,27 @@ pub(crate) fn spawn_detail(
             ..default()
         })
         .with_children(|status| match &row.kind {
-            ShipRowKindType::Worker { hire, .. } => {
+            ShipRowKindType::Worker {
+                hire, hull, switch, ..
+            } => {
                 if hire.is_some() {
                     status.spawn(tag("Hired", UiColorType::Accent));
                 }
                 status.spawn(state_chip(row.state, row.chip));
+                spawn_hull_verbs(status, *hull, switch);
             }
-            ShipRowKindType::Fleet { hire, .. } => {
+            ShipRowKindType::Fleet {
+                hire, ship, switch, ..
+            } => {
                 if hire.is_some() {
                     status.spawn(tag("Hired", UiColorType::Accent));
                 }
                 status.spawn(state_chip(row.state, row.chip));
+                spawn_hull_verbs(status, Some(*ship), switch);
             }
-            ShipRowKindType::Parked { .. } => {
+            ShipRowKindType::Parked { hull, switch, .. } => {
                 status.spawn(state_chip(row.state, row.chip));
+                spawn_hull_verbs(status, *hull, switch);
             }
             ShipRowKindType::Hire { .. } => {
                 status.spawn(tag(row.job.word(), UiColorType::Accent));
@@ -292,7 +297,7 @@ pub(crate) fn spawn_detail(
             hire,
             docks,
             homes,
-            switch,
+            ..
         } => {
             panel.spawn(kv_list()).with_children(|kv| match hire {
                 Some(hire) => spawn_hire_kv(kv, hire),
@@ -312,15 +317,13 @@ pub(crate) fn spawn_detail(
             if let Some(hire) = hire {
                 spawn_hire_terms(panel, HireTermsType::Escort(*ship), hire.repeat);
             }
-            spawn_hull_verbs(panel, Some(*ship), switch);
         }
-        ShipRowKindType::Parked { hull, switch, .. } => {
+        ShipRowKindType::Parked { .. } => {
             panel.spawn(kv_list()).with_children(|kv| {
                 spawn_hull_kv(kv, row);
                 spawn_where_kv(kv, row);
                 spawn_cargo_kv(kv, row);
             });
-            spawn_hull_verbs(panel, *hull, switch);
         }
         ShipRowKindType::Hire {
             worker,
@@ -494,8 +497,7 @@ fn spawn_worker(
         jobs,
         ores,
         targets,
-        hull,
-        switch,
+        ..
     } = &row.kind
     else {
         return;
@@ -608,7 +610,6 @@ fn spawn_worker(
     if let Some(targets) = targets {
         spawn_targets(panel, targets, icons);
     }
-    spawn_hull_verbs(panel, *hull, switch);
 }
 
 /// Drop the Ships pane's Mine draft on a Job click, with the select cue

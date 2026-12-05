@@ -19,9 +19,9 @@
 //! panel (`detail`): Assignment first for every ship the player owns or
 //! hires, Follow or an owned station, with Hold and Dock at under it on
 //! Follow; Job and Repeat for a ship homed at a station, with a trader's
-//! Trade targets (`targets`); Repeat and Dismiss for a hired one; Switch
-//! for a fleet or owned ship docked to the player's or at the player's
-//! station; and Hire for an offer, with Info (`hull_info`).
+//! Trade targets (`targets`); Repeat and Dismiss for a hired one; Switch,
+//! in the detail's head, for a fleet or owned ship docked to the player's or
+//! at the player's station; and Hire for an offer, with Info (`hull_info`).
 //!
 //! Each frame [`update_ships_view`] reads the world into rows and rebuilds
 //! the head, the table or the detail only where its part changed.

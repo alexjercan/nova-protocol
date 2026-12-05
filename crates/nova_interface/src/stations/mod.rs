@@ -13,9 +13,13 @@
 //!
 //! - Head: its name with the pen that renames it in place
 //!   ([`rename_title`](crate::rename::rename_title)), and Show on map, which
-//!   opens the Map's Sectors view on the station's mark. Under it, its
-//!   Credits, Hold, Ships and Production running; the Production figure's
-//!   tooltip names each research bonus that changes a slot's batch time.
+//!   opens the Map's Sectors view on the station's mark. Beside it, Switch,
+//!   while the station lives and is together with the hull the player
+//!   controls: the control moves to it
+//!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)) and the ship
+//!   left parks in place at it. Under them, its Credits, Hold, Ships and
+//!   Production running; the Production figure's tooltip names each research
+//!   bonus that changes a slot's batch time.
 //! - Credits: both balances, one amount and In / Out
 //!   ([`StationLedgerCommand::Transfer`]), which works from anywhere. The
 //!   amount's top is the larger balance; a side that cannot pay turns red
@@ -35,10 +39,6 @@
 //!   opens the Inventory pane while docked there.
 //! - Ships: each of its workers with its state and fee per run; Show in
 //!   Ships opens the Ships pane with the station picked.
-//! - Switch, while it lives and is together with the hull the player
-//!   controls: the control moves to it
-//!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)). The ship left
-//!   parks in place at it.
 //!
 //! The docked station the player does not own shows its civilization and
 //! services, Buy station while a civilization sells it, and Open in: its
