@@ -14,6 +14,8 @@
 //! shared `SphereOrbit` plugin: its smoothed input path does not rotate a
 //! render-to-texture camera (`verify-reused-driver-actually-moves`).
 
+use std::f32::consts::FRAC_PI_2;
+
 use bevy::prelude::*;
 
 use crate::terminal::NovaOsAppInput;
@@ -21,12 +23,12 @@ use crate::terminal::NovaOsAppInput;
 /// Radians per second a held turn or tilt action moves the orbit.
 const ORBIT_TURN_RATE: f32 = 1.6;
 
-/// Highest the eye may be tilted, in radians above the focus plane. Short of
-/// straight overhead (`PI / 2`), where the look-at up vector degenerates and the
-/// view rolls.
+/// Highest the menu ship preview's and Hull's eye may be tilted, in radians
+/// above the focus plane. Short of straight overhead (`PI / 2`), where the
+/// look-at up vector degenerates and the view rolls.
 const ORBIT_PHI_MAX: f32 = 1.45;
 
-/// The Map remains above the focus plane; only Hull needs an underside view.
+/// The menu ship preview remains above the focus plane.
 const ORBIT_PHI_MIN: f32 = 0.12;
 /// Avoid the opposite look-at pole as the Hull camera moves below the hull.
 const SHIP_PHI_MIN: f32 = -ORBIT_PHI_MAX;
@@ -47,8 +49,10 @@ pub use nova_hud::prelude::orbit_eye;
 /// One frame of a viewer's orbit gesture, as it comes off the app input.
 ///
 /// A plain value rather than a read straight off [`NovaOsAppInput`], so the
-/// feel in [`OrbitGesture::apply`] - every rate and rail the player can sense -
-/// is one testable answer instead of two copies inside two systems.
+/// feel - every rate the player can sense, and each viewer's tilt rails in
+/// [`OrbitGesture::apply`], [`OrbitGesture::apply_ship`] and
+/// [`OrbitGesture::apply_map`] - is one testable answer instead of copies
+/// inside each system.
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
 pub struct OrbitGesture {
     /// `viewer_orbit_left` held: turn the eye left around the focus.
@@ -123,17 +127,32 @@ impl OrbitGesture {
     /// and answer the new `(theta, phi)`.
     ///
     /// Applied straight to the angles, with no smoothing layer between the
-    /// press and the camera. Map remains above the focus plane.
+    /// press and the camera. These are the menu ship preview's rails: the eye
+    /// remains above the focus plane and short of straight overhead.
     pub fn apply(self, dt: f32, theta: f32, phi: f32) -> (f32, f32) {
-        self.apply_with_floor(dt, theta, phi, ORBIT_PHI_MIN)
+        self.apply_with_rails(dt, theta, phi, ORBIT_PHI_MIN, ORBIT_PHI_MAX)
     }
 
     /// Use the same controls for Hull but let the eye inspect the underside.
     pub fn apply_ship(self, dt: f32, theta: f32, phi: f32) -> (f32, f32) {
-        self.apply_with_floor(dt, theta, phi, SHIP_PHI_MIN)
+        self.apply_with_rails(dt, theta, phi, SHIP_PHI_MIN, ORBIT_PHI_MAX)
     }
 
-    fn apply_with_floor(self, dt: f32, mut theta: f32, mut phi: f32, floor: f32) -> (f32, f32) {
+    /// Use the same controls for the Map, which tilts from straight below to
+    /// straight overhead. Its camera does not use look-at, which degenerates
+    /// at both ends: it takes its rotation from `map_camera_rotation`.
+    pub fn apply_map(self, dt: f32, theta: f32, phi: f32) -> (f32, f32) {
+        self.apply_with_rails(dt, theta, phi, -FRAC_PI_2, FRAC_PI_2)
+    }
+
+    fn apply_with_rails(
+        self,
+        dt: f32,
+        mut theta: f32,
+        mut phi: f32,
+        floor: f32,
+        ceiling: f32,
+    ) -> (f32, f32) {
         let turn = ORBIT_TURN_RATE * dt;
         if self.turn_left {
             theta += turn;
@@ -142,14 +161,14 @@ impl OrbitGesture {
             theta -= turn;
         }
         if self.tilt_up {
-            phi = (phi + turn).min(ORBIT_PHI_MAX);
+            phi = (phi + turn).min(ceiling);
         }
         if self.tilt_down {
             phi = (phi - turn).max(floor);
         }
         if let Some(drag) = self.drag {
             theta -= drag.x * ORBIT_DRAG_RADIANS_PER_PX;
-            phi = (phi + drag.y * ORBIT_DRAG_RADIANS_PER_PX).clamp(floor, ORBIT_PHI_MAX);
+            phi = (phi + drag.y * ORBIT_DRAG_RADIANS_PER_PX).clamp(floor, ceiling);
         }
         (theta, phi)
     }
@@ -226,13 +245,11 @@ mod tests {
         let dt = 1.0 / 60.0;
         // Neither start is near a tilt rail, so this measures the feel and not
         // the clamps.
-        let step = |theta: f32, phi: f32| {
-            let (turned, tilted) = gesture.apply(dt, theta, phi);
-            (turned - theta, tilted - phi)
-        };
+        let delta =
+            |(theta, phi): (f32, f32), (turned, tilted): (f32, f32)| (turned - theta, tilted - phi);
 
-        let (map_turn, map_tilt) = step(0.80, 0.62);
-        let (ship_turn, ship_tilt) = step(0.70, 0.50);
+        let (map_turn, map_tilt) = delta((0.80, 0.62), gesture.apply_map(dt, 0.80, 0.62));
+        let (ship_turn, ship_tilt) = delta((0.70, 0.50), gesture.apply_ship(dt, 0.70, 0.50));
 
         assert!(
             (map_turn - ship_turn).abs() < 1e-6,
@@ -274,11 +291,11 @@ mod tests {
         );
     }
 
-    /// Both tilt rails hold, by key and by drag. Straight overhead degenerates
-    /// the look-at up vector and rolls the view; flat on the plane collapses
-    /// the scene to an edge-on line.
+    /// Both of the menu ship preview's tilt rails hold, by key and by drag.
+    /// Straight overhead degenerates the look-at up vector and rolls the view;
+    /// flat on the plane collapses the scene to an edge-on line.
     #[test]
-    fn the_tilt_never_reaches_overhead_or_the_focus_plane() {
+    fn the_preview_tilt_never_reaches_overhead_or_the_focus_plane() {
         let held_up = OrbitGesture {
             tilt_up: true,
             ..default()
@@ -315,27 +332,44 @@ mod tests {
         assert!(flung_down >= ORBIT_PHI_MIN, "flung drag down: {flung_down}");
     }
 
+    /// The Map tilts onto both poles exactly, by key and by drag. Hull keeps
+    /// its rails short of them, its underside view included.
     #[test]
-    fn ship_tilts_below_the_hull_while_map_keeps_its_positive_floor() {
+    fn the_map_tilts_exactly_to_both_poles_while_hull_keeps_its_rails() {
+        let up = OrbitGesture {
+            tilt_up: true,
+            ..default()
+        };
         let down = OrbitGesture {
             tilt_down: true,
             ..default()
         };
-        let mut ship = 0.5;
-        let mut map = 0.5;
-        for _ in 0..240 {
-            ship = down.apply_ship(1.0 / 60.0, 0.0, ship).1;
-            map = down.apply(1.0 / 60.0, 0.0, map).1;
-        }
-        assert_eq!(ship, SHIP_PHI_MIN);
-        assert_eq!(map, ORBIT_PHI_MIN);
-        assert!(orbit_eye(1.0, 0.0, ship).y < 0.0);
-        let drag = OrbitGesture {
-            drag: Some(Vec2::new(0.0, -10_000.0)),
+        let held = |gesture: OrbitGesture| {
+            let (mut map, mut ship) = (0.5, 0.5);
+            for _ in 0..240 {
+                map = gesture.apply_map(1.0 / 60.0, 0.0, map).1;
+                ship = gesture.apply_ship(1.0 / 60.0, 0.0, ship).1;
+            }
+            (map, ship)
+        };
+
+        assert_eq!(held(up), (FRAC_PI_2, ORBIT_PHI_MAX), "held tilt up");
+        assert_eq!(held(down), (-FRAC_PI_2, SHIP_PHI_MIN), "held tilt down");
+        assert!(orbit_eye(1.0, 0.0, SHIP_PHI_MIN).y < 0.0);
+
+        let flung = |travel: f32| OrbitGesture {
+            drag: Some(Vec2::new(0.0, travel)),
             ..default()
         };
-        assert_eq!(drag.apply_ship(1.0 / 60.0, 0.0, 0.5).1, SHIP_PHI_MIN);
-        assert_eq!(drag.apply(1.0 / 60.0, 0.0, 0.5).1, ORBIT_PHI_MIN);
+        assert_eq!(flung(10_000.0).apply_map(1.0 / 60.0, 0.0, 0.5).1, FRAC_PI_2);
+        assert_eq!(
+            flung(-10_000.0).apply_map(1.0 / 60.0, 0.0, 0.5).1,
+            -FRAC_PI_2
+        );
+        assert_eq!(
+            flung(-10_000.0).apply_ship(1.0 / 60.0, 0.0, 0.5).1,
+            SHIP_PHI_MIN
+        );
     }
 
     /// A frame the player did not touch the orbit on must not write the

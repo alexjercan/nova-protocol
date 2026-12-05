@@ -695,7 +695,8 @@ pub(crate) fn manage_map_chart(
     // The cells: every cell of the grid on the focused layer, plus every
     // visited cell off it. A bounded world charts no cell outside its
     // extent.
-    let mut painter = ChartPainter::new(&mut meshes);
+    // The Map tilts below the layer, so the cells draw both faces.
+    let mut painter = ChartPainter::new(&mut meshes, None);
     let mut cells: Vec<SectorCoord> = chart.visited().map(|(coord, _)| coord).collect();
     for coord in chart_grid(&extent.0, player_cell, runtime.chart_layer) {
         if !cells.contains(&coord) {

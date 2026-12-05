@@ -150,7 +150,7 @@ pub(crate) fn manage_map_scene(
             Transform::from_translation(
                 focus + orbit_eye(framing, MAP_THETA_DEFAULT, MAP_PHI_DEFAULT),
             )
-            .looking_at(focus, Vec3::Y),
+            .with_rotation(map_camera_rotation(MAP_THETA_DEFAULT, MAP_PHI_DEFAULT)),
             RenderLayers::layer(MAP_LAYER),
             MapOrbit {
                 theta: MAP_THETA_DEFAULT,
@@ -276,6 +276,14 @@ pub(crate) fn reconcile_map_target(
     );
 }
 
+/// The Map camera's rotation for an orbit's yaw `theta` and pitch `phi`:
+/// its back axis points along [`orbit_eye`], and its up axis stays
+/// defined at both poles, where `looking_at(.., Vec3::Y)` degenerates and
+/// rolls the view.
+pub(crate) fn map_camera_rotation(theta: f32, phi: f32) -> Quat {
+    Quat::from_rotation_y(theta) * Quat::from_rotation_x(-phi)
+}
+
 /// Drive the map camera transform from the orbit output. The orbit `center` is
 /// the focus point `viewer_pan_*` moves (seeded to the player ship on open,
 /// re-framed by `viewer_reframe`); this system must NOT overwrite it, or a pan
@@ -287,7 +295,8 @@ pub(crate) fn drive_map_camera(
         return;
     };
     let eye = orbit.center + orbit_eye(orbit.radius, orbit.theta, orbit.phi);
-    *transform = Transform::from_translation(eye).looking_at(orbit.center, Vec3::Y);
+    *transform =
+        Transform::from_translation(eye).with_rotation(map_camera_rotation(orbit.theta, orbit.phi));
 }
 
 /// The point the map frames: the selected contact if one is picked, else the
@@ -391,7 +400,7 @@ pub(crate) fn map_input(
         // Turn, tilt and RMB-drag are the shared viewer's feel, not the map's.
         let gesture = OrbitGesture::read(&input, motion_delta);
         if !gesture.is_idle() {
-            let (theta, phi) = gesture.apply(dt, orbit.theta, orbit.phi);
+            let (theta, phi) = gesture.apply_map(dt, orbit.theta, orbit.phi);
             orbit.theta = theta;
             orbit.phi = phi;
         }
@@ -423,8 +432,8 @@ pub(crate) fn map_input(
             orbit.radius = zoom_radius(orbit.radius, wheel_delta, MAP_RADIUS_MIN, reach);
         }
         // The pan actions move the focus RELATIVE TO THE MAP VIEW (the camera's
-        // heading on the ground plane), not the ship: forward goes into the
-        // screen, right goes screen-right.
+        // heading on the ground plane), not the ship: right goes screen-right,
+        // forward up the screen from above and down it from below.
         let mut pan = Vec2::ZERO;
         if input.pressed("viewer_pan_forward") {
             pan.y += 1.0;
@@ -439,9 +448,10 @@ pub(crate) fn map_input(
             pan.x += 1.0;
         }
         if pan != Vec2::ZERO {
-            let flatten = |v: Vec3| Vec3::new(v.x, 0.0, v.z).normalize_or_zero();
-            let forward = flatten(*transform.forward());
-            let right = flatten(*transform.right());
+            // The right axis stays horizontal at every pitch; the view axis
+            // has no heading at the poles.
+            let right = *transform.right();
+            let forward = Vec3::Y.cross(right);
             let speed = orbit.radius * 0.8 * dt;
             orbit.center += (forward * pan.y + right * pan.x) * speed;
         }

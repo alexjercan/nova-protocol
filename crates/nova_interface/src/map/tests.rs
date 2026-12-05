@@ -30,7 +30,7 @@ use crate::{
         track_node_churn, NodeChurn, PanePointerRig, RIG_PANEL_MIN,
     },
     terminal::NovaOsCloseTransition,
-    viewer::cycle_index,
+    viewer::{cycle_index, orbit_eye},
 };
 
 /// The contact panel crosses the stored world-unit range to meters and
@@ -4063,4 +4063,54 @@ fn the_map_names_an_asteroid_by_its_type_and_a_planet_by_its_name_as_the_lock_do
         Some((MapContactKind::Terrain, "Ice asteroid"))
     );
     assert_eq!(name_of(planet), Some((MapContactKind::Planet, "Halmar I")));
+}
+
+/// The Map camera looks back along its orbit at every pitch. At the poles,
+/// where `looking_at(.., Vec3::Y)` has no up, its up stays a unit axis that
+/// turns with the yaw; inside the other viewers' tilt range it is the look-at
+/// view, and it passes the horizontal without a jump.
+#[test]
+fn the_map_camera_keeps_its_up_at_both_poles_and_turns_with_yaw_there() {
+    use std::f32::consts::{FRAC_PI_2, PI};
+
+    for theta in [0.0, FRAC_PI_2, PI, 3.0 * FRAC_PI_2, 2.0 * PI - 0.01] {
+        for phi in [-FRAC_PI_2, -1.0, 0.0, 1.0, FRAC_PI_2] {
+            let rotation = map_camera_rotation(theta, phi);
+            assert!(
+                rotation.is_finite() && rotation.is_normalized(),
+                "theta {theta}, phi {phi}: {rotation}"
+            );
+            let back = rotation * Vec3::Z;
+            assert!(
+                back.abs_diff_eq(orbit_eye(1.0, theta, phi), 1e-5),
+                "theta {theta}, phi {phi}: back {back}"
+            );
+        }
+
+        let step = 0.3;
+        for pole in [-FRAC_PI_2, FRAC_PI_2] {
+            let up = map_camera_rotation(theta, pole) * Vec3::Y;
+            let turned = map_camera_rotation(theta + step, pole) * Vec3::Y;
+            assert!((up.length() - 1.0).abs() < 1e-5, "pole {pole}: up {up}");
+            assert!(
+                turned.abs_diff_eq(Quat::from_rotation_y(step) * up, 1e-5),
+                "theta {theta}, pole {pole}: up {up} turned to {turned}"
+            );
+        }
+
+        for phi in [-1.449, -1.0, -0.12, 0.0, 0.62, 1.0, 1.449] {
+            let looked = Transform::from_translation(orbit_eye(1.0, theta, phi))
+                .looking_at(Vec3::ZERO, Vec3::Y)
+                .rotation;
+            let rotation = map_camera_rotation(theta, phi);
+            assert!(
+                Mat3::from_quat(rotation).abs_diff_eq(Mat3::from_quat(looked), 1e-5),
+                "theta {theta}, phi {phi}: {rotation}, look-at {looked}"
+            );
+        }
+
+        let jump =
+            map_camera_rotation(theta, -0.001).angle_between(map_camera_rotation(theta, 0.001));
+        assert!(jump < 0.01, "theta {theta}: {jump} rad across the plane");
+    }
 }

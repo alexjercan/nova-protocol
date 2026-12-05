@@ -23,6 +23,7 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology},
     platform::collections::HashMap,
     prelude::*,
+    render::render_resource::Face,
 };
 use nova_events::prelude::SectorCoord;
 use nova_gameplay::prelude::ClusterType;
@@ -184,11 +185,14 @@ pub struct ChartPainter {
     glow: Handle<Mesh>,
     you: Handle<Mesh>,
     materials: HashMap<(UiColorType, u32), Handle<StandardMaterial>>,
+    cull_mode: Option<Face>,
 }
 
 impl ChartPainter {
-    /// The shared cell meshes, added to `meshes`.
-    pub fn new(meshes: &mut Assets<Mesh>) -> Self {
+    /// The shared cell meshes, added to `meshes`. `cull_mode` is the cell
+    /// materials' face culling: `None` for a view that looks at the cells
+    /// from below too (the Map), `Some(Face::Back)` for one that stays above.
+    pub fn new(meshes: &mut Assets<Mesh>, cull_mode: Option<Face>) -> Self {
         Self {
             fill: meshes.add(Plane3d::default().mesh().size(CHART_CELL, CHART_CELL)),
             edge: meshes.add(chart_frame_mesh(CHART_CELL, CHART_EDGE_W)),
@@ -202,10 +206,12 @@ impl ChartPainter {
                 CHART_EDGE_W,
             )),
             materials: HashMap::default(),
+            cull_mode,
         }
     }
 
-    /// The unlit material of `color` at `alpha`, one per pair.
+    /// The unlit material of `color` at `alpha`, one per pair, with the
+    /// painter's face culling.
     pub fn material(
         &mut self,
         materials: &mut Assets<StandardMaterial>,
@@ -215,14 +221,20 @@ impl ChartPainter {
     ) -> Handle<StandardMaterial> {
         self.materials
             .entry((color, alpha.to_bits()))
-            .or_insert_with(|| materials.add(unlit(theme.color_alpha(color, alpha))))
+            .or_insert_with(|| {
+                materials.add(StandardMaterial {
+                    cull_mode: self.cull_mode,
+                    ..unlit(theme.color_alpha(color, alpha))
+                })
+            })
             .clone()
     }
 
     /// The parts of one cell standing at `at`, bottom first: its fill, its
     /// edge, the own ship's outline and the selection's glow and outline.
-    /// Each part stands a little over the one under it, so the blend order
-    /// holds from any angle over the floor.
+    /// Each part stands a little over the one under it, so from above they
+    /// blend in that order. From below the order reverses: the lower parts
+    /// blend over the upper ones.
     pub fn cell(
         &mut self,
         materials: &mut Assets<StandardMaterial>,
@@ -380,7 +392,8 @@ pub fn spawn_chart_scene(
     let reach = view.reach;
 
     // The cells: every cell of the grid, plus every visited cell off it.
-    let mut painter = ChartPainter::new(meshes);
+    // The previews look down on the chart, so the cells cull their backs.
+    let mut painter = ChartPainter::new(meshes, Some(Face::Back));
     let mut coords: Vec<SectorCoord> = view.cells.iter().map(|cell| cell.at).collect();
     for dx in -reach..=reach {
         for dz in -reach..=reach {

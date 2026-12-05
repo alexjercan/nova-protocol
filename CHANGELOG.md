@@ -214,6 +214,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Inventory pane: a Research filter, with its own flask icon and colour. A research pack shows no price and adds nothing to the hold's value.
 - Rename a ship or station you own with the pen by its name in the Ships, Stations or Hull head: Enter renames, Esc keeps the old name. 1 to 24 characters, unique among yours.
 - Ships detail head: the ship's name, its station (home, parked at or offering; hover for which), its state and Switch. A fleet ship shows no station. Stations: Switch by Show on map.
+- Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 
 ### Audio & Visuals
 

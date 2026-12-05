@@ -102,7 +102,7 @@ The Map pane is a schematic 3D chart of local space: distance rings, a hub, and 
 | Key | Gamepad | Does |
 | --- | --- | --- |
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | triggers, <kbd>X</kbd> and <kbd>B</kbd> | Move the view. |
-| <kbd>Q</kbd> / <kbd>E</kbd>, <kbd>R</kbd> / <kbd>F</kbd> | D-pad | Turn and tilt. Right-drag looks; the wheel zooms, and over the side panel scrolls it. |
+| <kbd>Q</kbd> / <kbd>E</kbd>, <kbd>R</kbd> / <kbd>F</kbd> | D-pad | Turn and tilt: the view turns all the way round and tilts from straight below to straight overhead. Right-drag looks; the wheel zooms, and over the side panel scrolls it. |
 | <kbd>[</kbd> / <kbd>]</kbd> | bumpers | Select the previous or next contact. |
 | <kbd>G</kbd>, or click **Go to** | <kbd>A</kbd> | GOTO: engage the autopilot toward the selected contact and travel-lock it. |
 | <kbd>T</kbd>, or click **Reframe** | left stick click | Reset the view: clear the selection and centre the ship or station you control at the opening zoom. In Sectors, centre its sector. |
