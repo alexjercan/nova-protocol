@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova Protocol - research and crafting balance</title>
+<style>
+@font-face { font-family: "Iosevka Term"; font-weight: 500; src: url(data:font/ttf;base64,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) format("truetype"); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: #03060b; overflow: hidden; }
+body { font-family: "Iosevka Term", monospace; font-weight: 500; font-size: 14px; line-height: 20px; color: #b9ffc9; font-kerning: none; -webkit-font-smoothing: antialiased; user-select: none; }
+#top { position: absolute; left: 0; top: 0; width: 100%; height: 48px; border-bottom: 1px solid #062b15; background: #001304; display: flex; align-items: center; padding: 0 16px; column-gap: 20px; }
+#top .ttl { color: #36ff79; font-size: 16px; white-space: nowrap; }
+.tab { height: 30px; line-height: 28px; padding: 0 18px; border: 1px solid #11672f; background: #04110d; color: #36ff79; cursor: pointer; font-size: 15px; }
+.tab.on { background: #36ff79; border-color: #36ff79; color: #04140a; }
+#key { margin-left: auto; font-size: 12px; color: #19a64f; white-space: nowrap; }
+#key span { margin-left: 14px; }
+#main { position: absolute; left: 0; right: 0; top: 48px; bottom: 0; display: flex; min-width: 0; min-height: 0; overflow: hidden; }
+#graph { flex: 1 1 0; min-width: 0; min-height: 0; overflow-x: scroll; overflow-y: hidden; position: relative; }
+#detail { flex: 0 0 440px; min-width: 0; min-height: 0; border-left: 1px solid #062b15; background: #001304; padding: 14px 16px; overflow-y: auto; user-select: text; }
+#graph::-webkit-scrollbar, #detail::-webkit-scrollbar { width: 14px; height: 14px; background: #04110d; }
+#graph::-webkit-scrollbar-track, #detail::-webkit-scrollbar-track { background: #04110d; border: 1px solid #062b15; }
+#graph::-webkit-scrollbar-thumb, #detail::-webkit-scrollbar-thumb { background: #1fb355; border: 2px solid #04110d; min-width: 40px; min-height: 40px; }
+#graph::-webkit-scrollbar-thumb:hover, #detail::-webkit-scrollbar-thumb:hover { background: #36ff79; }
+#graph::-webkit-scrollbar-corner, #detail::-webkit-scrollbar-corner { background: #04110d; }
+@supports (-moz-appearance: none) { #graph, #detail { scrollbar-width: auto; scrollbar-color: #1fb355 #04110d; } }
+#canvas { position: relative; }
+svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.band { position: absolute; top: 0; border-left: 1px solid #05431d; }
+.band.alt { background: #00170a; }
+.bhead { position: absolute; top: 10px; line-height: 20px; white-space: nowrap; }
+.bhead .bt { color: #ffb84a; font-size: 18px; margin-right: 12px; }
+.bhead .bg { color: #19a64f; font-size: 12px; }
+.blbox { position: absolute; border: 1px solid #0d6e35; background: #001a07; padding: 8px 10px; }
+.bl { font-size: 12px; line-height: 18px; white-space: nowrap; }
+.bl.bh { color: #ffb84a; font-size: 13px; margin-bottom: 4px; }
+.bl.bs { color: #19a64f; margin-top: 8px; }
+.bl.bi { color: #b9ffc9; padding-left: 8px; }
+.nd { position: absolute; border: 1px solid #0d6e35; background: #001a07; color: #b9ffc9; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: hidden; cursor: pointer; font-size: 13px; }
+.nd:hover { background: #022b0e; }
+.nd.sel { border-color: #36ff79; background: #05481c; color: #e4ffec; box-shadow: 0 0 8px rgba(54, 255, 121, .45); }
+.nd.dim { opacity: .5; }
+.nd.pre { border-color: #4de6ff; }
+.nd.opn { border-color: #ffb84a; }
+.nd.p-P { border-style: dotted; }
+.nd.p-I { border-style: dashed; color: #c9a8ee; }
+.nd .nm { overflow: hidden; text-overflow: clip; }
+.nd .sub { margin-left: auto; padding-left: 8px; font-size: 11px; color: #19a64f; white-space: nowrap; }
+.nd .sub .tq { color: #ffb84a; }
+.nd .sub.tl { color: #4de6ff; }
+.nd.section .sub { color: #d3b5ff; }
+.nd.section .nm { text-overflow: ellipsis; }
+.ed { fill: none; stroke: #1fb355; stroke-width: 1.4; opacity: .8; }
+.ed.p-P { stroke-dasharray: 2 4; }
+.ed.p-I { stroke-dasharray: 7 4; }
+.ed.dim { opacity: .45; }
+.ed.pre { stroke: #4de6ff; stroke-width: 2.2; opacity: 1; }
+.ed.opn { stroke: #ffb84a; stroke-width: 2.2; opacity: 1; }
+.eq { font-size: 12px; fill: #ffb84a; paint-order: stroke; stroke: #001304; stroke-width: 4px; }
+.eq.pre { fill: #4de6ff; }
+#detail h1 { font-size: 20px; line-height: 26px; font-weight: 500; color: #36ff79; }
+#detail .id { font-size: 12px; color: #19a64f; margin-bottom: 4px; }
+#detail h2 { font-size: 12px; font-weight: 500; color: #ffb84a; margin: 16px 0 6px; padding-top: 10px; border-top: 1px solid #04421d; }
+.kv { display: flex; justify-content: space-between; column-gap: 12px; min-height: 22px; }
+.kv .k { color: #19a64f; font-size: 13px; }
+.kv .v { color: #36ff79; text-align: right; }
+.row { display: flex; justify-content: space-between; align-items: baseline; column-gap: 10px; min-height: 26px; padding: 2px 0; }
+.row .r { color: #19a64f; font-size: 12px; text-align: right; white-space: nowrap; }
+.row .sm { display: block; color: #19a64f; font-size: 12px; line-height: 16px; }
+a.lk { color: #4de6ff; cursor: pointer; text-decoration: none; border-bottom: 1px solid #0a5566; }
+a.lk:hover { color: #b8f6ff; border-bottom-color: #4de6ff; }
+.pp { border-bottom: 1px dotted #ffb84a; }
+.pi { border-bottom: 1px dashed #c58cff; color: #d3b0f5; }
+.uq { color: #ffb84a; }
+.out { color: #36ff79; }
+.tg { font-size: 12px; color: #ffb84a; margin-left: 8px; }
+.tg.rpt { border: 1px solid #ffb84a; padding: 0 5px; }
+.tagq { display: inline-block; font-size: 11px; line-height: 15px; color: #ffb84a; border: 1px dotted #ffb84a; padding: 0 5px; margin-top: 3px; white-space: nowrap; }
+.nt { color: #19a64f; font-size: 12px; line-height: 16px; margin-top: 8px; }
+.nt.gap { color: #ffb84a; }
+.ccol { position: absolute; top: 44px; font-size: 11px; line-height: 14px; color: #0f8a3c; font-style: italic; white-space: nowrap; }
+.rpm { position: absolute; width: 56px; height: 14px; line-height: 12px; text-align: center; font-size: 10px; color: #ffb84a; border: 1px solid #ffb84a; background: #001304; pointer-events: none; }
+.cite { display: block; margin-bottom: 6px; color: #0f8a3c; font-size: 11px; line-height: 14px; word-break: break-all; }
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="ttl">Nova Protocol: research and crafting balance</div>
+  <div class="tab on" id="tab-r" data-view="r">Research</div>
+  <div class="tab" id="tab-c" data-view="c">Crafting</div>
+  <div id="key"><span>Design values approved</span><span>plain: shipped</span><span class="pp" style="color:#ffb84a">dotted: design change</span><span class="pi">dashed: new design</span><span style="color:#ffb84a">repeat: no level cap</span></div>
+</div>
+<div id="main">
+<div id="graph"><div id="canvas"></div></div>
+<div id="detail"></div>
+</div>
+<script>
+"use strict";
+const D = {"items":{"AdvancedResearchPack":"Advanced research pack","ArmorPlate":"Armor plate","Capacitor":"Capacitor","CarbonFibre":"Carbon fibre","CarbonOre":"Carbon ore","Ceramic":"Ceramic","Circuit":"Circuit","Composite":"Composite","ExpertResearchPack":"Expert research pack","Frame":"Frame","Graphite":"Graphite","HullPlate":"Hull plate","IronOre":"Iron ore","IronPlate":"Iron plate","Mechanism":"Mechanism","Medkit":"Medkit","Nozzle":"Nozzle","Panel":"Panel","PdcRound":"PDC round","RailSlug":"Rail slug","RepairKit":"Repair kit","ResearchPack":"Research pack","Silicon":"Silicon","Steel":"Steel","StoneOre":"Stone ore","Torpedo":"Torpedo","Water":"Water","WaterIce":"Water ice"},"recipes":[{"id":"base/iron_plate","in":[["IronOre",2]],"out":["IronPlate",1],"secs":6.0,"site":"Station","fee":2,"tier":"T1","baselineShip":true,"stationFee":2},{"id":"base/graphite","in":[["CarbonOre",2]],"out":["Graphite",1],"secs":6.0,"site":"Station","fee":2,"tier":"T1","baselineShip":true,"stationFee":2},{"id":"base/water","in":[["WaterIce",1]],"out":["Water",1],"secs":4.0,"site":"Station","fee":2,"tier":"T1","baselineShip":true,"stationFee":2},{"id":"base/ceramic","in":[["StoneOre",2],["Water",1]],"out":["Ceramic",1],"secs":8.0,"site":"Station","fee":2,"tier":"T1","baselineShip":true,"stationFee":2},{"id":"base/silicon","in":[["StoneOre",2],["Graphite",1]],"out":["Silicon",1],"secs":8.0,"site":"Station","fee":2,"tier":"T1","baselineShip":true,"stationFee":2},{"id":"base/steel","in":[["IronPlate",2],["Graphite",1]],"out":["Steel",1],"secs":12.0,"site":"Station","fee":8,"tier":"T2","stationFee":8},{"id":"base/carbon_fibre","in":[["Graphite",3]],"out":["CarbonFibre",1],"secs":16.0,"site":"Station","fee":20,"tier":"T3","stationFee":20},{"id":"base/frame","in":[["IronPlate",2]],"out":["Frame",1],"secs":8.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/panel","in":[["IronPlate",1],["Ceramic",1]],"out":["Panel",1],"secs":8.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/mechanism","in":[["IronPlate",2],["Graphite",1]],"out":["Mechanism",1],"secs":10.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/circuit","in":[["Silicon",1],["IronPlate",1]],"out":["Circuit",1],"secs":10.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/nozzle","in":[["Ceramic",2],["Graphite",1]],"out":["Nozzle",1],"secs":10.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/capacitor","in":[["Graphite",2],["Ceramic",1]],"out":["Capacitor",1],"secs":10.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/armor_plate","in":[["Steel",1],["Ceramic",1]],"out":["ArmorPlate",1],"secs":15.0,"site":"Station","fee":8,"tier":"T2","stationFee":8},{"id":"base/composite","in":[["CarbonFibre",2],["Steel",1]],"out":["Composite",1],"secs":20.0,"site":"Station","fee":20,"tier":"T3","stationFee":20},{"id":"base/hull_plate","in":[["IronPlate",1]],"out":["HullPlate",1],"secs":4.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/pdc_round","in":[["IronPlate",1],["Graphite",1]],"out":["PdcRound",150],"secs":8.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/repair_kit","in":[["HullPlate",2],["Panel",1]],"out":["RepairKit",1],"secs":12.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/medkit","in":[["Water",2],["Graphite",1]],"out":["Medkit",1],"secs":8.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/torpedo","in":[["Steel",2],["Nozzle",1],["Circuit",1],["Mechanism",1]],"out":["Torpedo",1],"secs":30.0,"site":"Station","fee":8,"tier":"T2","stationFee":8},{"id":"base/rail_slug","in":[["Steel",1]],"out":["RailSlug",2],"secs":10.0,"site":"Station","fee":20,"tier":"T3","stationFee":20},{"id":"base/research_pack","in":[["IronPlate",1],["Ceramic",1],["Silicon",1]],"out":["ResearchPack",1],"secs":12.0,"site":"Ship","fee":null,"tier":"T1","stationFee":2},{"id":"base/advanced_research_pack","in":[["Steel",1],["Circuit",1],["Panel",1]],"out":["AdvancedResearchPack",1],"secs":20.0,"site":"Station","fee":8,"tier":"T2","stationFee":8},{"id":"base/expert_research_pack","in":[["Composite",1],["Circuit",1],["Capacitor",1]],"out":["ExpertResearchPack",1],"secs":30.0,"site":"Station","fee":20,"tier":"T3","stationFee":20}],"nodes":[{"id":"base/pdc_ammo","name":"Point Defence","tier":"T1","tierp":"P","lane":2.5,"row":0,"p":"P","needs":[],"units":8,"secs":20,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/pdc_round","p":"P","at":["Ship"]},{"k":"section","v":"pdc_kinetic_turret_section","p":"P"}],"note":"Unlocks the Single PDC section at stations and PDC round crafting. Firing and reloading existing turrets are not gated. Twin PDC is a separate leaf.","ammo":[["Magazine","Single PDC holds 500 rounds, full at spawn. It refills 200 per 3 s idle, from the hold.","assets/base/sections/base.content.ron:1606-1610; crates/nova_ship/src/sections/ammo.rs:165-170"],["Start hold","3000 rounds for Scavenger, Bounty Hunter, Military and Pirate. Industrial and Transport start with none.","crates/nova_authoring/src/base_content/start_roles.rs:98,138,158,177 (none: 69-88, 108-127)"],["Stations","PDC round trades at 10 cr ask, 7 cr bid. A station whose civilization fields a PDC stocks at least 4000.","assets/base/items/base.content.ron:15-24; crates/nova_world_base/src/station_layout.rs:202,751-753"],["Loot","Scavenger and Armored NPC ships roll PDC rounds into their holds, a goods source for salvage.","crates/nova_world_base/src/sector_ships.rs:577,624,632,640"]],"gap":"Gap before this node: the ship recipe is the only field resupply away from a station (crates/nova_authoring/src/base_content/recipes.rs:185-187). Industrial and Transport carry no rounds, and any hold of 3000 rounds runs out. Until then rounds come from stations and loot."},{"id":"base/line_speed_1","name":"Craft Speed I","tier":"T1","tierp":"S","lane":0,"row":0,"p":"S","needs":[],"units":20,"secs":20.0,"packs":{"ResearchPack":1},"costp":"S","effects":[{"k":"bonus","stat":"CraftTime","pct":-10,"p":"S"}],"namep":"P"},{"id":"base/ammo_time_1","name":"Ammo time I","tier":"T1","tierp":"S","lane":1.5,"row":0,"p":"S","needs":[["base/pdc_ammo","P"]],"units":15,"secs":20.0,"packs":{"ResearchPack":1},"costp":"S","effects":[{"k":"bonus","stat":"AmmoTime","pct":-20,"p":"S"}]},{"id":"base/twin_pdc","name":"Twin PDC","tier":"T1","tierp":"S","lane":3.05,"row":0,"p":"S","needs":[["base/pdc_ammo","P"]],"units":10,"secs":20.0,"packs":{"ResearchPack":1},"costp":"S","effects":[{"k":"section","v":"pdc_twin_kinetic_turret_section","p":"S"}]},{"id":"base/truss_frames","name":"Truss frames","tier":"T1","tierp":"S","lane":3.55,"row":0,"p":"S","needs":[["base/structural_parts","P"]],"units":20,"secs":20.0,"packs":{"ResearchPack":1},"costp":"S","effects":[{"k":"section","v":"truss_hull_section","p":"S"}]},{"id":"base/structural_parts","name":"Structural parts","tier":"T1","tierp":"P","lane":4,"row":0,"p":"P","needs":[],"units":8,"secs":20,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/frame","p":"P","at":["Ship"]},{"k":"recipe","v":"base/panel","p":"P","at":["Ship"]}],"note":"Gates crafting only. Buying components, using and placing sections, and baseline raw-ore processing stay open."},{"id":"base/gear_parts","name":"Gear parts","tier":"T1","tierp":"P","lane":6,"row":0,"p":"P","needs":[],"units":10,"secs":20,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/mechanism","p":"P","at":["Ship"]},{"k":"recipe","v":"base/nozzle","p":"P","at":["Ship"]}],"note":"Gates crafting only. Buying components, using and placing sections, and baseline raw-ore processing stay open."},{"id":"base/electronics","name":"Electronics","tier":"T1","tierp":"P","lane":5,"row":0,"p":"P","needs":[["base/structural_parts","P"],["base/gear_parts","P"]],"units":12,"secs":20,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/circuit","p":"P","at":["Ship"]},{"k":"recipe","v":"base/capacitor","p":"P","at":["Ship"]}],"note":"Paid with Basic packs so Circuit is available before T2 Metallurgy. Circuit feeds Advanced packs, Torpedo ammunition and other section builds. Expert packs use both Circuit and Capacitor. Structural Parts and Gear Parts are progression prerequisites, not ingredients in either electronics recipe."},{"id":"base/t2_metallurgy","name":"T2 metallurgy","tier":"T2","tierp":"S","lane":4.2,"row":0,"p":"S","needs":[["base/steel_smelting","P"],["base/electronics","P"]],"units":40,"secs":30.0,"packs":{"ResearchPack":1},"costp":"S","effects":[{"k":"tier","v":"T2","p":"S"},{"k":"recipe","v":"base/advanced_research_pack","p":"S","at":["Tier"]}],"note":"Grants Station T2 and the Advanced pack. Steel, Circuit and Panel come from Steel, Electronics and Structural parts, all paid with Basic packs only."},{"id":"base/steel_smelting","name":"Steel","tier":"T2","tierp":"P","lane":7.5,"row":0,"p":"P","needs":[],"units":15,"secs":25,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/steel","p":"P","at":["Lower"]}],"note":"Adds Steel at lower-tier owned stations (T1), so it needs no T2 station. T2 metallurgy depends on it. Iron plate and Graphite are baseline recipes."},{"id":"base/carbon_fibre_making","name":"Carbon fibre","tier":"T2","tierp":"P","lane":10,"row":0,"p":"P","needs":[["base/t2_metallurgy","P"]],"units":15,"secs":30,"packs":{"ResearchPack":1,"AdvancedResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/carbon_fibre","p":"P","at":["Lower"]}],"note":"Carbon fibre is a T3 recipe. This node is T2 and adds the recipe at lower-tier owned stations. Graphite is native at a T1 station."},{"id":"base/composite_making","name":"Composite","tier":"T2","tierp":"P","lane":10,"row":0,"p":"P","needs":[["base/carbon_fibre_making","P"]],"units":20,"secs":30,"packs":{"ResearchPack":1,"AdvancedResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/composite","p":"P","at":["Lower"]}],"note":"Composite is a T3 recipe. This node is T2 and adds the recipe at lower-tier owned stations. Its sources are Carbon fibre and Steel."},{"id":"base/torpedo_bays","name":"Torpedo bays","tier":"T2","tierp":"P","lane":8.5,"row":0,"p":"S","needs":[["base/t2_metallurgy","P"]],"units":20,"secs":35,"packs":{"ResearchPack":1,"AdvancedResearchPack":1},"costp":"P","effects":[{"k":"section","v":"torpedo_section","p":"P"},{"k":"section","v":"lance_torpedo_section","p":"P"},{"k":"recipe","v":"base/torpedo","p":"P","at":["Lower"]}],"npc":true,"note":"One unlock for the Serpent and Lance bays and their shared Torpedo ammunition recipe. Electronics, already required by T2 Metallurgy, supplies Circuit; Steel and Gear Parts supply the other ammo inputs.","namep":"P"},{"id":"base/line_speed_2","name":"Craft Speed II","tier":"T2","tierp":"S","lane":0,"row":0,"p":"S","needs":[["base/t2_metallurgy","S"],["base/line_speed_1","S"]],"units":30,"secs":30.0,"packs":{"ResearchPack":1,"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"bonus","stat":"CraftTime","pct":-10,"p":"S"}],"namep":"P"},{"id":"base/refit_cost_1","name":"Salvage Recovery I","tier":"T2","tierp":"S","lane":1,"row":0,"p":"S","needs":[["base/t2_metallurgy","S"]],"units":25,"secs":30.0,"packs":{"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"salvage","p":"P","label":"Recover 10% of parts otherwise lost when actively stripping an eligible wreck."}],"namep":"P","salvage":true},{"id":"base/storage_1","name":"Storage I","tier":"T2","tierp":"S","lane":2,"row":0,"p":"S","needs":[["base/t2_metallurgy","S"]],"units":25,"secs":30.0,"packs":{"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"bonus","stat":"StorageCap","pct":25,"p":"S"}]},{"id":"base/pierce_pdc","name":"Pierce PDC","tier":"T2","tierp":"S","lane":3,"row":0,"p":"S","needs":[["base/t2_metallurgy","S"],["base/pdc_ammo","P"]],"units":10,"secs":30.0,"packs":{"ResearchPack":2,"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"ammoCapability","p":"P"},{"k":"section","v":"pdc_pierce_turret_section","p":"P"},{"k":"section","v":"pdc_twin_pierce_turret_section","requires":"base/twin_pdc","p":"P"}],"namep":"P","note":"Piercing is an ammo capability for researched PDC families, not a separate ammo recipe. Twin Pierce needs both Pierce PDC and Twin PDC; either can be researched first."},{"id":"base/vector_thrust","name":"Vector thrust","tier":"T2","tierp":"S","lane":4,"row":0,"p":"S","needs":[["base/t2_metallurgy","S"]],"units":10,"secs":30.0,"packs":{"ResearchPack":2,"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"section","v":"vector_thruster_section","p":"S"}]},{"id":"base/freight_hulls","name":"Freight hulls","tier":"T2","tierp":"S","lane":5,"row":0,"p":"S","needs":[["base/t2_metallurgy","S"]],"units":20,"secs":30.0,"packs":{"ResearchPack":1,"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"section","v":"cargo_hull_section","p":"S"},{"k":"section","v":"tank_hull_section","p":"S"},{"k":"section","v":"wide_docking_port_section","p":"S"}]},{"id":"base/deep_mining","name":"Deep mining","tier":"T2","tierp":"S","lane":6,"row":0,"p":"S","needs":[["base/t2_metallurgy","S"],["proposal/mining_beam","P"]],"units":15,"secs":30.0,"packs":{"ResearchPack":1,"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"section","v":"wide_intake_section","p":"S"},{"k":"section","v":"long_mining_beam_section","p":"S"}]},{"id":"base/armor_plating","name":"Armor plate","tier":"T2","tierp":"P","lane":7,"row":0,"p":"P","needs":[["base/steel_smelting","P"]],"units":15,"secs":25,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/armor_plate","p":"P","at":["Lower"]}]},{"id":"base/armored_hulls","name":"Armored hulls","tier":"T2","tierp":"S","lane":7,"row":0,"p":"S","needs":[["base/armor_plating","P"],["base/t2_metallurgy","S"]],"units":20,"secs":30.0,"packs":{"ResearchPack":1,"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"section","v":"reinforced_hull_section","p":"S"},{"k":"section","v":"armoured_controller_section","p":"S"}]},{"id":"base/t3_composites","name":"T3 composites","tier":"T3","tierp":"S","lane":4.2,"row":0,"p":"S","needs":[["base/composite_making","P"]],"units":40,"secs":45.0,"packs":{"ResearchPack":1,"AdvancedResearchPack":1},"costp":"S","effects":[{"k":"tier","v":"T3","p":"S"},{"k":"recipe","v":"base/expert_research_pack","p":"S","at":["Tier"]}],"note":"Grants Station T3 and the Expert pack. Composite comes from the Composite need. Circuit and Capacitor come from Electronics, upstream through T2 metallurgy."},{"id":"base/line_speed_3","name":"Craft Speed III+","tier":"T3","tierp":"S","lane":0,"row":0,"p":"S","needs":[["base/t3_composites","S"],["base/line_speed_2","S"]],"units":30,"secs":60.0,"packs":{"ResearchPack":1,"AdvancedResearchPack":1,"ExpertResearchPack":1},"costp":"S","effects":[{"k":"bonus","stat":"CraftTime","pct":-10,"p":"S"}],"namep":"P","repeat":true,"curve":"Each level closes 10% of the gap to a minimum of 40% of original craft time."},{"id":"base/refit_cost_2","name":"Salvage Recovery II","tier":"T3","tierp":"S","lane":1,"row":0,"p":"S","needs":[["base/t3_composites","S"],["base/refit_cost_1","S"]],"units":30,"secs":45.0,"packs":{"ExpertResearchPack":1},"costp":"S","effects":[{"k":"salvage","p":"P","label":"Recover 10% of the remaining lost parts after Salvage Recovery I."}],"namep":"P","salvage":true},{"id":"base/railgun","name":"Railgun","tier":"T3","tierp":"S","lane":3,"row":0,"p":"S","needs":[["base/t3_composites","S"],["base/pierce_pdc","S"]],"units":20,"secs":45.0,"packs":{"AdvancedResearchPack":1,"ExpertResearchPack":1},"costp":"S","effects":[{"k":"recipe","v":"base/rail_slug","p":"S","at":["Lower"]},{"k":"section","v":"railgun_lance_section","p":"S"}]},{"id":"base/capital_thrust","name":"Capital thrust","tier":"T3","tierp":"S","lane":4,"row":0,"p":"S","needs":[["base/t3_composites","S"],["base/vector_thrust","S"]],"units":20,"secs":45.0,"packs":{"AdvancedResearchPack":1,"ExpertResearchPack":1},"costp":"S","effects":[{"k":"section","v":"capital_thruster_section","p":"S"}]},{"id":"base/solar_panels","name":"Solar panels","tier":"T3","tierp":"S","lane":5.2,"row":0,"p":"S","needs":[["base/t3_composites","S"]],"units":15,"secs":45.0,"packs":{"AdvancedResearchPack":1,"ExpertResearchPack":1},"costp":"S","effects":[{"k":"section","v":"solar_panel_section","p":"S"}]},{"id":"base/ammo_time_2","name":"Ammo time II","tier":"T3","tierp":"S","lane":1.5,"row":0,"p":"S","needs":[["base/t3_composites","S"],["base/ammo_time_1","S"]],"units":25,"secs":45.0,"packs":{"ExpertResearchPack":1},"costp":"S","effects":[{"k":"bonus","stat":"AmmoTime","pct":-20,"p":"S"}]},{"id":"base/heavy_railgun","name":"Heavy railgun","tier":"T3","tierp":"S","lane":3.6,"row":0,"p":"S","needs":[["base/railgun","S"]],"units":30,"secs":60.0,"packs":{"AdvancedResearchPack":1,"ExpertResearchPack":1},"costp":"S","effects":[{"k":"section","v":"heavy_railgun_section","p":"S"}]},{"id":"base/storage_2","name":"Storage II","tier":"T3","tierp":"P","lane":2,"row":0,"p":"P","needs":[["base/t3_composites","P"],["base/storage_1","P"]],"units":25,"secs":45,"packs":{"ExpertResearchPack":1},"costp":"P","effects":[{"k":"bonus","stat":"StorageCap","pct":25,"p":"P"}]},{"id":"base/storage_3","name":"Storage III+","tier":"T3","tierp":"I","lane":2,"row":0,"p":"I","needs":[["base/storage_2","I"]],"units":30,"secs":60,"packs":{"ExpertResearchPack":1},"costp":"I","effects":[{"k":"bonus","stat":"StorageCap","pct":5,"p":"I"}],"cont":1,"repeat":true,"curve":"Each level adds 5% of base storage capacity. Bonuses add; they do not compound."},{"id":"base/salvage_recovery_3","name":"Salvage Recovery III+","tier":"T3","tierp":"I","lane":1,"row":0,"p":"I","needs":[["base/refit_cost_2","I"]],"units":30,"secs":60,"packs":{"ExpertResearchPack":1},"costp":"I","effects":[{"k":"salvage","p":"I","label":"Each level recovers 5% of the remaining lost parts."}],"cont":1,"repeat":true,"curve":"Each level recovers 5% of remaining lost parts. Total recovery never exceeds the original input."},{"id":"base/ammo_time_3","name":"Ammo time III+","tier":"T3","tierp":"I","lane":1.5,"row":0,"p":"I","needs":[["base/ammo_time_2","I"]],"units":30,"secs":60,"packs":{"ExpertResearchPack":1},"costp":"I","effects":[{"k":"bonus","stat":"AmmoTime","pct":-5,"p":"I"}],"cont":1,"repeat":true,"curve":"Each level closes 5% of the gap to a minimum of 40% of original ammo recipe time."},{"id":"base/rail_focus","name":"Rail focus","tier":"T3","tierp":"I","lane":3,"row":0,"p":"I","needs":[["base/railgun","I"]],"units":15,"secs":40,"packs":{"ExpertResearchPack":1},"costp":"P","effects":[{"k":"proposalEffect","label":"25% less railgun recoil impulse (45 to 33.75)","p":"I"}],"cont":1,"note":"Reduces recoil on the firing ship. Damage and target knockback stay unchanged."},{"id":"base/capital_hulls","name":"Capital hulls","tier":"T3","tierp":"I","lane":4,"row":0,"p":"I","needs":[["base/capital_thrust","I"]],"units":25,"secs":48,"packs":{"AdvancedResearchPack":1,"ExpertResearchPack":1},"costp":"P","effects":[{"k":"section","v":"proposal/capital_bulkhead","p":"I"}],"cont":1,"note":"Capital Bulkhead: 50% more health and 50% more mass than an equal-size Reinforced Hull Section. No extra storage or thrust."},{"id":"base/rail_battery","name":"Rail battery","tier":"T3","tierp":"I","lane":3.5,"row":0,"p":"I","needs":[["base/railgun","I"]],"units":20,"secs":45,"packs":{"ExpertResearchPack":1},"costp":"P","effects":[{"k":"proposalEffect","label":"15% shorter railgun reloads (12 s to 10.2 s before modifiers)","p":"I"}],"cont":2,"note":"Shortens railgun reloads only. Fire rate, damage and magazine size stay unchanged."},{"id":"proposal/research_speed","name":"Research Speed III+","tier":"T3","tierp":"P","lane":0.5,"row":0,"p":"P","needs":[["base/t3_composites","P"],["proposal/research_speed_2","P"]],"units":30,"secs":60,"packs":{"ExpertResearchPack":1},"costp":"P","effects":[{"k":"bonus","stat":"ResearchTime","pct":-5,"p":"P"}],"repeat":true,"curve":"Each level closes 5% of the gap to a minimum of 50% of original research time."},{"id":"proposal/research_speed_1","name":"Research Speed I","tier":"T1","tierp":"P","lane":0.5,"row":0,"p":"P","needs":[],"units":20,"secs":20,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"bonus","stat":"ResearchTime","pct":-10,"p":"P"}]},{"id":"proposal/research_speed_2","name":"Research Speed II","tier":"T2","tierp":"P","lane":0.5,"row":0,"p":"P","needs":[["base/t2_metallurgy","P"],["proposal/research_speed_1","P"]],"units":25,"secs":30,"packs":{"AdvancedResearchPack":1},"costp":"P","effects":[{"k":"bonus","stat":"ResearchTime","pct":-10,"p":"P"}]},{"id":"proposal/torpedo_bays_2","name":"Torpedo Bays II","tier":"T3","tierp":"P","lane":8.5,"row":0,"p":"P","needs":[["base/torpedo_bays","P"],["base/t3_composites","P"]],"units":25,"secs":48,"packs":{"ExpertResearchPack":1},"costp":"P","effects":[{"k":"section","v":"dart_torpedo_section","p":"P"}],"note":"Unlocks the faster Dart bay. It uses the same Torpedo ammunition unlocked by Torpedo Bays."},{"id":"proposal/mining_beam","name":"Mining Beam","tier":"T1","tierp":"P","lane":7.2,"row":0,"p":"P","needs":[["base/electronics","P"]],"units":10,"secs":25,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"section","v":"mining_beam_section","p":"P"}],"note":"Electronics unlocks Capacitor and already requires Gear Parts for Mechanism and Structural Parts for Panel. Research unlocks installation, not operation of a preinstalled beam. Starter perk candidate: Industrial gets the Mining Beam unlock only, not its prerequisite research."},{"id":"proposal/hull_repair","name":"Hull Repair","tier":"T1","tierp":"P","lane":4.25,"row":0,"p":"P","needs":[["base/structural_parts","P"]],"units":10,"secs":20,"packs":{"ResearchPack":1},"costp":"P","effects":[{"k":"recipe","v":"base/hull_plate","p":"P","at":["Ship"]},{"k":"recipe","v":"base/repair_kit","p":"P","at":["Ship"]}],"note":"Unlocks ship crafting of Hull plate and Repair kit. T1 stations can craft both without player research. Structural Parts unlocks the Panel used by Repair kit."}],"sections":{"armoured_controller_section":"Armoured Controller Section","basic_controller_section":"Basic Controller Section","basic_thruster_section":"Basic Thruster Section","capital_thruster_section":"Capital Thruster Section","cargo_hull_section":"Cargo Hull Section","cargo_intake_section":"Cargo Intake Section","dart_torpedo_section":"Torpedo Bay (Dart)","docking_port_section":"Docking Port Section","heavy_railgun_section":"Heavy Lance","lance_torpedo_section":"Torpedo Bay (Lance)","light_hull_section":"Light Hull Section","long_mining_beam_section":"Long Mining Beam Section","mining_beam_section":"Mining Beam Section","pdc_kinetic_turret_section":"PDC Turret (Kinetic)","pdc_pierce_turret_section":"PDC Turret (Pierce)","pdc_twin_kinetic_turret_section":"Twin PDC Turret (Kinetic)","pdc_twin_pierce_turret_section":"Twin PDC Turret (Pierce)","railgun_lance_section":"Railgun Lance","reinforced_hull_section":"Reinforced Hull Section","solar_panel_section":"Solar Panel Section","tank_hull_section":"Tank Hull Section","torpedo_section":"Torpedo Bay (Serpent)","truss_hull_section":"Truss Section","vector_thruster_section":"Vector Thruster Section","wide_docking_port_section":"Wide-Gate Docking Port Section","wide_intake_section":"Wide Intake Section","proposal/capital_bulkhead":"Capital Bulkhead"},"baselineSections":["light_hull_section","basic_thruster_section","basic_controller_section","docking_port_section","cargo_intake_section"],"packs":{"ResearchPack":"Research pack","AdvancedResearchPack":"Advanced research pack","ExpertResearchPack":"Expert research pack"},"salvage":{"current":["Refit cost I and II each give Bonus(RefitCost, -15) at the station that holds them: sections cost 15 percent fewer credits there, 30 at both.","The stat is still implemented. It prices a section the ship Places at the station (Catalogue card, held preview, add) and a lost section rebuilt there. Remove and stripping never read it."],"proposed":["Bonus applies only to active stripping of an eligible wreck or neutralized hull. Compute it per item type on otherwise lost parts over the whole hull and round down to whole items. Docked Remove and dropped canisters are unchanged."],"target":"Code path: the whole-hull strip, plan_section_yield and plan_berth_yield. Docked Remove shares plan_section_yield, so the bonus needs its own strip-only caller.","paths":[["Authored effect","Refit cost I and II: Bonus(RefitCost, -15) each. The stat is a Refit credits bonus capped at -50 percent.","crates/nova_authoring/src/base_content/research.rs:331,437; crates/nova_gameplay/src/research.rs:148,169"],["1 Docked Remove","Hull pane Remove refunds the section parts, by plan_section_yield. No refit price.","crates/nova_interface/src/hull/delete.rs:129; crates/nova_gameplay/src/inventory.rs:2118"],["2 Active strip","A whole docked lootable hull comes off section by section; the berth last, with the hull's salvage pool. Neutralized or lootable hulls only. Targeted by this proposal.","crates/nova_interface/src/inventory/strip/mod.rs:991,993; crates/nova_gameplay/src/inventory.rs:2087,2130; crates/nova_ship/src/sections/section_strip.rs:1"],["3 Destroyed section and wreck drops","A destroyed section pools its strip parts in the hull salvage pool; a kill or neutralize drops the pool as canisters. Not targeted.","crates/nova_scenario/src/wreck_cargo.rs:1,81,245"],["Refit price consumers","plan_recipe_payment prices Place and rebuild by refit_percent, read from the station research. Remove and strip do not call it.","crates/nova_gameplay/src/inventory.rs:2238,2352; crates/nova_ship/src/sections/section_add.rs:493; crates/nova_interface/src/hull/catalogue.rs:276,436,462; crates/nova_interface/src/hull/held.rs:166; crates/nova_interface/src/hull/rebuild.rs:247,416"]]},"sectionParts":{"reinforced_hull_section":[["ArmorPlate",1],["Frame",1],["Panel",2]],"light_hull_section":[["Frame",1],["Panel",1]],"cargo_hull_section":[["ArmorPlate",1],["Frame",1],["Panel",2]],"tank_hull_section":[["ArmorPlate",1],["Frame",1],["Panel",2]],"truss_hull_section":[["Frame",2]],"solar_panel_section":[["Circuit",2],["Composite",1],["Frame",1]],"basic_thruster_section":[["Frame",1],["Nozzle",1],["Panel",1]],"vector_thruster_section":[["ArmorPlate",1],["Frame",2],["Nozzle",4],["Panel",2]],"capital_thruster_section":[["Composite",2],["Frame",6],["Nozzle",10],["Panel",4]],"basic_controller_section":[["Circuit",2],["Panel",1]],"armoured_controller_section":[["ArmorPlate",1],["Circuit",2],["Panel",1]],"pdc_kinetic_turret_section":[["Frame",1],["Mechanism",2],["Panel",1]],"pdc_pierce_turret_section":[["ArmorPlate",1],["Frame",1],["Mechanism",2],["Panel",1]],"pdc_twin_kinetic_turret_section":[["Frame",1],["Mechanism",3],["Panel",1]],"pdc_twin_pierce_turret_section":[["ArmorPlate",1],["Frame",1],["Mechanism",3],["Panel",1]],"torpedo_section":[["Circuit",1],["Frame",2],["Mechanism",1],["Panel",2]],"lance_torpedo_section":[["Circuit",1],["Frame",2],["Mechanism",1],["Panel",2]],"dart_torpedo_section":[["ArmorPlate",1],["Circuit",1],["Frame",2],["Mechanism",1],["Panel",2]],"railgun_lance_section":[["Capacitor",3],["Composite",1],["Frame",2],["Panel",2]],"heavy_railgun_section":[["Capacitor",3],["Composite",2],["Frame",2],["Panel",2]],"docking_port_section":[["Frame",1],["Mechanism",2],["Panel",1]],"wide_docking_port_section":[["ArmorPlate",1],["Frame",1],["Mechanism",2],["Panel",1]],"cargo_intake_section":[["Frame",1],["Mechanism",2],["Panel",2]],"wide_intake_section":[["ArmorPlate",1],["Frame",1],["Mechanism",2],["Panel",2]],"mining_beam_section":[["Capacitor",1],["Mechanism",1],["Panel",1]],"long_mining_beam_section":[["ArmorPlate",1],["Capacitor",1],["Mechanism",1],["Panel",1]],"proposal/capital_bulkhead":[["ArmorPlate",2],["Frame",2],["Panel",3]]}};
+const NODE = Object.fromEntries(D.nodes.map(n => [n.id, n]));
+const RECIPE = Object.fromEntries(D.recipes.map(r => [r.id, r]));
+const STAT = { CraftTime: "Recipe time", ResearchTime: "Research time", AmmoTime: "Ammo recipe time", StorageCap: "Storage cap" };
+const TIERS = ["T1", "T2", "T3"];
+// The last band holds T3 and every node past it, so its label is T3+.
+const tierLbl = t => t === "T3" ? "T3+" : t;
+const NW = 196, NH = 28, SUBW = 232, BANDGAP = 26, ROWP = 76, HEADH = 74, BASEW = 270;
+
+const recipeByOut = {};
+D.recipes.forEach(r => { recipeByOut[r.out[0]] = r; });
+const itemName = id => D.items[id];
+
+// Tier effects: the node that grants each station tier.
+const TIERNODE = {};
+D.nodes.forEach(n => n.effects.forEach(e => { if (e.k === "tier") TIERNODE[e.v] = n.id; }));
+
+// gates[recipe] = [{ node, p, at }], at in Tier (native at the tier the node grants),
+// Lower (lower-tier owned stations), Ship (ship Craft), Station (station Craft of a ship recipe).
+const gates = {};
+D.nodes.forEach(n => n.effects.forEach(e => {
+  if (e.k === "recipe") (gates[e.v] = gates[e.v] || []).push({ node: n.id, p: e.p, at: e.at });
+}));
+// The node a consumer needs upstream before the recipe can run on its own route.
+// Station ore processing is native, so its ship-Craft nodes are no source of the item.
+const sourceGate = r => (gates[r.id] || []).find(g => g.at.includes("Tier") || g.at.includes("Lower") || (r.site === "Ship" && g.at.includes("Ship"))) || null;
+const opens = {};
+D.nodes.forEach(n => n.needs.forEach(([a, p]) => { (opens[a] = opens[a] || []).push([n.id, p]); }));
+const ancMemo = {};
+function anc(id) {
+  if (ancMemo[id]) return ancMemo[id];
+  const s = new Set();
+  NODE[id].needs.forEach(([a]) => { s.add(a); anc(a).forEach(x => s.add(x)); });
+  return (ancMemo[id] = s);
+}
+const itemSource = i => { const r = recipeByOut[i]; return r ? sourceGate(r) : null; };
+// an input whose own source node is not upstream of the recipe's source node
+const MISM = {};
+D.recipes.forEach(r => {
+  const g = sourceGate(r);
+  if (!g) return;
+  r.in.forEach(([i]) => {
+    const sg = itemSource(i);
+    if (sg && sg.node !== g.node && !anc(g.node).has(sg.node)) (MISM[r.id] = MISM[r.id] || []).push({ item: i, node: sg.node });
+  });
+});
+const usesOf = {};
+D.recipes.forEach(r => r.in.forEach(([i, q]) => { (usesOf[i] = usesOf[i] || []).push({ recipe: r.id, qty: q }); }));
+const sectionNode = {};
+D.nodes.forEach(n => n.effects.forEach(e => { if (e.k === "section" && e.v) sectionNode[e.v] = { node: n.id, p: e.p, requires: e.requires }; }));
+const partUses = {};
+Object.keys(D.sectionParts).forEach(s => D.sectionParts[s].forEach(([i, q]) => { (partUses[i] = partUses[i] || []).push({ section: s, qty: q }); }));
+const baseRecipes = D.recipes.filter(r => !sourceGate(r));
+const packGate = t => { const r = Object.keys(RECIPE).find(x => RECIPE[x].out[0] === t); return sourceGate(RECIPE[r]).node; };
+
+// item chain from a recipe's inputs to an item whose source node is a
+function gatedChain(rid, a) {
+  const walk = (item, chain) => {
+    const r = recipeByOut[item];
+    if (!r) return null;
+    const sg = sourceGate(r), ch = chain.concat(item);
+    if (sg && sg.node === a) return ch;
+    for (const [i] of r.in) { const x = walk(i, ch); if (x) return x; }
+    return null;
+  };
+  for (const [i] of RECIPE[rid].in) { const x = walk(i, []); if (x) return x; }
+  return null;
+}
+const chainTxt = (out, ch) => itemName(out) + " uses " + ch.map(itemName).join(", made from ");
+// why node a is a prerequisite of node n: the recipe input, or no recipe input at all
+function edgeBasis(a, n, p) {
+  const lines = [];
+  const recs = n.effects.filter(e => e.k === "recipe");
+  recs.forEach(e => { const ch = gatedChain(e.v, a); if (ch) lines.push(chainTxt(RECIPE[e.v].out[0], ch)); });
+  n.effects.filter(e => e.k === "section").forEach(e => {
+    (D.sectionParts[e.v] || []).forEach(([i]) => {
+      if (itemSource(i)?.node === a) lines.push(D.sections[e.v] + " uses " + itemName(i));
+    });
+  });
+  Object.keys(n.packs).forEach(t => { if (t !== "ResearchPack" && packGate(t) === a) lines.push("pays " + D.packs[t] + ", unlocked here"); });
+  if (!lines.length) lines.push((p === "S" ? "authored" : "proposed") + " prerequisite, no recipe input");
+  return '<span class="sm">basis: ' + lines.map(esc).join("; ") + "</span>";
+}
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const pv = (p, html) => p === "P" ? '<span class="pp">' + html + "</span>" : p === "I" ? '<span class="pi">' + html + "</span>" : html;
+const TBD = '<span class="uq">TBD</span>';
+const num = (v, p, suffix) => v === null || v === undefined ? TBD : pv(p, esc(v) + (suffix || ""));
+const lkN = id => '<a class="lk" data-go="r:' + id + '">' + esc(NODE[id].name) + "</a>";
+// a research node named like an item (Steel, Composite) reads as research in Crafting
+const lkR = id => lkN(id) + '<span class="sm" style="display:inline"> research ' + tierLbl(NODE[id].tier) + "</span>";
+const lkI = id => '<a class="lk" data-go="c:' + id + '">' + esc(itemName(id)) + "</a>";
+const lkS = id => '<a class="lk" data-go="c:' + id + '">' + esc(D.sections[id]) + "</a>";
+const mismTag = rid => MISM[rid] ? '<span class="tagq">input gate not upstream: ' + MISM[rid].map(x => esc(itemName(x.item))).join(", ") + "</span>" : "";
+const nodeTags = n => n.effects.filter(e => e.k === "recipe").flatMap(e => MISM[e.v] ? MISM[e.v].map(x => itemName(x.item)) : []);
+// where a research effect puts a recipe, beyond the station tier that natively crafts it
+const lowerOf = r => TIERS.slice(0, TIERS.indexOf(r.tier));
+const addTxt = (r, a) =>
+  a === "Tier" ? "native at Station " + r.tier + "+ once the tier is reached" :
+  a === "Lower" ? "adds at lower-tier stations (" + lowerOf(r).join(", ") + "), fee " + r.stationFee + " cr" :
+  a === "Ship" ? "adds ship Craft, no fee" :
+  "adds station Craft, fee " + r.stationFee + " cr";
+const nativeShort = r => !r ? "raw" : "Station " + r.tier + "+" + (r.site === "Ship" || r.baselineShip ? " / Ship" : "");
+const hasAdds = r => (gates[r.id] || []).some(g => g.at.some(a => a !== "Tier"));
+
+// ---- research layout: tier bands are columns, in-band depth gives sub-columns
+// A continuation (cont = N) stays in its band. It sits N columns after the last non-continuation column of that band.
+const depth = {};
+const baseMax = {};
+function nodeDepth(n) {
+  if (depth[n.id] !== undefined) return depth[n.id];
+  let d = 0;
+  n.needs.forEach(([a]) => { if (NODE[a].tier === n.tier) d = Math.max(d, nodeDepth(NODE[a]) + 1); });
+  if (n.cont) d = Math.max(d, baseMax[n.tier] + n.cont);
+  return (depth[n.id] = Math.max(d, n.row));
+}
+TIERS.forEach(t => { baseMax[t] = Math.max(0, ...D.nodes.filter(n => n.tier === t && !n.cont).map(nodeDepth)); });
+D.nodes.forEach(nodeDepth);
+const bandSubs = TIERS.map(t => 1 + Math.max(0, ...D.nodes.filter(n => n.tier === t).map(n => depth[n.id])));
+const bandX = [];
+{ let x = BASEW; bandSubs.forEach((c, i) => { bandX[i] = x; x += c * SUBW + BANDGAP; }); }
+const pos = {};
+D.nodes.forEach(n => { pos[n.id] = { x: bandX[TIERS.indexOf(n.tier)] + depth[n.id] * SUBW + 8, y: HEADH + n.lane * ROWP }; });
+const RW = bandX[TIERS.length - 1] + bandSubs[TIERS.length - 1] * SUBW + BANDGAP + 20;
+
+// ---- crafting layout
+const itemDepth = {};
+function itemDepthOf(i) {
+  if (itemDepth[i] !== undefined) return itemDepth[i];
+  const r = recipeByOut[i];
+  return (itemDepth[i] = r ? 1 + Math.max(...r.in.map(([a]) => itemDepthOf(a))) : 0);
+}
+Object.keys(D.items).forEach(itemDepthOf);
+const CW = 236, CH = 44, CCOL = 340, CROW = 84;
+const ORDER = [
+  ["IronOre", "CarbonOre", "StoneOre", "WaterIce"],
+  ["IronPlate", "Graphite", "Water"],
+  ["Frame", "HullPlate", "PdcRound", "Mechanism", "Steel", "CarbonFibre", "Silicon", "Ceramic", "Medkit"],
+  ["Panel", "RailSlug", "ArmorPlate", "Composite", "Circuit", "Capacitor", "Nozzle", "ResearchPack"],
+  ["RepairKit", "Torpedo", "AdvancedResearchPack", "ExpertResearchPack"],
+];
+const sectionIds = Object.keys(D.sections).sort((a, b) => D.sections[a].localeCompare(D.sections[b]));
+const sectionColumns = [];
+for (let i = 0; i < sectionIds.length; i += 9) sectionColumns.push(sectionIds.slice(i, i + 9));
+const craftColumns = ORDER.concat(sectionColumns);
+const CWID = 40 + (craftColumns.length - 1) * CCOL + CW + 40;
+const cpos = {};
+const maxH = Math.max(...craftColumns.map(c => c.length)) * CROW;
+craftColumns.forEach((col, c) => {
+  const off = (maxH - col.length * CROW) / 2;
+  col.forEach((i, k) => { cpos[i] = { x: 40 + c * CCOL, y: 30 + off + k * CROW }; });
+});
+
+const S = { view: "r", r: "base/steel_smelting", c: "IronPlate" };
+const $ = id => document.getElementById(id);
+const curve = (x1, y1, x2, y2) => { const xm = (x1 + x2) / 2; return "M" + x1 + " " + y1 + " C" + xm + " " + y1 + " " + xm + " " + y2 + " " + x2 + " " + y2; };
+
+function baselineBox() {
+  const line = (cls, txt) => '<div class="bl ' + cls + '">' + txt + "</div>";
+  const st = D.recipes.filter(r => r.tier === "T1"), sh = baseRecipes.filter(r => r.site === "Ship" || r.baselineShip);
+  let h = line("bh", "Baseline: no research") + line("bs", "T1 station recipes");
+  h += st.map(r => line("bi", lkI(r.out[0]))).join("") + line("bs", "Ship recipes");
+  h += sh.map(r => line("bi", lkI(r.out[0]))).join("") + line("bs", "Sections");
+  h += D.baselineSections.map(s => line("bi", esc(D.sections[s]))).join("");
+  h += line("bh", "Starter perk concepts");
+  h += line("bi", "Industrial: " + lkN("proposal/mining_beam"));
+  h += line("bi", "Scavenger: " + lkN("base/refit_cost_1"));
+  h += line("bi", "Transport: " + lkN("base/storage_1") + " (candidate)");
+  h += line("bi", "Bounty Hunter: " + lkN("base/pdc_ammo"));
+  h += line("bi", "Military: fitted Torpedo Bay only");
+  h += line("bi", "Pirate: no perk, harder start");
+  h += line("bs", "Unlock perks grant only the named unlock. No prerequisite research.");
+  return '<div class="blbox" style="left:8px;top:10px;width:' + (BASEW - 30) + 'px">' + h + "</div>";
+}
+
+function renderGraph() {
+  const cv = $("canvas");
+  let html = "", svg = "";
+  if (S.view === "r") {
+    const sel = S.r;
+    const pre = new Set(NODE[sel].needs.map(x => x[0])), opn = new Set((opens[sel] || []).map(x => x[0]));
+    const H = 1000;
+    cv.style.width = RW + "px"; cv.style.height = H + "px";
+    let bands = baselineBox();
+    TIERS.forEach((t, b) => {
+      const w = bandSubs[b] * SUBW + BANDGAP - 6;
+      bands += '<div class="band' + (b % 2 ? " alt" : "") + '" style="left:' + (bandX[b] - 6) + "px;width:" + w + "px;height:" + H + 'px"></div>';
+      let gate = "";
+      if (b === 0) gate = "Research pack: baseline";
+      else { const t2 = b === 1 ? "AdvancedResearchPack" : "ExpertResearchPack"; gate = esc(D.packs[t2].replace(" research", "")) + ": " + lkN(packGate(t2)); }
+      bands += '<div class="bhead" style="left:' + bandX[b] + 'px"><span class="bt">' + tierLbl(t) + '</span><span class="bg">' + gate + "</span></div>";
+      for (let d = 0; d < bandSubs[b]; d++) {
+        bands += '<div class="ccol" data-sub="' + b + "-" + d + '" style="left:' + (bandX[b] + d * SUBW + 8) + 'px">' + tierLbl(t) + " depth " + d + "</div>";
+      }
+    });
+    D.nodes.forEach(n => n.needs.forEach(([a, p]) => {
+      const A0 = pos[a], B0 = pos[n.id];
+      const cls = n.id === sel ? "pre" : a === sel ? "opn" : "dim";
+      svg += '<path class="ed p-' + p + " " + cls + '" data-a="' + a + '" data-b="' + n.id + '" d="' + curve(A0.x + NW, A0.y + NH / 2, B0.x, B0.y + NH / 2) + '"/>';
+    }));
+    D.nodes.forEach(n => {
+      const p = pos[n.id];
+      const cls = (n.id === sel ? "sel " : pre.has(n.id) ? "pre " : opn.has(n.id) ? "opn " : "") + "p-" + n.p;
+      const mm = nodeTags(n);
+      const extra = n.npc ? ' <span class="tq">NPC</span>' : mm.length ? ' <span class="tq">! ' + (mm.length > 1 ? "x" + mm.length : esc(mm[0])) + "</span>" : "";
+      html += '<div class="nd ' + cls + '" data-node="' + n.id + '" style="left:' + p.x + "px;top:" + p.y + "px;width:" + NW + "px;height:" + NH + 'px">' +
+        '<span class="nm">' + (n.tierp === "P" || n.namep === "P" ? '<span class="pp">' + esc(n.name) + "</span>" : esc(n.name)) + '</span><span class="sub tl">' + tierLbl(n.tier) + extra + "</span></div>" +
+        (n.repeat ? '<span class="rpm" data-for="' + n.id + '" style="left:' + (p.x + NW - 62) + "px;top:" + (p.y - 9) + 'px">repeat</span>' : "");
+    });
+    cv.innerHTML = bands + '<svg width="' + RW + '" height="' + H + '">' + svg + "</svg>" + html;
+  } else {
+    const sel = S.c;
+    const r0 = recipeByOut[sel];
+    const ins = new Set((r0?.in || D.sectionParts[sel] || []).map(x => x[0]));
+    const outs = new Set((usesOf[sel] || []).map(u => RECIPE[u.recipe].out[0]));
+    const sectionOuts = new Set((partUses[sel] || []).map(u => u.section));
+    cv.style.width = CWID + "px"; cv.style.height = "1000px";
+    const edge = (a, q, o) => {
+      const A0 = cpos[a], B0 = cpos[o];
+      const cls = o === sel ? "pre" : a === sel ? "opn" : "dim";
+      const x1 = A0.x + CW, y1 = A0.y + CH / 2, x2 = B0.x, y2 = B0.y + CH / 2;
+      svg += '<path class="ed ' + cls + '" data-a="' + a + '" data-b="' + o + '" d="' + curve(x1, y1, x2, y2) + '"/>';
+      if (cls !== "dim") {
+        const tx = cls === "pre" ? x1 + 12 : x2 - 12, ty = (cls === "pre" ? y1 : y2) - 6;
+        svg += '<text class="eq ' + cls + '" x="' + tx + '" y="' + ty + '" text-anchor="' + (cls === "pre" ? "start" : "end") + '">x' + q + "</text>";
+      }
+    };
+    D.recipes.forEach(r => r.in.forEach(([a, q]) => edge(a, q, r.out[0])));
+    sectionIds.forEach(s => D.sectionParts[s].forEach(([a, q]) => edge(a, q, s)));
+    Object.keys(D.items).forEach(i => {
+      const p = cpos[i], r = recipeByOut[i];
+      const cls = (i === sel ? "sel" : ins.has(i) ? "pre" : outs.has(i) ? "opn" : "");
+      const sub = nativeShort(r) + (r && hasAdds(r) ? " +R" : "");
+      html += '<div class="nd ' + cls + '" data-item="' + i + '" style="left:' + p.x + "px;top:" + p.y + "px;width:" + CW + "px;height:" + CH + 'px"><span class="nm">' + esc(itemName(i)) + '</span><span class="sub">' + sub + "</span></div>";
+    });
+    sectionIds.forEach(s => {
+      const p = cpos[s], name = esc(D.sections[s]);
+      const cls = s === sel ? " sel" : sectionOuts.has(s) ? " opn" : "";
+      html += '<div class="nd section' + cls + '" data-item="' + s + '" style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + CW + 'px;height:' + CH + 'px"><span class="nm" title="' + name.replace(/"/g, '&quot;') + '">' + name + '</span><span class="sub">SECTION</span></div>';
+    });
+    cv.innerHTML = '<svg width="' + CWID + '" height="1000">' + svg + "</svg>" + html;
+  }
+}
+
+// ---- details
+function totalPacks(n) {
+  if (n.units === null) return null;
+  const out = {};
+  for (const [t, c] of Object.entries(n.packs)) { if (c === null) return null; out[t] = c * n.units; }
+  return out;
+}
+// where an ingredient comes from, as seen from the node that opens the recipe
+function srcHtml(item, from) {
+  const r = recipeByOut[item];
+  if (!r) return "mined";
+  const sg = sourceGate(r);
+  const station = "Station " + r.tier + "+";
+  if (!sg) return r.baselineShip || r.site === "Ship" ? "baseline ship or " + station : station;
+  const rel = !from ? "" : sg.node === from ? ", this node" : NODE[from].needs.some(x => x[0] === sg.node) ? ", direct need" : anc(from).has(sg.node) ? ", upstream" : ', <span class="uq">not upstream</span>';
+  return station + " or " + pv(sg.p, (from ? lkN : lkR)(sg.node)) + rel;
+}
+function ingredientLines(r, from) {
+  return r.in.map(([i, q]) => '<span class="sm">' + q + " x " + lkI(i) + ": " + srcHtml(i, from) + "</span>").join("");
+}
+function sectionParts(s) {
+  const ps = D.sectionParts[s] || [];
+  return '<span class="sm">build: ' + ps.map(([i, q]) => q + " x " + lkI(i)).join(", ") + "</span>";
+}
+function effectRow(e, n) {
+  if (e.k === "tier") return '<div class="row"><span>' + pv(e.p, "Station reaches " + e.v) + '</span><span class="r">tier</span></div>';
+  if (e.k === "recipe") {
+    const r = RECIPE[e.v];
+    return '<div class="row"><span>' + pv(e.p, '<a class="lk" data-go="c:' + r.out[0] + '">' + esc(itemName(r.out[0])) + "</a>") +
+      '<span class="sm">' + e.v + ", recipe " + nativeShort(r).replace("Ship: research", "Ship") + "</span>" + ingredientLines(r, n.id) + mismTag(e.v) + '</span><span class="r">' + e.at.map(a => addTxt(r, a)).join("<br>") + "</span></div>";
+  }
+  if (e.k === "salvage") return '<div class="nt">' + pv(e.p, esc(e.label)) + '</div>';
+  if (e.k === "proposalEffect") return '<div class="row"><span>' + pv(e.p, esc(e.label)) + '</span><span class="r">bonus</span></div>';
+  if (e.k === "ammoCapability") return '<div class="row"><span>' + pv(e.p, "Piercing PDC ammunition") + '</span><span class="r">capability</span></div>';
+  if (e.k === "section") {
+    const condition = e.requires ? 'Requires ' + lkN(e.requires) : "section";
+    return '<div class="row"><span>' + (e.v ? pv(e.p, lkS(e.v)) + sectionParts(e.v) : pv(e.p, "section " + TBD)) + '</span><span class="r">' + condition + '</span></div>';
+  }
+  if (n.repeat && e.k === "bonus") return '<div class="row"><span>' + pv(e.p, esc(STAT[e.stat])) + '</span><span class="r">see per-level effect above</span></div>';
+  if (e.pct === null) return '<div class="row"><span>' + pv(e.p, esc(STAT[e.stat])) + " " + TBD + '</span><span class="r">bonus per level</span></div>';
+  return '<div class="row"><span>' + pv(e.p, esc(STAT[e.stat]) + " " + (e.pct > 0 ? "+" : "") + e.pct + "%") + '</span><span class="r">bonus</span></div>';
+}
+function researchDetail(id) {
+  const n = NODE[id];
+  let h = "<h1>" + pv(n.p, esc(n.name)) + '<span class="tg">' + pv(n.tierp || n.p, tierLbl(n.tier)) + "</span>" + (n.repeat ? '<span class="tg rpt">repeat</span>' : "") + '</h1><div class="id">' + n.id + "</div>";
+  if (n.npc) h += '<span class="tagq">NPC: T2 minimum (approved design)</span>';
+  if (n.cont) h += '<div class="nt cont">' + tierLbl(n.tier) + " continuation, depth " + depth[n.id] + ". Same band as the other " + tierLbl(n.tier) + " nodes. Only the column is further right.</div>";
+  if (n.repeat) h += '<div class="nt rpt">Repeatable, no level cap. Each additional level adds 5 units. Pack cost and total time scale with units; per-unit values stay fixed. ' + esc(n.curve) + '</div>';
+  if (n.repeat && n.p === "S") h += '<div class="nt gap">Approved design change: repeatable. The shipped cost is kept as the first-level cost.</div>';
+  h += "<h2>Cost</h2>";
+  const tot = totalPacks(n);
+  h += '<div class="kv"><span class="k">Units x secs</span><span class="v">' + num(n.units, n.costp) + " x " + num(n.secs, n.costp, " s") + "</span></div>";
+  if (n.units !== null && n.secs !== null) h += '<div class="kv"><span class="k">Research time</span><span class="v">' + pv(n.costp, esc(n.units * n.secs) + " s") + "</span></div>";
+  Object.keys(n.packs).forEach(t => {
+    const per = n.packs[t], total = tot ? tot[t] : null;
+    h += '<div class="row"><span><a class="lk" data-go="c:' + t + '">' + esc(D.packs[t]) + '</a><span class="sm">' + num(n.units, n.costp) + " units x " + num(per, n.costp) + " per unit</span></span>" +
+      '<span class="v" style="color:#36ff79;font-size:18px">' + num(total, n.costp) + "</span></div>";
+  });
+  h += "<h2>Effects</h2>" + n.effects.map(e => effectRow(e, n)).join("");
+  if (n.note) h += '<div class="nt">' + esc(n.note) + "</div>";
+  if (n.effects.some(e => e.k === "salvage")) {
+    h += "<h2>Proposed effect</h2>" + D.salvage.proposed.map(t => '<div class="nt">' + esc(t) + "</div>").join("");
+    h += '<div class="nt gap">Targets path 2 only, active stripping. ' + esc(D.salvage.target) + "</div>";
+    if (n.p === "S") h += '<div class="nt gap">Proposed change to a shipped node: the effect is replaced. The authored cost is kept.</div>';
+    h += "<h2>Currently implemented</h2>";
+    h += n.p === "S" ? D.salvage.current.map(t => '<div class="nt">' + esc(t) + "</div>").join("") : '<div class="nt">None. This node is invented.</div>';
+    h += "<h2>Refund paths in code</h2>" + D.salvage.paths.map(a => '<div class="row"><span><span class="sm" style="color:#36ff79">' + esc(a[0]) + "</span>" + esc(a[1]) + '<span class="cite">' + esc(a[2]) + "</span></span></div>").join("");
+  }
+  if (n.ammo) {
+    h += "<h2>Early ammo sources</h2>" + n.ammo.map(a => '<div class="row"><span><span class="sm" style="color:#36ff79">' + esc(a[0]) + "</span>" + esc(a[1]) + '<span class="cite">' + esc(a[2]) + "</span></span></div>").join("");
+  }
+  if (n.gap) h += '<div class="nt gap">' + esc(n.gap) + "</div>";
+  h += "<h2>Needs</h2>" + (n.needs.length ? n.needs.map(([a, p]) => '<div class="row"><span>' + pv(p, lkN(a)) + edgeBasis(a, n, p) + '</span><span class="r">' + tierLbl(NODE[a].tier) + "</span></div>").join("") : '<div class="row"><span class="r">none</span></div>');
+  const upk = new Set();
+  anc(id).forEach(a => Object.keys(NODE[a].packs).forEach(t => upk.add(t)));
+  h += '<div class="kv"><span class="k">Packs paid upstream</span><span class="v">' + (upk.size ? Object.keys(D.packs).filter(t => upk.has(t)).map(t => esc(D.packs[t].replace(" research pack", ""))).join(", ") : "none") + "</span></div>";
+  const op = opens[id] || [];
+  h += "<h2>Opens</h2>" + (op.length ? op.map(([a, p]) => '<div class="row"><span>' + pv(p, lkN(a)) + edgeBasis(id, NODE[a], p) + '</span><span class="r">' + tierLbl(NODE[a].tier) + "</span></div>").join("") : '<div class="row"><span class="r">nothing</span></div>');
+  return h;
+}
+const qtyList = list => list.map(([i, q]) => q + " x " + lkI(i)).join(", ");
+function craftDetail(item) {
+  if (D.sections[item]) {
+    const sn = sectionNode[item];
+    const unlock = sn ? lkR(sn.node) + (sn.requires ? " + " + lkR(sn.requires) : "") : D.baselineSections.includes(item) ? "Baseline" : TBD;
+    return '<h1>' + esc(D.sections[item]) + '<span class="tg">SECTION</span></h1><div class="id">' + item + '</div>' +
+      '<h2>Build inputs</h2>' + D.sectionParts[item].map(([i, q]) => '<div class="row"><span>' + lkI(i) + '</span><span class="r">x' + q + '</span></div>').join("") +
+      '<h2>Placement</h2><div class="row"><span>Station only</span><span class="r">' + unlock + '</span></div>';
+  }
+  const r = recipeByOut[item];
+  let h = "<h1>" + esc(itemName(item)) + '<span class="tg">' + (r ? nativeShort(r) : "raw") + '</span></h1><div class="id">' + item + "</div>";
+  if (r) {
+    h += "<h2>Made by " + r.id + "</h2>";
+    h += '<div class="kv"><span class="k">In</span><span class="v" style="text-align:right">' + qtyList(r.in) + "</span></div>";
+    h += '<div class="kv"><span class="k">Out</span><span class="v out">' + r.out[1] + " x " + esc(itemName(item)) + "</span></div>";
+    h += '<div class="kv"><span class="k">Time</span><span class="v">' + r.secs + " s</span></div>";
+    h += "<h2>Crafting access</h2>";
+    h += '<div class="kv"><span class="k">Station ' + r.tier + '+</span><span class="v">' + (r.stationFee + " cr fee; no player research at this tier") + "</span></div>";
+    if (r.site === "Ship") {
+      const g = sourceGate(r);
+      h += '<div class="kv"><span class="k">Ship, no fee</span><span class="v">' + (g ? 'none until researched' : "native, no research") + "</span></div>";
+    }
+    if (r.baselineShip) h += '<div class="kv"><span class="k">Ship Craft</span><span class="v">' + pv("P", "baseline, no research") + "</span></div>";
+    h += "<h2>Research adds</h2>";
+    const gs = gates[r.id] || [];
+    if (!gs.length) h += '<div class="row"><span class="r">nothing</span></div>';
+    gs.forEach(g => g.at.forEach(a => {
+      h += '<div class="kv"><span class="k">' + addTxt(r, a) + '</span><span class="v">' + pv(g.p, lkR(g.node)) + "</span></div>";
+    }));
+    h += '<div class="nt">Stations can craft every recipe up to their tier and any recipe available to the player ship. Ship crafting can require research even when the station can already make the item.</div>';
+    h += "<h2>Ingredient sources</h2>";
+    r.in.forEach(([i, q]) => { h += '<div class="kv"><span class="k">' + q + " x " + lkI(i) + '</span><span class="v">' + srcHtml(i, null) + "</span></div>"; });
+    if (MISM[r.id]) h += '<div class="kv"><span class="k"></span><span class="v">' + mismTag(r.id) + "</span></div>";
+  } else {
+    h += '<div class="kv"><span class="k">Source</span><span class="v">mined</span></div>';
+  }
+  const us = usesOf[item] || [];
+  h += "<h2>Used in (" + us.length + ")</h2>";
+  if (!us.length) h += '<div class="row"><span class="r">no recipe uses it</span></div>';
+  us.forEach(u => {
+    const ur = RECIPE[u.recipe];
+    const rest = ur.in.filter(([i]) => i !== item);
+    const sg = sourceGate(ur);
+    h += '<div class="row"><span>' + lkI(ur.out[0]) + '<span class="sm">' + (rest.length ? "with " + rest.map(([i, q]) => q + " " + itemName(i)).join(", ") : "alone") + "</span></span>" +
+      '<span class="r">' + u.qty + " in, " + ur.out[1] + " out<br>" + nativeShort(ur).replace("Ship: research", "Ship") + (sg ? "<br>" + pv(sg.p, lkR(sg.node)) : "") + "</span></div>";
+  });
+  const ps = partUses[item] || [];
+  if (ps.length) {
+    h += "<h2>Used in section builds (" + ps.length + ")</h2>";
+    ps.forEach(u => {
+      const sn = sectionNode[u.section];
+      h += '<div class="row"><span>' + lkS(u.section) + '</span><span class="r">' + u.qty + " per build<br>" + (sn ? pv(sn.p, lkR(sn.node) + (sn.requires ? " + " + lkR(sn.requires) : "")) : "baseline") + "</span></div>";
+    });
+  }
+  if (D.packs[item]) {
+    const sp = D.nodes.filter(n => item in n.packs);
+    const known = sp.filter(n => totalPacks(n));
+    const sum = known.reduce((a, n) => a + totalPacks(n)[item], 0);
+    h += "<h2>Spent by research</h2>" + '<div class="kv"><span class="k">Nodes</span><span class="v">' + sp.length + "</span></div>" +
+      '<div class="kv"><span class="k">Total, first levels only</span><span class="v">' + sum + "</span></div>";
+  }
+  return h;
+}
+function render() {
+  $("tab-r").className = "tab" + (S.view === "r" ? " on" : "");
+  $("tab-c").className = "tab" + (S.view === "c" ? " on" : "");
+  renderGraph();
+  $("detail").innerHTML = S.view === "r" ? researchDetail(S.r) : craftDetail(S.c);
+  fitGraphHeight();
+}
+function fitGraphHeight() {
+  const canvas = $("canvas");
+  canvas.style.zoom = Math.min(1, $("graph").clientHeight / Math.max(canvas.offsetHeight, canvas.scrollHeight));
+}
+function reveal() {
+  const sel = document.querySelector("#canvas .sel");
+  if (sel) sel.scrollIntoView({ block: "nearest", inline: "center" });
+}
+function go(view, id) { S.view = view; S[view] = id; render(); reveal(); }
+document.addEventListener("click", ev => {
+  const t = ev.target;
+  const tab = t.closest("[data-view]");
+  if (tab) { S.view = tab.dataset.view; render(); reveal(); return; }
+  const lk = t.closest("[data-go]");
+  if (lk) { go(lk.dataset.go.slice(0, 1), lk.dataset.go.slice(2)); return; }
+  const nd = t.closest("[data-node]");
+  if (nd) { go("r", nd.dataset.node); return; }
+  const it = t.closest("[data-item]");
+  if (it) go("c", it.dataset.item);
+});
+function wheelToHorizontal(ev) {
+  const el = ev.currentTarget;
+  if (ev.shiftKey || Math.abs(ev.deltaX) >= Math.abs(ev.deltaY)) return;
+  const dy = ev.deltaY;
+  const canH = dy > 0 ? el.scrollLeft + el.clientWidth < el.scrollWidth - 1 : el.scrollLeft > 0;
+  if (!canH) return;
+  ev.preventDefault();
+  el.scrollLeft += ev.deltaMode === 1 ? dy * 40 : ev.deltaMode === 2 ? dy * el.clientWidth : dy;
+}
+$("graph").addEventListener("wheel", wheelToHorizontal, { passive: false });
+render();
+new ResizeObserver(fitGraphHeight).observe($("graph"));
+</script>
+</body>
+</html>
