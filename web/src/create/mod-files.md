@@ -188,6 +188,9 @@ nineteen item kinds:
             name: "My Hull",
             description: "A custom armor block.",
             health: 150.0,
+            density: 1.0,
+            advancement: 0.0,
+            draw_weight: 1.0,
             build: (
                 credits: 80,
                 parts: {"Frame": 1, "Panel": 1},
@@ -261,7 +264,7 @@ nineteen item kinds:
         inputs: [("SalvagedParts", 1)],
         output: ("my_mod/survey_core", 1),
         duration_secs: 12.0,
-        site: Ship,
+        site: Ship(station_fee_cr: 2),
         tier: T1,
     )),
     Consumable((
@@ -295,8 +298,8 @@ nineteen item kinds:
 An `Item` adds a new entry to the item catalog, or replaces one your mod
 depends on. Every field is required: `id`, `name` and `about` are not blank;
 `category` is one of `Raw`, `Material`, `Repair`, `Ammo`, `Food`, `Parts`,
-`Contraband`, `Research`. `Raw` is mined ore; a `Material` is what a station
-refines or combines from it, and a section build takes only `Parts`, never a
+`Contraband`, `Research`. `Raw` is mined ore; a `Material` is what a recipe
+refines or combines, and a section build takes only `Parts`, never a
 `Material`. The market of a living lawful station does not buy or sell a
 `Contraband` item, see [Stations](../stations/). `mass_g` is above 0.
 
@@ -343,7 +346,7 @@ Recipe((
     inputs: [("IronOre", 2)],
     output: ("IronPlate", 1),
     duration_secs: 6.0,
-    site: Station(fee_cr: 2),
+    site: Ship(station_fee_cr: 2),
     tier: T1,
 )),
 ```
@@ -354,8 +357,8 @@ Recipe((
 | `inputs` | `(item, count)` pairs one batch takes, in the order the pane shows them |
 | `output` | the `(item, count)` one batch makes |
 | `duration_secs` | game seconds one batch runs |
-| `site` | `Ship`: runs anywhere, in flight too. `Station(fee_cr: n)`: runs only docked at a living station that offers `Craft` and whose `research` holds the [node](#research-nodes) that opens the recipe, and pays it `n` credits a batch |
-| `tier` | `T1`, `T2` or `T3`: the recipe's band, which the Craft view shows as its tier chip. The node that opens a `Station` recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft view shows a recipe the docked station's research does not open dim, with Craft disabled. A `Ship` recipe is `T1` |
+| `site` | `Ship(station_fee_cr: n)`: runs on board, anywhere and in flight too, with no fee, while no [node](#research-nodes) opens it or the player holds the node that does; else it runs as a `T1` `Station` recipe and pays `n` credits a batch. `Station(fee_cr: n)`: runs only docked at a living station that offers `Craft` and whose tier, from its `advancement`, is at least the recipe's `tier`, or whose `research` [nodes](#research-nodes) open the recipe, and pays it `n` credits a batch |
+| `tier` | `T1`, `T2` or `T3`: the recipe's band, which the Craft view shows as its tier chip. The node that opens a `Station` recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft view shows a recipe above the docked station's tier dim, with Craft disabled. A `Ship` recipe is `T1` |
 
 Lint, then load, refuse a recipe that:
 
@@ -374,8 +377,7 @@ Lint, then load, refuse a recipe that:
   does not judge it;
 - takes a `CraftOnly` item as an input;
 - makes an output heavier than its inputs, so a batch always fits the hold;
-- is a `Ship` recipe above `T1`, or a `Ship` recipe that takes a `Raw`
-  item: ore refines at a station;
+- is a `Ship` recipe above `T1`;
 - has a tier below the tier of the recipe that makes one of its inputs, so a
   station that crafts a recipe can craft its whole chain. The base steel is
   `T2`, so armor plate, torpedoes and rail slugs, which take it, are `T2` or
@@ -445,6 +447,7 @@ ResearchNode((
     unit_secs: 20.0,
     packs: {"ResearchPack": 1},
     effects: [UnlockSection("example_plated_hull_section")],
+    repeats: false,
     generation: Always(threshold: 0.1),
 )),
 ```
@@ -453,18 +456,22 @@ ResearchNode((
 |---|---|
 | `id` | the node id; a station's `research` names it |
 | `name`, `about` | what the Research pane shows. Not empty |
-| `tier` | `T1`, `T2` or `T3`: the band it shows in, the highest tier its closure opens |
+| `tier` | `T1`, `T2` or `T3`: the research band it shows in, at least the highest band its closure marks and each need's `tier`. Each node of a band other than its marker needs the marker |
 | `needs` | the nodes it needs: known ids, no repeats, no cycle. Empty only at the one root, `base/t1_core` |
 | `units`, `unit_secs` | how many units it takes and the game seconds of one. Above 0; 0 only at the root |
 | `packs` | the research packs one unit spends, by pack item. Each a known research pack of at most the node's tier, each count above 0. Empty only at the root |
-| `effects` | at least one: `UnlockTier(T2)` or `UnlockTier(T3)` (each tier opened by exactly one node; the root opens `T1`), `UnlockRecipe(id)` of a `Station` recipe, `UnlockSection(id)`, or `Bonus(stat: .., percent: ..)` of `CraftTime`, `AmmoTime`, `RefitCost` or `StorageCap` |
+| `effects` | at least one: `ResearchTier(T2)` or `ResearchTier(T3)`, which marks the first node of a research band and opens nothing (one node marks each band, the root marks `T1`, and a marker needs only lower bands), `UnlockRecipe(id)` of a `Ship` recipe, which the player's ship then crafts on board with no fee, or of a `Station` recipe above `T1`, which every station the player owns then crafts, `UnlockSection(id)`, `UnlockSectionWith(section: id, with: node)`, which opens the section once the holder also holds `with`, in either order, `Bonus(stat: .., percent: ..)` of `CraftTime`, `AmmoTime`, `ResearchTime`, `StorageCap`, `RailRecoil` or `RailReload`, `Approach(stat: .., percent: ..)` of any of these but `StorageCap`, or `SalvageRecovery(percent: ..)`, which a wreck Strip pays. Rules: [Effects](../research/#effects) |
+| `repeats` | whether the player may research it again once done; each level takes 5 units more. See [Repeating nodes](../research/#repeating-nodes) |
 | `generation` | `Always(threshold: ..)`: every generated station at or above the threshold holds it. `Drawn(threshold: ..)`: a seeded half of them do. The threshold is in [0, 1], at least each need's, each opened section's advancement and each opened recipe's tier floor |
 
-Lint, then load, refuse a tree with no root or two, a tier opened by no node
-or by two, a node of the root or a tier node's needs that is `Drawn`, a
-section or `Station` recipe that no node opens or two nodes open, a ship
-recipe a node opens, and a stat whose bonuses pass its cap. Two mods define
-one node only along a dependency chain, as an item; the mod that depends on
+Lint, then load, refuse a tree with no root or two, a band marked by no node
+or by two, a marker that needs a node of its own band or above, a node of a
+band that does not need its marker, a node of the root or a marker's needs
+that is `Drawn`, a
+section that no node opens or two nodes open, a recipe that two nodes
+open, a `T1` `Station` recipe a node opens, an effect outside its rule, a
+repeating root and a repeating node that marks a band, or opens a recipe or
+a section. Two mods define one node only along a dependency chain, as an item; the mod that depends on
 the other replaces the whole node, and the node keeps its row on the
 Research pane. A mod that adds a section adds the node that opens it. See
 [Research for mods](../research/) for every lint fault, the tree layout and

@@ -101,7 +101,7 @@ fn turn_rate(parts: &BTreeMap<&str, &ShipPart>, layout: &ShipLayout) -> f32 {
             *position,
             *rotation,
             part.config.base.collider.unwrap_or_default().to_collider(),
-            1.0,
+            part.config.base.density,
         )
     }));
     let arm = structural_arm(

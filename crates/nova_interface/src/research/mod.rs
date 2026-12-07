@@ -1,9 +1,12 @@
-//! The TAB interface's Research pane: one owned station's research tree,
-//! its research queue and its detail, picked in a station select.
+//! The TAB interface's Research pane: the player's research tree, queue and
+//! detail ([`PlayerResearch`]), run at the research site the site select
+//! picks.
 //!
 //! The page splits into the tree panel and the detail panel. The tree panel
-//! head holds the station select: the docked owned station first, then the
-//! owned stations in Stations list order, each named with its tier. The
+//! head holds the site select: the docked owned station first, then the
+//! owned stations in Stations list order, each named with its tier. A pick
+//! moves the site ([`ResearchCommand::Site`]); the hull the player flies,
+//! the dock and the station another pane shows never move it. The
 //! tree reads left to right (`tree`): a column per tier and depth under the
 //! tier heads, and a link from each need into each node that needs it. A
 //! node chip carries its state (Done, Running, Blocked, Queued n, Ready,
@@ -22,15 +25,14 @@
 //! A click on a node picks it ([`ResearchRuntime::picked`]); a click on the
 //! picked node clears the pick. A double click on a node picks it and starts
 //! it as its Research verb does, and does nothing more on a node whose
-//! detail offers no Research verb. The detail panel shows the station's
-//! research: its tier, Bonuses and the packs its queue needs against the
-//! hold. A picked node's detail holds the only verbs (`detail`): Research
-//! or Cancel at the end of the share bar, and First, Up and Down for a
-//! queued node.
+//! detail offers no Research verb. The detail panel shows the research at
+//! the site: its tier, the Bonuses there and the packs the queue needs
+//! against its hold. A picked node's detail holds the only verbs (`detail`):
+//! Research or Cancel at the end of the share bar, and First, Up and Down
+//! for a queued node.
 //!
-//! The tab opens on the station the player flies, else the docked owned
-//! station, else the last one viewed, else the first owned one. The books
-//! of every owned station settle each time the pane opens. Each frame
+//! The books of every owned station settle each time the pane opens. Each
+//! frame
 //! [`update_research_view`] rebuilds the head, the tree or the detail only
 //! where its part changed; [`sync_research_runs`] moves the bars, shares
 //! and times of the running unit in place between rebuilds.
@@ -39,8 +41,8 @@
 //!
 //! | Module | Concern |
 //! | --- | --- |
-//! | `view` | The node states, the station's research and the default station. |
-//! | `detail` | The detail panel: the station's research or the picked node's. |
+//! | `view` | The node states and the research at the site. |
+//! | `detail` | The detail panel: the research at the site or the picked node's. |
 //! | `tree` | Where the tree draws each chip and each needs link. |
 
 mod detail;
@@ -59,7 +61,7 @@ use nova_ui::{
     theme::{UiColorType, BORDER_W},
     widget::DoubleClick,
 };
-use nova_world_base::prelude::StationLedgerCommand;
+use nova_world_base::prelude::{ResearchCommand, StationLedgerCommand};
 
 pub(crate) use self::{detail::*, tree::*, view::*};
 use crate::{
@@ -115,14 +117,8 @@ const NODE_COLUMNS: &[TableColumn] = &[
 /// The Research pane's state that outlives its body.
 #[derive(Resource, Debug, Default)]
 pub struct ResearchRuntime {
-    /// The owned station the tab shows; a station no longer owned hands it
-    /// to the default.
-    pub station: Option<GeneratedBodyId>,
-    /// The picked node; `None` shows the station's research.
+    /// The picked node; `None` shows the research at the site.
     pub picked: Option<ResearchNodeDesignId>,
-    /// A link chose [`Self::station`]: the next open keeps it, not the
-    /// station the tab opens on.
-    pub(crate) linked: bool,
     /// The node the last click landed on, for a double click.
     pub(crate) click: DoubleClick<ResearchNodeDesignId>,
     /// The parts last built.
@@ -130,17 +126,15 @@ pub struct ResearchRuntime {
 }
 
 impl ResearchRuntime {
-    /// Show owned station `station` with nothing picked, from a link on
-    /// another page: the tab opens on it.
-    pub fn show(&mut self, station: GeneratedBodyId) {
-        self.station = Some(station);
+    /// Show the research at the site with nothing picked, from a link on
+    /// another page.
+    pub fn show(&mut self) {
         self.picked = None;
-        self.linked = true;
     }
 }
 
-/// The head as last built: the select's stations and labels, and the one
-/// shown.
+/// The head as last built: the select's stations and labels, and the
+/// site.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct HeadView {
     pub(crate) stations: Vec<(GeneratedBodyId, String)>,
@@ -212,20 +206,15 @@ pub(crate) struct ResearchBar(pub(crate) ResearchNodeDesignId);
 #[derive(Component, Clone, Debug)]
 pub(crate) struct ResearchPercent(pub(crate) ResearchNodeDesignId);
 
-/// A node's work left, written in place by [`sync_research_runs`]: at the
-/// station the tab shows (`station: None`), or at the owned station named,
-/// on the Stations hub. A named station with no books writes nothing.
+/// A node's work left at the site, written in place by
+/// [`sync_research_runs`] on the Research pane and the Stations hub.
 #[derive(Component, Clone, Debug)]
-pub(crate) struct ResearchLeft {
-    pub(crate) station: Option<GeneratedBodyId>,
-    pub(crate) node: ResearchNodeDesignId,
-}
+pub(crate) struct ResearchLeft(pub(crate) ResearchNodeDesignId);
 
-/// The whole queue's time left, written in place by
-/// [`sync_research_runs`]: of the station the tab shows, or of the owned
-/// station named, on the Stations hub.
+/// The whole queue's time left at the site, written in place by
+/// [`sync_research_runs`] on the Research pane and the Stations hub.
 #[derive(Component, Clone, Debug)]
-pub(crate) struct ResearchQueueTime(pub(crate) Option<GeneratedBodyId>);
+pub(crate) struct ResearchQueueTime;
 
 /// The node whose pack card the detail panel shows, for
 /// [`sync_research_runs`].
@@ -312,9 +301,8 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
         });
 }
 
-/// Read the shown station's research, settle the books and pick the
-/// station on open, and rebuild the head, the tree and the detail where
-/// their part changed.
+/// Read the player's research at the site, settle the books on open, and
+/// rebuild the head, the tree and the detail where their part changed.
 #[expect(clippy::type_complexity, reason = "the containers in one set")]
 pub(crate) fn update_research_view(
     mut commands: Commands,
@@ -356,35 +344,9 @@ pub(crate) fn update_research_view(
             });
         }
     }
-    if open && !*was_open && !std::mem::take(&mut runtime.linked) {
-        let station = default_station(
-            reads.helm().as_ref(),
-            docked.as_ref(),
-            runtime.station.as_ref(),
-            &owned,
-        );
-        if station != runtime.station {
-            runtime.station = station;
-            runtime.picked = None;
-        }
-    }
     *was_open = open;
-    if runtime
-        .station
-        .as_ref()
-        .is_none_or(|station| !owned.contains(station))
-    {
-        let station = default_station(reads.helm().as_ref(), docked.as_ref(), None, &owned);
-        if station != runtime.station {
-            runtime.station = station;
-            runtime.picked = None;
-        }
-    }
     let runtime = &mut *runtime;
-    let shown = runtime
-        .station
-        .as_ref()
-        .and_then(|station| reads.station(station));
+    let shown = reads.view();
     if runtime
         .picked
         .as_ref()
@@ -392,7 +354,8 @@ pub(crate) fn update_research_view(
     {
         runtime.picked = None;
     }
-    let head_view = head_view(&reads, docked.as_ref(), &owned, runtime.station.as_ref());
+    let site = reads.research().and_then(|research| research.site.clone());
+    let head_view = head_view(&reads, docked.as_ref(), &owned, site.as_ref());
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
         commands.entity(head).with_children(|head| {
@@ -402,10 +365,7 @@ pub(crate) fn update_research_view(
         });
         runtime.view.head = Some(head_view);
     }
-    let progress = runtime
-        .station
-        .as_ref()
-        .map_or(0.0, |station| reads.head_progress(station));
+    let progress = reads.head_progress();
     let tree = (shown.clone(), runtime.picked.clone());
     if runtime.view.tree.as_ref() != Some(&tree) {
         if let (Ok(scroll), Some(tree_view)) = (q_parts.p1().single(), reads.tree()) {
@@ -462,34 +422,34 @@ pub(crate) fn update_research_view(
     }
 }
 
-/// The head: the station select's options, the docked owned station first,
-/// and the shown station.
+/// The head: the site select's options, the docked owned station first,
+/// and the site.
 fn head_view(
     reads: &ResearchReads,
     docked: Option<&GeneratedBodyId>,
     owned: &[GeneratedBodyId],
-    shown: Option<&GeneratedBodyId>,
+    site: Option<&GeneratedBodyId>,
 ) -> HeadView {
     let stations: Vec<(GeneratedBodyId, String)> = select_order(docked, owned)
         .into_iter()
         .filter_map(|id| {
-            let view = reads.station(&id)?;
+            let view = reads.site_view(&id)?;
             let label = format!("{} {}", view.name, view.tier.tag());
             Some((id, label))
         })
         .collect();
-    let at = shown
-        .and_then(|shown| stations.iter().position(|(id, _)| id == shown))
+    let at = site
+        .and_then(|site| stations.iter().position(|(id, _)| id == site))
         .unwrap_or(0);
     HeadView { stations, at }
 }
 
-/// Fill the head's slot: the station select.
+/// Fill the head's slot: the site select. A pick moves the site.
 fn spawn_station_select(slot: &mut ChildSpawnerCommands, view: &HeadView) {
     if view.stations.is_empty() {
         return;
     }
-    slot.spawn(head_label("Station"));
+    slot.spawn(head_label("Site"));
     let stations: Vec<GeneratedBodyId> = view.stations.iter().map(|(id, _)| id.clone()).collect();
     slot.spawn((
         Name::new(RESEARCH_STATION_SELECT),
@@ -503,12 +463,11 @@ fn spawn_station_select(slot: &mut ChildSpawnerCommands, view: &HeadView) {
         ),
     ))
     .observe(
-        move |change: On<SelectChanged>, mut runtime: ResMut<ResearchRuntime>| {
+        move |change: On<SelectChanged>, mut site: MessageWriter<ResearchCommand>| {
             if let Some(station) = stations.get(change.chosen) {
-                if runtime.station.as_ref() != Some(station) {
-                    runtime.station = Some(station.clone());
-                    runtime.picked = None;
-                }
+                site.write(ResearchCommand::Site {
+                    station: station.clone(),
+                });
             }
         },
     );
@@ -520,7 +479,7 @@ fn spawn_station_select(slot: &mut ChildSpawnerCommands, view: &HeadView) {
 /// The links go under the chips: a link that crosses a column runs behind
 /// its chips. Links of the picked node go last, so they stay whole where
 /// links share a gap: into it in the accent tone, out of it in the nav tone.
-/// A link from a done need is brighter than one from a need not done.
+/// A link from a held need is brighter than one from a need not held.
 fn spawn_tree(
     scroll: &mut ChildSpawnerCommands,
     view: &StationResearchView,
@@ -532,9 +491,7 @@ fn spawn_tree(
         .links
         .iter()
         .map(|link| {
-            let done = view
-                .node(&link.need)
-                .is_some_and(|row| row.state == NodeStateType::Done);
+            let done = view.node(&link.need).is_some_and(|row| row.level > 0);
             match picked {
                 Some(id) if *id == link.node => (3, UiColorType::Accent, link),
                 Some(id) if *id == link.need => (2, UiColorType::Nav, link),
@@ -615,10 +572,7 @@ fn spawn_tier_head(
         .filter_map(|chip| view.node(&chip.node))
         .filter(|row| row.tier == head.tier)
         .collect();
-    let done = rows
-        .iter()
-        .filter(|row| row.state == NodeStateType::Done)
-        .count();
+    let done = rows.iter().filter(|row| row.level > 0).count();
     canvas
         .spawn((
             Node {
@@ -747,7 +701,7 @@ fn spawn_queue(
         .with_children(|time| {
             time.spawn(head_label("Work time"));
             time.spawn((
-                ResearchQueueTime(None),
+                ResearchQueueTime,
                 text(clock_text(view.queue_secs(progress)), TextRole::Value),
             ));
         });
@@ -817,8 +771,8 @@ pub(crate) fn percent_done(fraction: f32) -> String {
     format!("{} %", (fraction * 100.0).floor().clamp(0.0, 100.0) as u32)
 }
 
-/// Move each bar, share and time of the shown station's running unit in
-/// place: they move every frame, and a rebuild would drop a press.
+/// Move each bar, share and time of the running unit at the site in place:
+/// they move every frame, and a rebuild would drop a press.
 #[expect(clippy::type_complexity, reason = "the moving parts in one set")]
 pub(crate) fn sync_research_runs(
     reads: ResearchReads,
@@ -834,46 +788,28 @@ pub(crate) fn sync_research_runs(
     q_card: Query<&ResearchCard>,
     mut q_arrow: Query<&mut RecipeArrow>,
 ) {
-    // The Stations hub names its station on each marker; build each named
-    // station's view once per frame.
-    let mut named: Vec<(GeneratedBodyId, Option<(StationResearchView, f32)>)> = Vec::new();
-    let mut named_view = |station: &GeneratedBodyId| {
-        if !named.iter().any(|(id, _)| id == station) {
-            let view = reads
-                .station(station)
-                .map(|view| (view, reads.head_progress(station)));
-            named.push((station.clone(), view));
-        }
-        named
-            .iter()
-            .find(|(id, _)| id == station)
-            .and_then(|(_, view)| view.clone())
-    };
-    for (ResearchQueueTime(station), mut text) in &mut q_texts.p2() {
-        let Some(station) = station else {
-            continue;
-        };
-        if let Some((view, progress)) = named_view(station) {
-            set_text(&mut text, clock_text(view.queue_secs(progress)));
-        }
-    }
-    for (ResearchLeft { station, node }, mut text) in &mut q_texts.p1() {
-        let Some(station) = station else {
-            continue;
-        };
-        if let Some((view, progress)) = named_view(station) {
-            if let Some(row) = view.node(node) {
-                set_text(&mut text, clock_text(row.left_secs(progress)));
+    // The pane's tree holds the view at the site while the pane is up;
+    // the Stations hub alone builds it here, once per frame.
+    let fresh;
+    let view = match runtime
+        .view
+        .tree
+        .as_ref()
+        .and_then(|(view, _)| view.as_ref())
+    {
+        Some(view) => view,
+        None => {
+            if q_texts.p1().is_empty() && q_texts.p2().is_empty() {
+                return;
             }
+            let Some(view) = reads.view() else {
+                return;
+            };
+            fresh = view;
+            &fresh
         }
-    }
-    let Some(station) = runtime.station.as_ref() else {
-        return;
     };
-    let Some(Some(view)) = runtime.view.tree.as_ref().map(|(view, _)| view.as_ref()) else {
-        return;
-    };
-    let progress = reads.head_progress(station);
+    let progress = reads.head_progress();
     for (ResearchBar(id), mut bar) in &mut q_bars {
         if let Some(row) = view.node(id) {
             let want = row.fraction(progress);
@@ -887,20 +823,12 @@ pub(crate) fn sync_research_runs(
             set_text(&mut text, percent_done(row.fraction(progress)));
         }
     }
-    for (ResearchLeft { node, .. }, mut text) in q_texts
-        .p1()
-        .iter_mut()
-        .filter(|(ResearchLeft { station, .. }, _)| station.is_none())
-    {
+    for (ResearchLeft(node), mut text) in &mut q_texts.p1() {
         if let Some(row) = view.node(node) {
             set_text(&mut text, clock_text(row.left_secs(progress)));
         }
     }
-    for (_, mut text) in q_texts
-        .p2()
-        .iter_mut()
-        .filter(|(ResearchQueueTime(station), _)| station.is_none())
-    {
+    for (_, mut text) in &mut q_texts.p2() {
         set_text(&mut text, clock_text(view.queue_secs(progress)));
     }
     let Some(row) = q_card
@@ -934,7 +862,7 @@ fn set_text(text: &mut Text, want: String) {
 
 /// Pick the clicked node, or clear the pick on the picked one. The second
 /// click of a double click picks the node and starts it as the detail's
-/// Research verb does: the same [`StationLedgerCommand::Research`], only
+/// Research verb does: the same [`ResearchCommand::Research`], only
 /// for a node that verb is offered on. The release of a press that panned
 /// the tree picks nothing and starts nothing.
 #[expect(
@@ -947,7 +875,7 @@ fn on_research_node(
     q_drag: Query<&ResearchTreeDrag>,
     time: Res<Time<Real>>,
     mut runtime: ResMut<ResearchRuntime>,
-    mut writer: MessageWriter<StationLedgerCommand>,
+    mut writer: MessageWriter<ResearchCommand>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
 ) {
@@ -964,10 +892,7 @@ fn on_research_node(
         runtime.picked = Some(id.clone());
         if let Some((Some(view), _)) = &runtime.view.tree {
             if view.node(id).is_some_and(|row| row.state.startable()) {
-                writer.write(StationLedgerCommand::Research {
-                    station: view.id.clone(),
-                    node: id.clone(),
-                });
+                writer.write(ResearchCommand::Research { node: id.clone() });
             }
         }
     } else {
@@ -1079,6 +1004,7 @@ impl Plugin for ResearchPanePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ResearchRuntime>();
         app.add_message::<StationLedgerCommand>();
+        app.add_message::<ResearchCommand>();
         app.add_observer(on_tree_drag_end);
         app.add_systems(
             Update,

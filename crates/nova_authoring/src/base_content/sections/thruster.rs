@@ -75,6 +75,7 @@ fn large_thruster_prototype(meshes: &BaseContentAssets, spec: LargeDriveSpec<'_>
             name: spec.name.to_string(),
             description: spec.description.to_string(),
             health: spec.health,
+            density: 1.0,
             advancement: spec.advancement,
             draw_weight: 1.0,
             build: spec.build,
@@ -129,6 +130,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 // Exposed propulsion: fragile, takes more damage per hit than
                 // an armored mount.
                 health: THRUSTER_BASE_HEALTH,
+                density: 1.0,
                 advancement: 0.0,
                 draw_weight: 1.0,
                 build: recipes::basic_thruster(),

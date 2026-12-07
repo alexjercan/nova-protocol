@@ -1,11 +1,13 @@
 //! Reference checks over one start role: its hull resolves, carries a cargo
-//! intake clear of its docking ports and advancement-0 parts only, its kit
-//! fits, and its goal has at least one step, each with a count and a reward
-//! above zero.
+//! intake clear of its docking ports and advancement-0 parts only but for
+//! its fitted perks, its kit fits, its goal has at least one step, each with
+//! a count and a reward above zero, each research grant names a known node
+//! other than the root, once, and each fitted perk names a known section on
+//! the hull, once.
 
 use std::collections::HashSet;
 
-use nova_gameplay::prelude::GameItems;
+use nova_gameplay::prelude::{GameItems, GameResearchTree, ResearchNodeDesignId};
 use nova_ship::prelude::{intake_in_dock_approach, RefitPlacedSection, SectionKind};
 
 use super::{ship::check_stock, KnownSections, KnownShipDesigns, LintIssue};
@@ -21,18 +23,24 @@ use crate::prelude::*;
 /// - an intake reaches a docking port's face, where a berthed hull parks
 ///   (see [`intake_in_dock_approach`]);
 /// - a hull section's advancement is above 0 (named by prototype id and
-///   value): the starting station builds advancement-0 parts only, so a lost
-///   one there could never be rebuilt;
+///   value) and the role does not list it in `fitted_section_perks`: the
+///   starting station builds advancement-0 parts only, so a lost one there
+///   could never be rebuilt;
+/// - a fitted perk names no known section, is listed twice, or is not on
+///   the hull;
 /// - the kit's `stock` names an item `items` does not hold, or weighs more
 ///   than the hull's hold;
 /// - the goal has no step: there is nothing to hand in;
 /// - a goal step asks for a zero count: it would read met before any work;
-/// - a goal step's reward is zero: its hand-in would pay nothing.
+/// - a goal step's reward is zero: its hand-in would pay nothing;
+/// - a research grant names a node `research` does not hold, names its
+///   root, which every run holds done, or is listed twice.
 pub fn lint_start_role(
     role: &StartRole,
     designs: &KnownShipDesigns,
     sections: &KnownSections,
     items: &GameItems,
+    research: &GameResearchTree,
     source: &str,
 ) -> Vec<LintIssue> {
     let mut issues = Vec::new();
@@ -46,6 +54,7 @@ pub fn lint_start_role(
             );
             check_intake(id, role, &resolved, source, &mut issues);
             check_advancement(id, role, &resolved, source, &mut issues);
+            check_perks(id, role, &resolved, sections, source, &mut issues);
             Some(resolved.cargo_capacity_g())
         }
         None => {
@@ -69,7 +78,68 @@ pub fn lint_start_role(
         &mut issues,
     );
     check_goal(id, &role.goal, source, &mut issues);
+    check_grants(id, &role.research_grants, research, source, &mut issues);
     issues
+}
+
+/// Refuse a fitted perk that names no known section, is listed twice, or is
+/// not on the starting hull.
+fn check_perks(
+    id: &str,
+    role: &StartRole,
+    resolved: &ResolvedShipDesign,
+    sections: &KnownSections,
+    source: &str,
+    issues: &mut Vec<LintIssue>,
+) {
+    let mut seen = HashSet::new();
+    for perk in &role.fitted_section_perks {
+        let fault = if !sections.contains(perk) {
+            "is no known section"
+        } else if !seen.insert(perk) {
+            "is listed twice"
+        } else if !resolved
+            .sections
+            .iter()
+            .any(|section| section.config.base.id == *perk)
+        {
+            "is not on the starting hull"
+        } else {
+            continue;
+        };
+        issues.push(LintIssue::error(
+            source,
+            format!("start role '{id}': fitted section perk '{perk}' {fault}"),
+        ));
+    }
+}
+
+/// Refuse a research grant of a node `research` does not hold, of its root,
+/// or listed twice.
+fn check_grants(
+    id: &str,
+    grants: &[ResearchNodeDesignId],
+    research: &GameResearchTree,
+    source: &str,
+    issues: &mut Vec<LintIssue>,
+) {
+    let root = research.root().map(|root| &root.id);
+    let mut seen = HashSet::new();
+    for grant in grants {
+        let fault = if !research.contains(grant) {
+            "is no known research node"
+        } else if Some(grant) == root {
+            "is the research root, which every run holds"
+        } else if !seen.insert(grant) {
+            "is listed twice"
+        } else {
+            continue;
+        };
+        issues.push(LintIssue::error(
+            source,
+            format!("start role '{id}': research grant '{grant}' {fault}"),
+        ));
+    }
 }
 
 /// Refuse a goal with no step, and a step whose count or reward is zero: a
@@ -153,9 +223,10 @@ fn check_intake(
     }
 }
 
-/// Refuse a start hull with a section above advancement 0: the starting
-/// station builds the parts every civilization knows, and a section above 0
-/// is not one of them, so a lost one could never be rebuilt there.
+/// Refuse a start hull with a section above advancement 0 that is not one of
+/// the role's fitted perks: the starting station builds the parts every
+/// civilization knows, and a section above 0 is not one of them, so a lost
+/// one could never be rebuilt there.
 fn check_advancement(
     id: &str,
     role: &StartRole,
@@ -168,7 +239,10 @@ fn check_advancement(
     for section in &resolved.sections {
         let a = section.config.base.advancement;
         let prototype = &section.config.base.id;
-        if a > 0.0 && seen.insert(prototype.clone()) {
+        if a > 0.0
+            && !role.fitted_section_perks.contains(prototype)
+            && seen.insert(prototype.clone())
+        {
             issues.push(LintIssue::error(
                 source,
                 format!(
@@ -214,6 +288,8 @@ mod tests {
             },
             jobs: JobMixType::Trade,
             goal: one_step_goal(RoleGoalType::KillList { hulls: 3 }),
+            research_grants: Vec::new(),
+            fitted_section_perks: Vec::new(),
             lore: String::new(),
         }
     }
@@ -227,6 +303,7 @@ mod tests {
             &ships(&["picket"]),
             &sections(&["hull"]),
             &GameItems::default(),
+            &GameResearchTree::default(),
             "test",
         );
         assert!(
@@ -236,6 +313,61 @@ mod tests {
                     && issue.message.contains("start role 'military'")
                     && issue.message.contains("'picket' has no cargo intake")),
             "{found:?}"
+        );
+    }
+
+    /// A grant of a node the tree holds passes without its prerequisite; a
+    /// grant of an unknown node, of the root or listed twice is refused by
+    /// name.
+    #[test]
+    fn a_research_grant_of_an_unknown_node_the_root_or_twice_is_refused() {
+        use nova_gameplay::prelude::{CraftTierType, ResearchGenerationType, ResearchNodeDesign};
+        let node = |id: &str, needs: &[&str]| ResearchNodeDesign {
+            id: id.into(),
+            name: id.to_string(),
+            about: id.to_string(),
+            tier: CraftTierType::T1,
+            needs: needs.iter().map(|need| (*need).into()).collect(),
+            units: 1,
+            unit_secs: 1.0,
+            packs: Default::default(),
+            effects: Vec::new(),
+            repeats: false,
+            generation: ResearchGenerationType::Always { threshold: 0.0 },
+        };
+        let tree = GameResearchTree::new([
+            node("core", &[]),
+            node("electronics", &["core"]),
+            node("mining_beam", &["electronics"]),
+        ]);
+        let grant_errors = |grants: &[&str]| -> Vec<String> {
+            let mut role = role("picket");
+            role.research_grants = grants.iter().map(|grant| (*grant).into()).collect();
+            lint_start_role(
+                &role,
+                &ships(&["picket"]),
+                &sections(&["hull"]),
+                &GameItems::default(),
+                &tree,
+                "test",
+            )
+            .into_iter()
+            .filter(|issue| {
+                issue.severity == LintSeverity::Error && issue.message.contains("research grant")
+            })
+            .map(|issue| issue.message)
+            .collect()
+        };
+        assert_eq!(grant_errors(&[]), Vec::<String>::new());
+        assert_eq!(grant_errors(&["mining_beam"]), Vec::<String>::new());
+        assert_eq!(
+            grant_errors(&["no_such_node", "core", "mining_beam", "mining_beam"]),
+            [
+                "start role 'military': research grant 'no_such_node' is no known research node",
+                "start role 'military': research grant 'core' is the research root, which every \
+                 run holds",
+                "start role 'military': research grant 'mining_beam' is listed twice",
+            ]
         );
     }
 
@@ -253,6 +385,8 @@ mod tests {
             },
             jobs: JobMixType::Trade,
             goal: one_step_goal(RoleGoalType::KillList { hulls: 3 }),
+            research_grants: Vec::new(),
+            fitted_section_perks: Vec::new(),
             lore: String::new(),
         };
         let found = lint_start_role(
@@ -260,6 +394,7 @@ mod tests {
             &KnownShipDesigns::default(),
             &KnownSections::default(),
             &GameItems::default(),
+            &GameResearchTree::default(),
             "test",
         );
         assert!(
@@ -285,6 +420,7 @@ mod tests {
                 &ships(&["picket"]),
                 &sections(&["hull"]),
                 &GameItems::default(),
+                &GameResearchTree::default(),
                 "test",
             )
             .into_iter()
@@ -347,41 +483,34 @@ mod tests {
         );
     }
 
-    /// The starting station builds advancement-0 parts only: a hull section
-    /// above advancement 0 is refused once per prototype, not once per cube.
-    #[test]
-    fn a_start_role_whose_hull_carries_a_part_above_advancement_zero_is_refused() {
+    /// The ship `flagship`, two cubes of the advancement-0.3 hull
+    /// `advanced`, over the fixture sections, `advanced` and `spare`, a
+    /// second advancement-0.3 hull no design carries.
+    fn advanced_flagship() -> (KnownShipDesigns, KnownSections) {
         use bevy::prelude::{default, Quat, Vec3};
         use nova_ship::prelude::{BaseSectionConfig, HullSectionConfig, SectionConfig};
 
         let mut configs = sections(&["hull"]).catalog().0.clone();
-        configs.push(SectionConfig {
-            base: BaseSectionConfig {
-                id: "advanced".to_string(),
-                build: fixture_recipe(),
-                advancement: 0.3,
-                draw_weight: 1.0,
-                ..default()
-            },
-            kind: SectionKind::Hull(HullSectionConfig::default()),
-        });
-        let known_sections = KnownSections::from_configs(&configs);
-
+        for id in ["advanced", "spare"] {
+            configs.push(SectionConfig {
+                base: BaseSectionConfig {
+                    id: id.to_string(),
+                    build: fixture_recipe(),
+                    advancement: 0.3,
+                    draw_weight: 1.0,
+                    ..default()
+                },
+                kind: SectionKind::Hull(HullSectionConfig::default()),
+            });
+        }
+        let cube = |id: &str, z: f32| SpaceshipSectionConfig {
+            id: id.to_string(),
+            position: Vec3::new(0.0, 0.0, z),
+            rotation: Quat::IDENTITY,
+            source: SectionSource::prototype("advanced"),
+        };
         let design = ShipDesign {
-            sections: vec![
-                SpaceshipSectionConfig {
-                    id: "a".to_string(),
-                    position: Vec3::ZERO,
-                    rotation: Quat::IDENTITY,
-                    source: SectionSource::prototype("advanced"),
-                },
-                SpaceshipSectionConfig {
-                    id: "b".to_string(),
-                    position: Vec3::new(0.0, 0.0, 1.0),
-                    rotation: Quat::IDENTITY,
-                    source: SectionSource::prototype("advanced"),
-                },
-            ],
+            sections: vec![cube("a", 0.0), cube("b", 1.0)],
             ..default()
         };
         let designs = KnownShipDesigns::from_configs(&[ShipDesignPrototype {
@@ -389,23 +518,60 @@ mod tests {
             name: "Flagship".to_string(),
             design,
         }]);
+        (designs, KnownSections::from_configs(&configs))
+    }
 
-        let found = lint_start_role(
-            &role("flagship"),
+    /// The errors `role` flying the flagship of [`advanced_flagship`] gets
+    /// whose message holds `text`.
+    fn flagship_errors(role: &StartRole, text: &str) -> Vec<String> {
+        let (designs, known_sections) = advanced_flagship();
+        lint_start_role(
+            role,
             &designs,
             &known_sections,
             &GameItems::default(),
+            &GameResearchTree::default(),
             "test",
+        )
+        .into_iter()
+        .filter(|issue| issue.severity == LintSeverity::Error && issue.message.contains(text))
+        .map(|issue| issue.message)
+        .collect()
+    }
+
+    /// The starting station builds advancement-0 parts only: a hull section
+    /// above advancement 0 is refused once per prototype, not once per cube.
+    #[test]
+    fn a_start_role_whose_hull_carries_a_part_above_advancement_zero_is_refused() {
+        let errors = flagship_errors(&role("flagship"), "needs advancement 0.3");
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("'advanced'"), "{errors:?}");
+    }
+
+    /// A fitted perk lets its own above-0 part onto the start hull; a perk
+    /// that is no known section, is listed twice or is not on the hull is
+    /// refused by name.
+    #[test]
+    fn a_fitted_section_perk_allows_its_part_and_names_a_known_hull_section_once() {
+        let mut fitted = role("flagship");
+        fitted.fitted_section_perks = vec!["advanced".to_string()];
+        assert_eq!(
+            flagship_errors(&fitted, "needs advancement"),
+            Vec::<String>::new()
         );
-        let advancement_errors: Vec<&str> = found
-            .iter()
-            .filter(|issue| {
-                issue.severity == LintSeverity::Error
-                    && issue.message.contains("needs advancement 0.3")
-            })
-            .map(|issue| issue.message.as_str())
-            .collect();
-        assert_eq!(advancement_errors.len(), 1, "{found:?}");
-        assert!(advancement_errors[0].contains("'advanced'"), "{found:?}");
+        assert_eq!(flagship_errors(&fitted, "perk"), Vec::<String>::new());
+
+        fitted.fitted_section_perks = ["no_such_section", "advanced", "advanced", "spare"]
+            .map(ToString::to_string)
+            .to_vec();
+        assert_eq!(
+            flagship_errors(&fitted, "perk"),
+            [
+                "start role 'military': fitted section perk 'no_such_section' is no known \
+                 section",
+                "start role 'military': fitted section perk 'advanced' is listed twice",
+                "start role 'military': fitted section perk 'spare' is not on the starting hull",
+            ]
+        );
     }
 }

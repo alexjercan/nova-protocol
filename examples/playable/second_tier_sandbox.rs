@@ -546,8 +546,7 @@ mod smoke {
             );
             let payment = plan_recipe_payment(
                 items,
-                // The yard holds no refit-cost research.
-                (&offered.base.build, 0),
+                &offered.base.build,
                 yard_hold,
                 yard_cr,
                 hold,
@@ -888,7 +887,7 @@ mod smoke {
             .clone();
         let payment = plan_recipe_payment(
             world.resource::<GameItems>(),
-            (&offered.base.build, 0),
+            &offered.base.build,
             &yard_books.0,
             yard_books.1,
             &own.0,

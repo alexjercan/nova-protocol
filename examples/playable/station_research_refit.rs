@@ -8,25 +8,26 @@
 //! spawns on SHOP's one collar and docks. On top of that, once you buy SHOP
 //! (it then reads `Owned station`):
 //!
-//! - SHOP holds the T1 core only, as a station at 5% advancement holds it
-//!   before its Twin PDC, so its Catalogue has no twin PDC;
+//! - SHOP holds the T1 core only, and your research holds the T1 core and
+//!   Point Defence, so SHOP's Catalogue builds the single PDC and no twin
+//!   PDC; SHOP is your research site;
 //! - SHOP takes [`PACKS`] Research packs, [`ROUNDS`] PDC rounds and the
 //!   parts of one PDC into its hold, and its balance is [`SHOP_CREDITS`];
 //!   the tender takes the parts of one twin PDC into its hold;
-//! - the world's tree restates Twin PDC and Torpedo bays as a mod restates
+//! - the world's tree restates Twin PDC and Ammo time I as a mod restates
 //!   a base node: [`UNITS`] units of [`UNIT_SECS`] s each, so the queue
 //!   ends within minutes.
 //!
 //! What to try:
 //!
-//! 1. `Tab`, the Stations tab: buy SHOP. The Research tab on SHOP: pick
-//!    Twin PDC and press Research, then Torpedo bays and Research, and
-//!    First on Torpedo bays: it runs first on SHOP's own clock;
+//! 1. `Tab`, the Stations tab: buy SHOP. The Research tab, site SHOP: pick
+//!    Twin PDC and press Research, then Ammo time I and Research, and
+//!    First on Ammo time I: it runs first on SHOP's own clock;
 //! 2. the Stations tab: Switch on SHOP. RCS moves it. The Hull tab's
 //!    Catalogue fits a PDC to SHOP from SHOP's books; raise the weapons
 //!    (RMB) and fire (LMB);
 //! 3. the Ships tab: Switch on the tender's row. Once Twin PDC is Done, the
-//!    tender's Hull tab Catalogue lists the twin PDC from SHOP's research:
+//!    tender's Hull tab Catalogue lists the twin PDC from your research:
 //!    fit it. Rename the tender with the pen beside its name on the Hull
 //!    tab;
 //! 4. the Stations tab: Switch on SHOP flies SHOP again.
@@ -37,13 +38,13 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk buys SHOP through the Stations pane's deal and stages its research,
-//! queues Twin PDC, then Torpedo bays, by Research and moves Torpedo bays
+//! queues Twin PDC, then Ammo time I, by Research and moves Ammo time I
 //! First, and checks the queue. It clicks Switch on SHOP's detail and checks
 //! the camera on SHOP, holds an RCS command until SHOP moves and another
 //! until it stops, and fits a kinetic PDC to SHOP from its own Catalogue
 //! with the ghost. It raises the weapons and holds the trigger until a round
 //! leaves, then clicks Switch on the tender's Ships row and waits for both
-//! nodes to end, Torpedo bays first. It fits the twin PDC to the tender,
+//! nodes to end, Ammo time I first. It fits the twin PDC to the tender,
 //! renames it, and clicks Switch on SHOP's detail. Holding the RCS command
 //! and the trigger writes what the player's keys write. With
 //! `NOVA_CAPTURE=1` it shoots each stage in both themes:
@@ -85,13 +86,15 @@ const PACKS: u32 = 2 * UNITS + 2;
 const ROUNDS: u32 = 400;
 /// SHOP's balance once bought: its own refit pays from it.
 const SHOP_CREDITS: u32 = 200_000;
-/// The units the restated Twin PDC and Torpedo bays take.
+/// The units the restated Twin PDC and Ammo time I take.
 const UNITS: u32 = 2;
 /// The seconds one unit takes.
 const UNIT_SECS: f32 = 10.0;
 /// The nodes the walk queues.
 const TWIN: &str = "base/twin_pdc";
-const BAYS: &str = "base/torpedo_bays";
+const AMMO: &str = "base/ammo_time_1";
+/// The node your research holds past the root, which opens the single PDC.
+const POINT_DEFENCE: &str = "base/pdc_ammo";
 /// The parts the walk fits.
 const PDC: &str = "pdc_kinetic_turret_section";
 const TWIN_PDC: &str = "pdc_twin_kinetic_turret_section";
@@ -103,7 +106,7 @@ fn main() -> bevy::app::AppExit {
         .build();
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-            "Tab, Stations: buy SHOP. Research: Twin PDC, Torpedo bays, First. Switch to SHOP, fire, Switch back, fit the twin PDC.",
+            "Tab, Stations: buy SHOP. Research: Twin PDC, Ammo time I, First. Switch to SHOP, fire, Switch back, fit the twin PDC.",
         ));
     } else {
         app.insert_resource(bevy::ecs::error::FallbackErrorHandler(
@@ -126,11 +129,12 @@ fn main() -> bevy::app::AppExit {
 }
 
 /// SHOP's research and stock, once it is yours: the T1 core only, the
-/// packs, rounds, PDC parts and credits, and the restated nodes; and the
-/// twin PDC's parts in the tender's hold.
+/// packs, rounds, PDC parts and credits, and the restated nodes; your
+/// research holds Point Defence and runs at SHOP; and the twin PDC's parts
+/// in the tender's hold.
 fn stage_shop(world: &mut World, shop: Entity) {
     let tree = world.resource::<GameResearchTree>().clone();
-    let restated = [TWIN, BAYS].map(|id| {
+    let restated = [TWIN, AMMO].map(|id| {
         let mut node = tree
             .get(&id.into())
             .expect("station_research_refit: the base tree holds the queued nodes")
@@ -146,9 +150,13 @@ fn stage_shop(world: &mut World, shop: Entity) {
         .id
         .clone()]
     .into();
-    world
-        .entity_mut(shop)
-        .insert((StationBuilds(tree.sections(&root)), StationResearch(root)));
+    let site = ships_stations_void::body_id(ships_stations_void::SHOP_ID);
+    let mut research = world.resource_mut::<PlayerResearch>();
+    research.done.insert(POINT_DEFENCE.into());
+    research.site = Some(site);
+    let own = StationResearch(root);
+    let builds = StationBuilds(tree.sections(&research.at_station(&own)));
+    world.entity_mut(shop).insert((builds, own));
     world.insert_resource(tree);
     let items = world.resource::<GameItems>().clone();
     let parts_of = |world: &World, id: &str| -> Vec<(ItemDesignId, u32)> {
@@ -334,17 +342,14 @@ mod smoke {
         }
     }
 
-    /// Record each queued node as it joins SHOP's research.
+    /// Record each queued node as it joins your research.
     pub(super) fn record_landings(world: &mut World) {
-        let Some(shop) = staged(world, SHOP_ID) else {
+        let Some(research) = world.get_resource::<PlayerResearch>() else {
             return;
         };
-        let Some(held) = world.get::<StationResearch>(shop) else {
-            return;
-        };
-        let new: Vec<String> = [BAYS, TWIN]
+        let new: Vec<String> = [AMMO, TWIN]
             .into_iter()
-            .filter(|node| held.0.contains(&ResearchNodeDesignId::from(*node)))
+            .filter(|node| research.holds(&ResearchNodeDesignId::from(*node)))
             .map(str::to_string)
             .filter(|node| !world.resource::<Walk>().landed.contains(node))
             .collect();
@@ -374,22 +379,20 @@ mod smoke {
             .expect("station_research_refit: the tender is recorded")
     }
 
-    /// SHOP's research queue, as ids.
+    /// Your research queue, as ids.
     fn shop_queue(world: &World) -> Vec<String> {
-        books(world, SHOP_ID).map_or_else(Vec::new, |books| {
-            books
-                .research_queue
-                .iter()
-                .map(ToString::to_string)
-                .collect()
-        })
+        world
+            .get_resource::<PlayerResearch>()
+            .map_or_else(Vec::new, |research| {
+                research.queue.iter().map(ToString::to_string).collect()
+            })
     }
 
-    /// Whether SHOP's research holds `node`.
-    fn shop_holds(world: &World, node: &str) -> bool {
+    /// Whether your research holds `node`.
+    fn holds(world: &World, node: &str) -> bool {
         world
-            .get::<StationResearch>(shop(world))
-            .is_some_and(|held| held.0.contains(&ResearchNodeDesignId::from(node)))
+            .get_resource::<PlayerResearch>()
+            .is_some_and(|research| research.holds(&ResearchNodeDesignId::from(node)))
     }
 
     /// Whether SHOP's catalogue builds `part`.
@@ -637,8 +640,8 @@ mod smoke {
             .add()
     }
 
-    /// Pick `node` on SHOP's Research tab and press Research, until SHOP's
-    /// queue reads `queue`.
+    /// Pick `node` on the Research tab and press Research, until your queue
+    /// reads `queue`.
     fn research(
         script: AutopilotPlugin<GameStates>,
         node: &'static str,
@@ -647,9 +650,7 @@ mod smoke {
         script
             .step(format!("research refit: pick {node}"))
             .on_enter(move |world: &mut World| {
-                let mut runtime = world.resource_mut::<ResearchRuntime>();
-                runtime.station = Some(body_id(SHOP_ID));
-                runtime.picked = Some(node.into());
+                world.resource_mut::<ResearchRuntime>().picked = Some(node.into());
                 station_void::open_pane(world, InterfacePaneType::Research);
             })
             .until(ui_node_present(RESEARCH_START))
@@ -817,23 +818,23 @@ mod smoke {
             .step("research refit: check SHOP holds the core only")
             .on_enter(|world: &mut World| {
                 assert!(
-                    !shop_holds(world, TWIN) && !shop_builds(world, TWIN_PDC),
-                    "station_research_refit: SHOP holds no Twin PDC and builds no twin PDC"
+                    !holds(world, TWIN) && !shop_builds(world, TWIN_PDC),
+                    "station_research_refit: you hold no Twin PDC and SHOP builds no twin PDC"
                 );
                 assert!(
                     shop_builds(world, PDC),
-                    "station_research_refit: SHOP's core builds the kinetic PDC"
+                    "station_research_refit: SHOP builds the kinetic PDC from Point Defence"
                 );
-                info!("station_research_refit: PASS SHOP holds the core and no twin PDC");
+                info!("station_research_refit: PASS SHOP builds the single PDC and no twin PDC");
             })
             .until(frames(1))
             .add();
         let script = research(script, TWIN, &[TWIN]);
-        let script = research(script, BAYS, &[TWIN, BAYS])
+        let script = research(script, AMMO, &[TWIN, AMMO])
             .click_named(
-                "research refit: First on Torpedo bays",
+                "research refit: First on Ammo time I",
                 RESEARCH_FIRST,
-                when(|world| shop_queue(world) == [BAYS, TWIN]),
+                when(|world| shop_queue(world) == [AMMO, TWIN]),
                 BEAT_SECS,
             )
             .step("research refit: settle the queue")
@@ -842,7 +843,7 @@ mod smoke {
             .step("research refit: check the queue")
             .on_enter(|world: &mut World| {
                 info!(
-                    "station_research_refit: PASS First runs Torpedo bays ahead of Twin PDC: {:?}",
+                    "station_research_refit: PASS First runs Ammo time I ahead of Twin PDC: {:?}",
                     shop_queue(world)
                 );
             })
@@ -971,9 +972,7 @@ mod smoke {
             );
         let script = close(script, "on the tender")
             .step("research refit: let the queue end")
-            .until(when(|world| {
-                shop_holds(world, TWIN) && shop_holds(world, BAYS)
-            }))
+            .until(when(|world| holds(world, TWIN) && holds(world, AMMO)))
             .diagnose(|world| {
                 format!(
                     "queue {:?}, landed {:?}",
@@ -988,25 +987,23 @@ mod smoke {
                 let landed = world.resource::<Walk>().landed.clone();
                 assert_eq!(
                     landed,
-                    [BAYS, TWIN],
-                    "station_research_refit: Torpedo bays ends first, then Twin PDC"
+                    [AMMO, TWIN],
+                    "station_research_refit: Ammo time I ends first, then Twin PDC"
                 );
                 assert!(
                     shop_queue(world).is_empty() && shop_builds(world, TWIN_PDC),
                     "station_research_refit: the queue is empty and SHOP builds the twin PDC"
                 );
                 info!(
-                    "station_research_refit: PASS Torpedo bays, then Twin PDC end; SHOP builds \
+                    "station_research_refit: PASS Ammo time I, then Twin PDC end; SHOP builds \
                      the twin PDC"
                 );
             })
             .until(frames(1))
             .add()
-            .step("research refit: open SHOP's research")
+            .step("research refit: open your research")
             .on_enter(|world: &mut World| {
-                let mut runtime = world.resource_mut::<ResearchRuntime>();
-                runtime.station = Some(body_id(SHOP_ID));
-                runtime.picked = None;
+                world.resource_mut::<ResearchRuntime>().picked = None;
                 station_void::open_pane(world, InterfacePaneType::Research);
             })
             .until(ui_node_present(RESEARCH_TREE))

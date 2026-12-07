@@ -13,8 +13,9 @@
 //! advancement and draw weight its section authors: a generator draws it
 //! against the other parts of its family by weight. A civilization knows the
 //! parts its generated research set opens, see [`ShipPartSnapshot::known`];
-//! the research root, which every set holds, opens a part of every family
-//! a minimum ship needs, a structural cube hull and a turret.
+//! the research every set holds ([`GameResearchTree::universal`]) opens a
+//! part of every family a minimum ship needs, a structural cube hull and a
+//! turret.
 //! A valid part that a generator cannot place is excluded. A socketed part
 //! that fires or docks down a non-cardinal lane, or through a face that
 //! carries one of its own sockets, is not excluded: it is an authoring fault,
@@ -46,7 +47,7 @@ use crate::station_layout::StationArchetypeType;
 /// The version of the canonical form [`ShipPartSnapshot::content_hash`]
 /// reads. Change it with any change to what the hash covers or how it is
 /// written, so an old pin cannot match a new form.
-const SHIP_PART_HASH_VERSION: u32 = 3;
+const SHIP_PART_HASH_VERSION: u32 = 4;
 
 /// One content pack's sections as a snapshot reads them.
 #[derive(Clone, Debug)]
@@ -228,14 +229,15 @@ pub enum ShipPartFault {
         /// The authored value.
         value: f32,
     },
-    /// The research root opens no usable part of a family every civilian or
-    /// industrial ship needs, so a civilization that holds only the root
-    /// could not build one. A hull counts only as a structural cube: a ship
+    /// The research every civilization holds
+    /// ([`GameResearchTree::universal`]) opens no usable part of a family
+    /// every civilian or industrial ship needs, so a civilization that holds
+    /// only that could not build one. A hull counts only as a structural cube: a ship
     /// spine and a station frame stand on nothing else.
     MissingFamily(ShipPartFamilyType),
-    /// The research root opens no usable turret, so a civilization that
-    /// holds only the root could not arm a ship or a station.
-    MissingRootTurret,
+    /// The research every civilization holds opens no usable turret, so a
+    /// civilization that holds only that could not arm a ship or a station.
+    MissingUniversalTurret,
     /// A weapon, thruster or mining beam fires down a lane the grid cannot
     /// keep clear, or one of those, a cargo intake or a docking port fires,
     /// opens or docks through a face that carries one of its own sockets.
@@ -262,9 +264,9 @@ pub enum ShipPartFault {
         /// Its [`StationArchetypeType::style_id`].
         style: &'static str,
     },
-    /// The research root opens no part of a family every generated station
-    /// carries, so a civilization that holds only the root could not build
-    /// one.
+    /// The research every civilization holds opens no part of a family
+    /// every generated station carries, so a civilization that holds only
+    /// that could not build one.
     MissingStationPart {
         /// The family: hull, flight computer, docking port or turret.
         family: ShipPartFamilyType,
@@ -307,13 +309,14 @@ impl fmt::Display for ShipPartFault {
             ),
             Self::MissingFamily(family) => write!(
                 f,
-                "the research root opens no usable {family} part, a structural cube for a \
-                 hull: a civilian and an industrial ship of the root alone needs one"
+                "the research every civilization holds opens no usable {family} part, a \
+                 structural cube for a hull: a civilian and an industrial ship of that research \
+                 alone needs one"
             ),
-            Self::MissingRootTurret => write!(
+            Self::MissingUniversalTurret => write!(
                 f,
-                "the research root opens no usable turret: every station and armed ship of the \
-                 root alone needs one"
+                "the research every civilization holds opens no usable turret: every station \
+                 and armed ship of that research alone needs one"
             ),
             Self::UnlanedExit { pack, id, fault } => write!(f, "section '{id}' ({pack}) {fault}"),
             Self::MissingRoleStyle { role, style } => write!(
@@ -327,8 +330,8 @@ impl fmt::Display for ShipPartFault {
             ),
             Self::MissingStationPart { family } => write!(
                 f,
-                "the research root opens no {family} part a station may carry: every \
-                 generated station needs one"
+                "the research every civilization holds opens no {family} part a station may \
+                 carry: every generated station needs one"
             ),
             Self::TooFewPalettes { count } => write!(
                 f,
@@ -355,8 +358,8 @@ impl ShipPartSnapshot {
     /// its usable parts, with the ids of the faction `palettes` the world
     /// deals to its civilizations and the merged `research` tree that
     /// decides which parts a civilization knows. Returns every pack,
-    /// definition, stat and palette fault, not only the first; the root's
-    /// families are checked once those are clear. The tree's own rules are
+    /// definition, stat and palette fault, not only the first; the families
+    /// of the universal research are checked once those are clear. The tree's own rules are
     /// the content lint's (`research_tree_faults`).
     pub fn build(
         packs: &[ShipPartPack],
@@ -486,15 +489,15 @@ impl ShipPartSnapshot {
         if !faults.is_empty() {
             return Err(faults);
         }
-        let root: BTreeSet<&str> = research
-            .root()
-            .map(|root| root.sections().collect())
-            .unwrap_or_default();
-        let rooted = || parts.iter().filter(|part| root.contains(part.id()));
+        let opened: BTreeSet<String> = research
+            .sections(&research.universal())
+            .into_iter()
+            .collect();
+        let universal = || parts.iter().filter(|part| opened.contains(part.id()));
         for family in ShipPartFamilyType::ALL {
             let floor_needed = family.required_by(ShipRoleType::Civilian)
                 || family.required_by(ShipRoleType::Industrial);
-            let open = rooted().any(|part| {
+            let open = universal().any(|part| {
                 part.family == family
                     && (family != ShipPartFamilyType::Hull || is_structural_cube(part))
             });
@@ -502,8 +505,8 @@ impl ShipPartSnapshot {
                 faults.push(ShipPartFault::MissingFamily(family));
             }
         }
-        if !rooted().any(|part| matches!(part.config.kind, SectionKind::Turret(_))) {
-            faults.push(ShipPartFault::MissingRootTurret);
+        if !universal().any(|part| matches!(part.config.kind, SectionKind::Turret(_))) {
+            faults.push(ShipPartFault::MissingUniversalTurret);
         }
         if palettes.len() < MIN_FACTION_PALETTES {
             faults.push(ShipPartFault::TooFewPalettes {
@@ -568,17 +571,18 @@ impl ShipPartSnapshot {
         self.content_hash
     }
 
-    /// The parts of `family` the research root opens, in id order: every
-    /// part every civilization knows.
-    pub(crate) fn rooted(&self, family: ShipPartFamilyType) -> impl Iterator<Item = &ShipPart> {
-        let root: BTreeSet<&str> = self
+    /// The parts of `family` the research every civilization holds opens
+    /// ([`GameResearchTree::universal`]), in id order: every part every
+    /// civilization knows.
+    pub(crate) fn universal(&self, family: ShipPartFamilyType) -> impl Iterator<Item = &ShipPart> {
+        let opened: BTreeSet<String> = self
             .research
-            .root()
-            .map(|root| root.sections().collect())
-            .unwrap_or_default();
+            .sections(&self.research.universal())
+            .into_iter()
+            .collect();
         self.parts
             .iter()
-            .filter(move |part| part.family == family && root.contains(part.id()))
+            .filter(move |part| part.family == family && opened.contains(part.id()))
     }
 
     /// The research tree the snapshot generates sets from.
@@ -598,8 +602,9 @@ impl ShipPartSnapshot {
 
     /// Every part `civilization` builds at `advancement`, in id order: the
     /// usable parts its [generated research set](Self::generated_research)
-    /// opens. The set holds the root, so every family the root opens a part
-    /// of has a known one, a structural cube hull and a turret among them.
+    /// opens. The set holds the universal research, so every family it opens
+    /// a part of has a known one, a structural cube hull and a turret among
+    /// them.
     pub fn known(&self, civilization: CivilizationId, advancement: f32) -> Vec<&ShipPart> {
         let set = self.generated_research(civilization, advancement);
         let opened: BTreeSet<String> = self.research.sections(&set).into_iter().collect();
@@ -849,7 +854,8 @@ fn for_each_muzzle_rate(joint: &TurretJoint, visit: &mut impl FnMut(f32)) {
 /// FNV-1a 64 over the version, then every effective section in id order as
 /// its id, its source and its RON form, then every palette id in order, then
 /// every research node in tree order as what generation reads of it (id,
-/// needs, generation, opened sections), each closed by a zero byte.
+/// needs, generation, opened sections each with its conditional node or
+/// none), each closed by a zero byte.
 fn content_hash(
     effective: &[(&str, &SectionConfig)],
     palettes: &[FactionPaletteDesignId],
@@ -875,8 +881,13 @@ fn content_hash(
             ResearchGenerationType::Drawn { threshold } => (b'D', threshold),
         };
         hash = hash.write(&[kind]).write(&threshold.to_le_bytes());
-        for section in node.sections() {
-            hash = hash.write(section.as_bytes()).write(&[0]);
+        for (section, with) in node.section_grants() {
+            let with = with.map_or("", ResearchNodeDesignId::as_str);
+            hash = hash
+                .write(section.as_bytes())
+                .write(&[0])
+                .write(with.as_bytes())
+                .write(&[0]);
         }
         hash = hash.write(&[0]);
     }
@@ -1047,7 +1058,7 @@ mod tests {
     }
 
     /// The minimum flyable civilian and industrial set, with the turret the
-    /// research root must open.
+    /// universal research must open.
     fn floor() -> Vec<SectionConfig> {
         vec![
             hull("hull"),
@@ -1339,10 +1350,11 @@ mod tests {
         );
     }
 
-    /// A catalog whose research root opens no turret is refused: the root
-    /// is in every station's set, so it alone keeps a gun on each station.
+    /// A catalog whose universal research opens no turret is refused: that
+    /// research is in every station's set, so it alone keeps a gun on each
+    /// station.
     #[test]
-    fn a_research_root_that_opens_no_turret_is_refused() {
+    fn a_universal_research_that_opens_no_turret_is_refused() {
         let mut sections = floor();
         sections.retain(|section| section.base.id != "pdc");
         let mut late = pdc("late_pdc");
@@ -1351,7 +1363,7 @@ mod tests {
 
         assert_eq!(
             faults(&[pack("base", &[], sections)]),
-            [ShipPartFault::MissingRootTurret]
+            [ShipPartFault::MissingUniversalTurret]
         );
     }
 

@@ -664,8 +664,7 @@ mod smoke {
         )
     }
 
-    /// What Place pays for `part` from the live holds and balances, with no
-    /// research bonus: the void gives none.
+    /// What Place pays for `part` from the live holds and balances.
     fn payment_of(world: &mut World, part: &str) -> RecipePayment {
         let station = station_void::station_root(world, STATION_ID)
             .expect("hull_page_sandbox: the waystation is up");
@@ -681,7 +680,7 @@ mod smoke {
             .clone();
         plan_recipe_payment(
             world.resource::<GameItems>(),
-            (&recipe, 0),
+            &recipe,
             &stock,
             stock_cr,
             &own,

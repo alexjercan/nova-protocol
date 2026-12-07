@@ -57,7 +57,7 @@ mod wake;
 pub use firing::RailgunFired;
 use firing::*;
 pub(crate) use firing::{
-    RailgunSectionChargeSound, RailgunSectionFireSound, RailgunSlugImpactSound,
+    piloted_rail_scale, RailgunSectionChargeSound, RailgunSectionFireSound, RailgunSlugImpactSound,
 };
 use impact::on_slug_impact_flash;
 use render::*;

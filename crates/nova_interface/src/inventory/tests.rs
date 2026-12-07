@@ -1689,6 +1689,7 @@ fn a_station_the_player_owns_away_is_a_read_only_source() {
         ShipCredits(900),
         hold(7),
         StationResearch::default(),
+        StationAdvancement(0.0),
         GlobalTransform::default(),
     ));
     dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);

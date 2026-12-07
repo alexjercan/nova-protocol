@@ -115,6 +115,7 @@ fn railgun_lance_prototype(meshes: &BaseContentAssets, spec: LanceSpec<'_>) -> S
             name: spec.name.to_string(),
             description: spec.description.to_string(),
             health: RAILGUN_BASE_HEALTH,
+            density: 1.0,
             advancement: spec.advancement,
             draw_weight: spec.draw_weight,
             build: spec.build,

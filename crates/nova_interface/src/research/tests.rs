@@ -1,11 +1,10 @@
-//! The Research pane's pure reads: node states, the station's research
-//! view, the default station and the select order.
+//! The Research pane's pure reads: node states, the research at the site
+//! and the select order.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::{prelude::*, test_support::test_items};
-use nova_world_base::prelude::StationLedger;
 
 use super::*;
 
@@ -40,6 +39,7 @@ fn node(
             [(pack(), 2)].into()
         },
         effects,
+        repeats: false,
         generation: ResearchGenerationType::Always { threshold: 0.0 },
     }
 }
@@ -52,7 +52,7 @@ fn tree() -> GameResearchTree {
             "root",
             &[],
             1,
-            vec![ResearchEffectType::UnlockTier(CraftTierType::T1)],
+            vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
         ),
         node(
             "bays",
@@ -81,14 +81,17 @@ fn held(ids: &[&str]) -> StationResearch {
     StationResearch(ids.iter().map(|each| id(each)).collect::<BTreeSet<_>>())
 }
 
-fn ledger(queue: &[&str], units: &[(&str, u32)]) -> StationLedger {
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
-    ledger.research_queue = queue.iter().map(|each| id(each)).collect();
-    ledger.research_units = units
-        .iter()
-        .map(|(each, count)| (id(each), *count))
-        .collect();
-    ledger
+/// The player's research: `done`, `queue` and the units kept of `units`.
+fn player(done: &[&str], queue: &[&str], units: &[(&str, u32)]) -> PlayerResearch {
+    PlayerResearch {
+        done: held(done).0,
+        queue: queue.iter().map(|each| id(each)).collect(),
+        units: units
+            .iter()
+            .map(|(each, count)| (id(each), *count))
+            .collect(),
+        ..PlayerResearch::default()
+    }
 }
 
 fn hold(packs: u32) -> ShipInventory {
@@ -102,13 +105,12 @@ fn hold(packs: u32) -> ShipInventory {
 }
 
 #[test]
-fn each_node_reads_its_state_from_the_set_the_queue_and_the_hold() {
+fn each_node_reads_its_state_from_the_player_research_and_the_site_hold() {
     let tree = tree();
-    let held = held(&["root"]);
-    let state = |ledger: &StationLedger, packs: u32, node: &str| {
-        node_state(&tree, &held, ledger, &hold(packs), &id(node))
+    let state = |research: &PlayerResearch, packs: u32, node: &str| {
+        node_state(&tree, research, &hold(packs), &id(node))
     };
-    let queued = ledger(&["speed", "bays"], &[]);
+    let queued = player(&["root"], &["speed", "bays"], &[]);
     assert_eq!(state(&queued, 2, "root"), NodeStateType::Done);
     assert_eq!(state(&queued, 2, "speed"), NodeStateType::Running);
     assert_eq!(
@@ -118,25 +120,24 @@ fn each_node_reads_its_state_from_the_set_the_queue_and_the_hold() {
     );
     assert_eq!(state(&queued, 2, "bays"), NodeStateType::Queued(2));
     assert_eq!(state(&queued, 2, "t2"), NodeStateType::Locked);
-    let empty = ledger(&[], &[]);
+    let empty = player(&["root"], &[], &[]);
     assert_eq!(state(&empty, 2, "bays"), NodeStateType::Ready);
     assert_eq!(NodeStateType::Queued(2).place(), Some(2));
     assert_eq!(NodeStateType::Blocked.place(), Some(1));
     assert_eq!(NodeStateType::Ready.place(), None);
 }
 
+/// The view at the site reads the player's units and queue against the
+/// site's hold, and the bonuses of the site's own set and the player's.
 #[test]
-fn the_station_view_counts_the_queue_packs_and_the_bonuses() {
+fn the_site_view_counts_the_queue_packs_and_the_player_bonuses() {
     let tree = tree();
     let items = test_items();
     let view = station_research(
         (&tree, &items),
         (&station("yard"), "YARD".to_string()),
-        (
-            &held(&["root", "speed"]),
-            &ledger(&["bays", "t2"], &[("bays", 1)]),
-            &hold(5),
-        ),
+        (&held(&["root"]), StationAdvancement(0.0), &hold(5)),
+        &player(&["root", "speed"], &["bays", "t2"], &[("bays", 1)]),
     );
     assert_eq!(view.queue, [id("bays"), id("t2")]);
     let bays = view.node(&id("bays")).expect("bays is in the tree");
@@ -159,31 +160,6 @@ fn the_station_view_counts_the_queue_packs_and_the_bonuses() {
     // Bays: 3 units left, half of one running; T2: 2 units.
     assert_eq!(view.queue_secs(0.5), (2.5 + 2.0) * 30.0);
     assert_eq!(bays.fraction(0.5), 1.5 / 4.0);
-}
-
-#[test]
-fn the_tab_opens_on_the_flown_then_the_docked_then_the_last_then_the_first_station() {
-    let (home, yard, depot) = (station("home"), station("yard"), station("depot"));
-    let owned = [home.clone(), yard.clone(), depot.clone()];
-    let lost = station("lost");
-    assert_eq!(
-        default_station(Some(&depot), Some(&yard), Some(&home), &owned),
-        Some(depot.clone())
-    );
-    assert_eq!(
-        default_station(None, Some(&yard), Some(&home), &owned),
-        Some(yard.clone())
-    );
-    assert_eq!(
-        default_station(None, None, Some(&depot), &owned),
-        Some(depot.clone())
-    );
-    assert_eq!(
-        default_station(None, None, Some(&lost), &owned),
-        Some(home.clone()),
-        "a station no longer owned falls to the first owned"
-    );
-    assert_eq!(default_station(None, None, None, &[]), None);
 }
 
 #[test]
@@ -219,7 +195,8 @@ fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_
     let view = station_research(
         (&tree, &items),
         (&station("yard"), "YARD".to_string()),
-        (&held(&["root"]), &ledger(&["bays", "speed"], &[]), &hold(9)),
+        (&held(&["root"]), StationAdvancement(0.0), &hold(9)),
+        &player(&["root"], &["bays", "speed"], &[]),
     );
     let bays = view.node(&id("bays")).expect("bays is in the tree");
     assert_eq!(

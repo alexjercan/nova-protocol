@@ -26,7 +26,7 @@ use crate::{
 pub(crate) struct ShipStats {
     /// The attitude envelope, or `None` while the hull has no sections.
     pub(crate) envelope: Option<AttitudeEnvelope>,
-    /// Hull mass in tonnes, at the only density a section has.
+    /// Hull mass in tonnes: each section's collider volume times its density.
     pub(crate) mass: f32,
     /// Summed thruster magnitude.
     pub(crate) thrust: f32,
@@ -48,14 +48,12 @@ pub(crate) fn preview_stats(parts: &[(Vec3, Quat, SectionConfig)]) -> ShipStats 
         return ShipStats::default();
     }
 
-    // Density 1.0, the only density a section has: a section is solid ship, so
-    // its mass IS its collider volume (`base_section.rs:376`).
     let properties = hull_mass_properties(parts.iter().map(|(position, rotation, config)| {
         (
             *position,
             *rotation,
             config.base.collider.unwrap_or_default().to_collider(),
-            1.0,
+            config.base.density,
         )
     }));
     let arm = structural_arm(

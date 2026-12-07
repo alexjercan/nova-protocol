@@ -1,10 +1,13 @@
 //! Structural checks over a scenario's ships and their section configs.
 
+use std::collections::BTreeSet;
+
 use bevy::prelude::Vec3;
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{
-    kg_text, plan_recipe_requirements, AssetRef, CraftStationAt, CraftTierType, GameItems,
-    GameRecipes, GameResearchTree, ItemCategoryType, ShipInventoryStock, StationResearch,
+    kg_text, plan_recipe_requirements, ship_recipes, AssetRef, CraftStationAt, CraftTierType,
+    GameItems, GameRecipes, GameResearchTree, ItemCategoryType, ShipInventoryStock,
+    StationResearch,
 };
 use nova_ship::prelude::{
     candidate_link_point_mates, derive_link_point_graph, duplicate_muzzle_id, muzzle_ids,
@@ -357,10 +360,11 @@ pub fn lint_section_recipe(
 }
 
 /// The craft sites a section recipe's full expansion is judged at: no
-/// station, each station design in `stations`, and per tier band every node
-/// of that band or below, the research a station reaches as it researches
-/// up the tree. Each band set is a research state a station can hold: the
-/// research tree refuses a node whose band is below a need's. Sites that
+/// station, each station design in `stations` at its advancement, and per
+/// research band every node of that band or below at the band's floor: the
+/// most research a station of that tier can hold.
+/// Each band set is a research state a station can hold: the research tree
+/// refuses a node whose band is below a need's. Sites that
 /// open the same recipes at the same tier are one site. A station naming a
 /// node `tree` does not hold is skipped; its own lint refuses it.
 ///
@@ -373,17 +377,30 @@ pub fn section_craft_sites<'a>(
 ) -> Vec<Option<CraftStationAt>> {
     let authored = stations
         .into_iter()
-        .map(|design| design.research.iter().cloned().collect())
-        .filter(|set: &std::collections::BTreeSet<_>| set.iter().all(|id| tree.get(id).is_some()));
+        .map(|design| {
+            (
+                design.research.iter().cloned().collect(),
+                design.advancement,
+            )
+        })
+        .filter(|(set, _): &(BTreeSet<_>, f32)| set.iter().all(|id| tree.get(id).is_some()));
     let bands = CraftTierType::ALL.into_iter().map(|band| {
-        tree.iter()
-            .filter(|node| node.tier <= band)
-            .map(|node| node.id.clone())
-            .collect()
+        (
+            tree.iter()
+                .filter(|node| node.tier <= band)
+                .map(|node| node.id.clone())
+                .collect(),
+            band.floor(),
+        )
     });
     let mut sites = vec![None];
-    for set in authored.chain(bands) {
-        let site = Some(CraftStationAt::new(tree, &StationResearch(set), false));
+    for (set, advancement) in authored.chain(bands) {
+        let site = Some(CraftStationAt::new(
+            tree,
+            &StationResearch(set),
+            StationAdvancement(advancement),
+            None,
+        ));
         if !sites.contains(&site) {
             sites.push(site);
         }
@@ -394,8 +411,10 @@ pub fn section_craft_sites<'a>(
 /// One Error when the full expansion of `config`'s build recipe at one of
 /// `sites` ([`section_craft_sites`]) is refused, for the first such site: a
 /// step past the batch limit of one Make, which the Catalogue's Recipe and
-/// Craft plan with [`plan_recipe_requirements`]. A part count of zero is
-/// [`lint_section_recipe`]'s finding and is not judged here.
+/// Craft plan with [`plan_recipe_requirements`]. Every ship recipe runs on
+/// board here, as for a player who holds every node that opens one: the
+/// longest expansion. A part count of zero is [`lint_section_recipe`]'s
+/// finding and is not judged here.
 pub fn lint_section_requirements(
     config: &SectionConfig,
     recipes: &GameRecipes,
@@ -407,10 +426,11 @@ pub fn lint_section_requirements(
     if parts.values().any(|count| *count == 0) {
         return Vec::new();
     }
+    let aboard = ship_recipes(recipes, &GameResearchTree::default(), &BTreeSet::new());
     sites
         .iter()
         .find_map(|site| {
-            let refusal = plan_recipe_requirements(recipes, parts, site.as_ref()).err()?;
+            let refusal = plan_recipe_requirements(recipes, parts, &aboard, site.as_ref()).err()?;
             let at = match site {
                 None => "with no station".to_string(),
                 Some(at) => format!("at a {} station with {} recipes", at.tier, at.recipes.len()),
@@ -504,9 +524,12 @@ pub fn lint_section_config(config: &SectionConfig, source: &str) -> Vec<LintIssu
     issues
 }
 
-/// The generated-part tier every section authors: `advancement` finite in
-/// `[0, 1]`, and `health` and `draw_weight` finite and positive. The open world's part
-/// snapshot refuses the same values at arming (`ShipPartFault::InvalidStat`).
+/// The physical and generated-part numbers every section authors:
+/// `advancement` finite in `[0, 1]`; `health`, `draw_weight` and `density`
+/// finite and positive; and the collider's mass at that density finite and
+/// positive, so avian can move the section. The open world's part snapshot
+/// refuses the same advancement, health and draw weight at arming
+/// (`ShipPartFault::InvalidStat`).
 fn check_part_tier(config: &SectionConfig, source: &str, issues: &mut Vec<LintIssue>) {
     let id = config.base.id.as_str();
     let advancement = config.base.advancement;
@@ -532,6 +555,24 @@ fn check_part_tier(config: &SectionConfig, source: &str, issues: &mut Vec<LintIs
             source,
             format!(
                 "section '{id}': draw_weight must be a finite positive number, got {draw_weight}"
+            ),
+        ));
+    }
+    let density = config.base.density;
+    if !(density.is_finite() && density > 0.0) {
+        issues.push(LintIssue::error(
+            source,
+            format!("section '{id}': density must be a finite positive number, got {density}"),
+        ));
+        return;
+    }
+    let mass = config.base.mass();
+    if !(mass.is_finite() && mass > 0.0) {
+        issues.push(LintIssue::error(
+            source,
+            format!(
+                "section '{id}': collider mass at density {density} must be a finite positive \
+                 number of tonnes, got {mass}"
             ),
         ));
     }
@@ -1357,47 +1398,66 @@ mod tests {
     use super::*;
     use crate::lint::fixtures::*;
 
-    /// Every section authors its generated-part tier: an advancement outside
-    /// `[0, 1]`, a non-positive draw weight or a non-positive health is an
-    /// error, and the common `0.0` / `1.0` / `1.0` set passes.
+    /// Every section authors its generated-part tier and its density: an
+    /// advancement outside `[0, 1]`, a non-positive draw weight, health or
+    /// density, or a collider whose mass at that density is not a finite
+    /// positive number is an error, and the common `0.0` / `1.0` / `1.0` /
+    /// `1.0` set passes.
     #[test]
-    fn a_section_tier_outside_its_range_is_an_error() {
+    fn a_section_tier_or_density_outside_its_range_is_an_error() {
         use nova_ship::prelude::{
-            BaseSectionConfig, HullSectionConfig, SectionConfig, SectionKind,
+            BaseSectionConfig, HullSectionConfig, SectionCollider, SectionConfig, SectionKind,
         };
 
-        let tiered = |advancement: f32, draw_weight: f32, health: f32| SectionConfig {
-            base: BaseSectionConfig {
-                id: "plate".to_string(),
-                advancement,
-                draw_weight,
-                health,
-                ..default()
-            },
-            kind: SectionKind::Hull(HullSectionConfig::default()),
-        };
-        assert!(errors(&lint_section_config(&tiered(0.0, 1.0, 1.0), "plate")).is_empty());
-        assert!(errors(&lint_section_config(&tiered(1.0, 0.1, 0.5), "plate")).is_empty());
-        for (advancement, draw_weight, health, needle) in [
-            (1.5, 1.0, 1.0, "advancement"),
-            (-0.1, 1.0, 1.0, "advancement"),
-            (f32::NAN, 1.0, 1.0, "advancement"),
-            (0.0, 0.0, 1.0, "draw_weight"),
-            (0.0, -1.0, 1.0, "draw_weight"),
-            (0.0, f32::INFINITY, 1.0, "draw_weight"),
-            (0.0, 1.0, 0.0, "health"),
-            (0.0, 1.0, -5.0, "health"),
-            (0.0, 1.0, f32::NAN, "health"),
+        let tiered =
+            |advancement: f32, draw_weight: f32, health: f32, density: f32| SectionConfig {
+                base: BaseSectionConfig {
+                    id: "plate".to_string(),
+                    advancement,
+                    draw_weight,
+                    health,
+                    density,
+                    ..default()
+                },
+                kind: SectionKind::Hull(HullSectionConfig::default()),
+            };
+        assert!(errors(&lint_section_config(&tiered(0.0, 1.0, 1.0, 1.0), "plate")).is_empty());
+        assert!(errors(&lint_section_config(&tiered(1.0, 0.1, 0.5, 1.5), "plate")).is_empty());
+        for (advancement, draw_weight, health, density, needle) in [
+            (1.5, 1.0, 1.0, 1.0, "advancement"),
+            (-0.1, 1.0, 1.0, 1.0, "advancement"),
+            (f32::NAN, 1.0, 1.0, 1.0, "advancement"),
+            (0.0, 0.0, 1.0, 1.0, "draw_weight"),
+            (0.0, -1.0, 1.0, 1.0, "draw_weight"),
+            (0.0, f32::INFINITY, 1.0, 1.0, "draw_weight"),
+            (0.0, 1.0, 0.0, 1.0, "health"),
+            (0.0, 1.0, -5.0, 1.0, "health"),
+            (0.0, 1.0, f32::NAN, 1.0, "health"),
+            (0.0, 1.0, 1.0, 0.0, "density"),
+            (0.0, 1.0, 1.0, -1.0, "density"),
+            (0.0, 1.0, 1.0, f32::NAN, "density"),
+            (0.0, 1.0, 1.0, f32::INFINITY, "density"),
         ] {
-            let issues = lint_section_config(&tiered(advancement, draw_weight, health), "plate");
+            let issues =
+                lint_section_config(&tiered(advancement, draw_weight, health, density), "plate");
             let errs = errors(&issues);
             assert_eq!(
                 errs.len(),
                 1,
-                "{advancement} / {draw_weight} / {health}: {issues:?}"
+                "{advancement} / {draw_weight} / {health} / {density}: {issues:?}"
             );
             assert!(errs[0].message.contains(needle), "{issues:?}");
         }
+
+        // A finite density on a collider too large to weigh.
+        let mut huge = tiered(0.0, 1.0, 1.0, 2.0);
+        huge.base.collider = Some(SectionCollider::Cuboid {
+            size: Vec3::splat(1e20),
+        });
+        let issues = lint_section_config(&huge, "plate");
+        let errs = errors(&issues);
+        assert_eq!(errs.len(), 1, "{issues:?}");
+        assert!(errs[0].message.contains("collider mass"), "{issues:?}");
     }
 
     #[test]

@@ -118,11 +118,14 @@ mod page;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
+
 use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
 use nova_events::prelude::{
     CreditChangeCauseType, GeneratedBodyId, JobDropCauseType, Meters, SectorCoord,
 };
 use nova_gameplay::prelude::*;
+use nova_ship::prelude::CraftStations;
 use nova_sound::prelude::*;
 use nova_ui::{prelude::*, screen::drive_wheel_scroll};
 use nova_world_base::prelude::{record_merit, PlayerHull};
@@ -867,12 +870,14 @@ pub(crate) fn cost_hint(cost_cr: u64) -> String {
 /// The most of an item the sources list for a short job.
 const SOURCES_MAX: usize = 4;
 
-/// Where a short `item` comes from: each ship recipe that makes it, with the
+/// Where a short `item` comes from: each recipe in `aboard`, the ship
+/// recipes the player's research runs on board, that makes it, with the
 /// units the hold and the balance cover now, then each charted station whose
 /// last seen stock holds it, with the units it had.
 fn item_sources(
     item: &ItemDesignId,
     recipes: Option<&GameRecipes>,
+    aboard: &BTreeSet<RecipeDesignId>,
     chart: &Chart,
     hold: Option<&ShipInventory>,
     own_cr: u32,
@@ -880,12 +885,11 @@ fn item_sources(
     let crafted = recipes.into_iter().flat_map(|recipes| {
         recipes
             .iter()
-            .filter(|recipe| {
-                recipe.output_item() == item && matches!(recipe.site, CraftSiteType::Ship)
-            })
+            .filter(|recipe| recipe.output_item() == item && aboard.contains(&recipe.id))
             .map(|recipe| {
                 let max = hold.map_or(0, |hold| {
-                    craft_batches_max(recipe, false, hold, own_cr) * recipe.output_count()
+                    craft_batches_max(recipe, CraftModeType::Ship, false, hold, own_cr)
+                        * recipe.output_count()
                 });
                 KvLine {
                     label: "Craft on your ship".to_string(),
@@ -925,10 +929,11 @@ fn update_jobs_pane(
     mut commands: Commands,
     mut runtime: ResMut<JobsRuntime>,
     icons: Res<InterfaceIcons>,
-    (items, table, recipes): (
+    (items, table, recipes, crafts): (
         Option<Res<GameItems>>,
         Option<Res<GamePriceTable>>,
         Option<Res<GameRecipes>>,
+        CraftStations,
     ),
     (chart, jobs, postings, clock, edge, progress, record, encounters): (
         Res<Chart>,
@@ -1344,7 +1349,14 @@ fn update_jobs_pane(
                 Some((item, count))
                     if have < count && !done && !matches!(job.kind, JobType::Recover { .. }) =>
                 {
-                    item_sources(item, recipes.as_deref(), &chart, hold, own_cr.unwrap_or(0))
+                    item_sources(
+                        item,
+                        recipes.as_deref(),
+                        &crafts.ship_recipes(),
+                        &chart,
+                        hold,
+                        own_cr.unwrap_or(0),
+                    )
                 }
                 _ => Vec::new(),
             };

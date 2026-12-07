@@ -936,9 +936,9 @@ next shift a Repeat hire pays, raises one, for the player only, with
 `cause: EscortHire`: the fee goes to no one. A Switch moves no credits and
 raises none of these events. A station buy raises
 one, for the player only, with `cause: StationBuy`: the price goes to the
-civilization, so the station's purse does not move. Each batch of a `Station`
-recipe raises one per party with `cause: Craft`, the ship paying the fee and
-the station paid; a `Ship` recipe moves no credits. An
+civilization, so the station's purse does not move. A Craft that pays
+station fees raises one per party with `cause: Craft`, the ship paying the
+fees and the station paid; a step that runs on board moves no credits. An
 SOS rescue raises one, for the player only, with `cause: Rescue`, when the
 station answers: the whole charge, fee and rebuilds together. Its
 `OnRebuilt` events, raised at the same answer, each carry that section's

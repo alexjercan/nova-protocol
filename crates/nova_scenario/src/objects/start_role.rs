@@ -9,7 +9,8 @@
 //! (`lint_start_role`) refuses a hull no visible ship design carries, a hull
 //! with no cargo intake or with an intake where a berthed ship parks, a hull
 //! section above advancement 0, an unknown kit item, a kit the hull's hold
-//! cannot carry, and a goal with no step, a zero count or a zero reward.
+//! cannot carry, a goal with no step, a zero count or a zero reward, and a
+//! research grant of an unknown node, of the root or listed twice.
 //!
 //! New Game's Create and Load insert the [`OpenWorldSession`]: the seed and
 //! the role the player picked. The `SpawnStartRole` action reads it and
@@ -19,7 +20,9 @@ use std::collections::BTreeMap;
 
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, Meters3};
-use nova_gameplay::prelude::{JobMixType, RoleIconType, SectionClass, ShipInventoryStock};
+use nova_gameplay::prelude::{
+    JobMixType, ResearchNodeDesignId, RoleIconType, SectionClass, ShipInventoryStock,
+};
 use nova_input::prelude::InputSource;
 use nova_ship::prelude::{section_default_bindings, SectionKind, MINING_KEYS};
 
@@ -210,8 +213,10 @@ impl std::fmt::Display for StartRoleDesignId {
 ///
 /// Every field is required in RON. A hull no visible ship design carries, a
 /// hull with no cargo intake or with an intake where a berthed ship parks, an
-/// unknown kit item, a kit heavier than the hull's hold and a goal with no
-/// step, a zero count or a zero reward are refused at lint, see
+/// unknown kit item, a kit heavier than the hull's hold, a goal with no
+/// step, a zero count or a zero reward, a research grant of an unknown
+/// node, of the root or listed twice, and a hull section above advancement
+/// 0 that is not a valid fitted perk are refused at lint and load, see
 /// `lint_start_role`.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -233,6 +238,19 @@ pub struct StartRole {
     pub jobs: JobMixType,
     /// The role's charter: a finite chain of steps.
     pub goal: RoleGoal,
+    /// The research nodes the player holds from the New Game on, each
+    /// alone: a grant is not done research and holds none of the node's
+    /// prerequisites. Empty for a role with no grant. A grant of a node
+    /// the research tree does not hold, of its root, or listed twice is
+    /// refused at lint.
+    pub research_grants: Vec<ResearchNodeDesignId>,
+    /// The section prototype ids the role's starting hull may fit above
+    /// advancement 0: the role's fitted perk. It only allows the first fit;
+    /// it grants no research, so a lost one is placed again only once the
+    /// research that opens it is held. Empty for a role with none. An id
+    /// that is no known section, listed twice or not on the starting hull
+    /// is refused at lint and load.
+    pub fitted_section_perks: Vec<String>,
     /// Background text for the role.
     pub lore: String,
 }

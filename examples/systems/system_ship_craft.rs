@@ -2,9 +2,10 @@
 //! refuses undocked and its queued step waits there.
 //!
 //! The player's hull floats alone in a void: a controller over a hull block
-//! (the hold), a port on its nose and a drive on its tail. THE HOLD AND THE
-//! BALANCE ARE DISCLOSED FIXTURE STATE: two iron plate, one graphite and
-//! 100 cr. The walk makes one batch of the base `base/pdc_round` recipe
+//! (the hold), a port on its nose and a drive on its tail. THE HOLD, THE
+//! BALANCE AND THE RESEARCH ARE DISCLOSED FIXTURE STATE: two iron plate, one
+//! graphite, 100 cr, and Point Defence (`base/pdc_ammo`), the node that opens
+//! PDC rounds on board. The walk makes one batch of the base `base/pdc_round` recipe
 //! through the Craft view's command, lets the flight clock run it, then asks
 //! for the base `base/steel` Station recipe, pushes a Station step onto
 //! the undocked ship's queue and finally cancels it.
@@ -40,6 +41,10 @@ const PLAYER_ID: &str = "player_spaceship";
 /// The base Ship recipe and the base Station recipe the walk runs.
 const SHIP_RECIPE: &str = "base/pdc_round";
 const STATION_RECIPE: &str = "base/steel";
+
+/// The node that opens [`SHIP_RECIPE`] on board, which the fixture player
+/// holds.
+const POINT_DEFENCE: &str = "base/pdc_ammo";
 
 /// Item ids of the base PDC round recipe: one iron plate and one graphite
 /// make 150 rounds. The base steel takes two iron plate and a graphite.
@@ -260,7 +265,17 @@ mod walk {
         }
     }
 
+    /// Disclosed fixture state: the player holds Point Defence, so PDC
+    /// rounds craft on board.
+    fn hold_point_defence(world: &mut World) {
+        let tree = world.resource::<GameResearchTree>().clone();
+        let mut research = PlayerResearch::new(&tree, &[]);
+        research.done.insert(POINT_DEFENCE.into());
+        world.insert_resource(research);
+    }
+
     fn assert_the_fixture(world: &mut World) {
+        hold_point_defence(world);
         assert_eq!(hold(world), (HOLD_IRON, HOLD_STONE, 0));
         assert_eq!(credits(world), PLAYER_CREDITS);
         assert!(
@@ -333,6 +348,7 @@ mod walk {
     fn station_step() -> CraftPlanStep {
         CraftPlanStep {
             recipe: STATION_RECIPE.into(),
+            mode: CraftModeType::Station,
             batches: 1,
             feeds: Default::default(),
             held: [(IRON.into(), 2), (STONE.into(), 1)].into(),

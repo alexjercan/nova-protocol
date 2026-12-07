@@ -35,15 +35,9 @@ pub mod prelude {
         base_section, preview_section, section_body, section_colliders_overlap, BaseSectionConfig,
         DestroySound, GameSections, PlacedSectionCollider, RenderMeshTransform, SectionBuildConfig,
         SectionCollider, SectionConfig, SectionFootprint, SectionKind, SectionRenderMeshTransform,
-        SectionRenderOf, SECTION_DENSITY, SECTION_OVERLAP_EPSILON,
+        SectionRenderOf, SECTION_OVERLAP_EPSILON,
     };
 }
-
-/// The density [`base_section`] hands avian for every section. Never
-/// authorable: a section is solid ship, so its mass is the volume of its
-/// [`SectionCollider`]. One mass unit is one tonne: a solid 1x1x1 cell weighs
-/// 1 t.
-pub const SECTION_DENSITY: f32 = 1.0;
 
 /// Authorable physics collider for a section. Content omits it and gets the unit
 /// cube every section carried before this was configurable, so existing files
@@ -53,12 +47,12 @@ pub const SECTION_DENSITY: f32 = 1.0;
 /// authored is what avian builds: `Cuboid.size` is the FULL side length on each
 /// axis (not half-extents), and `Capsule`/`Cylinder` extend along local Y.
 ///
-/// Physical note: a section is solid ship, so [`base_section`] hands avian
-/// [`SECTION_DENSITY`] and the volume of the shape here IS the section's mass
-/// ([`SectionCollider::mass`]). A
-/// larger collider therefore makes a heavier section - intended, but worth
-/// knowing when tuning handling, and the reason the box is authored rather than
-/// taken from the render mesh.
+/// Physical note: [`base_section`] hands avian the authored
+/// [`BaseSectionConfig::density`], so a section's mass is the volume of the
+/// shape here times that density ([`BaseSectionConfig::mass`]). A larger
+/// collider therefore makes a heavier section - intended, but worth knowing
+/// when tuning handling, and the reason the box is authored rather than taken
+/// from the render mesh.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum SectionCollider {
@@ -107,10 +101,10 @@ impl SectionCollider {
         }
     }
 
-    /// The mass avian gives a section with this collider: its volume at
-    /// [`SECTION_DENSITY`], in tonnes. Closed form, so a caller that measures
-    /// many sections builds no avian shape.
-    pub fn mass(self) -> f32 {
+    /// The volume of this collider, in cubic cells. Times a density it is the
+    /// mass avian gives the section, in tonnes. Closed form, so a caller that
+    /// measures many sections builds no avian shape.
+    pub fn volume(self) -> f32 {
         use std::f32::consts::PI;
         let volume = match self {
             Self::Cuboid { size } => size.x * size.y * size.z,
@@ -120,7 +114,7 @@ impl SectionCollider {
             }
             Self::Cylinder { radius, height } => PI * radius * radius * height,
         };
-        volume * SECTION_DENSITY
+        volume
     }
 
     /// Half-extents of the axis-aligned bounding box in collider-local space.
@@ -366,7 +360,7 @@ pub struct SectionRenderOf(pub Entity);
 /// authored hit/destroy sounds and collider. Authored in the section RON as the
 /// `base` of a [`SectionConfig`]; snapshotted into runtime components (collider,
 /// [`DestroySound`]) by [`base_section`] / [`preview_section`].
-#[derive(Component, Clone, Debug, Default, PartialEq, Reflect)]
+#[derive(Component, Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct BaseSectionConfig {
     /// Stable content id used to look the section up in [`GameSections`].
@@ -377,6 +371,11 @@ pub struct BaseSectionConfig {
     pub description: String,
     /// Section hit points; reaching zero destroys the section.
     pub health: f32,
+    /// Tonnes per cubic cell of the collider: 1.0 is solid ship plate, so a
+    /// 1x1x1 cell weighs 1 t. Required in RON; content lint and the load
+    /// merge refuse a value that is not finite and positive, or a collider
+    /// whose mass at it is not (`lint_section_config`).
+    pub density: f32,
     /// What a station charges to build this section: credits and part items,
     /// and what a strip returns. Required in RON; content lint refuses a
     /// recipe that names an unknown or non-Parts item, a zero count, zero
@@ -452,6 +451,38 @@ pub struct BaseSectionConfig {
         serde(default, skip_serializing_if = "Vec::is_empty")
     )]
     pub animations: Vec<super::section_animation::SectionAnimation>,
+}
+
+impl Default for BaseSectionConfig {
+    /// Every field at its type's default except `density`, which is solid
+    /// plate (1.0): a fixture built from this keeps a positive mass, so avian
+    /// can move it. Content never reaches this; RON must author the density.
+    fn default() -> Self {
+        Self {
+            id: String::default(),
+            name: String::default(),
+            description: String::default(),
+            health: 0.0,
+            density: 1.0,
+            build: BuildRecipe::default(),
+            advancement: 0.0,
+            draw_weight: 0.0,
+            destroy_sound: None,
+            collider: None,
+            link_points: Vec::new(),
+            hide_in_editor: false,
+            damage_effects: DamageEffects::default(),
+            animations: Vec::new(),
+        }
+    }
+}
+
+impl BaseSectionConfig {
+    /// The mass avian gives this section, in tonnes: the volume of its
+    /// collider (the unit cube when omitted) times its [`Self::density`].
+    pub fn mass(&self) -> f32 {
+        self.collider.unwrap_or_default().volume() * self.density
+    }
 }
 
 /// `skip_serializing_if` predicate for a `bool` that defaults to false: omit it
@@ -707,11 +738,10 @@ pub fn base_section(config: BaseSectionConfig) -> impl Bundle {
         // (`aabb_half_extents`) without decoding the avian collider.
         collider,
         SectionFootprint::from_collider(collider),
-        // Never authorable: a section is solid ship, so its mass IS the
-        // volume of the authored collider above. Exactly, not roughly - the
-        // shape is the authored box, never the render mesh - so nothing can
-        // make one part denser than another.
-        destructible_body(config.health, SECTION_DENSITY),
+        // The mass is the authored collider's volume times the authored
+        // density, exactly: the shape is the authored box, never the render
+        // mesh.
+        destructible_body(config.health, config.density),
         // destructible_body is the generic Health + density + visibility bundle;
         // ExplodableEntity is what puts the section into the explode pipeline.
         ExplodableEntity,
@@ -950,12 +980,16 @@ mod tests {
                 height: 2.0,
             },
         ] {
-            let physics =
-                ColliderMassProperties::from_shape(&collider.to_collider(), SECTION_DENSITY).mass;
+            let physics = ColliderMassProperties::from_shape(&collider.to_collider(), 1.5).mass;
+            let config = BaseSectionConfig {
+                density: 1.5,
+                collider: Some(collider),
+                ..default()
+            };
             assert!(
-                (collider.mass() - physics).abs() <= physics * 1e-4,
+                (config.mass() - physics).abs() <= physics * 1e-4,
                 "{collider:?}: {} against avian's {physics}",
-                collider.mass()
+                config.mass()
             );
         }
     }
@@ -1002,21 +1036,28 @@ mod tests {
         );
     }
 
-    /// A section is rebuilt from its recipe, so a config that omits one is
-    /// refused where it is read rather than spawning a part nothing can
-    /// rebuild.
+    /// A section is rebuilt from its recipe and weighed by its density, so a
+    /// config that omits either is refused where it is read rather than
+    /// spawning a part nothing can rebuild or a mass nobody authored.
     #[cfg(feature = "serde")]
     #[test]
-    fn a_section_config_without_a_build_recipe_is_refused_at_load() {
-        let bare = r#"(id: "s", name: "s", description: "", health: 100.0)"#;
+    fn a_section_config_without_a_build_recipe_or_density_is_refused_at_load() {
+        let bare = r#"(id: "s", name: "s", description: "", health: 100.0, density: 1.0)"#;
         let err = ron::from_str::<BaseSectionConfig>(bare).expect_err("no build recipe");
         assert!(err.to_string().contains("build"), "{err}");
 
-        let built = r#"(id: "s", name: "s", description: "", health: 100.0,
+        let weightless = r#"(id: "s", name: "s", description: "", health: 100.0,
+            build: (credits: 80, parts: {"Panel": 2}, strip_yield: 0.5),
+            advancement: 0.0, draw_weight: 1.0)"#;
+        let err = ron::from_str::<BaseSectionConfig>(weightless).expect_err("no density");
+        assert!(err.to_string().contains("density"), "{err}");
+
+        let built = r#"(id: "s", name: "s", description: "", health: 100.0, density: 1.5,
             build: (credits: 80, parts: {"Panel": 2}, strip_yield: 0.5),
             advancement: 0.0, draw_weight: 1.0)"#;
         let config = ron::from_str::<BaseSectionConfig>(built).expect("recipe present");
         assert_eq!(config.build.credits, 80);
+        assert_eq!(config.density, 1.5);
     }
 
     #[cfg(feature = "serde")]
@@ -1028,6 +1069,7 @@ mod tests {
             name: "s".to_string(),
             description: String::new(),
             health: 100.0,
+            density: 1.0,
             advancement: 0.0,
             draw_weight: 1.0,
             build: BuildRecipe::default(),
@@ -1068,6 +1110,7 @@ mod tests {
             name: "s".to_string(),
             description: String::new(),
             health: 100.0,
+            density: 1.0,
             advancement: 0.0,
             draw_weight: 1.0,
             build: BuildRecipe::default(),

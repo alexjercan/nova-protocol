@@ -160,6 +160,7 @@
                                                 name: "Siege Torpedo Bay Section",
                                                 description: "A capital-grade siege torpedo battery: slow salvo, armored ordnance, ship-killing blast.",
                                                 health: 100.0,
+                                                density: 1.0,
                                                 build: (
                                                     credits: 150,
                                                     parts: {

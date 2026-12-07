@@ -12,8 +12,8 @@
 //! Every part stands on the cell grid through [`oriented_part`], so a mod part
 //! joins by its type, footprint and sockets.
 //!
-//! MASS. A section's mass is its collider volume at density 1, so a structural
-//! cube weighs one tonne. The drive bank grows until it pushes
+//! MASS. A section's mass is its collider volume times its authored density, so
+//! a reinforced cube weighs one tonne and a capital bulkhead 1.5. The drive bank grows until it pushes
 //! [`MIN_THRUST_PER_TONNE`](nova_ship::prelude::MIN_THRUST_PER_TONNE) per
 //! tonne of the whole ship, and the ship carries one flight computer per
 //! [`TONNES_PER_CONTROLLER`](nova_ship::prelude::TONNES_PER_CONTROLLER) tonnes:
@@ -2993,7 +2993,7 @@ pub(crate) mod fixture {
     /// tests were written for: a root opens every section at advancement 0,
     /// and each section above it has its own drawn node at its advancement.
     /// A section several packs define gets one node. The tree is not a
-    /// lintable one (no tier nodes, no costs); the snapshot does not lint it.
+    /// lintable one (no band markers, no costs); the snapshot does not lint it.
     pub fn research_tree(packs: &[ShipPartPack]) -> GameResearchTree {
         use std::collections::BTreeSet;
 
@@ -3018,6 +3018,7 @@ pub(crate) mod fixture {
                 unit_secs: 0.0,
                 packs: Default::default(),
                 effects,
+                repeats: false,
                 generation,
             }
         };
@@ -3027,7 +3028,7 @@ pub(crate) mod fixture {
         let mut nodes = vec![node(
             root.0.clone(),
             Vec::new(),
-            std::iter::once(ResearchEffectType::UnlockTier(CraftTierType::T1))
+            std::iter::once(ResearchEffectType::ResearchTier(CraftTierType::T1))
                 .chain(
                     sections
                         .iter()

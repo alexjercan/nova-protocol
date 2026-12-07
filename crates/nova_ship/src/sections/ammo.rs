@@ -34,12 +34,13 @@ use bevy::prelude::*;
 use nova_gameplay::{
     asset_ref::AssetRef,
     prelude::{
-        DerelictShipMarker, ItemDesignId, NeutralizedMarker, SectionInactiveMarker, ShipInventory,
-        StationMarker,
+        DerelictShipMarker, GameResearchTree, ItemDesignId, NeutralizedMarker, PlayerResearch,
+        PlayerSpaceshipMarker, RailgunSectionMarker, ResearchStatType, SectionInactiveMarker,
+        ShipInventory, StationMarker,
     },
 };
 
-use super::turret_section::TurretSectionConfig;
+use super::{railgun_section::piloted_rail_scale, turret_section::TurretSectionConfig};
 
 /// `SectionAmmo`, `SectionReload`, `SectionReloadConfig`, the reload event and
 /// sound, and the station PDC reserve.
@@ -412,6 +413,13 @@ impl SectionReload {
 /// Reports [`SectionReloadLanded`] on every tick that moves rounds into a
 /// magazine.
 ///
+/// A railgun on the ship the player pilots runs its delay faster by the
+/// player's [`ResearchStatType::RailReload`] scale: the tick advances it by
+/// `dt / scale`, so the saved [`SectionReload::delay`] stays the authored
+/// one and its progress reads the same share. When the player takes or
+/// leaves the helm mid-reload, the share already done stays and the rest
+/// runs at the new rate; the rounds still come from the same reserve, once.
+///
 /// A full magazine moves nothing, so its parent's reserve is not read: an
 /// editor preview section starts full under a view entity with no
 /// [`ShipInventory`].
@@ -434,16 +442,25 @@ pub fn tick_section_reload(
             Option<&ChildOf>,
             &mut SectionAmmo,
             &mut SectionReload,
+            Has<RailgunSectionMarker>,
         ),
         Without<SectionInactiveMarker>,
     >,
     mut q_inventory: Query<&mut ShipInventory>,
     mut q_station_reserve: Query<&mut StationPdcReserve>,
     q_stations: Query<(), With<StationMarker>>,
+    q_piloted: Query<(), With<PlayerSpaceshipMarker>>,
+    research: Option<Res<PlayerResearch>>,
+    tree: Option<Res<GameResearchTree>>,
 ) {
     let dt = time.delta_secs();
     let pdc_round = ItemDesignId::from(TurretSectionConfig::RELOAD_ITEM);
-    for (section, name, parent, mut ammo, mut reload) in &mut q {
+    let piloted_reload = piloted_rail_scale(
+        research.as_deref(),
+        tree.as_deref(),
+        ResearchStatType::RailReload,
+    );
+    for (section, name, parent, mut ammo, mut reload, railgun) in &mut q {
         if ammo.rounds >= ammo.capacity {
             reload.elapsed = 0.0;
             reload.interrupted = false;
@@ -471,7 +488,13 @@ pub fn tick_section_reload(
                     panic!("weapon section {name} reloads from a parent with no ShipInventory")
                 });
             let item = reload.item.clone();
-            let loaded = reload.advance(&mut ammo, inventory.count(&item), dt);
+            let piloted = parent.is_some_and(|parent| q_piloted.contains(parent));
+            let step = if railgun && piloted {
+                dt / piloted_reload
+            } else {
+                dt
+            };
+            let loaded = reload.advance(&mut ammo, inventory.count(&item), step);
             if loaded > 0 {
                 inventory.remove(&item, loaded);
                 commands.trigger(SectionReloadLanded {

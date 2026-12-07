@@ -51,6 +51,7 @@ part serves every hull. Section kinds are `Hull`, `Thruster`, `Controller`,
 | `cargo_hull_section` | Hull | Cargo Hull Section | 200 | the reinforced cell's stats under caged freight; a visual choice until real hull types arrive |
 | `tank_hull_section` | Hull | Tank Hull Section | 200 | the reinforced cell's stats around a pressure vessel in open frame rails |
 | `truss_hull_section` | Hull | Truss Section | 120 | an open girder cell for station spokes and rings; it mates only at its two Z ends |
+| `capital_bulkhead_section` | Hull | Capital Bulkhead | 300 | the reinforced art at advancement 0.6 and `density` 1.5, so 1.5 t; every other base section has `density` 1.0 |
 | `solar_panel_section` | Hull | Solar Panel Section | 40 | a 1 x 0.1 x 1 panel that mates only side to side along X, so panels chain into a wing |
 | `pdc_kinetic_turret_section` | Turret | PDC Turret (Kinetic) | 130 | the gatling every craft mounts, on a 0.5 mount box; fits any hull face. Kinetic 4.0/hit at 100 rps, ammo 500, +200 after 3 s idle |
 | `pdc_pierce_turret_section` | Turret | PDC Turret (Pierce) | 130 | the same 500-round, +200 after 3 s idle gatling loading penetrators: Pierce 2.0/hit, dealt to every section it rakes through |

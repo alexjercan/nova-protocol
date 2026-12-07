@@ -72,8 +72,8 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `design` | station | the station itself: the eight fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
 | `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
 | `services` | list | what a docked ship may do here, from the closed set `Rebuild`, `Refit`, `Trade`, `Storage`, `Craft`, `Jobs`, `Roster`. At least one |
-| `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it builds, and the `Station` recipes they open are what it crafts (see [Craft](#craft)) |
-| `advancement` | number | the station's advancement, in [0, 1]. Its stock and credit refill read it; no craft gate does. A generated station takes its civilization's advancement; the base waystation is 0.25 |
+| `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it builds, and the `Station` recipes they open it crafts above its tier (see [Craft](#craft)) |
+| `advancement` | number | the station's advancement, in [0, 1]. Its tier, stock and credit refill read it: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25 |
 | `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero exactly when `services` lists `Storage` |
 | `stock` | stock | what the hull's own hold opens with, in the [stock format](../objects/#inventory). It must fit the hull's hold (100 kg per hull section) and list no `Research` item |
 | `credits` | whole number | the credits the station trades with at spawn |
@@ -162,42 +162,54 @@ over-cap refusal, and finds the storage in the leave save and after a Load.
 
 A ship runs recipes from the **Craft** view of the TAB interface's Inventory
 pane. A recipe is content, see [Content files](../mod-files/#recipes). A
-`Ship` recipe runs anywhere, in flight too. A `Station` recipe runs only while
-the ship is docked to a living station whose `services` list `Craft` and whose
-`research` holds the node that opens the recipe, and pays that station its fee
-a batch. A station you own crafts by its own `research` the same way. A station recipe takes ore or a material; a `Ship` recipe is
-`T1` and takes no `Raw` item, so ore always refines at a station. The Craft
+`Ship` recipe runs on board, anywhere and in flight too, with no fee, while
+no research node opens it or the player holds the node that does. Otherwise
+it runs as a `T1` station recipe that pays its `station_fee_cr`. A
+`Station` recipe runs only while
+the ship is docked to a living station whose `services` list `Craft` and
+whose tier, from its `advancement`, is at least the recipe's `tier`, or whose
+`research` opens the recipe, and pays that station its fee a batch. A
+station you own crafts the same way, with no fee, and also crafts each
+`Station` recipe that a node of the player's research opens; no research
+moves its tier. A `Ship` recipe is `T1` and may take `Raw` items: the base ore
+recipes are `Ship` recipes that no node opens, so every ship refines ore with
+no fee. The Craft
 view lists only the recipes that run there, and its head chip reads `STATION
-T1` to `STATION T3`, the highest tier the docked station's research opens, or
-`SHIP`. A station recipe its research does not open, or any station recipe
-undocked, is not listed. The Production slot select lists the recipes the station's research
-does not open the same way, after the live ones, and they cannot be picked.
+T1` to `STATION T3`, the docked station's tier, or `SHIP`. A station recipe above the station's tier, or any station recipe
+undocked, is not listed. The Production slot select lists the recipes above
+the station's tier the same way, after the live ones, and they cannot be
+picked.
 
-| base node | opens | base station recipes | base fee a batch |
+| tier | station `advancement` | base station recipes of the tier | base fee a batch |
 |---|---|---|---|
-| `base/t1_core` | `T1` | `IronPlate`, `Graphite`, `Water`, `Ceramic`, `Silicon` | 2 cr |
-| `base/t2_metallurgy` | `T2` | `Steel`, `ArmorPlate`, `AdvancedResearchPack` | 8 cr |
-| `base/torpedoes` | | `Torpedo` | 8 cr |
-| `base/t3_composites` | `T3` | `CarbonFibre`, `Composite`, `ExpertResearchPack` | 20 cr |
-| `base/railgun` | | `RailSlug` | 20 cr |
+| `T1` | below 0.25 | none: every base `T1` recipe is a `Ship` recipe | 2 cr, for a gated `Ship` recipe |
+| `T2` | from 0.25 | `Steel`, `ArmorPlate`, `Torpedo`, `AdvancedResearchPack` | 8 cr |
+| `T3` | from 0.5 | `CarbonFibre`, `Composite`, `RailSlug`, `ExpertResearchPack` | 20 cr |
 
-The base game authors 21 recipes. Its ten ship recipes assemble `Frame`,
-`Panel`, `Mechanism`, `Circuit`, `Nozzle` and `Capacitor` from materials, and
-`HullPlate`, `PdcRound`, `RepairKit` and `Medkit` for field supply. See
+`base/t2_metallurgy` and `base/t3_composites` mark the first nodes of the
+`T2` and `T3` research bands. They move no station tier. They open the
+`AdvancedResearchPack` and `ExpertResearchPack` recipes, so a station that
+holds one, or that you own once you hold it, crafts that pack below its
+tier.
+
+The base game authors 24 recipes. Its 16 ship recipes refine `IronPlate`,
+`Graphite`, `Water`, `Ceramic` and `Silicon`, assemble `Frame`, `Panel`,
+`Mechanism`, `Circuit`, `Nozzle` and `Capacitor` from materials, and make
+`HullPlate`, `PdcRound`, `RepairKit`, `Medkit` and `ResearchPack`. See
 [Crafting](../../wiki/crafting/#recipes) for every recipe.
 
 A generated station stocks every `Material` and `Parts` item that a `Ship`
-recipe, or a `Station` recipe its research opens, makes, at least one of each,
+recipe, or a `Station` recipe it crafts, makes, at least one of each,
 so a `Craft` there can buy a short input. A `T1` station sells `IronPlate` and
 no `Steel`.
 
 | rule | what happens |
 |---|---|
-| a Craft | the pane plans the chain and checks, in this order: batches outside 1 to 999, a `Station` recipe not docked at a Craft station whose research opens it, an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Craft is disabled. A Craft takes every input and pays every fee and buy at once |
-| sources | each input comes first from the ship's hold, the docked station's Storage, the hold of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a station that holds `base/torpedoes` is 10 steps |
+| a Craft | the pane plans the chain and checks, in this order: batches outside 1 to 999, a recipe that runs neither on board nor at the docked Craft station (a ship recipe runs on board while no node opens it or the player holds the node that does, else as a `T1` station recipe for its `station_fee_cr`), an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Craft is disabled. A Craft takes every input and pays every fee and buy at once |
+| sources | each input comes first from the ship's hold, the docked station's Storage, the hold of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a station that holds `base/torpedo_bays` is 10 steps |
 | the queue | any number of steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
 | a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the hold. A batch whose output does not fit the hold waits at its end |
-| a Station step | it waits while the ship is not docked at a Craft station whose research opens it |
+| a Station step | it waits while the ship is not docked at a Craft station that crafts it |
 | a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the fees or the buys |
 | hold use | inputs that running repair jobs hold back are not counted |
 | events | a fee raises one `OnCreditsChanged` per party with `cause: Craft`, see [Hold events](../events/#hold-events) |
@@ -378,8 +390,8 @@ hold both make the same batches. See [Prices](../prices/#the-pricetable-item) fo
 |---|---|
 | opening | the books open when the station turns yours, at the play clock, with a target list of its market's targets plus each other item it holds at 0, no recipe on its line and every worker it kept, Repeat on |
 | stock | the station does not restock and gains no credits on a thaw. Its stock and balance move only by its line, its workers and you |
-| production | each production slot runs one station recipe, or none, one batch at a time from the hold, for free, picked on the **Production** pane. The books open with one slot; more are bought. While the hold lacks the inputs or the output room a slot waits; idle time is not banked. A new pick starts its batch from zero. A slot's batch time follows the station's `CraftTime` and `AmmoTime` bonuses |
-| research | one research queue, after production on the same stretch. The head runs one unit at a time on its own clock from the hold; a unit takes its packs when it ends, and while the hold is short of them the clock banks nothing. A done node joins the station's research. Units stay per node through a Cancel or a move. See [Research for mods](../research/) |
+| production | each production slot runs one recipe the station crafts, of either `site`, or none, one batch at a time from the hold, for free, picked on the **Production** pane. The books open with one slot; more are bought. While the hold lacks the inputs or the output room a slot waits; idle time is not banked. A new pick starts its batch from zero. A slot's batch time follows the station's `CraftTime` bonuses for every recipe, and its `AmmoTime` bonuses for an `Ammo` output |
+| research | the player's one research queue runs at one owned station, the research site, after production on the same stretch. The head runs one unit at a time on the site's clock from its hold; a unit takes its packs when it ends, and while the hold is short of them the clock banks nothing. A done node joins the player's research and applies at every owned station; a done repeating node gains a level. The player's `ResearchTime` scales each unit's time. Units stay per node through a Cancel, a move or a site change. The first owned station is the site; a lost site hands it to another owned station. See [Research for mods](../research/) |
 | keep | a target list: a count per item on it, from the opening. A trader loads what the hold holds over the target and, at its market, buys the shortfall under it with the station's credits. A target of 0 sells all of it. An item off the list is never sold or bought; the player takes an item off in the Ships pane's Trade targets |
 | workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A short balance holds the worker docked until the balance covers the fee. With Repeat off a worker stops after one run. There are no wages and no debt |
 | frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the keep shortfall there |
@@ -508,8 +520,10 @@ is drawn again.
 Every generated station offers Rebuild, Refit, Trade, Storage, Jobs and
 Craft. Its stock is half goods and half parts: the recipe parts of every
 section its civilization builds, and every `Material` and `Parts` item that a
-`Ship` recipe, or a `Station` recipe its research set opens, makes. It builds the sections and crafts the
-`Station` recipes its research set opens: every `Always` node whose threshold its advancement reaches, and
+`Ship` recipe, or a `Station` recipe it crafts, makes. It crafts the
+`Station` recipes of its tier and below, and those its research set opens.
+It builds the sections its research set opens. The set is every `Always`
+node whose threshold its advancement reaches, and
 each `Drawn` one with chance 0.5 keyed to the civilization and the node id,
 when every node it needs is held. The parts hold at least one
 recipe of every section it builds: for each item, the largest count any one

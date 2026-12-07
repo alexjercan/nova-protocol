@@ -6,9 +6,11 @@
 //! and T2 metallurgy) run here as well as the Ship recipes; rail slugs (T3,
 //! the railgun node it lacks) are not listed. The player's hull is the
 //! tender from `shared/docking_pair.rs`.
-//! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 8 iron plate, 4
-//! graphite, 2 ceramic and 300 cr, and no silicon, so the circuit card reads
-//! `0 / 0`.
+//! THE HOLD, THE BALANCE AND THE RESEARCH ARE DISCLOSED FIXTURE STATE: 8
+//! iron plate, 4 graphite, 2 ceramic and 300 cr, and no silicon, so the
+//! circuit card reads `0 / 0`; the player holds Point Defence, Structural
+//! parts and Hull Repair, so PDC rounds, panels, hull plates and repair kits
+//! craft on board for no fee.
 //!
 //! What to do:
 //!
@@ -28,8 +30,9 @@
 //! an empty meter, and Max and Craft are disabled; its chain and Raw table
 //! show what one craft takes, the stone ore it lacks in the danger tone. A repair kit with only
 //! materials aboard queues its hull plates and panel first. Press D to
-//! undock: the head's chip reads SHIP, every Station recipe leaves the
-//! list, and a queued Station step waits and shows Dock. Cancel on a step the player asked for refunds what
+//! undock: the head's chip reads SHIP, every recipe the player's research
+//! does not run on board leaves the list, and a queued Station step waits
+//! and shows Dock. Cancel on a step the player asked for refunds what
 //! its chain holds, not the fee. The diagnostics layer (F3) is on at start:
 //! a panel line with the hold and the balance, and the queue.
 //!
@@ -75,6 +78,9 @@ const PLAYER_NAME: &str = "Tender";
 const HOLD: [(&str, u32); 3] = [("IronPlate", 8), ("Graphite", 4), ("Ceramic", 2)];
 /// The fixture balance.
 const CREDITS: u32 = 300;
+/// The fixture research: the nodes that open the PDC round and repair kit
+/// chain on board.
+const RESEARCH: [&str; 3] = ["base/pdc_ammo", "base/structural_parts", "base/hull_repair"];
 
 /// The intro line.
 const INTRO: &str =
@@ -142,13 +148,19 @@ struct Staging {
 }
 
 /// Put the player on the waystation's berth and ask to dock, each frame
-/// until the dock takes.
+/// until the dock takes; then give the player the fixture research.
 fn stage_the_dock(world: &mut World) {
     if world.resource::<Staging>().docked {
         return;
     }
     if station_void::berth_and_dock_at(world, STATION_ID) {
         world.resource_mut::<Staging>().docked = true;
+        let tree = world.resource::<GameResearchTree>().clone();
+        let mut research = PlayerResearch::new(&tree, &[]);
+        research
+            .done
+            .extend(RESEARCH.map(ResearchNodeDesignId::from));
+        world.insert_resource(research);
         info!("craft_sandbox: docked at {STATION_NAME}; TAB opens the interface");
     }
 }
@@ -672,18 +684,23 @@ mod smoke {
     /// no silicon is aboard; the waystation lacks the railgun node, so the
     /// T3 rail slug is not listed.
     fn assert_the_rows(world: &mut World) {
-        let research = world
-            .query_filtered::<&StationResearch, With<StationMarker>>()
+        let (research, advancement) = world
+            .query_filtered::<(&StationResearch, &StationAdvancement), With<StationMarker>>()
             .single(world)
-            .expect("craft_sandbox: one station")
-            .clone();
-        let station = CraftStationAt::new(world.resource::<GameResearchTree>(), &research, false);
+            .map(|(research, advancement)| (research.clone(), *advancement))
+            .expect("craft_sandbox: one station");
+        let station = CraftStationAt::new(
+            world.resource::<GameResearchTree>(),
+            &research,
+            advancement,
+            None,
+        );
         let recipes = world.resource::<GameRecipes>().clone();
         let shown = listed_rows(world);
         let mut want: Vec<RecipeDesignId> = recipes
             .0
             .values()
-            .filter(|recipe| recipe.runs_at(Some(&station)))
+            .filter(|recipe| recipe.runs_at(&station))
             .map(|recipe| recipe.id.clone())
             .collect();
         want.sort();
@@ -780,21 +797,19 @@ mod smoke {
         info!("craft_sandbox: PASS at 0 / 0 Raw shows one circuit, the stone ore short: {rows:?}");
     }
 
-    /// Undocked, the head's chip reads SHIP and only the Ship recipes are
-    /// listed.
+    /// Undocked, the head's chip reads SHIP and only the Ship recipes the
+    /// player's research runs on board are listed.
     fn assert_undocked_rows(world: &mut World) {
         let recipes = world.resource::<GameRecipes>().clone();
+        let held = world.resource::<PlayerResearch>().held();
+        let ship: Vec<RecipeDesignId> =
+            ship_recipes(&recipes, world.resource::<GameResearchTree>(), &held)
+                .into_iter()
+                .collect();
         let shown = listed_rows(world);
-        let mut ship: Vec<RecipeDesignId> = recipes
-            .0
-            .values()
-            .filter(|recipe| recipe.site == CraftSiteType::Ship)
-            .map(|recipe| recipe.id.clone())
-            .collect();
-        ship.sort();
         assert_eq!(
             shown, ship,
-            "craft_sandbox: undocked, the rows are the Ship recipes"
+            "craft_sandbox: undocked, the rows are the Ship recipes run on board"
         );
         let chip = texts_under(world, CRAFT_SITE_CHIP);
         assert_eq!(chip, ["SHIP"], "craft_sandbox: the undocked head's chip");

@@ -1466,7 +1466,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
                 pair[1],
                 Number(pair[2]),
             ]);
-        const fee = body.match(/fee_cr: (\d+)/);
+        const fee = body.match(/Station\(\s*fee_cr: (\d+)/);
         return {
             id: (body.match(/id: "([^"]+)"/) ?? [])[1] ?? "",
             inputs: pairs(inputText),
@@ -1521,7 +1521,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.equal(craftRunsAt(torpedoRecipe, 2), true);
     assert.equal(craftRunsAt(torpedoRecipe, 1), false);
     assert.equal(craftRunsAt(torpedoRecipe, "ship"), false);
-    // A ship recipe runs undocked; its station inputs do not.
+    // A ship recipe and its ore step run undocked; a station input does not.
     const frame = craftChain("Frame", 3);
     assert.deepEqual(
         frame.steps.map((step) => [step.recipe.id, step.batches]),
@@ -1531,7 +1531,12 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         ]
     );
     assert.equal(craftRunsAt(frame.steps[1].recipe, "ship"), true);
-    assert.equal(craftRunsAt(frame.steps[0].recipe, "ship"), false);
+    assert.equal(craftRunsAt(frame.steps[0].recipe, "ship"), true);
+    const steel = craftChain("Steel", 1);
+    assert.equal(
+        craftRunsAt(steel.steps[steel.steps.length - 1].recipe, "ship"),
+        false
+    );
     // Rounds come 150 a batch: one batch takes one plate and one graphite.
     assert.deepEqual(craftChain("PdcRound", 1).raw, [
         ["IronOre", 2],

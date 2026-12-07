@@ -22,10 +22,7 @@ use super::{
     PathStep, RowValue, TURN_STEP,
 };
 use crate::{
-    asset::{
-        has_mesh, mesh_of, mesh_pose_mut, section_mass, set_mesh, AssetNode, AssetPartType,
-        SocketNode,
-    },
+    asset::{has_mesh, mesh_of, mesh_pose_mut, set_mesh, AssetNode, AssetPartType, SocketNode},
     glyph::kind_mark,
 };
 
@@ -532,9 +529,9 @@ fn mass_row(config: &SectionConfig) -> InspectorRow {
     fixed(
         FieldRoot::Asset,
         "Mass",
-        format!("{:.1} t", section_mass(config)),
+        format!("{:.1} t", config.base.mass()),
     )
-    .saying("From the collider's volume: a solid 1x1x1 cell weighs 1 t.")
+    .saying("The collider's volume times the density: a 1x1x1 cell at density 1 weighs 1 t.")
 }
 
 /// The rows of a section's own fields. Its collider, mesh and sockets have rows

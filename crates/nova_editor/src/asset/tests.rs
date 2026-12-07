@@ -1,9 +1,14 @@
 //! What the bench promises: an item comes back as it went in, each edit is one
 //! step, and what a mod's other content needs from a section is kept.
 
+use std::{collections::BTreeMap, sync::Arc};
+
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_assets::{mod_cache, prelude::ModQuarantine};
-use nova_gameplay::prelude::{BuildRecipe, ItemDesign, ItemDesignId, ItemMarketType};
+use nova_gameplay::prelude::{
+    BuildRecipe, CraftTierType, ItemDesign, ItemDesignId, ItemMarketType, ResearchEffectType,
+    ResearchGenerationType, ResearchNodeDesign, ResearchNodeDesignId,
+};
 use nova_modding::prelude::{parse_content, serialize_content, Content};
 use nova_scenario::prelude::RoleGoalType;
 use nova_ship::prelude::{
@@ -92,6 +97,7 @@ fn test_hull(app: &mut App) -> Content {
     config.base.id = format!("{namespace}__plain_hull");
     config.base.name = "Plain Hull".to_string();
     config.base.health = 100.0;
+    config.base.density = 1.0;
     config.base.build = build;
     config.base.advancement = 0.1;
     config.base.draw_weight = 1.0;
@@ -106,6 +112,53 @@ fn test_hull(app: &mut App) -> Content {
         })
         .collect();
     Content::Section(Box::new(config))
+}
+
+/// Put a research node that opens `hull` in the file that holds it: the merge
+/// refuses a mod section no node opens. With no `parent` the node is the root
+/// of a tree that holds nothing else, so it costs nothing and opens T1; under
+/// `parent` it is a T1 node that spends one base research pack a unit.
+fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
+    let (needs, units, unit_secs, packs, mut effects, threshold) = match parent {
+        None => (
+            vec![],
+            0,
+            0.0,
+            BTreeMap::new(),
+            vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
+            0.0,
+        ),
+        Some(parent) => (
+            vec![ResearchNodeDesignId::from(parent)],
+            1,
+            1.0,
+            BTreeMap::from([(ItemDesignId::from("ResearchPack"), 1)]),
+            vec![],
+            0.1,
+        ),
+    };
+    effects.push(ResearchEffectType::UnlockSection(hull.to_string()));
+    let node = ResearchNodeDesign {
+        id: ResearchNodeDesignId::from(format!("{hull}_research").as_str()),
+        name: "Plain hulls".to_string(),
+        about: "The plain hull.".to_string(),
+        tier: CraftTierType::T1,
+        needs,
+        units,
+        unit_secs,
+        packs,
+        effects,
+        repeats: false,
+        generation: ResearchGenerationType::Always { threshold },
+    };
+    let mut project = app.world_mut().resource_mut::<ModProject>();
+    let file = project
+        .edit()
+        .files
+        .iter_mut()
+        .find(|file| file.items.iter().any(|item| item.id() == hull))
+        .expect("a file holds the hull");
+    file.items.push(Arc::new(Content::ResearchNode(node)));
 }
 
 /// Open a new mod `id` holding the test hull on the bench, and say its id.
@@ -540,6 +593,14 @@ fn an_error_in_a_section_stops_save() {
     let mut app = project_app();
     load_bundle(&mut app, "base", &[]);
     let id = section_mod(&mut app, "editor_gate");
+    // The root opens the hull, so the hull is a start part.
+    edit(&mut app, "Edit Advancement", |item| {
+        if let Content::Section(config) = item {
+            config.base.advancement = 0.0;
+        }
+    });
+    lower_open_document(app.world_mut());
+    open_by_research(&mut app, &id, None);
     assert_eq!(asset_faults(app.world_mut()), Vec::<String>::new());
     save_project(app.world_mut());
 
@@ -649,6 +710,7 @@ fn a_package_holding_a_section_passes_merge_through_register_bundles() {
     let _disk = disk();
     let mut app = project_app();
     let id = section_mod(&mut app, "editor_shipped");
+    open_by_research(&mut app, &id, Some("base/t1_core"));
     save_project(app.world_mut());
     import_mesh(app.world_mut(), HULL_GLB);
     app.update();

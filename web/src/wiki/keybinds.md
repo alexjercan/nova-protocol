@@ -680,7 +680,7 @@ repainted as you place. Five lines, values aligned:
 | line | what it is |
 | --- | --- |
 | `Turn` | the attitude ceiling in `rad/s2`, or `no computer` on a hull that has none |
-| `Mass` | the hull's mass in tonnes, which is the volume of the parts - a section is solid ship at one density, so a 1x1x1 cell weighs 1 t |
+| `Mass` | the hull's mass in tonnes: each part's volume times its density, summed. Most 1x1x1 cells weigh 1 t |
 | `Thrust` | every thruster's magnitude, summed |
 | `HP` | every section's health, summed |
 | `Parts` | how many sections are on the hull |

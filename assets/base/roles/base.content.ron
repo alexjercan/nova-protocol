@@ -33,6 +33,10 @@
                 ),
             ],
         ),
+        research_grants: [
+            "base/mining_beam",
+        ],
+        fitted_section_perks: [],
         lore: "Mining crews work the rock fields for whoever buys the ore. The tug is old, but it pays.",
     )),
     StartRole((
@@ -69,6 +73,10 @@
                 ),
             ],
         ),
+        research_grants: [
+            "base/refit_cost_1",
+        ],
+        fitted_section_perks: [],
         lore: "Every fight leaves wrecks behind. Scavengers take what still has a price.",
     )),
     StartRole((
@@ -106,6 +114,8 @@
                 ),
             ],
         ),
+        research_grants: [],
+        fitted_section_perks: [],
         lore: "Stations need food, water and parts they cannot make. Haulers carry them between stations.",
     )),
     StartRole((
@@ -142,6 +152,10 @@
                 ),
             ],
         ),
+        research_grants: [
+            "base/pdc_ammo",
+        ],
+        fitted_section_perks: [],
         lore: "Some ships carry a price on their hull. Hunters collect it.",
     )),
     StartRole((
@@ -179,6 +193,10 @@
                 ),
             ],
         ),
+        research_grants: [],
+        fitted_section_perks: [
+            "torpedo_section",
+        ],
         lore: "Patrol crews start on small pickets and earn larger hulls. Few reach a warship.",
     )),
     StartRole((
@@ -215,6 +233,8 @@
                 ),
             ],
         ),
+        research_grants: [],
+        fitted_section_perks: [],
         lore: "Past the patrol routes, a full hold is a target. Raiders live on what they take.",
     )),
 ]

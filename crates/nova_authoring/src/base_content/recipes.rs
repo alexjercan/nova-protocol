@@ -2,10 +2,10 @@
 //! repair stock and section parts.
 //!
 //! `content gen` serializes this builder into
-//! `assets/base/recipes/base.content.ron`. A station refines and combines
-//! ore into materials; a ship assembles materials into parts and field
-//! supply. Ship recipes run on every player hull, anywhere, and are T1 with
-//! no ore input; station recipes run docked at a living station whose
+//! `assets/base/recipes/base.content.ron`. A ship or a station refines and
+//! combines ore into materials; a ship assembles materials into parts and
+//! field supply. Ship recipes run on every player hull, anywhere, and are
+//! T1; station recipes run docked at a living station whose
 //! advancement reaches the recipe's tier, for a fee per batch. A recipe's
 //! tier is never below an input recipe's tier, and a station recipe of ammo
 //! sits at or above the lowest section that fires it (`recipe_floor_fault`),
@@ -62,7 +62,11 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
         site,
         tier,
     };
-    let ship = CraftSiteType::Ship;
+    // A ship recipe run at a station, without the node that opens it on
+    // board, pays the T1 fee.
+    let ship = CraftSiteType::Ship {
+        station_fee_cr: T1_FEE_CR,
+    };
     let station = |fee_cr| CraftSiteType::Station { fee_cr };
     vec![
         // Refined: one input.
@@ -71,7 +75,7 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(IronOre.id(), 2)],
             (IRON_PLATE, 1),
             6.0,
-            station(T1_FEE_CR),
+            ship,
             T1,
         ),
         recipe(
@@ -79,7 +83,7 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(CarbonOre.id(), 2)],
             (GRAPHITE, 1),
             6.0,
-            station(T1_FEE_CR),
+            ship,
             T1,
         ),
         recipe(
@@ -87,7 +91,7 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(WaterIce.id(), 1)],
             (WATER, 1),
             4.0,
-            station(T1_FEE_CR),
+            ship,
             T1,
         ),
         // Combined: stone enters only here.
@@ -96,7 +100,7 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(StoneOre.id(), 2), (WATER, 1)],
             (CERAMIC, 1),
             8.0,
-            station(T1_FEE_CR),
+            ship,
             T1,
         ),
         recipe(
@@ -104,7 +108,7 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(StoneOre.id(), 2), (GRAPHITE, 1)],
             (SILICON, 1),
             8.0,
-            station(T1_FEE_CR),
+            ship,
             T1,
         ),
         recipe(
@@ -266,12 +270,13 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
 
     use nova_gameplay::{
         prelude::{
-            plan_craft, recipe_faults, recipe_output_faults, recipe_tier_faults, CraftStationAt,
-            CraftStocks, GameRecipes, GameResearchTree, ResearchNodeDesignId, StationResearch,
+            plan_craft, recipe_faults, recipe_output_faults, recipe_tier_faults, ship_recipes,
+            CraftStationAt, CraftStocks, GameRecipes, GameResearchTree, ResearchNodeDesignId,
+            StationAdvancement, StationResearch,
         },
         test_support::test_items,
     };
@@ -307,9 +312,15 @@ mod tests {
             (ItemRoleType::WaterIce, 2),
         ];
         let tree = GameResearchTree::new(crate::base_content::research::research_node_catalog());
-        let held = tree.closure(&ResearchNodeDesignId::from("base/torpedoes"));
+        let held = tree.closure(&ResearchNodeDesignId::from("base/torpedo_bays"));
         let stocks = CraftStocks {
-            station: Some(CraftStationAt::new(&tree, &StationResearch(held), false)),
+            ship: ship_recipes(&recipes, &tree, &BTreeSet::new()),
+            station: Some(CraftStationAt::new(
+                &tree,
+                &StationResearch(held),
+                StationAdvancement(CraftTierType::T2.floor()),
+                None,
+            )),
             stocks: vec![ore
                 .iter()
                 .map(|(role, count)| ((*role).into(), *count))

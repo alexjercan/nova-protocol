@@ -1156,6 +1156,15 @@ const OWNED: &[(&str, FieldSpec)] = &[
         },
     ),
     (
+        "BaseSectionConfig",
+        FieldSpec {
+            name: "density",
+            unit: "t/cell",
+            limit: Limit::Above(0.0, f32::INFINITY),
+            step: 0.1,
+        },
+    ),
+    (
         "ItemDesign",
         FieldSpec {
             name: "mass_g",

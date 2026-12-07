@@ -2764,7 +2764,7 @@ mod tests {
             ],
             output: (rounds.clone(), 100),
             duration_secs: 3.0 * PLATE_REPAIR_SECS,
-            site: CraftSiteType::Ship,
+            site: CraftSiteType::Ship { station_fee_cr: 2 },
             tier: CraftTierType::T1,
         };
         let world = app.world_mut();
@@ -2845,6 +2845,7 @@ mod tests {
             steps: vec![CraftQueueStep {
                 id: 4,
                 recipe: recipe.id.clone(),
+                mode: CraftModeType::Ship,
                 queued: 2,
                 done: 1,
                 elapsed_secs: recipe.duration_secs - PLATE_REPAIR_SECS,

@@ -73,6 +73,8 @@ pub fn fixture_roles() -> GameStartRoles {
                 },
             ],
         },
+        research_grants: Vec::new(),
+        fitted_section_perks: Vec::new(),
         lore: String::new(),
     }])
 }
@@ -242,6 +244,10 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     world.init_resource::<JobPostings>();
     world.init_resource::<StationVisits>();
     world.init_resource::<crate::StationLedgers>();
+    world.insert_resource(nova_gameplay::prelude::PlayerResearch::new(
+        &fixture_research(),
+        &[],
+    ));
     world.init_resource::<GameTradeProfiles>();
     // A Load checks each saved craft job against the recipe catalog.
     world.init_resource::<nova_gameplay::prelude::GameRecipes>();

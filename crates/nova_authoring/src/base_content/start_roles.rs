@@ -24,9 +24,10 @@
 //! charter is a milestone, not an ending: the world plays on past it.
 
 use nova_gameplay::prelude::{
-    ItemDesignId, ItemRoleType, JobMixType, RoleIconType, ShipInventoryStock,
+    ItemDesignId, ItemRoleType, JobMixType, ResearchNodeDesignId, RoleIconType, ShipInventoryStock,
 };
 use nova_scenario::prelude::{RoleGoal, RoleGoalStep, RoleGoalType, StartKit, StartRole};
+use nova_ship::prelude::TORPEDO_SECTION_ID;
 
 use super::{
     items::{FRAME, PANEL, REPAIR_KIT},
@@ -63,7 +64,11 @@ fn charter(title: &str, kind: RoleGoalType) -> RoleGoal {
     }
 }
 
-/// Every shipped start role, in the order a picker lists them.
+/// Every shipped start role, in the order a picker lists them. Industrial
+/// is granted Mining Beam, Scavenger Salvage Recovery I and Bounty Hunter
+/// Point Defence, each alone, without its needs. Transport's Storage I
+/// stays a candidate, not a grant; Military and Pirate grant nothing.
+/// Military's one fitted perk is its Serpent bay, above advancement 0.
 pub(crate) fn start_role_catalog() -> Vec<StartRole> {
     vec![
         role(
@@ -83,6 +88,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             ],
             JobMixType::Mining,
             charter("Ore to market", RoleGoalType::OreDeliveries { jobs: 3 }),
+            &["base/mining_beam"],
+            &[],
             "Mining crews work the rock fields for whoever buys the ore. The tug is old, but \
              it pays.",
         ),
@@ -103,6 +110,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             ],
             JobMixType::Salvage,
             charter("A salvage run", RoleGoalType::Recoveries { jobs: 3 }),
+            &["base/refit_cost_1"],
+            &[],
             "Every fight leaves wrecks behind. Scavengers take what still has a price.",
         ),
         role(
@@ -123,6 +132,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             ],
             JobMixType::Trade,
             charter("A freight line", RoleGoalType::CargoRuns { jobs: 3 }),
+            &[],
+            &[],
             "Stations need food, water and parts they cannot make. Haulers carry them \
              between stations.",
         ),
@@ -143,6 +154,8 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             ],
             JobMixType::Bounty,
             charter("A kill list", RoleGoalType::KillList { hulls: 3 }),
+            &["base/pdc_ammo"],
+            &[],
             "Some ships carry a price on their hull. Hunters collect it.",
         ),
         role(
@@ -163,6 +176,11 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             ],
             JobMixType::Patrol,
             charter("Patrol record", RoleGoalType::Patrols { jobs: 3 }),
+            &[],
+            // The fitted Serpent bay is the perk: no grant and no ammo
+            // research, so a lost bay is placed again only after Torpedo
+            // Bays.
+            &[TORPEDO_SECTION_ID],
             "Patrol crews start on small pickets and earn larger hulls. Few reach a warship.",
         ),
         role(
@@ -182,13 +200,16 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             ],
             JobMixType::Raid,
             charter("An outlaw's name", RoleGoalType::Outlaw { hulls: 3 }),
+            &[],
+            &[],
             "Past the patrol routes, a full hold is a target. Raiders live on what they take.",
         ),
     ]
 }
 
 /// One role drawn as `icon`: `hull` with a kit of `credits` and `stock`,
-/// whose boards lean to `jobs`, with its charter `goal`.
+/// whose boards lean to `jobs`, with its charter `goal`, its research
+/// `grants` and the above-0 sections its hull fits as `perks`.
 #[expect(
     clippy::too_many_arguments,
     reason = "one row of the role table; every field is authored here"
@@ -203,6 +224,8 @@ fn role(
     stock: &[(&str, u32)],
     jobs: JobMixType,
     goal: RoleGoal,
+    grants: &[&str],
+    perks: &[&str],
     lore: &str,
 ) -> StartRole {
     StartRole {
@@ -221,6 +244,11 @@ fn role(
         },
         jobs,
         goal,
+        research_grants: grants
+            .iter()
+            .map(|grant| ResearchNodeDesignId::from(*grant))
+            .collect(),
+        fitted_section_perks: perks.iter().map(ToString::to_string).collect(),
         lore: lore.to_string(),
     }
 }

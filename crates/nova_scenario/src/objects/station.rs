@@ -43,6 +43,8 @@
 //! or out of every well with a velocity at all, has no post: the scenario
 //! lint refuses it ([`derive_station_post`]) and the spawn panics.
 
+use std::collections::BTreeMap;
+
 use avian3d::prelude::{ComputedCenterOfMass, LinearVelocity, Position, Rotation};
 use bevy::prelude::*;
 use nova_events::prelude::{
@@ -373,10 +375,10 @@ pub struct StationDesign {
     /// closed under prerequisites. A generated station writes the set its
     /// civilization generates at its advancement.
     pub research: Vec<ResearchNodeDesignId>,
-    /// The station's advancement, in `[0, 1]`: what generation and the
-    /// credit refill read. Its `research`, not this, decides the station
-    /// recipes it crafts. A generated station writes its civilization's
-    /// advancement.
+    /// The station's advancement, in `[0, 1]`: what generation, the credit
+    /// refill and its craft tier read. It crafts every station recipe whose
+    /// tier floor this reaches, and the ones above that its `research`
+    /// opens. A generated station writes its civilization's advancement.
     pub advancement: f32,
     /// How many grams [`StationStorage`] takes. Above zero exactly when
     /// `services` lists [`StationServiceType::Storage`].
@@ -570,16 +572,20 @@ pub fn queue_station_builds(entity: &mut EntityCommands, held: &StationResearch)
 /// Queue the empty [`StationStorage`] of a station spawned from its design
 /// with `cap_g` as authored: the cap moves by the
 /// [`ResearchStatType::StorageCap`] bonus of the set it holds (`held`) in
-/// the merged [`GameResearchTree`]. A rig with no tree holds no node.
+/// the merged [`GameResearchTree`], one level each: the player's levels
+/// reach an owned station when its ledger settles. A rig with no tree
+/// holds no node.
 fn queue_station_storage(entity: &mut EntityCommands, cap_g: u32, held: &StationResearch) {
     let held = held.0.clone();
     entity.queue(move |mut station: EntityWorldMut| {
         let percent = station
             .world()
             .get_resource::<GameResearchTree>()
-            .map_or(0, |tree| tree.bonus(&held, ResearchStatType::StorageCap));
+            .map_or(0, |tree| {
+                tree.bonus(&held, &BTreeMap::new(), ResearchStatType::StorageCap)
+            });
         let mut storage = StationStorage::new(cap_g);
-        storage.rescale_cap(0, percent);
+        storage.set_bonus(percent);
         station.insert(storage);
     });
 }
@@ -725,19 +731,19 @@ impl FrozenStation {
         &self.storage
     }
 
-    /// The hold, the balance, the research set and the store, to change:
-    /// an owned station's ledger settles them while it stands frozen, and
-    /// its research adds nodes to the set.
+    /// The hold, the balance and the store, to change, and the station's
+    /// own research set, to read: an owned station's ledger settles them
+    /// while it stands frozen.
     pub fn books_mut(
         &mut self,
     ) -> (
         &mut ShipInventory,
         &mut u32,
-        &mut StationResearch,
+        &StationResearch,
         &mut StationStorage,
     ) {
         let (hold, credits) = self.ship.books_mut();
-        (hold, credits, &mut self.research, &mut self.storage)
+        (hold, credits, &self.research, &mut self.storage)
     }
 
     /// The player's hulls parked at the station's ports.

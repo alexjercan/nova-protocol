@@ -25,7 +25,9 @@ use nova_gameplay::{
         GameStates, JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
         StationEconomyRule,
     },
-    test_support::{test_items, test_research_pack_recipes, test_research_packs},
+    test_support::{
+        test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
+    },
 };
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
@@ -260,6 +262,11 @@ fn an_undeclared_self_ref_is_an_error_content_issue() {
                     test_research_pack_recipes()
                         .into_iter()
                         .map(Content::Recipe),
+                )
+                .chain(
+                    test_research_tree(&[])
+                        .into_iter()
+                        .map(Content::ResearchNode),
                 )
                 .collect(),
         ));
@@ -585,6 +592,11 @@ fn a_dep_ref_to_base_resolves_against_base_folder_without_declaring_base() {
                     test_research_pack_recipes()
                         .into_iter()
                         .map(Content::Recipe),
+                )
+                .chain(
+                    test_research_tree(&[])
+                        .into_iter()
+                        .map(Content::ResearchNode),
                 )
                 .collect(),
         ));

@@ -18,7 +18,7 @@
 //!   an Enemy one with no live docking port surrenders its hold into the
 //!   same drop;
 //! - a whole-hull strip puts the pool in the stripping ship's hold with the
-//!   berth's parts (`plan_berth_yield`, in the Inventory pane's strip).
+//!   berth's parts (`plan_strip_step`, in the Inventory pane's strip).
 //!
 //! A section dies before its ship root does: a structural collapse peels
 //! every section first, and the root dies only with no section standing.

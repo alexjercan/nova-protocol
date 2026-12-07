@@ -320,8 +320,9 @@ trade of a count that is not a whole lot pays its share, rounded up for a
 Buy and down for a Sell; a Sell whose share rounds to 0 cr is refused. A
 lot of 1 prices each item, like every item but the PDC round.
 
-Base also ships seven `Material` items and eight `Parts` items. A station
-refines or combines a `Material` from ore; a ship assembles most `Parts`
+Base also ships seven `Material` items and eight `Parts` items. A ship
+refines or combines five of the `Material` items from ore; `Steel` and
+`CarbonFibre` are station recipes. A ship assembles most `Parts`
 from materials, and section build recipes spend them (see
 [Build recipe](../sections/#build-recipe)). They are not role ids: a mod may
 replace or skip them, and its own recipes may name its own items. Every one

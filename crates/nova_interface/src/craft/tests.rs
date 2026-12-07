@@ -5,6 +5,12 @@ use super::*;
 use crate::icons::InterfaceIcons;
 
 /// A ship recipe: 1 iron ore and 1 stone ore make 100 PDC rounds in 8 s.
+/// The ship recipes of `recipes` a hull runs on board: all of them, since
+/// [`test_spine_tree`] opens none.
+fn aboard(recipes: &GameRecipes) -> BTreeSet<RecipeDesignId> {
+    ship_recipes(recipes, &test_spine_tree(), &BTreeSet::new())
+}
+
 fn ship_rounds() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/pdc_round"),
@@ -14,7 +20,7 @@ fn ship_rounds() -> RecipeDesign {
         ],
         output: (ItemDesignId::from(ItemRoleType::PdcRound), 100),
         duration_secs: 8.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     }
 }
@@ -32,11 +38,6 @@ fn station_slug() -> RecipeDesign {
     }
 }
 
-/// The research spine over every station recipe of these tests.
-fn spine() -> GameResearchTree {
-    test_spine_tree(&GameRecipes::new([station_slug(), station_steel()]))
-}
-
 /// Craft lists only the recipes that run where the ship is (owner,
 /// 2026-11-30): a ship recipe always; a station recipe only docked at a
 /// Craft station whose research opens it. Unopened or undocked it is not
@@ -50,8 +51,15 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
         partner: None,
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
-            station: station
-                .map(|tier| CraftStationAt::new(&spine(), &test_spine_research(tier), false)),
+            ship: aboard(&recipes),
+            station: station.map(|tier| {
+                CraftStationAt::new(
+                    &test_spine_tree(),
+                    &test_spine_research(tier),
+                    StationAdvancement(tier.floor()),
+                    None,
+                )
+            }),
             stocks: vec![Default::default()],
             own_cr: 100,
             ..default()
@@ -108,7 +116,7 @@ fn ship_plate() -> RecipeDesign {
         inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
         output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
         duration_secs: 8.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     }
 }
@@ -120,7 +128,7 @@ fn ship_panel() -> RecipeDesign {
         inputs: vec![(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
         output: (ItemDesignId::from("Panel"), 1),
         duration_secs: 6.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     }
 }
@@ -136,7 +144,7 @@ fn craft_app() -> App {
         ship_plate(),
         ship_panel(),
     ]));
-    app.insert_resource(spine());
+    app.insert_resource(test_spine_tree());
     app.init_resource::<CraftRuntime>();
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_message::<CraftStartCommand>();
@@ -246,8 +254,8 @@ fn station_steel() -> RecipeDesign {
     }
 }
 
-/// Dock `ship` at a station that offers Craft and holds the research spine
-/// to `tier`.
+/// Dock `ship` at a station that offers Craft at the advancement floor of
+/// `tier` and holds the research spine to it.
 fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -> Entity {
     let station = world
         .spawn((
@@ -255,6 +263,7 @@ fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -
             StationMarker,
             StationServices(vec![StationServiceType::Craft]),
             test_spine_research(tier),
+            StationAdvancement(tier.floor()),
             StationStorage::new(0),
             ShipInventory::new(&test_items(), 400_000, []),
             ShipCredits(0),
@@ -278,13 +287,13 @@ fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -
     station
 }
 
-/// Docked at a station on the T1 spine with the plates and graphite for
-/// steel aboard, Steel is not listed, the head reads STATION T1, and a pick
-/// of it falls to the first listed row. Once the station's research holds
-/// the T2 node that opens steel, Steel is listed with its T2 chip, the head
-/// reads STATION T2, and Craft on it is ready.
+/// Docked at a T1 station with the plates and graphite for steel aboard,
+/// Steel is not listed, the head reads STATION T1, and a pick of it falls to
+/// the first listed row. The T2 band marker in the station's research
+/// changes neither. At the T2 advancement floor, Steel is listed with its T2
+/// chip, the head reads STATION T2, and Craft on it is ready.
 #[test]
-fn steel_is_listed_once_the_docked_station_researches_its_node() {
+fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_plate(), station_steel()]));
     let ship = spawn_player(app.world_mut());
@@ -313,6 +322,16 @@ fn steel_is_listed_once_the_docked_station_researches_its_node() {
     app.world_mut()
         .entity_mut(station)
         .insert(test_spine_research(CraftTierType::T2));
+    app.update();
+    app.update();
+    let world = app.world_mut();
+    assert!(!listed(world, &station_steel().id));
+    let chip = named(world, CRAFT_SITE_CHIP);
+    assert_eq!(texts_of(world, chip), ["STATION T1"]);
+
+    app.world_mut()
+        .entity_mut(station)
+        .insert(StationAdvancement(CraftTierType::T2.floor()));
     app.update();
     app.world_mut().resource_mut::<CraftRuntime>().selected = Some(station_steel().id);
     app.update();
@@ -488,7 +507,7 @@ fn ship_kit() -> RecipeDesign {
         ],
         output: (ItemDesignId::from("RepairKit"), 1),
         duration_secs: 12.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     }
 }
@@ -610,6 +629,7 @@ fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
             StationMarker,
             StationServices(vec![StationServiceType::Trade, StationServiceType::Craft]),
             test_spine_research(CraftTierType::T1),
+            StationAdvancement(0.0),
             StationStorage::new(0),
             ShipInventory::new(
                 &test_items(),
@@ -766,6 +786,7 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
         partner: None,
         sources: vec![CraftSourceType::Ship, CraftSourceType::Storage],
         stocks: CraftStocks {
+            ship: aboard(&recipes),
             stocks: vec![
                 [(ore.clone(), hold)].into_iter().collect(),
                 [(ore.clone(), storage)].into_iter().collect(),
@@ -807,7 +828,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         inputs: vec![iron("IronPlate", 1)],
         output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
         duration_secs: 4.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     };
     let iron_plate = RecipeDesign {
@@ -825,10 +846,12 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         partner: None,
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
+            ship: aboard(&recipes),
             station: Some(CraftStationAt::new(
-                &test_spine_tree(&recipes),
+                &test_spine_tree(),
                 &test_spine_research(CraftTierType::T1),
-                false,
+                StationAdvancement(0.0),
+                None,
             )),
             stocks: vec![[iron("IronPlate", 2), iron("IronOre", 12)]
                 .into_iter()
@@ -889,7 +912,7 @@ fn ship_hull_from_plate() -> RecipeDesign {
         inputs: vec![(ItemDesignId::from("IronPlate"), 1)],
         output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
         duration_secs: 4.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     }
 }
@@ -901,18 +924,20 @@ fn ship_iron_plate() -> RecipeDesign {
         inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
         output: (ItemDesignId::from("IronPlate"), 1),
         duration_secs: 6.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     }
 }
 
-/// An undocked site whose hold holds `hold`.
-fn hold_site(hold: &[(ItemDesignId, u32)]) -> CraftSite {
+/// An undocked site whose hold holds `hold`, that runs every ship recipe
+/// of `recipes` on board.
+fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
     CraftSite {
         ship: Entity::PLACEHOLDER,
         partner: None,
         sources: vec![CraftSourceType::Ship],
         stocks: CraftStocks {
+            ship: aboard(recipes),
             stocks: vec![hold.iter().cloned().collect()],
             own_cr: 100,
             ..default()
@@ -942,7 +967,7 @@ fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
         names(
             &recipes,
             &ship_hull_from_plate(),
-            &hold_site(&[(ore.clone(), 2)])
+            &hold_site(&recipes, &[(ore.clone(), 2)])
         ),
         ["Iron ore", "Iron plate", "Hull plate"]
     );
@@ -950,12 +975,9 @@ fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
         inputs: vec![(stone.clone(), 1), (ore.clone(), 1)],
         ..ship_rounds()
     };
+    let only = GameRecipes::new([rounds.clone()]);
     assert_eq!(
-        names(
-            &GameRecipes::new([rounds.clone()]),
-            &rounds,
-            &hold_site(&[(ore, 1), (stone, 1)])
-        ),
+        names(&only, &rounds, &hold_site(&only, &[(ore, 1), (stone, 1)])),
         ["Stone ore", "Iron ore", "PDC round"]
     );
 }

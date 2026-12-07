@@ -265,6 +265,7 @@ mod tests {
             unit_secs: 0.0,
             packs: Default::default(),
             effects: vec![ResearchEffectType::UnlockSection(PLATE.to_string())],
+            repeats: false,
             generation: ResearchGenerationType::Always { threshold: 0.0 },
         };
         GameResearchTree::new([node(CORE, &[]), node(PLATING, &[CORE])])

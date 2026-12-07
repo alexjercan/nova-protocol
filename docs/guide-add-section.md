@@ -186,6 +186,7 @@ Replace `<kind>` / `<Kind>` below with your section name (e.g. `shield` /
            name: "Basic Shield Section".to_string(),
            description: "A basic shield section for spaceships.".to_string(),
            health: 100.0,
+           density: 1.0, // tonnes per cubic cell of the collider
            build: recipes::shield(),
            damage_effects: DamageEffects(vec![DamageEffect::Cracks, DamageEffect::Sparks]),
            ..default()

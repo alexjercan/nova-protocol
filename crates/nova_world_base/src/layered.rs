@@ -103,7 +103,8 @@ impl NovaLayeredWorld {
     /// [`ShipPartFault::MissingStationStyle`] for each station archetype
     /// whose [`StationArchetypeType::style_id`] it does not hold, and
     /// [`ShipPartFault::MissingStationPart`] for each family a station
-    /// carries with no part the research root opens, and
+    /// carries with no part the universal research opens
+    /// (`GameResearchTree::universal`), and
     /// [`ShipPartFault::TooFewPalettes`] for a palette catalog too small to
     /// keep neighbours apart.
     pub fn from_loaded(
@@ -147,7 +148,7 @@ impl NovaLayeredWorld {
                 faults.extend(
                     STATION_FAMILIES
                         .into_iter()
-                        .filter(|family| !parts.rooted(*family).any(station_carries))
+                        .filter(|family| !parts.universal(*family).any(station_carries))
                         .map(|family| ShipPartFault::MissingStationPart { family }),
                 );
                 if faults.is_empty() {

@@ -361,7 +361,6 @@ pub(crate) fn record_interface(
                 sort: saved_sort(production.sort),
             },
             research: SavedResearchPane {
-                station: research.station.clone(),
                 picked: research.picked.clone(),
             },
             factions: SavedFactionsPane {
@@ -457,7 +456,6 @@ pub(crate) fn apply_resumed_interface(
         state: saved_production.state.map(SlotStateType::from),
     };
     production.sort = live_sort(saved_production.sort);
-    research.station = saved_research.station;
     research.picked = saved_research.picked;
     factions.picked = saved_factions.picked;
     factions.filter = FactionsFilter(saved_factions.standing);

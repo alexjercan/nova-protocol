@@ -490,7 +490,7 @@ pub fn plan_section_add<'a>(
     let bindings = added_section_binds(offered.kind.class(), bound)?;
     let payment = plan_recipe_payment(
         items,
-        (&offered.base.build, partner.refit_percent),
+        &offered.base.build,
         partner.stock,
         partner.credits_cr,
         own,
@@ -976,7 +976,6 @@ mod tests {
                     builds: &built,
                     stock,
                     credits_cr: 0,
-                    refit_percent: 0,
                 }),
                 &own,
                 own_cr,
@@ -1035,7 +1034,6 @@ mod tests {
                 builds: &other,
                 stock: &stocked,
                 credits_cr: 0,
-                refit_percent: 0,
             }),
             &stocked,
             u32::MAX,
@@ -1074,7 +1072,6 @@ mod tests {
                     stock: &stocked,
                     credits_cr: 0,
                     station_hull,
-                    refit_percent: 0,
                 }),
                 &stocked,
                 u32::MAX,

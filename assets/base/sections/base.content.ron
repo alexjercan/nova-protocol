@@ -5,6 +5,7 @@
             name: "Reinforced Hull Section",
             description: "A reinforced hull section for spaceships.",
             health: 200.0,
+            density: 1.0,
             build: (
                 credits: 160,
                 parts: {
@@ -108,6 +109,7 @@
             name: "Light Hull Section",
             description: "A thin-walled hull section; scavenger grade.",
             health: 60.0,
+            density: 1.0,
             build: (
                 credits: 80,
                 parts: {
@@ -211,6 +213,7 @@
             name: "Cargo Hull Section",
             description: "A hull section packed with caged freight; every face reads the same.",
             health: 200.0,
+            density: 1.0,
             build: (
                 credits: 160,
                 parts: {
@@ -314,6 +317,7 @@
             name: "Tank Hull Section",
             description: "A hull section carrying a pressure vessel in open frame rails.",
             health: 200.0,
+            density: 1.0,
             build: (
                 credits: 160,
                 parts: {
@@ -417,6 +421,7 @@
             name: "Truss Section",
             description: "An open girder cell for station spokes and rings; it mates only at its two ends.",
             health: 120.0,
+            density: 1.0,
             build: (
                 credits: 60,
                 parts: {
@@ -468,6 +473,7 @@
             name: "Solar Panel Section",
             description: "A thin solar panel one cell wide; panels chain side to side into a wing.",
             health: 40.0,
+            density: 1.0,
             build: (
                 credits: 40,
                 parts: {
@@ -524,10 +530,115 @@
     )),
     Section((
         base: (
+            id: "capital_bulkhead_section",
+            name: "Capital Bulkhead",
+            description: "A reinforced hull section at half again the health and mass.",
+            health: 300.0,
+            density: 1.5,
+            build: (
+                credits: 240,
+                parts: {
+                    "ArmorPlate": 2,
+                    "Frame": 2,
+                    "Panel": 3,
+                },
+                strip_yield: 0.5,
+            ),
+            advancement: 0.6,
+            draw_weight: 1.0,
+            destroy_sound: Some("self://sounds/explosion.wav"),
+            link_points: [
+                (
+                    id: "positive_x",
+                    position: (
+                        0.5,
+                        0.0,
+                        0.0,
+                    ),
+                    normal: (
+                        1.0,
+                        0.0,
+                        0.0,
+                    ),
+                ),
+                (
+                    id: "negative_x",
+                    position: (
+                        -0.5,
+                        0.0,
+                        0.0,
+                    ),
+                    normal: (
+                        -1.0,
+                        0.0,
+                        0.0,
+                    ),
+                ),
+                (
+                    id: "positive_y",
+                    position: (
+                        0.0,
+                        0.5,
+                        0.0,
+                    ),
+                    normal: (
+                        0.0,
+                        1.0,
+                        0.0,
+                    ),
+                ),
+                (
+                    id: "negative_y",
+                    position: (
+                        0.0,
+                        -0.5,
+                        0.0,
+                    ),
+                    normal: (
+                        0.0,
+                        -1.0,
+                        0.0,
+                    ),
+                ),
+                (
+                    id: "positive_z",
+                    position: (
+                        0.0,
+                        0.0,
+                        0.5,
+                    ),
+                    normal: (
+                        0.0,
+                        0.0,
+                        1.0,
+                    ),
+                ),
+                (
+                    id: "negative_z",
+                    position: (
+                        0.0,
+                        0.0,
+                        -0.5,
+                    ),
+                    normal: (
+                        0.0,
+                        0.0,
+                        -1.0,
+                    ),
+                ),
+            ],
+        ),
+        kind: Hull((
+            render_mesh: Some("self://gltf/hull_personnel.glb#Scene0"),
+        )),
+    )),
+    Section((
+        base: (
             id: "basic_thruster_section",
             name: "Basic Thruster Section",
             description: "A basic thruster section for spaceships.",
             health: 70.0,
+            density: 1.0,
             build: (
                 credits: 60,
                 parts: {
@@ -610,6 +721,7 @@
             name: "Vector Thruster Section",
             description: "A 3x3x2 vectoring drive for larger ships.",
             health: 480.0,
+            density: 1.0,
             build: (
                 credits: 400,
                 parts: {
@@ -803,6 +915,7 @@
             name: "Capital Thruster Section",
             description: "A 5x5x3 capital drive for the largest ships.",
             health: 1250.0,
+            density: 1.0,
             build: (
                 credits: 1200,
                 parts: {
@@ -1204,6 +1317,7 @@
             name: "Basic Controller Section",
             description: "A basic controller section for spaceships.",
             health: 100.0,
+            density: 1.0,
             build: (
                 credits: 100,
                 parts: {
@@ -1312,6 +1426,7 @@
             name: "Armoured Controller Section",
             description: "The same core in an armoured cell: it takes more damage before it fails and turns the hull harder, but it answers the stick more slowly.",
             health: 160.0,
+            density: 1.0,
             build: (
                 credits: 150,
                 parts: {
@@ -1421,6 +1536,7 @@
             name: "PDC Turret (Kinetic)",
             description: "A compact point-defense mount that fits any hull face. Slugs: the hardest single hit, harder still on a charge, and they stop at anything they cannot destroy.",
             health: 130.0,
+            density: 1.0,
             build: (
                 credits: 100,
                 parts: {
@@ -1616,6 +1732,7 @@
             name: "PDC Turret (Pierce)",
             description: "The same mount firing penetrators. Half the damage per hit, dealt to EVERY section the round rakes through - closing fast buys depth, not damage. Worse against one thin target, better against a deep one.",
             health: 130.0,
+            density: 1.0,
             build: (
                 credits: 100,
                 parts: {
@@ -1812,6 +1929,7 @@
             name: "Twin PDC Turret (Kinetic)",
             description: "The same slugs from a two-barrel mount. Each tube fires at half the gatling\'s cadence, so the magazine drains no faster - the trade is two offset streams instead of one dense one.",
             health: 130.0,
+            density: 1.0,
             build: (
                 credits: 100,
                 parts: {
@@ -2018,6 +2136,7 @@
             name: "Twin PDC Turret (Pierce)",
             description: "Penetrators from the two-barrel mount: half per-hit damage dealt through every layer, split across two offset streams at the same total rate.",
             health: 130.0,
+            density: 1.0,
             build: (
                 credits: 100,
                 parts: {
@@ -2225,6 +2344,7 @@
             name: "Torpedo Bay (Serpent)",
             description: "The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running.",
             health: 100.0,
+            density: 1.0,
             build: (
                 credits: 150,
                 parts: {
@@ -2235,7 +2355,7 @@
                 },
                 strip_yield: 0.5,
             ),
-            advancement: 0.0,
+            advancement: 0.25,
             draw_weight: 0.1,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
@@ -2435,6 +2555,7 @@
             name: "Torpedo Bay (Lance)",
             description: "The same bay and the same warhead, loaded with Lance bombardment torpedoes: no weave, the bare intercept. The shortest path there is - it arrives soonest and keeps closing on a runner - which is also the path point defense is built to solve. Ordnance for a target that will not shoot back.",
             health: 100.0,
+            density: 1.0,
             build: (
                 credits: 150,
                 parts: {
@@ -2445,7 +2566,7 @@
                 },
                 strip_yield: 0.5,
             ),
-            advancement: 0.0,
+            advancement: 0.25,
             draw_weight: 0.1,
             destroy_sound: Some("self://sounds/explosion.wav"),
             collider: Some(Cuboid(
@@ -2645,6 +2766,7 @@
             name: "Torpedo Bay (Dart)",
             description: "The same bay and the same warhead, loaded with Dart torpedoes: the Lance\'s straight run at a higher cruise. It arrives sooner and gains more on a runner. Point defense still solves it.",
             health: 100.0,
+            density: 1.0,
             build: (
                 credits: 225,
                 parts: {
@@ -2856,6 +2978,7 @@
             name: "Railgun Lance",
             description: "A spinal kinetic lance: no traverse, so the HULL aims it. Tapping the trigger COMMITS - the bolt walks the bore and the shot leaves when it arrives, whether or not the nose is still on the target. What leaves rakes through everything in the line, and shoves the ship that fired.",
             health: 180.0,
+            density: 1.0,
             build: (
                 credits: 300,
                 parts: {
@@ -3098,6 +3221,7 @@
             name: "Heavy Lance",
             description: "The same spinal lance with a heavier slug: the bolt walks the bore for 2 s, and what leaves deals half again the damage and bores half again as deep through everything in the line.",
             health: 180.0,
+            density: 1.0,
             build: (
                 credits: 450,
                 parts: {
@@ -3340,6 +3464,7 @@
             name: "Docking Port Section",
             description: "A sealed-hatch docking port. Lock the ship you want to dock with, close to within a cell of its port with your own port facing it, and DOCK clamps the two hulls together; the sleeves reach across once the clamp holds. The pair flies as one body: the other ship flies it until HELM takes it, and DOCK again from either side lets go.",
             health: 90.0,
+            density: 1.0,
             build: (
                 credits: 80,
                 parts: {
@@ -3455,6 +3580,7 @@
             name: "Wide-Gate Docking Port Section",
             description: "The same hatch with a wider capture gate: DOCK takes hold from 15 m out, 25 degrees off and at 8 m/s of closing speed, and the port takes more damage before it fails.",
             health: 110.0,
+            density: 1.0,
             build: (
                 credits: 120,
                 parts: {
@@ -3571,6 +3697,7 @@
             name: "Cargo Intake Section",
             description: "A hold mouth behind an accordion door. It pulls a canister within 120 m in front of it in at 8 m/s and folds the door open for it. When a canister reaches into the 1 m in front of its opening, the intake takes, at any speed, every whole item the hold has room for. The rest stays in the same canister. Jettison in the Inventory pane drops a canister out through the same door; it is not pulled back.",
             health: 90.0,
+            density: 1.0,
             build: (
                 credits: 60,
                 parts: {
@@ -3838,6 +3965,7 @@
             name: "Wide Intake Section",
             description: "The same door and hold mouth with a wider trigger: it pulls a canister within 160 m in at 10 m/s, the take reaches 1.5 m out over a 28 x 18 m opening, and the machinery takes a third more damage before it fails.",
             health: 120.0,
+            density: 1.0,
             build: (
                 credits: 90,
                 parts: {
@@ -4106,6 +4234,7 @@
             name: "Mining Beam Section",
             description: "A compact ore emitter behind sliding doors. Hold its key: the doors part, the tip runs out, and once a second the beam cuts the nearest rock straight ahead of the emitter face within 100 m, with no lock needed. A barren rock in front blocks ore behind it. The ore it cuts free leaves the rock as canisters. Release the key and the tip retracts before the doors shut.",
             health: 90.0,
+            density: 1.0,
             build: (
                 credits: 100,
                 parts: {
@@ -4243,6 +4372,7 @@
             name: "Long Mining Beam Section",
             description: "The same emitter with a longer, faster beam: it cuts rock within 160 m, pulses every 0.8 s, and its casing takes more damage before it fails.",
             health: 110.0,
+            density: 1.0,
             build: (
                 credits: 150,
                 parts: {

@@ -9,7 +9,9 @@
 //! deliberately identical in every one of them, which
 //! `sections::ordnance_tests::torpedo_types_differ_only_in_how_the_ordnance_flies`
 //! keeps true. What a type owns is the run-in - the weave, and the cruise cap
-//! that pays for it. The two types open at advancement 0:
+//! that pays for it. The two types open at advancement 0.25, the T2 floor,
+//! and Torpedo Bays research opens both: a civilization fields a bay only
+//! from T2, and eligibility does not guarantee a mount. They compare:
 //!
 //! | | Lance | Serpent |
 //! |---|---|---|
@@ -40,8 +42,8 @@
 //! shorter timer, so the price is the cap and not `projectile_lifetime`.
 //!
 //! The third type, the Dart, is the Lance with a higher cap. It is a later
-//! grade and not a trade: its price is its advancement and its recipe. See
-//! [`dart`] for its numbers.
+//! grade and not a trade: its price is the T3 Torpedo Bays II research and
+//! its recipe. See [`dart`] for its numbers.
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
@@ -167,6 +169,7 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
             description: spec.description.to_string(),
             // Torpedo bay: mid durability baseline.
             health: TORPEDO_BASE_HEALTH,
+            density: 1.0,
             advancement: spec.advancement,
             draw_weight: spec.draw_weight,
             build: spec.build,
@@ -301,7 +304,7 @@ fn serpent() -> TorpedoTypeConfig {
 /// intercept under a cap 100 m/s higher.
 ///
 /// A later grade of the Lance and not a trade against it, so its price is the
-/// bay's advancement and recipe. Point defense solves it as it solves a Lance;
+/// T3 research that opens it and the bay's recipe. Point defense solves it as it solves a Lance;
 /// what it buys is time. Measured on `nova_ship`'s real-body rig
 /// (`bay::tests::fly`) and its point-defense rig
 /// (`point_defense_cost_tests::defend`), with the Lance read on the same run:
@@ -359,8 +362,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               doorstep. The corkscrew is a longer path: a \
                               Serpent arrives later than a Lance and gains \
                               less on a target that is running.",
-                advancement: 0.0,
-                // Early, rare: a tenth of a turret's draw.
+                // The approved NPC minimum: T2.
+                advancement: 0.25,
+                // Rare: a tenth of a turret's draw.
                 draw_weight: 0.1,
                 build: recipes::torpedo_bay(),
                 torpedo_type: serpent(),
@@ -378,7 +382,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               which is also the path point defense is built \
                               to solve. Ordnance for a target that will not \
                               shoot back.",
-                advancement: 0.0,
+                advancement: 0.25,
                 draw_weight: 0.1,
                 build: recipes::torpedo_bay(),
                 torpedo_type: lance(),
@@ -393,10 +397,10 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               Dart torpedoes: the Lance's straight run at a \
                               higher cruise. It arrives sooner and gains more \
                               on a runner. Point defense still solves it.",
-                // A tier past the two bays it upgrades, level with the Pierce
-                // turrets.
+                // Level with the two bays it upgrades: its T3 gate is the
+                // Torpedo Bays II research, Drawn at 0.5.
                 advancement: 0.25,
-                // Three times an early bay's draw: a hull that knows the Dart
+                // Three times a bay's draw: a hull that knows the Dart
                 // mounts it more often than the bays it replaces, and a bay
                 // stays rarer than a turret.
                 draw_weight: 0.3,

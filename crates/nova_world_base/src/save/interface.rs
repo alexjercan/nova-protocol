@@ -49,7 +49,7 @@ pub enum SavedPaneType {
     Stations,
     /// The owned stations' production slots.
     Production,
-    /// One owned station's research.
+    /// The player's research.
     Research,
     /// The met civilizations.
     Factions,
@@ -313,9 +313,7 @@ pub struct SavedProductionPane {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedResearchPane {
-    /// The owned station it shows; `None` shows the default station.
-    pub station: Option<GeneratedBodyId>,
-    /// The picked node; `None` shows the station's research.
+    /// The picked node; `None` shows the research at the site.
     pub picked: Option<ResearchNodeDesignId>,
 }
 
@@ -609,14 +607,6 @@ impl<P> SavedInterfaceState<P> {
         if production.station.as_ref().is_some_and(|id| !is_owned(id)) {
             production.station = None;
         }
-        if self
-            .research
-            .station
-            .as_ref()
-            .is_some_and(|id| !is_owned(id))
-        {
-            self.research = SavedResearchPane::default();
-        }
         if self.factions.picked.as_ref().is_some_and(|civ| !met(civ)) {
             self.factions.picked = None;
         }
@@ -741,9 +731,6 @@ pub(super) fn validate_interface(
     }
     if let Some(id) = &production.station {
         owned("the Production station filter", id)?;
-    }
-    if let Some(id) = &interface.research.station {
-        owned("the Research station", id)?;
     }
     if let Some(civ) = &interface.factions.picked {
         if !saved.stances.met().contains(civ) {

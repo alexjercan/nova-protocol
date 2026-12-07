@@ -1,22 +1,27 @@
 # Research
 
-Each station has its own research: a set of nodes from one research tree. The nodes a station holds decide what it builds and crafts. Research changes what a station can do, never how it looks. A station you own adds nodes to its set: it spends research packs from its own hold, one unit at a time, in the order you give it. You run it from the [Research pane](../interface/#research).
+Research nodes come from one research tree. Each station holds its own nodes: the world gives them. A station's tier comes from its advancement, never from research. You hold your own nodes too: one set and one queue for all the stations you own. Your nodes apply at every station you own. Your queue spends research packs from the hold of one station you own, the research site, one unit at a time, in the order you give it. Research changes what a station can do, never how it looks. You run it from the [Research pane](../interface/#research).
 
-## What a station's research decides
+A start role can grant nodes: you hold each from the New Game on, as if you had researched it, but you do not hold the nodes it needs. Those stay to research. Industrial starts with **Mining Beam**, Bounty Hunter with **Point Defence** and Scavenger with **Salvage Recovery I**; the other roles start with none.
 
-<!-- Set: crates/nova_gameplay/src/research.rs (`StationResearch`,
-     `GameResearchTree::sections`, `recipes`, `tier`, `bonus`). Catalogue
-     from the set: crates/nova_scenario/src/objects/station.rs; craft gate:
+## What research decides at a station
+
+<!-- Sets: crates/nova_gameplay/src/research.rs (`StationResearch`,
+     `PlayerResearch::at_station`, `GameResearchTree::sections`, `recipes`,
+     `bonus`, `scale`); tier: `CraftTierType::at_advancement`. Catalogue: crates/nova_world_base/src/station_ledger.rs
+     `derive_researched_builds`; craft gate:
      crates/nova_gameplay/src/crafting.rs `CraftStationAt`. -->
 
-| What | From the station's research |
-| --- | --- |
-| Sections it builds | The sections its nodes open. It rebuilds and adds only these. |
-| Station recipes it crafts | The station recipes its nodes open, for you in the [Craft view](../interface/#crafting) and in its own [Production](../interface/#production) slots. A ship recipe runs on any ship and no node opens it. |
-| Its tier | The highest tier its nodes open: T1, T2 or T3. The Craft view chip reads it, as `STATION T2`. |
-| Bonuses | The sum of its nodes' bonuses, see [Bonuses](#bonuses). |
+| What | At a station you do not own | At a station you own |
+| --- | --- | --- |
+| Sections it builds | The sections its nodes open. It rebuilds and adds only these. | The sections its nodes and your nodes open. |
+| Station recipes it crafts | Every station recipe at or below its tier, and each one its nodes open, for you in the [Craft view](../interface/#crafting). Also each ship recipe that a node opens, for its station fee, until your research opens it on board. | The same, and each recipe your nodes open, also in its own [Production](../interface/#production) slots. |
+| Its tier | From its advancement: T1 below 0.25, T2 from 0.25, T3 from 0.5. The Craft view chip reads it, as `STATION T2`. | The same: no research changes its tier. |
+| Bonuses | Its nodes' bonuses, see [Bonuses](#bonuses). | Its nodes' and your nodes' bonuses. A node that both hold counts once, at your level. |
 
-Every station holds the root, **T1 core**. So every station builds a hull, a drive, a flight computer, a PDC turret, a docking port, a cargo intake and a mining beam, and refines ore.
+Every station holds the root, **T1 core**. So every station builds a hull, a drive, a flight computer, a docking port and a cargo intake, and refines ore. Every generated station also holds the six T1 nodes below that it reaches at advancement 0, so it builds a PDC turret and a mining beam too.
+
+Your research also decides what your ship crafts on board. A ship recipe that a node opens, such as PDC rounds from **Point Defence**, runs on your ship with no fee only while you hold that node. Until then a docked station crafts it for its fee, see [Crafting](../crafting/#tiers).
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -24,7 +29,7 @@ Every station holds the root, **T1 core**. So every station builds a hull, a dri
 <!-- crates/nova_gameplay/src/research.rs `GameResearchTree::generated`,
      KNOWN_CHANCE 0.5. -->
 
-A generated station starts with the set its civilization holds at its advancement, and advancement grows with the distance from the world origin. A node marked **always** below joins every station at or above its threshold. A node marked **half** joins about half the civilizations at or above its threshold: the draw is fixed per civilization and node. A node joins only when the station holds every node it needs. A station that you do not own never researches: its set stays as the world made it. A station you buy keeps its set.
+A generated station starts with the set its civilization holds at its advancement, and advancement grows with the distance from the world origin. A node marked **always** below joins every station at or above its threshold. A node marked **half** joins about half the civilizations at or above its threshold: the draw is fixed per civilization and node. A node joins only when the station holds every node it needs. A station never researches: its set stays as the world made it. A station you buy keeps its set, and your nodes apply at it from then on. A station holds one level of a [repeating node](#repeating-nodes) of its own.
 
 </details>
 
@@ -34,7 +39,7 @@ A generated station starts with the set its civilization holds at its advancemen
      assets/base/recipes/base.content.ron; pack tiers:
      assets/base/research/base.content.ron. -->
 
-A node costs research packs. A pack is craft-only: no market buys, sells or stocks it, no job asks for it, and it shows no price. Craft it, then put it in the hold of the station that researches. Give it from your ship in the [Inventory pane](../interface/#take-and-give), or let the station's Production slots craft the advanced and expert packs.
+A node costs research packs. A pack is craft-only: no market buys, sells or stocks it, no job asks for it, and it shows no price. Craft it, then put it in the hold of the research site. Give it from your ship in the [Inventory pane](../interface/#take-and-give), or let the station's Production slots craft the advanced and expert packs.
 
 | Pack | Tier | One batch takes | Where | Time |
 | --- | --- | --- | --- | --- |
@@ -47,37 +52,78 @@ A node never costs a pack above its own tier. A T1 node costs research packs onl
 ## The research queue
 
 <!-- crates/nova_world_base/src/station_ledger.rs: `settle_ledger`
-     (`research` after `produce`), StationLedgerCommand::Research, Cancel,
-     Move; crates/nova_gameplay/src/research.rs `research_queue_adds`,
-     `research_queue_cancel`, `research_queue_move`. -->
+     (`research` after `produce`, at the site only), `ResearchCommand`,
+     `open_owned_ledgers` and `close_ledgers_on_loss` (the site);
+     crates/nova_gameplay/src/research.rs `PlayerResearch`,
+     `research_queue_adds`, `research_queue_cancel`,
+     `research_queue_move`. -->
 
-Each station you own has one research queue. It has no limit, and it takes no production slot.
+You have one research queue. It has no limit, and it takes no production slot. It runs at the research site, one station you own.
 
-- The head of the queue runs one unit at a time on the station's own clock, live or while you are far away. When a unit ends, it takes its packs from the station's hold.
-- While the hold has fewer packs than one unit takes, the head waits and its clock does not count.
-- When the last unit ends, the node joins the station's research at once.
+- The first station you own becomes the site. Pick another site in the Research pane. Switch, docking and the station a pane shows do not move it. When the site is destroyed, another station you own becomes the site.
+- The head of the queue runs one unit at a time on the site's clock, live or while you are far away. When a unit ends, it takes its packs from the site's hold.
+- While the site's hold has fewer packs than one unit takes, the head waits and its clock does not count.
+- When you move the site, the units done stay. The running unit starts again at the new site.
+- When the last unit ends, the node joins your research at once, at every station you own. A [repeating node](#repeating-nodes) that you already have gains a level.
 - **Research** adds a node to the end of the queue. A `Locked` node adds each node it needs first.
 - **Cancel** takes a node out, with each queued node that needs it. Its units stay.
 - **First**, **Up** and **Down** change the order. A node never moves ahead of a node it needs.
 
 The [Research pane](../interface/#research) shows the tree, the node states, the queue and the buttons.
 
+## Repeating nodes
+
+<!-- crates/nova_gameplay/src/research.rs: `REPEAT_STEP_UNITS` 5,
+     `ResearchNodeDesign::units_at`, `PlayerResearch::levels`, `level`,
+     `researchable`; crates/nova_world_base/src/station_ledger.rs
+     `run_research`. -->
+
+A node with **III+** in its name repeats: you can research it again after it is done, one level at a time.
+
+- A done repeating node reads `Ready`. **Research** queues its next level.
+- Each level takes 5 units more than the level before. The packs per unit and the unit time stay the same, so each level costs more packs and more time. For a node of 30 units, level 1 takes 30, level 2 takes 35 and level 3 takes 40.
+- The levels you have stay in effect while the next one runs.
+- The detail of the node shows its **Level** once you have one.
+- A node that needs a repeating node needs only its first level.
+- A saved Open World keeps your levels.
+
 ## Bonuses
 
 <!-- Readers: crates/nova_world_base/src/station_ledger.rs `batch_seconds`
-     (CraftTime, AmmoTime); crates/nova_interface/src/hull/rebuild.rs
-     (RefitCost); crates/nova_scenario/src/objects/station.rs
-     `queue_station_storage` (StorageCap). Caps: research.rs
-     `ResearchStatType::cap_percent`. -->
+     (CraftTime, AmmoTime); crates/nova_gameplay/src/research.rs
+     `PlayerResearch::unit_secs` (ResearchTime);
+     crates/nova_scenario/src/objects/station.rs `queue_station_storage` and
+     station_ledger.rs (StorageCap);
+     crates/nova_ship/src/sections/railgun_section/firing.rs (RailRecoil) and
+     crates/nova_ship/src/sections/ammo.rs `tick_section_reload`
+     (RailReload). Floors: research.rs
+     `ResearchStatType::floor_percent`; math: `GameResearchTree::scale`. -->
 
-| Bonus | What it changes | Nodes |
-| --- | --- | --- |
-| Recipe time | The time of a station recipe batch in this station's Production slots. | Line speed I, II, III: -10% each |
-| Ammo recipe time | The time of a PDC round, torpedo or rail slug batch in this station's Production slots. | Ammo time I, II: -20% each |
-| Refit credits | The credits a section costs at this station. | Refit cost I, II: -15% each |
-| Storage cap | The size of your storage at this station. | Storage I: +25% |
+| Bonus | What it changes | Nodes | Limit |
+| --- | --- | --- | --- |
+| Recipe time | The time of every batch in Production slots, of a ship recipe too. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
+| Ammo recipe time | The time to craft a PDC round, torpedo or rail slug batch in Production slots. It never changes a weapon reload. | Ammo time I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
+| Research time | The time of one unit of your research. Only your nodes count, not the station's own. | Research Speed I, II: -10% each. III+: 5% of the gap per level | 50% of the base time |
+| Storage cap | The size of your storage at this station. | Storage I, II: +25% each. III+: +5% per level | none |
+| Rail recoil | The recoil shove of a railgun on the hull you pilot. It never changes the slug. | Rail focus: -25% | 75% of the base shove |
+| Rail reload | The time of a railgun reload on the hull you pilot. It never changes the charge, the damage or the magazine. | Rail battery: -15% | 85% of the base time |
 
-No bonus changes research time. Recipe time and ammo recipe time do not change a craft you queue on your ship.
+A PDC round, torpedo or rail slug batch takes both recipe time and ammo recipe time. Recipe time and ammo recipe time do not change a craft you queue on your ship.
+
+A fixed time bonus adds to the others. A **gap** level then closes its share of what is left between your time and the limit, so each level gives less than the one before and the time never goes below the limit. With Craft Speed I and II a batch takes 80% of its base time; level 1 of Craft Speed III+ closes a tenth of the 40 points to the limit, so the batch takes 76%.
+
+Rail recoil and rail reload come from your nodes only, and apply only to the hull you pilot at that moment. Another ship of yours that you do not pilot, and every NPC ship, gets none. When you leave the helm during a reload, the share done stays and the rest runs at the base rate. When you take the helm, the bonus applies to the rest.
+
+The Research panel shows each time and rail bonus as the percent in effect, such as `-24 %`. The Stations panel shows recipe time and ammo recipe time.
+
+### Salvage Recovery
+
+<!-- crates/nova_gameplay/src/research.rs
+     `ResearchEffectType::SalvageRecovery`,
+     `GameResearchTree::salvage_recovery`; paid by
+     crates/nova_gameplay/src/inventory.rs `StripRecovery`. -->
+
+**Salvage Recovery I**, **II** and **III+** are for the parts a wreck Strip loses: 10%, 10% and 5% per level of what the levels before leave lost. With I and II, a Strip recovers 19% of what it would lose. Only a [whole-wreck Strip](../interface/#stripping-a-wreck) pays it: **Remove** at a station and the canisters a ship drops give the same parts with or without these nodes. A Strip counts the loss of every section it takes per part type and rounds down once, so a wreck whose sections each lose less than a whole part still pays.
 
 ## The base tree
 
@@ -85,33 +131,53 @@ No bonus changes research time. Recipe time and ammo recipe time do not change a
      crates/nova_authoring/src/base_content/research.rs. Packs are per unit:
      P1 Research pack, P2 Advanced, P3 Expert. -->
 
-The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites**. Branch nodes hang between them. Packs are per unit: P1 is a research pack, P2 an advanced one and P3 an expert one.
+The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites**. Each is the first node of its research band: every other node of the band needs it, and it needs only nodes of lower bands. Branch nodes hang between them. A research band is not a station tier: a station's tier comes from its advancement, and gives every station recipe of that tier and below, see [Crafting](../crafting/#tiers). **Steel**, **T2 metallurgy**, **Armor plate**, **Torpedo bays**, **Carbon fibre**, **Composite**, **T3 composites** and **Railgun** also give their recipe at every station you own, also at a station of a lower tier. Steel is T1 research, so a T1 station you own makes steel before T2 metallurgy. T2 metallurgy needs Steel and Electronics and gives the advanced research pack; Armor plate needs T2 metallurgy and takes steel. T3 composites gives the expert research pack. No research changes a station's tier. Packs are per unit: P1 is a research pack, P2 an advanced one and P3 an expert one. For a [repeating node](#repeating-nodes), the units are those of level 1.
 
 | Node | Tier | Needs | Units, packs per unit | Gives | Generated stations |
 | --- | --- | --- | --- | --- | --- |
-| T1 core | T1 | | | T1; iron plate, graphite, water, ceramic, silicon; Light Hull, Basic Thruster, Basic Controller, PDC Turret (Kinetic), Docking Port, Cargo Intake, Mining Beam | always |
-| Twin PDC | T1 | T1 core | 10 x 20 s, 1 P1 | Twin PDC Turret (Kinetic) | always, from 0.04 |
-| Torpedo bays | T1 | T1 core | 15 x 20 s, 1 P1 | Torpedo Bay (Serpent), Torpedo Bay (Lance) | always, from 0.08 |
-| Line speed I | T1 | T1 core | 20 x 20 s, 1 P1 | Recipe time -10% | always, from 0.10 |
-| Ammo time I | T1 | T1 core | 15 x 20 s, 1 P1 | Ammo recipe time -20% | half, from 0.12 |
-| Truss frames | T1 | T1 core | 20 x 20 s, 1 P1 | Truss | half, from 0.20 |
-| T2 metallurgy | T2 | Twin PDC, Torpedo bays, Line speed I | 40 x 30 s, 1 P1 | T2; steel, armor plate, advanced research pack | always, from 0.25 |
-| Pierce PDC | T2 | T2 metallurgy | 10 x 30 s, 2 P1 + 1 P2 | PDC Turret (Pierce), Twin PDC Turret (Pierce) | half, from 0.25 |
+| T1 core | T1 | | | Marks T1; Light Hull, Basic Thruster, Basic Controller, Docking Port, Cargo Intake | always |
+| Point Defence | T1 | T1 core | 8 x 20 s, 1 P1 | PDC round on board; PDC Turret (Kinetic) | always |
+| Structural parts | T1 | T1 core | 8 x 20 s, 1 P1 | Frame and panel on board | always |
+| Gear parts | T1 | T1 core | 10 x 20 s, 1 P1 | Mechanism and nozzle on board | always |
+| Electronics | T1 | Structural parts, Gear parts | 12 x 20 s, 1 P1 | Circuit and capacitor on board | always |
+| Mining Beam | T1 | Electronics | 10 x 25 s, 1 P1 | Mining Beam | always |
+| Hull Repair | T1 | Structural parts | 10 x 20 s, 1 P1 | Hull plate and repair kit on board | always |
+| Twin PDC | T1 | Point Defence | 10 x 20 s, 1 P1 | Twin PDC Turret (Kinetic) | always, from 0.04 |
+| Craft Speed I | T1 | T1 core | 20 x 20 s, 1 P1 | Recipe time -10% | always, from 0.10 |
+| Research Speed I | T1 | T1 core | 20 x 20 s, 1 P1 | Research time -10% | always, from 0.10 |
+| Ammo time I | T1 | Point Defence | 15 x 20 s, 1 P1 | Ammo recipe time -20% | half, from 0.12 |
+| Truss frames | T1 | Structural parts | 20 x 20 s, 1 P1 | Truss | half, from 0.20 |
+| Steel | T1 | T1 core | 15 x 25 s, 1 P1 | Steel recipe | always, from 0.25 |
+| T2 metallurgy | T2 | Steel, Electronics | 40 x 30 s, 1 P1 | Marks T2; Advanced research pack recipe | always, from 0.25 |
+| Armor plate | T2 | T2 metallurgy | 15 x 25 s, 1 P1 | Armor plate recipe | always, from 0.25 |
+| Pierce PDC | T2 | T2 metallurgy, Point Defence | 10 x 30 s, 2 P1 + 1 P2 | PDC Turret (Pierce); Twin PDC Turret (Pierce) once Twin PDC is also done, in either order | half, from 0.25 |
 | Vector thrust | T2 | T2 metallurgy | 10 x 30 s, 2 P1 + 1 P2 | Vector Thruster | half, from 0.25 |
-| Torpedoes | T2 | T2 metallurgy, Torpedo bays | 15 x 30 s, 1 P1 + 1 P2 | torpedo; Torpedo Bay (Dart) | half, from 0.27 |
-| Armored hulls | T2 | T2 metallurgy | 20 x 30 s, 1 P1 + 1 P2 | Reinforced Hull, Armoured Controller | always, from 0.30 |
+| Torpedo bays | T2 | T2 metallurgy | 20 x 35 s, 1 P1 + 1 P2 | Torpedo recipe; Torpedo Bay (Serpent), Torpedo Bay (Lance) | always, from 0.25 |
+| Carbon fibre | T2 | T2 metallurgy | 15 x 30 s, 1 P1 + 1 P2 | Carbon fibre recipe | always, from 0.50 |
+| Composite | T2 | Carbon fibre | 20 x 30 s, 1 P1 + 1 P2 | Composite recipe | always, from 0.50 |
+| Armored hulls | T2 | Armor plate | 20 x 30 s, 1 P1 + 1 P2 | Reinforced Hull, Armoured Controller | always, from 0.30 |
 | Freight hulls | T2 | T2 metallurgy | 20 x 30 s, 1 P1 + 1 P2 | Cargo Hull, Tank Hull, Wide-Gate Docking Port | always, from 0.30 |
-| Deep mining | T2 | T2 metallurgy | 15 x 30 s, 1 P1 + 1 P2 | Wide Intake, Long Mining Beam | half, from 0.30 |
-| Line speed II | T2 | T2 metallurgy, Line speed I | 30 x 30 s, 1 P1 + 1 P2 | Recipe time -10% | always, from 0.35 |
-| Refit cost I | T2 | T2 metallurgy | 25 x 30 s, 1 P2 | Refit credits -15% | half, from 0.35 |
+| Deep mining | T2 | T2 metallurgy, Mining Beam | 15 x 30 s, 1 P1 + 1 P2 | Wide Intake, Long Mining Beam | half, from 0.30 |
+| Craft Speed II | T2 | T2 metallurgy, Craft Speed I | 30 x 30 s, 1 P1 + 1 P2 | Recipe time -10% | always, from 0.35 |
+| Research Speed II | T2 | T2 metallurgy, Research Speed I | 25 x 30 s, 1 P2 | Research time -10% | always, from 0.35 |
+| Salvage Recovery I | T2 | T2 metallurgy | 25 x 30 s, 1 P2 | Salvage Recovery 10% | half, from 0.35 |
 | Storage I | T2 | T2 metallurgy | 25 x 30 s, 1 P2 | Storage cap +25% | half, from 0.40 |
-| T3 composites | T3 | Armored hulls, Freight hulls, Line speed II | 40 x 45 s, 1 P1 + 1 P2 | T3; carbon fibre, composite, expert research pack | always, from 0.50 |
-| Railgun | T3 | T3 composites, Pierce PDC | 20 x 45 s, 1 P2 + 1 P3 | rail slug; Railgun Lance | half, from 0.50 |
+| T3 composites | T3 | Composite | 40 x 45 s, 1 P1 + 1 P2 | Marks T3; Expert research pack recipe | always, from 0.50 |
+| Railgun | T3 | T3 composites, Pierce PDC | 20 x 45 s, 1 P2 + 1 P3 | Rail slug recipe; Railgun Lance | half, from 0.50 |
 | Capital thrust | T3 | T3 composites, Vector thrust | 20 x 45 s, 1 P2 + 1 P3 | Capital Thruster | half, from 0.50 |
+| Capital hulls | T3 | Capital thrust | 25 x 48 s, 1 P2 + 1 P3 | Capital Bulkhead | half, from 0.60 |
 | Solar panels | T3 | T3 composites | 15 x 45 s, 1 P2 + 1 P3 | Solar Panel | half, from 0.50 |
-| Ammo time II | T3 | T3 composites, Ammo time I, Torpedoes | 25 x 45 s, 1 P3 | Ammo recipe time -20% | half, from 0.55 |
-| Line speed III | T3 | T3 composites, Line speed II | 30 x 60 s, 1 P1 + 1 P2 + 1 P3 | Recipe time -10% | half, from 0.60 |
-| Refit cost II | T3 | T3 composites, Refit cost I | 30 x 45 s, 1 P3 | Refit credits -15% | half, from 0.60 |
+| Ammo time II | T3 | T3 composites, Ammo time I | 25 x 45 s, 1 P3 | Ammo recipe time -20% | half, from 0.55 |
+| Craft Speed III+ | T3 | T3 composites, Craft Speed II | 30 x 60 s, 1 P1 + 1 P2 + 1 P3 | Recipe time: 10% of the gap per level | half, from 0.60 |
+| Salvage Recovery II | T3 | T3 composites, Salvage Recovery I | 30 x 45 s, 1 P3 | Salvage Recovery 10% | half, from 0.60 |
+| Research Speed III+ | T3 | T3 composites, Research Speed II | 30 x 60 s, 1 P3 | Research time: 5% of the gap per level | half, from 0.60 |
+| Salvage Recovery III+ | T3 | Salvage Recovery II | 30 x 60 s, 1 P3 | Salvage Recovery 5% per level | half, from 0.60 |
+| Ammo time III+ | T3 | Ammo time II | 30 x 60 s, 1 P3 | Ammo recipe time: 5% of the gap per level | half, from 0.60 |
+| Storage II | T3 | T3 composites, Storage I | 25 x 45 s, 1 P3 | Storage cap +25% | half, from 0.55 |
+| Storage III+ | T3 | Storage II | 30 x 60 s, 1 P3 | Storage cap +5% per level | half, from 0.60 |
+| Torpedo Bays II | T3 | Torpedo bays, T3 composites | 25 x 48 s, 1 P3 | Torpedo Bay (Dart) | half, from 0.50 |
+| Rail focus | T3 | Railgun | 15 x 40 s, 1 P3 | Rail recoil -25% | half, from 0.50 |
+| Rail battery | T3 | Railgun | 20 x 45 s, 1 P3 | Rail reload -15% | half, from 0.50 |
 | Heavy railgun | T3 | Railgun | 30 x 60 s, 1 P2 + 1 P3 | Heavy Lance | half, from 0.60 |
 
 A mod can add nodes and packs, and change the base ones; see [Research for mods](../../create/research/).

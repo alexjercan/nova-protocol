@@ -12,7 +12,7 @@ how sections connect and handles damage, disabling, and cascading destruction.
 
 A section is a `SectionConfig { base: BaseSectionConfig, kind: SectionKind }`.
 `BaseSectionConfig` is shared by all kinds: `id`, `name`, `description`,
-`health`, a required `build` recipe, optional `destroy_sound`, optional
+`health`, a required `density`, a required `build` recipe, optional `destroy_sound`, optional
 `collider`, structural `link_points`, `hide_in_editor`, and `damage_effects` -
 the authored list of looks this section wears as it is damaged (see [Damage is
 two readings](#damage-is-two-readings)).
@@ -49,7 +49,7 @@ is mid-kill and pays only in its destruction drop. The emptied hold and the
 saved marker keep a Load from paying twice. Sections lost after that wait in
 the pool for the destruction or the strip. A whole-hull
 strip puts the pool in the stripping hold with the berth's parts
-(`plan_berth_yield`). A ship's drops share one budget of
+(`plan_strip_step`). A ship's drops share one budget of
 `SHIP_DROP_MAX_CANISTERS` (3): the pool counts the canisters each neutralize
 drop packed, saved with it, and the next drop gets what is left, at least one
 (`ShipSalvage::canister_budget`), so a ship drops at most 3 canisters, or 4
@@ -220,17 +220,23 @@ input out at Craft, pays the fees and the buys to the docked partner, and
 pushes the steps onto the `ShipCraftQueue`
 (`nova_ship/src/sections/craft_job.rs`) on the ship root. An input no stock
 covers is made by the one recipe that outputs it where the ship is
-(`RecipeDesign::runs_at`: a ship recipe anywhere, a station recipe where the
-docked station's `StationResearch` opens it, read through
-`CraftStationAt::new` and `GameResearchTree::recipes`), one step per recipe in the chain, child steps
+(`RecipeDesign::mode_at`: `Ship` mode for a ship recipe in
+`ship_recipes`, the ones no node opens and the ones a node the player
+holds opens; else `Station` mode where `RecipeDesign::runs_at` passes, the
+docked station's tier, the highest its own `StationResearch` opens, at
+least the recipe's, or, at a station the player owns, a node of its own or
+of the player's `PlayerResearch` opening the recipe, read through
+`CraftStationAt::new`; a ship recipe in `Station` mode pays its
+`station_fee_cr`. Each step keeps its `CraftModeType`; a `Ship` step whose
+recipe leaves `ship_recipes` waits, and Load refuses one), one step per recipe in the chain, child steps
 first; the queue holds any number of steps. `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
 so the TAB interface holds it. A step turns its held inputs into output per
 batch; the output gives each step it feeds (`CraftQueueStep::feeds`) the
 units it owes, the earliest queued first, and the rest enters the hold. A
 batch whose output does not fit waits at its end. A `Station` step waits
-while the ship has no dock at a Craft station whose research opens its
-recipe (`CraftStations::docked_at`); a Load thaws the ship before it rebuilds the
+while the ship has no dock at a Craft station that crafts its recipe
+(`CraftStations::site`); a Load thaws the ship before it rebuilds the
 dock, so a waiting step resumes. The step the player asked for writes one
 `CraftJobEnded` (the HUD notice reads it); `CraftJobCancelRequest` names a
 top step, removes it and every step that feeds it, keeps finished batches
@@ -477,9 +483,11 @@ section at a time, the one `next_strip_section` names: the farthest from the
 berth (the partner's port that holds the dock) in hops over `ConnectedTo`,
 sections cut off from the berth first, ties in pane code order, the berth
 last, so the rest stays joined to the berth. When a section's timer ends,
-`plan_section_yield` plans its parts; a hold without room holds the job
-there (`HullStripPauseType::HoldFull`) until there is room. Otherwise the
-parts go into the hold, the pane pushes `ShipInventoryReport::Stripped`
+`plan_strip_step` plans its parts with the Salvage Recovery they pay; a
+hold without room for both holds the job there
+(`HullStripPauseType::HoldFull`) until there is room. Otherwise the parts
+go into the hold, the job takes the recovery after the section, the pane
+pushes `ShipInventoryReport::Stripped`
 (`OnStripped`, once per section) and triggers `SectionStripRequest`.
 `strip_section` takes the section off without the destroy path, so it fires
 no burst, no `OnDestroyed`, no canister drop and no floating piece: it prunes
@@ -491,13 +499,28 @@ berth's parts, the job plans `plan_loot_take` again over what a Give put
 into the wreck during the strip, moves what fits through `take_loot`, folds
 it into `HullStripJob::looted` for the end note, and holds under `HoldFull`
 (`need_g` the mass that stayed) until the rest fits. The berth's parts and
-the wreck's whole `ShipSalvage` pool, planned together by `plan_berth_yield`
+the wreck's whole `ShipSalvage` pool, planned together by `plan_strip_step`
 and held under `HoldFull` until both fit, end the strip: the job triggers
 `DockingReleaseRequest` for the player and
 despawns the wreck, its hold, storage and balance empty; a retiring cell freezes
 only the bodies still live in it, so the wreck stays gone. An undock, or a
-dock with another hull, stops the job and keeps what it took; the job is not
-saved.
+dock with another hull, stops the job and keeps what it took. The player's
+saved controls keep the job (`SavedHullStrip`), with its recovery.
+
+Salvage Recovery pays only on this strip, not on Remove or wreck drops.
+`apply_hull_strip_commands` reads `GameResearchTree::salvage_recovery` of
+the player's held research and levels once, into the job's
+`StripRecovery`. Each section taken adds what it lost
+(`StripTarget::lost`: each recipe count less what it returned) to the job's
+`lost`, per item type; the step pays `floor(lost * share)` less the job's
+`paid`, so the whole strip rounds down once per item type. The salvage pool
+of sections the hull lost before is no loss of this strip. The parts, the
+recovered parts and the job's recovery change in one frame, after the hold
+check, so a held section pays nothing and a save holds both or neither. A
+stopped strip keeps what it paid and drops the fractions; a new strip reads
+the share again and counts only the sections still on the hull. The plan
+(`HullStripPartner::plan`) adds `StripRecovery::plan` of the live sections
+to the parts the block shows.
 
 ### Parked hulls and Switch
 
@@ -1266,10 +1289,12 @@ the unit-cube defaults:
   BUILD-GRID dimensions and stay in engine world units for that reason: a
   collider is what avian receives, and one unit is one cell, 10 m on a side.
   `None` resolves to the unit cube (`Cuboid { size: (1,1,1) }`) - the shape
-  every section had before colliders were authorable. `base_section` hands avian a density of 1,
-  so this shape's volume IS the section's mass and a larger collider is a
-  heavier one. The render mesh never contributes; a section masses its authored
-  box. An integral cuboid at least one unit wide on every axis also derives a
+  every section had before colliders were authorable. `base_section` hands avian
+  the authored `density` (tonnes per cubic cell, required in RON), so the
+  section's mass is this shape's volume times it (`BaseSectionConfig::mass`).
+  `lint_section_config` refuses a density that is not finite and positive, or a
+  collider whose mass at it is not; content lint and the load merge both run it.
+  The render mesh never contributes. An integral cuboid at least one unit wide on every axis also derives a
   `SectionFootprint` of those dimensions. `read_structure` expands that one
   entity across every occupied cell, and clearance emits one exit lane from
   every cell on its exhaust face. Other collider shapes remain one-cell parts.
@@ -2304,8 +2329,9 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_interface/src/stations/detail.rs` and
   `crates/nova_interface/src/deals/station_buy.rs`; proof:
   `examples/systems/system_station_own.rs`.
-- Hull strip: `plan_hull_strip`, `plan_section_yield`, `strip_duration_secs`,
-  `BuildRecipe::strip_parts_at` - `crates/nova_gameplay/src/inventory.rs`;
+- Hull strip: `plan_hull_strip`, `plan_strip_step`, `StripRecovery`,
+  `strip_duration_secs`, `BuildRecipe::strip_parts_at` -
+  `crates/nova_gameplay/src/inventory.rs`;
   `HullStripJob`, `next_strip_section`, `SectionStripRequest`,
   `strip_section` - `crates/nova_ship/src/sections/section_strip.rs`; the
   strip block and the timer: `crates/nova_interface/src/inventory/strip/`; proof:

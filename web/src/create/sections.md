@@ -39,6 +39,7 @@ shared `base` block and one kind-specific block:
             name: "Compact Thruster",
             description: "A light engine for small ships.",
             health: 70.0,
+            density: 1.0,
             advancement: 0.0,
             draw_weight: 1.0,
             build: (
@@ -62,6 +63,7 @@ shared `base` block and one kind-specific block:
 | `base.name` | string | required | Display name in the editor palette and ship UI. |
 | `base.description` | string | required | Editor and tooltip description. |
 | `base.health` | number | required | Hit points before the section is destroyed. Positive and finite. |
+| `base.density` | number | required | Tonnes per cubic cell of the collider. The section's mass is the collider volume times this value; at `1.0` a 1 x 1 x 1 cell weighs 1 t. Content lint and the load refuse a value that is not finite and above 0, and a collider whose mass at it is not finite and above 0. |
 | `base.advancement` | number | required | Lowest civilization advancement, `0` to `1`, that builds this part in the open world. A civilization builds the part when its station research set holds the node that opens it (see [Research nodes](mod-files.md#research-nodes)); that node's threshold must be at least this value. A start hull carries parts at `0` only. Content lint rejects a non-finite value or one outside `0..=1`. |
 | `base.draw_weight` | number | required | How often a generator draws this part against the other known parts of its family: `1.0` is common, `0.1` is rare. Positive and finite. |
 | `base.build` | build recipe | required | What a station charges to rebuild this section. See [Build recipe](#build-recipe). |
@@ -83,10 +85,9 @@ collider: Some(Cylinder(radius: 0.5, height: 1.0)),
 ```
 
 `Cuboid.size` is the full size on each axis. Capsules and cylinders extend
-along local Y. The collider is also what the section WEIGHS: every section runs
-at a density of 1, so its mass is the volume of this shape and a bigger box is
-a heavier part. There is no density knob - a section is solid ship, and the
-render mesh never counts.
+along local Y. The collider and `base.density` set what the section WEIGHS: its
+mass is the volume of this shape times the density, so a bigger box or a higher
+density is a heavier part. The render mesh never counts.
 
 An integral cuboid of at least one cell on every axis is also the section's cell
 footprint. For example, `Cuboid(size: (3.0, 3.0, 2.0))` occupies 18 cells as one
@@ -128,7 +129,11 @@ player's hold as `count * strip_yield * health share`, rounded down. The
 `strip_keep` part goes in as `max(count * strip_yield, 1) * health share`,
 rounded down: a whole section gives at least one, and damage may still round it
 to zero. Without `strip_keep` there is no minimum: a recipe may give nothing
-back even when whole, and damage may round any part to zero. When a removal
+back even when whole, and damage may round any part to zero. The player's
+Salvage Recovery research adds back a share of what the strip's sections
+lose, per part over the whole strip (see
+[Research effects](../research/#effects)); **Remove** and destruction never
+add it. When a removal
 gives nothing back, the Hull page's **Remove** shows no recipe card. Each
 section takes 1 s per recipe part, at least 3 s, and fires `OnStripped` (see
 [Hold events](../events/#hold-events)). When the port comes off, the wreck is
@@ -474,6 +479,7 @@ Section((
         name: "Reinforced Hull Section",
         description: "A reinforced hull section for spaceships.",
         health: 200.0,
+        density: 1.0,
         advancement: 0.3,
         draw_weight: 1.0,
         build: (
@@ -663,6 +669,7 @@ between fights:
 base: (
     id: "pdc_kinetic_turret_section",
     health: 130.0,
+    density: 1.0,
     advancement: 0.0,
     draw_weight: 1.0,
     collider: Some(Cuboid(size: (0.5, 0.5, 0.5))),
@@ -1412,6 +1419,7 @@ Section((
         name: "Reinforced Hull Section (Example Mod)",
         description: "Base hull, up-armored by the example mod to show section overlay by id.",
         health: 400.0,
+        density: 1.0,
         advancement: 0.0,
         draw_weight: 1.0,
         build: (

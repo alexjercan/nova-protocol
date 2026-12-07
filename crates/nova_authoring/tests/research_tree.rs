@@ -11,8 +11,8 @@ use nova_authoring::{
 };
 use nova_gameplay::prelude::{
     research_queue_adds, research_queue_cancel, research_queue_fault, research_queue_move,
-    CivilizationId, CraftSiteType, CraftStationAt, CraftTierType, GameResearchTree,
-    ResearchGenerationType, ResearchMoveType, ResearchNodeDesignId, StationResearch,
+    CivilizationId, CraftSiteType, CraftStationAt, CraftTierType, GameResearchTree, PlayerResearch,
+    RecipeDesignId, ResearchMoveType, ResearchNodeDesignId, StationAdvancement, StationResearch,
 };
 use nova_world_base::prelude::ShipPartSnapshot;
 
@@ -38,43 +38,70 @@ fn ids(ids: &[&str]) -> BTreeSet<ResearchNodeDesignId> {
         .collect()
 }
 
-/// A station generated at 0.05 holds the root and Twin PDC and nothing
-/// else, for every civilization: both are `Always`, and no other node's
-/// threshold is that low.
+/// The T1 nodes every generated station holds from advancement 0: the
+/// root and the six crafting and first-weapon nodes.
+const UNIVERSAL: [&str; 7] = [
+    "base/t1_core",
+    "base/pdc_ammo",
+    "base/structural_parts",
+    "base/gear_parts",
+    "base/electronics",
+    "base/mining_beam",
+    "base/hull_repair",
+];
+
+/// A station generated at 0.05 holds the universal T1 nodes and Twin PDC
+/// and nothing else, for every civilization: all are `Always`, and no
+/// other node's threshold is that low.
 #[test]
-fn a_station_generated_at_five_hundredths_holds_core_and_twin_pdc() {
+fn a_station_generated_at_five_hundredths_holds_the_universal_nodes_and_twin_pdc() {
     let tree = repo_research_tree(&["base"]);
+    let mut expected = ids(&UNIVERSAL);
+    expected.extend(ids(&["base/twin_pdc"]));
     for civilization in CIVILIZATIONS {
         assert_eq!(
             tree.generated(civilization, 0.05),
-            ids(&["base/t1_core", "base/twin_pdc"]),
+            expected,
             "{civilization:?}"
         );
     }
 }
 
-/// A station generated at 0.31 holds T2 metallurgy and is a T2 station,
-/// for every civilization: the node and its needs are `Always` at or
-/// below 0.25.
+/// At every advancement, a generated base station holds the marker of
+/// each research band its advancement tier reaches and of no higher band,
+/// for every civilization: the base tree authors Metallurgy and Composites
+/// `Always` at the T2 and T3 floors. No rule ties a marker's threshold to
+/// the floor; a mod may set another.
 #[test]
-fn a_station_generated_at_thirty_one_hundredths_holds_t2_metallurgy() {
+fn a_generated_station_holds_the_band_markers_its_advancement_reaches() {
     let tree = repo_research_tree(&["base"]);
+    let advancements = (0..=20)
+        .map(|step| step as f32 / 20.0)
+        .chain(CraftTierType::ALL.map(CraftTierType::floor))
+        .collect::<Vec<_>>();
     for civilization in CIVILIZATIONS {
-        let set = tree.generated(civilization, 0.31);
-        assert!(
-            set.contains(&ResearchNodeDesignId::from("base/t2_metallurgy")),
-            "{civilization:?}: {set:?}"
-        );
-        assert_eq!(tree.tier(&set), CraftTierType::T2, "{civilization:?}");
+        for &advancement in &advancements {
+            let set = tree.generated(civilization, advancement);
+            let marked = tree
+                .iter()
+                .filter(|node| set.contains(&node.id))
+                .flat_map(|node| node.tiers())
+                .max();
+            let native = CraftTierType::at_advancement(advancement);
+            assert_eq!(
+                marked.unwrap_or(CraftTierType::T1),
+                native,
+                "{civilization:?} at {advancement}: {set:?}"
+            );
+        }
     }
 }
 
 /// At every advancement, a generated base station crafts exactly the
-/// station recipes whose tier floor that advancement reaches, less those a
-/// `Drawn` node opens that the set did not draw, and its tier chip reads
-/// the highest tier whose floor it reaches.
+/// station recipes whose tier floor that advancement reaches, drawn branch
+/// or not, and its tier chip reads the highest tier whose floor it reaches.
 #[test]
-fn a_generated_station_crafts_the_recipes_its_tier_floors_allow_less_undrawn_branches() {
+fn a_generated_station_crafts_the_recipes_its_tier_floors_allow() {
     let tree = repo_research_tree(&["base"]);
     let recipes = build_recipes();
     let tiers = [CraftTierType::T1, CraftTierType::T2, CraftTierType::T3];
@@ -86,19 +113,19 @@ fn a_generated_station_crafts_the_recipes_its_tier_floors_allow_less_undrawn_bra
     for civilization in CIVILIZATIONS {
         for &advancement in &advancements {
             let set = tree.generated(civilization, advancement);
-            let station = CraftStationAt::new(&tree, &StationResearch(set.clone()), false);
+            let station = CraftStationAt::new(
+                &tree,
+                &StationResearch(set.clone()),
+                StationAdvancement(advancement),
+                None,
+            );
             for recipe in &recipes {
                 let CraftSiteType::Station { .. } = recipe.site else {
                     continue;
                 };
-                let node = tree
-                    .recipe_node(&recipe.id)
-                    .unwrap_or_else(|| panic!("a base node opens '{}'", recipe.id));
-                let undrawn = matches!(node.generation, ResearchGenerationType::Drawn { .. })
-                    && !set.contains(&node.id);
                 assert_eq!(
-                    recipe.runs_at(Some(&station)),
-                    recipe.tier.floor() <= advancement && !undrawn,
+                    recipe.runs_at(&station),
+                    recipe.tier.floor() <= advancement,
                     "{civilization:?} at {advancement}: '{}' under {set:?}",
                     recipe.id
                 );
@@ -113,6 +140,76 @@ fn a_generated_station_crafts_the_recipes_its_tier_floors_allow_less_undrawn_bra
                 "{civilization:?} at {advancement}"
             );
         }
+    }
+}
+
+/// The approved lower-tier grants: Steel, Armor plate, Torpedo bays,
+/// Carbon fibre, Composite and Railgun each open their recipe above T1 at
+/// a T1 station the player owns once the player holds the node, and at no
+/// T1 station before or that the player does not own. The station's own
+/// tier stays T1.
+#[test]
+fn lower_tier_grants_open_their_recipe_at_an_owned_t1_station() {
+    let tree = repo_research_tree(&["base"]);
+    let recipes = build_recipes();
+    let own = StationResearch(ids(&["base/t1_core"]));
+    let t1 = StationAdvancement(0.0);
+    let mut player = PlayerResearch::new(&tree, &[]);
+    for (node, recipe) in [
+        ("base/steel_smelting", "base/steel"),
+        ("base/armor_plating", "base/armor_plate"),
+        ("base/torpedo_bays", "base/torpedo"),
+        ("base/carbon_fibre_making", "base/carbon_fibre"),
+        ("base/composite_making", "base/composite"),
+        ("base/railgun", "base/rail_slug"),
+    ] {
+        let recipe = recipes
+            .iter()
+            .find(|each| each.id.0 == recipe)
+            .unwrap_or_else(|| panic!("a base recipe '{recipe}'"));
+        let runs = |player: Option<&PlayerResearch>| {
+            recipe.runs_at(&CraftStationAt::new(&tree, &own, t1, player))
+        };
+        assert!(!runs(Some(&player)), "'{}' before '{node}'", recipe.id);
+        player.done.extend(ids(&[node]));
+        let owned = CraftStationAt::new(&tree, &own, t1, Some(&player));
+        assert_eq!(owned.tier, CraftTierType::T1);
+        assert!(runs(Some(&player)), "'{}' after '{node}'", recipe.id);
+        assert!(!runs(None), "'{}' at a station not owned", recipe.id);
+    }
+}
+
+/// Completing Metallurgy or Composites opens only its research pack at a
+/// T1 station the player owns, and the station stays T1: a band marker
+/// moves no station tier and opens no other recipe of its band.
+#[test]
+fn a_band_marker_opens_only_its_pack_at_an_owned_t1_station() {
+    let tree = repo_research_tree(&["base"]);
+    let recipes = build_recipes();
+    let own = StationResearch(ids(&["base/t1_core"]));
+    for (marker, pack) in [
+        ("base/t2_metallurgy", "base/advanced_research_pack"),
+        ("base/t3_composites", "base/expert_research_pack"),
+    ] {
+        let marker = ResearchNodeDesignId::from(marker);
+        let after = tree.closure(&marker);
+        let mut before = after.clone();
+        before.remove(&marker);
+        let runs = |done: BTreeSet<ResearchNodeDesignId>| {
+            let player = PlayerResearch {
+                done,
+                ..PlayerResearch::default()
+            };
+            let station = CraftStationAt::new(&tree, &own, StationAdvancement(0.0), Some(&player));
+            assert_eq!(station.tier, CraftTierType::T1, "{marker}");
+            recipes
+                .iter()
+                .filter(|recipe| recipe.runs_at(&station))
+                .map(|recipe| recipe.id.clone())
+                .collect::<BTreeSet<_>>()
+        };
+        let opened: Vec<RecipeDesignId> = runs(after).difference(&runs(before)).cloned().collect();
+        assert_eq!(opened, [RecipeDesignId::from(pack)], "{marker}");
     }
 }
 
@@ -142,18 +239,18 @@ fn every_generated_research_set_is_closed_under_its_needs() {
     }
 }
 
-/// The base parts build against the base tree, so its root opens a part
-/// of every family a ship and a station needs, a structural cube hull and
-/// a turret among them, and a station that holds only the root builds
-/// them.
+/// The base parts build against the base tree, so the research every
+/// civilization holds opens a part of every family a ship and a station
+/// needs, a structural cube hull and a turret among them, and a station
+/// generated at advancement 0 holds exactly that research and builds them.
 #[test]
-fn the_base_research_root_opens_every_part_a_root_only_station_needs() {
+fn the_base_universal_research_opens_every_part_a_station_at_zero_needs() {
     let tree = repo_research_tree(&["base"]);
     let parts = ShipPartSnapshot::build(&repo_ship_part_packs(&["base"]), &build_palettes(), &tree)
         .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
-    let root = ids(&["base/t1_core"]);
+    assert_eq!(tree.universal(), ids(&UNIVERSAL));
     for civilization in CIVILIZATIONS {
-        assert_eq!(parts.generated_research(civilization, 0.0), root);
+        assert_eq!(parts.generated_research(civilization, 0.0), ids(&UNIVERSAL));
         assert!(!parts.known(civilization, 0.0).is_empty());
     }
 }
@@ -197,16 +294,22 @@ fn queue(ids: &[&str]) -> Vec<ResearchNodeDesignId> {
         .collect()
 }
 
-/// HOME of the interface page: it holds the root and Twin PDC and queues
-/// Torpedo bays and Ammo time I. Research on the Locked T2 metallurgy adds
-/// Line speed I, then the node, at the end.
+/// HOME: it holds the root, Structural and Gear parts, Point Defence and
+/// Twin PDC and queues Steel and Ammo time I. Research on the Locked T2
+/// metallurgy adds Electronics, then the node, at the end.
 fn home_queue(
     tree: &GameResearchTree,
 ) -> (BTreeSet<ResearchNodeDesignId>, Vec<ResearchNodeDesignId>) {
-    let done = ids(&["base/t1_core", "base/twin_pdc"]);
-    let mut queued = queue(&["torpedo_bays", "ammo_time_1"]);
+    let done = ids(&[
+        "base/t1_core",
+        "base/structural_parts",
+        "base/gear_parts",
+        "base/pdc_ammo",
+        "base/twin_pdc",
+    ]);
+    let mut queued = queue(&["steel_smelting", "ammo_time_1"]);
     let adds = research_queue_adds(tree, &done, &queued, &"base/t2_metallurgy".into());
-    assert_eq!(adds, queue(&["line_speed_1", "t2_metallurgy"]), "Queue +2");
+    assert_eq!(adds, queue(&["electronics", "t2_metallurgy"]), "Queue +2");
     queued.extend(adds);
     (done, queued)
 }
@@ -220,12 +323,18 @@ fn every_queue_move_keeps_each_node_behind_its_queued_prerequisites() {
     let tree = repo_research_tree(&["base"]);
     let (done, home) = home_queue(&tree);
     let moved = |queued: &[ResearchNodeDesignId], node: &str, to| {
-        research_queue_move(&tree, queued, &format!("base/{node}").as_str().into(), to)
+        research_queue_move(
+            &tree,
+            &done,
+            queued,
+            &format!("base/{node}").as_str().into(),
+            to,
+        )
     };
 
     let first = queue(&[
-        "torpedo_bays",
-        "line_speed_1",
+        "steel_smelting",
+        "electronics",
         "t2_metallurgy",
         "ammo_time_1",
     ]);
@@ -237,24 +346,24 @@ fn every_queue_move_keeps_each_node_behind_its_queued_prerequisites() {
     assert_eq!(
         moved(&home, "t2_metallurgy", ResearchMoveType::Up),
         Some(first.clone()),
-        "Up jumps Ammo time I and takes Line speed I along"
+        "Up jumps Ammo time I and takes Electronics along"
     );
     assert_eq!(
-        moved(&first, "torpedo_bays", ResearchMoveType::Down),
+        moved(&first, "steel_smelting", ResearchMoveType::Down),
         Some(queue(&[
-            "line_speed_1",
-            "torpedo_bays",
+            "electronics",
+            "steel_smelting",
             "t2_metallurgy",
             "ammo_time_1"
         ])),
-        "Down drops behind Line speed I, which does not need it"
+        "Down drops behind Electronics, which does not need it"
     );
     assert_eq!(
-        moved(&home, "torpedo_bays", ResearchMoveType::Down),
+        moved(&home, "steel_smelting", ResearchMoveType::Down),
         Some(queue(&[
             "ammo_time_1",
-            "torpedo_bays",
-            "line_speed_1",
+            "steel_smelting",
+            "electronics",
             "t2_metallurgy"
         ]))
     );
@@ -273,7 +382,7 @@ fn every_queue_move_keeps_each_node_behind_its_queued_prerequisites() {
                 ResearchMoveType::Up,
                 ResearchMoveType::Down,
             ] {
-                if let Some(next) = research_queue_move(&tree, &queued, node, to) {
+                if let Some(next) = research_queue_move(&tree, &done, &queued, node, to) {
                     if seen.insert(next.clone()) {
                         pending.push(next);
                     }
@@ -290,19 +399,28 @@ fn every_queue_move_keeps_each_node_behind_its_queued_prerequisites() {
 #[test]
 fn a_queue_move_with_no_place_to_go_is_refused() {
     let tree = repo_research_tree(&["base"]);
-    let (_, home) = home_queue(&tree);
+    let (done, home) = home_queue(&tree);
     let moved = |queued: &[ResearchNodeDesignId], node: &str, to| {
-        research_queue_move(&tree, queued, &format!("base/{node}").as_str().into(), to)
+        research_queue_move(
+            &tree,
+            &done,
+            queued,
+            &format!("base/{node}").as_str().into(),
+            to,
+        )
     };
-    assert_eq!(moved(&home, "torpedo_bays", ResearchMoveType::First), None);
-    assert_eq!(moved(&home, "torpedo_bays", ResearchMoveType::Up), None);
+    assert_eq!(
+        moved(&home, "steel_smelting", ResearchMoveType::First),
+        None
+    );
+    assert_eq!(moved(&home, "steel_smelting", ResearchMoveType::Up), None);
     assert_eq!(moved(&home, "t2_metallurgy", ResearchMoveType::Down), None);
     assert_eq!(
-        moved(&home, "line_speed_1", ResearchMoveType::Down),
+        moved(&home, "electronics", ResearchMoveType::Down),
         None,
         "T2 metallurgy, the only node behind it, needs it"
     );
-    let needs_only = queue(&["torpedo_bays", "line_speed_1", "t2_metallurgy"]);
+    let needs_only = queue(&["steel_smelting", "electronics", "t2_metallurgy"]);
     assert_eq!(
         moved(&needs_only, "t2_metallurgy", ResearchMoveType::Up),
         None,
@@ -311,25 +429,44 @@ fn a_queue_move_with_no_place_to_go_is_refused() {
     assert_eq!(moved(&home, "railgun", ResearchMoveType::First), None);
 }
 
-/// Research on Heavy railgun at a station with only the root queues the
-/// ten nodes it needs first, then the node, in a runnable order; Cancel
-/// on Torpedo bays takes every queued node that needs it.
+/// Research on Heavy railgun with only the root done queues the eleven
+/// nodes it needs first, then the node, in a runnable order, Steel and
+/// Electronics ahead of T2 metallurgy and Armor plate ahead of Armored
+/// hulls; Cancel on Electronics takes every queued node that needs it.
 #[test]
 fn research_on_a_locked_node_queues_its_prerequisites_first_and_cancel_takes_its_dependents() {
     let tree = repo_research_tree(&["base"]);
     let done = ids(&["base/t1_core"]);
     let adds = research_queue_adds(&tree, &done, &[], &"base/heavy_railgun".into());
-    assert_eq!(adds.len(), 11, "{adds:?}");
+    assert_eq!(adds.len(), 12, "{adds:?}");
     assert_eq!(adds.last(), Some(&"base/heavy_railgun".into()));
     assert_eq!(research_queue_fault(&tree, &done, &adds), None);
+    let place = |adds: &[ResearchNodeDesignId], node: &str| {
+        adds.iter()
+            .position(|id| id.0 == node)
+            .unwrap_or_else(|| panic!("'{node}' is queued: {adds:?}"))
+    };
+    for need in ["base/steel_smelting", "base/electronics"] {
+        assert!(
+            place(&adds, need) < place(&adds, "base/t2_metallurgy"),
+            "{adds:?}"
+        );
+    }
+    let hulls = research_queue_adds(&tree, &done, &[], &"base/armored_hulls".into());
+    assert!(
+        place(&hulls, "base/armor_plating") < place(&hulls, "base/armored_hulls"),
+        "{hulls:?}"
+    );
+    assert_eq!(research_queue_fault(&tree, &done, &hulls), None);
 
-    let taken = research_queue_cancel(&tree, &adds, &"base/torpedo_bays".into());
+    let taken = research_queue_cancel(&tree, &done, &adds, &"base/electronics".into());
     let left: Vec<_> = adds
         .iter()
         .filter(|id| !taken.contains(id))
         .cloned()
         .collect();
     assert!(taken.contains(&"base/heavy_railgun".into()));
-    assert!(!taken.contains(&"base/twin_pdc".into()));
+    assert!(!taken.contains(&"base/steel_smelting".into()));
+    assert!(!taken.contains(&"base/pdc_ammo".into()));
     assert_eq!(research_queue_fault(&tree, &done, &left), None);
 }

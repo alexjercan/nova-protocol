@@ -15,12 +15,15 @@
 //! first ([`CraftQueueStep::feeds`]), and adds the rest of the output to
 //! the hold. A craft queues one step per recipe, so a step may feed several. A batch whose rest does not fit the
 //! hold waits at its end until room frees. Every hull runs its queue, ship
-//! or station. A station step runs only while the hull is docked at, or is,
-//! a living station that offers Craft and whose research opens the recipe
-//! ([`CraftStations`]); at any other time it
-//! waits, and the steps behind it wait with it. A Load spawns the ship
-//! before it rebuilds the dock, so a station step waits over those frames
-//! and runs on once the dock is back.
+//! or station. Each step runs in the mode the craft picked
+//! ([`CraftQueueStep::mode`]). A ship-mode step runs only while the
+//! player's research lets the hull run its recipe on board
+//! ([`CraftStations::ship_recipes`]). A station-mode step runs only while
+//! the hull is docked at, or is, a living station that offers Craft and
+//! crafts the recipe ([`CraftStations::site`], `RecipeDesign::runs_at`).
+//! At any other time the step waits, and the steps behind it wait with it.
+//! A Load spawns the ship before it rebuilds the dock, so a station step
+//! waits over those frames and runs on once the dock is back.
 //!
 //! A cancel ([`CraftJobCancelRequest`]) takes a top step (one the player
 //! asked for) and every step that feeds it off the queue and refunds every
@@ -38,10 +41,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    station_offers, CraftPlanStep, CraftStationAt, DerelictShipMarker, GameItems, GameRecipes,
-    GameResearchTree, ItemDesignId, OwnedStationMarker, RecipeDesign, RecipeDesignId,
-    ShipInventory, SpaceshipRootMarker, StationMarker, StationResearch, StationServiceType,
-    StationServices, CRAFT_BATCHES_MAX,
+    ship_recipes, station_offers, CraftModeType, CraftPlanStep, CraftSiteType, CraftStationAt,
+    DerelictShipMarker, GameItems, GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker,
+    PlayerResearch, RecipeDesign, RecipeDesignId, ShipInventory, SpaceshipRootMarker,
+    StationAdvancement, StationMarker, StationResearch, StationServiceType, StationServices,
+    CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -63,6 +67,8 @@ pub struct CraftQueueStep {
     pub id: u32,
     /// The recipe.
     pub recipe: RecipeDesignId,
+    /// How it runs: the mode the craft picked, and paid for.
+    pub mode: CraftModeType,
     /// Batches asked for, above zero.
     pub queued: u32,
     /// Batches finished, below `queued` while the step is queued.
@@ -141,6 +147,7 @@ impl ShipCraftQueue {
             self.steps.push(CraftQueueStep {
                 id: base + index as u32,
                 recipe: step.recipe.clone(),
+                mode: step.mode,
                 queued: step.batches,
                 done: 0,
                 elapsed_secs: 0.0,
@@ -192,10 +199,13 @@ impl ShipCraftQueue {
 
     /// Every way this queue breaks the rules a craft and the tick keep, for
     /// the save check: a step at least, unique ids below `next_id`, a known
-    /// recipe and batch range per step, every fed step queued after the
-    /// steps that feed it and taking their output, held items that are
-    /// inputs, and enough held and owed input for every unfinished batch.
-    pub fn faults(&self, recipes: &GameRecipes) -> Vec<String> {
+    /// recipe and batch range per step, a ship-mode step only of a recipe in
+    /// `ship` (the [`ship_recipes`] of the player's research), every fed
+    /// step queued after the steps that feed it and taking their output,
+    /// held items that are inputs, and enough held and owed input for every
+    /// unfinished batch. A free ship-mode step is never read as a paid
+    /// station step.
+    pub fn faults(&self, recipes: &GameRecipes, ship: &BTreeSet<RecipeDesignId>) -> Vec<String> {
         let mut faults = Vec::new();
         if self.steps.is_empty() {
             faults.push("craft queue holds no step".to_string());
@@ -216,6 +226,16 @@ impl ShipCraftQueue {
                 ));
                 continue;
             };
+            if step.mode == CraftModeType::Ship && !ship.contains(&step.recipe) {
+                let why = match recipe.site {
+                    CraftSiteType::Ship { .. } => "the player's research does not open on board",
+                    CraftSiteType::Station { .. } => "is a station recipe",
+                };
+                faults.push(format!(
+                    "craft step {id} runs '{}' on the ship, which {why}",
+                    step.recipe
+                ));
+            }
             if step.queued == 0 || step.queued > CRAFT_BATCHES_MAX || step.done >= step.queued {
                 faults.push(format!(
                     "craft step {id} has {} of {} batches done",
@@ -278,20 +298,28 @@ impl ShipCraftQueue {
     }
 }
 
-/// The living stations that offer Craft, as a hull sees them: the one it
-/// is docked at, or itself.
+/// Where a hull crafts: the living stations that offer Craft, as a hull
+/// sees them (the one it is docked at, or itself), and the ship recipes the
+/// player's research runs on board.
 #[derive(SystemParam)]
 pub struct CraftStations<'w, 's> {
     connections: Query<'w, 's, &'static DockingConnection>,
+    /// The merged recipes; a rig that merged no content has none, and no
+    /// recipe runs on board.
+    recipes: Option<Res<'w, GameRecipes>>,
     /// The merged tree; a rig that merged no content has none, and its
     /// stations hold no node.
     tree: Option<Res<'w, GameResearchTree>>,
+    /// The player's research, which a station the player owns adds; a rig
+    /// with no station ledger has none, and its owned stations add nothing.
+    player: Option<Res<'w, PlayerResearch>>,
     stations: Query<
         'w,
         's,
         (
             &'static StationServices,
             Option<&'static StationResearch>,
+            Option<&'static StationAdvancement>,
             Has<DerelictShipMarker>,
             Has<OwnedStationMarker>,
         ),
@@ -300,15 +328,17 @@ pub struct CraftStations<'w, 's> {
 }
 
 impl CraftStations<'_, '_> {
-    /// The craft site of the hull `ship`, with what its research opens and
+    /// The craft site of the hull `ship`, with its tier, what research opens
+    /// there (its own, and at a station the player owns the player's) and
     /// whether the player owns it, when it is a living station that offers
     /// Craft: the root it is docked at, or the hull itself while it is a
     /// station. `docked` is the hull's [`DockedShip`].
     ///
     /// # Panics
     ///
-    /// When that station carries no [`StationResearch`]: every station root
-    /// spawns and thaws with one. On a held node the tree lacks, or any held
+    /// When that station carries no [`StationResearch`] or
+    /// [`StationAdvancement`]: every station root spawns and thaws with
+    /// both. On a held node the tree lacks, or any held
     /// node with no tree loaded: the station lint and Load refuse both.
     pub fn site(
         &self,
@@ -319,16 +349,41 @@ impl CraftStations<'_, '_> {
             Some(docked) => self.partner(ship, docked)?,
             None => ship,
         };
-        let (services, research, derelict, owned) = self.stations.get(partner).ok()?;
+        let (services, research, advancement, derelict, owned) = self.stations.get(partner).ok()?;
         if !station_offers(Some(services), derelict, StationServiceType::Craft) {
             return None;
         }
         let Some(research) = research else {
             panic!("station {partner:?} offers Craft but carries no StationResearch");
         };
+        let Some(advancement) = advancement else {
+            panic!("station {partner:?} offers Craft but carries no StationAdvancement");
+        };
         let no_tree = GameResearchTree::default();
         let tree = self.tree.as_deref().unwrap_or(&no_tree);
-        Some((partner, CraftStationAt::new(tree, research, owned)))
+        let no_player = PlayerResearch::default();
+        let player = owned.then(|| self.player.as_deref().unwrap_or(&no_player));
+        Some((
+            partner,
+            CraftStationAt::new(tree, research, *advancement, player),
+        ))
+    }
+
+    /// The ship recipes the player's hulls run on board ([`ship_recipes`])
+    /// with the player's held research. A rig with no tree or no player
+    /// research holds no node.
+    pub fn ship_recipes(&self) -> BTreeSet<RecipeDesignId> {
+        let Some(recipes) = self.recipes.as_deref() else {
+            return BTreeSet::new();
+        };
+        let no_tree = GameResearchTree::default();
+        let tree = self.tree.as_deref().unwrap_or(&no_tree);
+        let held = self
+            .player
+            .as_deref()
+            .map(PlayerResearch::held)
+            .unwrap_or_default();
+        ship_recipes(recipes, tree, &held)
     }
 
     /// The other root of `ship`'s dock, while its connection exists.
@@ -420,10 +475,15 @@ pub fn advance_ship_craft_queues(
             .as_deref()
             .expect("craft queue: a step runs only after the item catalog loads");
         let site = sites.site(ship, docked).map(|(_, at)| at);
+        let aboard = sites.ship_recipes();
         let mut budget = dt;
         while let Some(front) = queue.steps.first() {
             let recipe = recipes.design(&front.recipe);
-            if !recipe.runs_at(site.as_ref()) {
+            let runs = match front.mode {
+                CraftModeType::Ship => aboard.contains(&recipe.id),
+                CraftModeType::Station => site.as_ref().is_some_and(|at| recipe.runs_at(at)),
+            };
+            if !runs {
                 break;
             }
             let (step, ended_step) = run_front_step(&mut queue, recipe, items, &mut hold, budget);
@@ -567,7 +627,10 @@ mod tests {
 
     use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
     use nova_gameplay::{
-        prelude::{plan_craft, CraftSiteType, CraftStocks, CraftTierType, ShipCredits},
+        prelude::{
+            plan_craft, CraftSiteType, CraftStocks, CraftTierType, ResearchEffectType,
+            ResearchNodeDesign, ShipCredits,
+        },
         test_support::{test_items, test_spine_research, test_spine_tree},
     };
 
@@ -576,9 +639,7 @@ mod tests {
 
     /// The recipes the tests run: PDC rounds on the ship, 8 s a batch; hull
     /// plates from iron and a panel from plates on the ship, 8 s a batch;
-    /// and the T2 armor plate at a station for 30 cr, 10 s a batch. The ship
-    /// recipes take ore to keep the hold arithmetic small: the queue does not
-    /// check the content rule that ore refines at a station.
+    /// and the T2 armor plate at a station for 30 cr, 10 s a batch.
     fn recipes() -> GameRecipes {
         let recipe = |id: &str, inputs: &[(&str, u32)], output: (&str, u32), secs, site, tier| {
             RecipeDesign {
@@ -599,7 +660,7 @@ mod tests {
                 &[("IronOre", 1), ("StoneOre", 1)],
                 ("PdcRound", 100),
                 8.0,
-                CraftSiteType::Ship,
+                CraftSiteType::Ship { station_fee_cr: 2 },
                 CraftTierType::T1,
             ),
             recipe(
@@ -607,7 +668,7 @@ mod tests {
                 &[("IronOre", 2)],
                 ("HullPlate", 1),
                 8.0,
-                CraftSiteType::Ship,
+                CraftSiteType::Ship { station_fee_cr: 2 },
                 CraftTierType::T1,
             ),
             recipe(
@@ -615,7 +676,7 @@ mod tests {
                 &[("HullPlate", 2)],
                 ("Panel", 1),
                 8.0,
-                CraftSiteType::Ship,
+                CraftSiteType::Ship { station_fee_cr: 2 },
                 CraftTierType::T1,
             ),
             recipe(
@@ -623,7 +684,7 @@ mod tests {
                 &[("HullPlate", 1), ("Panel", 1)],
                 ("RepairKit", 1),
                 8.0,
-                CraftSiteType::Ship,
+                CraftSiteType::Ship { station_fee_cr: 2 },
                 CraftTierType::T1,
             ),
             recipe(
@@ -651,7 +712,7 @@ mod tests {
             .set_max_delta(Duration::from_secs(60));
         app.insert_resource(test_items());
         app.insert_resource(recipes());
-        app.insert_resource(test_spine_tree(&recipes()));
+        app.insert_resource(test_spine_tree());
         app.add_message::<CraftJobEnded>();
         app.add_observer(cancel_craft_step);
         app.add_systems(Update, advance_ship_craft_queues);
@@ -672,6 +733,12 @@ mod tests {
             .id();
         app.update();
         (app, ship)
+    }
+
+    /// The ship recipes of [`recipes`] a hull runs on board: all of them,
+    /// since [`test_spine_tree`] opens none.
+    fn aboard() -> BTreeSet<RecipeDesignId> {
+        ship_recipes(&recipes(), &test_spine_tree(), &BTreeSet::new())
     }
 
     fn count(app: &App, ship: Entity, item: &str) -> u32 {
@@ -696,6 +763,7 @@ mod tests {
         let recipes = world.resource::<GameRecipes>().clone();
         let hold = world.get::<ShipInventory>(ship).unwrap().clone();
         let stocks = CraftStocks {
+            ship: aboard(),
             stocks: vec![hold
                 .stacks()
                 .map(|(item, count)| (item.clone(), count))
@@ -906,8 +974,8 @@ mod tests {
         );
     }
 
-    /// Docks `ship` at a new living Craft station that holds the research
-    /// spine to `tier`; returns the station.
+    /// Docks `ship` at a new living Craft station at the advancement floor
+    /// of `tier` that holds the research spine to it; returns the station.
     fn dock_at_craft_station(app: &mut App, ship: Entity, tier: CraftTierType) -> Entity {
         let station = app
             .world_mut()
@@ -916,6 +984,7 @@ mod tests {
                 StationMarker,
                 StationServices(vec![StationServiceType::Craft]),
                 test_spine_research(tier),
+                StationAdvancement(tier.floor()),
                 ShipCredits(1_000),
             ))
             .id();
@@ -939,11 +1008,10 @@ mod tests {
     }
 
     /// A station step waits while the ship is undocked, docked at a station
-    /// whose research does not open its recipe or docked at a derelict, and
-    /// runs on from where it was once it is docked at a living Craft station
-    /// whose research opens it.
+    /// below its recipe's tier or docked at a derelict, and runs on from
+    /// where it was once it is docked at a living Craft station of its tier.
     #[test]
-    fn a_station_step_waits_until_docked_at_a_craft_station_whose_research_opens_it() {
+    fn a_station_step_waits_until_docked_at_a_craft_station_that_crafts_it() {
         let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);
         let held = BTreeMap::from([
             (ItemDesignId::from("IronOre"), 2),
@@ -953,6 +1021,7 @@ mod tests {
             steps: vec![CraftQueueStep {
                 id: 0,
                 recipe: "base/armor_plate".into(),
+                mode: CraftModeType::Station,
                 queued: 1,
                 done: 0,
                 elapsed_secs: 7.0,
@@ -988,6 +1057,50 @@ mod tests {
             ends(&mut app),
             vec![CraftJobEndType::Crafted { batches: 1 }]
         );
+    }
+
+    /// A ship-mode step runs only while the player's research opens its
+    /// recipe on board: it waits without the node and runs on once the
+    /// player holds it.
+    #[test]
+    fn a_ship_mode_step_waits_until_the_player_holds_the_node_that_opens_it() {
+        let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);
+        let mut nodes: Vec<ResearchNodeDesign> = test_spine_tree().iter().cloned().collect();
+        nodes.push(ResearchNodeDesign {
+            id: "point_defence".into(),
+            needs: vec![nodes[0].id.clone()],
+            effects: vec![ResearchEffectType::UnlockRecipe("base/pdc_round".into())],
+            ..nodes[0].clone()
+        });
+        let tree = GameResearchTree::new(nodes);
+        app.insert_resource(PlayerResearch::new(&tree, &[]));
+        app.insert_resource(tree);
+        app.world_mut().entity_mut(ship).insert(ShipCraftQueue {
+            steps: vec![CraftQueueStep {
+                id: 0,
+                recipe: "base/pdc_round".into(),
+                mode: CraftModeType::Ship,
+                queued: 1,
+                done: 0,
+                elapsed_secs: 0.0,
+                feeds: BTreeMap::new(),
+                held: BTreeMap::from([
+                    (ItemDesignId::from("IronOre"), 1),
+                    (ItemDesignId::from("StoneOre"), 1),
+                ]),
+            }],
+            next_id: 1,
+        });
+        app.update();
+        assert_eq!(queue(&app, ship).unwrap().steps[0].elapsed_secs, 0.0);
+        app.world_mut()
+            .resource_mut::<PlayerResearch>()
+            .done
+            .insert("point_defence".into());
+        app.update();
+        app.update();
+        assert_eq!(count(&app, ship, "PdcRound"), 100);
+        assert!(queue(&app, ship).is_none());
     }
 
     /// A batch whose output does not fit the hold waits at its end, and
@@ -1026,7 +1139,7 @@ mod tests {
         }
         let queued = queue(&app, ship).unwrap().clone();
         assert_eq!(queued.steps.len(), 14);
-        assert_eq!(queued.faults(&recipes()), Vec::<String>::new());
+        assert_eq!(queued.faults(&recipes(), &aboard()), Vec::<String>::new());
         for _ in 0..28 {
             app.update();
         }
@@ -1035,23 +1148,28 @@ mod tests {
     }
 
     /// The save check's rules: a queue a craft pushed passes; one whose step
-    /// holds too little, feeds no later step or repeats an id fails.
+    /// holds too little, feeds no later step or repeats an id fails, and so
+    /// do its ship-mode steps when the research no longer opens them on
+    /// board.
     #[test]
     fn a_queue_a_make_could_not_push_has_faults() {
         let (mut app, ship) = craft_app(8.0, 1_000_000, &[("IronOre", 4)]);
         make(&mut app, ship, "base/panel", 1);
         let recipes = recipes();
         let good = queue(&app, ship).unwrap().clone();
-        assert_eq!(good.faults(&recipes), Vec::<String>::new());
+        assert_eq!(good.faults(&recipes, &aboard()), Vec::<String>::new());
+        assert_eq!(good.faults(&recipes, &BTreeSet::new()).len(), 2);
         let mut short = good.clone();
         short.steps[0].held.clear();
-        assert_eq!(short.faults(&recipes).len(), 1);
+        assert_eq!(short.faults(&recipes, &aboard()).len(), 1);
         let mut orphan = good.clone();
         orphan.steps.swap(0, 1);
-        assert!(!orphan.faults(&recipes).is_empty());
+        assert!(!orphan.faults(&recipes, &aboard()).is_empty());
         let mut twin = good;
         twin.steps[1].id = 0;
-        assert!(!twin.faults(&recipes).is_empty());
-        assert!(!ShipCraftQueue::default().faults(&recipes).is_empty());
+        assert!(!twin.faults(&recipes, &aboard()).is_empty());
+        assert!(!ShipCraftQueue::default()
+            .faults(&recipes, &aboard())
+            .is_empty());
     }
 }

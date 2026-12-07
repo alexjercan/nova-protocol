@@ -25,7 +25,9 @@ use nova_gameplay::{
         JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
         ShipInventory, StationEconomyRule,
     },
-    test_support::{test_items, test_research_pack_recipes, test_research_packs},
+    test_support::{
+        test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
+    },
 };
 use nova_modding::prelude::{
     BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, NovaModdingPlugin,
@@ -621,7 +623,27 @@ fn a_loaded_non_finite_stat_withdraws_the_section_packs() {
     let content = app
         .world_mut()
         .resource_mut::<Assets<ContentAsset>>()
-        .add(ContentAsset(vec![Content::Section(Box::new(nan_thruster))]));
+        .add(ContentAsset(vec![
+            Content::Section(Box::new(nan_thruster)),
+            // The merge refuses a section no research node opens.
+            Content::ResearchNode(nova_gameplay::prelude::ResearchNodeDesign {
+                id: "nan-fixture/thruster".into(),
+                name: "NaN thruster".to_string(),
+                about: "The NaN fixture's thruster.".to_string(),
+                tier: nova_gameplay::prelude::CraftTierType::T1,
+                needs: vec!["base/t1_core".into()],
+                units: 1,
+                unit_secs: 1.0,
+                packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
+                effects: vec![nova_gameplay::prelude::ResearchEffectType::UnlockSection(
+                    "nan_thruster".to_string(),
+                )],
+                repeats: false,
+                generation: nova_gameplay::prelude::ResearchGenerationType::Always {
+                    threshold: 0.0,
+                },
+            }),
+        ]));
     let bundle = app
         .world_mut()
         .resource_mut::<Assets<BundleAsset>>()
@@ -893,6 +915,11 @@ fn new_game_declaration_is_honored_only_from_base() {
                         .into_iter()
                         .map(Content::Recipe),
                 )
+                .chain(
+                    test_research_tree(&[])
+                        .into_iter()
+                        .map(Content::ResearchNode),
+                )
                 .collect(),
         ));
     let (base_bundle, mod_bundle) = {
@@ -1024,6 +1051,11 @@ fn merge_sweep_flags_bad_content_and_passes_the_shipped_tree() {
                     test_research_pack_recipes()
                         .into_iter()
                         .map(Content::Recipe),
+                )
+                .chain(
+                    test_research_tree(&[])
+                        .into_iter()
+                        .map(Content::ResearchNode),
                 )
                 .collect(),
         ));

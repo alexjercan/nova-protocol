@@ -58,7 +58,17 @@
 //! command, and checks that the kit's frame and a panel left the hold and
 //! the 348 cr and the two mechanisms moved from the start station: the
 //! station stocks one recipe of every part it builds, and the poorest start
-//! can buy one. Unset, no walk and no deadline run.
+//! can buy one. It then proves its fitted Serpent bay is a first-fit perk
+//! only: it logs the start station's advancement, tier, research and builds,
+//! checks the hull carries the bay and neither the station nor the player
+//! holds `base/torpedo_bays`, and PUTS ONE BAY RECIPE OF PARTS IN THE HOLD (a
+//! disclosed fixture, so the payment never refuses). The Place gate
+//! (`plan_section_add`) on the live station refuses the bay as `NotBuilt`,
+//! and the Hull pane's add command at every free socket adds no bay and
+//! moves no part or credit. THE STATION THEN HOLDS `base/torpedo_bays` (a
+//! disclosed fixture, its builds requeued by `queue_station_builds`): the
+//! gate allows the bay, and the same command at a socket it refused adds
+//! one, paid from the hold. Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -158,6 +168,7 @@ fn main() -> bevy::app::AppExit {
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
         app.init_resource::<smoke::RefitLog>();
+        app.init_resource::<smoke::BayLog>();
         app.add_observer(smoke::note_an_add);
     }
     app.add_plugins(smoke::script(&shot, &role));
@@ -566,6 +577,10 @@ mod smoke {
     const KINETIC_PDC_BOUGHT: [(&str, u32); 1] = [("Mechanism", 2)];
     /// Seconds the add gets to report.
     const ADD_SECS: f32 = 120.0;
+    /// The node that opens the Serpent and Lance bays.
+    const TORPEDO_BAYS_NODE: &str = "base/torpedo_bays";
+    /// Seconds the refused bay asks get, one socket each `ADD_FRAMES`.
+    const BAY_REFUSAL_SECS: f32 = 300.0;
     /// Frames an asked add gets to put its section in the design before the
     /// walk reads it as refused and asks at the next socket: the Hull pane
     /// applies one add command a frame.
@@ -657,14 +672,40 @@ mod smoke {
         added: Option<serde_json::Value>,
     }
 
-    /// Record the `OnAdded` event the add fires, as a run recorder would.
-    pub(super) fn note_an_add(event: On<GameEvent>, mut log: ResMut<RefitLog>) {
+    /// What the torpedo gate beat recorded: the bays the design had, the
+    /// player's balance and the hold's count of the bay's parts after the
+    /// fixture, the free sockets the bay fits at, how many were asked, the
+    /// step frame of the last ask, whether every ask was refused, and the
+    /// `OnAdded` event payload of the bay add.
+    #[derive(Resource, Default, Debug)]
+    pub(super) struct BayLog {
+        bays: usize,
+        player_cr: u32,
+        held: BTreeMap<ItemDesignId, u32>,
+        sockets: Vec<(String, String)>,
+        asked: usize,
+        asked_at: u32,
+        refused: bool,
+        added: Option<serde_json::Value>,
+    }
+
+    /// Record the `OnAdded` event an add fires, as a run recorder would: the
+    /// kinetic PDC's in the refit log, the Serpent bay's in the bay log.
+    pub(super) fn note_an_add(
+        event: On<GameEvent>,
+        mut log: ResMut<RefitLog>,
+        mut bays: ResMut<BayLog>,
+    ) {
         if event.name() != "onadded" {
             return;
         }
         let data = event.info().data.clone().unwrap_or_default();
         info!("start role sandbox: onadded {data}");
-        log.added = Some(data);
+        if data["part"].as_str() == Some(TORPEDO_SECTION_ID) {
+            bays.added = Some(data);
+        } else {
+            log.added = Some(data);
+        }
     }
 
     /// The station the start docked the player at.
@@ -685,13 +726,14 @@ mod smoke {
             .count()
     }
 
-    /// Every free socket of a live section the kinetic PDC fits at, by the
-    /// Hull pane's own rule, in design order, as (section id, socket id).
-    fn kinetic_pdc_sockets(
+    /// Every free socket of a live section `offered` fits at, by the Hull
+    /// pane's own rule, in design order, as (section id, socket id). The
+    /// station's colliders are not read: they can crowd a socket this allows.
+    fn free_sockets(
         world: &World,
         player: Entity,
         offered: &SectionConfig,
-    ) -> Vec<(String, String)> {
+    ) -> Vec<((String, String), (Vec3, Quat))> {
         let live: BTreeSet<&str> = world
             .get::<Children>(player)
             .into_iter()
@@ -724,7 +766,7 @@ mod smoke {
         for &index in &live_indices {
             let section = &design.0[index];
             for point in free_link_points(&placed, index) {
-                if section_add_fit(
+                if let Ok(pose) = section_add_fit(
                     &placed,
                     &live_indices,
                     index,
@@ -733,12 +775,13 @@ mod smoke {
                     MountPose::default(),
                     &[],
                     &visitor,
-                )
-                .is_ok()
-                {
+                ) {
                     sockets.push((
-                        section.id.clone(),
-                        section.config.base.link_points[point].id.clone(),
+                        (
+                            section.id.clone(),
+                            section.config.base.link_points[point].id.clone(),
+                        ),
+                        pose,
                     ));
                 }
             }
@@ -800,8 +843,7 @@ mod smoke {
             .collect();
         let payment = plan_recipe_payment(
             world.resource::<GameItems>(),
-            // The start station holds no refit-cost research.
-            (&offered.base.build, 0),
+            &offered.base.build,
             &stock,
             station_cr,
             &own,
@@ -843,7 +885,7 @@ mod smoke {
              {bought:?} from its stock {stocked:?}; the player has {player_cr} cr",
             payment.price_cr
         );
-        let sockets = kinetic_pdc_sockets(world, player, &offered);
+        let sockets = free_sockets(world, player, &offered);
         assert!(
             !sockets.is_empty(),
             "start role sandbox: the kinetic PDC fits at a free socket of the hull"
@@ -863,7 +905,7 @@ mod smoke {
             .map(|item| (item.clone(), own.count(item)))
             .collect();
         log.pdcs = pdcs;
-        log.sockets = sockets;
+        log.sockets = sockets.into_iter().map(|(socket, _)| socket).collect();
     }
 
     /// Ask at the first socket, then at the next whenever an ask has put no
@@ -974,6 +1016,390 @@ mod smoke {
         );
     }
 
+    /// The Serpent bays in the player's design.
+    fn serpent_bays(world: &World, player: Entity) -> usize {
+        world
+            .get::<ShipDesignSections>(player)
+            .expect("start role sandbox: the player carries its design")
+            .0
+            .iter()
+            .filter(|section| section.config.base.id == TORPEDO_SECTION_ID)
+            .count()
+    }
+
+    /// The Serpent bay in the section catalogue.
+    fn serpent_bay(world: &World) -> SectionConfig {
+        world
+            .resource::<GameSections>()
+            .get_section(TORPEDO_SECTION_ID)
+            .expect("start role sandbox: the catalogue has the Serpent bay")
+            .clone()
+    }
+
+    /// The Place gate for the Serpent bay at `pose` on the live start
+    /// station: [`plan_section_add`] with its builds, services, stock and
+    /// balance, and the player's hold and balance. No bound key is passed:
+    /// a torpedo bay takes the first bay's keys and never refuses on them.
+    fn bay_gate(
+        world: &mut World,
+        pose: (Vec3, Quat),
+    ) -> Result<SectionAddPlan, SectionAddRefusalType> {
+        let player = the_player(world).expect("start role sandbox: one player ship");
+        let station = the_start_station(world);
+        let offered = serpent_bay(world);
+        let builds = world
+            .get::<StationBuilds>(station)
+            .expect("start role sandbox: the start station carries its builds")
+            .0
+            .clone();
+        let offers = world
+            .get::<StationServices>(station)
+            .expect("start role sandbox: the start station carries its services")
+            .offers(StationServiceType::Refit);
+        let stock = world
+            .get::<ShipInventory>(station)
+            .expect("start role sandbox: the start station carries a hold")
+            .clone();
+        let station_cr = world
+            .get::<ShipCredits>(station)
+            .expect("start role sandbox: the start station carries a balance")
+            .0;
+        let own = world
+            .get::<ShipInventory>(player)
+            .expect("start role sandbox: the player carries a hold")
+            .clone();
+        let own_cr = world
+            .get::<ShipCredits>(player)
+            .expect("start role sandbox: the player carries a balance")
+            .0;
+        plan_section_add(
+            world.resource::<GameItems>(),
+            &offered,
+            Ok(pose),
+            std::iter::empty(),
+            Some(StationPartner {
+                offers,
+                builds: &builds,
+                stock: &stock,
+                credits_cr: station_cr,
+                station_hull: false,
+            }),
+            &own,
+            own_cr,
+        )
+    }
+
+    /// Measure the start station and the fitted bay, put one bay recipe of
+    /// parts in the hold (the disclosed fixture), and check the Place gate
+    /// refuses the bay as `NotBuilt` with the payment and the fit allowed.
+    fn measure_the_bay_gate(world: &mut World) {
+        let player = the_player(world).expect("start role sandbox: one player ship");
+        let station = the_start_station(world);
+        let id = world.resource::<OpenWorldSession>().start.id.clone();
+        let node = ResearchNodeDesignId::from(TORPEDO_BAYS_NODE);
+        let advancement = world
+            .get::<StationAdvancement>(station)
+            .expect("start role sandbox: the start station carries its advancement")
+            .0;
+        let research = world
+            .get::<StationResearch>(station)
+            .expect("start role sandbox: the start station carries its research")
+            .0
+            .clone();
+        let tier = CraftTierType::at_advancement(advancement);
+        let builds = world
+            .get::<StationBuilds>(station)
+            .expect("start role sandbox: the start station carries its builds")
+            .0
+            .clone();
+        info!(
+            "start role sandbox: the start station {id:?} stands at advancement {advancement:.3}, \
+             tier {tier:?}, holds {research:?} and builds {builds:?}"
+        );
+        assert!(
+            !research.contains(&node),
+            "start role sandbox: the start station holds {TORPEDO_BAYS_NODE}"
+        );
+        assert!(
+            !builds.iter().any(|built| built == TORPEDO_SECTION_ID),
+            "start role sandbox: the start station builds the Serpent bay"
+        );
+        assert!(
+            !world.resource::<PlayerResearch>().holds(&node),
+            "start role sandbox: the military start holds {TORPEDO_BAYS_NODE}"
+        );
+        let bays = serpent_bays(world, player);
+        assert_eq!(
+            bays, 1,
+            "start role sandbox: the military hull starts with its fitted Serpent bay"
+        );
+        let bay = world
+            .get::<ShipDesignSections>(player)
+            .expect("start role sandbox: the player carries its design")
+            .0
+            .iter()
+            .find(|section| section.config.base.id == TORPEDO_SECTION_ID)
+            .map(|section| section.id.clone())
+            .expect("start role sandbox: the design has the bay");
+        let live = world
+            .get::<Children>(player)
+            .into_iter()
+            .flatten()
+            .filter(|child| world.get::<TorpedoSectionMarker>(**child).is_some())
+            .any(|child| world.get::<EntityId>(*child).is_some_and(|id| id.0 == bay));
+        assert!(live, "start role sandbox: the fitted bay '{bay}' is live");
+        let offered = serpent_bay(world);
+        world.resource_scope(|world, items: Mut<GameItems>| {
+            let mut hold = world
+                .get_mut::<ShipInventory>(player)
+                .expect("start role sandbox: the player carries a hold");
+            for (item, count) in &offered.base.build.parts {
+                hold.add(&items, item, *count);
+            }
+        });
+        let own = world
+            .get::<ShipInventory>(player)
+            .expect("start role sandbox: the player carries a hold")
+            .clone();
+        let player_cr = world
+            .get::<ShipCredits>(player)
+            .expect("start role sandbox: the player carries a balance")
+            .0;
+        let stock = world
+            .get::<ShipInventory>(station)
+            .expect("start role sandbox: the start station carries a hold")
+            .clone();
+        let station_cr = world
+            .get::<ShipCredits>(station)
+            .expect("start role sandbox: the start station carries a balance")
+            .0;
+        let payment = plan_recipe_payment(
+            world.resource::<GameItems>(),
+            &offered.base.build,
+            &stock,
+            station_cr,
+            &own,
+            player_cr,
+        )
+        .unwrap_or_else(|refusal| {
+            panic!("start role sandbox: the bay's recipe cannot be paid: {refusal:?}")
+        });
+        assert_eq!(
+            payment.from_hold, offered.base.build.parts,
+            "start role sandbox: the hold pays every part of the bay"
+        );
+        let sockets = free_sockets(world, player, &offered);
+        let (_, pose) = sockets
+            .first()
+            .cloned()
+            .expect("start role sandbox: the Serpent bay fits at a free socket of the hull");
+        let gate = bay_gate(world, pose);
+        assert!(
+            matches!(gate, Err(SectionAddRefusalType::NotBuilt)),
+            "start role sandbox: the Place gate refuses the bay as not built: {gate:?}"
+        );
+        info!(
+            "start role sandbox: PASS the military hull carries its fitted bay '{bay}'; with \
+             {} cr and the parts in the hold the Place gate refuses another as {gate:?} at {} \
+             free sockets",
+            player_cr,
+            sockets.len()
+        );
+        let mut log = world.resource_mut::<BayLog>();
+        log.bays = bays;
+        log.player_cr = player_cr;
+        log.held = offered
+            .base
+            .build
+            .parts
+            .keys()
+            .map(|item| (item.clone(), own.count(item)))
+            .collect();
+        log.sockets = sockets.into_iter().map(|(socket, _)| socket).collect();
+    }
+
+    /// Ask the Hull pane to add the Serpent bay at socket `index`, as the
+    /// Add button raises the command, on step frame `frame`.
+    fn ask_bay_at(world: &mut World, index: usize, frame: u32) {
+        let (section, point) = {
+            let mut log = world.resource_mut::<BayLog>();
+            log.asked = index + 1;
+            log.asked_at = frame;
+            log.sockets[index].clone()
+        };
+        info!("start role sandbox: add the Serpent bay at {section} {point}");
+        world.write_message(SectionAddCommand {
+            section,
+            point,
+            prototype: TORPEDO_SECTION_ID.to_string(),
+            mount: MountPose::default(),
+        });
+    }
+
+    /// Ask at every free socket, one each `ADD_FRAMES`: with no Torpedo bays
+    /// research no ask may add a bay.
+    fn ask_the_bay_everywhere(world: &mut World, _elapsed: f32, frame: u32) {
+        let player = the_player(world).expect("start role sandbox: one player ship");
+        let log = world.resource::<BayLog>();
+        let (bays, asked, asked_at, sockets) =
+            (log.bays, log.asked, log.asked_at, log.sockets.len());
+        assert_eq!(
+            serpent_bays(world, player),
+            bays,
+            "start role sandbox: a Serpent bay was placed with no Torpedo bays research"
+        );
+        if asked > 0 && frame < asked_at + ADD_FRAMES {
+            return;
+        }
+        if asked == sockets {
+            world.resource_mut::<BayLog>().refused = true;
+            return;
+        }
+        ask_bay_at(world, asked, frame);
+    }
+
+    /// Every refused ask changed nothing: no bay, no event, no part or
+    /// credit moved.
+    fn assert_the_refusals(world: &mut World) {
+        let player = the_player(world).expect("start role sandbox: one player ship");
+        let log = world.resource::<BayLog>();
+        assert_eq!(serpent_bays(world, player), log.bays);
+        assert!(
+            log.added.is_none(),
+            "start role sandbox: a refused bay fired OnAdded: {:?}",
+            log.added
+        );
+        let player_cr = world
+            .get::<ShipCredits>(player)
+            .expect("start role sandbox: the player carries a balance")
+            .0;
+        assert_eq!(
+            player_cr, log.player_cr,
+            "start role sandbox: a refused bay moved credits"
+        );
+        let hold = world
+            .get::<ShipInventory>(player)
+            .expect("start role sandbox: the player carries a hold");
+        for (item, before) in &log.held {
+            assert_eq!(
+                hold.count(item),
+                *before,
+                "start role sandbox: a refused bay took {item}"
+            );
+        }
+        info!(
+            "start role sandbox: PASS the Hull pane refused the Serpent bay at all {} free \
+             sockets with no Torpedo bays research",
+            log.sockets.len()
+        );
+    }
+
+    /// The disclosed fixture: the start station holds Torpedo bays, and its
+    /// builds are queued again from its set, as at its spawn.
+    fn grant_the_station_torpedo_bays(world: &mut World) {
+        let station = the_start_station(world);
+        let mut research = world
+            .get_mut::<StationResearch>(station)
+            .expect("start role sandbox: the start station carries its research");
+        research
+            .0
+            .insert(ResearchNodeDesignId::from(TORPEDO_BAYS_NODE));
+        let research = research.clone();
+        let mut commands = world.commands();
+        queue_station_builds(&mut commands.entity(station), &research);
+        world.flush();
+        world.resource_mut::<BayLog>().asked = 0;
+    }
+
+    fn station_builds_the_bay(world: &World) -> bool {
+        world
+            .try_query_filtered::<&StationBuilds, With<StationMarker>>()
+            .is_some_and(|mut builds| {
+                builds
+                    .iter(world)
+                    .any(|builds| builds.0.iter().any(|built| built == TORPEDO_SECTION_ID))
+            })
+    }
+
+    /// With Torpedo bays the Place gate allows the bay, and the same command
+    /// at the refused sockets, in order, adds one.
+    fn add_the_bay_where_refused(world: &mut World, _elapsed: f32, frame: u32) {
+        let log = world.resource::<BayLog>();
+        let (asked, asked_at, sockets) = (log.asked, log.asked_at, log.sockets.len());
+        if log.added.is_some() || (asked > 0 && frame < asked_at + ADD_FRAMES) {
+            return;
+        }
+        if asked == 0 {
+            let player = the_player(world).expect("start role sandbox: one player ship");
+            let offered = serpent_bay(world);
+            let (_, pose) = free_sockets(world, player, &offered)
+                .first()
+                .cloned()
+                .expect("start role sandbox: the Serpent bay still fits");
+            let gate = bay_gate(world, pose);
+            assert!(
+                gate.is_ok(),
+                "start role sandbox: with Torpedo bays the Place gate allows the bay: {gate:?}"
+            );
+        }
+        assert!(
+            asked < sockets,
+            "start role sandbox: with Torpedo bays every refused socket refused the bay again"
+        );
+        ask_bay_at(world, asked, frame);
+    }
+
+    fn bay_reported(world: &World) -> bool {
+        world.resource::<BayLog>().added.is_some()
+    }
+
+    /// The bay add took its parts from the hold, paid its work, and put one
+    /// more Serpent bay in the design at a socket the gate refused before.
+    fn assert_the_bay_add(world: &mut World) {
+        let player = the_player(world).expect("start role sandbox: one player ship");
+        let offered = serpent_bay(world);
+        let log = world.resource::<BayLog>();
+        let added = log
+            .added
+            .as_ref()
+            .expect("start role sandbox: the bay add reported");
+        assert_eq!(
+            serpent_bays(world, player),
+            log.bays + 1,
+            "start role sandbox: the design carries one more Serpent bay"
+        );
+        let player_cr = world
+            .get::<ShipCredits>(player)
+            .expect("start role sandbox: the player carries a balance")
+            .0;
+        assert_eq!(
+            added["price_cr"].as_u64(),
+            Some(u64::from(offered.base.build.credits)),
+            "start role sandbox: the bay's price is its work: {added}"
+        );
+        assert_eq!(
+            player_cr,
+            log.player_cr - offered.base.build.credits,
+            "start role sandbox: the player paid the bay's work"
+        );
+        let hold = world
+            .get::<ShipInventory>(player)
+            .expect("start role sandbox: the player carries a hold");
+        for (item, count) in &offered.base.build.parts {
+            assert_eq!(
+                hold.count(item) + count,
+                log.held[item],
+                "start role sandbox: the hold gave {count} {item}"
+            );
+        }
+        let (section, point) = &log.sockets[log.asked - 1];
+        info!(
+            "start role sandbox: PASS with Torpedo bays the start station placed a Serpent bay \
+             as {} at {section} {point}, a socket refused without it, for {} cr",
+            added["section"], offered.base.build.credits
+        );
+    }
+
     /// Whether the player ship is docked.
     fn player_docked(world: &World) -> bool {
         world
@@ -1046,7 +1472,7 @@ mod smoke {
 
     /// The smoke walk: the world streams in, the start is the role's, the
     /// start docks the player, the military start buys a kinetic PDC from
-    /// the station, the player lets go, one item leaves the intake and the
+    /// the station and proves its Serpent bay gate, the player lets go, one item leaves the intake and the
     /// panel logs it, and a frame of it with the diagnostics up is shot.
     pub(super) fn script(shot: &str, role: &str) -> AutopilotPlugin<GameStates> {
         let name = shot.to_string();
@@ -1074,6 +1500,32 @@ mod smoke {
                 .add()
                 .step("start role sandbox: check the add")
                 .on_enter(assert_the_add)
+                .add()
+                .step("start role sandbox: measure the torpedo gate at the starting station")
+                .on_enter(measure_the_bay_gate)
+                .add()
+                .step("start role sandbox: ask for a Serpent bay at every free socket")
+                .each(ask_the_bay_everywhere)
+                .until(Arc::new(|world: &World| world.resource::<BayLog>().refused))
+                .diagnose(|world| format!("{:?}", world.get_resource::<BayLog>()))
+                .deadline(BAY_REFUSAL_SECS)
+                .add()
+                .step("start role sandbox: check every bay ask was refused")
+                .on_enter(assert_the_refusals)
+                .add()
+                .step("start role sandbox: the starting station holds Torpedo bays")
+                .on_enter(grant_the_station_torpedo_bays)
+                .until(Arc::new(station_builds_the_bay))
+                .deadline(ADD_SECS)
+                .add()
+                .step("start role sandbox: add the Serpent bay at a refused socket")
+                .each(add_the_bay_where_refused)
+                .until(Arc::new(bay_reported))
+                .diagnose(|world| format!("{:?}", world.get_resource::<BayLog>()))
+                .deadline(BAY_REFUSAL_SECS)
+                .add()
+                .step("start role sandbox: check the bay add")
+                .on_enter(assert_the_bay_add)
                 .add();
         }
         script

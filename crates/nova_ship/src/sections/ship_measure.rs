@@ -25,12 +25,11 @@ pub const MIN_THRUST_PER_TONNE: f32 = 0.06;
 /// The most tonnes of mass one flight computer turns.
 pub const TONNES_PER_CONTROLLER: f32 = 50.0;
 
-/// A section's mass: [`SectionCollider::mass`] of its collider, the mass
-/// avian gives it.
+/// A section's mass: [`BaseSectionConfig::mass`], the mass avian gives it.
 ///
-/// [`SectionCollider::mass`]: crate::prelude::SectionCollider::mass
+/// [`BaseSectionConfig::mass`]: crate::prelude::BaseSectionConfig::mass
 pub fn section_mass(config: &SectionConfig) -> f32 {
-    config.base.collider.unwrap_or_default().mass()
+    config.base.mass()
 }
 
 /// What a ship's sections add up to.

@@ -1,6 +1,8 @@
 //! The Production pane's rows and the picked slot's detail, read live or
 //! frozen.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::StateChipType;
@@ -117,8 +119,11 @@ pub(crate) struct StationSlots<'a> {
     pub(crate) id: &'a GeneratedBodyId,
     pub(crate) name: String,
     pub(crate) hold: &'a ShipInventory,
-    /// The station's research set, read for its batch-time bonuses.
-    pub(crate) research: &'a StationResearch,
+    /// The station's research set, its own nodes and the player's held
+    /// ones, read for its batch time.
+    pub(crate) set: BTreeSet<ResearchNodeDesignId>,
+    /// The player's levels of the nodes in `set`.
+    pub(crate) levels: BTreeMap<ResearchNodeDesignId, u32>,
     pub(crate) ledger: &'a StationLedger,
 }
 
@@ -165,7 +170,7 @@ pub(crate) fn slot_rows(
 }
 
 /// The run of slot `slot` of `station` at play second `now`, its batch
-/// time moved by the station's research bonuses in `tree`.
+/// time moved by the station's research in `tree`.
 pub(crate) fn slot_run(
     station: &StationSlots<'_>,
     slot: usize,
@@ -181,11 +186,11 @@ pub(crate) fn slot_run(
     else {
         return SlotRun::default();
     };
-    let duration = batch_seconds(recipe, station.research, items, tree) as f32;
+    let duration = batch_seconds(recipe, &station.set, &station.levels, items, tree) as f32;
     let running = slot_block(recipe, station.hold, items).is_none();
     let progress = station.ledger.slot_progress(
         slot,
-        (station.hold, station.research),
+        (station.hold, &station.set, &station.levels),
         now,
         (recipes, items, tree),
     );
@@ -277,8 +282,8 @@ pub(crate) struct NeedView {
 pub(crate) struct SlotDetail {
     pub(crate) row: SlotRow,
     /// Every recipe, by output name and output category: the ones the
-    /// station runs first, then the ones its research does not open, each
-    /// with its tier.
+    /// station runs first, then the ones above its tier that its research
+    /// does not open, each with its tier.
     pub(crate) recipes: Vec<(
         RecipeDesignId,
         String,
@@ -305,7 +310,8 @@ impl StationsReads<'_, '_> {
                     id,
                     name: station.name,
                     hold: station.hold,
-                    research: station.research,
+                    set: station.set,
+                    levels: station.levels,
                     ledger,
                 })
             })
@@ -377,9 +383,10 @@ impl StationsReads<'_, '_> {
             .collect()
     }
 
-    /// Every recipe for a station that holds `research`, by output name:
-    /// the ones it runs first, then the ones its research does not open,
-    /// each with its tier.
+    /// Every recipe for an owned station that holds `research` at
+    /// `advancement`, by output name: the ones it runs first, then the ones
+    /// above its tier that its research and the player's do not open, each
+    /// with its tier.
     ///
     /// # Panics
     ///
@@ -388,6 +395,7 @@ impl StationsReads<'_, '_> {
     pub(crate) fn station_recipes(
         &self,
         research: &StationResearch,
+        advancement: StationAdvancement,
     ) -> Vec<(
         RecipeDesignId,
         String,
@@ -399,7 +407,9 @@ impl StationsReads<'_, '_> {
         };
         let no_tree = GameResearchTree::default();
         let tree = self.research.as_deref().unwrap_or(&no_tree);
-        let station = CraftStationAt::new(tree, research, true);
+        let no_player = PlayerResearch::default();
+        let player = self.player_research.as_deref().unwrap_or(&no_player);
+        let station = CraftStationAt::new(tree, research, advancement, Some(player));
         let mut list: Vec<(
             RecipeDesignId,
             String,
@@ -408,7 +418,7 @@ impl StationsReads<'_, '_> {
         )> = recipes
             .iter()
             .map(|recipe| {
-                let locked = (!recipe.runs_at(Some(&station))).then_some(recipe.tier);
+                let locked = (!recipe.runs_at(&station)).then_some(recipe.tier);
                 let output = recipe.output_item();
                 (
                     recipe.id.clone(),
@@ -448,7 +458,7 @@ impl StationsReads<'_, '_> {
             .zip(row.recipe.as_ref())
             .map(|(recipe, each)| (each.name.clone(), each.category, recipe.output.1));
         Some(SlotDetail {
-            recipes: self.station_recipes(station.research),
+            recipes: self.station_recipes(station.research, station.advancement),
             needs,
             makes,
             row: row.clone(),

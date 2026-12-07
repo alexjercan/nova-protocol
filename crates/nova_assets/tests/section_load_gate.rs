@@ -545,6 +545,7 @@ fn a_mod_depending_on_a_refused_mod_is_refused_too() {
                 effects: vec![ResearchEffectType::UnlockSection(
                     "bystander_hull".to_string(),
                 )],
+                repeats: false,
                 generation: ResearchGenerationType::Always { threshold: 0.04 },
             }),
         ],

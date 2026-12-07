@@ -253,6 +253,7 @@ fn lint_judged(
                 &ships,
                 &sections,
                 &items,
+                &research,
                 role.id.as_str(),
             )),
             Content::TradeProfile(profile) => found.extend(

@@ -3,7 +3,8 @@
 //! Four are the same unit cube with sockets on every face. What separates
 //! them is the health pool and the art. Reinforced plate is the structural
 //! baseline every other section's durability is quoted against; light plate is
-//! a third of it.
+//! a third of it. The capital bulkhead is a fifth unit cube in the reinforced
+//! art at half again its health and density, so half again its mass.
 //!
 //! Two are station structure with sockets on two opposite faces only, so the
 //! derived skin, which clads only socketed faces, leaves their flanks bare:
@@ -29,6 +30,9 @@ pub(crate) const TRUSS_HULL_SECTION_ID: &str = "truss_hull_section";
 
 /// The station solar panel: a thin cell whose two sockets face +-X.
 pub(crate) const SOLAR_PANEL_SECTION_ID: &str = "solar_panel_section";
+
+/// The capital bulkhead: reinforced plate at half again its health and mass.
+pub(crate) const CAPITAL_BULKHEAD_SECTION_ID: &str = "capital_bulkhead_section";
 
 /// How thick the solar panel's collider is, as a share of a cell.
 const SOLAR_PANEL_THICKNESS: f32 = 0.1;
@@ -59,6 +63,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 name: "Reinforced Hull Section".to_string(),
                 description: "A reinforced hull section for spaceships.".to_string(),
                 health: 200.0,
+                density: 1.0,
                 advancement: 0.3,
                 draw_weight: 1.0,
                 build: recipes::heavy_hull(),
@@ -82,6 +87,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 // A third of reinforced, so a hull plated with it comes apart
                 // in a short burst rather than in a slugging match.
                 health: 60.0,
+                density: 1.0,
                 advancement: 0.0,
                 draw_weight: 1.0,
                 build: recipes::light_hull(),
@@ -109,6 +115,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               face reads the same."
                     .to_string(),
                 health: 200.0,
+                density: 1.0,
                 advancement: 0.3,
                 draw_weight: 1.0,
                 build: recipes::heavy_hull(),
@@ -132,6 +139,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               open frame rails."
                     .to_string(),
                 health: 200.0,
+                density: 1.0,
                 advancement: 0.3,
                 draw_weight: 1.0,
                 build: recipes::heavy_hull(),
@@ -157,6 +165,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 // Between light and reinforced plate: a spoke takes a burst
                 // to cut, and cutting one is how a ring comes away.
                 health: 120.0,
+                density: 1.0,
                 advancement: 0.2,
                 draw_weight: 1.0,
                 build: recipes::truss_hull(),
@@ -180,6 +189,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                               to side into a wing."
                     .to_string(),
                 health: 40.0,
+                density: 1.0,
                 advancement: 0.5,
                 draw_weight: 1.0,
                 build: recipes::solar_panel(),
@@ -193,6 +203,29 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
             },
             kind: SectionKind::Hull(HullSectionConfig {
                 render_mesh: Some(meshes.hull_solar_panel.clone()),
+                render_mesh_transform: None,
+            }),
+        },
+        SectionConfig {
+            base: BaseSectionConfig {
+                id: CAPITAL_BULKHEAD_SECTION_ID.to_string(),
+                damage_effects: DamageEffects(vec![DamageEffect::Cracks]),
+                name: "Capital Bulkhead".to_string(),
+                description: "A reinforced hull section at half again the health and mass."
+                    .to_string(),
+                health: 300.0,
+                density: 1.5,
+                advancement: 0.6,
+                draw_weight: 1.0,
+                build: recipes::capital_bulkhead(),
+                destroy_sound: Some(meshes.section_destroy_sound.clone()),
+                collider: None,
+                link_points: unit_cube_link_points(),
+                hide_in_editor: false,
+                animations: Vec::new(),
+            },
+            kind: SectionKind::Hull(HullSectionConfig {
+                render_mesh: Some(meshes.hull.clone()),
                 render_mesh_transform: None,
             }),
         },

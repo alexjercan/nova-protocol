@@ -134,7 +134,7 @@
     Item((
         id: "IronPlate",
         name: "Iron plate",
-        about: "Rolled iron, refined from iron ore at a station. Frames, panels, mechanisms and hull plates take it.",
+        about: "Rolled iron, refined from iron ore on your ship or at a station. Frames, panels, mechanisms and hull plates take it.",
         category: Material,
         mass_g: 16000,
         market: Traded(
@@ -146,7 +146,7 @@
     Item((
         id: "Graphite",
         name: "Graphite",
-        about: "Pure carbon, refined from carbon ore at a station.",
+        about: "Pure carbon, refined from carbon ore on your ship or at a station.",
         category: Material,
         mass_g: 16000,
         market: Traded(
@@ -158,7 +158,7 @@
     Item((
         id: "Water",
         name: "Water",
-        about: "Melted and filtered water ice, from a station.",
+        about: "Melted and filtered water ice, from your ship or a station.",
         category: Material,
         mass_g: 10000,
         market: Traded(
@@ -170,7 +170,7 @@
     Item((
         id: "Ceramic",
         name: "Ceramic",
-        about: "Stone ore fired with water at a station. Panels, nozzles and capacitors take it.",
+        about: "Stone ore fired with water on your ship or at a station. Panels, nozzles and capacitors take it.",
         category: Material,
         mass_g: 20000,
         market: Traded(
@@ -182,7 +182,7 @@
     Item((
         id: "Silicon",
         name: "Silicon",
-        about: "Stone ore reduced with graphite at a station. Circuits take it.",
+        about: "Stone ore reduced with graphite on your ship or at a station. Circuits take it.",
         category: Material,
         mass_g: 12000,
         market: Traded(

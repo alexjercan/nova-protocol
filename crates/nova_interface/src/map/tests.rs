@@ -1536,11 +1536,10 @@ fn docked_station_pick_rig(keeper: CivilizationId, features: InterfaceFeatures) 
     rig
 }
 
-/// A station you own picked on the Map has an Open in Research row with its
-/// nodes done, and the row opens Research on that station with nothing
-/// picked.
+/// A station you own picked on the Map has an Open in Research row with the
+/// player's nodes done, and the row opens Research with nothing picked.
 #[test]
-fn an_owned_station_pick_opens_research_on_it() {
+fn an_owned_station_pick_opens_the_player_research() {
     use std::collections::BTreeMap;
 
     use nova_world_base::prelude::{StationLedger, StationLedgers};
@@ -1576,6 +1575,7 @@ fn an_owned_station_pick_opens_research_on_it() {
         unit_secs: 30.0,
         packs: BTreeMap::new(),
         effects: Vec::new(),
+        repeats: false,
         generation: ResearchGenerationType::Always { threshold: 0.0 },
     };
     app.insert_resource(GameResearchTree::new([
@@ -1589,6 +1589,11 @@ fn an_owned_station_pick_opens_research_on_it() {
         StationLedger::open(0.0, BTreeMap::new()),
     );
     app.insert_resource(ledgers);
+    app.insert_resource(PlayerResearch {
+        done: [ResearchNodeDesignId::from("root")].into(),
+        site: Some(station_id.clone()),
+        ..PlayerResearch::default()
+    });
     app.world_mut()
         .resource_mut::<Chart>()
         .find_station(&station_id, false, true, None, 0.0);
@@ -1600,6 +1605,7 @@ fn an_owned_station_pick_opens_research_on_it() {
         ShipCredits(0),
         ShipInventory::default(),
         StationResearch([ResearchNodeDesignId::from("root")].into()),
+        StationAdvancement(0.0),
         GlobalTransform::default(),
     ));
     let content = rig.content_root;
@@ -1644,7 +1650,6 @@ fn an_owned_station_pick_opens_research_on_it() {
         .app
         .world()
         .resource::<crate::research::ResearchRuntime>();
-    assert_eq!(research.station.as_ref(), Some(&station_id));
     assert_eq!(research.picked, None, "Research opens with nothing picked");
 }
 

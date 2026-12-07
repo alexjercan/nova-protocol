@@ -129,8 +129,8 @@ enum FactValueType {
 enum OpenLinkType {
     /// Stations, with the station picked.
     Stations(StationPickType),
-    /// Research, on the owned station with nothing picked.
-    Research(GeneratedBodyId),
+    /// Research, with nothing picked.
+    Research,
     /// Jobs, with the job picked, or the first row.
     Jobs(Option<JobId>),
     /// Ships, filtered to the station.
@@ -269,8 +269,8 @@ pub(crate) struct MapDetailBuild {
     picture: Option<Entity>,
     /// The run's features: a block or a row for a hidden one is not built.
     features: Option<InterfaceFeatures>,
-    /// Each owned station's nodes done of the tree's nodes.
-    research: Vec<(GeneratedBodyId, (usize, usize))>,
+    /// The player's nodes done of the tree's nodes.
+    research: Option<(usize, usize)>,
 }
 
 /// The facts the body reads beyond the selection.
@@ -295,7 +295,7 @@ struct DetailFacts<'a> {
     /// The job row Show on map lit.
     lit: Option<&'a JobId>,
     features: Option<&'a InterfaceFeatures>,
-    research: &'a [(GeneratedBodyId, (usize, usize))],
+    research: Option<(usize, usize)>,
 }
 
 /// A held job's state chip: Assigned, or Done once only the hand-in is
@@ -458,11 +458,12 @@ impl DetailFacts<'_> {
                 ready: true,
             });
         }
-        if let Some((_, (done, total))) = self
+        let books = self
+            .ledgers
+            .is_some_and(|ledgers| ledgers.get(id).is_some());
+        if let Some((done, total)) = self
             .research
-            .iter()
-            .find(|(station, _)| station == id)
-            .filter(|_| owned && !derelict && shows(InterfaceFeatureType::Research))
+            .filter(|_| owned && books && !derelict && shows(InterfaceFeatureType::Research))
         {
             open.push(OpenRowView {
                 icon: None,
@@ -470,7 +471,7 @@ impl DetailFacts<'_> {
                 value: OpenValueType::Count(format!("{done} / {total}")),
                 verb: "Research",
                 name: MAP_OPEN_RESEARCH.to_string(),
-                link: OpenLinkType::Research(id.clone()),
+                link: OpenLinkType::Research,
                 ready: true,
             });
         }
@@ -871,7 +872,7 @@ pub(crate) fn update_map_detail(
         hold: docked.and_then(|(_, hold)| hold),
         lit: runtime.chart_job.as_ref(),
         features: build.features.as_ref(),
-        research: &build.research,
+        research: build.research,
     };
     let pick = if runtime.chart {
         runtime
@@ -1137,8 +1138,8 @@ fn spawn_open_row(block: &mut ChildSpawnerCommands, row: &OpenRowView, icons: &I
                                 stations.picked = Some(pick.clone());
                                 *pane = InterfacePaneType::Stations;
                             }
-                            OpenLinkType::Research(station) => {
-                                research.show(station.clone());
+                            OpenLinkType::Research => {
+                                research.show();
                                 *pane = InterfacePaneType::Research;
                             }
                             OpenLinkType::Jobs(job) => {

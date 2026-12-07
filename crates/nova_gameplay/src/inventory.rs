@@ -46,10 +46,10 @@ pub mod prelude {
 
     pub use super::{
         cr_digits, cr_text, field_rebuild_duration_secs, kg_text, lot_cr_text, market_deals_in,
-        plan_berth_yield, plan_credit_take, plan_hull_strip, plan_item_jettison, plan_item_storage,
-        plan_item_trade, plan_item_transfer, plan_loot_take, plan_plate_repair, plan_plate_step,
-        plan_recipe_payment, plan_section_rebuild, plan_section_yield, strip_duration_secs,
-        trade_price_cr, BuildRecipe, CargoCanister, CargoCanisterIdAllocator,
+        plan_credit_take, plan_hull_strip, plan_item_jettison, plan_item_storage, plan_item_trade,
+        plan_item_transfer, plan_loot_take, plan_plate_repair, plan_plate_step,
+        plan_recipe_payment, plan_section_rebuild, plan_section_yield, plan_strip_step,
+        strip_duration_secs, trade_price_cr, BuildRecipe, CargoCanister, CargoCanisterIdAllocator,
         CargoCanisterRuntimeId, CreditTakeRefusalType, GameItems, HullStrip, HullStripPartner,
         HullStripPauseType, HullStripRefusalType, ItemCategoryType, ItemDesign, ItemDesignId,
         ItemJettison, ItemJettisonRefusalType, ItemMarketType, ItemRoleType,
@@ -58,9 +58,10 @@ pub mod prelude {
         PlateRepair, PlateRepairRefusalType, RebuildSiteType, RecipePayment,
         RecipePaymentRefusalType, SalvageReleasedMarker, SectionRebuildRefusalType, ShipCredits,
         ShipInventory, ShipInventoryReport, ShipInventoryReports, ShipInventoryStock, ShipSalvage,
-        StationPartner, StationStorage, StripTarget, TradePriceType, CARGO_CANISTER_MAX_MASS_G,
-        FIELD_REBUILD_MIN_SECS, FIELD_REBUILD_SECS_PER_PART, HULL_PLATE_HEALTH, PLATE_REPAIR_SECS,
-        SHIP_DROP_MAX_CANISTERS, STRIP_MIN_SECS, STRIP_SECS_PER_PART,
+        StationPartner, StationStorage, StripRecovery, StripStepYield, StripTarget, TradePriceType,
+        CARGO_CANISTER_MAX_MASS_G, FIELD_REBUILD_MIN_SECS, FIELD_REBUILD_SECS_PER_PART,
+        HULL_PLATE_HEALTH, PLATE_REPAIR_SECS, SHIP_DROP_MAX_CANISTERS, STRIP_MIN_SECS,
+        STRIP_SECS_PER_PART,
     };
 }
 
@@ -585,14 +586,17 @@ impl ShipInventory {
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct StationStorage {
     cap_g: u32,
+    /// The research storage bonus, in percent, `cap_g` is scaled by.
+    bonus_percent: i32,
     items: BTreeMap<ItemDesignId, u32>,
 }
 
 impl StationStorage {
-    /// An empty store that takes `cap_g` grams.
+    /// An empty store that takes `cap_g` grams, with no research bonus.
     pub fn new(cap_g: u32) -> Self {
         Self {
             cap_g,
+            bonus_percent: 0,
             items: BTreeMap::new(),
         }
     }
@@ -602,14 +606,19 @@ impl StationStorage {
         self.cap_g
     }
 
-    /// Move the cap from a research storage bonus of `before` percent to
-    /// one of `after`: the cap without a bonus, rounded down, times
-    /// `100 + after` percent. A bonus never falls, so the cap never drops
+    /// Move the cap to a research storage bonus of `percent`: the cap
+    /// without its bonus, rounded down, times `100 + percent` percent. A
+    /// station's bonus never falls while it stands, so the cap never drops
     /// under what the store holds.
-    pub fn rescale_cap(&mut self, before: i32, after: i32) {
-        let base = u64::from(self.cap_g) * 100 / u64::try_from(100 + before).unwrap_or(100);
-        let cap = base * u64::try_from(100 + after).unwrap_or(100) / 100;
+    pub fn set_bonus(&mut self, percent: i32) {
+        if percent == self.bonus_percent {
+            return;
+        }
+        let factor = |percent: i32| u64::try_from(100 + i64::from(percent)).unwrap_or(100);
+        let base = u64::from(self.cap_g) * 100 / factor(self.bonus_percent);
+        let cap = base.saturating_mul(factor(percent)) / 100;
         self.cap_g = u32::try_from(cap).unwrap_or(u32::MAX);
+        self.bonus_percent = percent;
     }
 
     /// How many grams the store holds across all stacks.
@@ -1329,7 +1338,7 @@ pub const SHIP_DROP_MAX_CANISTERS: usize = 3;
 /// drops no canister. The pool pays out whole and only with the hull: a
 /// destroyed ship drops it with its hold, a neutralized AI ship drops it
 /// once ([`SalvageReleasedMarker`]), and a whole-hull strip puts it in the
-/// stripping hold with the berth's parts ([`plan_berth_yield`]). It has no
+/// stripping hold with the berth's parts ([`plan_strip_step`]). It has no
 /// mass cap: it never flies as one body. It also counts the canisters the
 /// ship already dropped, so its drops share one [`SHIP_DROP_MAX_CANISTERS`]
 /// budget. Saved with the ship.
@@ -1972,6 +1981,125 @@ impl StripTarget<'_> {
             .map(|(item, count)| (item.clone(), count))
             .collect()
     }
+
+    /// The parts a strip of this section loses: each recipe part's count
+    /// less what [`parts`](Self::parts) returns of it. A part it loses none
+    /// of is left out.
+    pub fn lost(&self) -> BTreeMap<ItemDesignId, u32> {
+        let returned = self.parts();
+        self.recipe
+            .parts
+            .iter()
+            .filter_map(|(item, &count)| {
+                let lost = count - returned.get(item).copied().unwrap_or(0);
+                (lost > 0).then(|| (item.clone(), lost))
+            })
+            .collect()
+    }
+}
+
+/// What Salvage Recovery owes one whole-hull strip: the share of otherwise
+/// lost parts it recovers, read from the player's research when the strip
+/// starts, and per item type the parts the sections it took lost and the
+/// recovered parts it paid.
+///
+/// The payout is a running difference. After each section the strip takes,
+/// an item type is owed `floor(lost * share)` over every section taken so
+/// far, less what it was paid, so the hull rounds down once per item type.
+/// Only sections the strip takes count: the berth's salvage pool of sections
+/// the hull lost before does not. A strip that stops keeps what it paid and
+/// drops the fractions; a new strip starts at zero with the sections still
+/// on the hull. The recovered parts never pass what the sections lost, so a
+/// strip never returns more than the recipes put in.
+#[derive(Clone, Debug, Default, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct StripRecovery {
+    /// The share of lost parts recovered, in `[0, 1]`.
+    pub share: f64,
+    /// The parts the sections taken so far lost, per item type, each above
+    /// zero.
+    pub lost: BTreeMap<ItemDesignId, u32>,
+    /// The recovered parts paid so far, per item type, each above zero and
+    /// at most what its lost count is [`owed`](Self::owed).
+    pub paid: BTreeMap<ItemDesignId, u32>,
+}
+
+impl StripRecovery {
+    /// A strip that recovers `share` of its lost parts and has taken no
+    /// section. A share outside `[0, 1]` is clamped.
+    pub fn new(share: f64) -> Self {
+        Self {
+            share: share.clamp(0.0, 1.0),
+            lost: BTreeMap::new(),
+            paid: BTreeMap::new(),
+        }
+    }
+
+    /// The whole recovered parts `lost` parts of one item type are owed:
+    /// `floor(lost * share)`, at most `lost`.
+    pub fn owed(&self, lost: u32) -> u32 {
+        // The share is a product of decimal percents, which a binary float
+        // stores a hair low (19 percent reads 0.18999...). The nudge keeps
+        // 100 lost parts at 19 and stays far below one part for any u32
+        // count.
+        let owed = (f64::from(lost) * self.share + 1e-6).floor();
+        (owed as u32).min(lost)
+    }
+
+    /// Why a saved recovery cannot resume, or `None`: a share that is not
+    /// finite or is outside `[0, 1]`, a count of zero, or a paid count that
+    /// is not what its lost count is owed. A strip pays each section's due
+    /// as it takes it, so a paid count above that pays parts no section
+    /// lost, and one below it pays the shortfall again on the next section.
+    pub fn fault(&self) -> Option<String> {
+        if !(0.0..=1.0).contains(&self.share) {
+            return Some(format!("recovers a share of {}", self.share));
+        }
+        if let Some(item) = self
+            .lost
+            .iter()
+            .chain(&self.paid)
+            .find_map(|(item, &count)| (count == 0).then_some(item))
+        {
+            return Some(format!("counts zero '{item}'"));
+        }
+        self.lost.keys().chain(self.paid.keys()).find_map(|item| {
+            let lost = self.lost.get(item).copied().unwrap_or(0);
+            let paid = self.paid.get(item).copied().unwrap_or(0);
+            let owed = self.owed(lost);
+            (paid != owed).then(|| format!("paid {paid} '{item}' where its {lost} lost owe {owed}"))
+        })
+    }
+
+    /// The recovery after the strip takes sections that lose `lost` parts
+    /// more, and the recovered parts that pays now.
+    fn after(&self, lost: BTreeMap<ItemDesignId, u32>) -> (Self, BTreeMap<ItemDesignId, u32>) {
+        let mut next = self.clone();
+        let mut pay = BTreeMap::new();
+        for (item, count) in lost {
+            let total = next.lost.entry(item.clone()).or_insert(0);
+            *total = total.saturating_add(count);
+            let owed = self.owed(*total);
+            let due = owed.saturating_sub(next.paid.get(&item).copied().unwrap_or(0));
+            if due > 0 {
+                next.paid.insert(item.clone(), owed);
+                pay.insert(item, due);
+            }
+        }
+        (next, pay)
+    }
+
+    /// The recovered parts the strip pays from here if it takes every one of
+    /// `targets` at its current health: what its plan shows.
+    pub fn plan(&self, targets: &[StripTarget<'_>]) -> BTreeMap<ItemDesignId, u32> {
+        let mut lost: BTreeMap<ItemDesignId, u32> = BTreeMap::new();
+        for (item, count) in targets.iter().flat_map(StripTarget::lost) {
+            let total = lost.entry(item).or_insert(0);
+            *total = total.saturating_add(count);
+        }
+        self.after(lost).1
+    }
 }
 
 /// The docked partner a whole-hull strip reads.
@@ -1995,12 +2123,15 @@ pub struct HullStripPartner<'a> {
     pub loot: LootTake,
     /// The partner's [`ShipSalvage`] pool, which the berth brings with it.
     pub salvage: &'a ShipSalvage,
+    /// The Salvage Recovery the plan pays from: a new one at the player's
+    /// share for a strip that would start, or the running strip's.
+    pub recovery: StripRecovery,
 }
 
 impl HullStripPartner<'_> {
     /// The parts and time a strip of every live section gives, the salvage
-    /// pool with them, with no rule checked: what the strip block shows
-    /// before a strip may start.
+    /// pool and the [`recovery`](Self::recovery) they pay with them, with no
+    /// rule checked: what the strip block shows.
     pub fn plan(&self) -> HullStrip {
         let mut parts: BTreeMap<ItemDesignId, u32> = self
             .salvage
@@ -2014,8 +2145,13 @@ impl HullStripPartner<'_> {
             }
             duration_secs += strip_duration_secs(section.recipe);
         }
+        let recovered = self.recovery.plan(&self.sections);
+        for (item, &count) in &recovered {
+            *parts.entry(item.clone()).or_insert(0) += count;
+        }
         HullStrip {
             parts,
+            recovered,
             duration_secs,
         }
     }
@@ -2025,10 +2161,12 @@ impl HullStripPartner<'_> {
 /// and how long it takes, summed over every live section.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HullStrip {
-    /// Each live section's [`StripTarget::parts`] and the salvage pool,
-    /// summed. A section that yields no whole part adds nothing but still
-    /// comes off.
+    /// Each live section's [`StripTarget::parts`], the salvage pool and
+    /// the recovered parts, summed. A section that yields no whole part adds
+    /// nothing but still comes off.
     pub parts: BTreeMap<ItemDesignId, u32>,
+    /// The part of [`parts`](Self::parts) Salvage Recovery pays.
+    pub recovered: BTreeMap<ItemDesignId, u32>,
     /// Game seconds the strip takes: each section's
     /// [`strip_duration_secs`], summed.
     pub duration_secs: f32,
@@ -2083,7 +2221,7 @@ pub enum HullStripPauseType {
 /// that take would leave anything behind. The plan's parts are what the
 /// strip gives if no section is damaged meanwhile; the hold is not checked
 /// for them here, because a strip that fills the hold pauses
-/// ([`plan_section_yield`]) rather than refusing.
+/// ([`plan_strip_step`]) rather than refusing.
 pub fn plan_hull_strip(
     partner: Option<&HullStripPartner<'_>>,
     busy: bool,
@@ -2123,21 +2261,46 @@ pub fn plan_section_yield(
     fit_strip_yield(items, target.parts(), own)
 }
 
-/// The parts the berth, the last section a strip takes, puts in the ship's
-/// `own` hold with the hull's whole `salvage` pool, or why the strip holds
-/// there: they do not fit together. The hull leaves the world with the
-/// berth, so the pool goes with it into the hold or not at all.
-pub fn plan_berth_yield(
+/// What one finished section of a whole-hull strip puts in the hold.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StripStepYield {
+    /// Every part the step puts in the hold: the section's, the salvage
+    /// pool's at the berth, and the recovered ones.
+    pub parts: BTreeMap<ItemDesignId, u32>,
+    /// The part of [`parts`](Self::parts) Salvage Recovery pays.
+    pub recovered: BTreeMap<ItemDesignId, u32>,
+    /// The strip's recovery once the step's parts are in the hold.
+    pub recovery: StripRecovery,
+}
+
+/// What one finished section of a whole-hull strip puts in the ship's `own`
+/// hold, or why the strip holds there: the parts do not fit together. They
+/// are the section's [`StripTarget::parts`], the hull's whole `salvage` pool
+/// when the section is the berth (`Some`), and the recovered parts
+/// `recovery` owes once the section is taken. The hull leaves the world with
+/// the berth, so the pool goes with it into the hold or not at all. The
+/// caller keeps `recovery` until the parts are in the hold, so a pause pays
+/// nothing and counts no loss.
+pub fn plan_strip_step(
     items: &GameItems,
     target: StripTarget<'_>,
-    salvage: &ShipSalvage,
+    salvage: Option<&ShipSalvage>,
+    recovery: &StripRecovery,
     own: &ShipInventory,
-) -> Result<BTreeMap<ItemDesignId, u32>, HullStripPauseType> {
+) -> Result<StripStepYield, HullStripPauseType> {
     let mut parts = target.parts();
-    for (item, count) in salvage.stacks() {
+    for (item, count) in salvage.into_iter().flat_map(ShipSalvage::stacks) {
         *parts.entry(item.clone()).or_default() += count;
     }
-    fit_strip_yield(items, parts, own)
+    let (recovery, recovered) = recovery.after(target.lost());
+    for (item, &count) in &recovered {
+        *parts.entry(item.clone()).or_default() += count;
+    }
+    Ok(StripStepYield {
+        parts: fit_strip_yield(items, parts, own)?,
+        recovered,
+        recovery,
+    })
 }
 
 /// `parts`, or the pause they cause when they weigh more than `own` has
@@ -2175,9 +2338,6 @@ pub struct StationPartner<'a> {
     /// The refitted hull is a station refitting at itself: it carries no
     /// drive, so a Thruster is refused.
     pub station_hull: bool,
-    /// The partner's research bonus to a section's credits, in percent
-    /// ([`ResearchStatType::RefitCost`](crate::research::ResearchStatType)).
-    pub refit_percent: i32,
 }
 
 /// A planned [`BuildRecipe`] payment: the parts to take from each hold and
@@ -2220,13 +2380,12 @@ pub enum RecipePaymentRefusalType {
 ///
 /// Parts come from `own` first; the rest are bought from `stock` at
 /// [`ItemPrice::buy_cr`] of the reference price. The price is the recipe's
-/// credits, moved by the station's `refit_percent` research bonus and
-/// rounded down, plus the bought parts. Checks run in [`RecipePaymentRefusalType`]
+/// credits plus the bought parts. Checks run in [`RecipePaymentRefusalType`]
 /// order. Every part resolves in `items`. The one payment rule a rebuild and
 /// an add share.
 pub fn plan_recipe_payment(
     items: &GameItems,
-    (recipe, refit_percent): (&BuildRecipe, i32),
+    recipe: &BuildRecipe,
     stock: &ShipInventory,
     stock_cr: u32,
     own: &ShipInventory,
@@ -2234,8 +2393,7 @@ pub fn plan_recipe_payment(
 ) -> Result<RecipePayment, RecipePaymentRefusalType> {
     let mut from_hold = BTreeMap::new();
     let mut bought = BTreeMap::new();
-    let mut price =
-        u64::from(recipe.credits) * u64::try_from(100 + refit_percent).unwrap_or(0) / 100;
+    let mut price = u64::from(recipe.credits);
     for (item, &count) in &recipe.parts {
         let held = own.count(item).min(count);
         let missing = count - held;
@@ -2349,7 +2507,7 @@ pub fn plan_section_rebuild(
         RebuildSiteType::Field => plan_field_parts(recipe, own),
         RebuildSiteType::Station { partner, own_cr } => plan_recipe_payment(
             items,
-            (recipe, partner.refit_percent),
+            recipe,
             partner.stock,
             partner.credits_cr,
             own,
@@ -2463,9 +2621,9 @@ mod tests {
     #[test]
     fn storage_cap_follows_the_storage_research_bonus() {
         let mut storage = StationStorage::new(100_000);
-        storage.rescale_cap(0, 25);
+        storage.set_bonus(25);
         assert_eq!(storage.cap_g, 125_000);
-        storage.rescale_cap(25, 50);
+        storage.set_bonus(50);
         assert_eq!(
             storage.cap_g, 150_000,
             "a second node scales the authored cap"
@@ -3468,7 +3626,6 @@ mod rebuild_tests {
             builds: &built,
             stock: &station,
             credits_cr: 1_000,
-            refit_percent: 0,
         };
 
         let rebuild = plan_section_rebuild(
@@ -3493,23 +3650,6 @@ mod rebuild_tests {
         assert_eq!(rebuild.price_cr, 100 + 100 + 2 * 124);
     }
 
-    /// A station's Refit cost research takes its percent off the recipe's
-    /// credits, rounded down, and leaves the bought parts' price as it is.
-    #[test]
-    fn refit_cost_research_moves_the_recipe_credits_only() {
-        let items = crate::test_support::test_items();
-        let own = hold(&items, &[("Panel", 1)]);
-        let station = hold(&items, &[("Frame", 1), ("Mechanism", 2)]);
-        let price = |percent| {
-            plan_recipe_payment(&items, (&pdc_recipe(), percent), &station, 0, &own, 10_000)
-                .expect("the holds pay the recipe")
-                .price_cr
-        };
-        assert_eq!(price(0), 100 + 100 + 2 * 124);
-        assert_eq!(price(-15), 85 + 100 + 2 * 124);
-        assert_eq!(price(-30), 70 + 100 + 2 * 124);
-    }
-
     /// Each refusal fires in its documented order: the first failing check
     /// names the refusal, whatever fails after it.
     #[test]
@@ -3527,7 +3667,6 @@ mod rebuild_tests {
             builds,
             stock,
             credits_cr,
-            refit_percent: 0,
         };
         let plan = |partner, lost, anchored, own_cr| {
             plan_section_rebuild(
@@ -3770,6 +3909,7 @@ mod strip_tests {
             sections: vec![target(&recipe, 1.0), target(&recipe, 0.1)],
             loot: LootTake::default(),
             salvage: &salvage,
+            recovery: StripRecovery::default(),
         };
         assert_eq!(plan_hull_strip(None, true), Err(NotDocked));
         assert_eq!(plan_hull_strip(Some(&partner(true, true)), true), Err(Busy));
@@ -3827,12 +3967,38 @@ mod strip_tests {
         let mut pool = ShipSalvage::default();
         pool.add(&"Frame".into(), 2);
         let berth = || target(&recipe, 1.0);
-        let parts = plan_berth_yield(&items, berth(), &pool, &hold(&items, 1_000_000))
-            .expect("a roomy hold takes the berth and the pool");
-        assert_eq!(parts, [("Frame".into(), 3), ("Panel".into(), 3)].into());
+        let none = StripRecovery::default();
+        let step = plan_strip_step(
+            &items,
+            berth(),
+            Some(&pool),
+            &none,
+            &hold(&items, 1_000_000),
+        )
+        .expect("a roomy hold takes the berth and the pool");
+        assert_eq!(
+            step.parts,
+            [("Frame".into(), 3), ("Panel".into(), 3)].into()
+        );
+        // The pool is parts of sections the hull lost before: no loss of
+        // this strip, so a full share recovers only the berth's own loss.
+        let full = StripRecovery::new(1.0);
+        let step = plan_strip_step(
+            &items,
+            berth(),
+            Some(&pool),
+            &full,
+            &hold(&items, 1_000_000),
+        )
+        .expect("a roomy hold takes the berth, the pool and the recovery");
+        assert_eq!(
+            step.recovered,
+            [("Frame".into(), 1), ("Panel".into(), 3)].into()
+        );
+        assert_eq!(step.recovery.lost, step.recovered);
         // The berth alone is 120 kg; with the pool's 60 kg it needs 180 kg.
         assert_eq!(
-            plan_berth_yield(&items, berth(), &pool, &hold(&items, 100_000)),
+            plan_strip_step(&items, berth(), Some(&pool), &none, &hold(&items, 100_000)),
             Err(HullStripPauseType::HoldFull {
                 need_g: 180_000,
                 free_g: 100_000
@@ -3864,6 +4030,7 @@ mod strip_tests {
             sections: vec![target(&recipe, 1.0)],
             loot: plan_loot_take(&items, own, own_cr, &wreck, 50, None),
             salvage: &salvage,
+            recovery: StripRecovery::default(),
         };
 
         // Room for everything: it all moves and the strip starts.
@@ -3958,6 +4125,104 @@ mod strip_tests {
             plan_section_yield(&items, target(&recipe, 0.1), &hold(&items, 0)),
             Ok(BTreeMap::new())
         );
+    }
+
+    /// Salvage Recovery I and II together recover 19 percent of lost parts.
+    /// Six whole sections each lose 3 panels and 1 frame: no section alone
+    /// is owed a whole part, but the running difference pays the hull's
+    /// floor(18 * 0.19) = 3 panels and floor(6 * 0.19) = 1 frame, the plan
+    /// shows the same, and the step that would overfill the hold with its
+    /// recovered parts holds.
+    #[test]
+    fn strip_recovery_pays_the_running_difference_rounded_once_per_item_over_the_hull() {
+        let items = crate::test_support::test_items();
+        let recipe = recipe();
+        let share = 1.0 - 0.9 * 0.9;
+        let fresh = StripRecovery::new(share);
+        assert_eq!(fresh.owed(100), 19, "19 percent of 100 is 19 whole parts");
+        let sections = vec![target(&recipe, 1.0); 6];
+        assert_eq!(
+            fresh.plan(&sections),
+            [("Frame".into(), 1), ("Panel".into(), 3)].into()
+        );
+        let mut recovery = fresh.clone();
+        let mut paid = Vec::new();
+        for section in &sections {
+            let step = plan_strip_step(&items, *section, None, &recovery, &hold(&items, 1_000_000))
+                .expect("a roomy hold takes every section");
+            recovery = step.recovery;
+            paid.push(step.recovered);
+        }
+        let panels = |count| BTreeMap::from([("Panel".into(), count)]);
+        assert_eq!(
+            paid,
+            vec![
+                BTreeMap::new(),
+                panels(1),
+                BTreeMap::new(),
+                panels(1),
+                BTreeMap::new(),
+                [("Frame".into(), 1), ("Panel".into(), 1)].into(),
+            ]
+        );
+        assert_eq!(
+            recovery.lost,
+            [("Frame".into(), 6), ("Panel".into(), 18)].into()
+        );
+        assert_eq!(recovery.fault(), None);
+        // The second section's 120 kg fit; its recovered panel does not.
+        let panel_g = items.design(&"Panel".into()).mass_g;
+        let after_one =
+            plan_strip_step(&items, sections[0], None, &fresh, &hold(&items, 1_000_000))
+                .expect("a roomy hold takes the first section")
+                .recovery;
+        assert_eq!(
+            plan_strip_step(
+                &items,
+                sections[1],
+                None,
+                &after_one,
+                &hold(&items, 120_000)
+            ),
+            Err(HullStripPauseType::HoldFull {
+                need_g: 120_000 + u64::from(panel_g),
+                free_g: 120_000
+            })
+        );
+        // A whole share gives back every part the recipe put in, no more.
+        let whole = plan_strip_step(
+            &items,
+            sections[0],
+            None,
+            &StripRecovery::new(1.0),
+            &hold(&items, 1_000_000),
+        )
+        .expect("a roomy hold takes the section");
+        assert_eq!(whole.parts, recipe.parts);
+    }
+
+    /// A saved recovery resumes only with a share in `[0, 1]`, no zero
+    /// count, and each item paid exactly what its lost parts are owed: more
+    /// pays parts no section lost, less pays the shortfall again.
+    #[test]
+    fn a_strip_recovery_that_paid_other_than_it_owes_is_refused() {
+        let mut recovery = StripRecovery::new(0.19);
+        recovery.lost.insert("Panel".into(), 18);
+        recovery.paid.insert("Panel".into(), 3);
+        assert_eq!(recovery.fault(), None);
+        recovery.paid.insert("Panel".into(), 4);
+        assert!(recovery.fault().is_some());
+        recovery.paid.insert("Panel".into(), 2);
+        assert!(recovery.fault().is_some());
+        recovery.paid.remove(&ItemDesignId::from("Panel"));
+        assert!(recovery.fault().is_some(), "18 lost owe 3, none paid");
+        recovery.paid.insert("Panel".into(), 0);
+        assert!(recovery.fault().is_some());
+        recovery.paid.clear();
+        for share in [f64::NAN, -0.1, 1.5] {
+            recovery.share = share;
+            assert!(recovery.fault().is_some(), "share {share}");
+        }
     }
 
     /// The time is one second per recipe part, with a floor for small parts.

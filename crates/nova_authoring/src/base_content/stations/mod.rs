@@ -27,16 +27,25 @@ use super::{
 /// plates' worth, a tenth of its own 1.7 t hold.
 const WAYSTATION_STORAGE_CAP_G: u32 = 100_000;
 
-/// The research nodes the waystation holds: the T2 spine. It opens the
-/// root's sections, the twin PDC and the Serpent and Lance bays. It has no
+/// The research nodes the waystation holds: the T2 spine, Steel among it,
+/// and the T1 nodes every generated station holds. It opens the root's
+/// sections, the single and twin PDC, the mining beam and the Serpent and
+/// Lance bays. It has no
 /// civilization to draw a branch, and it must not build a mid-tier railgun
 /// lance or capital drive for a ring-0 hull, whatever parts its hold
 /// carries.
-const WAYSTATION_RESEARCH: [&str; 5] = [
+const WAYSTATION_RESEARCH: [&str; 12] = [
     T1_CORE,
+    "base/pdc_ammo",
+    "base/structural_parts",
+    "base/gear_parts",
+    "base/electronics",
+    "base/mining_beam",
+    "base/hull_repair",
     "base/twin_pdc",
     "base/torpedo_bays",
     "base/line_speed_1",
+    "base/steel_smelting",
     "base/t2_metallurgy",
 ];
 

@@ -72,8 +72,9 @@ use std::{
 use bevy::prelude::*;
 use nova_events::prelude::Meters;
 use nova_gameplay::prelude::{
-    market_deals_in, CivilizationId, CraftSiteType, Fnv32, GameConsumables, GameItems, GameRecipes,
-    ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType, SeedStream, ShipInventoryStock,
+    market_deals_in, CivilizationId, CraftStationAt, Fnv32, GameConsumables, GameItems,
+    GameRecipes, ItemCategoryType, ItemDesign, ItemDesignId, ItemRoleType, SeedStream,
+    ShipInventoryStock, StationAdvancement, StationResearch,
 };
 use nova_scenario::prelude::{
     SectionSource, ShipDesign, ShipIntegrityConfig, ShipPresentationConfig, SpaceshipSectionConfig,
@@ -715,8 +716,13 @@ pub fn generated_station(
     let hold = hulls * u64::from(HULL_SECTION_CARGO_G);
     let budget = (hold as f64 * f64::from(lerp(STOCK_SHARE, advancement)) / 2.0) as u64;
 
-    let research = parts.generated_research(civilization.id, advancement);
-    let opened = parts.research().recipes(&research);
+    let research = StationResearch(parts.generated_research(civilization.id, advancement));
+    let craft_site = CraftStationAt::new(
+        parts.research(),
+        &research,
+        StationAdvancement(advancement),
+        None,
+    );
     let known = parts.known(civilization.id, advancement);
     let reloads: BTreeSet<ItemRoleType> = known
         .iter()
@@ -780,7 +786,7 @@ pub fn generated_station(
             design.category,
             ItemCategoryType::Material | ItemCategoryType::Parts
         );
-        let runs = recipe.site == CraftSiteType::Ship || opened.contains(&recipe.id);
+        let runs = recipe.runs_at(&craft_site);
         if made && runs && market_deals_in(design, civilization.lawful) {
             *kit.entry(item).or_default() += 1;
             let most = floor.entry(item).or_default();
@@ -813,7 +819,7 @@ pub fn generated_station(
     Ok(StationDesign {
         hull: layout.design.clone(),
         services: SERVICES.to_vec(),
-        research: research.into_iter().collect(),
+        research: research.0.into_iter().collect(),
         advancement,
         storage_cap_g: lerp(STORAGE_CAP_G, advancement).round() as u32,
         stock,
@@ -2151,7 +2157,6 @@ fn yard_frame(advancement: f32, jitter: [f32; 3], scale: f32) -> Frame {
 
 #[cfg(test)]
 mod tests {
-    use nova_gameplay::prelude::{GameResearchTree, ResearchNodeDesign};
     use nova_ship::prelude::{
         BaseSectionConfig, HullSectionConfig, LinkPoint, LinkPointSkinType, SectionConfig,
     };
@@ -2195,11 +2200,6 @@ mod tests {
     /// the base parts, the strut opens above advancement 0 and the panel
     /// only at 0.5, so advancement 0 builds blocks only.
     fn snapshot() -> ShipPartSnapshot {
-        snapshot_with(Vec::new())
-    }
-
-    /// [`snapshot`] with `nodes` added to the fixture research tree.
-    fn snapshot_with(nodes: Vec<ResearchNodeDesign>) -> ShipPartSnapshot {
         let mut packs = fixture::packs();
         packs.push(ShipPartPack {
             id: "frame".to_string(),
@@ -2216,8 +2216,7 @@ mod tests {
             ],
         });
         let tree = crate::ship_layout::fixture::research_tree(&packs);
-        let research = GameResearchTree::new(tree.iter().cloned().chain(nodes));
-        ShipPartSnapshot::build(&packs, &crate::ship_layout::fixture::palettes(), &research)
+        ShipPartSnapshot::build(&packs, &crate::ship_layout::fixture::palettes(), &tree)
             .expect("the station fixture builds")
     }
 
@@ -2979,15 +2978,13 @@ mod tests {
         }
     }
 
-    /// A station stocks the materials whose recipe its research set opens:
-    /// a T1 station stocks iron plate and no steel, a T2 station, which
-    /// holds the node that opens steel, stocks steel too. A material no
-    /// recipe makes is not stocked.
+    /// A station stocks the materials whose recipe it crafts at its tier:
+    /// a T1 station stocks iron plate and no steel, a T2 station, from
+    /// advancement 0.25, stocks steel too. A material no recipe makes is not
+    /// stocked.
     #[test]
-    fn a_station_stocks_the_materials_its_research_opens() {
-        use nova_gameplay::prelude::{
-            CraftSiteType, CraftTierType, RecipeDesign, ResearchEffectType, ResearchGenerationType,
-        };
+    fn a_station_stocks_the_materials_of_its_tier() {
+        use nova_gameplay::prelude::{CraftSiteType, CraftTierType, RecipeDesign};
 
         let recipe = |id: &str, output: &str, tier| RecipeDesign {
             id: id.into(),
@@ -3007,33 +3004,7 @@ mod tests {
             ("Steel", ItemCategoryType::Material),
             ("Graphite", ItemCategoryType::Material),
         ];
-        let node = |id: &str, effects, threshold| ResearchNodeDesign {
-            id: id.into(),
-            name: id.to_string(),
-            about: id.to_string(),
-            tier: CraftTierType::T1,
-            needs: vec!["fixture/root".into()],
-            units: 1,
-            unit_secs: 1.0,
-            packs: Default::default(),
-            effects,
-            generation: ResearchGenerationType::Always { threshold },
-        };
-        let parts = snapshot_with(vec![
-            node(
-                "fixture/plates",
-                vec![ResearchEffectType::UnlockRecipe("base/iron_plate".into())],
-                0.0,
-            ),
-            node(
-                "fixture/steel",
-                vec![
-                    ResearchEffectType::UnlockTier(CraftTierType::T2),
-                    ResearchEffectType::UnlockRecipe("base/steel".into()),
-                ],
-                CraftTierType::T2.floor(),
-            ),
-        ]);
+        let parts = snapshot();
         let stocked = |advancement: f32| {
             tier_station(&parts, advancement, &extra, &recipes)
                 .stock

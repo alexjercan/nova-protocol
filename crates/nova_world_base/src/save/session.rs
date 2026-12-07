@@ -29,7 +29,7 @@ use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationStances,
     ClockFreeze, Encounters, GameEncounters, GameTradeProfiles, GoalProgress, GoalRecord,
-    JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker,
+    JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerResearch,
     PlayerSpaceshipMarker, RunCheats, ShipCredits, StationMarker, StationVisits, UnsettledBody,
 };
 use nova_scenario::prelude::{
@@ -311,6 +311,8 @@ pub struct ResumedWorld {
     pub station_visits: StationVisits,
     /// The owned stations' books the save holds.
     pub ledgers: StationLedgers,
+    /// The player's research the save holds.
+    pub research: PlayerResearch,
     /// The first owned hull id index the save had not minted.
     pub owned_hull_ids_next: u32,
     /// The play-time clock the save holds.
@@ -360,6 +362,7 @@ pub fn resume_world(
         postings,
         station_visits,
         ledgers,
+        research,
         clock,
         stances,
         goal,
@@ -378,6 +381,7 @@ pub fn resume_world(
         postings,
         station_visits,
         ledgers,
+        research,
         owned_hull_ids_next,
         clock,
         stances,
@@ -460,6 +464,7 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
         postings,
         station_visits,
         ledgers,
+        research,
         owned_hull_ids_next,
         clock,
         stances,
@@ -475,6 +480,7 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
     *world.resource_mut::<JobPostings>() = postings;
     *world.resource_mut::<StationVisits>() = station_visits;
     world.resource_mut::<StationLedgers>().restore(ledgers);
+    *world.resource_mut::<PlayerResearch>() = research;
     // `Cleanup` started the counter at zero for the new world this frame.
     world
         .resource_mut::<OwnedHullIdAllocator>()
@@ -769,6 +775,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let postings = world.resource::<JobPostings>().clone();
     let station_visits = world.resource::<StationVisits>().clone();
     let ledgers = world.resource::<StationLedgers>().clone();
+    let player_research = world.resource::<PlayerResearch>().clone();
     let clock = *world.resource::<WorldClock>();
     let stances = world.resource::<CivilizationStances>().clone();
     let rng = world
@@ -777,10 +784,11 @@ pub(crate) fn snapshot_world(world: &mut World) {
         .expect("an open world has its one seeded GlobalRng")
         .clone();
     let goal = world.resource::<GoalRecord>().clone();
-    let goal_steps = world
+    let role = world
         .resource::<GameStartRoles>()
-        .get_role(&world.resource::<OpenWorldSession>().role)
-        .map_or(0, |role| role.goal.steps.len());
+        .get_role(&world.resource::<OpenWorldSession>().role);
+    let goal_steps = role.map_or(0, |role| role.goal.steps.len());
+    let grants = role.map_or_else(Vec::new, |role| role.research_grants.clone());
     let start = world.resource::<OpenWorldSession>().start.clone();
     let encounters = world.resource::<Encounters>().clone();
     // A build with no command shell arms nothing: its run is clean.
@@ -883,6 +891,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         postings,
         station_visits,
         ledgers,
+        research: player_research,
         clock,
         stances,
         goal,
@@ -928,7 +937,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_fleet(&state))
                 .and_then(|()| check_saved_controls(&state))
                 .and_then(|()| check_saved_items(&state, &items))
-                .and_then(|()| check_saved_research(&state, &research))
+                .and_then(|()| check_saved_research(&state, &research, &grants))
                 .and_then(|()| check_saved_stock(&state, &items))
                 .and_then(|()| check_saved_rcs(&state, &designs))
                 .and_then(|()| check_saved_markets(&state, &profiles))

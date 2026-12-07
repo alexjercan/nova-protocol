@@ -34,7 +34,7 @@ use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::{
     CargoCanisterRuntimeId, Chart, HullStripPauseType, ItemDesignId, LootTake,
     PlayerSpaceshipMarker, PresentationClock, SavedBodyRef, SavedTargetRef, SectionInactiveMarker,
-    SpaceshipRootMarker, StationMarker, UnsettledBody, Waypoint, WaypointTargetType,
+    SpaceshipRootMarker, StationMarker, StripRecovery, UnsettledBody, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     echo_restored_dock, echo_restored_locks, StationBerth, StationBerthType,
@@ -191,6 +191,10 @@ pub struct SavedHullStrip {
     pub looted: LootTake,
     /// The parts every section taken so far put in the hold, summed.
     pub yielded: BTreeMap<ItemDesignId, u32>,
+    /// The Salvage Recovery share the strip started with, and what its
+    /// sections lost and were paid back, so a Load does not pay a taken
+    /// section again.
+    pub recovery: StripRecovery,
 }
 
 /// The section a [`SavedHullStrip`] takes off now.
@@ -219,6 +223,8 @@ impl SavedControls {
                 .chain(strip.looted.taken_stored.keys())
                 .chain(strip.looted.stayed.keys())
                 .chain(strip.yielded.keys())
+                .chain(strip.recovery.lost.keys())
+                .chain(strip.recovery.paid.keys())
         })
     }
 }
@@ -407,7 +413,8 @@ impl SavedControls {
     /// A waypoint whose station the chart lacks, whose mark is not finite,
     /// or that the autopilot does not fly. A strip with no dock, with a time
     /// that is not finite or is negative, with a section that ran past its
-    /// time, or on a section the dock partner does not keep.
+    /// time, on a section the dock partner does not keep, or with a Salvage
+    /// Recovery [`StripRecovery::fault`] refuses.
     pub(crate) fn validate(&self, player: &str, saved: &SavedReferents<'_>) -> Result<(), String> {
         let reading = |value: f32, what: &str| {
             if value.is_finite() && value >= 0.0 {
@@ -578,6 +585,9 @@ impl SavedControls {
             let partner = &dock.partner.0 .0;
             reading(strip.done_secs, "strip time done")?;
             reading(strip.total_secs, "strip time planned")?;
+            if let Some(fault) = strip.recovery.fault() {
+                return Err(format!("the player's hull strip {fault}"));
+            }
             if let Some(step) = &strip.step {
                 reading(step.elapsed_secs, "strip section time run")?;
                 reading(step.duration_secs, "strip section time")?;
@@ -987,6 +997,7 @@ pub(crate) fn freeze_controls(
                 taken: job.taken,
                 looted: job.looted.clone(),
                 yielded: job.yielded.clone(),
+                recovery: job.recovery.clone(),
             })
         })
         .transpose()?;
@@ -1524,6 +1535,7 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
             taken: saved.taken,
             looted: saved.looted.clone(),
             yielded: saved.yielded.clone(),
+            recovery: saved.recovery.clone(),
         });
     }
     let goal = goal.map(|goal| goal.entity(spawned));

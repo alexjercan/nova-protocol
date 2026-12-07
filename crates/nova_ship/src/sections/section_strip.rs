@@ -2,7 +2,7 @@
 //! sections come off in, and the removal each one ends in.
 //!
 //! The rules that plan a strip are [`plan_hull_strip`] and
-//! [`plan_section_yield`]; this module adds the order and the two ship-side
+//! [`plan_strip_step`]; this module adds the order and the two ship-side
 //! pieces a strip needs. [`HullStripJob`] sits on the stripping ship while
 //! the strip runs, so the Inventory pane and the HUD can show its progress.
 //! [`next_strip_section`] picks the section that comes off next: the one
@@ -22,14 +22,14 @@
 //! freeze, a thaw and a save keep it stripped.
 //!
 //! [`plan_hull_strip`]: nova_gameplay::prelude::plan_hull_strip
-//! [`plan_section_yield`]: nova_gameplay::prelude::plan_section_yield
+//! [`plan_strip_step`]: nova_gameplay::prelude::plan_strip_step
 
 use std::collections::{BTreeMap, VecDeque};
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
     ConnectedTo, Health, HullStripPauseType, ItemDesignId, LootTake, SectionMarker,
-    SpaceshipRootMarker,
+    SpaceshipRootMarker, StripRecovery,
 };
 
 /// The strip job, the strip order and the removal request.
@@ -41,8 +41,8 @@ pub mod prelude {
 ///
 /// Inserted by the Inventory pane when a strip is planned and removed when the
 /// hull is gone or the strip stops. The player's saved controls keep it with
-/// the dock it runs on, so a Load resumes the running section's timer and
-/// the totals the closing note sums.
+/// the dock it runs on, so a Load resumes the running section's timer, the
+/// totals the closing note sums and the Salvage Recovery already paid.
 #[derive(Component, Clone, Debug, PartialEq, Reflect)]
 #[reflect(Component)]
 pub struct HullStripJob {
@@ -63,8 +63,12 @@ pub struct HullStripJob {
     /// and its balance, before its first section and at the berth, for the
     /// note that ends it.
     pub looted: LootTake,
-    /// The parts every section taken so far put in the hold, summed.
+    /// The parts every section taken so far put in the hold, summed, the
+    /// recovered ones with them.
     pub yielded: BTreeMap<ItemDesignId, u32>,
+    /// The Salvage Recovery share read when the strip started, and what the
+    /// sections taken so far lost and were paid back.
+    pub recovery: StripRecovery,
 }
 
 /// The section a [`HullStripJob`] is taking off now.
@@ -85,8 +89,13 @@ pub struct HullStripStep {
 impl HullStripJob {
     /// A strip of `partner` planned to take `total_secs`, with no section
     /// taken, after it `looted` the hull's hold, a dead station's storage and
-    /// its balance.
-    pub fn new(partner: Entity, total_secs: f32, looted: LootTake) -> Self {
+    /// its balance, paying `recovery` as its sections come off.
+    pub fn new(
+        partner: Entity,
+        total_secs: f32,
+        looted: LootTake,
+        recovery: StripRecovery,
+    ) -> Self {
         Self {
             partner,
             step: None,
@@ -96,6 +105,7 @@ impl HullStripJob {
             taken: 0,
             looted,
             yielded: BTreeMap::new(),
+            recovery,
         }
     }
 

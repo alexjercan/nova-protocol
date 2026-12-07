@@ -104,6 +104,7 @@ fn mining_beam_prototype(meshes: &BaseContentAssets, spec: MiningBeamSpec<'_>) -
             name: spec.name.to_string(),
             description: spec.description.to_string(),
             health: spec.health,
+            density: 1.0,
             advancement: spec.advancement,
             draw_weight: spec.draw_weight,
             build: spec.build,

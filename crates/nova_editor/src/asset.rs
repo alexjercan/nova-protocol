@@ -362,17 +362,5 @@ pub(crate) fn mesh_fault(own: &str, data: &ProjectData, mesh: &str) -> Option<St
     glb_fault(&bytes).map(|fault| format!("mesh {file} cannot be drawn: {fault}"))
 }
 
-/// What a section's body weighs: its collider's volume, at the one density a
-/// section has.
-pub(crate) fn section_mass(config: &SectionConfig) -> f32 {
-    nova_ship::prelude::hull_mass_properties(std::iter::once((
-        Vec3::ZERO,
-        Quat::IDENTITY,
-        config.base.collider.unwrap_or_default().to_collider(),
-        1.0,
-    )))
-    .mass
-}
-
 #[cfg(test)]
 mod tests;

@@ -49,8 +49,8 @@ use nova_gameplay::prelude::{
     Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
     GameItems, GameMode, GameRecipes, GameResearchTree, GameStates, GameTradeProfiles, GoalRecord,
     HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, PauseStates, PlayerFleetMarker,
-    PlayerSpaceshipMarker, ResearchMoveType, ResearchNodeDesignId, RunCheats, ShipCredits,
-    ShipInventory, SpaceshipRootMarker, StationAssignment, StationMarker, StationResearch,
+    PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType, ResearchNodeDesignId, RunCheats,
+    ShipCredits, ShipInventory, SpaceshipRootMarker, StationAssignment, StationMarker,
     StationVisits,
 };
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
@@ -68,13 +68,12 @@ use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
 use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
 use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, HullRenameCommand,
-    HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, RegisteredScenarios, ResumedInterface,
-    SavedCraftPane, SavedFactionsPane, SavedHullPane, SavedInterfaceState,
+    HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, RegisteredScenarios, ResearchCommand,
+    ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedHullPane, SavedInterfaceState,
     SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
     SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedResearchPane,
     SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotStateType,
-    SavedStationPickType, SavedStationsPane, SavedTableSort, StationLedgerCommand, StationLedgers,
-    WorldSaveSession, WorldSaveStatus,
+    SavedStationPickType, SavedStationsPane, SavedTableSort, WorldSaveSession, WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -484,7 +483,6 @@ fn stage_interface(app: &mut App) {
                 sort: sort(4),
             },
             research: SavedResearchPane {
-                station: None,
                 picked: Some(ResearchNodeDesignId::from("base/twin_pdc")),
             },
             factions: SavedFactionsPane {
@@ -1266,6 +1264,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_world::prelude::FrozenSectors,
         nova_world::prelude::ReadySectors,
         nova_world_base::prelude::StationLedgers,
+        nova_gameplay::prelude::PlayerResearch,
         nova_world_base::prelude::InterfaceRecord,
         nova_gameplay::prelude::CargoCanisterIdAllocator,
         nova_gameplay::prelude::CarveShardTally,
@@ -1563,46 +1562,31 @@ struct BranchA {
     first: BTreeMap<String, String>,
     /// The world `PLAY_AFTER` fixed ticks past the save.
     digest: BTreeMap<String, String>,
-    /// The owned start station's research books one fixed tick past the
-    /// save, when the branch owns it.
-    research: Option<ResearchBooks>,
+    /// The player's research one fixed tick past the save, when the branch
+    /// owns the start station.
+    research: Option<PlayerResearch>,
 }
 
-/// A station's research queue, kept units and banked seconds.
-type ResearchBooks = (
-    Vec<ResearchNodeDesignId>,
-    BTreeMap<ResearchNodeDesignId, u32>,
-    f64,
-);
-
-/// The start station's research books.
-fn research_books(app: &App) -> ResearchBooks {
-    let id = app.world().resource::<OpenWorldSession>().start.id.clone();
-    let ledger = app
-        .world()
-        .resource::<StationLedgers>()
-        .get(&id)
-        .expect("the owned start station keeps books");
-    (
-        ledger.research_queue.clone(),
-        ledger.research_units.clone(),
-        ledger.research_banked_seconds,
-    )
+/// The player's research: done, queue, kept units, banked seconds and
+/// site.
+fn research_books(app: &App) -> PlayerResearch {
+    app.world().resource::<PlayerResearch>().clone()
 }
 
 /// Write `command` and run one frame.
-fn ledger_command(app: &mut App, command: StationLedgerCommand) {
+fn research_command(app: &mut App, command: ResearchCommand) {
     app.world_mut()
-        .resource_mut::<Messages<StationLedgerCommand>>()
+        .resource_mut::<Messages<ResearchCommand>>()
         .write(command);
     app.update();
 }
 
-/// Queue three nodes the owned start station `start` is ready for, run
-/// [`RESEARCH_RUN_UNITS`] units of the first, move the third First and
-/// Cancel the old head: the queue the Load must give back, with the whole
-/// unit the old head keeps and the new head's banked seconds. Disclosed
-/// fixture state: the Research packs in the station's hold.
+/// Queue three nodes the player is ready for at the owned start station
+/// `start`, the research site the buy made it and the Switch onto it left
+/// in place, run [`RESEARCH_RUN_UNITS`] units of the first, move the third
+/// First and Cancel the old head: the queue the Load must give back, with
+/// the whole unit the old head keeps and the new head's banked seconds.
+/// Disclosed fixture state: the Research packs in the station's hold.
 ///
 /// Half a node is ten units or more, minutes of play; a unit and a quarter
 /// keep a whole unit across the Cancel and bank part of the next; the first
@@ -1610,7 +1594,13 @@ fn ledger_command(app: &mut App, command: StationLedgerCommand) {
 fn queue_research(app: &mut App, start: Entity) {
     let id = app.world().resource::<OpenWorldSession>().start.id.clone();
     let pack = ItemDesignId::from("ResearchPack");
-    let held = app.world().get::<StationResearch>(start).unwrap().0.clone();
+    let research = research_books(app);
+    assert_eq!(
+        research.site,
+        Some(id),
+        "the bought start station is the research site, and the Switch onto it keeps it"
+    );
+    let held = research.held();
     let tree = app.world().resource::<GameResearchTree>();
     let ready: Vec<(ResearchNodeDesignId, f32)> = tree
         .iter()
@@ -1622,7 +1612,7 @@ fn queue_research(app: &mut App, start: Entity) {
         .map(|node| (node.id.clone(), node.unit_secs))
         .take(3)
         .collect();
-    assert_eq!(ready.len(), 3, "the start station is ready for three nodes");
+    assert_eq!(ready.len(), 3, "the player is ready for three nodes");
     app.world_mut()
         .resource_scope(|world, items: Mut<GameItems>| {
             world
@@ -1631,49 +1621,45 @@ fn queue_research(app: &mut App, start: Entity) {
                 .add(&items, &pack, 50);
         });
     for (node, _) in &ready {
-        ledger_command(
-            app,
-            StationLedgerCommand::Research {
-                station: id.clone(),
-                node: node.clone(),
-            },
-        );
+        research_command(app, ResearchCommand::Research { node: node.clone() });
     }
     let nodes: Vec<ResearchNodeDesignId> = ready.iter().map(|(node, _)| node.clone()).collect();
     assert_eq!(
-        research_books(app).0,
+        research_books(app).queue,
         nodes,
         "Research queues in press order"
     );
     let unit = f64::from(ready[0].1);
     let ran = play_seconds(app) + RESEARCH_RUN_UNITS * unit;
     play_to(app, ran);
-    let (_, units, banked) = research_books(app);
+    let PlayerResearch {
+        units,
+        banked_seconds: banked,
+        ..
+    } = research_books(app);
     assert!(
         units.get(&nodes[0]) == Some(&1) && banked > 0.0 && banked < unit,
         "the head runs one whole unit and banks part of the next: {units:?}, {banked}"
     );
-    ledger_command(
+    research_command(
         app,
-        StationLedgerCommand::MoveResearch {
-            station: id.clone(),
+        ResearchCommand::Move {
             node: nodes[2].clone(),
             to: ResearchMoveType::First,
         },
     );
-    let moved = research_books(app).2;
+    let moved = research_books(app).banked_seconds;
     assert!(
         moved < banked,
         "a head change drops the banked time: {moved} after {banked}"
     );
-    ledger_command(
+    research_command(
         app,
-        StationLedgerCommand::CancelResearch {
-            station: id.clone(),
+        ResearchCommand::Cancel {
             node: nodes[0].clone(),
         },
     );
-    let (queue, units, _) = research_books(app);
+    let PlayerResearch { queue, units, .. } = research_books(app);
     assert_eq!(queue, [nodes[2].clone(), nodes[1].clone()]);
     assert_eq!(
         units.get(&nodes[0]),
@@ -1682,7 +1668,7 @@ fn queue_research(app: &mut App, start: Entity) {
     );
 }
 
-/// Units of its first queued node the start station runs before the move.
+/// Units of the first queued node the start station runs before the move.
 const RESEARCH_RUN_UNITS: f64 = 1.25;
 
 /// The play clocks the controlled-station branch saves at, each at the
@@ -1996,7 +1982,7 @@ const SHIP_NAME: &str = "Kestrel";
 /// Branch A of a docked save: a New Game docked at its start station, with
 /// `station` the station made the player's, the control switched onto it,
 /// the station and the ship renamed, research queued, moved and cancelled
-/// at the station ([`queue_research`]) and the station pushed off its post,
+/// at the station as the site ([`queue_research`]) and the station pushed off its post,
 /// then a leave save at each of `saves` seconds of play or the first tick
 /// after, made while the ship is still docked (with `station`, the first
 /// while a miner holds its beam on its rock and the rest while the miner
@@ -2238,7 +2224,8 @@ fn a_loaded_save_keeps_the_controlled_station_drifting_and_its_research_queue() 
             assert_eq!(
                 research_books(b),
                 research,
-                "the Load gives the same queue order, kept units and banked seconds one tick on"
+                "the Load gives the same done set, queue order, kept units, banked seconds and \
+                 site one tick on"
             );
         });
         let start_id = b.world().resource::<OpenWorldSession>().start.id.clone();

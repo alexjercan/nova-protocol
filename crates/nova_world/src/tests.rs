@@ -307,9 +307,10 @@ fn test_research() -> GameResearchTree {
         unit_secs: 0.0,
         packs: Default::default(),
         effects: vec![
-            ResearchEffectType::UnlockTier(CraftTierType::T1),
+            ResearchEffectType::ResearchTier(CraftTierType::T1),
             ResearchEffectType::UnlockSection(TEST_HULL_SECTION_ID.to_string()),
         ],
+        repeats: false,
         generation: ResearchGenerationType::Always { threshold: 0.0 },
     }])
 }

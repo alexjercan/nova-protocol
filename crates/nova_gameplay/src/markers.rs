@@ -251,18 +251,21 @@ impl StationServices {
 /// lost section may craft there. Derived, never stored: the spawn and the
 /// thaw insert the sections its
 /// [`StationResearch`](crate::research::StationResearch) opens in the
-/// merged research tree, in tree order; a station root without it is
-/// invalid, and the site that reads it panics.
+/// merged research tree, in tree order, and the station ledger rederives a
+/// station the player owns with the
+/// [`PlayerResearch`](crate::research::PlayerResearch) done set added. A
+/// station root without it is invalid, and the site that reads it panics.
 ///
 /// Knowledge, not materials: a part whose recipe both holds could cover is
 /// still refused when the station does not build it.
 #[derive(Component, Clone, Debug, PartialEq, Eq, Reflect)]
 pub struct StationBuilds(pub Vec<String>);
 
-/// The advancement of a station root, in `[0, 1]`: what generation and the
-/// credit refill read. No craft gate reads it: the station's
-/// [`StationResearch`](crate::research::StationResearch) decides which
-/// station recipes run there.
+/// The advancement of a station root, in `[0, 1]`: what generation, the
+/// credit refill and its craft tier read. Its tier is the highest
+/// [`CraftTierType`](crate::crafting::CraftTierType) whose floor it reaches
+/// ([`CraftTierType::at_advancement`](crate::crafting::CraftTierType::at_advancement));
+/// no research moves it.
 ///
 /// Inserted beside [`StationBuilds`] by the spawn from its design (a
 /// generated station writes its civilization's advancement) and by the thaw

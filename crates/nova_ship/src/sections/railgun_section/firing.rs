@@ -38,8 +38,25 @@ pub(super) fn insert_railgun_section(
     }
 }
 
+/// The factor the player's held research puts on a rail `stat` of the ship
+/// the player pilots: [`GameResearchTree::scale`] of the held nodes and
+/// levels, or 1 while there is no research tree or player research.
+pub(crate) fn piloted_rail_scale(
+    research: Option<&PlayerResearch>,
+    tree: Option<&GameResearchTree>,
+    stat: ResearchStatType,
+) -> f32 {
+    match (research, tree) {
+        (Some(research), Some(tree)) => tree.scale(&research.held(), &research.levels, stat) as f32,
+        _ => 1.0,
+    }
+}
+
 /// Run every lance's cycle for one fixed tick: commit on a trigger, advance a
-/// running charge, and fire when it completes.
+/// running charge, and fire when it completes. A lance on the ship the
+/// player pilots puts back its recoil at the player's
+/// [`ResearchStatType::RailRecoil`] scale; every other lance, and the slug,
+/// keep the authored values.
 ///
 /// FIXED CLOCK, and the whole cycle in one system, because the shot and its
 /// recoil have to land in the same tick: an impulse applied a tick after the
@@ -69,8 +86,16 @@ pub(super) fn charge_and_fire_railgun(
     q_root_extras: Query<(&ComputedCenterOfMass, Option<&Allegiance>), With<SpaceshipRootMarker>>,
     q_chain: Query<(&Transform, &ChildOf)>,
     q_hot: Query<&WeaponsHot>,
+    q_piloted: Query<(), With<PlayerSpaceshipMarker>>,
+    research: Option<Res<PlayerResearch>>,
+    tree: Option<Res<GameResearchTree>>,
 ) {
     let dt = time.delta_secs();
+    let piloted_recoil = piloted_rail_scale(
+        research.as_deref(),
+        tree.as_deref(),
+        ResearchStatType::RailRecoil,
+    );
     for (
         railgun,
         &ChildOf(spaceship),
@@ -252,8 +277,13 @@ pub(super) fn charge_and_fire_railgun(
         // what it costs. Raw impulse, no `dt` - the same units the thruster's
         // magnitude carries.
         if config.recoil_impulse > 0.0 {
+            let scale = if q_piloted.contains(spaceship) {
+                piloted_recoil
+            } else {
+                1.0
+            };
             forces.apply_linear_impulse_at_point(
-                -bore_direction * config.recoil_impulse,
+                -bore_direction * config.recoil_impulse * scale,
                 muzzle_position,
             );
         }

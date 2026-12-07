@@ -28,7 +28,7 @@ A ship is an assembly of sections, each with one job: hull blocks carry the stru
 
 ## What every section shares
 
-- **It is a body.** A section is its own rigid piece with its own mass, its own health and its own collider. Its mass is exactly the volume of the box it is hit on - nothing authors it - so a ship's mass is its shape, and a cargo hull is heavy because it is big.
+- **It is a body.** A section is its own rigid piece with its own mass, its own health and its own collider. Its mass is the volume of the box it is hit on times its density. Every base section but the Capital Bulkhead has density 1, so a ship's mass is mostly its shape, and a big part is heavy because it is big.
 - **It lives on a grid.** The build grid is 10 m cells. Most sections fill one; a torpedo tube fills two and the railgun three, and they weigh two and three cells to match. The scopes on these pages count in the same cells.
 - **It bolts on through its faces.** Every section offers faces another can attach through, and the builder seats it so its working end points the right way: a hull block takes neighbours on any side, a thruster attaches by its forward face only so the plume is always clear of the ship.
 - **It has one job, and keeps doing it.** A part does not degrade as it is hurt. A cracked, sparking drive pushes exactly as hard as a fresh one and a battered turret shoots as straight; what changes is what it looks like, until the moment it dies and the whole part comes off. [What damage looks like](../ships/#what-damage-looks-like) has the vocabulary.
@@ -40,16 +40,17 @@ Every page runs the same course: what the part does and the numbers that decide 
 
 ## The catalog at a glance
 
-The whole shipped catalog at a glance; every child page carries the full per-kind stats. A section weighs the space it fills, so the unit cells all weigh the same and health and the kind stat are what separate them. What breaks the pattern is the mounts that are not unit cells: a PDC turret is a half-cell cube at an eighth of the mass, a torpedo bay a two-cell tube, a railgun a three-cell spine, and the two large drives are 18 and 75 cells of block.
+The whole shipped catalog at a glance; every child page carries the full per-kind stats. A section weighs the space it fills times its density: the unit cells all weigh 1 t except the Capital Bulkhead at 1.5 t, so health and the kind stat are what mostly separate them. What breaks the pattern is the mounts that are not unit cells: a PDC turret is a half-cell cube at an eighth of the mass, a torpedo bay a two-cell tube, a railgun a three-cell spine, and the two large drives are 18 and 75 cells of block.
 
 <div class="catalog">
-<!-- Stats verified against crates/nova_authoring/src/base_content/sections/, one module per family: hull.rs (reinforced, cargo and tank 200, truss 120, light 60, solar panel 40), thruster.rs (basic 70 at 1.0, vector 480 at 9.0 over 3x3x2, capital 1250 at 75.0 over 5x5x3), controller.rs (100, max_torque 9760), turret.rs (pdc_turret_prototype, health 130, gatling at 100/s and twin at half per muzzle), torpedo_bay.rs (torpedo_bay_prototype and its two call sites), railgun.rs (railgun_lance_prototype), docking_port.rs, cargo_intake.rs and mining_beam.rs. -->
+<!-- Stats verified against crates/nova_authoring/src/base_content/sections/, one module per family: hull.rs (reinforced, cargo and tank 200, truss 120, light 60, solar panel 40, capital bulkhead 300), thruster.rs (basic 70 at 1.0, vector 480 at 9.0 over 3x3x2, capital 1250 at 75.0 over 5x5x3), controller.rs (100, max_torque 9760), turret.rs (pdc_turret_prototype, health 130, gatling at 100/s and twin at half per muzzle), torpedo_bay.rs (torpedo_bay_prototype and its two call sites), railgun.rs (railgun_lance_prototype), docking_port.rs, cargo_intake.rs and mining_beam.rs. -->
 <table>
 <thead>
 <tr><th>Kind</th><th>Variant</th><th>Health</th><th>Signature stat</th></tr>
 </thead>
 <tbody>
 <tr><td>Hull</td><td><span class="catalog__name">Reinforced Hull Section</span><span class="catalog__id">reinforced_hull_section</span></td><td class="catalog__num">200</td><td>structure only</td></tr>
+<tr><td>Hull</td><td><span class="catalog__name">Capital Bulkhead</span><span class="catalog__id">capital_bulkhead_section</span></td><td class="catalog__num">300</td><td>structure only, 1.5 t</td></tr>
 <tr><td>Hull</td><td><span class="catalog__name">Light Hull Section</span><span class="catalog__id">light_hull_section</span></td><td class="catalog__num">60</td><td>structure only</td></tr>
 <tr><td>Hull</td><td><span class="catalog__name">Cargo Hull Section</span><span class="catalog__id">cargo_hull_section</span></td><td class="catalog__num">200</td><td>structure only</td></tr>
 <tr><td>Hull</td><td><span class="catalog__name">Tank Hull Section</span><span class="catalog__id">tank_hull_section</span></td><td class="catalog__num">200</td><td>structure only</td></tr>

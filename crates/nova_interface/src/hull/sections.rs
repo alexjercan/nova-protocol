@@ -7,6 +7,7 @@
 //!
 //! Touch this module when adding a section fact the Hull pane displays.
 
+use avian3d::prelude::ColliderDensity;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
@@ -260,7 +261,8 @@ pub struct HullSectionView {
     pub local: Transform,
     /// Half the authored collider size, in engine units.
     pub half_extents: Vec3,
-    /// The section's mass ([`SectionCollider::mass`] of its collider).
+    /// The section's mass, in tonnes: its collider's volume times its
+    /// density, as avian weighs it.
     pub(crate) mass: f32,
     pub(crate) link_points: Vec<LinkPoint>,
     pub(crate) health: Option<Health>,
@@ -356,7 +358,12 @@ pub struct HullSections<'w, 's> {
             &'static SectionCode,
             Option<&'static Name>,
             &'static Transform,
-            Option<&'static SectionCollider>,
+            // Avian reads a missing density as its default 1.0, so the view
+            // does too.
+            (
+                Option<&'static SectionCollider>,
+                Option<&'static ColliderDensity>,
+            ),
             Option<&'static SectionLinkPoints>,
             Option<&'static Health>,
             // Nested so the whole row stays under the 15-item query-tuple cap.
@@ -433,7 +440,7 @@ impl HullSections<'_, '_> {
                     code,
                     name,
                     local,
-                    collider,
+                    (collider, density),
                     link_points,
                     health,
                     (class, hull, controller, thruster, turret, torpedo),
@@ -458,7 +465,8 @@ impl HullSections<'_, '_> {
                             .unwrap_or_else(|| code.0.clone()),
                         local: *local,
                         half_extents: collider.copied().unwrap_or_default().aabb_half_extents(),
-                        mass: collider.copied().unwrap_or_default().mass(),
+                        mass: collider.copied().unwrap_or_default().volume()
+                            * density.copied().unwrap_or_default().0,
                         link_points: link_points
                             .map(|points| points.0.clone())
                             .unwrap_or_default(),

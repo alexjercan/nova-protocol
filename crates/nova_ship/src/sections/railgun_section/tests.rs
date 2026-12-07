@@ -844,3 +844,160 @@ fn a_scripted_railgun_order_waits_for_an_empty_gun_to_reload() {
         "one shot, one order"
     );
 }
+
+/// The player holds, as a start role grants it, one node that moves rail
+/// `stat` by `percent`.
+fn hold_rail_research(app: &mut App, stat: ResearchStatType, percent: i32) {
+    let root = ResearchNodeDesign {
+        id: "base/root".into(),
+        name: "Root".to_string(),
+        about: "The root.".to_string(),
+        tier: CraftTierType::T1,
+        needs: Vec::new(),
+        units: 0,
+        unit_secs: 0.0,
+        packs: Default::default(),
+        effects: Vec::new(),
+        repeats: false,
+        generation: ResearchGenerationType::Always { threshold: 0.0 },
+    };
+    let rail = ResearchNodeDesign {
+        id: "base/rail".into(),
+        name: "Rail".to_string(),
+        needs: vec![root.id.clone()],
+        units: 1,
+        unit_secs: 1.0,
+        packs: [("ExpertResearchPack".into(), 1)].into(),
+        effects: vec![ResearchEffectType::Bonus { stat, percent }],
+        ..root.clone()
+    };
+    let grant = rail.id.clone();
+    let tree = GameResearchTree::new([root, rail]);
+    let research = PlayerResearch::new(&tree, &[grant]);
+    app.insert_resource(tree).insert_resource(research);
+}
+
+/// Rail focus takes 25% off the recoil of a lance on the ship the player
+/// pilots. The same lance on a hull the player does not pilot, or with no
+/// research, kicks at the authored impulse, and the slug is the same in
+/// every case.
+#[test]
+fn rail_focus_softens_the_recoil_of_the_piloted_ship_only() {
+    let fire = |research: bool, piloted: bool| {
+        let mut app = railgun_app();
+        if research {
+            hold_rail_research(&mut app, ResearchStatType::RailRecoil, -25);
+        }
+        let (ship, lance) = spawn_lance_ship(
+            &mut app,
+            RailgunSectionConfig {
+                recoil_impulse: 400.0,
+                ..default()
+            },
+            Vec3::NEG_Z * 2.0,
+        );
+        if piloted {
+            app.world_mut()
+                .entity_mut(ship)
+                .insert(PlayerSpaceshipMarker);
+        }
+        hold_trigger(&mut app, lance, true);
+        app.update();
+        let kick = app.world().get::<LinearVelocity>(ship).expect("a body").z;
+        let slugs: Vec<(f32, f32)> = slugs(&mut app)
+            .iter()
+            .map(|slug| (slug.amount, slug.power))
+            .collect();
+        (kick, slugs)
+    };
+
+    let (plain, plain_slugs) = fire(false, true);
+    let (focused, focused_slugs) = fire(true, true);
+    let (other, other_slugs) = fire(true, false);
+    assert!(plain > 0.0, "the shot pushes the ship back: {plain}");
+    assert!(
+        (focused / plain - 0.75).abs() < 1e-3,
+        "the piloted ship takes 75% of the kick: {focused} of {plain}"
+    );
+    assert!(
+        (other / plain - 1.0).abs() < 1e-6,
+        "a hull the player does not pilot takes the whole kick: {other} of {plain}"
+    );
+    assert_eq!(focused_slugs, plain_slugs, "the slug is unchanged");
+    assert_eq!(other_slugs, plain_slugs);
+}
+
+/// Rail battery takes 15% off the reload of a lance on the ship the player
+/// pilots: a 12 s delay runs in 10.2 s, on quarter-second ticks the 41st.
+/// A hull the player does not pilot reloads at 12 s, the 48th tick. The
+/// saved delay stays 12 s, so a save, a thaw or a Switch cannot apply the
+/// cut twice. Leaving the helm mid-reload keeps the share done and runs the
+/// rest at the authored rate, and the shell comes from the hold once.
+#[test]
+fn rail_battery_shortens_the_piloted_reload_and_keeps_the_authored_delay() {
+    use bevy::time::{TimeUpdateStrategy, Virtual};
+
+    let slug = ItemDesignId::from(ItemRoleType::RailSlug);
+    let reload_ticks = |piloted: bool, leave_at: Option<u32>| {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        let mut virtual_time = Time::<Virtual>::default();
+        virtual_time.set_max_delta(std::time::Duration::from_secs(3600));
+        app.insert_resource(virtual_time);
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_secs_f32(0.25),
+        ));
+        app.add_systems(Update, tick_section_reload);
+        hold_rail_research(&mut app, ResearchStatType::RailReload, -15);
+        // A first update of zero seconds, so every later one is a whole tick.
+        app.update();
+        let items = test_items();
+        let ship = app
+            .world_mut()
+            .spawn(ShipInventory::new(&items, 10_000_000, [(slug.clone(), 5)]))
+            .id();
+        if piloted {
+            app.world_mut()
+                .entity_mut(ship)
+                .insert(PlayerSpaceshipMarker);
+        }
+        let mut ammo = SectionAmmo::new(1);
+        ammo.rounds = 0;
+        let reload = SectionReload::from_config(
+            SectionReloadConfig {
+                delay: 12.0,
+                amount: 1,
+            },
+            slug.clone(),
+        );
+        let lance = app
+            .world_mut()
+            .spawn((RailgunSectionMarker, ammo, reload, ChildOf(ship)))
+            .id();
+        let mut ticks = 0;
+        while app.world().get::<SectionAmmo>(lance).unwrap().rounds == 0 {
+            assert!(ticks < 100, "the lance reloads");
+            if leave_at == Some(ticks) {
+                app.world_mut()
+                    .entity_mut(ship)
+                    .remove::<PlayerSpaceshipMarker>();
+            }
+            app.update();
+            ticks += 1;
+        }
+        let world = app.world();
+        assert_eq!(world.get::<SectionReload>(lance).unwrap().delay, 12.0);
+        assert_eq!(
+            world.get::<ShipInventory>(ship).unwrap().count(&slug),
+            4,
+            "one shell comes from the hold"
+        );
+        ticks
+    };
+
+    assert_eq!(reload_ticks(false, None), 48);
+    assert_eq!(reload_ticks(true, None), 41);
+    // 20 piloted ticks run 5 / 0.85 = 5.88 s of the delay; the 6.12 s left
+    // take 25 more at the authored rate.
+    assert_eq!(reload_ticks(true, Some(20)), 45);
+}

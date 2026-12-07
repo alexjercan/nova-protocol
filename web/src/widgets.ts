@@ -2611,10 +2611,10 @@ interface ShipPart {
 
 // The base section prototypes a built hull is assembled from
 // (crates/nova_authoring/src/base_content/sections/). `cells` is the
-// authored collider box in build-grid cells, and a section's mass IS that
-// volume - density is 1 and not authorable (base_section.rs:470-471), and a
-// prototype with no authored collider falls back to the unit cube
-// (base_section.rs:79-85).
+// authored collider box in build-grid cells. A section's mass is that volume
+// times its authored density (`BaseSectionConfig::mass`), 1 for every
+// prototype listed here. A prototype with no authored collider falls back to
+// the unit cube.
 interface SectionProto {
     label: string;
     health: number;
@@ -2830,7 +2830,7 @@ export const INTERCEPTOR_MATES = gridMates(INTERCEPTOR_CELLS);
 
 // A hull the widgets only need the STRUCTURE weight of, written as the bill of
 // materials `assets/base/ships/base.content.ron` assembles it from. A section
-// weighs the volume of its own box at density 1 (base_section.rs:559). This
+// weighs the volume of its own box times its density, 1 for each one here. This
 // is NOT the flying mass: every base hull is clad (ships/mod.rs:303) and each
 // skin plate adds its own volume at SKIN_DENSITY 0.25 (shell_skin.rs:96),
 // which avian folds into the ComputedMass flight divides by (authority.rs:153).
@@ -2882,10 +2882,10 @@ interface HullState {
 }
 
 // What avian would measure for a hull assembled from these sections, plus the
-// structural arm derived off it (attitude.rs, `structural_arm`). Density is 1 and not
-// authorable, so a section's mass is exactly its box volume
-// (base_section.rs:376) - which is why NOTHING in this function reads an
-// authored number. Every cell of a base hull sits axis-aligned on the build
+// structural arm derived off it (attitude.rs, `structural_arm`). Every part
+// here has density 1, so a section's mass is exactly its box volume
+// (`BaseSectionConfig::mass`) - which is why NOTHING in this function reads an
+// authored mass. Every cell of a base hull sits axis-aligned on the build
 // grid, and the ones that carry an authored rotation (the PDC mounts) are
 // cubes, the same box under any of them; that is what lets the arm drop the
 // rotation term the Rust carries.
@@ -3488,8 +3488,8 @@ function initControllerArm(host: HTMLElement): void {
         "widget__note",
         "The lit dot is the ship's balance point and the ring is its arm: " +
             "the reach to the outer FACE of the furthest section, not to its " +
-            "centre. Mass is not authored anywhere - a section weighs its " +
-            "own authored box - so both the balance point and the arm are " +
+            "centre. A section weighs its own box times its density, 1 for " +
+            "every part here, so both the balance point and the arm are " +
             "read off the interceptor's own cells and nothing else. The " +
             "nose sets the arm, so that button shortens it and the rest " +
             "stays one ship. Cut the hull and the " +
@@ -6132,8 +6132,8 @@ function initTorpedoRun(host: HTMLElement): void {
 
 // ---- thruster-mass --------------------------------------------------------
 
-// Thrust is authored per drive; MASS is not authored at all. A section weighs
-// its own box (base_section.rs:559), so the same drives move different hulls
+// Thrust is authored per drive. A section weighs its own box times its
+// density (`BaseSectionConfig::mass`), 1 for every part here, so the same drives move different hulls
 // at different rates. The model counts structure only: the skin plates
 // every base hull carries are heavier still (see bomMass), so each curve is an
 // upper bound on what the clad ship does.
@@ -6196,8 +6196,8 @@ function initThrusterMass(host: HTMLElement): void {
         "Every drive here is a basic drive pushing the same 1.0. The tug " +
             "carries three, the interceptor five, the picket two. What " +
             "differs beside the count is the MASS on the other " +
-            "side of it - a section weighs its own box, and nothing " +
-            "authors that. Structure only: the hull's skin plates add " +
+            "side of it - a section weighs its own box times its density, " +
+            "1 for every part here. Structure only: the hull's skin plates add " +
             "mass the scope leaves out, so every figure is an upper bound. " +
             "Bolt basic drives on and watch it out."
     );
@@ -6482,8 +6482,8 @@ function initHullArmour(host: HTMLElement): void {
     header(
         host,
         "Armour, and what it costs to carry",
-        "A section's mass is its own authored box and nothing else - no " +
-            "section is denser than another. So the health column is not the " +
+        "A section's mass is its box times its density, 1 for every " +
+            "part ranked here. So the health column is not the " +
             "order you want when you are picking what to bolt on. Switch " +
             "the ranking and watch it turn over."
     );
@@ -6573,8 +6573,8 @@ function initHullArmour(host: HTMLElement): void {
     const note = el(
         "p",
         "widget__note",
-        "Mass is the volume of the authored collider box, exactly - the " +
-            "shape the part is hit on, never its art. It is the whole of " +
+        "Mass here is the volume of the authored collider box at density " +
+            "1 - the shape the part is hit on, never its art. It is the whole of " +
             "what a hull cell costs you in a straight line; what it costs " +
             "you in a turn depends on WHERE you bolt it, because the turn " +
             "ceiling is set by the reach to the ship's furthest face."
@@ -8608,7 +8608,7 @@ function arrowPoints(x: number, y: number, dx: number, dy: number): string {
 // to the muzzle is what turns the hull. The muzzle is the lance's brake face,
 // half the part forward of its centre (railgun.rs, `muzzle_offset =
 // NEG_Z * LANCE_CELLS.z / 2`), and the lance is a 1x1x3 box (railgun.rs).
-// Engine register throughout: mass is box volume (base_section.rs:470-474,
+// Engine register throughout: mass is box volume (every part here has
 // density 1), the impulse is mass x world units per second, and only the
 // readout converts.
 export const LANCE_RECOIL_IMPULSE = 45; // railgun.rs
@@ -8930,8 +8930,8 @@ function initRailgunRecoil(host: HTMLElement): void {
             "p",
             "widget__note",
             "The hull is the Interceptor of the drydock figures with a " +
-                "1x1x3 lance bolted ahead of its bow. Mass is box volume, " +
-                "as avian measures it, and the yaw inertia sums each box's own " +
+                "1x1x3 lance bolted ahead of its bow. Mass is box volume at " +
+                "density 1, as avian measures it, and the yaw inertia sums each box's own " +
                 "moment and its offset from the balance point - the same " +
                 "tensor the turn scopes use, taken about the vertical axis " +
                 "only. The mass fader keeps the shape and scales both."
@@ -14788,7 +14788,10 @@ export interface CraftRecipe {
     output: [string, number];
     /** Game seconds one batch runs. */
     secs: number;
-    /** The fee a batch pays the station; `null` for a ship recipe. */
+    /**
+     * The fee a batch of a station recipe pays the station; `null` for a ship
+     * recipe, which this widget runs on board with no fee.
+     */
     feeCr: number | null;
     tier: CraftTier;
 }
@@ -14800,7 +14803,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["IronOre", 2]],
         output: ["IronPlate", 1],
         secs: 6,
-        feeCr: 2,
+        feeCr: null,
         tier: 1,
     },
     {
@@ -14808,7 +14811,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["CarbonOre", 2]],
         output: ["Graphite", 1],
         secs: 6,
-        feeCr: 2,
+        feeCr: null,
         tier: 1,
     },
     {
@@ -14816,7 +14819,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["WaterIce", 1]],
         output: ["Water", 1],
         secs: 4,
-        feeCr: 2,
+        feeCr: null,
         tier: 1,
     },
     {
@@ -14827,7 +14830,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Ceramic", 1],
         secs: 8,
-        feeCr: 2,
+        feeCr: null,
         tier: 1,
     },
     {
@@ -14838,7 +14841,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Silicon", 1],
         secs: 8,
-        feeCr: 2,
+        feeCr: null,
         tier: 1,
     },
     {
@@ -15200,7 +15203,7 @@ function initCraftingTree(host: HTMLElement): void {
         "Pick where the ship is, then a recipe. A station recipe the " +
             "station's research does not open stays in the table, dim and " +
             "after the live rows, and Make is disabled. The chain is what one Make queues when the hold " +
-            "carries only ore."
+            "carries only ore. Ship recipes run as if your research opens each on board."
     );
 
     const sites: CraftSite[] = ["ship", 1, 2, 3];
@@ -15390,7 +15393,7 @@ function initCraftingTree(host: HTMLElement): void {
             readout.textContent =
                 `With only ore aboard, ${name} needs ${names} first, and ` +
                 (site === "ship"
-                    ? "undocked no station refines it. "
+                    ? "undocked no station crafts it. "
                     : "this station's research does not open it. ") +
                 "Carry it, or buy it at a station that stocks it.";
             return;

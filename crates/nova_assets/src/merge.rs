@@ -710,6 +710,7 @@ pub fn register_bundles(
             &merged_ships,
             &merged_sections,
             &merged_items,
+            &merged_research,
             role.id.as_str(),
         );
         for issue in &found {

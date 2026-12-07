@@ -194,7 +194,7 @@ pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
             "base/research_pack",
             ["IronPlate", "Ceramic", "Silicon"],
             "ResearchPack",
-            CraftSiteType::Ship,
+            CraftSiteType::Ship { station_fee_cr: 2 },
             CraftTierType::T1,
         ),
         (
@@ -261,9 +261,10 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
             [(ItemDesignId::from("ResearchPack"), 1)].into()
         },
         effects,
+        repeats: false,
         generation: ResearchGenerationType::Always { threshold },
     };
-    let root = std::iter::once(ResearchEffectType::UnlockTier(CraftTierType::T1))
+    let root = std::iter::once(ResearchEffectType::ResearchTier(CraftTierType::T1))
         .chain(
             sections
                 .iter()
@@ -277,7 +278,7 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
             CraftTierType::T2,
             &["base/t1_core"],
             vec![
-                ResearchEffectType::UnlockTier(CraftTierType::T2),
+                ResearchEffectType::ResearchTier(CraftTierType::T2),
                 ResearchEffectType::UnlockRecipe(RecipeDesignId::from(
                     "base/advanced_research_pack",
                 )),
@@ -289,7 +290,7 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
             CraftTierType::T3,
             &["base/t2"],
             vec![
-                ResearchEffectType::UnlockTier(CraftTierType::T3),
+                ResearchEffectType::ResearchTier(CraftTierType::T3),
                 ResearchEffectType::UnlockRecipe(RecipeDesignId::from("base/expert_research_pack")),
             ],
             0.5,
@@ -300,16 +301,13 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
 /// The id of each spine node of [`test_spine_tree`], lowest tier first.
 const TEST_SPINE: [&str; 3] = ["base/t1_core", "base/t2", "base/t3"];
 
-/// A research spine over the station recipes of `recipes`, for a fixture
-/// station that crafts by tier: `base/t1_core` opens T1 and every T1
-/// station recipe, `base/t2` opens T2 and every T2 one, `base/t3` opens T3
-/// and every T3 one. A fixture station holds a spine prefix
-/// ([`test_spine_research`]).
-pub fn test_spine_tree(
-    recipes: &crate::crafting::GameRecipes,
-) -> crate::research::GameResearchTree {
+/// A research spine for a fixture station that crafts by tier:
+/// `base/t1_core` opens T1, `base/t2` T2 and `base/t3` T3, and a station
+/// crafts every station recipe at or below the tier it holds. A fixture
+/// station holds a spine prefix ([`test_spine_research`]).
+pub fn test_spine_tree() -> crate::research::GameResearchTree {
     use crate::{
-        crafting::{CraftSiteType, CraftTierType},
+        crafting::CraftTierType,
         research::{
             GameResearchTree, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
             ResearchNodeDesignId,
@@ -333,16 +331,8 @@ pub fn test_spine_tree(
                 units: u32::from(at > 0),
                 unit_secs: if at > 0 { 1.0 } else { 0.0 },
                 packs: Default::default(),
-                effects: std::iter::once(ResearchEffectType::UnlockTier(tier))
-                    .chain(
-                        recipes
-                            .iter()
-                            .filter(|recipe| {
-                                recipe.tier == tier && recipe.site != CraftSiteType::Ship
-                            })
-                            .map(|recipe| ResearchEffectType::UnlockRecipe(recipe.id.clone())),
-                    )
-                    .collect(),
+                effects: vec![ResearchEffectType::ResearchTier(tier)],
+                repeats: false,
                 generation: ResearchGenerationType::Always {
                     threshold: tier.floor(),
                 },

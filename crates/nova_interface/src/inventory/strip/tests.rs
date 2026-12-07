@@ -373,6 +373,92 @@ fn an_undock_stops_the_strip_and_keeps_what_it_took() {
     }
 }
 
+/// A tree whose one node, granted as a start role grants it, recovers 40
+/// percent of the parts a strip loses.
+fn recover_forty_percent(app: &mut App) {
+    let root = ResearchNodeDesign {
+        id: "base/root".into(),
+        name: "Root".to_string(),
+        about: "The root.".to_string(),
+        tier: CraftTierType::T1,
+        needs: Vec::new(),
+        units: 0,
+        unit_secs: 0.0,
+        packs: BTreeMap::new(),
+        effects: Vec::new(),
+        repeats: false,
+        generation: ResearchGenerationType::Always { threshold: 0.0 },
+    };
+    let salvage = ResearchNodeDesign {
+        id: "base/salvage".into(),
+        name: "Salvage".to_string(),
+        needs: vec![root.id.clone()],
+        units: 1,
+        unit_secs: 1.0,
+        packs: [("ResearchPack".into(), 1)].into(),
+        effects: vec![ResearchEffectType::SalvageRecovery { percent: 40 }],
+        ..root.clone()
+    };
+    let grant = salvage.id.clone();
+    let tree = GameResearchTree::new([root, salvage]);
+    let research = PlayerResearch::new(&tree, &[grant]);
+    app.insert_resource(tree).insert_resource(research);
+}
+
+/// At 40 percent, the wreck's sections lose 6 circuits and 1 mechanism. The
+/// whole strip pays floor(6 * 0.4) = 2 circuits, where a share of each
+/// section alone would pay 1 (the turret's 3). A strip stopped after hull B
+/// and the turret keeps the circuit their 4 lost were paid and drops the
+/// rest; a new strip counts only the 2 circuits the sections left lose,
+/// which pay no whole one.
+#[test]
+fn salvage_recovery_pays_the_whole_hull_once_and_a_new_strip_counts_only_what_is_left() {
+    let mut app = strip_app();
+    recover_forty_percent(&mut app);
+    let (player, wreck) = dock_with_a_wreck(app.world_mut(), 1_000_000);
+    app.world_mut().write_message(HullStripCommand);
+    app.update();
+    assert_eq!(
+        job(&app, player).expect("the strip starts").recovery,
+        StripRecovery::new(0.4)
+    );
+    run_until(&mut app, 200, |app| {
+        app.world().get_entity(wreck.root).is_err()
+    });
+    let whole = hold(&app, player);
+    assert_eq!(whole.count(&"Circuit".into()), 6 + 2);
+    assert_eq!(whole.count(&"Mechanism".into()), 1);
+
+    let mut app = strip_app();
+    recover_forty_percent(&mut app);
+    let (player, wreck) = dock_with_a_wreck(app.world_mut(), 1_000_000);
+    app.world_mut().write_message(HullStripCommand);
+    app.update();
+    run_until(&mut app, 200, |app| {
+        app.world().get_entity(wreck.c).is_err()
+    });
+    let stopped = job(&app, player).expect("the strip still runs");
+    assert_eq!(
+        stopped.recovery.lost,
+        [("Circuit".into(), 4), ("Mechanism".into(), 1)].into()
+    );
+    assert_eq!(stopped.recovery.paid, [("Circuit".into(), 1)].into());
+    // An undock stops a strip by removing its job; this one stays docked so
+    // a new strip can start on the same wreck.
+    app.world_mut().entity_mut(player).remove::<HullStripJob>();
+    app.world_mut().write_message(HullStripCommand);
+    app.update();
+    assert_eq!(
+        job(&app, player).expect("a new strip starts").recovery,
+        StripRecovery::new(0.4),
+        "a new strip counts no section the stopped one took"
+    );
+    run_until(&mut app, 200, |app| {
+        app.world().get_entity(wreck.root).is_err()
+    });
+    assert_eq!(hold(&app, player).count(&"Circuit".into()), 6 + 1);
+}
+
 /// Strip takes the wreck's whole hold and balance before its first section.
 /// With no room for all of it, the press moves nothing at all and starts no
 /// strip.

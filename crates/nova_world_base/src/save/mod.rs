@@ -25,7 +25,8 @@
 //! its header, so no older save reaches a saved ship's repair jobs, rescue call or craft job. A
 //! loaded job is checked like every other record: one naming a section the
 //! ship's design lacks or a recipe the loaded catalog lacks refuses the
-//! world. A station step waits for a dock whose research opens its recipe.
+//! world. A station step waits for a dock at a station that crafts its
+//! recipe.
 //! Native only: the web build has no saved worlds.
 //!
 //! The state carries the scenario ([`SavedScenario`]) beside the sectors: a
@@ -50,6 +51,9 @@
 //! refused when a ledger names no saved owned station, an owned station has
 //! none, a worker on the books is no saved ship assigned there, an item or a
 //! recipe is not in the catalog, or a stamp is ahead of the clock, the
+//! player's [`PlayerResearch`], refused on a fault the merged tree finds
+//! ([`PlayerResearch::fault`]), a site with no ledger or no site while a
+//! ledger is saved, the
 //! [`WorldClock`], the play time every frozen body's stamp and every
 //! posting reads against, the player's [`CivilizationStances`], refused when
 //! a stamp is ahead of that clock, and the role goal's [`GoalRecord`],
@@ -68,11 +72,12 @@ use bevy_rand::prelude::WyRand;
 use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    kg_text, research_queue_fault, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType,
+    kg_text, ship_recipes, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType,
     Encounters, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
     GameTradeProfiles, GoalRecord, ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType,
-    RunCheats, SavedBodyRef, SavedOwner, SavedSectionRef, SavedTargetRef, StationServiceType,
-    StationVisits, PLATE_REPAIR_SECS, RESCUE_SECS,
+    PlayerResearch, RecipeDesignId, ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner,
+    SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits, PLATE_REPAIR_SECS,
+    RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     FleetEscort, FlownTermsType, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns,
@@ -393,6 +398,8 @@ pub struct WorldSaveState {
     pub station_visits: StationVisits,
     /// The books of every station the player owns.
     pub ledgers: StationLedgers,
+    /// The player's research: the done set, the queue and its site.
+    pub research: PlayerResearch,
     /// The play-time clock: the seconds of unpaused, armed play the world
     /// has seen. Every frozen body's `frozen_at`, every posting's stamp and
     /// every visit's bind reads against it.
@@ -843,13 +850,19 @@ fn read_state(
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_items(&state, items)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    check_saved_research(&state, research)
+    // `read_header` refused a role the catalog does not hold.
+    let grants = roles
+        .get_role(&header.role)
+        .map_or(&[][..], |role| &role.research_grants);
+    check_saved_research(&state, research, grants)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_stock(&state, items)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     check_saved_rcs(&state, designs)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
-    check_saved_jobs(&state, designs, recipes, consumables)
+    // `check_saved_research` refused a player research the tree rejects.
+    let aboard = ship_recipes(recipes, research, &state.research.held());
+    check_saved_jobs(&state, designs, recipes, &aboard, consumables)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     interface::validate_interface_designs(&state.interface, items, recipes, research)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
@@ -1562,23 +1575,22 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
     Ok(())
 }
 
-/// Every saved station's research set is one the merged `research` tree
-/// holds: each node in the tree, the root among them, every node a held one
-/// needs held too. Every ledger's research is one its station can run: a
-/// queue with no unknown, done or twice-listed node and no node ahead of a
-/// prerequisite that is neither done nor ahead of it
-/// ([`research_queue_fault`]), units of known nodes not done, each below
-/// its node's units, and a finite, non-negative clock. A save checks before
-/// it writes; Load checks after the header's catalog digest has matched,
-/// so a set that names the node of a mod the game no longer loads is
-/// refused, never dropped: the thaw derives the station's catalogue from
-/// it.
+/// Every saved station's own research set is one the merged `research`
+/// tree holds: each node in the tree, the root among them, every node a held
+/// one needs held too. The player's research is one the tree holds
+/// ([`PlayerResearch::fault`]), its grants are exactly the start role's
+/// `grants`, and its site is a station whose ledger the save keeps, set
+/// while any ledger is saved. A grant is held alone: no prerequisite of it
+/// is read as done. A save checks before it writes; Load checks after the
+/// header's catalog digest has matched, so a set that names the node of a
+/// mod the game no longer loads is refused, never dropped: the thaw
+/// derives the station's catalogue from it.
 pub(crate) fn check_saved_research(
     state: &WorldSaveState,
     research: &GameResearchTree,
+    grants: &[ResearchNodeDesignId],
 ) -> Result<(), String> {
     let root = research.root().map(|root| &root.id);
-    let mut sets = BTreeMap::new();
     for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {
             let FrozenBodyType::Station(station, _) = body.body() else {
@@ -1597,47 +1609,30 @@ pub(crate) fn check_saved_research(
                     "the station {owner} holds no research root '{root}'; every station holds it"
                 ));
             }
-            if let Some(id) = body.id() {
-                sets.insert(id.to_string(), held);
-            }
         }
     }
-    for (station, ledger) in state.ledgers.iter() {
-        // check_saved_ledgers refuses a ledger with no saved station first.
-        let Some(held) = sets.get(&station.to_string()) else {
-            continue;
-        };
-        if let Some(fault) = research_queue_fault(research, held, &ledger.research_queue) {
-            return Err(format!("the ledger of '{station}' {fault}"));
-        }
-        for (node, units) in &ledger.research_units {
-            match research.get(node) {
-                None => {
-                    return Err(format!(
-                        "the ledger of '{station}' keeps units of the research node '{node}', \
-                         which is not in the tree"
-                    ))
-                }
-                Some(_) if held.contains(node) => {
-                    return Err(format!(
-                        "the ledger of '{station}' keeps units of '{node}', which it holds"
-                    ))
-                }
-                Some(design) if *units >= design.units => {
-                    return Err(format!(
-                        "the ledger of '{station}' keeps {units} units of '{node}', which takes {}",
-                        design.units
-                    ))
-                }
-                Some(_) => {}
-            }
-        }
-        let banked = ledger.research_banked_seconds;
-        if !(banked.is_finite() && banked >= 0.0) {
+    if let Some(fault) = state.research.fault(research) {
+        return Err(format!("the player's research {fault}"));
+    }
+    let role_grants: BTreeSet<ResearchNodeDesignId> = grants.iter().cloned().collect();
+    if state.research.granted != role_grants {
+        return Err(format!(
+            "the player's research grants {:?}, but the start role grants {role_grants:?}",
+            state.research.granted
+        ));
+    }
+    match &state.research.site {
+        Some(site) if state.ledgers.get(site).is_none() => {
             return Err(format!(
-                "the ledger of '{station}' banks {banked} s of research"
+                "the player's research runs at '{site}', which has no saved ledger"
             ));
         }
+        None if !state.ledgers.is_empty() => {
+            return Err(
+                "the player's research runs at no station, but the player owns one".to_string(),
+            );
+        }
+        _ => {}
     }
     Ok(())
 }
@@ -1761,8 +1756,10 @@ fn design_section_ids(
 /// is one a session ran: a plate job on a section the ship kept, a field
 /// rebuild and a rescue chain on sections its design names and it lost, at
 /// most one job a section, a craft queue a Make could push (every rule of
-/// `ShipCraftQueue::faults`: loaded recipes, the entry and batch caps,
-/// parents after their children, enough held input), a running consumable
+/// `ShipCraftQueue::faults`: loaded recipes, the entry and batch caps, a
+/// ship-mode step only of a recipe in `aboard`, the ship recipes the saved
+/// player research runs on board, parents after their children, enough
+/// held input), a running consumable
 /// effect of a loaded consumable, and finite clocks within their spans.
 /// Only the read path checks: Load runs it on open, so a job naming a
 /// section the design lacks or a recipe the catalog lacks refuses the
@@ -1773,11 +1770,12 @@ fn check_saved_jobs(
     state: &WorldSaveState,
     designs: &GameShipDesigns,
     recipes: &GameRecipes,
+    aboard: &BTreeSet<RecipeDesignId>,
     consumables: &GameConsumables,
 ) -> Result<(), String> {
     let check = |ship: &FrozenShip, owner: &str| -> Result<(), String> {
         if let Some(queue) = ship.craft_queue() {
-            let faults = queue.faults(recipes);
+            let faults = queue.faults(recipes, aboard);
             if !faults.is_empty() {
                 return Err(format!(
                     "{owner} has a craft queue no session wrote: {}",

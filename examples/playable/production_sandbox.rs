@@ -7,12 +7,12 @@
 //!
 //! - HOME, a station you own 4 km off, buys two slots past its first from
 //!   your balance at the price table's first two prices: slot 1 makes
-//!   Graphite, slot 2 Torpedo (its research takes the torpedoes node, and
+//!   Graphite, slot 2 Torpedo (its research takes Torpedo bays, and
 //!   its hold has no Steel, so it is Blocked), slot 3 is empty;
 //! - OUTPOST, a station you own 7 km off, takes [`OUTPOST_IRON`] Iron ore
 //!   into its hold and its one slot makes Iron plate. Its research drops to
-//!   the tree's root, which opens T1 only, so its recipe table shows every
-//!   T2 and T3 recipe muted with its tier chip.
+//!   the tree's root and its advancement to 0, so it is T1 and its recipe
+//!   table shows every T2 and T3 recipe muted with its tier chip.
 //!
 //! What to try:
 //!
@@ -94,7 +94,7 @@ const OUTPOST_IRON: u32 = 20;
 /// The slots HOME runs once staged.
 const HOME_SLOTS: usize = 3;
 /// The node HOME's research takes so its line may make [`HOME_BLOCKED_RECIPE`].
-const HOME_TORPEDO_NODE: &str = "base/torpedoes";
+const HOME_TORPEDO_NODE: &str = "base/torpedo_bays";
 
 /// The slot staging's progress.
 #[derive(Resource, Default, Debug)]
@@ -187,7 +187,9 @@ fn stage_the_slots(world: &mut World) {
         .id
         .clone();
     if let Some(outpost) = staged(world, OUTPOST_ID) {
-        world.entity_mut(outpost).insert(research([root].into()));
+        world
+            .entity_mut(outpost)
+            .insert((research([root].into()), StationAdvancement(0.0)));
     }
     world.write_message(StationLedgerCommand::Make {
         station: body_id(HOME_ID),
@@ -256,7 +258,7 @@ mod smoke {
     /// and by id.
     const LONG_RECIPE: &str = "Research pack";
     const LONG_RECIPE_ID: &str = "base/research_pack";
-    /// The T2 recipe OUTPOST's T1 research leaves locked.
+    /// The T2 recipe that T1 OUTPOST, with no research for it, leaves locked.
     const LOCKED_RECIPE: &str = "base/steel";
 
     /// The left edges of the detail head's station cell, its tag, the state

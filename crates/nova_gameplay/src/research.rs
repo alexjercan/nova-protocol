@@ -1,13 +1,15 @@
-//! Station research: the research tree, the research packs it spends, and
-//! the set of nodes a station holds.
+//! Research: the research tree, the research packs it spends, the set of
+//! nodes a station holds of its own and the player's research.
 //!
 //! A [`ResearchNodeDesign`] is authored content keyed by its id. The merged
 //! nodes, in merge order, are the [`GameResearchTree`]: one root, a spine
 //! from T1 to T2 to T3, and branch nodes that open station recipes, sections
 //! and bonuses. [`research_tree_faults`] is the tree rule the merge and
-//! content lint share. Each station root holds the nodes it has researched as
-//! [`StationResearch`]; a generated station starts with
-//! [`GameResearchTree::generated`].
+//! content lint share. Each station root holds its own nodes as
+//! [`StationResearch`], world content: a generated station holds
+//! [`GameResearchTree::generated`]. The player researches once for the run
+//! ([`PlayerResearch`]); each station the player owns adds that done set to
+//! its own.
 //!
 //! A [`ResearchPackDesign`] is authored content keyed by the item it makes a
 //! pack. It names the pack's [`CraftTierType`]: the tier of research the pack
@@ -27,6 +29,7 @@ use std::{
 };
 
 use bevy::prelude::*;
+use nova_events::prelude::GeneratedBodyId;
 
 use crate::{
     civilization::CivilizationId,
@@ -40,9 +43,9 @@ pub mod prelude {
     pub use super::{
         research_pack_faults, research_queue_adds, research_queue_cancel, research_queue_fault,
         research_queue_move, research_tree_faults, GameResearchPacks, GameResearchTree,
-        ResearchEffectType, ResearchFault, ResearchGenerationType, ResearchMoveType,
-        ResearchNodeDesign, ResearchNodeDesignId, ResearchNodePlace, ResearchPackDesign,
-        ResearchSectionFacts, ResearchStatType, StationResearch, KNOWN_CHANCE,
+        PlayerResearch, ResearchEffectType, ResearchFault, ResearchGenerationType,
+        ResearchMoveType, ResearchNodeDesign, ResearchNodeDesignId, ResearchNodePlace,
+        ResearchPackDesign, ResearchSectionFacts, ResearchStatType, StationResearch, KNOWN_CHANCE,
     };
 }
 
@@ -133,63 +136,114 @@ impl From<&str> for ResearchNodeDesignId {
     }
 }
 
-/// A station stat a research node raises or lowers at the station that
-/// holds it. Each stat has one reader at one station.
+/// A stat a research node moves. Each stat has one reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ResearchStatType {
-    /// The time of a station recipe batch in this station's Production
-    /// slots. Never research time.
+    /// The time of a recipe batch in the Production slots of a station that
+    /// holds the node, whatever site the recipe is authored for. Never a
+    /// Craft on the ship, never research time.
     CraftTime,
-    /// The time of a recipe batch whose output is Ammo, in this station's
-    /// Production slots.
+    /// The time of a recipe batch whose output is Ammo, in the Production
+    /// slots of a station that holds the node. Never a weapon reload.
     AmmoTime,
-    /// The credits a section costs at this station.
-    RefitCost,
-    /// The station's storage cap.
+    /// The time of one unit of the player's research. Read from the
+    /// player's held research only, never a station's own.
+    ResearchTime,
+    /// The storage cap of a station that holds the node.
     StorageCap,
+    /// The recoil impulse a railgun puts back through the ship the player
+    /// pilots. Read from the player's held research only; never the slug's
+    /// impact, an owned hull the player does not pilot, or an NPC ship.
+    RailRecoil,
+    /// The reload delay of a railgun on the ship the player pilots. Read
+    /// from the player's held research only, at the reload tick; the saved
+    /// delay stays the authored one.
+    RailReload,
 }
 
 impl ResearchStatType {
     /// Every stat, in declaration order.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::CraftTime,
         Self::AmmoTime,
-        Self::RefitCost,
+        Self::ResearchTime,
         Self::StorageCap,
+        Self::RailRecoil,
+        Self::RailReload,
     ];
 
-    /// The furthest the whole tree may move the stat, in percent. Its sign
-    /// is the only sign a node's bonus of the stat may have: times and
-    /// costs fall, storage rises.
-    pub const fn cap_percent(self) -> i32 {
+    /// The furthest a falling stat may fall, as a change in percent: -60
+    /// stops the time at 40% of the authored time, the scale
+    /// [`GameResearchTree::scale`] stops at. The rail stats stop at their
+    /// one fixed bonus. `None` for a stat that rises with no bound.
+    pub const fn floor_percent(self) -> Option<i32> {
         match self {
-            Self::CraftTime => -50,
-            Self::AmmoTime => -60,
-            Self::RefitCost => -50,
-            Self::StorageCap => 100,
+            Self::CraftTime | Self::AmmoTime => Some(-60),
+            Self::ResearchTime => Some(-50),
+            Self::RailRecoil => Some(-25),
+            Self::RailReload => Some(-15),
+            Self::StorageCap => None,
         }
     }
 }
 
-/// What a research node gives the station that holds it.
+/// The units each level of a repeating node takes past the level before.
+pub const REPEAT_STEP_UNITS: u32 = 5;
+
+/// What a research node gives the station that holds it, and each station
+/// the player owns once the player has done it.
 #[derive(Clone, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum ResearchEffectType {
-    /// The station reaches a craft tier. The root opens T1; T2 and T3 are
-    /// each opened by one node.
-    UnlockTier(CraftTierType),
-    /// The station crafts a station recipe. A ship recipe runs on any ship,
-    /// so no node opens one.
+    /// Marks the first node of a research band: the root marks T1, and one
+    /// node each marks T2 and T3. Every other node of the band needs its
+    /// marker. It opens nothing: a station's craft tier comes from its
+    /// advancement ([`CraftTierType::at_advancement`]).
+    ResearchTier(CraftTierType),
+    /// The station crafts a station recipe above T1. A station crafts every
+    /// station recipe at or below its tier with no such node, so the node
+    /// opens the recipe at an owned station below the recipe's tier. On a
+    /// ship recipe, the player's hulls run it on board once the player holds
+    /// the node ([`ship_recipes`](crate::crafting::prelude::ship_recipes));
+    /// a ship recipe no node opens runs on board from the start.
     UnlockRecipe(RecipeDesignId),
     /// The station builds a section: its catalogue lists the prototype id.
     UnlockSection(String),
-    /// A station stat moves by `percent`.
+    /// The holder builds `section` once it also holds `with`, in either
+    /// order. Neither node alone opens it, and it adds no node or cost.
+    UnlockSectionWith {
+        /// The section's prototype id.
+        section: String,
+        /// The other node the holder must hold.
+        with: ResearchNodeDesignId,
+    },
+    /// A stat moves by `percent` per level held: negative for a time stat,
+    /// positive for [`ResearchStatType::StorageCap`]. A time stat's bonus
+    /// sits only on a node that does not repeat.
     Bonus {
         /// The stat.
         stat: ResearchStatType,
-        /// The change in percent, with the sign of the stat's cap.
+        /// The change in percent of the authored value.
         percent: i32,
+    },
+    /// Each level of a repeating node closes `percent` of the gap between a
+    /// time stat's scale and its floor
+    /// ([`ResearchStatType::floor_percent`]).
+    Approach {
+        /// The time stat.
+        stat: ResearchStatType,
+        /// The share of the gap one level closes, in `1..=99` percent.
+        percent: u32,
+    },
+    /// A wreck Strip recovers `percent` of the parts it would lose, once per
+    /// level held, each time of what the holdings before it leave lost
+    /// ([`GameResearchTree::salvage_recovery`]). The Strip pays it by
+    /// [`StripRecovery`](crate::inventory::StripRecovery); Remove and
+    /// wreck drops do not.
+    SalvageRecovery {
+        /// The share of the lost parts recovered, in `1..=100` percent.
+        percent: u32,
     },
 }
 
@@ -232,8 +286,9 @@ pub struct ResearchNodeDesign {
     pub name: String,
     /// One line on what it gives.
     pub about: String,
-    /// The band the Research tab shows it in: the highest tier its closure
-    /// opens.
+    /// The band the Research tab shows it in: at least the highest tier its
+    /// closure opens and each need's band. A band above that tier opens no
+    /// station tier and asks for no station of that tier.
     pub tier: CraftTierType,
     /// The nodes it needs. Empty only at the root.
     pub needs: Vec<ResearchNodeDesignId>,
@@ -246,15 +301,23 @@ pub struct ResearchNodeDesign {
     pub packs: BTreeMap<ItemDesignId, u32>,
     /// What it gives the station. At least one.
     pub effects: Vec<ResearchEffectType>,
+    /// Whether the player may research it again once done. Level `n` takes
+    /// [`REPEAT_STEP_UNITS`] more units per level past the first. A
+    /// station holds one level of its own.
+    pub repeats: bool,
     /// How a generated station comes to hold it.
     pub generation: ResearchGenerationType,
 }
 
 impl ResearchNodeDesign {
-    /// The sections it opens, in authored order.
-    pub fn sections(&self) -> impl Iterator<Item = &str> {
+    /// The sections it opens, in authored order, each with the other node
+    /// a conditional grant also needs.
+    pub fn section_grants(&self) -> impl Iterator<Item = (&str, Option<&ResearchNodeDesignId>)> {
         self.effects.iter().filter_map(|effect| match effect {
-            ResearchEffectType::UnlockSection(section) => Some(section.as_str()),
+            ResearchEffectType::UnlockSection(section) => Some((section.as_str(), None)),
+            ResearchEffectType::UnlockSectionWith { section, with } => {
+                Some((section.as_str(), Some(with)))
+            }
             _ => None,
         })
     }
@@ -267,10 +330,19 @@ impl ResearchNodeDesign {
         })
     }
 
-    /// The tiers it opens.
+    /// The units level `level` takes, from 1: `None` when the count does
+    /// not fit a `u32`.
+    pub fn units_at(&self, level: u32) -> Option<u32> {
+        let past = level.checked_sub(1)?;
+        REPEAT_STEP_UNITS
+            .checked_mul(past)
+            .and_then(|step| self.units.checked_add(step))
+    }
+
+    /// The research bands it marks.
     pub fn tiers(&self) -> impl Iterator<Item = CraftTierType> + '_ {
         self.effects.iter().filter_map(|effect| match effect {
-            ResearchEffectType::UnlockTier(tier) => Some(*tier),
+            ResearchEffectType::ResearchTier(tier) => Some(*tier),
             _ => None,
         })
     }
@@ -284,8 +356,8 @@ pub struct ResearchNodePlace {
     pub node: ResearchNodeDesignId,
     /// Its band.
     pub tier: CraftTierType,
-    /// 0 for the root and a tier node; else one more than the deepest need
-    /// in the same band, 1 when no need is in the band.
+    /// One more than the deepest need in the same band. With no need in the
+    /// band: 0 for the root and a band marker, else 1.
     pub depth: u32,
     /// Its place in the column, from 0, in merge order.
     pub row: u32,
@@ -384,18 +456,24 @@ impl GameResearchTree {
         None
     }
 
-    /// The sections `set` opens, in tree order.
+    /// The sections `set` opens, in tree order: a conditional grant opens
+    /// only when `set` also holds its other node. Every catalogue, placement
+    /// and generated-part reader asks here.
     ///
     /// # Panics
     ///
     /// On a node the tree does not hold: lint and Load refuse it first.
     pub fn sections(&self, set: &BTreeSet<ResearchNodeDesignId>) -> Vec<String> {
         self.held(set)
-            .flat_map(|node| node.sections().map(ToString::to_string))
+            .flat_map(|node| {
+                node.section_grants()
+                    .filter(|(_, with)| with.is_none_or(|with| set.contains(with)))
+                    .map(|(section, _)| section.to_string())
+            })
             .collect()
     }
 
-    /// The station recipes `set` opens.
+    /// The recipes `set` opens: station recipes and gated ship recipes.
     ///
     /// # Panics
     ///
@@ -406,42 +484,114 @@ impl GameResearchTree {
             .collect()
     }
 
-    /// The highest craft tier `set` opens; T1 for a set that opens none.
-    ///
-    /// # Panics
-    ///
-    /// On a node the tree does not hold: lint and Load refuse it first.
-    pub fn tier(&self, set: &BTreeSet<ResearchNodeDesignId>) -> CraftTierType {
-        self.held(set)
-            .flat_map(ResearchNodeDesign::tiers)
-            .max()
-            .unwrap_or(CraftTierType::T1)
+    /// Each node of `set` with its level: 1, plus the levels past the
+    /// first that `levels` keeps for it.
+    fn leveled<'a>(
+        &'a self,
+        set: &'a BTreeSet<ResearchNodeDesignId>,
+        levels: &'a BTreeMap<ResearchNodeDesignId, u32>,
+    ) -> impl Iterator<Item = (&'a ResearchNodeDesign, u32)> + 'a {
+        self.held(set).map(move |node| {
+            let past = levels.get(&node.id).copied().unwrap_or(0);
+            (node, past.saturating_add(1))
+        })
     }
 
-    /// The sum of the `stat` bonuses of `set`, in percent: 0 for a set
-    /// with none.
+    /// The sum of the `stat` bonuses of `set`, each node's counted once per
+    /// level, in percent: 0 for a set with none. A station's own research
+    /// passes no `levels`; an owned station passes the player's.
     ///
     /// # Panics
     ///
     /// On a node the tree does not hold: lint and Load refuse it first.
-    pub fn bonus(&self, set: &BTreeSet<ResearchNodeDesignId>, stat: ResearchStatType) -> i32 {
-        self.held(set)
-            .flat_map(|node| &node.effects)
-            .filter_map(|effect| match effect {
+    pub fn bonus(
+        &self,
+        set: &BTreeSet<ResearchNodeDesignId>,
+        levels: &BTreeMap<ResearchNodeDesignId, u32>,
+        stat: ResearchStatType,
+    ) -> i32 {
+        let sum: i64 = self
+            .leveled(set, levels)
+            .flat_map(|(node, level)| node.effects.iter().map(move |effect| (effect, level)))
+            .filter_map(|(effect, level)| match effect {
                 ResearchEffectType::Bonus {
                     stat: each,
                     percent,
-                } if *each == stat => Some(*percent),
+                } if *each == stat => Some(i64::from(*percent) * i64::from(level)),
                 _ => None,
             })
-            .sum()
+            .sum();
+        i32::try_from(sum).unwrap_or(if sum < 0 { i32::MIN } else { i32::MAX })
+    }
+
+    /// The factor a falling `stat` multiplies its authored value by for
+    /// `set` at `levels`: 1 plus the fixed bonuses, then each [`Approach`] level
+    /// closing its share of the gap to the floor, never below the floor.
+    ///
+    /// [`Approach`]: ResearchEffectType::Approach
+    ///
+    /// # Panics
+    ///
+    /// On a node the tree does not hold, or a `stat` with no floor.
+    pub fn scale(
+        &self,
+        set: &BTreeSet<ResearchNodeDesignId>,
+        levels: &BTreeMap<ResearchNodeDesignId, u32>,
+        stat: ResearchStatType,
+    ) -> f64 {
+        let floor_percent = stat
+            .floor_percent()
+            .unwrap_or_else(|| panic!("{stat:?} is no time stat"));
+        let floor = 1.0 + f64::from(floor_percent) / 100.0;
+        let mut scale = (1.0 + f64::from(self.bonus(set, levels, stat)) / 100.0).max(floor);
+        for (node, level) in self.leveled(set, levels) {
+            for effect in &node.effects {
+                if let ResearchEffectType::Approach {
+                    stat: each,
+                    percent,
+                } = effect
+                {
+                    if *each == stat {
+                        let keep = 1.0 - f64::from(*percent) / 100.0;
+                        scale = floor + (scale - floor) * keep.powf(f64::from(level));
+                    }
+                }
+            }
+        }
+        scale.max(floor)
+    }
+
+    /// The share of the parts a wreck Strip would lose that `set` at
+    /// `levels` recovers, in `[0, 1]`: each [`SalvageRecovery`] level takes
+    /// its share of what the levels before it leave lost.
+    ///
+    /// [`SalvageRecovery`]: ResearchEffectType::SalvageRecovery
+    ///
+    /// # Panics
+    ///
+    /// On a node the tree does not hold.
+    pub fn salvage_recovery(
+        &self,
+        set: &BTreeSet<ResearchNodeDesignId>,
+        levels: &BTreeMap<ResearchNodeDesignId, u32>,
+    ) -> f64 {
+        let mut lost = 1.0;
+        for (node, level) in self.leveled(set, levels) {
+            for effect in &node.effects {
+                if let ResearchEffectType::SalvageRecovery { percent } = effect {
+                    let keep = 1.0 - f64::from(*percent).min(100.0) / 100.0;
+                    lost *= keep.powf(f64::from(level));
+                }
+            }
+        }
+        (1.0 - lost).clamp(0.0, 1.0)
     }
 
     /// The node that opens `section`, if one does.
     pub fn section_node(&self, section: &str) -> Option<&ResearchNodeDesign> {
         self.nodes
             .iter()
-            .find(|node| node.sections().any(|opened| opened == section))
+            .find(|node| node.section_grants().any(|(opened, _)| opened == section))
     }
 
     /// The node that opens `recipe`, if one does.
@@ -449,6 +599,28 @@ impl GameResearchTree {
         self.nodes
             .iter()
             .find(|node| node.recipes().any(|opened| opened == recipe))
+    }
+
+    /// The nodes every generated set holds, whatever the civilization and
+    /// its advancement: each [`ResearchGenerationType::Always`] node of
+    /// threshold 0 or below whose needs are all such nodes. Holds the root.
+    pub fn universal(&self) -> BTreeSet<ResearchNodeDesignId> {
+        let mut set = BTreeSet::new();
+        // Repeat until nothing joins: a node may stand before a need in
+        // merge order.
+        loop {
+            let before = set.len();
+            for node in &self.nodes {
+                if matches!(node.generation, ResearchGenerationType::Always { threshold } if threshold <= 0.0)
+                    && node.needs.iter().all(|need| set.contains(need))
+                {
+                    set.insert(node.id.clone());
+                }
+            }
+            if set.len() == before {
+                return set;
+            }
+        }
     }
 
     /// The set a station of `civilization` generated at `advancement`
@@ -525,7 +697,7 @@ impl GameResearchTree {
         if let Some(depth) = depths.get(&node.id) {
             return *depth;
         }
-        if node.needs.is_empty() || node.tiers().next().is_some() || stack.contains(&node.id) {
+        if node.needs.is_empty() || stack.contains(&node.id) {
             return 0;
         }
         stack.push(node.id.clone());
@@ -537,7 +709,10 @@ impl GameResearchTree {
             .map(|need| self.depth(need, depths, stack))
             .max();
         stack.pop();
-        let depth = deepest.map_or(1, |deepest| deepest + 1);
+        // A band's marker starts it; every other node of the band needs the
+        // marker, so it comes after.
+        let start = if node.tiers().next().is_some() { 0 } else { 1 };
+        let depth = deepest.map_or(start, |deepest| deepest + 1);
         depths.insert(node.id.clone(), depth);
         depth
     }
@@ -577,15 +752,272 @@ fn research_draw(civilization: CivilizationId, id: &ResearchNodeDesignId) -> f32
     .unit()
 }
 
-/// The research nodes a station root holds. Inserted by the spawn from its
-/// design and by the thaw from its frozen record. A buy keeps it; only
-/// research adds to it. The station's catalogue
-/// ([`StationBuilds`](crate::markers::StationBuilds)) is the sections it
-/// opens.
+/// The research nodes a station root holds of its own: world content, from
+/// its design or [`GameResearchTree::generated`]. Inserted by the spawn and
+/// by the thaw from its frozen record; nothing changes it after. It moves no
+/// station tier: [`StationAdvancement`](crate::markers::StationAdvancement)
+/// decides that. A station the player owns adds the [`PlayerResearch`] done
+/// set to it for what it crafts, builds and gains
+/// ([`PlayerResearch::at_station`]).
 #[derive(Component, Clone, Debug, PartialEq, Eq, Default, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
 pub struct StationResearch(pub BTreeSet<ResearchNodeDesignId>);
+
+/// The player's research: one done set and one queue for the whole run,
+/// saved with the world. A hull or station Switch does not touch it, and
+/// which station a pane shows does not move its site.
+///
+/// The queue runs at the research site (`site`), an owned station: the
+/// site's ledger settle runs the head one unit at a time on that station's
+/// clock and pays each unit's packs from that station's hold
+/// (`nova_world_base`'s station ledger). With no site the queue waits.
+/// Every owned station adds the held nodes ([`Self::held`]) to its own
+/// [`StationResearch`]: the recipes, sections and bonuses of the union are
+/// the station's; its tier stays the one its advancement gives.
+///
+/// The start role's grants (`granted`) are held from the New Game on, each
+/// alone: a grant is not done research and holds none of the node's
+/// prerequisites, so a Load does not read a missing prerequisite as done.
+#[derive(Resource, Clone, Debug, PartialEq, Default)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct PlayerResearch {
+    /// The nodes done, the root among them; every node a done one needs is
+    /// done or granted.
+    pub done: BTreeSet<ResearchNodeDesignId>,
+    /// The start role's research grants, none of them done. The world save
+    /// holds the role's whole list.
+    pub granted: BTreeSet<ResearchNodeDesignId>,
+    /// The queue in the player's order, each node once; the first is the
+    /// head and runs. Every node's prerequisites are done or ahead of it.
+    pub queue: Vec<ResearchNodeDesignId>,
+    /// Units done toward each node's next level, kept through a Cancel, a
+    /// move or a site change.
+    pub units: BTreeMap<ResearchNodeDesignId, u32>,
+    /// The levels done past the first, per done node that repeats. A node
+    /// with none is absent.
+    pub levels: BTreeMap<ResearchNodeDesignId, u32>,
+    /// Play seconds the site's clock banked toward the head's next unit.
+    /// Back to zero when the head changes, the head waits or the site
+    /// moves.
+    pub banked_seconds: f64,
+    /// The owned station the queue runs at. A station the player stops
+    /// owning stops being the site.
+    pub site: Option<GeneratedBodyId>,
+}
+
+impl PlayerResearch {
+    /// A run's research before any is done: the root of `tree` done, the
+    /// start role's `grants` granted and nothing queued. A tree with no
+    /// root (a rig that merged no content) gives an empty done set.
+    pub fn new(tree: &GameResearchTree, grants: &[ResearchNodeDesignId]) -> Self {
+        Self {
+            done: tree
+                .root()
+                .map(|root| root.id.clone())
+                .into_iter()
+                .collect(),
+            granted: grants.iter().cloned().collect(),
+            ..Self::default()
+        }
+    }
+
+    /// The nodes the player holds: the done ones and the granted ones.
+    pub fn held(&self) -> BTreeSet<ResearchNodeDesignId> {
+        self.done.union(&self.granted).cloned().collect()
+    }
+
+    /// Whether the player holds `node`, done or granted.
+    pub fn holds(&self, node: &ResearchNodeDesignId) -> bool {
+        self.done.contains(node) || self.granted.contains(node)
+    }
+
+    /// The nodes an owned station that holds `station` of its own gives:
+    /// its own and the player's held ones.
+    pub fn at_station(&self, station: &StationResearch) -> BTreeSet<ResearchNodeDesignId> {
+        station.0.union(&self.held()).cloned().collect()
+    }
+
+    /// The levels of `node` the player holds: 0 when not held, 1 for a
+    /// grant, 1 plus the kept levels when done.
+    pub fn level(&self, node: &ResearchNodeDesignId) -> u32 {
+        if self.done.contains(node) {
+            self.levels
+                .get(node)
+                .copied()
+                .unwrap_or(0)
+                .saturating_add(1)
+        } else {
+            u32::from(self.granted.contains(node))
+        }
+    }
+
+    /// Whether `node` may be researched now: not held, or done and
+    /// repeating with a next level whose units fit a `u32`.
+    pub fn researchable(&self, tree: &GameResearchTree, node: &ResearchNodeDesignId) -> bool {
+        let Some(design) = tree.get(node) else {
+            return false;
+        };
+        self.researchable_again(node, design) && self.next_units(tree, node).is_some()
+    }
+
+    /// The units `node`'s next level takes: `None` for a node not in the
+    /// tree, or a level count past what a `u32` holds.
+    pub fn next_units(&self, tree: &GameResearchTree, node: &ResearchNodeDesignId) -> Option<u32> {
+        let next = self.level(node).checked_add(1)?;
+        tree.get(node)?.units_at(next)
+    }
+
+    /// The units done toward `node`'s next level: all of the node's once it
+    /// is granted, or done and does not repeat, else the ones kept.
+    pub fn units_of(&self, tree: &GameResearchTree, node: &ResearchNodeDesignId) -> u32 {
+        match tree.get(node) {
+            Some(design) if !self.researchable_again(node, design) && self.holds(node) => {
+                design.units
+            }
+            _ => self.units.get(node).copied().unwrap_or(0),
+        }
+    }
+
+    /// Whether held or not, `node` may take more levels: not granted, and
+    /// not done unless it repeats.
+    fn researchable_again(&self, node: &ResearchNodeDesignId, design: &ResearchNodeDesign) -> bool {
+        !self.granted.contains(node) && (design.repeats || !self.done.contains(node))
+    }
+
+    /// The seconds one unit of `node` takes: its authored unit time scaled
+    /// by the player's [`ResearchStatType::ResearchTime`]. The research
+    /// clock and the Research view's estimate both read it.
+    ///
+    /// # Panics
+    ///
+    /// On a node the tree does not hold.
+    pub fn unit_secs(&self, tree: &GameResearchTree, node: &ResearchNodeDesign) -> f64 {
+        f64::from(node.unit_secs)
+            * tree.scale(&self.held(), &self.levels, ResearchStatType::ResearchTime)
+    }
+
+    /// Put `queue` in place of the queue. A new head starts its next unit
+    /// afresh: the time banked toward the old head's unit goes, its units
+    /// and the packs stay.
+    pub fn set_queue(&mut self, queue: Vec<ResearchNodeDesignId>) {
+        if queue.first() != self.queue.first() {
+            self.banked_seconds = 0.0;
+        }
+        self.queue = queue;
+    }
+
+    /// The first fault of this research against `tree`: a grant of an
+    /// unknown or done node; a done set with an unknown node, a node whose
+    /// need is neither done nor granted, or no root; levels of a node that
+    /// is not done or does not repeat, a level count of 0 or a level whose
+    /// units do not fit a `u32`; a queue [`research_queue_fault`] refuses
+    /// against the held nodes, or that queues a grant or a node whose next
+    /// level's units do not fit; units of an unknown
+    /// node, a grant, a done node that does not repeat, a node whose next
+    /// level's units do not fit, or as many as that level takes; a banked
+    /// clock that is not finite and non-negative. A granted node's own needs are
+    /// not checked: the grant holds that node alone. The site is the
+    /// station ledger's to check, the grants the start role's.
+    pub fn fault(&self, tree: &GameResearchTree) -> Option<String> {
+        for id in &self.granted {
+            if !tree.contains(id) {
+                return Some(format!(
+                    "grants the research node '{id}', which is not in the tree"
+                ));
+            }
+            if self.done.contains(id) {
+                return Some(format!("grants the research node '{id}', which is done"));
+            }
+        }
+        let held = self.held();
+        for id in &self.done {
+            let Some(node) = tree.get(id) else {
+                return Some(format!(
+                    "names the research node '{id}', which is not in the tree"
+                ));
+            };
+            if let Some(need) = node.needs.iter().find(|need| !held.contains(*need)) {
+                return Some(format!(
+                    "holds the research node '{id}' without '{need}', which it needs"
+                ));
+            }
+        }
+        if let Some(root) = tree.root().filter(|root| !self.done.contains(&root.id)) {
+            return Some(format!("holds no research root '{}'", root.id));
+        }
+        for (id, levels) in &self.levels {
+            match tree.get(id) {
+                None => {
+                    return Some(format!(
+                        "keeps levels of the research node '{id}', which is not in the tree"
+                    ))
+                }
+                Some(node) if !node.repeats => {
+                    return Some(format!("keeps levels of '{id}', which does not repeat"))
+                }
+                Some(_) if !self.done.contains(id) => {
+                    return Some(format!("keeps levels of '{id}', which is not done"))
+                }
+                Some(_) if *levels == 0 => return Some(format!("keeps 0 levels of '{id}'")),
+                Some(node) if node.units_at(levels.saturating_add(1)).is_none() => {
+                    return Some(format!(
+                        "keeps {levels} levels of '{id}'; its level's units do not fit"
+                    ))
+                }
+                Some(_) => {}
+            }
+        }
+        if let Some(fault) = research_queue_fault(tree, &held, &self.queue) {
+            return Some(fault);
+        }
+        if let Some(id) = self.queue.iter().find(|id| self.granted.contains(*id)) {
+            return Some(format!(
+                "queues the research node '{id}', which it is granted"
+            ));
+        }
+        if let Some(id) = self
+            .queue
+            .iter()
+            .find(|id| self.next_units(tree, id).is_none())
+        {
+            return Some(format!(
+                "queues the research node '{id}', whose next level's units do not fit"
+            ));
+        }
+        for (node, units) in &self.units {
+            match tree.get(node) {
+                None => {
+                    return Some(format!(
+                        "keeps units of the research node '{node}', which is not in the tree"
+                    ))
+                }
+                Some(design) if held.contains(node) && !self.researchable_again(node, design) => {
+                    return Some(format!("keeps units of '{node}', which it holds"))
+                }
+                Some(_) => match self.next_units(tree, node) {
+                    Some(next) if *units >= next => {
+                        return Some(format!(
+                            "keeps {units} units of '{node}', whose next level takes {next}"
+                        ))
+                    }
+                    None => {
+                        return Some(format!(
+                            "keeps units of '{node}'; its next level's units do not fit"
+                        ))
+                    }
+                    Some(_) => {}
+                },
+            }
+        }
+        let banked = self.banked_seconds;
+        if !(banked.is_finite() && banked >= 0.0) {
+            return Some(format!("banks {banked} s of research"));
+        }
+        None
+    }
+}
 
 /// What the tree rule reads of one section the merge keeps.
 #[derive(Clone, Debug)]
@@ -615,8 +1047,9 @@ pub enum ResearchMoveType {
 /// The nodes Research on `node` adds to the end of `queue` at a station
 /// that holds `done`: each node of its closure that is neither done nor
 /// queued, its prerequisites first and otherwise in tree order, then
-/// `node`. Empty when `node` is done or queued. Every queued node's
-/// prerequisites stay done or ahead of it.
+/// `node`, done or not: a done node that repeats queues its next level.
+/// Empty when `node` is queued. Every queued node's prerequisites stay
+/// done or ahead of it.
 ///
 /// # Panics
 ///
@@ -634,7 +1067,7 @@ pub fn research_queue_adds(
     let mut missing: BTreeSet<ResearchNodeDesignId> = tree
         .closure(node)
         .into_iter()
-        .filter(|id| !done.contains(id) && !queue.contains(id))
+        .filter(|id| (id == node || !done.contains(id)) && !queue.contains(id))
         .collect();
     let mut adds = Vec::with_capacity(missing.len());
     while !missing.is_empty() {
@@ -650,11 +1083,14 @@ pub fn research_queue_adds(
     adds
 }
 
-/// The nodes Cancel on `node` takes out of `queue`: `node` and every queued
-/// node that needs it, directly or through others, in queue order. Empty
-/// when `node` is not queued.
+/// The nodes Cancel on `node` takes out of `queue` at a station that holds
+/// `done`: `node` and every queued node that needs it, directly or through
+/// others, in queue order. A done node queued for its next level takes
+/// none with it: what needs it has the level it holds. Empty when `node` is
+/// not queued.
 pub fn research_queue_cancel(
     tree: &GameResearchTree,
+    done: &BTreeSet<ResearchNodeDesignId>,
     queue: &[ResearchNodeDesignId],
     node: &ResearchNodeDesignId,
 ) -> Vec<ResearchNodeDesignId> {
@@ -663,22 +1099,39 @@ pub fn research_queue_cancel(
     }
     queue
         .iter()
-        .filter(|each| *each == node || tree.closure(each).contains(node))
+        .filter(|each| *each == node || needs_queued(tree, done, each, node))
         .cloned()
         .collect()
 }
 
-/// `queue` with `node` moved `to`, or `None` when the move has no place to
-/// go: `node` is not queued, or the order would not change. A move changes
-/// only the order and keeps every queued node's prerequisites ahead of it.
+/// Whether queued node `each` waits on queued node `node` at a station that
+/// holds `done`: `node` is in `each`'s closure and not done.
+fn needs_queued(
+    tree: &GameResearchTree,
+    done: &BTreeSet<ResearchNodeDesignId>,
+    each: &ResearchNodeDesignId,
+    node: &ResearchNodeDesignId,
+) -> bool {
+    !done.contains(node) && tree.closure(each).contains(node)
+}
+
+/// `queue` with `node` moved `to` at a station that holds `done`, or `None`
+/// when the move has no place to go: `node` is not queued, or the order
+/// would not change. A move changes only the order and keeps every queued
+/// node's prerequisites that are not done ahead of it.
 pub fn research_queue_move(
     tree: &GameResearchTree,
+    done: &BTreeSet<ResearchNodeDesignId>,
     queue: &[ResearchNodeDesignId],
     node: &ResearchNodeDesignId,
     to: ResearchMoveType,
 ) -> Option<Vec<ResearchNodeDesignId>> {
     let at = queue.iter().position(|each| each == node)?;
-    let needs = tree.closure(node);
+    let needs: BTreeSet<ResearchNodeDesignId> = tree
+        .closure(node)
+        .into_iter()
+        .filter(|need| need == node || !done.contains(need))
+        .collect();
     let moved: Vec<ResearchNodeDesignId> = match to {
         ResearchMoveType::First => {
             let (ahead, rest): (Vec<_>, Vec<_>) =
@@ -700,7 +1153,7 @@ pub fn research_queue_move(
                 + 1
                 + queue[at + 1..]
                     .iter()
-                    .position(|each| !tree.closure(each).contains(node))?;
+                    .position(|each| !needs_queued(tree, done, each, node))?;
             let mut moved = queue[..at].to_vec();
             moved.push(queue[passed].clone());
             moved.extend_from_slice(&queue[at..passed]);
@@ -712,8 +1165,9 @@ pub fn research_queue_move(
 }
 
 /// The first fault of a research `queue` at a station that holds `done`:
-/// a node the tree does not hold, a done node, a node listed twice, or a
-/// node ahead of a prerequisite that is neither done nor ahead of it.
+/// a node the tree does not hold, a done node that does not repeat, a node
+/// listed twice, or a node ahead of a prerequisite that is neither done nor
+/// ahead of it.
 pub fn research_queue_fault(
     tree: &GameResearchTree,
     done: &BTreeSet<ResearchNodeDesignId>,
@@ -725,7 +1179,7 @@ pub fn research_queue_fault(
                 "queues the research node '{id}', which is not in the tree"
             ));
         };
-        if done.contains(id) {
+        if done.contains(id) && !node.repeats {
             return Some(format!("queues the research node '{id}', which it holds"));
         }
         if queue[..at].contains(id) {
@@ -775,22 +1229,34 @@ impl ResearchFault {
 /// - a node with an empty id, name or about, no effect, a need that is
 ///   unknown, repeated or itself, a cycle;
 /// - not exactly one root (the node with no need); a root that is not
-///   `Always(threshold: 0.0)`, costs anything or does not open T1;
+///   `Always(threshold: 0.0)`, costs anything or does not mark T1;
 /// - a non-root node with no units, no unit time or no packs, a pack the
 ///   merge has no research pack for, a pack count of 0, a pack above the
 ///   node's tier;
 /// - a threshold out of `[0, 1]`, below a need's, below an opened section's
-///   advancement or an opened recipe's tier floor;
-/// - a tier opened by no node or twice, T1 opened off the root, a tier that
-///   is not the highest its closure opens, a spine node (the root, a tier
-///   node and all a tier node needs) that is not Always;
-/// - an unknown or ship recipe opened, a station recipe or a section opened
-///   by no node or by two, an unknown section opened;
-/// - a recipe whose tier node or whose station-made inputs' nodes are not in
-///   the closure of its node, a section whose station-made parts' nodes are
-///   not in the closure of its node;
-/// - a bonus of 0, of the wrong sign or past its cap, and a stat whose sum
-///   over the tree is past its cap.
+///   advancement (for a conditional grant, the higher of both nodes'
+///   thresholds) or an opened recipe's tier floor;
+/// - a band marked by no node or twice, T1 marked off the root, a band
+///   below the highest its closure marks or below a need's band, a node of
+///   a band that does not need the band's marker, a marker that needs a node
+///   of its own band or above, a spine node (the root, a marker and all a
+///   marker needs) that is not Always;
+/// - an unknown recipe opened, a recipe opened by two nodes, a section
+///   opened by no node or by two, an unknown section opened;
+/// - a conditional section grant with an unknown node, with itself or with
+///   a node it already needs;
+/// - a T1 station recipe opened by a node: every station crafts it with no
+///   node;
+/// - a recipe or a section whose station-made inputs or parts a station
+///   that holds its node does not craft: one above the highest band the
+///   node's closure marks that no node of the closure opens (for a
+///   conditional grant, both nodes' closures);
+/// - a time bonus that is not below 0 or is below its stat's floor, or
+///   sits on a repeating node; a storage bonus not above 0; an Approach on a
+///   stat with no floor, on a node that does not repeat, or outside
+///   `1..=99`; a salvage recovery outside `1..=100`;
+/// - a repeating root, and a repeating node that marks a band, or opens a
+///   recipe or a section.
 ///
 /// The root guarantees (a part of every family, a turret and a cube hull)
 /// need section families and are judged by the generator's part snapshot.
@@ -958,7 +1424,7 @@ pub fn research_tree_faults(
             if !root.tiers().any(|tier| tier == CraftTierType::T1) {
                 push(
                     &mut faults,
-                    format!("the research root '{id}' does not open T1"),
+                    format!("the research root '{id}' does not mark T1"),
                     &[id],
                 );
             }
@@ -1025,7 +1491,7 @@ pub fn research_tree_faults(
                 push(
                     &mut faults,
                     format!(
-                        "research node '{}' opens T1; only the root opens T1",
+                        "research node '{}' marks T1; only the root marks T1",
                         node.id
                     ),
                     &[&node.id],
@@ -1035,12 +1501,12 @@ pub fn research_tree_faults(
     }
     for tier in [CraftTierType::T2, CraftTierType::T3] {
         match tier_nodes.get(&tier).map(Vec::as_slice) {
-            None | Some([]) => push(&mut faults, format!("no research node opens {tier}"), &[]),
+            None | Some([]) => push(&mut faults, format!("no research node marks {tier}"), &[]),
             Some([_]) => {}
             Some(many) => push(
                 &mut faults,
                 format!(
-                    "{} research nodes open {tier}; exactly one does",
+                    "{} research nodes mark {tier}; exactly one does",
                     many.len()
                 ),
                 &many[1..],
@@ -1057,7 +1523,7 @@ pub fn research_tree_faults(
     };
     for node in tree.iter() {
         let highest = closure_tier(&node.id);
-        if node.tier != highest {
+        if node.tier < highest {
             let closure: Vec<ResearchNodeDesignId> = tree.closure(&node.id).into_iter().collect();
             let mut set_by: Vec<&ResearchNodeDesignId> = closure.iter().collect();
             set_by.retain(|member| {
@@ -1069,11 +1535,63 @@ pub fn research_tree_faults(
             push(
                 &mut faults,
                 format!(
-                    "research node '{}' is {} and its closure opens {highest}; a node is the \
-                     highest tier its closure opens",
+                    "research node '{}' is {} and its closure marks {highest}; a node is at \
+                     least the highest band its closure marks",
                     node.id, node.tier
                 ),
                 &set_by,
+            );
+        }
+        for need in node.needs.iter().filter_map(|need| tree.get(need)) {
+            if need.tier > node.tier {
+                push(
+                    &mut faults,
+                    format!(
+                        "research node '{}' is {} and needs '{}', which is {}; a node is at \
+                         least the band of each node it needs",
+                        node.id, node.tier, need.id, need.tier
+                    ),
+                    &[&node.id],
+                );
+            }
+        }
+    }
+    // A marker starts its band: every other node of the band needs it, and
+    // it needs only nodes of lower bands.
+    let markers: BTreeMap<CraftTierType, &ResearchNodeDesignId> = tier_nodes
+        .iter()
+        .filter_map(|(tier, ids)| match ids.as_slice() {
+            [id] => Some((*tier, *id)),
+            _ => None,
+        })
+        .collect();
+    for node in tree.iter() {
+        let Some(marker) = markers.get(&node.tier) else {
+            continue;
+        };
+        if *marker == &node.id {
+            for need in node.needs.iter().filter_map(|need| tree.get(need)) {
+                if need.tier >= node.tier {
+                    push(
+                        &mut faults,
+                        format!(
+                            "research node '{}' marks {} and needs '{}', which is {}; a \
+                             marker needs only nodes of lower bands",
+                            node.id, node.tier, need.id, need.tier
+                        ),
+                        &[&node.id],
+                    );
+                }
+            }
+        } else if !tree.closure(&node.id).contains(*marker) {
+            push(
+                &mut faults,
+                format!(
+                    "research node '{}' is {} and does not need '{marker}', which marks {}; \
+                     every other node of a band needs its marker",
+                    node.id, node.tier, node.tier
+                ),
+                &[&node.id],
             );
         }
     }
@@ -1093,14 +1611,17 @@ pub fn research_tree_faults(
                 &mut faults,
                 format!(
                     "research node '{id}' is on the spine and generated Drawn; a node the root \
-                     or a tier node is, or needs, is Always"
+                     or a band marker is, or needs, is Always"
                 ),
                 &[id],
             );
         }
     }
 
-    // Recipes.
+    // Recipes. A station crafts every station recipe at or below its tier
+    // with no node, and every station is at least T1, so a node opens only
+    // a station recipe above T1: the player's research opens it at an owned
+    // station below its tier.
     let mut recipe_openers: BTreeMap<&RecipeDesignId, Vec<&ResearchNodeDesignId>> = BTreeMap::new();
     for node in tree.iter() {
         for opened in node.recipes() {
@@ -1113,15 +1634,22 @@ pub fn research_tree_faults(
                     ),
                     &[&node.id],
                 ),
-                Some(recipe) if recipe.site == CraftSiteType::Ship => push(
-                    &mut faults,
-                    format!(
-                        "research node '{}' opens the ship recipe '{opened}'; a ship recipe \
-                         runs on any ship, so no node opens one",
-                        node.id
-                    ),
-                    &[&node.id],
-                ),
+                Some(recipe)
+                    if matches!(recipe.site, CraftSiteType::Station { .. })
+                        && recipe.tier == CraftTierType::T1 =>
+                {
+                    faults.push(ResearchFault {
+                        message: format!(
+                            "research node '{}' opens the T1 station recipe '{opened}', which \
+                             every station crafts at its tier; a node opens only a station \
+                             recipe above T1",
+                            node.id
+                        ),
+                        nodes: vec![node.id.clone()],
+                        section: None,
+                        recipe: Some(opened.clone()),
+                    });
+                }
                 Some(recipe) => {
                     recipe_openers.entry(opened).or_default().push(&node.id);
                     if node.generation.threshold() < recipe.tier.floor() {
@@ -1142,30 +1670,17 @@ pub fn research_tree_faults(
             }
         }
     }
-    for recipe in recipes.iter() {
-        if recipe.site == CraftSiteType::Ship {
-            continue;
-        }
-        match recipe_openers.get(&recipe.id).map(Vec::as_slice) {
-            None | Some([]) => faults.push(ResearchFault {
-                message: format!(
-                    "the station recipe '{}' is opened by no research node",
-                    recipe.id
-                ),
-                nodes: Vec::new(),
-                section: None,
-                recipe: Some(recipe.id.clone()),
-            }),
-            Some([_]) => {}
-            Some(many) => faults.push(ResearchFault::nodes(
+    for (recipe, openers) in &recipe_openers {
+        if openers.len() > 1 {
+            push(
+                &mut faults,
                 format!(
-                    "the station recipe '{}' is opened by {} research nodes; exactly one opens \
-                     it",
-                    recipe.id,
-                    many.len()
+                    "the station recipe '{recipe}' is opened by {} research nodes; at most one \
+                     opens it",
+                    openers.len()
                 ),
-                &many[1..],
-            )),
+                &openers[1..],
+            );
         }
     }
     // The station recipes an item takes to make, through every recipe that
@@ -1174,85 +1689,71 @@ pub fn research_tree_faults(
         .iter()
         .map(|recipe| (recipe.output_item(), recipe))
         .collect();
-    let station_recipes_for = |item: &ItemDesignId| -> BTreeSet<&RecipeDesignId> {
-        let mut found = BTreeSet::new();
-        let mut seen = BTreeSet::new();
-        let mut pending = vec![item];
-        while let Some(next) = pending.pop() {
-            if !seen.insert(next) {
-                continue;
+    let station_recipes_for =
+        |item: &ItemDesignId| -> Vec<&crate::crafting::prelude::RecipeDesign> {
+            let mut found = Vec::new();
+            let mut seen = BTreeSet::new();
+            let mut pending = vec![item];
+            while let Some(next) = pending.pop() {
+                if !seen.insert(next) {
+                    continue;
+                }
+                let Some(recipe) = makers.get(next) else {
+                    continue;
+                };
+                if matches!(recipe.site, CraftSiteType::Station { .. }) {
+                    found.push(*recipe);
+                }
+                pending.extend(recipe.inputs.iter().map(|(input, _)| input));
             }
-            let Some(recipe) = makers.get(next) else {
-                continue;
-            };
-            if recipe.site != CraftSiteType::Ship {
-                found.insert(&recipe.id);
-            }
-            pending.extend(recipe.inputs.iter().map(|(input, _)| input));
-        }
-        found
-    };
-    let opener = |recipe: &RecipeDesignId| {
-        recipe_openers
-            .get(recipe)
-            .and_then(|openers| openers.first())
-            .copied()
-    };
-    let tier_node = |tier: CraftTierType| {
-        tier_nodes
-            .get(&tier)
-            .and_then(|nodes| nodes.first())
-            .copied()
+            found
+        };
+    // Whether every station that holds `closure`, whose highest marked band
+    // is `tier`, crafts `recipe`: it is at or below the band, or a node of
+    // the closure opens it.
+    let crafts = |closure: &BTreeSet<ResearchNodeDesignId>,
+                  tier: CraftTierType,
+                  recipe: &crate::crafting::prelude::RecipeDesign| {
+        recipe.tier <= tier
+            || recipe_openers
+                .get(&recipe.id)
+                .is_some_and(|openers| openers.iter().any(|opener| closure.contains(*opener)))
     };
     for node in tree.iter() {
         let closure = tree.closure(&node.id);
+        let node_tier = closure_tier(&node.id);
         for opened in node.recipes() {
             let Some(recipe) = recipes.get(opened) else {
                 continue;
             };
-            if recipe.site == CraftSiteType::Ship {
+            if matches!(recipe.site, CraftSiteType::Ship { .. }) || recipe.tier <= node_tier {
                 continue;
-            }
-            if let Some(tier_id) = tier_node(recipe.tier) {
-                if !closure.contains(tier_id) {
-                    push(
-                        &mut faults,
-                        format!(
-                            "research node '{}' opens the {} recipe '{opened}' without '{tier_id}', \
-                             which opens {}, in its closure",
-                            node.id, recipe.tier, recipe.tier
-                        ),
-                        &[&node.id, tier_id],
-                    );
-                }
             }
             for (input, _) in &recipe.inputs {
                 for needed in station_recipes_for(input) {
-                    let Some(needed_node) = opener(needed) else {
-                        continue;
-                    };
-                    if !closure.contains(needed_node) {
-                        push(
-                            &mut faults,
-                            format!(
+                    if !crafts(&closure, node_tier, needed) {
+                        faults.push(ResearchFault {
+                            message: format!(
                                 "research node '{}' opens the recipe '{opened}', which takes \
-                                 '{input}', without '{needed_node}', which opens '{needed}', in \
-                                 its closure",
-                                node.id
+                                 '{input}', made through the {} recipe '{}', which a \
+                                 {node_tier} station that holds it does not craft",
+                                node.id, needed.tier, needed.id
                             ),
-                            &[&node.id, needed_node],
-                        );
+                            nodes: vec![node.id.clone()],
+                            section: None,
+                            recipe: Some(needed.id.clone()),
+                        });
                     }
                 }
             }
         }
     }
 
-    // Sections.
+    // Sections. A conditional grant opens for a holder of both nodes, so its
+    // threshold and its craftable parts are judged over both.
     let mut section_openers: BTreeMap<&str, Vec<&ResearchNodeDesignId>> = BTreeMap::new();
     for node in tree.iter() {
-        let closure = tree.closure(&node.id);
-        for opened in node.sections() {
+        for (opened, with) in node.section_grants() {
             let Some(section) = sections_by_id.get(opened) else {
                 push(
                     &mut faults,
@@ -1265,13 +1766,47 @@ pub fn research_tree_faults(
                 continue;
             };
             section_openers.entry(opened).or_default().push(&node.id);
-            if node.generation.threshold() < section.advancement {
+            let other = match with {
+                None => None,
+                Some(with) => {
+                    let fault = if *with == node.id {
+                        Some("itself; a conditional grant names another node".to_string())
+                    } else if !tree.contains(with) {
+                        Some(format!("'{with}', which is not in the tree"))
+                    } else if tree.closure(&node.id).contains(with) {
+                        Some(format!("'{with}', which it already needs"))
+                    } else {
+                        None
+                    };
+                    if let Some(fault) = fault {
+                        push(
+                            &mut faults,
+                            format!(
+                                "research node '{}' opens the section '{opened}' with {fault}",
+                                node.id
+                            ),
+                            &[&node.id],
+                        );
+                        continue;
+                    }
+                    tree.get(with)
+                }
+            };
+            let mut closure = tree.closure(&node.id);
+            let mut node_tier = closure_tier(&node.id);
+            let mut threshold = node.generation.threshold();
+            let mut holder = format!("research node '{}'", node.id);
+            if let Some(other) = other {
+                closure.extend(tree.closure(&other.id));
+                node_tier = node_tier.max(closure_tier(&other.id));
+                threshold = threshold.max(other.generation.threshold());
+                holder = format!("{holder} with '{}'", other.id);
+            }
+            if threshold < section.advancement {
                 faults.push(ResearchFault {
                     message: format!(
-                        "research node '{}' has a threshold of {} and opens the section \
+                        "{holder} has a threshold of {threshold} and opens the section \
                          '{opened}', which opens at advancement {}",
-                        node.id,
-                        node.generation.threshold(),
                         section.advancement
                     ),
                     nodes: vec![node.id.clone()],
@@ -1281,20 +1816,17 @@ pub fn research_tree_faults(
             }
             for part in &section.parts {
                 for needed in station_recipes_for(part) {
-                    let Some(needed_node) = opener(needed) else {
-                        continue;
-                    };
-                    if !closure.contains(needed_node) {
+                    if !crafts(&closure, node_tier, needed) {
                         faults.push(ResearchFault {
                             message: format!(
-                                "research node '{}' opens the section '{opened}', which takes \
-                                 '{part}', without '{needed_node}', which opens '{needed}', in \
-                                 its closure",
-                                node.id
+                                "{holder} opens the section '{opened}', which takes \
+                                 '{part}', made through the {} recipe '{}', which a \
+                                 {node_tier} station that holds it does not craft",
+                                needed.tier, needed.id
                             ),
-                            nodes: vec![node.id.clone(), needed_node.clone()],
+                            nodes: vec![node.id.clone()],
                             section: Some(opened.to_string()),
-                            recipe: None,
+                            recipe: Some(needed.id.clone()),
                         });
                     }
                 }
@@ -1321,38 +1853,73 @@ pub fn research_tree_faults(
         }
     }
 
-    // Bonuses.
-    let mut sums: BTreeMap<ResearchStatType, (i32, Vec<&ResearchNodeDesignId>)> = BTreeMap::new();
+    // Stats and repeats.
     for node in tree.iter() {
-        for effect in &node.effects {
-            let ResearchEffectType::Bonus { stat, percent } = effect else {
-                continue;
-            };
-            let cap = stat.cap_percent();
-            if *percent == 0 || percent.signum() != cap.signum() || percent.abs() > cap.abs() {
-                faults.push(ResearchFault::nodes(
-                    format!(
-                        "research node '{}' moves {stat:?} by {percent}%; a bonus is not 0, has \
-                         the sign of its cap and reaches at most {cap}%",
-                        node.id
-                    ),
-                    &[&node.id],
-                ));
-            }
-            let sum = sums.entry(*stat).or_default();
-            sum.0 = sum.0.saturating_add(*percent);
-            sum.1.push(&node.id);
+        let id = &node.id;
+        if node.repeats && node.needs.is_empty() {
+            push(
+                &mut faults,
+                format!("the research root '{id}' repeats"),
+                &[id],
+            );
         }
-    }
-    for (stat, (sum, nodes)) in sums {
-        if sum.abs() > stat.cap_percent().abs() {
-            faults.push(ResearchFault::nodes(
-                format!(
-                    "the research tree moves {stat:?} by {sum}% in all, past its cap of {}%",
-                    stat.cap_percent()
-                ),
-                &nodes,
-            ));
+        for effect in &node.effects {
+            let fault = match effect {
+                ResearchEffectType::ResearchTier(_)
+                | ResearchEffectType::UnlockRecipe(_)
+                | ResearchEffectType::UnlockSection(_)
+                | ResearchEffectType::UnlockSectionWith { .. }
+                    if node.repeats =>
+                {
+                    Some(format!(
+                        "research node '{id}' repeats and opens {effect:?}; a repeating node \
+                         only moves a stat or salvage"
+                    ))
+                }
+                ResearchEffectType::Bonus { stat, percent } => match stat.floor_percent() {
+                    Some(_) if node.repeats => Some(format!(
+                        "research node '{id}' repeats and moves {stat:?} by a bonus; a \
+                         repeating node moves a time stat by Approach"
+                    )),
+                    Some(floor) if *percent >= 0 || *percent < floor => Some(format!(
+                        "research node '{id}' moves {stat:?} by {percent}%; a time bonus is \
+                         below 0 and at least {floor}%"
+                    )),
+                    None if *percent <= 0 => Some(format!(
+                        "research node '{id}' moves {stat:?} by {percent}%; its bonus is \
+                         above 0"
+                    )),
+                    _ => None,
+                },
+                ResearchEffectType::Approach { stat, percent } => {
+                    if stat.floor_percent().is_none() {
+                        Some(format!(
+                            "research node '{id}' approaches {stat:?}, which has no floor"
+                        ))
+                    } else if !node.repeats {
+                        Some(format!(
+                            "research node '{id}' approaches {stat:?} and does not repeat"
+                        ))
+                    } else if !(1..=99).contains(percent) {
+                        Some(format!(
+                            "research node '{id}' closes {percent}% of the {stat:?} gap; a \
+                             level closes 1% to 99%"
+                        ))
+                    } else {
+                        None
+                    }
+                }
+                ResearchEffectType::SalvageRecovery { percent } if !(1..=100).contains(percent) => {
+                    Some(format!(
+                        "research node '{id}' recovers {percent}% of salvage; a level \
+                         recovers 1% to 100%"
+                    ))
+                }
+                _ => None,
+            };
+            if let Some(message) = fault {
+                push(&mut faults, message, &[id]);
+            }
         }
     }
     faults
@@ -1361,4 +1928,327 @@ pub fn research_tree_faults(
 /// Push a fault of `message` set by `nodes`.
 fn push(faults: &mut Vec<ResearchFault>, message: String, nodes: &[&ResearchNodeDesignId]) {
     faults.push(ResearchFault::nodes(message, nodes));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A non-root node of `effects` that takes 20 units.
+    fn node(id: &str, repeats: bool, effects: Vec<ResearchEffectType>) -> ResearchNodeDesign {
+        ResearchNodeDesign {
+            id: id.into(),
+            name: id.to_string(),
+            about: format!("{id} for tests."),
+            tier: CraftTierType::T1,
+            needs: vec!["base/t1_core".into()],
+            units: 20,
+            unit_secs: 1.0,
+            packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
+            effects,
+            repeats,
+            generation: ResearchGenerationType::Always { threshold: 0.0 },
+        }
+    }
+
+    fn ids(ids: &[&str]) -> BTreeSet<ResearchNodeDesignId> {
+        ids.iter()
+            .map(|id| ResearchNodeDesignId::from(*id))
+            .collect()
+    }
+
+    fn levels(levels: &[(&str, u32)]) -> BTreeMap<ResearchNodeDesignId, u32> {
+        levels.iter().map(|(id, n)| ((*id).into(), *n)).collect()
+    }
+
+    /// The root, then `base/pierce`, which opens `single` and `twin_pierce`
+    /// with `with`, and `base/twin`, which opens `twin`; `twin_first` puts
+    /// `base/twin` before `base/pierce` in merge order.
+    fn pierce_tree(with: &str, twin_first: bool) -> GameResearchTree {
+        let root = ResearchNodeDesign {
+            needs: Vec::new(),
+            units: 0,
+            unit_secs: 0.0,
+            packs: BTreeMap::new(),
+            ..node(
+                "base/t1_core",
+                false,
+                vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
+            )
+        };
+        let pierce = node(
+            "base/pierce",
+            false,
+            vec![
+                ResearchEffectType::UnlockSection("single".to_string()),
+                ResearchEffectType::UnlockSectionWith {
+                    section: "twin_pierce".to_string(),
+                    with: with.into(),
+                },
+            ],
+        );
+        let twin = node(
+            "base/twin",
+            false,
+            vec![ResearchEffectType::UnlockSection("twin".to_string())],
+        );
+        if twin_first {
+            GameResearchTree::new([root, twin, pierce])
+        } else {
+            GameResearchTree::new([root, pierce, twin])
+        }
+    }
+
+    #[test]
+    fn a_conditional_section_opens_only_when_both_nodes_are_held_in_either_order() {
+        for twin_first in [false, true] {
+            let tree = pierce_tree("base/twin", twin_first);
+            let opened = |set: &[&str]| {
+                let mut sections = tree.sections(&ids(set));
+                sections.sort();
+                sections
+            };
+            assert_eq!(opened(&["base/t1_core"]), Vec::<String>::new());
+            assert_eq!(opened(&["base/t1_core", "base/pierce"]), ["single"]);
+            assert_eq!(opened(&["base/t1_core", "base/twin"]), ["twin"]);
+            assert_eq!(
+                opened(&["base/t1_core", "base/pierce", "base/twin"]),
+                ["single", "twin", "twin_pierce"],
+                "twin first in merge order: {twin_first}"
+            );
+        }
+        // Done in either order, or one done and the other granted.
+        let tree = pierce_tree("base/twin", false);
+        for (done, granted) in [
+            (&["base/pierce", "base/twin"][..], &[][..]),
+            (&["base/twin"][..], &["base/pierce"][..]),
+            (&["base/pierce"][..], &["base/twin"][..]),
+        ] {
+            let mut research = PlayerResearch::new(&tree, &[]);
+            for id in done {
+                research.done.insert((*id).into());
+            }
+            for id in granted {
+                research.granted.insert((*id).into());
+            }
+            assert!(
+                tree.sections(&research.held())
+                    .contains(&"twin_pierce".to_string()),
+                "done {done:?}, granted {granted:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_conditional_section_grant_names_a_known_node_it_does_not_already_need() {
+        let facts: Vec<ResearchSectionFacts<'_>> = ["single", "twin", "twin_pierce"]
+            .into_iter()
+            .map(|id| ResearchSectionFacts {
+                id,
+                advancement: 0.0,
+                parts: Vec::new(),
+            })
+            .collect();
+        let grant_faults = |with: &str| -> Vec<String> {
+            research_tree_faults(
+                &pierce_tree(with, false),
+                &GameResearchPacks::new([]),
+                &GameRecipes::new([]),
+                &facts,
+            )
+            .into_iter()
+            .map(|fault| fault.message)
+            .filter(|message| message.contains("'twin_pierce' with"))
+            .collect()
+        };
+        assert_eq!(grant_faults("base/twin"), Vec::<String>::new());
+        assert_eq!(
+            grant_faults("base/nowhere"),
+            [
+                "research node 'base/pierce' opens the section 'twin_pierce' with \
+              'base/nowhere', which is not in the tree"
+            ]
+        );
+        assert_eq!(
+            grant_faults("base/pierce"),
+            [
+                "research node 'base/pierce' opens the section 'twin_pierce' with itself; a \
+              conditional grant names another node"
+            ]
+        );
+        assert_eq!(
+            grant_faults("base/t1_core"),
+            [
+                "research node 'base/pierce' opens the section 'twin_pierce' with \
+              'base/t1_core', which it already needs"
+            ]
+        );
+    }
+
+    /// A band marker starts its band: it needs only nodes of lower bands,
+    /// and every other node of the band needs it.
+    #[test]
+    fn a_band_marker_needs_only_lower_bands_and_the_rest_of_its_band_needs_it() {
+        use CraftTierType::{T1, T2};
+        let banded = |id: &str, tier, needs: &[&str], effect| ResearchNodeDesign {
+            tier,
+            needs: needs.iter().map(|need| (*need).into()).collect(),
+            ..node(id, false, vec![effect])
+        };
+        let section = |id: &str| ResearchEffectType::UnlockSection(id.to_string());
+        let boundary_faults = |marker_needs: &[&str], plate_needs: &[&str]| -> Vec<String> {
+            let root = ResearchNodeDesign {
+                needs: Vec::new(),
+                units: 0,
+                unit_secs: 0.0,
+                packs: BTreeMap::new(),
+                ..node(
+                    "base/t1_core",
+                    false,
+                    vec![ResearchEffectType::ResearchTier(T1)],
+                )
+            };
+            let tree = GameResearchTree::new([
+                root,
+                banded("base/early", T1, &["base/t1_core"], section("early")),
+                banded(
+                    "base/t2",
+                    T2,
+                    marker_needs,
+                    ResearchEffectType::ResearchTier(T2),
+                ),
+                banded("base/plate", T2, plate_needs, section("plate")),
+            ]);
+            research_tree_faults(
+                &tree,
+                &GameResearchPacks::new([]),
+                &GameRecipes::new([]),
+                &[],
+            )
+            .into_iter()
+            .map(|fault| fault.message)
+            .filter(|message| message.contains("marker"))
+            .collect()
+        };
+        assert_eq!(
+            boundary_faults(&["base/early"], &["base/t2"]),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            boundary_faults(&["base/early"], &["base/early"]),
+            [
+                "research node 'base/plate' is T2 and does not need 'base/t2', which marks T2; \
+                 every other node of a band needs its marker"
+            ]
+        );
+        assert_eq!(
+            boundary_faults(&["base/plate"], &["base/early"]),
+            [
+                "research node 'base/t2' marks T2 and needs 'base/plate', which is T2; a marker \
+                 needs only nodes of lower bands",
+                "research node 'base/plate' is T2 and does not need 'base/t2', which marks T2; \
+                 every other node of a band needs its marker",
+            ]
+        );
+    }
+
+    #[test]
+    fn each_repeat_level_takes_five_more_units_and_an_unfit_level_takes_none() {
+        let speed = node("base/speed", true, Vec::new());
+        assert_eq!(speed.units_at(0), None);
+        assert_eq!(speed.units_at(1), Some(20));
+        assert_eq!(speed.units_at(3), Some(30));
+        assert_eq!(speed.units_at(u32::MAX), None);
+
+        let tree = GameResearchTree::new([speed]);
+        let research = PlayerResearch {
+            done: ids(&["base/speed"]),
+            levels: levels(&[("base/speed", 2)]),
+            ..PlayerResearch::default()
+        };
+        assert_eq!(research.level(&"base/speed".into()), 3);
+        assert_eq!(research.next_units(&tree, &"base/speed".into()), Some(35));
+    }
+
+    #[test]
+    fn approach_levels_close_the_gap_to_the_time_floor_and_never_pass_it() {
+        let craft = |percent| ResearchEffectType::Bonus {
+            stat: ResearchStatType::CraftTime,
+            percent,
+        };
+        let tree = GameResearchTree::new([
+            node("base/one", false, vec![craft(-10)]),
+            node("base/two", false, vec![craft(-10)]),
+            node("base/deep", false, vec![craft(-50)]),
+            node(
+                "base/more",
+                true,
+                vec![ResearchEffectType::Approach {
+                    stat: ResearchStatType::CraftTime,
+                    percent: 10,
+                }],
+            ),
+        ]);
+        let scale = |set: &[&str], at: &[(&str, u32)]| {
+            tree.scale(&ids(set), &levels(at), ResearchStatType::CraftTime)
+        };
+        assert!((scale(&["base/one", "base/two"], &[]) - 0.8).abs() < 1e-9);
+        let first = scale(&["base/one", "base/two", "base/more"], &[]);
+        assert!((first - 0.76).abs() < 1e-9, "{first}");
+        let third = scale(&["base/one", "base/two", "base/more"], &[("base/more", 2)]);
+        assert!(
+            (third - (0.4 + 0.4 * 0.9_f64.powi(3))).abs() < 1e-9,
+            "{third}"
+        );
+        let far = scale(
+            &["base/one", "base/two", "base/more"],
+            &[("base/more", 10_000)],
+        );
+        assert!((0.4..0.4 + 1e-9).contains(&far), "{far}");
+        let past = scale(&["base/one", "base/two", "base/deep"], &[]);
+        assert!((past - 0.4).abs() < 1e-9, "{past}");
+    }
+
+    #[test]
+    fn salvage_recovery_takes_its_share_of_what_each_held_level_leaves_lost() {
+        let salvage = |percent| vec![ResearchEffectType::SalvageRecovery { percent }];
+        let tree = GameResearchTree::new([
+            node("base/one", false, salvage(10)),
+            node("base/two", false, salvage(10)),
+            node("base/more", true, salvage(5)),
+        ]);
+        let recovery =
+            |set: &[&str], at: &[(&str, u32)]| tree.salvage_recovery(&ids(set), &levels(at));
+        assert_eq!(recovery(&[], &[]), 0.0);
+        assert!((recovery(&["base/two"], &[]) - 0.1).abs() < 1e-9);
+        assert!((recovery(&["base/one", "base/two"], &[]) - 0.19).abs() < 1e-9);
+        let three = recovery(&["base/one", "base/two", "base/more"], &[("base/more", 1)]);
+        assert!((three - (1.0 - 0.81 * 0.95 * 0.95)).abs() < 1e-9, "{three}");
+        assert!(recovery(&["base/more"], &[("base/more", u32::MAX - 1)]) <= 1.0);
+    }
+
+    #[test]
+    fn a_storage_bonus_counts_once_per_level() {
+        let tree = GameResearchTree::new([node(
+            "base/storage",
+            true,
+            vec![ResearchEffectType::Bonus {
+                stat: ResearchStatType::StorageCap,
+                percent: 5,
+            }],
+        )]);
+        let set = ids(&["base/storage"]);
+        assert_eq!(
+            tree.bonus(&set, &levels(&[]), ResearchStatType::StorageCap),
+            5
+        );
+        assert_eq!(
+            tree.bonus(
+                &set,
+                &levels(&[("base/storage", 3)]),
+                ResearchStatType::StorageCap
+            ),
+            20
+        );
+    }
 }

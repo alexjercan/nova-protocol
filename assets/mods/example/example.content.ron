@@ -56,6 +56,7 @@
             name: "Reinforced Hull Section (Example Mod)",
             description: "Base hull, up-armored by the example mod to show section overlay by id.",
             health: 400.0,
+            density: 1.0,
             advancement: 0.0,
             draw_weight: 1.0,
             build: (
@@ -160,14 +161,15 @@
     //
     // HEALTH is the axis a structural part is tuned on: 500 here, against the
     // 400 of the override above and the base game's 200. A section's mass is
-    // its collider volume, so a part built on the unit cell weighs exactly what
-    // every other unit cell weighs - toughness is what tells hull apart.
+    // its collider volume times its `density`; at 1.0 a unit cell weighs 1 t,
+    // like the base plate, so toughness is what tells this hull apart.
     Section((
         base: (
             id: "example_plated_hull_section",
             name: "Plated Hull Section (Example Mod)",
             description: "A brand-new section the example mod adds: the toughest hull on the board at 500 hp.",
             health: 500.0,
+            density: 1.0,
             advancement: 0.0,
             draw_weight: 1.0,
             build: (
@@ -269,10 +271,12 @@
     // `tier` band (T1, T2, T3), the nodes it `needs` (known ids, no cycle),
     // `units` above 0 of `unit_secs` game seconds each, the research `packs`
     // one unit spends (none above its tier), at least one effect
-    // (`UnlockSection`, `UnlockRecipe` of a Station recipe, `UnlockTier`,
-    // `Bonus`) and its `generation`: `Always(threshold: ..)` joins every
-    // generated station at that advancement, `Drawn(threshold: ..)` joins
-    // a seeded half of them. The threshold is at least each need's and each
+    // (`UnlockSection`, `UnlockRecipe` of a Station recipe above T1, which
+    // every station the player owns then crafts, `ResearchTier`, which marks
+    // the first node of a band, `Bonus`) and
+    // its `generation`: `Always(threshold: ..)` joins every generated
+    // station at that advancement, `Drawn(threshold: ..)` joins a seeded
+    // half of them. The threshold is at least each need's and each
     // opened section's advancement. A station's set always holds the root,
     // `base/t1_core`.
     ResearchNode((
@@ -285,33 +289,32 @@
         unit_secs: 20.0,
         packs: {"ResearchPack": 1},
         effects: [UnlockSection("example_plated_hull_section")],
+        repeats: false,
         generation: Always(threshold: 0.1),
     )),
     // The same id as a base node REPLACES it, and keeps its row on the
     // Research tab. Two mods may define one node only when one depends on
     // the other. This one is the base T2 node with the plated hulls added
-    // to `needs`, so every T2 station holds them. A node a tier node needs
-    // is `Always`.
+    // to `needs`, so every station that holds it holds them. A node a band
+    // marker needs is `Always`.
     ResearchNode((
         id: "base/t2_metallurgy",
         name: "T2 metallurgy",
-        about: "Steel and armor plate, and with them the Advanced research pack. The station reaches T2.",
+        about: "The first T2 research. Advanced research packs crafted at every station you own, below T2 too.",
         tier: T2,
         needs: [
-            "base/twin_pdc",
-            "base/torpedo_bays",
-            "base/line_speed_1",
+            "base/steel_smelting",
+            "base/electronics",
             "example/plated_hulls",
         ],
         units: 40,
         unit_secs: 30.0,
         packs: {"ResearchPack": 1},
         effects: [
-            UnlockTier(T2),
-            UnlockRecipe("base/steel"),
-            UnlockRecipe("base/armor_plate"),
+            ResearchTier(T2),
             UnlockRecipe("base/advanced_research_pack"),
         ],
+        repeats: false,
         generation: Always(threshold: 0.25),
     )),
     // -- 3. PLAYABLE SCENARIO ----------------------------------------------
@@ -962,12 +965,13 @@
     // "base/pdc_round" replaces that recipe whole. Every field is required.
     // `inputs` lists each item a batch takes once, in the order the view shows
     // them; the output is not an input. `duration_secs` is the game seconds a
-    // batch runs, above 0. `site: Ship` runs anywhere, in flight too;
-    // `site: Station(fee_cr: n)` runs only docked at a living station that
-    // offers Craft and pays it n cr a batch. `tier` is T1, T2 or T3: a
+    // batch runs, above 0. `site: Ship(station_fee_cr: n)` runs on board,
+    // anywhere, in flight too, for no fee, unless a research node opens it:
+    // then only once the player holds that node. Without the node it runs at
+    // a Craft station for n cr a batch. `site: Station(fee_cr: n)` runs only
+    // docked at a living station that offers Craft and pays it n cr a batch. `tier` is T1, T2 or T3: a
     // station crafts the recipe only when its advancement reaches 0, 0.25 or
-    // 0.5. A Ship recipe is T1 and takes no Raw item: ore refines at a
-    // station. Lint refuses a recipe whose inputs at ask plus the fee cost
+    // 0.5. A Ship recipe is T1 and may take Raw items. Lint refuses a recipe whose inputs at ask plus the fee cost
     // less than its output sells for at bid, whose output weighs more than
     // its inputs, whose tier is below the tier of an input's recipe, or
     // whose Station tier is below the lowest advancement of a section that
@@ -979,7 +983,7 @@
         ],
         output: ("example_survey_core", 1),
         duration_secs: 12.0,
-        site: Ship,
+        site: Ship(station_fee_cr: 2),
         tier: T1,
     )),
     // -- 6. ONE-SECTOR GENERATED WORLD --------------------------------------
@@ -1766,8 +1770,15 @@
     // design a loaded bundle declares (here the base `light_freighter`),
     // every kit item must be in the item catalog, the kit must fit the hull's
     // hold, and a goal must list at least one step, each with a count and a
-    // reward above zero: lint refuses each failure. The wizard derives the
-    // weapon keys from the hull's sections, so a role binds nothing itself.
+    // reward above zero: lint refuses each failure. `research_grants` lists
+    // the research nodes the player holds from the New Game on, each alone:
+    // a grant holds none of the node's prerequisites. Lint refuses an
+    // unknown node, the research root and a node listed twice; `[]` grants
+    // nothing. `fitted_section_perks` lists the hull's sections above
+    // advancement 0 the role may start with; it grants no research. Lint
+    // refuses an unknown section, one listed twice and one not on the hull;
+    // `[]` fits advancement-0 parts only. The wizard derives the weapon keys from the hull's sections,
+    // so a role binds nothing itself.
     StartRole((
         id: "example_surveyor",
         name: "Surveyor (Example Mod)",
@@ -1786,6 +1797,8 @@
                 (kind: StationsOwned(stations: 1), reward_cr: 10000),
             ],
         ),
+        research_grants: [],
+        fitted_section_perks: [],
         lore: "Survey crews map the rock fields and sell the data cores to any station that pays.",
     )),
     // -- 11. ENCOUNTER ------------------------------------------------------

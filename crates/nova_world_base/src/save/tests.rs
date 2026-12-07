@@ -27,12 +27,12 @@ use nova_gameplay::prelude::{
     ImpactSparkPlugin, ImpactSparks, IntegrityDestroyMarker, ItemCategoryType, ItemDesign,
     ItemDesignId, ItemMarketType, ItemRoleType, Job, JobField, JobId, JobMixType, JobPostings,
     JobSpawns, JobType, Jobs, NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker,
-    PlayerSpaceshipMarker, PointRotationOutput, PresentationClock, ProjectileDamage,
-    ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, RunCheats, SavedBodyRef,
-    SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker, ShipCredits,
-    ShipInventory, SpaceshipRootMarker, StanceType, StationResearch, StationServiceType,
-    StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign,
-    TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
+    PlayerResearch, PlayerSpaceshipMarker, PointRotationOutput, PresentationClock,
+    ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, RunCheats,
+    SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker,
+    ShipCredits, ShipInventory, SpaceshipRootMarker, StanceType, StationResearch,
+    StationServiceType, StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker,
+    TradeProfileDesign, TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
@@ -199,7 +199,7 @@ fn recipes() -> GameRecipes {
         recipe(
             FIXTURE_RECIPE,
             8.0,
-            nova_gameplay::prelude::CraftSiteType::Ship,
+            nova_gameplay::prelude::CraftSiteType::Ship { station_fee_cr: 2 },
             nova_gameplay::prelude::CraftTierType::T1,
         ),
         recipe(
@@ -218,7 +218,8 @@ const FIXTURE_RECIPE: &str = "fixture_recipe";
 const FIXTURE_STATION_RECIPE: &str = "fixture_station_recipe";
 
 /// A craft queue of one top step of `queued` batches of `recipe`, holding
-/// the iron ore every [`recipes`] batch takes.
+/// the iron ore every [`recipes`] batch takes: on board for the ship
+/// recipe, at the station for the station recipe.
 /// The controlled ship of a saved player that flies one.
 fn flown(player: &SavedPlayer) -> &SavedControlledShip {
     match &player.controlled {
@@ -249,6 +250,11 @@ fn fixture_queue(recipe: &str, queued: u32) -> nova_ship::prelude::ShipCraftQueu
         steps: vec![nova_ship::prelude::CraftQueueStep {
             id: 0,
             recipe: recipe.into(),
+            mode: if recipe == FIXTURE_STATION_RECIPE {
+                nova_gameplay::prelude::CraftModeType::Station
+            } else {
+                nova_gameplay::prelude::CraftModeType::Ship
+            },
             queued,
             done: 0,
             elapsed_secs: 0.0,
@@ -352,6 +358,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         postings: JobPostings::default(),
         station_visits: StationVisits::default(),
         ledgers: crate::StationLedgers::default(),
+        research: PlayerResearch::new(&fixture_research(), &[]),
         clock: WorldClock::default(),
         stances: CivilizationStances::default(),
         goal: GoalRecord::default(),
@@ -1804,12 +1811,13 @@ fn saved_strip(root: &Path, digest: u64) -> String {
 }
 
 /// A hull strip saved mid-section loads on the restored dock at the same
-/// section and timer, with the totals its closing note sums: a Load must
-/// not restart the running section or forget what the strip took. A second
-/// save equals the first.
+/// section and timer, with the totals its closing note sums and the Salvage
+/// Recovery it paid: a Load must not restart the running section, forget
+/// what the strip took, or pay a taken section again. A second save equals
+/// the first.
 #[test]
 fn a_hull_strip_saved_mid_section_loads_at_the_same_section_and_timer() {
-    use nova_gameplay::prelude::LootTake;
+    use nova_gameplay::prelude::{LootTake, StripRecovery};
     use nova_ship::prelude::{HullStripJob, HullStripStep};
 
     let root = tempfile::tempdir().unwrap();
@@ -1857,6 +1865,11 @@ fn a_hull_strip_saved_mid_section_loads_at_the_same_section_and_timer() {
             ..LootTake::default()
         },
         yielded: [(plate.clone(), 4)].into(),
+        recovery: StripRecovery {
+            share: 0.19,
+            lost: [(plate.clone(), 18)].into(),
+            paid: [(plate.clone(), 3)].into(),
+        },
     };
     world.entity_mut(player).insert(job(tender, hull));
     let digest = leave_and_save(&mut world);
@@ -1933,6 +1946,7 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
     saved_job.steps[0].elapsed_secs = 6.0;
     saved_job.push(&[nova_gameplay::prelude::CraftPlanStep {
         recipe: FIXTURE_RECIPE.into(),
+        mode: nova_gameplay::prelude::CraftModeType::Ship,
         batches: 1,
         feeds: Default::default(),
         held: [(iron.clone(), 1)].into(),
@@ -1980,9 +1994,9 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         "the queue resumed as it was saved"
     );
 
-    // The tender stands in for a living Craft station whose research opens
-    // the station recipe, under a spine over the fixture recipes.
-    world.insert_resource(nova_gameplay::test_support::test_spine_tree(&recipes()));
+    // The tender stands in for a living Craft station of the station
+    // recipe's tier, under the fixture spine.
+    world.insert_resource(nova_gameplay::test_support::test_spine_tree());
     world.entity_mut(tender).insert((
         StationMarker,
         StationServices(vec![StationServiceType::Craft]),
@@ -6041,7 +6055,7 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
             StationKeptPort("port".to_string()),
             StationPdcReserve::full(),
             ron::from_str::<StationStorage>(&format!(
-                "(cap_g: 10000, items: {{{}: 1}})",
+                "(cap_g: 10000, bonus_percent: 0, items: {{{}: 1}})",
                 ron::to_string(item).unwrap()
             ))
             .unwrap(),
@@ -6411,8 +6425,13 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
         ledgers.open(station_id.clone(), ledger);
         ledgers
     };
+    let research = |ledgers: &StationLedgers| PlayerResearch {
+        site: (!ledgers.is_empty()).then(|| station_id.clone()),
+        ..PlayerResearch::new(&fixture_research(), &[])
+    };
     let saved = |generation: u64, sectors: FrozenSectors, ledgers: StationLedgers| WorldSaveState {
         sectors,
+        research: research(&ledgers),
         ledgers,
         clock: WorldClock {
             play_seconds: 100.0,
@@ -6462,6 +6481,11 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
     .expect("an owned station with its books opens");
     drop(lock);
     assert_eq!(state.ledgers, kept, "the books come back as written");
+    assert_eq!(
+        state.research,
+        research(&kept),
+        "the player's research comes back as written, at its site"
+    );
 
     let cases = [
         (
@@ -6603,9 +6627,14 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
         )
     };
 
+    let research = PlayerResearch {
+        site: Some(station_id.clone()),
+        ..PlayerResearch::new(&fixture_research(), &[])
+    };
     let kept = WorldSaveState {
         sectors: cell(),
         ledgers: books(ItemDesignId::from(ItemRoleType::IronOre)),
+        research: research.clone(),
         ..state(1, 750)
     };
     write_world(&folder, &header("Miner", 1), &kept).unwrap();
@@ -6619,6 +6648,7 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
     let lost = WorldSaveState {
         sectors: cell(),
         ledgers: books("ghost_ore".into()),
+        research,
         ..state(2, 750)
     };
     write_world(&folder, &header("Miner", 2), &lost).unwrap();
@@ -6692,7 +6722,7 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
                 StationKeptPort("port".to_string()),
                 StationPdcReserve::full(),
                 ron::from_str::<StationStorage>(&format!(
-                    "(cap_g: {cap_g}, items: {{{iron}: {ore}}})"
+                    "(cap_g: {cap_g}, bonus_percent: 0, items: {{{iron}: {ore}}})"
                 ))
                 .unwrap(),
             ))
@@ -7211,7 +7241,8 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
 /// design lacks, and a craft queue with a recipe the catalog lacks, a step
 /// past its batch count, over the batch cap or holding too little input,
 /// refuses the load, naming the ship and the fault, rather than drop the
-/// job.
+/// job. So does a free ship step of a station recipe, or of a ship recipe
+/// whose node the saved player research does not hold.
 #[test]
 fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_on_open() {
     let root = tempfile::tempdir().unwrap();
@@ -7275,6 +7306,9 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
     ));
     let short =
         queue_fault("craft step 0 holds 0 and is owed 0 of 'IronOre' but its batches take 2");
+    let free_station = queue_fault(&format!(
+        "craft step 0 runs '{FIXTURE_STATION_RECIPE}' on the ship, which is a station recipe"
+    ));
     let cases = [
         (
             player_with(true, None, None),
@@ -7313,6 +7347,14 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             player_with(false, None, queue_with(&|step| step.held.clear())),
             short.as_str(),
         ),
+        (
+            player_with(
+                false,
+                None,
+                queue_with(&|step| step.recipe = FIXTURE_STATION_RECIPE.into()),
+            ),
+            free_station.as_str(),
+        ),
     ];
     for (generation, (player, fault)) in (1..).zip(cases) {
         let saved_state = WorldSaveState {
@@ -7342,6 +7384,53 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             "case at generation {generation}"
         );
     }
+    // A node now opens the ship recipe, and the saved player does not hold
+    // it: the free ship step of the saved queue is refused, not run, and
+    // not turned into a paid station step.
+    let mut nodes: Vec<_> = fixture_research().iter().cloned().collect();
+    let spine = fixture_research()
+        .root()
+        .cloned()
+        .expect("the fixture tree has a root");
+    nodes.push(nova_gameplay::prelude::ResearchNodeDesign {
+        id: "fixture_gate".into(),
+        needs: vec![spine.id.clone()],
+        effects: vec![nova_gameplay::prelude::ResearchEffectType::UnlockRecipe(
+            FIXTURE_RECIPE.into(),
+        )],
+        ..spine
+    });
+    let gated = nova_gameplay::prelude::GameResearchTree::new(nodes);
+    let generation = 100;
+    let saved_state = WorldSaveState {
+        player: player_with(false, None, queue_with(&|_| {})),
+        ..state(generation, 750)
+    };
+    write_world(&folder, &header("Jobs", generation), &saved_state).unwrap();
+    assert_eq!(
+        open_world(
+            root.path(),
+            "jobs",
+            &catalog(7),
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &profiles(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+            &gated
+        )
+        .map(|_| ()),
+        Err(WorldRefusal::Unreadable(format!(
+            "state.{generation}.ron: {}",
+            queue_fault(&format!(
+                "craft step 0 runs '{FIXTURE_RECIPE}' on the ship, which the player's research \
+                 does not open on board"
+            ))
+        ))),
+    );
 }
 
 /// A saved consumable effect of an item no consumable takes, or a clock at
@@ -8230,12 +8319,13 @@ fn spawn_owned_station(
 }
 
 /// The id of the owned station the fleet order tests dock at, and the books
-/// a save needs for a station the player owns.
+/// and research site a save needs for a station the player owns.
 fn open_home_books(world: &mut World) -> String {
     let id = GeneratedBodyId::new(SectorCoord::ORIGIN, "home", 0);
     world
         .resource_mut::<crate::StationLedgers>()
         .open(id.clone(), crate::StationLedger::open(0.0, BTreeMap::new()));
+    world.resource_mut::<PlayerResearch>().site = Some(id.clone());
     id.to_string()
 }
 
@@ -9824,6 +9914,7 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
         unit_secs: 1.0,
         packs: BTreeMap::from([(ItemDesignId::from("ResearchPack"), 1)]),
         effects: vec![ResearchEffectType::UnlockSection("hull".to_string())],
+        repeats: false,
         generation: ResearchGenerationType::Always { threshold: 0.1 },
     });
     let modded = GameResearchTree::new(modded_nodes);
@@ -9882,6 +9973,7 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
     let saved = |generation: u64, held: &StationResearch| {
         let saved_state = WorldSaveState {
             sectors: ledger_holding(east, Some("lab_station"), &frozen_station(held)),
+            research: PlayerResearch::new(&modded, &[]),
             ..state(generation, 750)
         };
         write_world(&folder, &header("Research", generation), &saved_state).unwrap();
@@ -9976,6 +10068,200 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
             3,
             "holds no research root 'base/t1_core'; every station holds it"
         )
+    );
+}
+
+/// The player's research comes back from a save exactly: its done set,
+/// levels, queue, kept units, banked time and site. Load refuses saved
+/// research the tree does not hold, levels of a node that does not repeat
+/// or is not done, 0 levels or a level whose units do not fit, a queued
+/// node with no next level, a queue or units the done set and levels
+/// contradict, a site with no ledger, and no site while a ledger is saved.
+#[test]
+fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
+    use nova_gameplay::prelude::{
+        ResearchEffectType, ResearchNodeDesign, ResearchNodeDesignId, ResearchStatType,
+    };
+    let id = |id: &str| ResearchNodeDesignId::from(id);
+    let mut nodes = nova_gameplay::test_support::test_research_tree(&[]);
+    nodes.push(ResearchNodeDesign {
+        id: id("lab/speed"),
+        name: "Speed".to_string(),
+        needs: vec![id("base/t1_core")],
+        effects: vec![ResearchEffectType::Approach {
+            stat: ResearchStatType::ResearchTime,
+            percent: 50,
+        }],
+        repeats: true,
+        ..nodes[1].clone()
+    });
+    let tree = GameResearchTree::new(nodes);
+    let site = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "lab_station", 0);
+    let mut research = PlayerResearch::new(&tree, &[]);
+    research.done.insert(id("base/t2"));
+    research.done.insert(id("lab/speed"));
+    research.levels.insert(id("lab/speed"), 2);
+    research.units.insert(id("lab/speed"), 3);
+    research.queue = vec![id("base/t3"), id("lab/speed")];
+    research.banked_seconds = 0.5;
+    research.site = Some(site.clone());
+    let good = || {
+        let mut ledgers = crate::StationLedgers::default();
+        ledgers.open(
+            site.clone(),
+            crate::StationLedger::open(0.0, BTreeMap::new()),
+        );
+        WorldSaveState {
+            research: research.clone(),
+            ledgers,
+            ..state(1, 750)
+        }
+    };
+    assert_eq!(super::check_saved_research(&good(), &tree, &[]), Ok(()));
+    let text = ron::to_string(&research).unwrap();
+    assert_eq!(ron::from_str::<PlayerResearch>(&text).unwrap(), research);
+
+    let refused = |change: &dyn Fn(&mut WorldSaveState), fault: &str| {
+        let mut bad = good();
+        change(&mut bad);
+        assert_eq!(
+            super::check_saved_research(&bad, &tree, &[]),
+            Err(format!("the player's research {fault}")),
+        );
+    };
+    refused(
+        &|state| {
+            state.research.done.insert(id("lab/plating"));
+        },
+        "names the research node 'lab/plating', which is not in the tree",
+    );
+    refused(
+        &|state| {
+            state.research.done.remove(&id("base/t1_core"));
+        },
+        "holds the research node 'base/t2' without 'base/t1_core', which it needs",
+    );
+    refused(
+        &|state| {
+            state.research.units.insert(id("base/t2"), 0);
+        },
+        "keeps units of 'base/t2', which it holds",
+    );
+    refused(
+        &|state| {
+            state.research.levels.insert(id("base/t2"), 1);
+        },
+        "keeps levels of 'base/t2', which does not repeat",
+    );
+    refused(
+        &|state| {
+            state.research.done.remove(&id("lab/speed"));
+        },
+        "keeps levels of 'lab/speed', which is not done",
+    );
+    refused(
+        &|state| {
+            state.research.levels.insert(id("lab/speed"), 0);
+        },
+        "keeps 0 levels of 'lab/speed'",
+    );
+    refused(
+        &|state| {
+            state.research.levels.insert(id("lab/speed"), u32::MAX);
+        },
+        "keeps 4294967295 levels of 'lab/speed'; its level's units do not fit",
+    );
+    refused(
+        &|state| {
+            state.research.units.insert(id("lab/speed"), 16);
+        },
+        "keeps 16 units of 'lab/speed', whose next level takes 16",
+    );
+    refused(
+        &|state| state.research.queue.push(id("lab/speed")),
+        "queues the research node 'lab/speed' twice",
+    );
+    refused(
+        &|state| {
+            state.research.units.clear();
+            state.research.levels.insert(id("lab/speed"), 858_993_458);
+        },
+        "queues the research node 'lab/speed', whose next level's units do not fit",
+    );
+    let lost = GeneratedBodyId::new(SectorCoord::new(2, 0, 0), "lost_station", 0);
+    refused(
+        &|state| state.research.site = Some(lost.clone()),
+        &format!("runs at '{lost}', which has no saved ledger"),
+    );
+    refused(
+        &|state| state.research.site = None,
+        "runs at no station, but the player owns one",
+    );
+}
+
+/// A start grant comes back from a save held alone: `base/t3` granted
+/// without `base/t2`, which stays to research. Load refuses grants that
+/// are not exactly the start role's, a grant the tree does not hold or the
+/// player has done, and a queue that names a granted node.
+#[test]
+fn a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant() {
+    use nova_gameplay::prelude::ResearchNodeDesignId;
+    let tree = GameResearchTree::new(nova_gameplay::test_support::test_research_tree(&[]));
+    let id = |id: &str| ResearchNodeDesignId::from(id);
+    let grants = [id("base/t3")];
+    let research = PlayerResearch::new(&tree, &grants);
+    assert!(research.holds(&id("base/t3")) && !research.holds(&id("base/t2")));
+    let good = || WorldSaveState {
+        research: research.clone(),
+        ..state(1, 750)
+    };
+    assert_eq!(super::check_saved_research(&good(), &tree, &grants), Ok(()));
+    let text = ron::to_string(&research).unwrap();
+    assert_eq!(ron::from_str::<PlayerResearch>(&text).unwrap(), research);
+    let queued = WorldSaveState {
+        research: PlayerResearch {
+            queue: vec![id("base/t2")],
+            ..research.clone()
+        },
+        ..state(1, 750)
+    };
+    assert_eq!(
+        super::check_saved_research(&queued, &tree, &grants),
+        Ok(()),
+        "the granted node's prerequisite is still the player's to research"
+    );
+
+    assert_eq!(
+        super::check_saved_research(&good(), &tree, &[]),
+        Err(
+            "the player's research grants {ResearchNodeDesignId(\"base/t3\")}, but the start \
+             role grants {}"
+                .to_string()
+        )
+    );
+    let refused = |change: &dyn Fn(&mut WorldSaveState), fault: &str| {
+        let mut bad = good();
+        change(&mut bad);
+        assert_eq!(
+            super::check_saved_research(&bad, &tree, &grants),
+            Err(format!("the player's research {fault}")),
+        );
+    };
+    refused(
+        &|state| {
+            state.research.granted.insert(id("lab/plating"));
+        },
+        "grants the research node 'lab/plating', which is not in the tree",
+    );
+    refused(
+        &|state| {
+            state.research.done.insert(id("base/t3"));
+        },
+        "grants the research node 'base/t3', which is done",
+    );
+    refused(
+        &|state| state.research.queue = vec![id("base/t3")],
+        "queues the research node 'base/t3', which it holds",
     );
 }
 

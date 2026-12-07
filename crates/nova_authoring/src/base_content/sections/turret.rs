@@ -401,6 +401,7 @@ fn pdc_turret_prototype(
             name: name.to_string(),
             description: description.to_string(),
             health: TURRET_BASE_HEALTH,
+            density: 1.0,
             advancement,
             draw_weight: 1.0,
             build: recipes::pdc_turret(art.muzzles_at.len() as u32, advancement),

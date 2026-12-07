@@ -26,7 +26,7 @@
 //!
 //! The job takes one live section at a time, the one [`next_strip_section`]
 //! names: the farthest from the berth, the berth port last. When a section's
-//! timer ends, [`plan_section_yield`] plans its parts: they go into the
+//! timer ends, [`plan_strip_step`] plans its parts: they go into the
 //! player's hold, one `Stripped` report is queued, and a
 //! [`SectionStripRequest`] takes the section off. A hold too full for them
 //! holds the job at that section until there is room. Before the berth's
@@ -38,6 +38,15 @@
 //! strip: the player lets go of the dock and the wreck despawns. The job
 //! stops when the player undocks or docks with another hull; every section
 //! already taken stays taken.
+//!
+//! Salvage Recovery pays with each section. The job reads the player's
+//! recovery share when it starts and keeps it in a [`StripRecovery`]; each
+//! section taken pays, by [`plan_strip_step`], the whole parts the sections
+//! taken so far are owed less what they were paid, in the same hold check as
+//! the section's own parts. A held section pays nothing until it fits. A
+//! stopped strip keeps what it paid and drops the fractions; a new strip
+//! counts only the sections still on the hull. The plan and the tiles count
+//! the recovery the strip would pay from here.
 //!
 //! Touch this module when changing what the strip block shows or what Strip
 //! does.
@@ -192,8 +201,8 @@ impl StripPartner<'_> {
     }
 
     /// The facts [`plan_hull_strip`] reads, with the Take all a strip runs
-    /// first.
-    fn hull(&self, loot: LootTake) -> HullStripPartner<'_> {
+    /// first and the recovery it pays.
+    fn hull(&self, loot: LootTake, recovery: StripRecovery) -> HullStripPartner<'_> {
         HullStripPartner {
             living_station: self.living_station,
             owned_station: self.owned_station,
@@ -206,6 +215,7 @@ impl StripPartner<'_> {
                 .collect(),
             loot,
             salvage: self.salvage,
+            recovery,
         }
     }
 
@@ -271,9 +281,24 @@ pub(crate) struct StripSite<'w, 's> {
         ),
         With<SectionMarker>,
     >,
+    tree: Option<Res<'w, GameResearchTree>>,
+    research: Option<Res<'w, PlayerResearch>>,
 }
 
 impl StripSite<'_, '_> {
+    /// The Salvage Recovery a strip that starts now pays: the share the
+    /// player's held research and levels give, none while there is no
+    /// research tree or player research.
+    pub(crate) fn recovery(&self) -> StripRecovery {
+        let share = match (&self.tree, &self.research) {
+            (Some(tree), Some(research)) => {
+                tree.salvage_recovery(&research.held(), &research.levels)
+            }
+            _ => 0.0,
+        };
+        StripRecovery::new(share)
+    }
+
     /// The player ship, or `None` when there is not exactly one.
     pub(crate) fn player(&self) -> Option<Entity> {
         self.player.single().ok().map(|(player, _)| player)
@@ -349,7 +374,9 @@ impl StripSite<'_, '_> {
 /// a dead station's storage and its balance into the player's
 /// ([`InventoryShips::loot`]) that a strip runs first. Returns the partner
 /// as the rule read it beside the verdict: its loot is what a start takes,
-/// or what a [`HullStripRefusalType::NoRoom`] leaves behind.
+/// or what a [`HullStripRefusalType::NoRoom`] leaves behind. The plan pays
+/// from `recovery`: a new one for a strip that would start, or the running
+/// strip's.
 ///
 /// # Panics
 ///
@@ -360,6 +387,7 @@ pub(crate) fn plan_strip_press<'a>(
     ships: &InventoryShips,
     partner: Option<&'a StripPartner<'_>>,
     busy: bool,
+    recovery: StripRecovery,
 ) -> (
     Option<HullStripPartner<'a>>,
     Result<HullStrip, HullStripRefusalType>,
@@ -369,7 +397,7 @@ pub(crate) fn plan_strip_press<'a>(
             .ship_pair()
             .expect("a docked partner has a player ship")
             .own;
-        partner.hull(ships.loot(items, own, partner.entity))
+        partner.hull(ships.loot(items, own, partner.entity), recovery)
     });
     let verdict = plan_hull_strip(hull.as_ref(), busy);
     (hull, verdict)
@@ -620,7 +648,9 @@ pub(crate) fn update_strip_block(
     let player = site.player();
     let job = player.and_then(|player| q_job.get(player).ok());
     let partner = site.partner().filter(StripPartner::recyclable);
-    let (hull, verdict) = plan_strip_press(&items, &ships, partner.as_ref(), job.is_some());
+    let recovery = job.map_or_else(|| site.recovery(), |job| job.recovery.clone());
+    let (hull, verdict) =
+        plan_strip_press(&items, &ships, partner.as_ref(), job.is_some(), recovery);
     let no_room = matches!(verdict, Err(HullStripRefusalType::NoRoom));
     let gate = verdict
         .as_ref()
@@ -801,7 +831,8 @@ fn on_strip_button(_activate: On<Activate>, mut strips: MessageWriter<HullStripC
 /// Apply [`HullStripCommand`]s by the [`plan_strip_press`] rule: take the
 /// partner's whole hold, a dead station's whole storage and its balance into
 /// the player's, as Take all does, then start a [`HullStripJob`] on the
-/// player ship. No section moves until
+/// player ship with the player's Salvage Recovery share as it stands now.
+/// No section moves until
 /// its timer ends. A refusal moves nothing, the loot included, and buzzes.
 pub(crate) fn apply_hull_strip_commands(
     mut messages: MessageReader<HullStripCommand>,
@@ -823,7 +854,7 @@ pub(crate) fn apply_hull_strip_commands(
     };
     let busy = q_player.get(player).expect("the player ship has a root");
     let partner = site.partner();
-    let (hull, verdict) = plan_strip_press(&items, &ships, partner.as_ref(), busy);
+    let (hull, verdict) = plan_strip_press(&items, &ships, partner.as_ref(), busy, site.recovery());
     let strip = match verdict {
         Ok(strip) => strip,
         Err(refusal) => {
@@ -832,7 +863,8 @@ pub(crate) fn apply_hull_strip_commands(
             return;
         }
     };
-    let loot = hull.expect("a planned strip has a docked partner").loot;
+    let hull = hull.expect("a planned strip has a docked partner");
+    let (loot, recovery) = (hull.loot, hull.recovery);
     let partner = partner.expect("a planned strip has a docked partner");
     let pair = ships
         .ship_pair()
@@ -855,9 +887,12 @@ pub(crate) fn apply_hull_strip_commands(
         strip_parts_text(&items, &strip.parts)
     );
     play_menu_select(&mut commands, bank.as_deref());
-    commands
-        .entity(player)
-        .insert(HullStripJob::new(partner.entity, strip.duration_secs, loot));
+    commands.entity(player).insert(HullStripJob::new(
+        partner.entity,
+        strip.duration_secs,
+        loot,
+        recovery,
+    ));
 }
 
 /// Run the player ship's [`HullStripJob`] on the game clock.
@@ -865,8 +900,10 @@ pub(crate) fn apply_hull_strip_commands(
 /// The job stops when the player is no longer docked with its partner. It
 /// picks the next section by [`next_strip_section`] when it has none, or
 /// when its section is gone some other way. When the section's timer ends,
-/// [`plan_section_yield`] plans its parts: on a pause the job holds there;
-/// otherwise the parts go into the hold, one `Stripped` report is queued, and
+/// [`plan_strip_step`] plans its parts with the Salvage Recovery they pay:
+/// on a pause the job holds there and its recovery stays; otherwise the
+/// parts go into the hold, the job takes the recovery after the section,
+/// one `Stripped` report is queued, and
 /// the section comes off by a [`SectionStripRequest`], or, for the berth, by
 /// letting go of the dock and despawning the wreck. Before the berth's parts
 /// the job takes what fits of the wreck's hold and balance, as Take all does,
@@ -987,13 +1024,14 @@ pub(crate) fn advance_hull_strip(
     let (mut own, mut reports) = ships.hold_mut(player);
     // The berth brings the hull's salvage pool, the parts of the sections it
     // lost before: the hull leaves the world with the berth.
-    let planned = if step.section == partner.berth {
-        plan_berth_yield(&items, partner.target(section), partner.salvage, &own)
-    } else {
-        plan_section_yield(&items, partner.target(section), &own)
-    };
-    let parts = match planned {
-        Ok(parts) => parts,
+    let pool = (step.section == partner.berth).then_some(partner.salvage);
+    let planned = plan_strip_step(&items, partner.target(section), pool, &job.recovery, &own);
+    let StripStepYield {
+        parts,
+        recovered,
+        recovery,
+    } = match planned {
+        Ok(step) => step,
         Err(pause) => {
             if job.paused != Some(pause) {
                 info!("strip: held at {}: {pause:?}", step.code);
@@ -1002,12 +1040,20 @@ pub(crate) fn advance_hull_strip(
             return;
         }
     };
+    // The parts go into the hold and the recovery advances in one frame, so a
+    // save sees both or neither.
     for (item, &count) in &parts {
         own.add(&items, item, count);
         *job.yielded.entry(item.clone()).or_insert(0) += count;
     }
+    job.recovery = recovery;
     let text = strip_parts_text(&items, &parts);
-    info!("strip: {} of '{}' gave {text}", step.code, hull.0);
+    info!(
+        "strip: {} of '{}' gave {text}, recovered {}",
+        step.code,
+        hull.0,
+        strip_parts_text(&items, &recovered)
+    );
     reports.0.push(ShipInventoryReport::Stripped {
         hull: hull.0.clone(),
         section: step.code.clone(),

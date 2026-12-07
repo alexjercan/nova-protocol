@@ -1,8 +1,8 @@
 //! Where the Research tree draws each node chip and each needs link.
 //!
 //! The tree reads left to right: a column per tier and depth (T1 core, the
-//! T1 branches, T2 metallurgy, the T2 branches, ...), a row per node in merge
-//! order, each column centred on the tallest one. A link runs from the right
+//! T1 branches, the T2 nodes T2 metallurgy needs, T2 metallurgy, the T2
+//! branches, ...), a row per node in merge order, each column centred on the tallest one. A link runs from the right
 //! edge of a need to the left edge of the node that needs it: across to the
 //! middle of the gap after the need's column, up or down to the node's row,
 //! then across into the node. The links of one need share that gap, so a

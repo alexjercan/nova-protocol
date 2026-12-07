@@ -17,8 +17,8 @@
 //! the lot of 100: one round is worth less than a credit.
 //!
 //! The materials and parts below have no role: no system spends them by
-//! id. A station refines ore into materials (`super::recipes`), a ship
-//! assembles materials into parts, and section build recipes name the
+//! id. A ship or a station refines ore into materials (`super::recipes`), a
+//! ship assembles materials into parts, and section build recipes name the
 //! parts, so a lost section is rebuilt from them and the recipe lint holds
 //! each recipe above its strip value. A material's or a part's price is
 //! derived from its recipe ([`derived_price`]), so a retune of an ore moves
@@ -38,15 +38,16 @@ use nova_gameplay::prelude::{
     ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType, ItemRoleType, RecipeDesign,
 };
 
-/// Iron ore refined at a station: the base of frames, plates and steel.
+/// Iron ore refined on a ship or at a station: the base of frames, plates
+/// and steel.
 pub(crate) const IRON_PLATE: &str = "IronPlate";
-/// Carbon ore refined at a station.
+/// Carbon ore refined on a ship or at a station.
 pub(crate) const GRAPHITE: &str = "Graphite";
-/// Water ice melted at a station.
+/// Water ice melted on a ship or at a station.
 pub(crate) const WATER: &str = "Water";
-/// Stone ore fired with water at a station.
+/// Stone ore fired with water on a ship or at a station.
 pub(crate) const CERAMIC: &str = "Ceramic";
-/// Stone ore reduced with graphite at a station.
+/// Stone ore reduced with graphite on a ship or at a station.
 pub(crate) const SILICON: &str = "Silicon";
 /// Iron plate alloyed with graphite at a T2 station.
 pub(crate) const STEEL: &str = "Steel";
@@ -235,35 +236,35 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
         (
             IRON_PLATE,
             "Iron plate",
-            "Rolled iron, refined from iron ore at a station. Frames, panels, mechanisms and hull plates take it.",
+            "Rolled iron, refined from iron ore on your ship or at a station. Frames, panels, mechanisms and hull plates take it.",
             Material,
             16_000,
         ),
         (
             GRAPHITE,
             "Graphite",
-            "Pure carbon, refined from carbon ore at a station.",
+            "Pure carbon, refined from carbon ore on your ship or at a station.",
             Material,
             16_000,
         ),
         (
             WATER,
             "Water",
-            "Melted and filtered water ice, from a station.",
+            "Melted and filtered water ice, from your ship or a station.",
             Material,
             10_000,
         ),
         (
             CERAMIC,
             "Ceramic",
-            "Stone ore fired with water at a station. Panels, nozzles and capacitors take it.",
+            "Stone ore fired with water on your ship or at a station. Panels, nozzles and capacitors take it.",
             Material,
             20_000,
         ),
         (
             SILICON,
             "Silicon",
-            "Stone ore reduced with graphite at a station. Circuits take it.",
+            "Stone ore reduced with graphite on your ship or at a station. Circuits take it.",
             Material,
             12_000,
         ),

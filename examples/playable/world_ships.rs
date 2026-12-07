@@ -84,7 +84,6 @@
 
 use std::{fmt::Write as _, time::Instant};
 
-use avian3d::dynamics::rigid_body::mass_properties::bevy_heavy::ComputeMassProperties3d;
 #[cfg(feature = "debug")]
 use avian3d::prelude::{Collider, LinearVelocity, Sleeping};
 use bevy::{input::mouse::MouseMotion, prelude::*};
@@ -360,8 +359,7 @@ struct MatrixShip {
     families: Vec<(ShipPartFamilyType, usize)>,
     /// Sections whose part a mod pack authored.
     mod_sections: usize,
-    /// Mass at the density 1 every section spawns with, recounted from the
-    /// colliders avian builds.
+    /// Mass: each section's collider volume times its authored density.
     mass: f32,
     /// Summed drive thrust.
     thrust: f32,
@@ -576,17 +574,7 @@ fn first_seed_with(
             .filter(|section| part(section).source != "base")
             .count();
         let parts: Vec<&ShipPart> = layout.design.sections.iter().map(part).collect();
-        let mass = parts
-            .iter()
-            .map(|part| {
-                part.config
-                    .base
-                    .collider
-                    .unwrap_or_default()
-                    .to_collider()
-                    .mass(1.0)
-            })
-            .sum();
+        let mass = parts.iter().map(|part| part.config.base.mass()).sum();
         let thrust = parts
             .iter()
             .filter_map(|part| match &part.config.kind {

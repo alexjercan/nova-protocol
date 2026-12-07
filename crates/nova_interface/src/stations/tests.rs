@@ -74,6 +74,7 @@ fn stations_app() -> App {
         body("home"),
         Name::new("HOME"),
         StationResearch::default(),
+        StationAdvancement(0.0),
         ShipCredits(500),
         ShipInventory::new(&items, 100_000, []),
         GlobalTransform::from_translation(Vec3::new(400.0, 0.0, 0.0)),

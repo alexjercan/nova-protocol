@@ -20,7 +20,7 @@
 //!    Market an own row sells and a Market row buys; at SHOP Storage they
 //!    Give and Take. HOME reads only: its rows offer nothing. A click on a
 //!    table's area under its rows clears the pick;
-//! 3. Craft in the head's switch: the recipes SHOP's research opens, In
+//! 3. Craft in the head's switch: the recipes SHOP crafts at T2, In
 //!    progress and the Craft panel: Total time, Cost, the batches and Craft,
 //!    then the step chain (Hull plate from the hold's ore is two steps) and
 //!    Raw, the Hull plate asked for over where each input comes from. Max
@@ -207,9 +207,9 @@ mod smoke {
     const PARTNER_ORE: &str = "InventoryRowPartnerIronOre";
     /// The recipe the walk picks on the Craft view.
     const PICKED_RECIPE: &str = "base/hull_plate";
-    /// A Station recipe SHOP's research opens: T2 metallurgy.
+    /// A T2 Station recipe SHOP, a T2 station, crafts.
     const RESEARCHED_RECIPE: &str = "base/steel";
-    /// A Station recipe SHOP's research does not open: the railgun node.
+    /// A T3 Station recipe SHOP's research does not open: the railgun node.
     const UNRESEARCHED_RECIPE: &str = "base/rail_slug";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
@@ -797,8 +797,8 @@ mod smoke {
                     rows.len() > 3,
                     "inventory_sandbox: the recipe table: {rows:?}"
                 );
-                // SHOP holds the waystation's research: steel is listed, the
-                // rail slug its research does not open is not.
+                // SHOP is the T2 waystation: steel is listed, the T3 rail
+                // slug its research does not open is not.
                 for (recipe, listed) in [(RESEARCHED_RECIPE, true), (UNRESEARCHED_RECIPE, false)] {
                     let row = craft_row_name(&RecipeDesignId::from(recipe));
                     assert_eq!(

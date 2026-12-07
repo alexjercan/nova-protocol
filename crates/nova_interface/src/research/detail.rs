@@ -1,16 +1,15 @@
-//! The Research pane's detail panel. With nothing picked it is the shown
-//! station's research: its name and tier, the Bonuses, and the Packs, each
-//! what the queue still spends as an `xN` need tile beside what the hold
-//! has. A picked node shows its state, place, units and time, its
-//! Effects, and, while not done, the Research section: the share bar with
+//! The Research pane's detail panel. With nothing picked it is the
+//! research at the site: its name and tier, the Bonuses there, and the
+//! Packs, each what the queue still spends as an `xN` need tile beside what
+//! the site's hold has. A picked node shows its state, level, place, units
+//! and time, its Effects, and, while not Done, the Research section: the share bar with
 //! Research or Cancel, First, Up and Down for a queued node, and the pack
 //! card of its units not done.
 
 use bevy::{prelude::*, ui_widgets::Activate};
-use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
-use nova_world_base::prelude::StationLedgerCommand;
+use nova_world_base::prelude::ResearchCommand;
 
 use super::{
     clock_text, percent_done, percent_text, stat_word, NodeRow, NodeStateType, PackNeed,
@@ -39,10 +38,10 @@ const MOVES: [(ResearchMoveType, &str, &str); 3] = [
 /// The width of the Packs block's Have column.
 const PACK_HAVE_W: f32 = 64.0;
 
-/// A picked node at the shown station.
+/// A picked node, run at the site.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NodeDetail {
-    pub(crate) station: GeneratedBodyId,
+    /// The site's name.
     pub(crate) station_name: String,
     pub(crate) row: NodeRow,
     /// What Research on the node adds to the queue: the node and the
@@ -50,7 +49,7 @@ pub(crate) struct NodeDetail {
     pub(crate) adds: usize,
     /// Each of [`MOVES`] has a place to go.
     pub(crate) moves: [bool; 3],
-    /// What the node gives the station, each with its kind.
+    /// What the node gives every owned station, each with its kind.
     pub(crate) effects: Vec<(String, &'static str)>,
     /// The pack card's needs.
     pub(crate) packs: Vec<PackNeed>,
@@ -59,7 +58,7 @@ pub(crate) struct NodeDetail {
 /// What the detail panel shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ResearchDetailView {
-    /// Nothing picked: the station's research.
+    /// Nothing picked: the research at the site.
     Station(StationResearchView),
     /// A picked node.
     Node(NodeDetail),
@@ -76,11 +75,10 @@ pub(crate) fn research_detail(
     };
     let queued = row.state.place().is_some();
     ResearchDetailView::Node(NodeDetail {
-        adds: reads.adds(&view.id, &row.id),
-        moves: MOVES.map(|(to, ..)| queued && reads.moved(&view.id, &row.id, to).is_some()),
+        adds: reads.adds(&row.id),
+        moves: MOVES.map(|(to, ..)| queued && reads.moved(&row.id, to).is_some()),
         effects: reads.effects(&row.id),
         packs: reads.unit_packs(&view.id, &row),
-        station: view.id,
         station_name: view.name,
         row,
     })
@@ -90,7 +88,7 @@ pub(crate) fn research_detail(
 /// `progress`: the unit's time left over its time while it runs, else the
 /// unit's time alone, and the arrow's progress.
 pub(crate) fn unit_words(row: &NodeRow, progress: f32) -> (String, String, Option<f32>) {
-    let unit = row.unit_secs.round().max(0.0) as u32;
+    let unit = row.unit_secs.ceil().max(0.0) as u32;
     if row.state == NodeStateType::Running {
         let left = ((1.0 - progress) * row.unit_secs).ceil().max(0.0) as u32;
         (format!("{left} s"), format!("of {unit} s"), Some(progress))
@@ -112,8 +110,8 @@ pub(crate) fn spawn_research_detail(
     }
 }
 
-/// The station's research: its name with its tier at the right, its
-/// Bonuses and its Packs.
+/// The research at the site: its name with its tier at the right, the
+/// Bonuses there and the Packs.
 fn spawn_station(
     panel: &mut ChildSpawnerCommands,
     view: &StationResearchView,
@@ -206,8 +204,8 @@ fn pack_have() -> Node {
     }
 }
 
-/// A picked node: its head, place, units and time, Effects, and the
-/// Research section while it is not done.
+/// A picked node: its head, level, place, units and time, Effects, and the
+/// Research section while it is not Done.
 fn spawn_node(
     panel: &mut ChildSpawnerCommands,
     view: &NodeDetail,
@@ -229,6 +227,9 @@ fn spawn_node(
             ..default()
         })
         .with_children(|kv| {
+            if row.repeats && row.level >= 1 {
+                spawn_kv(kv, "Level", text(row.level.to_string(), TextRole::Value));
+            }
             if let Some(place) = row.state.place() {
                 spawn_kv(kv, "Place", text(place.to_string(), TextRole::Value));
             }
@@ -242,10 +243,7 @@ fn spawn_node(
                     kv,
                     "Time left",
                     (
-                        ResearchLeft {
-                            station: None,
-                            node: row.id.clone(),
-                        },
+                        ResearchLeft(row.id.clone()),
                         text(clock_text(row.left_secs(progress)), TextRole::Value),
                     ),
                 );
@@ -327,7 +325,6 @@ fn spawn_research(
                     ResearchPercent(row.id.clone()),
                     text(percent_done(row.fraction(progress)), TextRole::Value),
                 ));
-                let station = view.station.clone();
                 let node = row.id.clone();
                 if queued {
                     gated_verb(
@@ -338,11 +335,8 @@ fn spawn_research(
                     )
                     .observe(
                         move |_activate: On<Activate>,
-                              mut writer: MessageWriter<StationLedgerCommand>| {
-                            writer.write(StationLedgerCommand::CancelResearch {
-                                station: station.clone(),
-                                node: node.clone(),
-                            });
+                              mut writer: MessageWriter<ResearchCommand>| {
+                            writer.write(ResearchCommand::Cancel { node: node.clone() });
                         },
                     );
                 } else {
@@ -354,11 +348,8 @@ fn spawn_research(
                     )
                     .observe(
                         move |_activate: On<Activate>,
-                              mut writer: MessageWriter<StationLedgerCommand>| {
-                            writer.write(StationLedgerCommand::Research {
-                                station: station.clone(),
-                                node: node.clone(),
-                            });
+                              mut writer: MessageWriter<ResearchCommand>| {
+                            writer.write(ResearchCommand::Research { node: node.clone() });
                         },
                     );
                 }
@@ -374,7 +365,6 @@ fn spawn_research(
                 })
                 .with_children(|line| {
                     for ((to, label, name), live) in MOVES.into_iter().zip(view.moves) {
-                        let station = view.station.clone();
                         let node = row.id.clone();
                         let gate = if live {
                             VerbGate::Ready
@@ -384,9 +374,8 @@ fn spawn_research(
                         gated_verb(line, name.to_string(), ButtonSpec::control(label), gate)
                             .observe(
                                 move |_activate: On<Activate>,
-                                      mut writer: MessageWriter<StationLedgerCommand>| {
-                                    writer.write(StationLedgerCommand::MoveResearch {
-                                        station: station.clone(),
+                                      mut writer: MessageWriter<ResearchCommand>| {
+                                    writer.write(ResearchCommand::Move {
                                         node: node.clone(),
                                         to,
                                     });

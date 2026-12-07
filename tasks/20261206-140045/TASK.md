@@ -150,8 +150,8 @@
 
 ## T3+ specialization
 - Capital Hulls unlocks new structural section types. Capital Thrust
-  already unlocks the capital thruster, and T3 Composites unlocks T3
-  stations. Remove the Capital Drives and Capital Yards placeholders.
+  already unlocks the capital thruster, and T3 Composites marks the first
+  T3 research. Remove the Capital Drives and Capital Yards placeholders.
 - Rail Focus reduces firing-ship recoil. Rail Battery shortens railgun
   reloads. Both follow Railgun; neither requires the other. The
   repeatable branches are unchanged.
@@ -173,6 +173,22 @@
   otherwise lost, never more than the original inputs.
 - Approval is for the design values, not a claim that they shipped or
   that they were tuned through gameplay. No game code or content changed.
+
+## Research band revision (2026-12-07)
+- Owner: no station-tier unlock or upgrade. T2 Metallurgy and T3
+  Composites mark the first nodes of research T2 and T3. They unlock
+  Advanced and Expert research-pack crafting at every owned station,
+  lower tiers too. The earlier "Grants Station T2/T3" notes were wrong.
+- A station's tier comes from its advancement only: T2 from 0.25, T3
+  from 0.5. Native NPC tiers and station recipe access do not depend on
+  player milestones.
+- Steel and Electronics are T1 research; T2 Metallurgy needs both
+  directly. Armor Plate follows T2 Metallurgy, not Steel directly; Steel
+  stays its recipe input. Armored Hulls needs Armor Plate only.
+- Every other node of a band needs its marker, and a marker needs only
+  lower bands. T3 Composites needs only Composite (T2).
+- Page data check: 43 nodes, 51 edges, no band fault. Headless Chromium
+  at 1920x1080: Steel in T1 feeds T2 Metallurgy; no console errors.
 
 ## Done when
 - The page in this directory shows the rules above in the graph, node

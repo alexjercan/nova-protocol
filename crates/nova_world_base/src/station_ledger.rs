@@ -22,18 +22,22 @@
 //!   slot; [`StationLedgerCommand::BuySlot`] buys the next at its price
 //!   ([`StationEconomyRule::next_slot_price_cr`]), with no limit on the
 //!   count. A slot's batch time follows the
-//!   station's research: [`ResearchStatType::CraftTime`] for a Station
-//!   recipe and [`ResearchStatType::AmmoTime`] for a recipe that makes Ammo
-//!   ([`batch_seconds`]).
-//! - Research, after production on the same stretch: the head of the
-//!   research queue (`research_queue`) runs one unit at a time on the
-//!   station's own clock (`research_banked_seconds`), from the station's own
-//!   hold. A unit eats its packs when its unit time ends; while the hold is
-//!   short of one unit's packs the clock banks nothing. When a node's units
-//!   are done it joins the station's [`StationResearch`] and leaves the
-//!   queue, and the next node is the head. Units done stay per node
-//!   (`research_units`) through a Cancel or a move. No bonus changes
-//!   research time.
+//!   research at the station, its own and the player's
+//!   ([`PlayerResearch::at_station`]): [`ResearchStatType::CraftTime`] for
+//!   every batch and [`ResearchStatType::AmmoTime`] also for a recipe that
+//!   makes Ammo ([`batch_seconds`]).
+//! - Research, after production on the same stretch, only at the player's
+//!   research site ([`PlayerResearch::site`]): the head of the player's
+//!   queue runs one unit at a time on the site's own clock, from the site's
+//!   own hold. A unit eats its packs when its unit time ends; while the hold
+//!   is short of one unit's packs the clock banks nothing. When a node's
+//!   next level's units are done it leaves the queue and joins the player's
+//!   done set, or gains a level when it is done and repeats, and the next
+//!   node is the head. Units done stay per node through a Cancel, a move or
+//!   a site change. The player's [`ResearchStatType::ResearchTime`] scales
+//!   each unit's time. A settle moves the station's storage cap to the
+//!   [`ResearchStatType::StorageCap`] bonus at the station, the player's
+//!   levels included.
 //! - Runs, only while the station stands frozen ([`SettleModeType::Frozen`]):
 //!   each worker with a timetable starts its run again when Repeat lets it
 //!   and the run has work, paying its job fee from the balance, and the run
@@ -46,8 +50,11 @@
 //!
 //! A ledger settles live every frame ([`settle_live_ledgers`], production
 //! and research, no runs), when its station thaws ([`settle_thawed_ledgers`], the frozen
-//! stretch with its runs; a run still in flight yields at once), and when a
-//! [`StationLedgerCommand`] reads it. A frozen station's settle writes
+//! stretch with its runs; a run still in flight yields at once), when a
+//! [`StationLedgerCommand`] or a [`ResearchCommand`] reads it, and, while
+//! the research site stands frozen, every frame
+//! ([`settle_frozen_research_site`]), so the player's research lands on
+//! time. A frozen station's settle writes
 //! through to its record ([`FrozenSectors::station_mut`]); a record a cell
 //! job or a save still shares refuses the write, and the command that read
 //! it changes nothing.
@@ -55,7 +62,9 @@
 //! A ledger opens when a station turns owned ([`open_owned_ledgers`]) with
 //! one empty production slot and a target list of the station's market
 //! targets plus each other item it holds at zero, and
-//! closes when the station is destroyed. The station hands its workers over
+//! closes when the station is destroyed. While no station is the research
+//! site, the station that turns owned becomes it; a destroyed site stops
+//! being it. The station hands its workers over
 //! as it opens: each worker assigned to it, live or frozen, joins the books
 //! with Repeat on ([`StationLedgers::enlist`]), and a worker the player
 //! hired from it ends its hire and stays in the fleet as the player's own
@@ -112,17 +121,18 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::{
     apply_visit_trades, keep_shortfall, research_queue_adds, research_queue_cancel,
-    research_queue_move, trade_load, Allegiance, CraftSiteType, CraftStationAt, GameItems,
-    GamePriceTable, GameRecipes, GameResearchTree, HireContract, HireOrderType, ItemCategoryType,
-    ItemDesignId, ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker,
-    PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId,
+    research_queue_move, trade_load, Allegiance, CraftStationAt, GameItems, GamePriceTable,
+    GameRecipes, GameResearchTree, HireContract, HireOrderType, ItemCategoryType, ItemDesignId,
+    ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
+    PlayerResearch, PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId,
     ResearchMoveType, ResearchNodeDesignId, ResearchStatType, ShipCredits, ShipInventory,
-    ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationAssignment,
-    StationBuilds, StationEconomyRule, StationMarker, StationResearch, StationStorage, TradeIntent,
-    TradeKeepType, TraderMarket, WorkerRunType, WorldClock,
+    ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationAdvancement,
+    StationAssignment, StationBuilds, StationEconomyRule, StationMarker, StationResearch,
+    StationStorage, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType, WorldClock,
 };
 use nova_scenario::prelude::{
-    ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, OwnedHullIdAllocator, SwitchWorkerLeft,
+    ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, GameStartRoles, OpenWorldSession,
+    OwnedHullIdAllocator, SwitchWorkerLeft,
 };
 use nova_ship::prelude::{
     cancel_ship_order, AIFollow, AISpaceshipMarker, DockedShip, DockingReleaseRequest,
@@ -223,15 +233,6 @@ pub struct StationLedger {
     /// The markets the station's traders sold at, by market id, as they
     /// last saw them: a frozen trader's run trades here.
     pub markets: BTreeMap<GeneratedBodyId, MarketMemory>,
-    /// The research queue in the player's order, each node once; the first
-    /// is the head and runs. Every node's prerequisites are done or ahead
-    /// of it.
-    pub research_queue: Vec<ResearchNodeDesignId>,
-    /// Units done per node not yet done, kept through a Cancel or a move.
-    pub research_units: BTreeMap<ResearchNodeDesignId, u32>,
-    /// The station's research clock: play seconds banked toward the head's
-    /// next unit. Back to zero when the head changes or waits.
-    pub research_banked_seconds: f64,
 }
 
 impl StationLedger {
@@ -244,22 +245,24 @@ impl StationLedger {
             slots: vec![ProductionSlot::default()],
             keep,
             markets: BTreeMap::new(),
-            research_queue: Vec::new(),
-            research_units: BTreeMap::new(),
-            research_banked_seconds: 0.0,
         }
     }
 
     /// How far slot `slot` is through its batch at play second `now`, 0 to
     /// 1: the banked time plus the time since the last settle, over the
-    /// batch time ([`batch_seconds`]). 0 while the slot runs nothing, is not
-    /// bought, or the station's hold (`hold`) lacks a batch's inputs or its
-    /// output's room. The Production tab reads it between settles, so its
-    /// bars move each frame.
+    /// batch time ([`batch_seconds`]) under the research at the station
+    /// (`set`). 0 while the slot runs nothing, is not bought, or the
+    /// station's hold (`hold`) lacks a batch's inputs or its output's room.
+    /// The Production tab reads it between settles, so its bars move each
+    /// frame.
     pub fn slot_progress(
         &self,
         slot: usize,
-        (hold, held): (&ShipInventory, &StationResearch),
+        (hold, set, levels): (
+            &ShipInventory,
+            &BTreeSet<ResearchNodeDesignId>,
+            &BTreeMap<ResearchNodeDesignId, u32>,
+        ),
         now: f64,
         (recipes, items, tree): (&GameRecipes, &GameItems, &GameResearchTree),
     ) -> f32 {
@@ -273,69 +276,52 @@ impl StationLedger {
             return 0.0;
         }
         let banked = slot.banked_seconds + (now - self.settled_at).max(0.0);
-        let duration = batch_seconds(recipe, held, items, tree).max(f64::EPSILON);
+        let duration = batch_seconds(recipe, set, levels, items, tree).max(f64::EPSILON);
         (banked / duration).fract() as f32
-    }
-
-    /// The units done of research node `node`: all of them once the
-    /// station holds it (`held`), else those its books keep.
-    pub fn research_units_of(
-        &self,
-        tree: &GameResearchTree,
-        held: &StationResearch,
-        node: &ResearchNodeDesignId,
-    ) -> u32 {
-        if held.0.contains(node) {
-            return tree.get(node).map_or(0, |design| design.units);
-        }
-        self.research_units.get(node).copied().unwrap_or(0)
-    }
-
-    /// How far the head's running unit is at play second `now`, 0 to 1:
-    /// the banked time plus the time since the last settle, over its unit
-    /// time. 0 while the queue is empty or the hold (`hold`) lacks a unit's
-    /// packs. The Research tab reads it between settles.
-    pub fn research_progress(
-        &self,
-        hold: &ShipInventory,
-        now: f64,
-        tree: &GameResearchTree,
-    ) -> f32 {
-        let Some(node) = self.research_queue.first().and_then(|id| tree.get(id)) else {
-            return 0.0;
-        };
-        if !unit_fits(&node.packs, hold) {
-            return 0.0;
-        }
-        let banked = self.research_banked_seconds + (now - self.settled_at).max(0.0);
-        let unit = f64::from(node.unit_secs).max(f64::EPSILON);
-        (banked / unit).min(1.0) as f32
     }
 }
 
-/// One batch of `recipe` in a Production slot of a station that holds
-/// `held`, in seconds: the recipe's time moved by the set's
-/// [`ResearchStatType::CraftTime`] bonus for a Station recipe, and by its
-/// [`ResearchStatType::AmmoTime`] bonus for a recipe whose output is Ammo.
+/// How far the head of the player's research queue is through its running
+/// unit at play second `now`, 0 to 1: the banked time plus the time since
+/// the research site's last settle (`site`), over its unit time. 0 while
+/// the queue is empty or the site's hold (`hold`) lacks a unit's packs.
+/// The Research tab reads it between settles.
+pub fn research_progress(
+    research: &PlayerResearch,
+    (site, hold): (&StationLedger, &ShipInventory),
+    now: f64,
+    tree: &GameResearchTree,
+) -> f32 {
+    let Some(node) = research.queue.first().and_then(|id| tree.get(id)) else {
+        return 0.0;
+    };
+    if !unit_fits(&node.packs, hold) {
+        return 0.0;
+    }
+    let banked = research.banked_seconds + (now - site.settled_at).max(0.0);
+    let unit = research.unit_secs(tree, node).max(f64::EPSILON);
+    (banked / unit).min(1.0) as f32
+}
+
+/// One batch of `recipe` in a Production slot of a station whose research,
+/// its own and the player's, is `set` at the player's `levels`, in
+/// seconds: the recipe's time scaled by the [`ResearchStatType::CraftTime`]
+/// scale, and also by the [`ResearchStatType::AmmoTime`] scale for a recipe
+/// whose output is Ammo ([`GameResearchTree::scale`]). The batch runs at the
+/// station, so a recipe that also runs on a ship takes the same scale.
 pub fn batch_seconds(
     recipe: &RecipeDesign,
-    held: &StationResearch,
+    set: &BTreeSet<ResearchNodeDesignId>,
+    levels: &BTreeMap<ResearchNodeDesignId, u32>,
     items: &GameItems,
     tree: &GameResearchTree,
 ) -> f64 {
-    let mut seconds = f64::from(recipe.duration_secs);
-    if matches!(recipe.site, CraftSiteType::Station { .. }) {
-        seconds *= percent_factor(tree.bonus(&held.0, ResearchStatType::CraftTime));
-    }
+    let mut seconds =
+        f64::from(recipe.duration_secs) * tree.scale(set, levels, ResearchStatType::CraftTime);
     if items.design(&recipe.output.0).category == ItemCategoryType::Ammo {
-        seconds *= percent_factor(tree.bonus(&held.0, ResearchStatType::AmmoTime));
+        seconds *= tree.scale(set, levels, ResearchStatType::AmmoTime);
     }
     seconds
-}
-
-/// The factor of a change of `percent`: -10 is 0.9.
-fn percent_factor(percent: i32) -> f64 {
-    f64::from(100 + percent) / 100.0
 }
 
 /// Whether `hold` covers the packs of one research unit.
@@ -683,8 +669,20 @@ fn legs_seconds(rule: &StationEconomyRule, from: Meters3, to: Meters3) -> f64 {
     2.0 * f64::from(from.distance(to).get()) / f64::from(rule.worker_cruise_mps)
 }
 
-/// Settle `ledger` to `now` over the station's `hold`, `credits` and
-/// researched set `held`. See the module docs for what a step does.
+/// The research a settle reads and runs: the station's own set, the
+/// player's research, and whether the station is the player's research
+/// site, where the player's queue runs.
+pub struct SettleResearch<'a> {
+    /// The station's own set.
+    pub own: &'a StationResearch,
+    /// The player's research.
+    pub player: &'a mut PlayerResearch,
+    /// The station is [`PlayerResearch::site`].
+    pub site: bool,
+}
+
+/// Settle `ledger` to `now` over the station's `hold` and `credits`, and
+/// the `research` at it. See the module docs for what a step does.
 ///
 /// # Panics
 ///
@@ -695,7 +693,7 @@ pub fn settle_ledger(
     ledger: &mut StationLedger,
     hold: &mut ShipInventory,
     credits: &mut u32,
-    held: &mut StationResearch,
+    research: SettleResearch<'_>,
     now: f64,
     world: SettleWorld<'_>,
     mode: SettleModeType,
@@ -705,21 +703,40 @@ pub fn settle_ledger(
         "station ledger: settling to {now} s, before its settle clock {} s",
         ledger.settled_at
     );
+    let SettleResearch { own, player, site } = research;
     let mut report = SettleReport::default();
     if mode == SettleModeType::Live {
         // The player can watch a live line, so it settles to `now` itself:
         // each batch lands on the frame its duration ends.
         let dt = now - ledger.settled_at;
-        produce(ledger, hold, held, dt, world, &mut report);
-        research(ledger, hold, held, dt, world, &mut report);
+        produce(
+            ledger,
+            hold,
+            (&player.at_station(own), &player.levels),
+            dt,
+            world,
+            &mut report,
+        );
+        if site {
+            run_research(ledger.settled_at, player, hold, dt, world, &mut report);
+        }
         ledger.settled_at = now;
         return report;
     }
     let step = f64::from(world.table.stations.settle_step_seconds);
     while ledger.settled_at + step <= now {
         let at = ledger.settled_at + step;
-        produce(ledger, hold, held, step, world, &mut report);
-        research(ledger, hold, held, step, world, &mut report);
+        produce(
+            ledger,
+            hold,
+            (&player.at_station(own), &player.levels),
+            step,
+            world,
+            &mut report,
+        );
+        if site {
+            run_research(ledger.settled_at, player, hold, step, world, &mut report);
+        }
         run_workers(ledger, hold, credits, at, world, &mut report);
         ledger.settled_at = at;
         report.steps += 1;
@@ -771,7 +788,10 @@ fn yield_in_flight(
 fn produce(
     ledger: &mut StationLedger,
     hold: &mut ShipInventory,
-    held: &StationResearch,
+    held: (
+        &BTreeSet<ResearchNodeDesignId>,
+        &BTreeMap<ResearchNodeDesignId, u32>,
+    ),
     dt: f64,
     world: SettleWorld<'_>,
     report: &mut SettleReport,
@@ -785,7 +805,10 @@ fn produce(
 fn produce_slot(
     slot: &mut ProductionSlot,
     hold: &mut ShipInventory,
-    held: &StationResearch,
+    (set, levels): (
+        &BTreeSet<ResearchNodeDesignId>,
+        &BTreeMap<ResearchNodeDesignId, u32>,
+    ),
     dt: f64,
     world: SettleWorld<'_>,
     report: &mut SettleReport,
@@ -795,7 +818,7 @@ fn produce_slot(
         return;
     };
     let recipe = world.recipes.design(id);
-    let duration = batch_seconds(recipe, held, world.items, world.tree);
+    let duration = batch_seconds(recipe, set, levels, world.items, world.tree);
     slot.banked_seconds += dt;
     loop {
         if !batch_fits(recipe, hold, world.items) {
@@ -815,61 +838,61 @@ fn produce_slot(
     }
 }
 
-/// Put `queue` in place of `ledger`'s research queue. A new head starts its
-/// next unit afresh: the time banked toward the old head's unit goes, its
-/// units and the packs stay.
-fn set_research_queue(ledger: &mut StationLedger, queue: Vec<ResearchNodeDesignId>) {
-    if queue.first() != ledger.research_queue.first() {
-        ledger.research_banked_seconds = 0.0;
-    }
-    ledger.research_queue = queue;
-}
-
-/// Run the research queue's head for `dt` seconds after the settle clock:
-/// the clock banks the time, then each unit the banked time covers eats
-/// its packs from `hold`. A node whose units are done joins `held` and
-/// leaves the queue; the time after it ended runs the next head.
-fn research(
-    ledger: &mut StationLedger,
+/// Run the head of the player's research queue for `dt` seconds after the
+/// site's settle clock `settled_at`: the clock banks the time, then each
+/// unit the banked time covers eats its packs from the site's `hold`. A
+/// unit takes [`PlayerResearch::unit_secs`]. A node whose next level's
+/// units ([`PlayerResearch::next_units`]) are done leaves the queue and
+/// joins the done set, or gains a level when done; the time after it ended
+/// runs the next head.
+fn run_research(
+    settled_at: f64,
+    player: &mut PlayerResearch,
     hold: &mut ShipInventory,
-    held: &mut StationResearch,
     dt: f64,
     world: SettleWorld<'_>,
     report: &mut SettleReport,
 ) {
     let mut left = dt;
     loop {
-        let Some(id) = ledger.research_queue.first().cloned() else {
-            ledger.research_banked_seconds = 0.0;
+        let Some(id) = player.queue.first().cloned() else {
+            player.banked_seconds = 0.0;
             return;
         };
         let node = world.tree.get(&id).unwrap_or_else(|| {
             panic!("station ledger: the queued research node '{id}' is not in the tree")
         });
-        let unit = f64::from(node.unit_secs);
+        let unit = player.unit_secs(world.tree, node);
+        let target = player.next_units(world.tree, &id).unwrap_or_else(|| {
+            panic!("station ledger: the queued research node '{id}' has no next level")
+        });
         if !unit_fits(&node.packs, hold) {
             // Short of packs: the head waits and the clock banks nothing.
-            ledger.research_banked_seconds = 0.0;
+            player.banked_seconds = 0.0;
             return;
         }
-        if ledger.research_banked_seconds + left < unit {
-            ledger.research_banked_seconds += left;
+        if player.banked_seconds + left < unit {
+            player.banked_seconds += left;
             return;
         }
-        left -= unit - ledger.research_banked_seconds;
-        ledger.research_banked_seconds = 0.0;
+        left -= unit - player.banked_seconds;
+        player.banked_seconds = 0.0;
         for (item, count) in &node.packs {
             hold.remove(item, *count);
         }
         report.units += 1;
-        let units = ledger.research_units.entry(id.clone()).or_insert(0);
+        let units = player.units.entry(id.clone()).or_insert(0);
         *units += 1;
-        if *units >= node.units {
-            ledger.research_units.remove(&id);
-            ledger.research_queue.remove(0);
-            held.0.insert(id);
+        if *units >= target {
+            player.units.remove(&id);
+            player.queue.remove(0);
+            if !player.done.insert(id.clone()) {
+                // Load and Research refuse a level past `next_units`, so
+                // the count fits.
+                *player.levels.entry(id).or_insert(0) += 1;
+            }
             report.nodes += 1;
-            report.node_done_at = Some(ledger.settled_at + dt - left);
+            report.node_done_at = Some(settled_at + dt - left);
         }
     }
 }
@@ -1165,37 +1188,6 @@ pub enum StationLedgerCommand {
         /// The station.
         station: GeneratedBodyId,
     },
-    /// Add research node `node` to the end of the station's research queue,
-    /// its prerequisites that are neither done nor queued ahead of it
-    /// ([`research_queue_adds`]). Each resumes from the units its books
-    /// keep. Works from anywhere; refused for a node the tree lacks, the
-    /// station holds or the queue holds.
-    Research {
-        /// The station.
-        station: GeneratedBodyId,
-        /// A node of the tree.
-        node: ResearchNodeDesignId,
-    },
-    /// Take queued node `node` out of the research queue with every queued
-    /// node that needs it ([`research_queue_cancel`]); their units stay.
-    /// Refused for a node not queued.
-    CancelResearch {
-        /// The station.
-        station: GeneratedBodyId,
-        /// A queued node.
-        node: ResearchNodeDesignId,
-    },
-    /// Move queued node `node` `to` its new place, with the queued nodes
-    /// its move takes along ([`research_queue_move`]); no unit changes.
-    /// Refused when the move has no place to go.
-    MoveResearch {
-        /// The station.
-        station: GeneratedBodyId,
-        /// A queued node.
-        node: ResearchNodeDesignId,
-        /// Where it goes.
-        to: ResearchMoveType,
-    },
     /// Home the live fleet ship `ship` at the station: it leaves the fleet
     /// and joins the books on Idle with Repeat on, free, and flies home to
     /// dock and wait for a [`Self::Job`]. A hired ship takes its contract
@@ -1290,9 +1282,6 @@ impl StationLedgerCommand {
             | Self::Make { station, .. }
             | Self::BuySlot { station, .. }
             | Self::Settle { station }
-            | Self::Research { station, .. }
-            | Self::CancelResearch { station, .. }
-            | Self::MoveResearch { station, .. }
             | Self::Assign { station, .. }
             | Self::Job { station, .. }
             | Self::Ore { station, .. }
@@ -1301,6 +1290,46 @@ impl StationLedgerCommand {
             | Self::Hire { station, .. } => station,
         }
     }
+}
+
+/// A change to the player's research ([`PlayerResearch`]). Each settles the
+/// research site's books first, live or frozen, so the queue runs to now
+/// before it changes. Works from anywhere; a refusal changes nothing.
+#[derive(Message, Clone, Debug, PartialEq)]
+pub enum ResearchCommand {
+    /// Run the queue at owned station `station`: the old site's banked
+    /// time goes, every unit done stays. Refused for a station the player
+    /// does not own.
+    Site {
+        /// The station.
+        station: GeneratedBodyId,
+    },
+    /// Add research node `node` to the end of the queue, its prerequisites
+    /// that are neither done nor queued ahead of it
+    /// ([`research_queue_adds`]). Each resumes from its kept units. A done
+    /// node that repeats queues its next level. Refused for a node the tree
+    /// lacks, the queue holds, the player is granted, or the player has done
+    /// and does not repeat ([`PlayerResearch::researchable`]).
+    Research {
+        /// A node of the tree.
+        node: ResearchNodeDesignId,
+    },
+    /// Take queued node `node` out of the queue with every queued node that
+    /// needs it ([`research_queue_cancel`]); their units stay. Refused for a
+    /// node not queued.
+    Cancel {
+        /// A queued node.
+        node: ResearchNodeDesignId,
+    },
+    /// Move queued node `node` `to` its new place, with the queued nodes its
+    /// move takes along ([`research_queue_move`]); no unit changes. Refused
+    /// when the move has no place to go.
+    Move {
+        /// A queued node.
+        node: ResearchNodeDesignId,
+        /// Where it goes.
+        to: ResearchMoveType,
+    },
 }
 
 /// The ledger systems: open, settle and command. `StationFleetPlugin` adds
@@ -1317,6 +1346,8 @@ pub struct StationLedgerSystems;
 pub(crate) fn build(app: &mut App) {
     app.init_resource::<StationLedgers>();
     app.add_message::<StationLedgerCommand>();
+    app.add_message::<ResearchCommand>();
+    app.init_resource::<PlayerResearch>();
     app.add_systems(
         Update,
         (
@@ -1324,7 +1355,9 @@ pub(crate) fn build(app: &mut App) {
             own_station_workers,
             settle_thawed_ledgers,
             settle_live_ledgers,
+            settle_frozen_research_site,
             apply_station_ledger_commands,
+            apply_research_commands,
             run_homed_hire_shifts,
             derive_researched_builds,
         )
@@ -1385,8 +1418,9 @@ type OwnedStations<'w, 's> = Query<
         &'static GeneratedBodyId,
         &'static mut ShipInventory,
         &'static mut ShipCredits,
-        &'static mut StationResearch,
+        &'static StationResearch,
         &'static mut StationStorage,
+        &'static StationAdvancement,
     ),
     (With<StationMarker>, With<OwnedStationMarker>),
 >;
@@ -1397,7 +1431,8 @@ type OwnedStations<'w, 's> = Query<
 /// assigned to the station joins the books with Repeat on. A fleet escort the player hired from it ends its hire
 /// and stays in the fleet as the player's own ship, off the station's
 /// roster. A station whose books are open already, as a fixture opens
-/// them, hands nothing over again.
+/// them, hands nothing over again. While no station is the research site,
+/// the station becomes it.
 ///
 /// # Panics
 ///
@@ -1411,6 +1446,7 @@ pub(crate) fn open_owned_ledgers(
     mut commands: Commands,
     clock: Res<WorldClock>,
     mut ledgers: ResMut<StationLedgers>,
+    mut research: ResMut<PlayerResearch>,
     stations: Query<
         (&GeneratedBodyId, Option<&TraderMarket>, &ShipInventory),
         (Added<OwnedStationMarker>, With<StationMarker>),
@@ -1436,7 +1472,12 @@ pub(crate) fn open_owned_ledgers(
         for (item, _) in hold.stacks() {
             keep.entry(item.clone()).or_insert(0);
         }
-        if !ledgers.open(id.clone(), StationLedger::open(clock.play_seconds, keep)) {
+        let opened = ledgers.open(id.clone(), StationLedger::open(clock.play_seconds, keep));
+        if research.site.is_none() {
+            info!("station ledger: '{id}' is the research site");
+            research.site = Some(id.clone());
+        }
+        if !opened {
             continue;
         }
         info!(
@@ -1550,13 +1591,15 @@ pub(crate) fn settle_thawed_ledgers(
     research: Option<Res<GameResearchTree>>,
     table: Res<GamePriceTable>,
     mut ledgers: ResMut<StationLedgers>,
+    mut player: ResMut<PlayerResearch>,
     mut stations: Query<
         (
             &GeneratedBodyId,
             &mut ShipInventory,
             &mut ShipCredits,
-            &mut StationResearch,
+            &StationResearch,
             &mut StationStorage,
+            &StationAdvancement,
         ),
         (
             With<StationMarker>,
@@ -1573,18 +1616,19 @@ pub(crate) fn settle_thawed_ledgers(
         tree: research.as_deref().unwrap_or(&no_tree),
         table: &table.0,
     };
-    for (id, mut hold, mut credits, held, storage) in &mut stations {
+    for (id, mut hold, mut credits, own, storage, advancement) in &mut stations {
         let Some(ledger) = ledgers.get_mut(id) else {
             continue;
         };
         let mut books = StationBooks {
             hold: Books::Frozen(&mut hold),
             credits: CreditsRef::Frozen(&mut credits.0),
-            research: ResearchRef::Live(held),
+            research: own,
+            advancement: *advancement,
             storage: StorageRef::Live(storage),
             mode: SettleModeType::Frozen,
         };
-        let mut report = books.settle(ledger, clock.play_seconds, world);
+        let mut report = books.settle(ledger, id, &mut player, clock.play_seconds, world);
         let ended = finish_frozen_runs(ledger, &mut hold, &mut credits.0, world);
         report.sold_cr += ended.sold_cr;
         report.bought_cr += ended.bought_cr;
@@ -1593,8 +1637,10 @@ pub(crate) fn settle_thawed_ledgers(
 }
 
 /// Settle the line of each live owned station to this frame. The hold reads
-/// as changed only on a frame that made a batch, so its readers
-/// (`chart_docked_station`) do not redo their work every frame.
+/// as changed only on a frame that made a batch, the storage only on one
+/// that moved its cap, and the player's research only on one that did a
+/// unit, so their readers (`chart_docked_station`) do not redo their work
+/// every frame.
 pub(crate) fn settle_live_ledgers(
     clock: Res<WorldClock>,
     items: Res<GameItems>,
@@ -1602,6 +1648,7 @@ pub(crate) fn settle_live_ledgers(
     research: Option<Res<GameResearchTree>>,
     table: Res<GamePriceTable>,
     mut ledgers: ResMut<StationLedgers>,
+    mut player: ResMut<PlayerResearch>,
     mut stations: OwnedStations,
 ) {
     if ledgers.is_empty() {
@@ -1614,50 +1661,229 @@ pub(crate) fn settle_live_ledgers(
         tree: research.as_deref().unwrap_or(&no_tree),
         table: &table.0,
     };
-    for (id, mut hold, mut credits, mut held, mut storage) in &mut stations {
+    for (id, mut hold, mut credits, own, mut storage, advancement) in &mut stations {
         let Some(ledger) = ledgers.get_mut(id) else {
             continue;
         };
+        let cap_g = storage.cap_g();
         // A live settle runs no worker, so it never touches the balance.
         let mut books = StationBooks {
             hold: Books::Frozen(hold.bypass_change_detection()),
             credits: CreditsRef::Frozen(&mut credits.bypass_change_detection().0),
-            research: ResearchRef::Frozen(held.bypass_change_detection()),
+            research: own,
+            advancement: *advancement,
             storage: StorageRef::Frozen(storage.bypass_change_detection()),
             mode: SettleModeType::Live,
         };
-        let report = books.settle(ledger, clock.play_seconds, world);
+        let report = books.settle(
+            ledger,
+            id,
+            player.bypass_change_detection(),
+            clock.play_seconds,
+            world,
+        );
         if report.batches > 0 || report.units > 0 {
             hold.set_changed();
         }
-        if report.nodes > 0 {
-            held.set_changed();
+        if report.units > 0 {
+            player.set_changed();
+        }
+        if storage.cap_g() != cap_g {
             storage.set_changed();
         }
     }
 }
 
-/// Derive the [`StationBuilds`] of each owned station whose research set
-/// changed: the sections the set opens, so a node done joins the station's
-/// catalogue on the frame it ends.
+/// Settle the research site's books every frame while it stands frozen, so
+/// the player's research lands when its units end. A frozen settle moves in
+/// whole steps keyed only by the clock, so settling it each frame makes what
+/// one late settle would. A record a cell job or a save still shares waits
+/// for a later frame.
+pub(crate) fn settle_frozen_research_site(
+    clock: Res<WorldClock>,
+    items: Res<GameItems>,
+    recipes: Res<GameRecipes>,
+    research: Option<Res<GameResearchTree>>,
+    table: Res<GamePriceTable>,
+    mut ledgers: ResMut<StationLedgers>,
+    mut player: ResMut<PlayerResearch>,
+    live: Query<&GeneratedBodyId, (With<StationMarker>, With<OwnedStationMarker>)>,
+    frozen: Option<ResMut<FrozenSectors>>,
+) {
+    let Some(site) = player.site.clone() else {
+        return;
+    };
+    if player.queue.is_empty() || live.iter().any(|id| *id == site) {
+        return;
+    }
+    let (Some(ledger), Some(mut frozen)) = (ledgers.get_mut(&site), frozen) else {
+        return;
+    };
+    // Most frames make no whole step and change nothing: mark the record
+    // changed only after a step.
+    let Some(record) = frozen
+        .bypass_change_detection()
+        .station_mut(&site.to_string())
+    else {
+        return;
+    };
+    let no_tree = GameResearchTree::default();
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        tree: research.as_deref().unwrap_or(&no_tree),
+        table: &table.0,
+    };
+    let advancement = StationAdvancement(record.advancement());
+    let (hold, credits, own, storage) = record.books_mut();
+    let mut books = StationBooks {
+        hold: Books::Frozen(hold),
+        credits: CreditsRef::Frozen(credits),
+        research: own,
+        advancement,
+        storage: StorageRef::Frozen(storage),
+        mode: SettleModeType::Frozen,
+    };
+    let report = books.settle(
+        ledger,
+        &site,
+        player.bypass_change_detection(),
+        clock.play_seconds,
+        world,
+    );
+    if report.steps > 0 {
+        frozen.set_changed();
+    }
+    if report.units > 0 {
+        player.set_changed();
+    }
+}
+
+/// Derive the [`StationBuilds`] of each owned station from its own research
+/// and the player's ([`PlayerResearch::at_station`]): on a station that just
+/// turned owned or thawed, and on every owned station when the player's
+/// research changed, so a node done joins every owned station's catalogue
+/// on the frame it ends.
 pub(crate) fn derive_researched_builds(
     research: Option<Res<GameResearchTree>>,
+    player: Res<PlayerResearch>,
     mut stations: Query<
-        (&StationResearch, &mut StationBuilds),
         (
-            With<StationMarker>,
-            With<OwnedStationMarker>,
-            Changed<StationResearch>,
+            &StationResearch,
+            Ref<OwnedStationMarker>,
+            &mut StationBuilds,
         ),
+        With<StationMarker>,
     >,
 ) {
     let Some(tree) = research else {
         return;
     };
-    for (held, mut builds) in &mut stations {
-        let sections = tree.sections(&held.0);
+    for (own, owned, mut builds) in &mut stations {
+        if !(player.is_changed() || owned.is_added()) {
+            continue;
+        }
+        let sections = tree.sections(&player.at_station(own));
         if builds.0 != sections {
             builds.0 = sections;
+        }
+    }
+}
+
+/// Apply each [`ResearchCommand`]: settle the research site, live or frozen,
+/// then change the player's research. A site the books cannot settle this
+/// frame (a record a cell job or a save still shares) refuses the command.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the site's books live and frozen and the catalogs, read as one"
+)]
+pub(crate) fn apply_research_commands(
+    mut commands_in: MessageReader<ResearchCommand>,
+    clock: Res<WorldClock>,
+    items: Res<GameItems>,
+    recipes: Res<GameRecipes>,
+    tree: Option<Res<GameResearchTree>>,
+    table: Res<GamePriceTable>,
+    mut ledgers: ResMut<StationLedgers>,
+    mut research: ResMut<PlayerResearch>,
+    mut stations: OwnedStations,
+    mut frozen: Option<ResMut<FrozenSectors>>,
+) {
+    let no_tree = GameResearchTree::default();
+    let tree = tree.as_deref().unwrap_or(&no_tree);
+    let world = SettleWorld {
+        items: &items,
+        recipes: &recipes,
+        tree,
+        table: &table.0,
+    };
+    let now = clock.play_seconds;
+    for command in commands_in.read() {
+        let mut settle = |id: &GeneratedBodyId, research: &mut PlayerResearch| {
+            let ledger = ledgers
+                .get_mut(id)
+                .ok_or_else(|| format!("'{id}' is not an owned station"))?;
+            let mut books = station_books(&mut stations, frozen.as_deref_mut(), id)
+                .ok_or_else(|| books_fault(id))?;
+            books.settle(ledger, id, research, now, world);
+            Ok::<(), String>(())
+        };
+        if let Some(site) = research.site.clone() {
+            if let Err(reason) = settle(&site, &mut *research) {
+                warn!("station ledger: {command:?} refused: the research site {reason}");
+                continue;
+            }
+        }
+        match command {
+            ResearchCommand::Site { station } => {
+                if research.site.as_ref() == Some(station) {
+                    continue;
+                }
+                // The new site settles to now with the queue elsewhere, so
+                // its clock runs the queue only from here on.
+                match settle(station, &mut *research) {
+                    Ok(()) => {
+                        info!("station ledger: '{station}' is the research site");
+                        research.site = Some(station.clone());
+                        research.banked_seconds = 0.0;
+                    }
+                    Err(reason) => warn!("station ledger: {command:?} refused: {reason}"),
+                }
+            }
+            ResearchCommand::Research { node } => {
+                if !tree.contains(node) {
+                    warn!("station ledger: {command:?} refused: no research node '{node}'");
+                } else if !research.researchable(tree, node) {
+                    warn!("station ledger: {command:?} refused: '{node}' is held");
+                } else if research.queue.contains(node) {
+                    warn!("station ledger: {command:?} refused: '{node}' is queued");
+                } else {
+                    let adds = research_queue_adds(tree, &research.held(), &research.queue, node);
+                    info!("station ledger: research queues {adds:?}");
+                    research.queue.extend(adds);
+                }
+            }
+            ResearchCommand::Cancel { node } => {
+                let taken = research_queue_cancel(tree, &research.held(), &research.queue, node);
+                if taken.is_empty() {
+                    warn!("station ledger: {command:?} refused: '{node}' is not queued");
+                } else {
+                    info!("station ledger: research cancels {taken:?}");
+                    let queue = research
+                        .queue
+                        .iter()
+                        .filter(|each| !taken.contains(each))
+                        .cloned()
+                        .collect();
+                    research.set_queue(queue);
+                }
+            }
+            ResearchCommand::Move { node, to } => {
+                match research_queue_move(tree, &research.held(), &research.queue, node, *to) {
+                    Some(moved) => research.set_queue(moved),
+                    None => warn!("station ledger: {command:?} refused: no place to go"),
+                }
+            }
         }
     }
 }
@@ -1677,6 +1903,7 @@ pub(crate) fn apply_station_ledger_commands(
     research: Option<Res<GameResearchTree>>,
     table: Res<GamePriceTable>,
     mut ledgers: ResMut<StationLedgers>,
+    mut research_done: ResMut<PlayerResearch>,
     mut stations: OwnedStations,
     mut frozen: Option<ResMut<FrozenSectors>>,
     mut player: Query<
@@ -1716,13 +1943,13 @@ pub(crate) fn apply_station_ledger_commands(
             warn!("station ledger: {command:?} refused: {}", books_fault(id));
             continue;
         };
-        books.settle(ledger, now, world);
+        books.settle(ledger, id, &mut research_done, now, world);
         let StationBooks {
             mut credits,
-            research: mut held,
+            research: own,
+            advancement,
             ..
         } = books;
-        let held = held.get();
         match command {
             StationLedgerCommand::Transfer { credits_cr, .. } => {
                 let Ok(mut own) = player.single_mut() else {
@@ -1760,9 +1987,9 @@ pub(crate) fn apply_station_ledger_commands(
                 recipe: wanted,
                 ..
             } => {
-                let fault = wanted
-                    .as_ref()
-                    .and_then(|id| make_fault(recipes, tree, id, held));
+                let fault = wanted.as_ref().and_then(|id| {
+                    make_fault(recipes, tree, id, (own, advancement, &*research_done))
+                });
                 match (ledger.slots.get_mut(*slot), fault) {
                     (None, _) => warn!(
                         "station ledger: {command:?} refused: '{id}' runs {} slots",
@@ -1793,40 +2020,6 @@ pub(crate) fn apply_station_ledger_commands(
                 }
             }
             StationLedgerCommand::Settle { .. } => {}
-            StationLedgerCommand::Research { node, .. } => {
-                if !tree.contains(node) {
-                    warn!("station ledger: {command:?} refused: no research node '{node}'");
-                } else if held.0.contains(node) {
-                    warn!("station ledger: {command:?} refused: '{id}' holds '{node}'");
-                } else if ledger.research_queue.contains(node) {
-                    warn!("station ledger: {command:?} refused: '{node}' is queued");
-                } else {
-                    let adds = research_queue_adds(tree, &held.0, &ledger.research_queue, node);
-                    info!("station ledger: '{id}' queues research {adds:?}");
-                    ledger.research_queue.extend(adds);
-                }
-            }
-            StationLedgerCommand::CancelResearch { node, .. } => {
-                let taken = research_queue_cancel(tree, &ledger.research_queue, node);
-                if taken.is_empty() {
-                    warn!("station ledger: {command:?} refused: '{node}' is not queued");
-                } else {
-                    info!("station ledger: '{id}' cancels research {taken:?}");
-                    let queue = ledger
-                        .research_queue
-                        .iter()
-                        .filter(|each| !taken.contains(each))
-                        .cloned()
-                        .collect();
-                    set_research_queue(ledger, queue);
-                }
-            }
-            StationLedgerCommand::MoveResearch { node, to, .. } => {
-                match research_queue_move(tree, &ledger.research_queue, node, *to) {
-                    Some(moved) => set_research_queue(ledger, moved),
-                    None => warn!("station ledger: {command:?} refused: no place to go"),
-                }
-            }
             StationLedgerCommand::Assign { ship, .. } => {
                 let Some((worker, hire)) = fleet.assignable(*ship) else {
                     warn!(
@@ -1898,7 +2091,7 @@ pub(crate) fn apply_station_ledger_commands(
                     (&mut ledgers, &mut stations, frozen.as_deref_mut()),
                     (&mut workers, &sites),
                     (id, worker, to),
-                    (now, world),
+                    (now, world, &mut research_done),
                 ) {
                     warn!("station ledger: {command:?} refused: {reason}");
                 }
@@ -1936,7 +2129,7 @@ pub(crate) fn apply_station_ledger_commands(
                             (&mut ledgers, &mut stations, frozen.as_deref_mut()),
                             &mut workers,
                             (id, worker),
-                            (now, world),
+                            (now, world, &mut research_done),
                         ) {
                             warn!("station ledger: {command:?} refused: {reason}");
                         }
@@ -1963,6 +2156,7 @@ pub(crate) fn run_homed_hire_shifts(
     research: Option<Res<GameResearchTree>>,
     table: Res<GamePriceTable>,
     mut ledgers: ResMut<StationLedgers>,
+    mut player_research: ResMut<PlayerResearch>,
     mut stations: OwnedStations,
     mut frozen: Option<ResMut<FrozenSectors>>,
     mut player: Query<
@@ -2040,7 +2234,7 @@ pub(crate) fn run_homed_hire_shifts(
             (&mut ledgers, &mut stations, frozen.as_deref_mut()),
             &mut workers,
             (&station, &worker),
-            (now, world),
+            (now, world, &mut player_research),
         ) {
             warn!(
                 "station ledger: the shift of hired '{worker}' of '{station}' ends later: {reason}"
@@ -2212,17 +2406,18 @@ fn frozen_assignment<'a>(
         .unwrap_or_else(|| panic!("station ledger: frozen worker '{worker}' was found this frame"))
 }
 
-/// Settle the books of `station` to `now`, live or frozen.
+/// Settle the books of `station` to `now`, live or frozen, under the
+/// player's `research`.
 fn settle_station(
     (ledgers, stations, frozen): LedgerBooks,
     station: &GeneratedBodyId,
-    (now, world): (f64, SettleWorld<'_>),
+    (now, world, research): (f64, SettleWorld<'_>, &mut PlayerResearch),
 ) -> Result<(), String> {
     let ledger = ledgers
         .get_mut(station)
         .ok_or_else(|| format!("'{station}' is not an owned station"))?;
     let mut books = station_books(stations, frozen, station).ok_or_else(|| books_fault(station))?;
-    books.settle(ledger, now, world);
+    books.settle(ledger, station, research, now, world);
     Ok(())
 }
 
@@ -2347,7 +2542,7 @@ fn move_worker(
     (ledgers, stations, mut frozen): LedgerBooks,
     (workers, sites): (&mut LedgerWorkers, &StationSites),
     (station, worker, to): (&GeneratedBodyId, &GeneratedBodyId, &GeneratedBodyId),
-    (now, world): (f64, SettleWorld<'_>),
+    (now, world, research): (f64, SettleWorld<'_>, &mut PlayerResearch),
 ) -> Result<(), String> {
     if to == station {
         return Err(format!("'{to}' is its station already"));
@@ -2364,7 +2559,7 @@ fn move_worker(
     settle_station(
         (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
         to,
-        (now, world),
+        (now, world, &mut *research),
     )?;
     let current = match at {
         WorkerAtType::Live(entity) => {
@@ -2533,14 +2728,14 @@ fn end_worker_hire(
     (ledgers, stations, mut frozen): LedgerBooks,
     workers: &mut LedgerWorkers,
     (station, worker): (&GeneratedBodyId, &GeneratedBodyId),
-    (now, world): (f64, SettleWorld<'_>),
+    (now, world, research): (f64, SettleWorld<'_>, &mut PlayerResearch),
 ) -> Result<(), String> {
     on_books(ledgers, station, worker)?;
     let at = locate_worker(workers, frozen.as_deref_mut(), worker)?;
     settle_station(
         (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
         station,
-        (now, world),
+        (now, world, &mut *research),
     )?;
     finish_worker_run(
         (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
@@ -2728,46 +2923,51 @@ pub fn ores_in_reach(
         .collect()
 }
 
-/// An owned station's hold, balance and research, live or in its frozen
-/// record, and how a settle treats its workers.
+/// An owned station's hold, balance, own research and storage, live or in
+/// its frozen record, and how a settle treats its workers.
 struct StationBooks<'a> {
     hold: Books<'a>,
     credits: CreditsRef<'a>,
-    research: ResearchRef<'a>,
+    research: &'a StationResearch,
+    /// What its craft tier comes from.
+    advancement: StationAdvancement,
     storage: StorageRef<'a>,
     mode: SettleModeType,
 }
 
 impl StationBooks<'_> {
-    /// Settle `ledger` to `now` over these books. A node done marks a live
-    /// set changed, and one that moves the station's
-    /// [`ResearchStatType::StorageCap`] rescales its storage cap.
+    /// Settle `ledger`, station `id`'s, to `now` over these books and the
+    /// player's `research`, its queue run here when `id` is the research
+    /// site, then move the storage cap to the
+    /// [`ResearchStatType::StorageCap`] bonus at the station.
     fn settle(
         &mut self,
         ledger: &mut StationLedger,
+        id: &GeneratedBodyId,
+        research: &mut PlayerResearch,
         now: f64,
         world: SettleWorld<'_>,
     ) -> SettleReport {
-        let held = self.research.get();
-        let before = world.tree.bonus(&held.0, ResearchStatType::StorageCap);
+        let site = research.site.as_ref() == Some(id);
         let report = settle_ledger(
             ledger,
             self.hold.get(),
             self.credits.get(),
-            self.research.get(),
+            SettleResearch {
+                own: self.research,
+                player: research,
+                site,
+            },
             now,
             world,
             self.mode,
         );
-        if report.nodes > 0 {
-            self.research.set_changed();
-            let after = world
-                .tree
-                .bonus(&self.research.get().0, ResearchStatType::StorageCap);
-            if after != before {
-                self.storage.get().rescale_cap(before, after);
-            }
-        }
+        let bonus = world.tree.bonus(
+            &research.at_station(self.research),
+            &research.levels,
+            ResearchStatType::StorageCap,
+        );
+        self.storage.get().set_bonus(bonus);
         report
     }
 }
@@ -2779,23 +2979,26 @@ fn station_books<'a>(
     frozen: Option<&'a mut FrozenSectors>,
     id: &GeneratedBodyId,
 ) -> Option<StationBooks<'a>> {
-    if let Some((_, hold, credits, research, storage)) =
+    if let Some((_, hold, credits, research, storage, advancement)) =
         stations.iter_mut().find(|(station, ..)| *station == id)
     {
         return Some(StationBooks {
             hold: Books::Live(hold),
             credits: CreditsRef::Live(credits),
-            research: ResearchRef::Live(research),
+            research,
+            advancement: *advancement,
             storage: StorageRef::Live(storage),
             mode: SettleModeType::Live,
         });
     }
     let record = frozen?.station_mut(&id.to_string())?;
+    let advancement = StationAdvancement(record.advancement());
     let (hold, credits, research, storage) = record.books_mut();
     Some(StationBooks {
         hold: Books::Frozen(hold),
         credits: CreditsRef::Frozen(credits),
-        research: ResearchRef::Frozen(research),
+        research,
+        advancement,
         storage: StorageRef::Frozen(storage),
         mode: SettleModeType::Frozen,
     })
@@ -2817,30 +3020,6 @@ impl Books<'_> {
         match self {
             Self::Live(hold) => hold,
             Self::Frozen(hold) => hold,
-        }
-    }
-}
-
-/// A station's researched set, live or in its frozen record. A live one
-/// reads as changed only when a settle or a command changed it.
-enum ResearchRef<'a> {
-    Live(Mut<'a, StationResearch>),
-    Frozen(&'a mut StationResearch),
-}
-
-impl ResearchRef<'_> {
-    fn get(&mut self) -> &mut StationResearch {
-        match self {
-            Self::Live(held) => held.bypass_change_detection(),
-            Self::Frozen(held) => held,
-        }
-    }
-
-    /// Mark a live set changed, so its readers ([`derive_researched_builds`])
-    /// run.
-    fn set_changed(&mut self) {
-        if let Self::Live(held) = self {
-            held.set_changed();
         }
     }
 }
@@ -2904,9 +3083,10 @@ pub fn transfer_credits(
     Ok(())
 }
 
-/// Why `id` may not run on a line at a station that holds `held` in
-/// `tree`, if it may not: an unknown recipe, or a station recipe the
-/// station's research does not open.
+/// Why `id` may not run on a line at an owned station at `advancement` that
+/// holds `own` of its own, under the player's `research`, in `tree`, if it
+/// may not: an unknown recipe, or a station recipe above the station's tier
+/// that research there does not open.
 ///
 /// # Panics
 ///
@@ -2915,21 +3095,28 @@ fn make_fault(
     recipes: &GameRecipes,
     tree: &GameResearchTree,
     id: &RecipeDesignId,
-    held: &StationResearch,
+    (own, advancement, research): (&StationResearch, StationAdvancement, &PlayerResearch),
 ) -> Option<String> {
-    let station = CraftStationAt::new(tree, held, true);
+    let station = CraftStationAt::new(tree, own, advancement, Some(research));
     match recipes.get(id) {
         None => Some(format!("no recipe '{id}'")),
-        Some(recipe) if !recipe.runs_at(Some(&station)) => Some(format!(
-            "the station's research does not open recipe '{id}'"
+        Some(recipe) if !recipe.runs_at(&station) => Some(format!(
+            "the {} station's research does not open the {} recipe '{id}'",
+            station.tier, recipe.tier
         )),
         Some(_) => None,
     }
 }
 
 /// Close the ledger of a destroyed station, and take a destroyed worker
-/// off its station's books.
-pub(crate) fn close_ledgers_on_loss(event: On<GameEvent>, mut ledgers: ResMut<StationLedgers>) {
+/// off its station's books. A destroyed research site hands the site to
+/// the first owned station left by id, its units kept and the running
+/// unit's banked time lost; with none left, no station is the site.
+pub(crate) fn close_ledgers_on_loss(
+    event: On<GameEvent>,
+    mut ledgers: ResMut<StationLedgers>,
+    mut research: ResMut<PlayerResearch>,
+) {
     if event.name() != OnDestroyedEvent::name() {
         return;
     }
@@ -2945,6 +3132,13 @@ pub(crate) fn close_ledgers_on_loss(event: On<GameEvent>, mut ledgers: ResMut<St
     for id in closed {
         warn!("station ledger: '{id}' was destroyed; its books close");
         ledgers.0.remove(&id);
+        if research.site.as_ref() == Some(&id) {
+            research.site = ledgers.0.keys().next().cloned();
+            research.banked_seconds = 0.0;
+            if let Some(site) = &research.site {
+                info!("station ledger: '{site}' is the research site");
+            }
+        }
     }
     for ledger in ledgers.0.values_mut() {
         ledger
@@ -2953,16 +3147,36 @@ pub(crate) fn close_ledgers_on_loss(event: On<GameEvent>, mut ledgers: ResMut<St
     }
 }
 
-/// Forget every ledger, and start the owned hull ids again at zero, on every
-/// frame `Cleanup` drops the frozen ledger: a new world holds no minted id,
-/// and a Load resumes the saved counter after this.
+/// Forget every ledger, start the player's research again at the root with
+/// the session's start role grants, and the owned hull ids again at zero,
+/// on every frame `Cleanup` drops the frozen ledger: a new world holds no
+/// minted id and no done research, and a Load resumes the saved ones after
+/// this. A frame with no session (the world closing) grants nothing.
 pub(crate) fn clear_station_ledgers(
     mut ledgers: ResMut<StationLedgers>,
+    mut research: ResMut<PlayerResearch>,
+    tree: Option<Res<GameResearchTree>>,
+    session: Option<Res<OpenWorldSession>>,
+    roles: Res<GameStartRoles>,
     mut owned_hull_ids: ResMut<OwnedHullIdAllocator>,
 ) {
     if !ledgers.is_empty() {
         ledgers.clear();
     }
+    let no_tree = GameResearchTree::default();
+    let grants = session.map_or(&[][..], |session| {
+        let role = roles.get_role(&session.role).unwrap_or_else(|| {
+            panic!(
+                "station ledger: the start role '{}' is not in the loaded content",
+                session.role
+            )
+        });
+        &role.research_grants
+    });
+    research.set_if_neq(PlayerResearch::new(
+        tree.as_deref().unwrap_or(&no_tree),
+        grants,
+    ));
     *owned_hull_ids = OwnedHullIdAllocator::default();
 }
 

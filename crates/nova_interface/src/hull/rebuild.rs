@@ -163,10 +163,6 @@ pub(crate) struct StationSite<'w, 's> {
         With<SectionMarker>,
     >,
     roots: Query<'w, 's, &'static GlobalTransform, With<SpaceshipRootMarker>>,
-    /// Each station's research set and the tree, read for the site's
-    /// [`ResearchStatType::RefitCost`] bonus.
-    research: Query<'w, 's, &'static StationResearch, With<StationMarker>>,
-    tree: Option<Res<'w, GameResearchTree>>,
     /// Every docked ship root, read for the ships docked to the partner,
     /// such as the player's hulls a station parks.
     docked: Query<'w, 's, (Entity, &'static DockedShip), With<SpaceshipRootMarker>>,
@@ -188,9 +184,6 @@ pub(crate) struct ResolvedSite<'a> {
     pub(crate) design: &'a ShipDesignSections,
     pub(crate) live: Vec<LiveSection>,
     pub(crate) partner: Option<(Entity, bool, &'a [String])>,
-    /// The site's research bonus to a section's credits, in percent: 0 with
-    /// no site.
-    pub(crate) refit_percent: i32,
     /// The controlled hull's port the dock holds by, while it is docked.
     pub(crate) port: Option<Entity>,
 }
@@ -244,7 +237,6 @@ impl ResolvedSite<'_> {
                 stock,
                 credits_cr,
                 station_hull,
-                refit_percent: self.refit_percent,
             },
         )
     }
@@ -409,18 +401,11 @@ impl StationSite<'_, '_> {
                     connection.second_section
                 }
             });
-        let refit_percent = partner
-            .and_then(|(site, ..)| self.research.get(site).ok())
-            .zip(self.tree.as_deref())
-            .map_or(0, |(held, tree)| {
-                tree.bonus(&held.0, ResearchStatType::RefitCost)
-            });
         Some(ResolvedSite {
             player,
             design,
             live,
             partner,
-            refit_percent,
             port,
         })
     }

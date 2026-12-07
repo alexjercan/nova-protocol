@@ -267,47 +267,41 @@ impl PartRow {
 
 /// The row for `offered` against the station's `stock`/`stock_cr` and the
 /// ship's `own`/`own_cr`, by [`plan_recipe_payment`]'s split, the ship's
-/// hold first, with the station's `refit_percent` research bonus. The split
-/// is planned against an unbounded balance, so a part the ship cannot pay
-/// for still shows its price and its Preparation. While the holds miss a
-/// part, `missing` gives the Preparation: queued, craftable or unavailable.
+/// hold first. The split is planned against an unbounded balance, so a part
+/// the ship cannot pay for still shows its price and its Preparation. While
+/// the holds miss a part, `missing` gives the Preparation: queued, craftable
+/// or unavailable.
 pub(crate) fn part_row(
     items: &GameItems,
-    (offered, refit_percent): (&SectionConfig, i32),
+    offered: &SectionConfig,
     (stock, stock_cr): (&ShipInventory, u32),
     (own, own_cr): (&ShipInventory, u32),
     missing: impl FnOnce() -> PartPreparationType,
 ) -> PartRow {
     let recipe = &offered.base.build;
-    let (price_cr, preparation, payment) = match plan_recipe_payment(
-        items,
-        (recipe, refit_percent),
-        stock,
-        stock_cr,
-        own,
-        u32::MAX,
-    ) {
-        Ok(payment) => {
-            let preparation = if payment.bought.is_empty() {
-                PartPreparationType::Ready
-            } else {
-                PartPreparationType::Buy
-            };
-            (
-                Some(u64::from(payment.price_cr)),
-                preparation,
-                Some(payment),
-            )
-        }
-        Err(RecipePaymentRefusalType::MissingParts { .. }) => (None, missing(), None),
-        // The price is past any balance: no buy can make Place pay it.
-        Err(RecipePaymentRefusalType::InsufficientCredits { need, .. }) => {
-            (Some(need), PartPreparationType::Unavailable, None)
-        }
-        Err(RecipePaymentRefusalType::CreditOverflow) => {
-            (None, PartPreparationType::Unavailable, None)
-        }
-    };
+    let (price_cr, preparation, payment) =
+        match plan_recipe_payment(items, recipe, stock, stock_cr, own, u32::MAX) {
+            Ok(payment) => {
+                let preparation = if payment.bought.is_empty() {
+                    PartPreparationType::Ready
+                } else {
+                    PartPreparationType::Buy
+                };
+                (
+                    Some(u64::from(payment.price_cr)),
+                    preparation,
+                    Some(payment),
+                )
+            }
+            Err(RecipePaymentRefusalType::MissingParts { .. }) => (None, missing(), None),
+            // The price is past any balance: no buy can make Place pay it.
+            Err(RecipePaymentRefusalType::InsufficientCredits { need, .. }) => {
+                (Some(need), PartPreparationType::Unavailable, None)
+            }
+            Err(RecipePaymentRefusalType::CreditOverflow) => {
+                (None, PartPreparationType::Unavailable, None)
+            }
+        };
     let collider = offered.base.collider.unwrap_or_default();
     PartRow {
         id: offered.base.id.clone(),
@@ -380,16 +374,14 @@ pub(crate) fn shown_rows(
 
 /// Every value the parts table's rows read besides the item, section and
 /// recipe catalogs: the player hull and the site it refits at, the site's
-/// build list and research bonus, the hull's hold and balance and the
-/// site's stock and balance as Place reads them, and the craft site and
-/// queue as [`PartsPlanKey`] holds them. Two equal keys under unchanged
-/// catalogs plan the same rows.
+/// build list, the hull's hold and balance and the site's stock and balance
+/// as Place reads them, and the craft site and queue as [`PartsPlanKey`]
+/// holds them. Two equal keys under unchanged catalogs plan the same rows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CatalogueRowsKey {
     player: Entity,
     partner: Entity,
     builds: Vec<String>,
-    refit_percent: i32,
     own: ShipInventory,
     own_cr: u32,
     stock: ShipInventory,
@@ -433,7 +425,6 @@ fn station_rows(
         player: resolved.player,
         partner,
         builds: builds.to_vec(),
-        refit_percent: resolved.refit_percent,
         own: own.clone(),
         own_cr,
         stock: stock.clone(),
@@ -457,28 +448,22 @@ fn station_rows(
         })
         .filter(|offered| !offered.base.hide_in_editor)
         .map(|offered| {
-            part_row(
-                items,
-                (offered, resolved.refit_percent),
-                (stock, stock_cr),
-                (own, own_cr),
-                || {
-                    let build = parts_build(
-                        recipes,
-                        &offered.base.build.parts,
-                        (own, stock),
-                        queue,
-                        craft,
-                    );
-                    if !build.wants() {
-                        return PartPreparationType::Queued;
-                    }
-                    match build.plan(recipes, items, craft, pending_g) {
-                        Ok(_) => PartPreparationType::Craft,
-                        Err(_) => PartPreparationType::Unavailable,
-                    }
-                },
-            )
+            part_row(items, offered, (stock, stock_cr), (own, own_cr), || {
+                let build = parts_build(
+                    recipes,
+                    &offered.base.build.parts,
+                    (own, stock),
+                    queue,
+                    craft,
+                );
+                if !build.wants() {
+                    return PartPreparationType::Queued;
+                }
+                match build.plan(recipes, items, craft, pending_g) {
+                    Ok(_) => PartPreparationType::Craft,
+                    Err(_) => PartPreparationType::Unavailable,
+                }
+            })
         })
         .collect();
     cache.0 = Some((key, rows.clone()));
@@ -1625,7 +1610,7 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Composite", 1), ("Capacitor", 1), ("Panel", 2)]);
         let stock = hold(&items, &[]);
-        let row = part_row(&items, (&pdc(), 0), (&stock, 0), (&own, 10_000), covered);
+        let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Ready);
         assert_eq!(row.price_cr, Some(100));
@@ -1639,7 +1624,7 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
         let stock = hold(&items, &[("Composite", 3)]);
-        let row = part_row(&items, (&pdc(), 0), (&stock, 0), (&own, 10_000), covered);
+        let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
         assert_eq!(row.price_cr, Some(100 + 342));
@@ -1681,7 +1666,7 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 1)]);
         let stock = hold(&items, &[("Composite", 1), ("Capacitor", 1)]);
-        let row = part_row(&items, (&pdc(), 0), (&stock, 0), (&own, 10_000), || {
+        let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), || {
             PartPreparationType::Queued
         });
 
@@ -1697,7 +1682,7 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
         let stock = hold(&items, &[("Composite", 1)]);
-        let row = part_row(&items, (&pdc(), 0), (&stock, 0), (&own, 50), covered);
+        let row = part_row(&items, &pdc(), (&stock, 0), (&own, 50), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
         assert_eq!(row.price_cr, Some(100 + 342));
@@ -1718,12 +1703,12 @@ mod tests {
         let rows = [
             part_row(
                 &items,
-                (&pdc(), 0),
+                &pdc(),
                 (&stock, 0),
                 (&hold(&items, &[]), 10_000),
                 || PartPreparationType::Queued,
             ),
-            part_row(&items, (&hull, 0), (&stock, 0), (&full, 10_000), covered),
+            part_row(&items, &hull, (&stock, 0), (&full, 10_000), covered),
         ];
 
         let sorted = shown_rows(

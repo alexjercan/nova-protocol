@@ -69,6 +69,15 @@ pub(crate) fn light_hull() -> BuildRecipe {
     }
 }
 
+/// Capital bulkhead: reinforced plate at half again its credits.
+pub(crate) fn capital_bulkhead() -> BuildRecipe {
+    recipe(
+        240,
+        &[(ARMOR_PLATE, 2), (FRAME, 2), (PANEL, 3)],
+        STRIP_YIELD,
+    )
+}
+
 /// Station truss: two frames.
 pub(crate) fn truss_hull() -> BuildRecipe {
     recipe(60, &[(FRAME, 2)], STRIP_YIELD)

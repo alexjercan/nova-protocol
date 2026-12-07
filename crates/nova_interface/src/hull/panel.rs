@@ -464,8 +464,8 @@ fn tenths_text(value: f32) -> String {
 }
 
 /// The unit a section's mass shows in. One physics mass unit is one tonne: a
-/// section's mass is its collider's volume at `SECTION_DENSITY` (one), so a
-/// solid 1x1x1 cell weighs 1 t.
+/// section's mass is its collider's volume times its authored density, so a
+/// solid 1x1x1 cell at density 1.0 weighs 1 t.
 pub(crate) const MASS_UNIT: &str = "t";
 
 /// A physics mass as the panel shows it, before its [`MASS_UNIT`]: the
@@ -961,15 +961,15 @@ mod tests {
     fn mass_shows_the_physics_mass_in_tonnes() {
         assert_eq!(MASS_UNIT, "t");
         let cell = SectionCollider::default();
-        assert_eq!(mass_text(cell.mass()), "1");
+        assert_eq!(mass_text(cell.volume()), "1");
         let slab = SectionCollider::Cuboid {
             size: Vec3::new(3.0, 3.0, 1.0),
         };
-        assert_eq!(mass_text(slab.mass()), "9");
+        assert_eq!(mass_text(slab.volume()), "9");
         // A PDC mount: a 0.5-cell cube is 0.125 t.
         let mount = SectionCollider::Cuboid {
             size: Vec3::splat(0.5),
         };
-        assert_eq!(mass_text(mount.mass()), "0.1");
+        assert_eq!(mass_text(mount.volume()), "0.1");
     }
 }

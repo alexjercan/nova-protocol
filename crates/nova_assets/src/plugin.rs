@@ -357,10 +357,13 @@ mod tests {
     use nova_events::units::prelude::Meters;
     use nova_gameplay::{
         prelude::{
-            AssetRef, JobOfferRule, PriceClamp, PriceFactor, PriceTable, RestockRule, ScarcityRule,
-            StationEconomyRule,
+            AssetRef, CraftTierType, ItemDesignId, JobOfferRule, PriceClamp, PriceFactor,
+            PriceTable, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
+            ResearchNodeDesignId, RestockRule, ScarcityRule, StationEconomyRule,
         },
-        test_support::{test_items, test_research_pack_recipes, test_research_packs},
+        test_support::{
+            test_items, test_research_pack_recipes, test_research_packs, test_research_tree,
+        },
     };
     use nova_modding::prelude::{
         BundleAsset, CatalogEntry, Content, ContentAsset, InstalledCatalog, ModEntry, ModMeta,
@@ -445,6 +448,27 @@ mod tests {
         }))
     }
 
+    /// The research node mod `id` opens `sections` with: a T1 node under the
+    /// base root of [`test_research_tree`], one research pack a unit.
+    fn section_opener(id: &str, sections: &[String]) -> Content {
+        Content::ResearchNode(ResearchNodeDesign {
+            id: ResearchNodeDesignId::from(format!("{id}/sections").as_str()),
+            name: format!("{id} sections"),
+            about: format!("The {id} mod's sections."),
+            tier: CraftTierType::T1,
+            needs: vec![ResearchNodeDesignId::from("base/t1_core")],
+            units: 1,
+            unit_secs: 1.0,
+            packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
+            effects: sections
+                .iter()
+                .map(|section| ResearchEffectType::UnlockSection(section.clone()))
+                .collect(),
+            repeats: false,
+            generation: ResearchGenerationType::Always { threshold: 0.0 },
+        })
+    }
+
     /// A headless app on the production merge schedules, with an in-memory
     /// `base` and one optional mod `extra`, both enabled. Returns the two
     /// content handles, so a test can replace what a restart re-reads.
@@ -510,9 +534,30 @@ mod tests {
             };
             (entry, content)
         };
+        // The merge refuses a section no research node opens: the base tree
+        // opens the base sections at its root, and one mod node under that
+        // root opens the mod's.
+        let sections_of = |items: &[Content]| -> Vec<String> {
+            items
+                .iter()
+                .filter_map(|item| match item {
+                    Content::Section(config) => Some(config.base.id.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let base_sections = sections_of(&base);
+        let extra_sections = sections_of(&extra);
+        let base_tree =
+            test_research_tree(&base_sections.iter().map(String::as_str).collect::<Vec<_>>());
+        let extra = extra
+            .into_iter()
+            .chain((!extra_sections.is_empty()).then(|| section_opener("extra", &extra_sections)))
+            .collect();
         // The merge refuses a base pack without every role item or a price table.
         let base = base
             .into_iter()
+            .chain(base_tree.into_iter().map(Content::ResearchNode))
             .chain(test_items().iter().cloned().map(Content::Item))
             .chain(test_research_packs().into_iter().map(Content::ResearchPack))
             .chain(
@@ -877,7 +922,10 @@ mod tests {
         let content = app
             .world_mut()
             .resource_mut::<Assets<ContentAsset>>()
-            .add(ContentAsset(vec![hull("late_hull")]));
+            .add(ContentAsset(vec![
+                hull("late_hull"),
+                section_opener("late", &["late_hull".to_string()]),
+            ]));
         let bundle = app
             .world_mut()
             .resource_mut::<Assets<BundleAsset>>()

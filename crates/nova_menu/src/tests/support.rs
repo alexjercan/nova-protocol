@@ -77,6 +77,8 @@ pub(crate) fn dummy_roles() -> GameStartRoles {
                         },
                     ],
                 },
+                research_grants: Vec::new(),
+                fitted_section_perks: Vec::new(),
                 lore: String::new(),
             })
             .collect(),

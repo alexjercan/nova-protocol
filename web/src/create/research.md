@@ -3,7 +3,8 @@
 <!-- Format and tree rules: crates/nova_gameplay/src/research.rs
      (`ResearchNodeDesign`, `ResearchPackDesign`, `ResearchEffectType`,
      `ResearchStatType`, `ResearchGenerationType`, `research_tree_faults`,
-     `research_pack_faults`, `GameResearchTree::layout`, `generated`).
+     `research_pack_faults`, `GameResearchTree::layout`, `generated`,
+     `scale`, `salvage_recovery`, `REPEAT_STEP_UNITS`, `PlayerResearch`).
      Merged-tree rule and charges: crates/nova_assets/src/items.rs
      (`item_pack_faults`, `research_faults`). Saves:
      crates/nova_world_base/src/save/mod.rs `check_saved_research`. Base:
@@ -12,10 +13,15 @@
      assets/mods/example/example.content.ron. -->
 
 Each station holds a set of nodes from one research tree. The nodes decide
-which sections the station builds, which `Station` recipes it crafts, its
-tier and its bonuses. A station the player owns adds nodes by research: it
-spends research packs from its hold. The player side is in the
-[wiki](../../wiki/research/).
+which sections the station builds, which recipes above its tier it crafts,
+and its bonuses. A station's tier comes from its `advancement` only: `T1`
+below 0.25, `T2` from 0.25 and `T3` from 0.5. A station crafts every
+`Station` recipe at or below its tier. The player holds one
+more set, saved with the world, and adds nodes to it by research, spending
+research packs from the hold of one owned station, the research site. At a
+station the player owns, the player's nodes add their sections, recipes and
+bonuses to the station's own, but never move its tier. The player side is in
+the [wiki](../../wiki/research/).
 
 A mod authors the tree with two content kinds, as it authors items:
 
@@ -81,6 +87,7 @@ ResearchNode((
     unit_secs: 20.0,
     packs: {"ResearchPack": 1},
     effects: [UnlockSection("example_plated_hull_section")],
+    repeats: false,
     generation: Always(threshold: 0.1),
 )),
 ```
@@ -92,33 +99,62 @@ Every field is required. There is no default.
 | `id` | string | the node id and the key. Use the recipe style `<namespace>/<name>`. Saves, authored stations and other nodes name it, so an id is a promise |
 | `name` | string | what the Research pane shows. Not empty |
 | `about` | string | one line on what it gives. Not empty |
-| `tier` | `T1`, `T2` or `T3` | the band the Research pane shows it in: the highest tier its closure opens (the node and every node it needs, directly or through others) |
+| `tier` | `T1`, `T2` or `T3` | the research band the Research pane shows it in: at least the highest band its closure marks (the node and every node it needs, directly or through others), and at least each need's `tier`. Each node of a band other than its marker needs the marker, directly or through others. A band moves no station tier and asks for no station of that tier |
 | `needs` | list of node ids | the nodes it needs. Known ids, no repeat, not itself, no cycle. Empty only at the one root, `base/t1_core` |
 | `units` | whole number | how many units it takes. Above 0; 0 only at the root |
-| `unit_secs` | number | game seconds one unit takes on the station's research clock. Finite and above 0; 0.0 only at the root |
+| `unit_secs` | number | game seconds one unit takes on the research site's clock. Finite and above 0; 0.0 only at the root |
 | `packs` | map of item id to whole number | the packs one unit spends. Each key has a `ResearchPack` of at most the node's `tier`; each count above 0. Empty only at the root |
 | `effects` | list | what the node gives, at least one, see [Effects](#effects) |
+| `repeats` | `true` or `false` | whether the player may research it again once done, see [Repeating nodes](#repeating-nodes) |
 | `generation` | `Always(threshold: ..)` or `Drawn(threshold: ..)` | how a generated station comes to hold it, see [Generation](#generation) |
 
 ### Effects
 
 | effect | what it gives the station | rule |
 |---|---|---|
-| `UnlockTier(T2)`, `UnlockTier(T3)` | the craft tier | each tier is opened by exactly one node; only the root opens `T1` |
-| `UnlockRecipe("<id>")` | a `Station` recipe it crafts | a loaded `Station` recipe. No node opens a `Ship` recipe: it runs on any ship |
+| `ResearchTier(T1)`, `ResearchTier(T2)`, `ResearchTier(T3)` | nothing: it marks the first node of a research band | exactly one node marks each band; only the root marks `T1`. A marker needs only nodes of lower bands, and every other node of its band needs it |
+| `UnlockRecipe("<id>")` | a `Ship` recipe the player's ship crafts on board with no fee; or a `Station` recipe it crafts above its tier, such as at a station the player owns whose own tier is lower | a loaded `Ship` recipe, or a `Station` recipe above `T1`: every station crafts a `T1` one with no node. A `Ship` recipe that no node opens runs on any ship. One that a node opens runs on board only while the player holds the node; until then it runs docked at a station for its `station_fee_cr`, as a `T1` station recipe. The base game opens `base/pdc_round` from `base/pdc_ammo`, `base/steel` from `base/steel_smelting`, `base/torpedo` from `base/torpedo_bays`, `base/rail_slug` from `base/railgun`, `base/advanced_research_pack` from `base/t2_metallurgy` and `base/expert_research_pack` from `base/t3_composites`, among others |
 | `UnlockSection("<id>")` | a section it builds | a loaded section |
-| `Bonus(stat: <stat>, percent: <n>)` | a station stat moves by `percent` | not 0, the sign of the stat's cap, and the tree's sum of each stat within its cap |
+| `UnlockSectionWith(section: "<id>", with: "<node>")` | a section it builds once it also holds `with`, done in either order. Neither node alone opens it. It adds no node and no cost | a loaded section; `with` is a node of the tree, not this node, and not a node this one needs, directly or through others. The threshold is at least the threshold of `with`, and the closure and `tier` checks take both nodes |
+| `Bonus(stat: <stat>, percent: <n>)` | a stat moves by `percent` per level held | a stat with a floor: below 0, at least its floor, and only on a node that does not repeat. `StorageCap`: above 0 |
+| `Approach(stat: <stat>, percent: <n>)` | each level closes `percent` of the gap between a stat's scale and its floor | a stat with a floor; only on a repeating node; 1 to 99 |
+| `SalvageRecovery(percent: <n>)` | for the parts a wreck Strip loses: each level takes `percent` of what the levels before leave lost. Only a whole-hull Strip pays it | 1 to 100 |
 
-Each `Station` recipe and each section is opened by exactly one node.
+Each section is opened by exactly one node, and each recipe by at most one.
+A section that `UnlockSectionWith` opens counts as opened by the node that
+lists it. The other node, `with`, does not open it. The base game opens
+`pdc_twin_pierce_turret_section` from `base/pierce_pdc` with
+`base/twin_pdc`.
 
-| stat | what it changes at the station | cap |
+| stat | what it changes | floor |
 |---|---|---|
-| `CraftTime` | the time of a `Station` recipe batch in its Production slots | -50 |
-| `AmmoTime` | the time of a batch whose output is an `Ammo` item, in its Production slots | -60 |
-| `RefitCost` | the credits a section costs there | -50 |
-| `StorageCap` | the cap of the player's storage there | +100 |
+| `CraftTime` | the time of every batch in an owned station's Production slots, whatever the recipe's `site`. Never a craft on the ship's queue | -60 |
+| `AmmoTime` | the time to craft a batch whose output is an `Ammo` item, in the station's Production slots. Never a weapon reload | -60 |
+| `ResearchTime` | the time of one unit of the player's research. Read from the player's held research only, never a station's own | -50 |
+| `StorageCap` | the cap of the player's storage at the station | none |
+| `RailRecoil` | the recoil impulse of a railgun on the hull the player pilots. Read from the player's held research only | -25 |
+| `RailReload` | the time of a railgun reload on the hull the player pilots. Read from the player's held research only | -15 |
 
-No stat changes research time.
+A rail stat never changes the slug's impact, and never reaches an NPC ship or
+a ship the player owns but does not pilot. When the player takes or leaves the
+helm during a reload, the share done stays and the rest runs at the new rate.
+The saved reload delay stays as authored.
+
+Every stat but `StorageCap` has a floor. Its scale is 1 plus the sum of its
+fixed bonuses. Each `Approach`
+level then closes its share of the gap to the floor. The scale never goes
+below the floor, also when fixed bonuses add up past it. A floor of -60 is
+40% of the authored time. `StorageCap` bonuses add, once per level, with no
+limit on the tree.
+
+### Repeating nodes
+
+A done node with `repeats: true` can be queued again. Level `n` takes
+`units + 5 * (n - 1)` units, with the same `packs` per unit and the same
+`unit_secs`, so its packs and time rise with its units. The player's levels
+are saved. A station holds one level of its own. At a station the player
+owns, a node the player holds counts at the player's level. A repeating node
+cannot be the root, mark a band, or open a recipe or a section.
 
 ### Generation
 
@@ -132,19 +168,21 @@ sections its set opens.
 The threshold is in [0, 1]. It is at least the threshold of each need, the
 `advancement` of each section the node opens and the tier floor (0, 0.25
 or 0.5) of each recipe it opens. The root is `Always(threshold: 0.0)`. The
-spine is the root, each node that opens a tier, and every node such a node
-needs, directly or through others. A spine node is `Always`.
+spine is the root, each band marker, and every node a marker needs,
+directly or through others. A spine node is `Always`.
 
 An authored station holds the nodes its [`research`](../stations/#the-station-item)
-list names. A station the player owns adds nodes by research; no other
-station adds any.
+list names, and its tier comes from its `advancement`. No station adds
+nodes; only the player's set grows.
 
 ## What a mod can do
 
 | a mod wants to | how | what lint checks |
 |---|---|---|
-| add a node between tiers | a new node, and an override of the tier node by id with a longer `needs`. The override restates the whole node | the new node is `Always`, since it is now on the spine, and its threshold is at most the tier node's |
-| open its own section or station recipe | a new node with `UnlockSection` or `UnlockRecipe` of its own id | the id is loaded, and exactly one node opens it. A mod section or station recipe that no node opens is a fault |
+| add a node before a band marker | a new node of a lower band, and an override of the marker by id with a longer `needs`. The override restates the whole node | the new node is `Always`, since it is now on the spine, its band is below the marker's, and its threshold is at most the marker's |
+| open its own section | a new node with `UnlockSection` of its id | the id is loaded, and exactly one node opens it. A mod section that no node opens is a fault |
+| add its own station recipe | a `Recipe` with a `tier`; no node | every station of that tier or above crafts it |
+| give a station a recipe above its tier | a node with `UnlockRecipe` of the recipe | the recipe is above `T1`, at most one node opens it, and a station that holds the node crafts every station-made input |
 | add a pack | an `Item` (`Research`, `CraftOnly`), its `Recipe`, a `ResearchPack`, and a node that spends it | the pack tier equals its recipe's tier; no node below that tier spends it |
 | change a base node's cost or effects | an override by id that restates the whole node | the whole merged tree again |
 | remove a node | no form: the merge only adds or replaces by id. Override the node to move its effects to a node of yours; the old node keeps at least one effect | a node with no effect is a fault |
@@ -152,30 +190,28 @@ station adds any.
 
 The example mod does the first two. Its `example/plated_hulls` node opens
 its section, and it overrides `base/t2_metallurgy` with
-`"example/plated_hulls"` added to `needs`, so every T2 station holds the
-plated hulls:
+`"example/plated_hulls"` added to `needs`, so every station that holds
+the marker holds the plated hulls:
 
 ```ron
 ResearchNode((
     id: "base/t2_metallurgy",
     name: "T2 metallurgy",
-    about: "Steel and armor plate, and with them the Advanced research pack. The station reaches T2.",
+    about: "The first T2 research. Advanced research packs crafted at every station you own, below T2 too.",
     tier: T2,
     needs: [
-        "base/twin_pdc",
-        "base/torpedo_bays",
-        "base/line_speed_1",
+        "base/steel_smelting",
+        "base/electronics",
         "example/plated_hulls",
     ],
     units: 40,
     unit_secs: 30.0,
     packs: {"ResearchPack": 1},
     effects: [
-        UnlockTier(T2),
-        UnlockRecipe("base/steel"),
-        UnlockRecipe("base/armor_plate"),
+        ResearchTier(T2),
         UnlockRecipe("base/advanced_research_pack"),
     ],
+    repeats: false,
     generation: Always(threshold: 0.25),
 )),
 ```
@@ -185,15 +221,15 @@ may define a node id again only when it depends on the mod that defined
 it, directly or through others. The base game is a dependency of every
 mod, so every mod may override a base node. Two mods that define one id
 with no such chain are both refused. So two mods that each put a node
-between `T1` and `T2` both override `base/t2_metallurgy`, and they load
+before the `T2` marker both override `base/t2_metallurgy`, and they load
 together only when one depends on the other.
 
 ## What a mod cannot do
 
 | want | why it is closed |
 |---|---|
-| a new effect kind | the effects are a closed set. Each has a reader in game code: the craft gate, the station catalogue, the bonus readers |
-| a new bonus stat | the stats are a closed set. Each has its readers and one cap in game code |
+| a new effect kind | the effects are a closed set, read by game code: the craft gate, the station catalogue, the bonus readers, the Strip payout |
+| a new bonus stat | the stats are a closed set. Each has its readers, and each stat but `StorageCap` its floor, in game code |
 | a tier above `T3` | the tiers are a closed set: recipes, the input-tier rule, the tier chips and the pack tiers read them |
 | a second root, or another draw | one root holds every station's first parts, and the draw chance is fixed at 0.5 |
 | make a station research that the player does not own | no other station researches |
@@ -212,13 +248,15 @@ the one that judges items. The game judges the mods you enable together.
 | rule | a fault |
 |---|---|
 | a node | an empty `id`, `name` or `about`; no effect; a need that is unknown, repeated or itself; a cycle |
-| the root | no root, or more than one node with no need; a root that is not `Always(threshold: 0.0)`, costs units, time or packs, or does not open `T1` |
+| the root | no root, or more than one node with no need; a root that is not `Always(threshold: 0.0)`, costs units, time or packs, or does not mark `T1` |
 | cost | a node other than the root with 0 units, a `unit_secs` that is not finite and above 0, or no pack; a pack that is no research pack; a count of 0; a pack above the node's tier |
 | threshold | outside [0, 1]; below a need's threshold; below an opened section's `advancement` or an opened recipe's tier floor |
-| tiers | a tier opened by no node or by two; `T1` opened by a node that is not the root; a `tier` that is not the highest its closure opens; a spine node that is `Drawn` |
-| what it opens | an unknown recipe or section; a `Ship` recipe; a `Station` recipe or a section that no node opens, or that two nodes open |
-| closure | a recipe whose tier node is not in the closure of the node that opens it; a recipe or a section that takes an item a `Station` recipe makes, when the node that opens that `Station` recipe is not in the closure of its own node |
-| bonuses | a bonus of 0, of the wrong sign or past its cap; a stat whose sum over the tree is past its cap |
+| bands | a band marked by no node or by two; `T1` marked by a node that is not the root; a `tier` below the highest band its closure marks, or below a need's `tier`; a marker that needs a node of its own band or above; a node of a band that does not need its marker; a spine node that is `Drawn` |
+| what it opens | an unknown recipe or section; a `T1` `Station` recipe; a recipe that two nodes open; a section that no node opens, or that two nodes open; an `UnlockSectionWith` whose `with` is unknown, the node itself, or a node it already needs |
+| closure | a recipe or a section that takes an item a `Station` recipe makes, when that `Station` recipe is above the highest band the node's closure marks and no node of the closure opens it |
+| bonuses | a bonus on a stat with a floor that is not below 0, is below its floor, or sits on a repeating node; a `StorageCap` bonus that is not above 0 |
+| other effects | an `Approach` on `StorageCap`, on a node that does not repeat, or outside 1 to 99; a `SalvageRecovery` outside 1 to 100 |
+| repeats | a repeating root; a repeating node that marks a band, or opens a recipe or a section |
 | node ids | a node id one mod defines twice; one id that two mods define with no dependency chain between them |
 | packs | a `ResearchPack` on no item or on an item that is not `Research`; a pack no recipe makes; a pack whose `tier` is not its recipe's tier; a pack one mod defines twice, or two mods define with no chain |
 | items | a `Research` item with no `ResearchPack`; a `Research` item that is not `CraftOnly`; a `CraftOnly` item that is not `Research`; a `CraftOnly` item as a recipe input or a section build part |
@@ -237,30 +275,32 @@ The Research pane draws the tree from data. A node has no coordinates.
 
 ```text
 column = tier band, then depth inside the band
-  depth = 0 for the root and a node that opens a tier
-          else 1 + the deepest need in the same band (1 when none is)
+  depth = 1 + the deepest need in the same band
+          with no need in the band: 0 for the root and a band
+          marker, else 1
 row    = merge order inside the column: the base file order, then each
          mod in load order, in its own file order
          an override keeps the row of the node it replaces
 links  = one from each need to the node that needs it
 ```
 
-The columns read left to right: `T1 core`, the `T1` branches, `T2
-metallurgy`, the `T2` branches, and on. The example mod's
+The columns read left to right: `T1 core`, the `T1` branches, among them
+`base/steel_smelting`, `T2 metallurgy`, the `T2` branches, and on. The example mod's
 `example/plated_hulls` is `T1`, depth 1, after the last base `T1` branch.
 File order is the only row control, and a new mod node goes to the end of
 its column.
 
 ## Saves
 
-A save names node ids: each station's set, and each owned station's queue
-and units. A save is refused, never changed, when its nodes do not fit the
+A save names node ids: each station's set, and the player's done set,
+grants, queue, units and levels. A save is refused, never changed, when its nodes do not fit the
 loaded tree:
 
 | step | what happens |
 |---|---|
 | catalog | the save header holds a digest of every content entry and the mod that won it. A Load whose loaded mods give another digest is refused before the world is read, and the refusal names the mods it was saved with, see [A refused Load](../../wiki/getting-started/#a-refused-load) |
-| node ids | after the digest matches, every station's set must be in the tree, hold the root and hold every node a held node needs. Each owned station's queue holds no unknown, held or repeated node, and no node ahead of a node it needs that is neither held nor ahead of it. Its units are of known nodes it does not hold, each below the node's `units`, and its clock is finite and not negative |
+| node ids | after the digest matches, every station's set must be in the tree, hold the root and hold every node a held node needs. The player's done set holds the root and only known nodes, each with its needs done or granted. The grants are exactly the start role's list, of known nodes not done. The queue holds no unknown or granted node, no node twice, no done node that does not repeat, and no node ahead of a node it needs that is neither held nor ahead of it. Levels are above 0 and only of done repeating nodes. Units are of known nodes that the player does not hold, or done repeating ones, each below what the next level takes; the banked clock is finite and not negative; the site is a saved station ledger |
+| craft queue | a queued `Ship` step names a ship recipe the player's saved research runs on board |
 
 So a world saved with a mod that adds a node does not load without that
 mod. Turn the mod on again to load it. A save checks the same rules before
@@ -268,8 +308,9 @@ it writes.
 
 ## Base tree
 
-The base tree has 24 nodes: the root `base/t1_core`, the spine
-`base/t2_metallurgy` and `base/t3_composites`, and 21 branch nodes. The
+The base tree has 44 nodes: the root `base/t1_core`, the spine
+`base/t2_metallurgy` and `base/t3_composites`, and 41 branch nodes. Five
+branch nodes repeat. The
 [wiki](../../wiki/research/#the-base-tree) tables each node's needs, cost,
 effects and threshold. The tree is generated into
 `assets/base/research/base.content.ron` from the base content builder;

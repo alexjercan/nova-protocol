@@ -6,13 +6,14 @@
 //! into the recipe panel and a side column:
 //!
 //! - The recipe panel's head holds the switch, the site chip (`SHIP`, or
-//!   `STATION T1` with the highest tier the station's research opens) and the
+//!   `STATION T1` with the station's tier, from its advancement) and the
 //!   category filter (All, then each category a listed recipe's output is
 //!   in). A filter changes the rows, never the columns.
 //! - The Recipes table lists only the recipes that run where the ship is
 //!   ([`runs_here`]): every ship recipe, and a station recipe only while the
-//!   ship is docked at a living station that offers Craft and whose research
-//!   opens the recipe. Columns: Makes,
+//!   ship is docked at a living station that offers Craft and crafts the
+//!   recipe: one of its tier or above, or one whose research opens it.
+//!   Columns: Makes,
 //!   Recipe (each input's icon, name and count for one batch), Time (of one
 //!   batch), Tier (the recipe's chip) and Cost (the fee of a batch, dim `-`
 //!   for a ship recipe or at a station the player owns). A double click on
@@ -109,8 +110,8 @@ pub const CRAFT_RECIPES: &str = "CraftRecipes";
 pub const CRAFT_RAW: &str = "CraftRaw";
 /// The name of the Craft panel's step chain.
 pub const CRAFT_CHAIN: &str = "CraftChain";
-/// The name of the head's site chip: `SHIP`, or `STATION` and the tier the
-/// docked station reaches.
+/// The name of the head's site chip: `SHIP`, or `STATION` and the docked
+/// station's tier.
 pub const CRAFT_SITE_CHIP: &str = "CraftSiteChip";
 /// The name of a Recipes row's tier chip.
 pub const CRAFT_TIER_CHIP: &str = "CraftTierChip";
@@ -373,13 +374,25 @@ impl CraftSite {
     fn owned(&self) -> bool {
         self.stocks.station.as_ref().is_some_and(|at| at.owned)
     }
+
+    /// The mode a step of `recipe` runs in here ([`RecipeDesign::mode_at`]);
+    /// `None` when it runs nowhere here.
+    fn mode(&self, recipe: &RecipeDesign) -> Option<CraftModeType> {
+        recipe.mode_at(&self.stocks.ship, self.stocks.station.as_ref())
+    }
+
+    /// The fee one batch of `recipe` pays here: its mode's fee, nothing when
+    /// it runs nowhere here.
+    fn batch_fee_cr(&self, recipe: &RecipeDesign) -> u32 {
+        self.mode(recipe)
+            .map_or(0, |mode| recipe.site.fee_in(mode, self.owned()))
+    }
 }
 
 /// The head as built.
 #[derive(Clone, Debug, PartialEq)]
 struct HeadView {
-    /// The highest tier the station's research opens; `None` off a Craft
-    /// station.
+    /// The station's tier, from its advancement; `None` off a Craft station.
     station: Option<CraftTierType>,
     categories: Vec<ItemCategoryType>,
     filter: Option<ItemCategoryType>,
@@ -417,7 +430,7 @@ enum StepStateType {
     Run,
     /// A step behind the front.
     Waiting,
-    /// A station step away from a Craft station whose research opens it.
+    /// A station step away from a Craft station that crafts its recipe.
     Dock,
 }
 
@@ -495,9 +508,9 @@ pub(crate) struct RawView {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CardView {
     name: String,
-    /// The site's tag: `SHIP` or `STATION`.
+    /// The tag of the mode it runs in here: `SHIP` or `STATION`.
     site: &'static str,
-    /// The fee of one batch here; 0 for a ship recipe or an owned station.
+    /// The fee of one batch here; 0 on board or at an owned station.
     batch_fee_cr: u32,
     /// The step chain in run order, the asked step last; the asked recipe
     /// alone while [`plan_craft_short`] refuses too.
@@ -591,16 +604,17 @@ pub(crate) struct CraftBatchAmount;
 #[derive(Component)]
 pub(crate) struct CraftStartButton;
 
-/// Whether `recipe` runs where the ship is, so the Recipes table lists it:
-/// a ship recipe always; a station recipe only while the ship is docked at,
-/// or is, a living station that offers Craft and whose research opens the
-/// recipe. A missing input leaves a listed recipe at `0 / 0`.
+/// Whether `recipe` runs where the ship is, so the Recipes table lists it
+/// ([`RecipeDesign::mode_at`]): on board, a ship recipe the player's
+/// research runs there; at the station, while the ship is docked at, or
+/// is, a living station that offers Craft and crafts the recipe. A missing
+/// input leaves a listed recipe at `0 / 0`.
 pub(crate) fn runs_here(recipe: &RecipeDesign, site: &CraftSite) -> bool {
-    recipe.runs_at(site.stocks.station.as_ref())
+    site.mode(recipe).is_some()
 }
 
-/// The highest tier the station's research opens, as the head's chip shows
-/// it; `None` off a Craft station.
+/// The station's tier, from its advancement, as the head's chip shows it;
+/// `None` off a Craft station.
 fn station_tier(site: &CraftSite) -> Option<CraftTierType> {
     site.stocks.station.as_ref().map(|at| at.tier)
 }
@@ -637,7 +651,7 @@ fn craft_categories(
 }
 
 /// The recipes the rows show at `site`: those that run there and whose
-/// output is in `filter`, ship recipes first, each by id.
+/// output is in `filter`, those that run on board first, each by id.
 fn shown_recipes<'a>(
     recipes: &'a GameRecipes,
     items: &GameItems,
@@ -652,7 +666,12 @@ fn shown_recipes<'a>(
                     .is_none_or(|category| items.design(recipe.output_item()).category == category)
         })
         .collect();
-    shown.sort_by_key(|recipe| (recipe.site.fee_cr() > 0, recipe.id.clone()));
+    shown.sort_by_key(|recipe| {
+        (
+            site.mode(recipe) != Some(CraftModeType::Ship),
+            recipe.id.clone(),
+        )
+    });
     shown
 }
 
@@ -687,7 +706,7 @@ fn inputs_of(
 
 /// The Recipes row of `recipe` at `site`.
 fn recipe_row(recipe: &RecipeDesign, items: &GameItems, site: &CraftSite) -> RecipeRow {
-    let fee = recipe.site.fee_at(site.owned());
+    let fee = site.batch_fee_cr(recipe);
     RecipeRow {
         recipe: recipe.id.clone(),
         makes: makes_name(recipe, items),
@@ -911,7 +930,7 @@ pub(crate) fn parts_build<'r>(
         if build == 0 {
             continue;
         }
-        match recipe_making(recipes, item, stocks.station.as_ref()) {
+        match recipe_making(recipes, item, &stocks.ship, stocks.station.as_ref()) {
             Some(maker) => asks.push((maker, build.div_ceil(maker.output_count().max(1)))),
             None => uncraftable.push((item.clone(), build)),
         }
@@ -1230,14 +1249,19 @@ pub(crate) fn card_view(
             vec![chain_step(recipe, items, batches)],
             None,
             recipe.duration_secs * batches as f32,
-            u64::from(recipe.site.fee_at(site.owned())) * u64::from(batches),
+            u64::from(site.batch_fee_cr(recipe)) * u64::from(batches),
             0,
         ),
     };
     CardView {
         name: makes_name(recipe, items),
-        site: recipe.site.tag(),
-        batch_fee_cr: recipe.site.fee_at(site.owned()),
+        // The mode it runs in here; its site where it runs nowhere here.
+        site: match site.mode(recipe) {
+            Some(CraftModeType::Ship) => "SHIP",
+            Some(CraftModeType::Station) => "STATION",
+            None => recipe.site.tag(),
+        },
+        batch_fee_cr: site.batch_fee_cr(recipe),
         chain,
         raw,
         secs,
@@ -1386,6 +1410,7 @@ pub(crate) fn player_site(
         partner: pair.partner,
         sources,
         stocks: CraftStocks {
+            ship: stations.ship_recipes(),
             station: stations.site(pair.own, docked).map(|(_, at)| at),
             stocks,
             market,

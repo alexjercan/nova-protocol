@@ -544,15 +544,15 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
     });
 }
 
-/// Research: the tier, the queue's work time and Show in Research in the
-/// head, then one row per queued node, head first: its state, its units
-/// and its work left. Only the head runs or waits on its packs; the rest
-/// are Queued. The work times are written in place each frame.
+/// Research: the station's own tier, the queue's work time and Show in
+/// Research in the head, then, while the station is the research site, one
+/// row per queued node of the player's queue, head first: its state, its
+/// units and its work left. Only the head runs or waits on its packs; the
+/// rest are Queued. The work times are written in place each frame.
 fn spawn_research(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
     let Some(research) = &view.research else {
         return;
     };
-    let station = view.id.clone();
     panel.spawn(block()).with_children(|block| {
         spawn_block_header(block, "Research", "", |slot| {
             slot.spawn(tag(research.tier.tag(), UiColorType::Accent));
@@ -569,13 +569,9 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
                 ))
                 .with_children(|time| {
                     time.spawn(head_label("Work time"));
-                    time.spawn((
-                        ResearchQueueTime(Some(station.clone())),
-                        text("", TextRole::Value),
-                    ));
+                    time.spawn((ResearchQueueTime, text("", TextRole::Value)));
                 });
             }
-            let station = station.clone();
             gated_verb(
                 slot,
                 STATIONS_SHOW_RESEARCH.to_string(),
@@ -587,7 +583,7 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
                       mut research: ResMut<ResearchRuntime>,
                       mut pane: ResMut<InterfacePaneType>,
                       cue: Click| {
-                    research.show(station.clone());
+                    research.show();
                     *pane = InterfacePaneType::Research;
                     click(cue);
                 },
@@ -620,10 +616,7 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
                         .spawn(table_cell(&cols[3]))
                         .insert(hint(WORK_TIME_TIP.to_string()))
                         .with_child((
-                            ResearchLeft {
-                                station: Some(station.clone()),
-                                node: row.id.clone(),
-                            },
+                            ResearchLeft(row.id.clone()),
                             cell_text("", CellInkType::Body),
                         ));
                 });

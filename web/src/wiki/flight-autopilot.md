@@ -37,7 +37,7 @@ With weapons raised (hold the right mouse button) the wheel does not zoom. It st
 
 ## The hull decides the handling
 
-Nothing about handling is authored; it falls out of the hull you built. A section weighs the box it is hit on, so a ship's mass is its shape. The main drive is whatever thrusters point forward, balanced through the live centre of mass so an asymmetric or battle-damaged layout still flies straight. And how hard the hull turns is the lower of two limits - what its flight computers can twist against the mass they swing, and what its own metal survives at 8 G out at the furthest section - so a small craft whips around, a hauler handles like the freighter it is, and a wreck that has lost its nose turns sharper than the whole ship did. The [Thruster](../sections/thruster/) and [Controller](../sections/controller/) pages put scopes and numbers on both halves.
+Nothing about handling is authored; it falls out of the hull you built. A section weighs the box it is hit on times its density, so a ship's mass is mostly its shape. The main drive is whatever thrusters point forward, balanced through the live centre of mass so an asymmetric or battle-damaged layout still flies straight. And how hard the hull turns is the lower of two limits - what its flight computers can twist against the mass they swing, and what its own metal survives at 8 G out at the furthest section - so a small craft whips around, a hauler handles like the freighter it is, and a wreck that has lost its nose turns sharper than the whole ship did. The [Thruster](../sections/thruster/) and [Controller](../sections/controller/) pages put scopes and numbers on both halves.
 
 ## The autopilot flies the hull
 

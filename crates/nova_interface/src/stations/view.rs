@@ -1,6 +1,8 @@
 //! The Stations pane's list rows and the detail of the picked row, read
 //! live or frozen.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
@@ -60,8 +62,10 @@ pub(crate) struct StockRow {
 /// times move every frame, so they are written in place.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HubResearchView {
+    /// The station's own tier: the player's research never moves it.
     pub(crate) tier: CraftTierType,
-    /// The queued nodes, head first.
+    /// The player's queued nodes, head first, while the station is the
+    /// research site; else empty.
     pub(crate) queued: Vec<NodeRow>,
 }
 
@@ -86,7 +90,8 @@ pub(crate) struct OwnedView {
     pub(crate) ships: Vec<(String, &'static str, StateChipType, Option<(u64, bool)>)>,
     /// Its production slots, in order.
     pub(crate) slots: Vec<SlotRow>,
-    /// Its research bonuses that change a slot's batch time, non-zero only:
+    /// The effective change in percent of a slot's batch time under the
+    /// research at it, its own and the player's, non-zero only:
     /// [`ResearchStatType::CraftTime`], then [`ResearchStatType::AmmoTime`].
     pub(crate) production_bonuses: Vec<(ResearchStatType, i32)>,
     /// The price of its next slot; `None` once it does not fit in a `u32`
@@ -138,6 +143,8 @@ pub(crate) struct StationsReads<'w, 's> {
     pub(crate) research: Option<Res<'w, GameResearchTree>>,
     pub(crate) table: Option<Res<'w, GamePriceTable>>,
     pub(crate) ledgers: Option<Res<'w, StationLedgers>>,
+    /// The player's research; a rig with no station ledger has none.
+    pub(crate) player_research: Option<Res<'w, PlayerResearch>>,
     sectors: Option<Res<'w, FrozenSectors>>,
     clock: Option<Res<'w, WorldClock>>,
     stances: Option<Res<'w, CivilizationStances>>,
@@ -156,6 +163,7 @@ pub(crate) struct StationsReads<'w, 's> {
             &'static ShipCredits,
             &'static ShipInventory,
             &'static StationResearch,
+            &'static StationAdvancement,
         ),
         (With<StationMarker>, With<OwnedStationMarker>),
     >,
@@ -179,7 +187,15 @@ pub(crate) struct OwnedRead<'a> {
     pub(crate) name: String,
     pub(crate) credits_cr: u32,
     pub(crate) hold: &'a ShipInventory,
+    /// Its own nodes.
     pub(crate) research: &'a StationResearch,
+    /// What its craft tier comes from.
+    pub(crate) advancement: StationAdvancement,
+    /// Its own nodes and the player's held ones: its recipes, sections
+    /// and bonuses.
+    pub(crate) set: BTreeSet<ResearchNodeDesignId>,
+    /// The player's levels of the nodes in `set`.
+    pub(crate) levels: BTreeMap<ResearchNodeDesignId, u32>,
 }
 
 /// A standing's word and tone, as the Map's Standing block tones it.
@@ -221,7 +237,7 @@ impl StationsReads<'_, '_> {
 
     /// The live or frozen record of the owned station `id`.
     pub(crate) fn owned_station(&self, id: &GeneratedBodyId) -> Option<OwnedRead<'_>> {
-        if let Some((_, _, name, credits, hold, research)) =
+        if let Some((_, _, name, credits, hold, research, advancement)) =
             self.owned.iter().find(|(_, station, ..)| *station == id)
         {
             return Some(OwnedRead {
@@ -229,6 +245,12 @@ impl StationsReads<'_, '_> {
                 credits_cr: credits.0,
                 hold,
                 research,
+                advancement: *advancement,
+                set: self.owned_set(research),
+                levels: self
+                    .player_research
+                    .as_deref()
+                    .map_or_else(BTreeMap::new, |player| player.levels.clone()),
             });
         }
         let (body, station) = self.sectors.as_deref()?.station(&id.to_string())?;
@@ -237,24 +259,29 @@ impl StationsReads<'_, '_> {
             credits_cr: station.ship().credits(),
             hold: station.ship().inventory(),
             research: station.research(),
+            advancement: StationAdvancement(station.advancement()),
+            set: self.owned_set(station.research()),
+            levels: self
+                .player_research
+                .as_deref()
+                .map_or_else(BTreeMap::new, |player| player.levels.clone()),
         })
     }
 
-    /// Each owned station with books and its nodes done of the tree's
-    /// nodes; none before the tree loads.
-    pub(crate) fn research_done(&self) -> Vec<(GeneratedBodyId, (usize, usize))> {
-        let Some(tree) = self.research.as_deref() else {
-            return Vec::new();
-        };
-        let total = tree.iter().count();
-        self.ships
-            .ledger_ids()
-            .into_iter()
-            .filter_map(|id| {
-                let done = self.owned_station(&id)?.research.0.len();
-                Some((id, (done, total)))
-            })
-            .collect()
+    /// An owned station's research set: its own nodes and the player's
+    /// held ones.
+    fn owned_set(&self, own: &StationResearch) -> BTreeSet<ResearchNodeDesignId> {
+        self.player_research
+            .as_deref()
+            .map_or_else(|| own.0.clone(), |player| player.at_station(own))
+    }
+
+    /// The player's nodes held, done or granted, of the tree's nodes; none
+    /// before the tree loads or in a rig with no station ledger.
+    pub(crate) fn research_done(&self) -> Option<(usize, usize)> {
+        let tree = self.research.as_deref()?;
+        let player = self.player_research.as_deref()?;
+        Some((player.held().len(), tree.iter().count()))
     }
 
     /// The docked station: its entity, and its id when the player owns it.
@@ -477,28 +504,42 @@ impl StationsReads<'_, '_> {
                     id,
                     name: station.name.clone(),
                     hold: station.hold,
-                    research: station.research,
+                    set: station.set.clone(),
+                    levels: station.levels.clone(),
                     ledger,
                 }],
                 recipes,
                 items,
             )
         });
-        let research = self.research.as_deref().map(|tree| {
-            let view = station_research(
-                (tree, items),
-                (id, station.name.clone()),
-                (station.research, ledger, station.hold),
-            );
-            HubResearchView {
-                tier: view.tier,
-                queued: view.queued().cloned().collect(),
-            }
-        });
+        let research = self
+            .research
+            .as_deref()
+            .zip(self.player_research.as_deref())
+            .map(|(tree, player)| {
+                let view = station_research(
+                    (tree, items),
+                    (id, station.name.clone()),
+                    (station.research, station.advancement, station.hold),
+                    player,
+                );
+                let site = player.site.as_ref() == Some(id);
+                HubResearchView {
+                    tier: view.tier,
+                    queued: if site {
+                        view.queued().cloned().collect()
+                    } else {
+                        Vec::new()
+                    },
+                }
+            });
         let production_bonuses = self.research.as_deref().map_or_else(Vec::new, |tree| {
             [ResearchStatType::CraftTime, ResearchStatType::AmmoTime]
                 .into_iter()
-                .map(|stat| (stat, tree.bonus(&station.research.0, stat)))
+                .map(|stat| {
+                    let scale = tree.scale(&station.set, &station.levels, stat);
+                    (stat, ((scale - 1.0) * 100.0).round() as i32)
+                })
                 .filter(|(_, percent)| *percent != 0)
                 .collect()
         });

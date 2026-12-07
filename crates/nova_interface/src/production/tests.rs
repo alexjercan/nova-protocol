@@ -9,9 +9,6 @@ use nova_world_base::prelude::{ProductionSlot, StationLedger};
 
 use super::*;
 
-/// A station that holds no research: no bonus moves a batch time.
-static NO_RESEARCH: StationResearch = StationResearch(BTreeSet::new());
-
 fn body(name: &str) -> GeneratedBodyId {
     GeneratedBodyId::new(SectorCoord::new(1, 0, 0), name, 0)
 }
@@ -35,7 +32,7 @@ fn rounds_recipe() -> RecipeDesign {
         inputs: vec![(iron(), 1), (stone(), 1)],
         output: (rounds(), 100),
         duration_secs: 90.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     }
 }
@@ -47,7 +44,7 @@ fn stone_rounds_recipe() -> RecipeDesign {
         inputs: vec![(stone(), 1)],
         output: (rounds(), 100),
         duration_secs: 60.0,
-        site: CraftSiteType::Ship,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     }
 }
@@ -105,7 +102,8 @@ impl Fixture {
                 id,
                 name: name.to_string(),
                 hold,
-                research: &NO_RESEARCH,
+                set: BTreeSet::new(),
+                levels: BTreeMap::new(),
                 ledger,
             })
             .collect()
@@ -182,7 +180,8 @@ fn a_slot_whose_batch_does_not_fit_the_hold_is_blocked_on_a_full_hold() {
             id: &id,
             name: "HOME".into(),
             hold: &full,
-            research: &NO_RESEARCH,
+            set: BTreeSet::new(),
+            levels: BTreeMap::new(),
             ledger: &books,
         }],
         &recipes,
@@ -247,7 +246,8 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
         id: &fixture.outpost.0,
         name: "OUTPOST".into(),
         hold: &fixture.outpost.1,
-        research: &NO_RESEARCH,
+        set: BTreeSet::new(),
+        levels: BTreeMap::new(),
         ledger: &outpost,
     };
     let run = slot_run(

@@ -80,11 +80,10 @@ impl Layout {
 
     /// The [`ColliderDensity`] this layout stamps onto its sections after spawn.
     ///
-    /// Content cannot say this: a section is solid ship, so every authored one
-    /// is density 1 and its mass is its volume. The invariant this probe walks
-    /// is about INERTIA, and overriding the live component is what holds the
-    /// geometry, the sockets and the command fixed while the inertia alone
-    /// moves.
+    /// The rig overrides the authored density on the live component rather
+    /// than authoring a denser part: the invariant this probe walks is about
+    /// INERTIA, and the override holds the geometry, the sockets and the
+    /// command fixed while the inertia alone moves.
     #[cfg(feature = "debug")]
     fn section_density(self) -> f32 {
         match self {
@@ -206,7 +205,7 @@ impl Default for RigDensity {
 }
 
 /// Stamp the live layout's density onto each section as it spawns, overriding
-/// the 1 that every section is built with. This is rig B's whole difference
+/// the authored density (1 on every part the rig uses). This is rig B's whole difference
 /// from rig A; see [`Layout::section_density`].
 #[cfg(feature = "debug")]
 fn apply_rig_density(

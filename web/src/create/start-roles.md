@@ -36,6 +36,8 @@ spelling rules, see
                 (kind: StationsOwned(stations: 1), reward_cr: 10000),
             ],
         ),
+        research_grants: [],
+        fitted_section_perks: [],
         lore: "Stations need what they cannot make. Couriers carry it.",
     )),
 ]
@@ -53,6 +55,8 @@ Every field is required.
 | `kit` | kit | what the ship starts with, see below |
 | `jobs` | `Mining`, `Salvage`, `Trade`, `Bounty`, `Patrol` or `Raid` | the job mix every station board leans to for this start, see [Jobs](../stations/#jobs) |
 | `goal` | goal | the role's goal, a chain of steps, see [The goal](#the-goal) |
+| `research_grants` | list of research node ids | the [research nodes](../research/) the player holds from the New Game on, see [Research grants](#research-grants). `[]` grants nothing |
+| `fitted_section_perks` | list of section ids | the sections above advancement 0 that the starting hull may carry, see [Fitted section perks](#fitted-section-perks). `[]` allows none |
 | `lore` | string | background text for the role |
 
 A `kit` has two fields, both required:
@@ -113,6 +117,31 @@ met goal. Two scenario events follow the chain,
 [`OnGoalStepDone` and `OnGoalStepHandedIn`](../events/), and a reward fires
 `OnCreditsChanged` with cause `GoalReward`.
 
+## Research grants
+
+A grant gives the player one research node from the New Game on, alone.
+The node's effects apply at every station the player owns, as a researched
+node's do, and it never changes a station's tier. A grant is not done
+research: the player does not hold the node's prerequisites, and they stay
+to research. A node that needs the granted node can use it as a
+prerequisite. The save keeps the grants apart from the done research, and
+a Load refuses a save whose grants are not exactly its role's list. A
+granted [repeating node](../research/#repeating-nodes) holds one level and
+cannot be researched again. Three base roles grant research: Industrial
+holds `base/mining_beam`, Bounty Hunter holds `base/pdc_ammo` and Scavenger
+holds `base/refit_cost_1` (Salvage Recovery I).
+The other base roles grant none.
+
+## Fitted section perks
+
+A start hull carries sections of `advancement` 0 only, but for its fitted
+perks. A perk lets the first fit of the hull carry that section. It grants
+no research and no build access: a new one is placed only at a station that
+builds it, as for every other role. Such a station holds the research that
+opens the section, or the player owns it and holds that research. Military,
+the one base role with a perk, starts with a `torpedo_section` Serpent
+bay. The other base roles list none.
+
 ## Overlay and lint
 
 Overlay is last-wins by id, as for every content kind: a mod that defines a
@@ -129,9 +158,15 @@ role that:
   and takes cargo in through one;
 - names a `hull` whose cargo intake reaches as far out as a docking port's
   face, where a berthed ship parks;
+- names a `hull` with a section above `advancement` 0 that its
+  `fitted_section_perks` does not list;
+- lists a fitted perk that is no known section, that is not on the hull,
+  or that it lists twice;
 - seeds its kit `stock` with an unknown item;
 - seeds a kit heavier than the hull's hold;
-- gives its `goal` no step, a step a count of zero or a `reward_cr` of 0.
+- gives its `goal` no step, a step a count of zero or a `reward_cr` of 0;
+- grants a research node the merged tree does not hold, the research root,
+  which every run holds, or one node twice.
 
 ## In the game
 
@@ -162,8 +197,8 @@ A kit's worth at ask is its credits plus its items at their `ask_cr` per
 PDC-armed hull also carries 3,000 `PdcRound` in its shared hold, not per
 mount: 30 whole lots of 100 at 10 cr each, so 300 cr at ask. Every kit also
 carries 3 `RepairKit`, 360 cr at ask, and 1 `Frame` and 2 `Panel`, 268 cr
-at ask, so each start can rebuild one light hull section before it reaches a
-station that refines.
+at ask, so each start can rebuild one light hull section before it can craft
+a frame or a panel.
 
 | id | hull | kit |
 |---|---|---|
@@ -180,4 +215,7 @@ The proof is `system_start_roles`: for each base role, New Game spawns the
 role's hull with its kit and its weapons bound, the hull passes the post-build
 checks, docks at a generated station and jettisons an item through its cargo
 intake and takes it back in, and Load last save brings the role,
-the hull and the kit back from disk.
+the hull and the kit back from disk. The `military` walk of `start_role_sandbox`
+(`NOVA_AUTOPILOT=1`) proves the fitted perk: its start station, at T1,
+refuses a second Serpent bay at every free socket as not built, and once the
+station holds Torpedo bays the same add places one.

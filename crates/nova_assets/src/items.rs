@@ -1352,11 +1352,12 @@ mod tests {
                 BTreeMap::from([(ItemDesignId::from("lab/pack"), 1)])
             },
             effects,
+            repeats: false,
             generation: ResearchGenerationType::Always { threshold },
         }
     }
 
-    /// The base game's research: a T1 pack the root's recipe makes, and a
+    /// The base game's research: a T1 pack a T1 station recipe makes, and a
     /// root, a T2 and a T3 node.
     struct BaseResearch {
         items: Vec<ItemDesign>,
@@ -1390,24 +1391,21 @@ mod tests {
                         "base/core",
                         CraftTierType::T1,
                         &[],
-                        vec![
-                            ResearchEffectType::UnlockTier(CraftTierType::T1),
-                            ResearchEffectType::UnlockRecipe(RecipeDesignId::from("lab/pack")),
-                        ],
+                        vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
                         0.0,
                     ),
                     node(
                         "base/t2",
                         CraftTierType::T2,
                         &["base/core"],
-                        vec![ResearchEffectType::UnlockTier(CraftTierType::T2)],
+                        vec![ResearchEffectType::ResearchTier(CraftTierType::T2)],
                         0.25,
                     ),
                     node(
                         "base/t3",
                         CraftTierType::T3,
                         &["base/t2"],
-                        vec![ResearchEffectType::UnlockTier(CraftTierType::T3)],
+                        vec![ResearchEffectType::ResearchTier(CraftTierType::T3)],
                         0.5,
                     ),
                 ],
@@ -1452,7 +1450,7 @@ mod tests {
             CraftTierType::T1,
             &["base/core"],
             vec![ResearchEffectType::Bonus {
-                stat: ResearchStatType::RefitCost,
+                stat: ResearchStatType::CraftTime,
                 percent: -5,
             }],
             0.1,
@@ -1481,6 +1479,62 @@ mod tests {
                 with_nodes("b", &on_a, &plating),
             ]),
             BTreeMap::new()
+        );
+    }
+
+    /// A mod node of a band needs the band's marker, and its band is never
+    /// below a need's: a T2 node after the T2 marker loads, a T2 node that
+    /// needs only the root refuses the mod, and so does a T1 node that needs
+    /// a T2 one.
+    #[test]
+    fn a_mod_node_needs_its_band_marker_and_is_never_below_a_need() {
+        let base = BaseResearch::new();
+        let none: [String; 0] = [];
+        let bonus = |percent| {
+            vec![ResearchEffectType::Bonus {
+                stat: ResearchStatType::CraftTime,
+                percent,
+            }]
+        };
+        let early = |needs: &[&str]| node("lab/early", CraftTierType::T2, needs, bonus(-5), 0.25);
+        let faults = |nodes: &[ResearchNodeDesign]| {
+            item_pack_faults(&[base.pack(&none), with_nodes("lab", &none, nodes)])
+        };
+        assert_eq!(faults(&[early(&["base/t2"])]), BTreeMap::new());
+        assert_eq!(
+            faults(&[early(&["base/core"])]),
+            BTreeMap::from([(
+                "lab".to_string(),
+                vec![
+                    "research node 'lab/early' is T2 and does not need 'base/t2', which marks \
+                     T2; every other node of a band needs its marker"
+                        .to_string()
+                ],
+            )])
+        );
+        let below = [
+            early(&["base/t2"]),
+            node(
+                "lab/after",
+                CraftTierType::T1,
+                &["lab/early"],
+                bonus(-5),
+                0.25,
+            ),
+        ];
+        assert_eq!(
+            faults(&below),
+            BTreeMap::from([(
+                "lab".to_string(),
+                vec![
+                    "research node 'lab/after' is T1 and its closure marks T2; a node is at \
+                     least the highest band its closure marks"
+                        .to_string(),
+                    "research node 'lab/after' is T1 and needs 'lab/early', which is T2; a \
+                     node is at least the band of each node it needs"
+                        .to_string(),
+                ],
+            )])
         );
     }
 

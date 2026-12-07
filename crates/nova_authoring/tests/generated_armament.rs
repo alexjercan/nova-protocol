@@ -1,5 +1,5 @@
 //! Armament of generated ships from the real base catalog: what the open
-//! world's armed ships carry early and late, laid out by the world's own
+//! world's armed ships know and carry early and late, laid out by the world's own
 //! `generate_ship` over the snapshot the content lint checks, and the
 //! ammunition `ship_stock` holds for it.
 
@@ -10,8 +10,8 @@ use nova_authoring::{
     lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
 use nova_gameplay::prelude::{
-    escort_raider_size, CivilizationId, GameItems, ItemCategoryType, ItemRoleType, ShipRoleType,
-    ShipSizeType,
+    escort_raider_size, CivilizationId, CraftTierType, GameItems, ItemCategoryType, ItemRoleType,
+    ShipRoleType, ShipSizeType,
 };
 use nova_ship::prelude::SectionKind;
 use nova_world::prelude::SectorShipConditionType;
@@ -20,11 +20,23 @@ use nova_world_base::prelude::{
     ShipSpareDriveType,
 };
 
-/// Weapon sections mounted across eight civilizations, `seeds` seeds and
-/// every armed role at `advancement`: turrets, torpedo bays and railgun
-/// lances.
-fn census(snapshot: &ShipPartSnapshot, advancement: f32, seeds: u32) -> (usize, usize, usize) {
-    let (mut turrets, mut bays, mut lances) = (0, 0, 0);
+/// The weapon sections mounted across eight civilizations, `seeds` seeds and
+/// every armed role at `advancement`.
+#[derive(Default)]
+struct Census {
+    /// Turrets of every family.
+    turrets: usize,
+    /// Torpedo bays, the Dart bay among them.
+    bays: usize,
+    /// Dart bays alone.
+    darts: usize,
+    /// Railgun lances.
+    lances: usize,
+}
+
+/// Count the weapons the armed base ships mount at `advancement`.
+fn census(snapshot: &ShipPartSnapshot, advancement: f32, seeds: u32) -> Census {
+    let mut census = Census::default();
     for node in 0..8 {
         let civilization = CivilizationId {
             world_seed: 5,
@@ -55,52 +67,94 @@ fn census(snapshot: &ShipPartSnapshot, advancement: f32, seeds: u32) -> (usize, 
                         .find(|part| part.id() == id)
                         .unwrap_or_else(|| panic!("'{id}' is a base part"));
                     match &part.config.kind {
-                        SectionKind::Turret(_) => turrets += 1,
-                        SectionKind::Torpedo(_) => bays += 1,
-                        SectionKind::Railgun(_) => lances += 1,
+                        SectionKind::Turret(_) => census.turrets += 1,
+                        SectionKind::Torpedo(_) => {
+                            census.bays += 1;
+                            census.darts += usize::from(id == DART);
+                        }
+                        SectionKind::Railgun(_) => census.lances += 1,
                         _ => {}
                     }
                 }
             }
         }
     }
-    (turrets, bays, lances)
+    census
 }
 
-/// At advancement 0 the armed base ships mount torpedo bays on a few hulls,
-/// fewer than half as often as turrets, and never a railgun lance; below the
-/// lance's advancement no lance mounts either, and at full advancement some
-/// ships carry one.
+/// The Serpent and Lance bays, opened by the T2 Torpedo bays node.
+const BAYS: [&str; 2] = ["torpedo_section", "lance_torpedo_section"];
+
+/// The Dart bay, opened by its own T3 node.
+const DART: &str = "dart_torpedo_section";
+
+/// The torpedo sections each of eight civilizations knows at `advancement`.
+fn known_bays(snapshot: &ShipPartSnapshot, advancement: f32) -> Vec<BTreeSet<&str>> {
+    (0..8)
+        .map(|node| {
+            let civilization = CivilizationId {
+                world_seed: 5,
+                node: [node, 0, 0],
+            };
+            snapshot
+                .known(civilization, advancement)
+                .into_iter()
+                .map(|part| part.id())
+                .filter(|id| BAYS.contains(id) || *id == DART)
+                .collect()
+        })
+        .collect()
+}
+
+/// Below T2 no civilization knows or mounts a torpedo bay. From T2 every
+/// civilization knows the Serpent and Lance bays, which makes them eligible
+/// but does not make a ship mount one. The Dart bay stays unknown and
+/// unmounted below T3, where its own node is drawn. No railgun lance mounts
+/// below its advancement, and some ship carries one at full advancement.
 ///
-/// Every part open at advancement 0 is known by every civilization outright
-/// (`ShipPartSnapshot::known`), so at advancement 0 the eight civilizations
-/// draw the same weapon set and the seed is the census's only real axis; 32
-/// seeds is what it takes to land the torpedo bay's low `draw_weight`
-/// reliably. Above advancement 0 a civilization's known set is still a
-/// seeded draw, so eight seeds across eight civilizations keeps catching the
-/// lance.
+/// At advancement 0 every civilization knows the same parts, so the seed is
+/// the census's only real axis; 32 seeds covers it.
 #[test]
-fn early_ships_carry_rare_torpedoes_and_no_lance_and_late_ships_carry_lances() {
+fn torpedo_bays_wait_for_t2_the_dart_waits_for_t3_and_late_ships_carry_lances() {
     let snapshot = ShipPartSnapshot::build(
         &repo_ship_part_packs(&["base"]),
         &build_palettes(),
         &repo_research_tree(&["base"]),
     )
     .unwrap_or_else(|faults| panic!("the base snapshot builds: {faults:?}"));
+    let t2 = CraftTierType::T2.floor();
+    let t3 = CraftTierType::T3.floor();
+    let below_t2 = t2 - 0.001;
+    let below_t3 = t3 - 0.001;
 
-    let (turrets, bays, lances) = census(&snapshot, 0.0, 32);
-    assert!(bays >= 1, "no early torpedo bay: {turrets} turrets");
-    assert!(
-        bays * 2 < turrets,
-        "early bays {bays} against turrets {turrets}"
-    );
-    assert_eq!(lances, 0, "an early lance mounted");
+    for advancement in [0.0, below_t2] {
+        for known in known_bays(&snapshot, advancement) {
+            assert!(known.is_empty(), "{known:?} known at {advancement}");
+        }
+    }
+    let early = census(&snapshot, 0.0, 32);
+    assert!(early.turrets >= 1, "no early turret");
+    assert_eq!(early.bays, 0, "an early torpedo bay mounted");
+    assert_eq!(early.lances, 0, "an early lance mounted");
+    assert_eq!(census(&snapshot, below_t2, 8).bays, 0, "a bay below T2");
 
-    let (_, _, lances) = census(&snapshot, 0.45, 8);
-    assert_eq!(lances, 0, "a lance mounted below its advancement");
+    for advancement in [t2, below_t3] {
+        for known in known_bays(&snapshot, advancement) {
+            let expected: BTreeSet<&str> = BAYS.into_iter().collect();
+            assert_eq!(known, expected, "the bays known at {advancement}");
+        }
+        assert_eq!(
+            census(&snapshot, advancement, 8).darts,
+            0,
+            "a Dart below T3"
+        );
+    }
 
-    let (_, _, lances) = census(&snapshot, 1.0, 8);
-    assert!(lances >= 1, "no lance at full advancement");
+    let middle = census(&snapshot, 0.45, 8);
+    assert_eq!(middle.lances, 0, "a lance mounted below its advancement");
+
+    let late = census(&snapshot, 1.0, 8);
+    assert!(late.lances >= 1, "no lance at full advancement");
 }
 
 /// Every intact armed ship across eight civilizations and eight seeds, early

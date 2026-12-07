@@ -1785,7 +1785,7 @@ mod tests {
             ],
             output: (ItemRoleType::PdcRound.into(), 100),
             duration_secs: 8.0,
-            site: CraftSiteType::Ship,
+            site: CraftSiteType::Ship { station_fee_cr: 2 },
             tier: CraftTierType::T1,
         };
         let line = |end| craft_job_end_line(&items, &recipe, &end);

@@ -926,6 +926,12 @@ mod walk {
                 health_share: *share,
             })
             .collect();
+        // The scavenger starts with Salvage Recovery I: the press reads the
+        // same share, so the plan counts the parts it recovers.
+        let research = world.resource::<PlayerResearch>();
+        let share = world
+            .resource::<GameResearchTree>()
+            .salvage_recovery(&research.held(), &research.levels);
         let strip = HullStripPartner {
             living_station: false,
             owned_station: false,
@@ -934,6 +940,7 @@ mod walk {
             sections,
             loot: LootTake::default(),
             salvage: &salvage,
+            recovery: StripRecovery::new(share),
         }
         .plan();
         let mass_g: u64 = strip
