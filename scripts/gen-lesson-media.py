@@ -162,7 +162,7 @@ LESSONS = [
     ("world_jobs_goto", "Flying to a job", "still"),
     ("world_jobs_hand_in", "Handing in a job", "still"),
     ("world_role_goal", "Your role's goal", "still"),
-    ("world_station_deals", "Buying ships and stations", "still"),
+    ("world_station_deals", "Hiring ships, buying stations", "still"),
     ("world_station_books", "Running a station", "still"),
     ("world_fleet", "Your fleet", "still"),
     ("world_stance", "Civilization stance", "still"),
