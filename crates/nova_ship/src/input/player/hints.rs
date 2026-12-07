@@ -1425,8 +1425,8 @@ mod tests {
             false,
         );
 
-        // Modifier held with no travel lock: the chip is dim and the press
-        // changes nothing.
+        // Modifier held with no travel lock: Shift + X is plain X, so the chip
+        // reads STOP, lit, and the press engages STOP.
         let (mut app, ship, target) = press_rig();
         app.world_mut().entity_mut(ship).insert(TravelLock(None));
         hold(&mut app);
@@ -1435,8 +1435,8 @@ mod tests {
             ship,
             target,
             "modifier held without a lock",
-            StopVerbType::Match,
-            false,
+            StopVerbType::Stop,
+            true,
             false,
         );
     }
