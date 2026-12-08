@@ -1,10 +1,7 @@
 //! The Hull page's layout: the Sections view (the 3D view, its overlays and
-//! the side column) and the Catalogue view's page, the view switch, and the
-//! handler that starts a plate repair job from the `SectionRepairCommand`
-//! its key and the Repair verb raise.
+//! the side column) and the Catalogue view's page, and the view switch.
 //!
-//! Touch this module when changing where the Hull page's parts stand or how
-//! a repair starts.
+//! Touch this module when changing where the Hull page's parts stand.
 
 use bevy::{
     input::mouse::MouseWheel,
@@ -14,7 +11,6 @@ use bevy::{
     ui_widgets::{Activate, Button},
 };
 use nova_gameplay::prelude::*;
-use nova_ship::prelude::{RepairJobKey, ShipRepairJobs};
 use nova_sound::prelude::*;
 use nova_ui::{
     prelude::*,
@@ -32,13 +28,13 @@ use super::{
     },
     held::{spawn_hull_held_block, HullSelectionBlock},
     panel::{spawn_hull_section_panel, spawn_hull_summary},
-    rebuild::{spawn_hull_missing, StationSite},
-    repair_jobs::spawn_hull_repair_jobs,
+    queue::{HullQueueHead, HullQueuePanel, HullQueueRows, HULL_QUEUE_PANEL},
+    rebuild::StationSite,
     scene::*,
     sections::*,
 };
 use crate::{
-    craft::side_panel,
+    craft::{over_job_panel, side_column, side_panel, spawn_job_panel},
     icons::{icon_node, InterfaceIcons, SectionIconType},
     pane::{
         legend_entry, spawn_pane_hints, view_split, viewport_node, LEGEND_ICON_PX, SHIP_KEY_HINTS,
@@ -47,7 +43,8 @@ use crate::{
 };
 
 /// Marks a Hull page node the wheel scrolls while the pointer is over it:
-/// the side column, the parts table and the part detail.
+/// the Sections view's detail and In progress rows, the parts table and the
+/// part detail.
 #[derive(Component)]
 pub(crate) struct HullScrollMarker;
 
@@ -71,8 +68,8 @@ pub(crate) fn scroll_hull_panel(
     drive_wheel_scroll(wheel, q_panel);
 }
 
-/// The name of the Sections view's side column, the viewport the wheel
-/// scrolls, for driven runs.
+/// The name of the Sections view's detail, the side column's viewport over
+/// the In progress panel that the wheel scrolls, for driven runs.
 pub const HULL_SIDE_COLUMN: &str = "HullSideColumn";
 
 /// The name prefix of the Sections and Catalogue options of the view switch:
@@ -166,11 +163,12 @@ pub(crate) fn spawn_hull_view_switch(parent: &mut ChildSpawnerCommands, view: Hu
 ///
 /// Sections is the 3D view beside a side column. Over the view stand the
 /// view switch (top left), the section legend (bottom left), and the key
-/// hints with Fit and Reset (bottom right). The column holds the Hull panel
-/// (the hull summary, In progress, Missing, Distress) over the Section
-/// panel (the picked section: its head, Controls, Repair, Rebuild, Remove;
-/// or the Placing block while a part is in hand). The panels' systems fill
-/// them (`super::panel`, `super::rebuild`, `super::repair_jobs`).
+/// hints with Fit and Reset (bottom right). The column's detail holds the
+/// Hull panel (the hull summary, Distress) over the Section panel (the
+/// picked section: its head, Controls, Repair, Rebuild, Remove; or the
+/// Placing block while a part is in hand); In progress stands at its foot.
+/// The panels' systems fill them (`super::panel`, `super::rebuild`,
+/// `super::queue`).
 ///
 /// Catalogue is the parts table beside the part detail (`super::catalogue`).
 pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
@@ -248,52 +246,64 @@ pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                         .observe(on_hull_reset_button);
                 });
             });
-        // One viewport, as every page's detail panel: the Missing and In
-        // progress tables, and a section's Repair, Rebuild and Remove, can
-        // each run past a short window, and the column scrolls them all.
-        split
-            .spawn((
-                HullScrollMarker,
-                Name::new(HULL_SIDE_COLUMN),
-                Node {
-                    width: Val::Px(metrics::SIDE_PANEL_W),
-                    flex_shrink: 0.0,
-                    min_height: Val::Px(0.0),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: Val::Px(metrics::GAP_L),
-                    overflow: Overflow::scroll_y(),
-                    ..default()
-                },
-                ScrollPosition::default(),
-                Hovered::default(),
-            ))
-            .with_children(|column| {
-                column
-                    .spawn((Name::new("HullSummaryPanel"), side_panel(false)))
-                    .with_children(|panel| {
-                        spawn_hull_summary(panel);
-                        spawn_hull_repair_jobs(panel);
-                        spawn_hull_missing(panel);
-                        #[cfg(not(target_arch = "wasm32"))]
-                        spawn_hull_rescue(panel);
-                    });
-                column
-                    .spawn((HullPanelMarker, Name::new("HullPanel"), side_panel(true)))
-                    .with_children(|panel| {
-                        spawn_hull_held_block(panel, icons);
-                        panel
-                            .spawn((
-                                HullSelectionBlock,
-                                Node {
-                                    flex_direction: FlexDirection::Column,
-                                    row_gap: Val::Px(metrics::GAP_L),
-                                    flex_shrink: 0.0,
-                                    ..default()
-                                },
-                            ))
-                            .with_children(spawn_hull_section_panel);
-                    });
-            });
+        // The detail, the Hull and Section panels, scrolls in one viewport
+        // over the In progress panel at the column's foot, as the Inventory
+        // pane's and the Catalogue's: a section's Repair, Rebuild and Remove
+        // can run past a short window, and so can the queue.
+        split.spawn(side_column()).with_children(|column| {
+            column
+                .spawn((
+                    HullScrollMarker,
+                    Name::new(HULL_SIDE_COLUMN),
+                    Node {
+                        flex_grow: 1.0,
+                        // A zero basis keeps a tall detail from squeezing the
+                        // queue: the detail takes what the queue leaves, at
+                        // least half, and scrolls the rest.
+                        flex_basis: px(0),
+                        flex_direction: FlexDirection::Column,
+                        row_gap: Val::Px(metrics::GAP_L),
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
+                    ScrollPosition::default(),
+                    Hovered::default(),
+                ))
+                .entry::<Node>()
+                .and_modify(over_job_panel)
+                .entity()
+                .with_children(|detail| {
+                    detail
+                        .spawn((Name::new("HullSummaryPanel"), side_panel(false)))
+                        .with_children(|panel| {
+                            spawn_hull_summary(panel);
+                            #[cfg(not(target_arch = "wasm32"))]
+                            spawn_hull_rescue(panel);
+                        });
+                    detail
+                        .spawn((HullPanelMarker, Name::new("HullPanel"), side_panel(true)))
+                        .with_children(|panel| {
+                            spawn_hull_held_block(panel, icons);
+                            panel
+                                .spawn((
+                                    HullSelectionBlock,
+                                    Node {
+                                        flex_direction: FlexDirection::Column,
+                                        row_gap: Val::Px(metrics::GAP_L),
+                                        flex_shrink: 0.0,
+                                        ..default()
+                                    },
+                                ))
+                                .with_children(spawn_hull_section_panel);
+                        });
+                });
+            spawn_job_panel(
+                column,
+                (HullQueuePanel, Name::new(HULL_QUEUE_PANEL)),
+                HullQueueHead,
+                (HullQueueRows::default(), HullScrollMarker),
+            );
+        });
     });
     spawn_hull_catalogue(body);
 }
@@ -463,84 +473,6 @@ pub(crate) fn sync_hull_rebind_click_guard(
     if armed {
         for button in &q_pressed {
             commands.entity(button).remove::<Pressed>();
-        }
-    }
-}
-
-/// Apply in-app [`SectionRepairCommand`] messages (the `P` action key and the
-/// panel button) to player-ship sections: start a plate repair job by
-/// [`start_plate_repair`], or buzz a refusal: the disabled Repair and its
-/// Danger "/ max" already show why. A target that is not a live section of
-/// the player ship is skipped: every writer takes it from the pane's own
-/// list.
-#[expect(
-    clippy::type_complexity,
-    reason = "the player ship's hold and jobs beside the section reads"
-)]
-pub(crate) fn apply_hull_section_commands(
-    mut messages: MessageReader<SectionRepairCommand>,
-    mut q_player: Query<
-        (Entity, Option<&ShipInventory>, Option<&mut ShipRepairJobs>),
-        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
-    >,
-    q_view: Query<
-        (
-            &ChildOf,
-            &SectionCode,
-            Option<&Health>,
-            Has<IntegrityDisabledMarker>,
-        ),
-        With<SectionMarker>,
-    >,
-    bank: Option<Res<SoundBank<UiSfx>>>,
-    mut commands: Commands,
-) {
-    let Ok((player, inventory, jobs)) = q_player.single_mut() else {
-        messages.clear();
-        return;
-    };
-    let inventory = inventory.expect("the player ship carries a ShipInventory");
-    // The jobs this frame starts, on top of the ones already running, so two
-    // commands in one frame see each other.
-    let mut running = jobs.as_deref().cloned().unwrap_or_default();
-    let mut started = Vec::new();
-    for command in messages.read() {
-        let Ok((child, code, health, disabled)) = q_view.get(command.target) else {
-            continue;
-        };
-        if child.0 != player {
-            continue;
-        }
-        let free_plates = running
-            .free_hold(inventory)
-            .count(&ItemDesignId::from(ItemRoleType::HullPlate));
-        match start_plate_repair(
-            &code.0,
-            command.target,
-            health,
-            disabled,
-            running
-                .get(&RepairJobKey::Section(command.target))
-                .is_some(),
-            command.requested_plates,
-            free_plates,
-        ) {
-            // The new job row in the Repairs block shows a start.
-            Some(job) => {
-                running.push(job.clone());
-                started.push(job);
-                play_menu_select(&mut commands, bank.as_deref());
-            }
-            None => play_menu_deny(&mut commands, bank.as_deref()),
-        }
-    }
-    if started.is_empty() {
-        return;
-    }
-    match jobs {
-        Some(mut jobs) => jobs.0.extend(started),
-        None => {
-            commands.entity(player).insert(ShipRepairJobs(started));
         }
     }
 }

@@ -402,7 +402,12 @@ mod smoke {
         for (id, code) in HURT_SECTIONS.into_iter().zip(["HULL-1", "HULL-2"]) {
             let section = section_of(world, player, id)
                 .unwrap_or_else(|| panic!("speed_chip_sandbox: {id} is live"));
-            jobs.push(RepairJob::plates(section, code.to_string(), JOB_PLATES));
+            jobs.push(RepairJob::plates(
+                id.to_string(),
+                section,
+                code.to_string(),
+                JOB_PLATES,
+            ));
         }
         world.entity_mut(player).insert(jobs);
     }

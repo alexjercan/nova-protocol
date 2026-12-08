@@ -1,6 +1,7 @@
-//! field_repair_sandbox: fly a hurt ship with its docking port shot off, and
-//! repair it in the field: plate repair jobs on the hurt sections and a field
-//! rebuild of the lost port from the parts in the hold.
+//! field_repair_sandbox: fly a hurt ship with its docking port and a shoulder
+//! plate shot off, away from any station dock, and do what can be done there:
+//! plate repair jobs on the hurt sections, and Remove on a lost section. The
+//! lost port cannot be rebuilt here, and as the only port it cannot be removed.
 //!
 //! The player's hull is the tender from `shared/docking_pair.rs`: a bow port,
 //! a reinforced bow plate, the bridge, two light shoulder plates and a drive.
@@ -9,36 +10,42 @@
 //!
 //! | What | Fixture |
 //! | - | - |
-//! | `bow`, `shoulder_port`, `shoulder_starboard` | at 40 % of their max integrity |
-//! | `dock_bow` (`DOCK-1`) | lost: put to zero the way the damage path does |
+//! | `bow`, `shoulder_starboard` | at 40 % of their max integrity |
+//! | `dock_bow` (`DOCK-1`), `shoulder_port` (`HULL-2`) | lost: put to zero the way the damage path does |
 //! | hold | 6 hull plates and the port's recipe: 1 frame, 2 mechanisms, 1 panel |
+//! | interface | every feature, as in a generated world: a void hides Refit, and with it a lost section's Remove |
 //!
 //! What to do:
 //!
 //! 1. press Tab and open the Hull tab;
-//! 2. click a hurt hull plate, press Max, then Repair: In progress shows
-//!    the job, its bar and its time left;
-//! 3. click `DOCK-1` under Missing, then Rebuild: a field rebuild job holds
-//!    the parts and takes them when its time is up;
-//! 4. close Tab. The jobs run while you fly: the speed chip shows the first
-//!    one as an icon in a ring, and a notice says when each ends. The open
-//!    interface holds them.
-//! 5. with the port back, lock the waystation (Ctrl) and dock (D).
+//! 2. click the dark `DOCK-1` block in the view: the Section panel shows its
+//!    head and no Rebuild, although the hold carries the port's recipe, and a
+//!    disabled Remove that hints "Last docking port";
+//! 3. click the dark `HULL-2` block and press Remove: the plate leaves the
+//!    design, for good and with nothing back;
+//! 4. click a hurt hull plate, press Max, then Repair: In progress shows the
+//!    job, its bar and its time left;
+//! 5. close Tab. The job runs while you fly: the speed chip shows it as an
+//!    icon in a ring, and a notice says when it ends. The open interface
+//!    holds it.
 //!
 //! The diagnostics layer (F3) is on at start: the running jobs, the plates
-//! and parts in the hold, and whether the port is live.
+//! and parts in the hold, whether the port is live and whether `HULL-2` is
+//! still in the design.
 //!
 //! ```text
 //! nix develop --command cargo run --example field_repair_sandbox --features debug
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk checks the staging, opens the Hull pane, picks `DOCK-1` under
-//! Missing, clicks Rebuild, closes the interface, waits for the port to
-//! come back, checks that the
-//! recipe left the hold, then berths at the waystation and docks on the
-//! rebuilt port. `NOVA_CAPTURE=1` shoots the flight view, the pane with the
-//! job and the flight view with the port back.
+//! walk checks the staging, opens the Hull pane, picks `DOCK-1` on its badge
+//! in the view and checks that no Rebuild shows and that Remove is refused.
+//! It picks `HULL-2`, clicks Remove and checks the design, the hull's health
+//! pool and the hold. It then selects the bow plate, clicks Max and Repair,
+//! closes the interface, waits for the job to end and checks the plate's
+//! Health and the hold. `NOVA_CAPTURE=1` shoots the flight view, the pane with
+//! the lost port, the pane after the removal, the pane with the job and the
+//! flight view after it.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -62,23 +69,27 @@ const PLAYER_NAME: &str = "Tender";
 
 /// The design id of the port the fixture loses.
 const LOST_PORT: &str = "dock_bow";
+/// The design id of the plate the fixture loses.
+const LOST_PLATE: &str = "shoulder_port";
 /// The design ids of the plates the fixture hurts.
-const HURT_SECTIONS: [&str; 3] = ["bow", "shoulder_port", "shoulder_starboard"];
+const HURT_SECTIONS: [&str; 2] = ["bow", "shoulder_starboard"];
 /// The share of max integrity a hurt section keeps.
 const HURT_SHARE: f32 = 0.4;
 /// Hull plates in the hold.
 const PLATES: u32 = 6;
-/// The docking port's recipe parts, in the hold.
+/// The docking port's recipe parts, in the hold, so that no Rebuild shows for
+/// another cause than the missing dock.
 const PORT_PARTS: [(&str, u32); 3] = [("Frame", 1), ("Mechanism", 2), ("Panel", 1)];
 
 /// The intro line.
 const INTRO: &str =
-    "Hurt and portless: Tab, Hull, Repair a plate and Rebuild DOCK-1, then close Tab and fly.";
+    "Hurt and portless: Tab, Hull, Remove lost HULL-2, Repair a plate, then close Tab and fly.";
 
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
         .with_game_plugins(field_repair_plugin)
         .build();
+    station_void::stand_in_for_the_open_world(&mut app);
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(INTRO));
     app.add_systems(
         PostUpdate,
@@ -134,13 +145,15 @@ fn load_the_void(mut commands: Commands, game_assets: Res<GameAssets>) {
 }
 
 /// Whether the fixture damage was put on the hull. The staging stops there,
-/// so a repair or a rebuild is never undone. `docked` is set by the smoke
-/// walk once the rebuilt port holds a dock, because a walk predicate reads
-/// the world but cannot query it.
+/// so a repair is never undone. `repair` is the bow's Health and the plates
+/// queued when the smoke walk saw its job start; `removal` is the hull's
+/// health pool, the lost plate's health and the hold before the smoke walk
+/// removed it.
 #[derive(Resource, Default)]
 struct Staging {
     damaged: bool,
-    docked: bool,
+    repair: Option<(f32, u32)>,
+    removal: Option<(f32, f32, ShipInventory)>,
 }
 
 /// The live section of `player` with design id `id`.
@@ -152,8 +165,8 @@ fn section_of(world: &mut World, player: Entity, id: &str) -> Option<Entity> {
         .map(|(entity, ..)| entity)
 }
 
-/// Hurt the three plates and put the port at zero, once, as soon as the
-/// player's sections carry their health.
+/// Hurt two plates and put the port and the third at zero, once, as soon as
+/// the player's sections carry their health.
 fn stage_the_damage(world: &mut World) {
     if world.resource::<Staging>().damaged {
         return;
@@ -162,7 +175,7 @@ fn stage_the_damage(world: &mut World) {
         return;
     };
     let mut targets = Vec::new();
-    for id in HURT_SECTIONS.into_iter().chain([LOST_PORT]) {
+    for id in HURT_SECTIONS.into_iter().chain([LOST_PORT, LOST_PLATE]) {
         match section_of(world, player, id) {
             // Wait for the ship graph: it is built a frame after the
             // sections spawn and reads every section, so a port despawned
@@ -180,7 +193,7 @@ fn stage_the_damage(world: &mut World) {
         let mut health = world
             .get_mut::<Health>(section)
             .expect("field_repair_sandbox: a section carries its health");
-        if id == LOST_PORT {
+        if id == LOST_PORT || id == LOST_PLATE {
             health.current = 0.0;
             world.entity_mut(section).insert(HealthZeroMarker);
         } else {
@@ -188,11 +201,11 @@ fn stage_the_damage(world: &mut World) {
         }
     }
     world.resource_mut::<Staging>().damaged = true;
-    info!("field_repair_sandbox: hurt {HURT_SECTIONS:?} and lost {LOST_PORT}; TAB opens the interface");
+    info!("field_repair_sandbox: hurt {HURT_SECTIONS:?} and lost {LOST_PORT} and {LOST_PLATE}; TAB opens the interface");
 }
 
-/// The panel: the running jobs, the hold's plates and port parts, and
-/// whether the port is live.
+/// The panel: the running jobs, the hold's plates and port parts, whether the
+/// port is live and whether the lost plate is still in the design.
 fn draw_the_repairs(
     mut panel: ResMut<DiagnosticsPanel>,
     items: Res<GameItems>,
@@ -200,15 +213,15 @@ fn draw_the_repairs(
     q_player: Query<
         (
             &ShipInventory,
+            &ShipDesignSections,
             Option<&ShipRepairJobs>,
-            Has<DockedShip>,
             Option<&Children>,
         ),
         With<PlayerSpaceshipMarker>,
     >,
     q_ids: Query<&EntityId, With<SectionMarker>>,
 ) {
-    let Ok((hold, jobs, docked, children)) = q_player.single() else {
+    let Ok((hold, design, jobs, children)) = q_player.single() else {
         return;
     };
     let jobs = jobs.map_or(&[][..], |jobs| jobs.0.as_slice());
@@ -218,13 +231,13 @@ fn draw_the_repairs(
     for job in jobs {
         let what = match job.work {
             RepairWorkType::Plates { queued, spent, .. } => format!("plates {spent}/{queued}"),
-            RepairWorkType::FieldRebuild { .. } => "field rebuild".to_string(),
+            RepairWorkType::Rebuild { .. } => "rebuild".to_string(),
         };
         panel.line(format!(
             "Job {}: {what}, {:.0} %, {:.0} s left",
             job.code,
             job.progress() * 100.0,
-            job.remaining_secs()
+            job.remaining_secs().unwrap_or(0.0)
         ));
     }
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
@@ -249,32 +262,36 @@ fn draw_the_repairs(
         "DOCK-1: {}",
         if port_live { "live" } else { "lost" }
     ));
+    panel.line(format!(
+        "HULL-2: {}",
+        if design.get(LOST_PLATE).is_some() {
+            "lost, in the design"
+        } else {
+            "removed from the design"
+        }
+    ));
     panel.detail(format!(
         "Plate job: {:.0} HP per plate every {PLATE_REPAIR_SECS:.0} s",
         HULL_PLATE_HEALTH
     ));
     if station_void::interface_up(pause.as_deref()) {
-        panel.hint(
-            "Ship",
-            "Repair a hurt plate, Rebuild DOCK-1, then close Tab",
-        );
-    } else if docked {
-        panel.hint("D", "undock");
-    } else if port_live {
-        panel.hint("Ctrl", "hold on the station to lock it");
-        panel.hint("D", "dock");
+        panel.hint("Ship", "Remove HULL-2, repair a plate, close Tab");
     } else {
-        panel.hint("TAB", "Hull > Repair, Rebuild");
+        panel.hint("TAB", "Hull > Remove, Repair");
     }
 }
 
 mod smoke {
     use std::sync::Arc;
 
+    use bevy::ui::InteractionDisabled;
     use nova_protocol::{
-        nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
-        nova_interface::pane::InterfacePaneType,
+        nova_debug::harness::{
+            press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
+        },
+        nova_interface::{hull::prelude::HullRuntime, pane::InterfacePaneType},
     };
+    use nova_ui::prelude::{Tooltip, VerbGate};
 
     use super::*;
 
@@ -282,21 +299,30 @@ mod smoke {
     const LOAD_SECS: f32 = 120.0;
     /// Seconds any later beat may stall before the walk fails it.
     const BEAT_SECS: f32 = 60.0;
-    /// Seconds the field rebuild gets: its game time, slowed by a
+    /// Seconds the plate job gets: its game time, slowed by a
     /// software-rendered GPU.
-    const REBUILD_SECS: f32 = 240.0;
+    const REPAIR_SECS: f32 = 240.0;
     /// Frames the Hull pane gets to build its schematic and its lists.
     const SETTLE_FRAMES: u32 = 10;
 
-    /// The Missing row of the lost port, and the Rebuild its pick shows in
-    /// the Section panel.
-    const MISSING_ROW: &str = "HullMissing-DOCK-1";
+    /// The view badge of the lost port, and the Rebuild its pick must not
+    /// show in the Section panel while undocked.
+    const LOST_BADGE: &str = "HullLost-DOCK-1";
     const REBUILD_BUTTON: &str = "HullRebuild-DOCK-1";
+    /// The view badge of the lost plate.
+    const PLATE_BADGE: &str = "HullLost-HULL-2";
+    /// The Section panel's Remove button.
+    const REMOVE_BUTTON: &str = "HullDelete";
 
     /// The frames the capture path writes.
     const FLIGHT_SHOT: &str = "field-repair-sandbox-flight.png";
+    const LOST_SHOT: &str = "field-repair-sandbox-lost.png";
+    const REMOVED_SHOT: &str = "field-repair-sandbox-removed.png";
     const PANE_SHOT: &str = "field-repair-sandbox-pane.png";
-    const REBUILT_SHOT: &str = "field-repair-sandbox-rebuilt.png";
+    const REPAIRED_SHOT: &str = "field-repair-sandbox-repaired.png";
+
+    /// The plate the walk repairs.
+    const REPAIRED_SECTION: &str = HURT_SECTIONS[0];
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -334,17 +360,17 @@ mod smoke {
             .count(&ItemDesignId::from(id))
     }
 
-    /// The staging: undocked, the port lost, the plates hurt, the hold full.
+    /// The staging: undocked, the port and a plate lost, two plates hurt, the
+    /// hold full.
     fn assert_the_staging(world: &mut World) {
         let player = station_void::player_root(world).expect("field_repair_sandbox: a player");
         assert!(
             world.get::<DockedShip>(player).is_none(),
             "field_repair_sandbox: the player starts undocked"
         );
-        assert!(
-            !live(world, LOST_PORT),
-            "field_repair_sandbox: {LOST_PORT} is lost"
-        );
+        for id in [LOST_PORT, LOST_PLATE] {
+            assert!(!live(world, id), "field_repair_sandbox: {id} is lost");
+        }
         for id in HURT_SECTIONS {
             let section = section_of(world, player, id)
                 .unwrap_or_else(|| panic!("field_repair_sandbox: {id} is live"));
@@ -360,80 +386,238 @@ mod smoke {
         for (id, count) in PORT_PARTS {
             assert_eq!(held(world, id), count, "field_repair_sandbox: {id} aboard");
         }
-        info!("field_repair_sandbox: PASS staged undocked, {LOST_PORT} lost, three plates hurt");
+        info!("field_repair_sandbox: PASS staged undocked, {LOST_PORT} and {LOST_PLATE} lost, two plates hurt");
     }
 
-    /// The pane started one field rebuild of the port and took nothing yet.
-    fn assert_the_job(world: &mut World) {
-        let jobs = jobs(world);
-        assert!(
-            matches!(
-                jobs.as_slice(),
-                [RepairJob {
-                    work: RepairWorkType::FieldRebuild { .. },
-                    ..
-                }]
-            ),
-            "field_repair_sandbox: one field rebuild runs: {jobs:?}"
+    /// Shown texts that read `wanted`, whatever their case.
+    fn shown_texts(world: &World, wanted: &str) -> usize {
+        world
+            .try_query::<(&Text, &ComputedNode, &InheritedVisibility)>()
+            .map_or(0, |mut texts| {
+                texts
+                    .iter(world)
+                    .filter(|(text, node, visible)| {
+                        visible.get() && node.size().x > 0.0 && text.0.eq_ignore_ascii_case(wanted)
+                    })
+                    .count()
+            })
+    }
+
+    /// The lost port is picked and its head shows, with no Rebuild button or
+    /// head and no Craft chain or Raw table, and nothing changed.
+    fn assert_no_field_rebuild(world: &mut World) {
+        assert_eq!(
+            world.resource::<HullRuntime>().selected_lost(),
+            Some(LOST_PORT),
+            "field_repair_sandbox: the lost port is picked"
         );
-        for (id, count) in PORT_PARTS {
+        assert!(
+            shown_texts(world, "Missing") > 0,
+            "field_repair_sandbox: the Section panel shows the lost head"
+        );
+        assert!(
+            !world
+                .query::<&Name>()
+                .iter(world)
+                .any(|name| name.as_str() == REBUILD_BUTTON),
+            "field_repair_sandbox: no {REBUILD_BUTTON} while undocked"
+        );
+        for head in ["Rebuild", "Craft", "Raw"] {
             assert_eq!(
-                held(world, id),
-                count,
-                "field_repair_sandbox: a field rebuild takes {id} only at its end"
+                shown_texts(world, head),
+                0,
+                "field_repair_sandbox: no {head} while undocked"
             );
         }
-        info!("field_repair_sandbox: PASS the pane started a field rebuild of DOCK-1");
+        assert!(jobs(world).is_empty(), "field_repair_sandbox: no job runs");
+        assert!(!live(world, LOST_PORT));
+        for (id, count) in PORT_PARTS {
+            assert_eq!(held(world, id), count, "field_repair_sandbox: {id} aboard");
+        }
+        info!("field_repair_sandbox: PASS undocked, DOCK-1 offers no Rebuild");
     }
 
-    /// The port is back and its recipe left the hold.
-    fn assert_the_rebuild(world: &mut World) {
-        assert!(
-            live(world, LOST_PORT),
-            "field_repair_sandbox: the port is back"
+    fn named(world: &mut World, name: &str) -> Option<Entity> {
+        world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find_map(|(entity, found)| (found.as_str() == name).then_some(entity))
+    }
+
+    /// Remove's gate, whether it takes a press, and its tooltip words.
+    fn remove_button(world: &mut World) -> (VerbGate, bool, String) {
+        let button = named(world, REMOVE_BUTTON).expect("field_repair_sandbox: Remove");
+        (
+            world
+                .get::<VerbGate>(button)
+                .expect("field_repair_sandbox: Remove has a gate")
+                .clone(),
+            world.get::<InteractionDisabled>(button).is_none(),
+            world
+                .get::<Tooltip>(button)
+                .expect("field_repair_sandbox: Remove has a tooltip")
+                .0
+                .clone(),
+        )
+    }
+
+    /// The only port stays: Remove is disabled and hints why.
+    fn assert_the_port_stays(world: &mut World) {
+        assert_eq!(
+            remove_button(world),
+            (VerbGate::Disabled, false, "Last docking port".to_string()),
+            "field_repair_sandbox: Remove keeps the only port"
         );
-        for (id, _) in PORT_PARTS {
-            assert_eq!(held(world, id), 0, "field_repair_sandbox: {id} was spent");
+        info!("field_repair_sandbox: PASS DOCK-1 is the last docking port");
+    }
+
+    /// The player's hull health pool and hold.
+    fn pool_and_hold(world: &mut World) -> (f32, ShipInventory) {
+        let player = station_void::player_root(world).expect("field_repair_sandbox: a player");
+        let pool = world
+            .get::<Health>(player)
+            .expect("field_repair_sandbox: the hull has a health pool")
+            .max;
+        let hold = world
+            .get::<ShipInventory>(player)
+            .expect("field_repair_sandbox: the player carries a hold")
+            .clone();
+        (pool, hold)
+    }
+
+    /// The design section of the lost plate, while the design has it.
+    fn lost_plate(world: &mut World) -> Option<DesignSection> {
+        let player = station_void::player_root(world).expect("field_repair_sandbox: a player");
+        world
+            .get::<ShipDesignSections>(player)
+            .expect("field_repair_sandbox: the player keeps its design")
+            .get(LOST_PLATE)
+            .cloned()
+    }
+
+    /// Remove is ready on the lost plate; note what it must leave alone.
+    fn ready_the_removal(world: &mut World) {
+        assert_eq!(
+            remove_button(world),
+            (VerbGate::Ready, true, String::new()),
+            "field_repair_sandbox: Remove takes the lost plate"
+        );
+        let health = lost_plate(world)
+            .expect("field_repair_sandbox: the design has the lost plate")
+            .config
+            .base
+            .health;
+        let (pool, hold) = pool_and_hold(world);
+        world.resource_mut::<Staging>().removal = Some((pool, health, hold));
+    }
+
+    /// The lost plate left the design: its health left the pool, nothing came
+    /// back, and its badge and the pick are gone.
+    fn assert_the_removal(world: &mut World) {
+        assert!(
+            lost_plate(world).is_none(),
+            "field_repair_sandbox: {LOST_PLATE} left the design"
+        );
+        let (pool, health, hold) = world
+            .resource::<Staging>()
+            .removal
+            .clone()
+            .expect("field_repair_sandbox: the removal was readied");
+        let (pool_now, hold_now) = pool_and_hold(world);
+        assert_eq!(pool_now, pool - health, "field_repair_sandbox: the pool");
+        assert_eq!(hold_now, hold, "field_repair_sandbox: nothing comes back");
+        assert!(
+            named(world, PLATE_BADGE).is_none(),
+            "field_repair_sandbox: the badge is gone"
+        );
+        assert_eq!(world.resource::<HullRuntime>().selected_lost(), None);
+        info!("field_repair_sandbox: PASS removed {LOST_PLATE}, pool {pool} -> {pool_now} HP");
+    }
+
+    fn repaired_section(world: &mut World) -> (Entity, Health) {
+        let player = station_void::player_root(world).expect("field_repair_sandbox: a player");
+        let section = section_of(world, player, REPAIRED_SECTION)
+            .expect("field_repair_sandbox: the repaired plate is live");
+        let health = world
+            .get::<Health>(section)
+            .expect("field_repair_sandbox: a section carries its health")
+            .clone();
+        (section, health)
+    }
+
+    /// Step the selection with `viewer_next` until it is the repaired plate.
+    fn select_the_plate(world: &mut World, frame: u32) {
+        let (section, _) = repaired_section(world);
+        if frame % 2 == 0 && world.resource::<HullRuntime>().selected() != Some(section) {
+            press_action("viewer_next")(world);
+        } else {
+            release_action("viewer_next")(world);
+        }
+    }
+
+    fn the_plate_is_selected(world: &World) -> bool {
+        let selected = world
+            .get_resource::<HullRuntime>()
+            .and_then(HullRuntime::selected);
+        selected.is_some_and(|selected| {
+            world
+                .get::<EntityId>(selected)
+                .is_some_and(|id| id.0 == REPAIRED_SECTION)
+        })
+    }
+
+    /// The pane started one plate job on the plate and took nothing yet.
+    fn assert_the_job(world: &mut World) {
+        let (section, health) = repaired_section(world);
+        let needed = ((health.max - health.current) / HULL_PLATE_HEALTH).ceil() as u32;
+        let jobs = jobs(world);
+        let [RepairJob {
+            work:
+                RepairWorkType::Plates {
+                    entity: target,
+                    queued,
+                    spent: 0,
+                    ..
+                },
+            ..
+        }] = jobs.as_slice()
+        else {
+            panic!("field_repair_sandbox: one fresh plate job runs: {jobs:?}");
+        };
+        assert_eq!(*target, section);
+        assert_eq!(*queued, needed.min(PLATES), "field_repair_sandbox: Max");
+        assert_eq!(held(world, ItemRoleType::HullPlate.id()), PLATES);
+        let queued = *queued;
+        world.resource_mut::<Staging>().repair = Some((health.current, queued));
+        info!("field_repair_sandbox: PASS the pane started a plate job of {queued} plates");
+    }
+
+    /// The plate gained its Health, only its plates left the hold, and the
+    /// port is still lost.
+    fn assert_the_repair(world: &mut World) {
+        let (from, queued) = world
+            .resource::<Staging>()
+            .repair
+            .expect("field_repair_sandbox: the job was checked");
+        let (_, health) = repaired_section(world);
+        assert_eq!(
+            health.current,
+            (from + queued as f32 * HULL_PLATE_HEALTH).min(health.max),
+            "field_repair_sandbox: the plate was repaired from {from}"
+        );
+        assert_eq!(held(world, ItemRoleType::HullPlate.id()), PLATES - queued);
+        for (id, count) in PORT_PARTS {
+            assert_eq!(held(world, id), count, "field_repair_sandbox: {id} aboard");
         }
         assert!(
             jobs(world).is_empty(),
             "field_repair_sandbox: the job ended"
         );
-        info!("field_repair_sandbox: PASS DOCK-1 rebuilt in the field from the hold");
-    }
-
-    /// Berth at the waystation and ask to dock, each frame until the dock
-    /// holds.
-    fn dock_on_the_rebuilt_port(world: &mut World) {
-        if station_void::berth_and_dock_at(world, STATION_ID) {
-            world.resource_mut::<Staging>().docked = true;
-        }
-    }
-
-    /// The dock holds on the rebuilt port, and the pair stands still.
-    fn assert_the_dock(world: &mut World) {
-        let player = station_void::player_root(world).expect("field_repair_sandbox: a player");
-        let station = station_void::station_root(world, STATION_ID)
-            .expect("field_repair_sandbox: the waystation is up");
-        assert!(
-            station_void::docked_at(world, STATION_ID),
-            "field_repair_sandbox: docked at the waystation"
+        assert!(!live(world, LOST_PORT), "field_repair_sandbox: port lost");
+        info!(
+            "field_repair_sandbox: PASS undocked plate repair {from} -> {} HP",
+            health.current
         );
-        let port = section_of(world, player, LOST_PORT)
-            .expect("field_repair_sandbox: the rebuilt port is live");
-        let connection = world
-            .get::<DockedShip>(player)
-            .expect("field_repair_sandbox: a docked player carries DockedShip")
-            .connection;
-        let connection = world
-            .get::<DockingConnection>(connection)
-            .expect("field_repair_sandbox: the dock has its connection");
-        assert!(
-            [connection.first_section, connection.second_section].contains(&port),
-            "field_repair_sandbox: the dock holds on the rebuilt DOCK-1"
-        );
-        station_void::assert_at_rest(world, player, station);
-        info!("field_repair_sandbox: PASS docked at {STATION_NAME} on the rebuilt DOCK-1");
     }
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
@@ -446,6 +630,7 @@ mod smoke {
                     .get_resource::<Staging>()
                     .is_some_and(|staging| staging.damaged)
                     && !live(world, LOST_PORT)
+                    && !live(world, LOST_PLATE)
             }))
             .deadline(LOAD_SECS)
             .add()
@@ -462,7 +647,7 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Hull);
             })
-            .until(ui_node_present(MISSING_ROW))
+            .until(ui_node_present(LOST_BADGE))
             .deadline(BEAT_SECS)
             .add()
             .step("field repair sandbox: settle the pane")
@@ -470,13 +655,87 @@ mod smoke {
             .add()
             .click_named(
                 "field repair sandbox: pick the lost DOCK-1",
-                MISSING_ROW,
-                ui_node_present(REBUILD_BUTTON),
+                LOST_BADGE,
+                when(|world| {
+                    world
+                        .get_resource::<HullRuntime>()
+                        .is_some_and(|runtime| runtime.selected_lost() == Some(LOST_PORT))
+                }),
+                BEAT_SECS,
+            )
+            .step("field repair sandbox: settle the lost pick")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("field repair sandbox: check that no Rebuild shows")
+            .on_enter(assert_no_field_rebuild)
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("field repair sandbox: check that Remove keeps DOCK-1")
+            .on_enter(assert_the_port_stays)
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("field repair sandbox: shoot the lost port")
+            .on_enter(|world: &mut World| shoot(world, LOST_SHOT))
+            .until(shot_written(LOST_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .click_named(
+                "field repair sandbox: pick the lost HULL-2",
+                PLATE_BADGE,
+                when(|world| {
+                    world
+                        .get_resource::<HullRuntime>()
+                        .is_some_and(|runtime| runtime.selected_lost() == Some(LOST_PLATE))
+                }),
+                BEAT_SECS,
+            )
+            .step("field repair sandbox: settle the lost plate")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("field repair sandbox: check that Remove is ready")
+            .on_enter(ready_the_removal)
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "field repair sandbox: remove the lost plate",
+                REMOVE_BUTTON,
+                when(|world| {
+                    world
+                        .get_resource::<HullRuntime>()
+                        .is_some_and(|runtime| runtime.selected_lost().is_none())
+                }),
+                BEAT_SECS,
+            )
+            .step("field repair sandbox: settle the removal")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("field repair sandbox: check the removal")
+            .on_enter(assert_the_removal)
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("field repair sandbox: shoot the removal")
+            .on_enter(|world: &mut World| shoot(world, REMOVED_SHOT))
+            .until(shot_written(REMOVED_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("field repair sandbox: select the bow plate")
+            .each(|world, _, frame| select_the_plate(world, frame))
+            .until(when(the_plate_is_selected))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("field repair sandbox: let the select key up")
+            .on_enter(release_action("viewer_next"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "field repair sandbox: draft Max",
+                "HullRepairMax",
+                frames(SETTLE_FRAMES),
                 BEAT_SECS,
             )
             .click_named(
-                "field repair sandbox: rebuild DOCK-1 in the field",
-                REBUILD_BUTTON,
+                "field repair sandbox: repair the plate",
+                "HullRepair",
                 when(|world| !jobs(world).is_empty()),
                 BEAT_SECS,
             )
@@ -495,30 +754,17 @@ mod smoke {
                     .resource_mut::<NextState<PauseStates>>()
                     .set(PauseStates::Unpaused);
             })
-            .until(when(|world| live(world, LOST_PORT)))
-            .deadline(REBUILD_SECS)
+            .until(when(|world| jobs(world).is_empty()))
+            .deadline(REPAIR_SECS)
             .add()
-            .step("field repair sandbox: check the rebuild")
-            .on_enter(assert_the_rebuild)
+            .step("field repair sandbox: check the repair")
+            .on_enter(assert_the_repair)
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("field repair sandbox: shoot the rebuilt port")
-            .on_enter(|world: &mut World| shoot(world, REBUILT_SHOT))
-            .until(shot_written(REBUILT_SHOT))
+            .step("field repair sandbox: shoot the repaired plate")
+            .on_enter(|world: &mut World| shoot(world, REPAIRED_SHOT))
+            .until(shot_written(REPAIRED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
-            .step("field repair sandbox: dock on the rebuilt port")
-            .each(|world, _, _| dock_on_the_rebuilt_port(world))
-            .until(when(|world| {
-                world
-                    .get_resource::<Staging>()
-                    .is_some_and(|staging| staging.docked)
-            }))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("field repair sandbox: check the dock")
-            .on_enter(assert_the_dock)
-            .until(frames(SETTLE_FRAMES))
             .add()
     }
 }

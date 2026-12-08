@@ -32,7 +32,7 @@
 //! `UNDOCKED`, on whichever end of the dock the player's hull is; a dock a
 //! Load rebuilds and a dock damage takes apart raise neither. A player repair
 //! job that ends on its own ([`RepairJobEnded`]) posts how: `HULL-3
-//! REPAIRED: 2 PLATES`, `DOCK-1 REBUILT` or `HULL-3 REPAIR STOPPED: NO
+//! REPAIRED: 2 PLATES` or `HULL-3 REPAIR STOPPED: NO
 //! PLATES`. A player rescue call that ends on its own ([`RescueCallEnded`])
 //! posts how: `SOS ANSWERED: PAID 1,400 CR` when the answer takes the bill,
 //! `SOS FAILED: NO ANSWER` when the station refuses and nothing is taken,
@@ -585,7 +585,6 @@ fn repair_job_end_line(code: &str, end: &RepairJobEndType) -> Option<String> {
         RepairJobEndType::Repaired { plates: count } => {
             format!("{code} REPAIRED: {}", plates(*count))
         }
-        RepairJobEndType::Rebuilt => format!("{code} REBUILT"),
         RepairJobEndType::RepairStopped { reason, .. } => {
             let why = match reason {
                 PlateRepairRefusalType::NoPlates | PlateRepairRefusalType::InsufficientPlates => {
@@ -597,16 +596,6 @@ fn repair_job_end_line(code: &str, end: &RepairJobEndType) -> Option<String> {
                 PlateRepairRefusalType::Full | PlateRepairRefusalType::ExcessPlates => "FULL",
             };
             format!("{code} REPAIR STOPPED: {why}")
-        }
-        RepairJobEndType::RebuildStopped(refusal) => {
-            let why = match refusal {
-                SectionRebuildRefusalType::Payment(_) => "PARTS MISSING",
-                SectionRebuildRefusalType::Unanchored => "NO MOUNT",
-                SectionRebuildRefusalType::SectionNotLost => "NOT LOST",
-                SectionRebuildRefusalType::NoRebuildService
-                | SectionRebuildRefusalType::NotBuilt => "REFUSED",
-            };
-            format!("{code} REBUILD STOPPED: {why}")
         }
         RepairJobEndType::Cancelled { .. } => return None,
     })

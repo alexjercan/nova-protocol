@@ -1753,14 +1753,15 @@ fn design_section_ids(
 }
 
 /// Every saved repair job, rescue call, craft queue and consumable effect
-/// is one a session ran: a plate job on a section the ship kept, a field
-/// rebuild and a rescue chain on sections its design names and it lost, at
-/// most one job a section, a craft queue a Make could push (every rule of
-/// `ShipCraftQueue::faults`: loaded recipes, the entry and batch caps, a
-/// ship-mode step only of a recipe in `aboard`, the ship recipes the saved
-/// player research runs on board, parents after their children, enough
-/// held input), a running consumable
-/// effect of a loaded consumable, and finite clocks within their spans.
+/// is one a session ran: a plate job on a section the ship kept, a rebuild
+/// job on a section of its design the ship lost, a rescue chain on sections
+/// its design names, at most one job a section, a craft queue a Make could
+/// push (every rule of `ShipCraftQueue::faults`: loaded recipes, the entry
+/// and batch caps, a ship-mode step only of a recipe in `aboard`, the ship
+/// recipes the saved player research runs on board, parents after their
+/// children, enough held input, a job label only on a top step) whose labels
+/// each name a saved rebuild job of the ship, a running consumable effect of
+/// a loaded consumable, and finite clocks within their spans.
 /// Only the read path checks: Load runs it on open, so a job naming a
 /// section the design lacks or a recipe the catalog lacks refuses the
 /// world rather than drop the job or panic in its thaw or tick. The write
@@ -1802,6 +1803,24 @@ fn check_saved_jobs(
                 ));
             }
         }
+        if let Some(queue) = ship.craft_queue() {
+            for step in &queue.steps {
+                let Some(label) = &step.job else {
+                    continue;
+                };
+                let rebuild = ship
+                    .repair_jobs()
+                    .iter()
+                    .any(|job| job.section == *label && job.work == SavedRepairWorkType::Rebuild);
+                if !rebuild {
+                    return Err(format!(
+                        "{owner} has craft step {} labeled for section '{label}', which has no \
+                         rebuild job",
+                        step.id
+                    ));
+                }
+            }
+        }
         if ship.repair_jobs().is_empty() && ship.rescue_call().is_none() {
             return Ok(());
         }
@@ -1809,7 +1828,7 @@ fn check_saved_jobs(
             .map_err(|fault| format!("{owner} names a {fault}"))?;
         let mut seen = BTreeSet::new();
         for job in ship.repair_jobs() {
-            let section = job.section();
+            let section = job.section.as_str();
             let code = &job.code;
             if !ids.iter().any(|id| id == section) {
                 return Err(format!(
@@ -1822,46 +1841,40 @@ fn check_saved_jobs(
                     "{owner} runs two repair jobs on section '{section}'"
                 ));
             }
-            if job.needs_live_section() != ship.has_section(section) {
-                return Err(format!(
-                    "{owner} runs repair job {code} on section '{section}', which it {}",
-                    if ship.has_section(section) {
-                        "kept"
-                    } else {
-                        "lost"
+            match &job.work {
+                SavedRepairWorkType::Plates {
+                    queued,
+                    spent,
+                    elapsed_secs,
+                } => {
+                    if !ship.has_section(section) {
+                        return Err(format!(
+                            "{owner} runs repair job {code} on section '{section}', which it lost"
+                        ));
                     }
-                ));
-            }
-            let span = match &job.work {
-                SavedRepairWorkType::Plates { queued, spent, .. } => {
                     if *queued == 0 || spent >= queued {
                         return Err(format!(
                             "{owner} runs plate job {code} at {spent} of {queued} plates"
                         ));
                     }
-                    PLATE_REPAIR_SECS
-                }
-                SavedRepairWorkType::FieldRebuild {
-                    parts,
-                    duration_secs,
-                    ..
-                } => {
-                    if parts.is_empty() || parts.values().any(|&count| count == 0) {
-                        return Err(format!("{owner} runs field rebuild {code} with no parts"));
-                    }
-                    if !duration_secs.is_finite() || *duration_secs <= 0.0 {
+                    if !elapsed_secs.is_finite()
+                        || *elapsed_secs < 0.0
+                        || *elapsed_secs > PLATE_REPAIR_SECS
+                    {
                         return Err(format!(
-                            "{owner} runs field rebuild {code} over {duration_secs} s"
+                            "{owner} runs repair job {code} at {elapsed_secs} s of \
+                             {PLATE_REPAIR_SECS} s"
                         ));
                     }
-                    *duration_secs
                 }
-            };
-            if !job.elapsed_secs.is_finite() || job.elapsed_secs < 0.0 || job.elapsed_secs > span {
-                return Err(format!(
-                    "{owner} runs repair job {code} at {} s of {span} s",
-                    job.elapsed_secs
-                ));
+                SavedRepairWorkType::Rebuild => {
+                    if ship.has_section(section) {
+                        return Err(format!(
+                            "{owner} runs rebuild job {code} on section '{section}', which it \
+                             kept"
+                        ));
+                    }
+                }
             }
         }
         if let Some(call) = ship.rescue_call() {

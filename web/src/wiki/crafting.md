@@ -37,7 +37,7 @@ Your ship refines four ores into materials and assembles the materials into part
 | Assemble | anywhere, in flight too | Ship recipes: materials to parts, hull plates, PDC rounds, repair kits and medkits. No fee on board; most need their [research node](../research/#the-base-tree) first. |
 | Station work | docked at a living station of the tier | Station recipes, such as steel and torpedoes, for a fee a batch. |
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
-| Repair and rebuild | in flight, or docked | Hull plates, repair kits and [field rebuilds](../interface/#the-hull) from hold parts. |
+| Repair and rebuild | repair in flight or docked; rebuild docked at a station that rebuilds | Hull plates and repair kits fix a damaged section; a [rebuild](../interface/#the-hull) puts a lost one back. |
 
 A craft queues the whole chain of what you lack, one step for each recipe in it. The steps run one at a time on the game clock.
 
@@ -192,21 +192,19 @@ The kit gives its health evenly over its 10 s. Each moment's share goes to the l
 
 ## Fixing the ship
 
-<!-- Plates: HULL_PLATE_HEALTH 20, PLATE_REPAIR_SECS 4; field rebuild:
-     FIELD_REBUILD_SECS_PER_PART 5, FIELD_REBUILD_MIN_SECS 20, all in
-     crates/nova_gameplay/src/inventory.rs. Docking port build parts:
-     assets/base/sections/base.content.ron docking_port_section (2
-     Mechanism, 1 Frame, 1 Panel). -->
+<!-- Plates: HULL_PLATE_HEALTH 20, PLATE_REPAIR_SECS 4, in
+     crates/nova_gameplay/src/inventory.rs. Rebuild site:
+     crates/nova_interface/src/hull/rebuild.rs. Stranded rule:
+     crates/nova_gameplay/src/rescue.rs `stranded_reasons`. -->
 
 | Fix | Takes | Speed | Where |
 | --- | --- | --- | --- |
 | Plate repair | 1 hull plate for up to 20 HP on the section you pick | 1 plate every 4 s | [Hull pane](../interface/#the-hull), anywhere |
 | Repair kit | 1 kit for 80 HP, spread to the most damaged sections | 10 s | **Use** in the Inventory pane, anywhere |
-| Field rebuild | the lost section's recipe parts from the hold | 5 s a part, 20 s at least | Hull pane, undocked |
 | Station rebuild | the recipe's credits and parts | at once | Hull pane, docked at a station that rebuilds |
 | SOS | a station's bill | 20 s | Hull pane, when stranded |
 
-A lost docking port rebuilds in the field from 2 mechanisms, 1 frame and 1 panel, in 20 s. With **Structural parts** and **Gear parts**, your ship assembles all three in flight from iron plate, graphite and ceramic, and your ship refines those from ore with no research.
+A lost section cannot be repaired, and no job rebuilds it away from a station. A ship with no free docking port cannot dock to rebuild: in the open world it counts as stranded and can [call SOS](../interface/#the-hull).
 
 ## Where repair kits come from
 

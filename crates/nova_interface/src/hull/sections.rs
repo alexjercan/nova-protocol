@@ -2,10 +2,15 @@
 //! description, and the [`HullSectionView`] that renders integrity and status
 //! from live components.
 //!
-//! Codes are assigned per damage class and held stable so a typed code keeps
-//! meaning the same section.
+//! Codes are assigned per damage class and held by design section id
+//! ([`ShipSectionCodes`]), so a typed code keeps meaning the same section.
 //!
 //! Touch this module when adding a section fact the Hull pane displays.
+
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+};
 
 use avian3d::prelude::ColliderDensity;
 use bevy::{ecs::system::SystemParam, prelude::*};
@@ -15,7 +20,17 @@ use nova_input::prelude::{BindingChip, InputBindings, InputSource};
 use nova_ship::prelude::*;
 use nova_ui::theme::UiColorType;
 
-use crate::terminal::section_kind_from_markers;
+use crate::{icons::SectionIconType, terminal::section_kind_from_markers};
+
+/// The alpha of a `family` block's fill in `tone`: the family's
+/// [`SectionIconType::block_alpha`], except that a damaged or critical hull
+/// plate is denser, so its yellow and red read apart.
+pub(super) fn block_fill_alpha(family: SectionIconType, tone: UiColorType) -> f32 {
+    match (family, tone) {
+        (SectionIconType::Hull, UiColorType::Accent | UiColorType::Danger) => 0.35,
+        _ => family.block_alpha(),
+    }
+}
 
 /// A short, stable, human-readable handle for a ship section (`HULL-3`, `PDC-1`),
 /// the label identity the Hull pane uses.
@@ -35,7 +50,7 @@ pub enum HullSubjectType {
     /// and the Ships pane's `end_hull_info` ends it when the
     /// Hull pane closes. The view turns, zooms and selects as usual, and
     /// every edit is off: no Catalogue, no part in hand, no Delete, Rebind
-    /// or Repair, no rebuild list and no station outlines.
+    /// or Repair, no lost sections and no station outlines.
     Info(Entity),
 }
 
@@ -96,17 +111,88 @@ pub(crate) fn kind_index(kind: SectionClass) -> usize {
     }
 }
 
-/// The code of design section `id`: its class prefix and its index among the
-/// design's sections of that class in id order ([`ShipDesignSections::class_index`]).
-/// A lost section and its rebuild show the same code.
+/// The code of every section of a ship's design, live or lost, by design
+/// section id. [`assign_section_codes`] holds it on the ship root, so a
+/// section keeps its code while it is lost, after a rebuild and after another
+/// section leaves the design. It is not saved: a ship that loads or thaws
+/// codes its design in id order.
+#[derive(Component, Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ShipSectionCodes(BTreeMap<String, String>);
+
+impl ShipSectionCodes {
+    /// The codes of `design` after `held`: `held` itself while it codes
+    /// exactly the design's sections. Otherwise new codes, where a section
+    /// keeps the code `held` gives it and each other takes, in id order, the
+    /// lowest index of its class that no section holds.
+    pub(crate) fn of<'a>(held: Option<&'a Self>, design: &ShipDesignSections) -> Cow<'a, Self> {
+        if let Some(held) = held.filter(|held| held.covers(design)) {
+            return Cow::Borrowed(held);
+        }
+        let classes: BTreeMap<&str, SectionClass> = design
+            .0
+            .iter()
+            .map(|section| (section.id.as_str(), section.config.kind.class()))
+            .collect();
+        let mut codes = held.cloned().unwrap_or_default();
+        codes.0.retain(|id, _| classes.contains_key(id.as_str()));
+        let taken: BTreeSet<String> = codes.0.values().cloned().collect();
+        let mut next = [1; KIND_COUNT];
+        for (id, class) in classes {
+            if !codes.0.contains_key(id) {
+                let code = free_code(&taken, class, &mut next[kind_index(class)]);
+                codes.0.insert(id.to_string(), code);
+            }
+        }
+        Cow::Owned(codes)
+    }
+
+    /// Whether these code every section of `design` and no other. A design's
+    /// ids are unique.
+    fn covers(&self, design: &ShipDesignSections) -> bool {
+        self.0.len() == design.0.len()
+            && design
+                .0
+                .iter()
+                .all(|section| self.0.contains_key(&section.id))
+    }
+
+    /// The code of design section `id`.
+    pub(crate) fn get(&self, id: &str) -> Option<&str> {
+        self.0.get(id).map(String::as_str)
+    }
+
+    /// The code of `class` with the lowest index no section holds.
+    pub(crate) fn free(&self, class: SectionClass) -> String {
+        free_code(&self.0.values().cloned().collect(), class, &mut 1)
+    }
+}
+
+/// The code of `class` at the first index from `next` that `taken` lacks.
+/// Moves `next` past it.
+fn free_code(taken: &BTreeSet<String>, class: SectionClass, next: &mut u32) -> String {
+    loop {
+        let code = format!("{}-{next}", code_prefix(class));
+        *next += 1;
+        if !taken.contains(&code) {
+            return code;
+        }
+    }
+}
+
+/// The code of design section `id` by design order: its class prefix and its
+/// index among the design's sections of that class in id order
+/// ([`ShipDesignSections::class_index`]). A ship that holds no codes yet shows
+/// these; the Hull view of the player ship reads its held codes instead.
 pub fn design_section_code(design: &ShipDesignSections, id: &str) -> Option<String> {
     design
         .class_index(id)
         .map(|(class, index)| format!("{}-{index}", code_prefix(class)))
 }
 
-/// A hull the player leaves gives up its section codes: they label the
-/// player's hull, and [`assign_section_codes`] codes a shown hull again.
+/// A hull the player leaves drops its sections' [`SectionCode`]s, which label
+/// only the flown or shown hull. Its root keeps its [`ShipSectionCodes`], so
+/// [`assign_section_codes`] gives each section the same code when the hull is
+/// flown or shown again.
 pub(crate) fn drop_section_codes_of_hull_left(
     remove: On<Remove<PlayerSpaceshipMarker>>,
     mut commands: Commands,
@@ -125,10 +211,10 @@ pub(crate) fn drop_section_codes_of_hull_left(
 /// Runs as a system (not an `Add` observer) so it sees sections inserted by the
 /// deferred spawn inside the ship-root `Add` observer
 /// (`require-default-lands-after-root-add-observer`). Existing codes are never
-/// reassigned. A section of the ship's design takes its design code
-/// ([`design_section_code`]), so a rebuilt section gets its old code back. A
-/// section of a hand-built ship with no design takes the next free index for
-/// its kind.
+/// reassigned. A ship with a design holds its [`ShipSectionCodes`], and a
+/// section of the design takes its code from them, so a rebuilt section gets
+/// its old code back. A section of a hand-built ship with no design takes the
+/// next free index for its kind.
 #[expect(
     clippy::type_complexity,
     reason = "one query term per section kind the code assignment reads"
@@ -136,11 +222,22 @@ pub(crate) fn drop_section_codes_of_hull_left(
 pub(crate) fn assign_section_codes(
     mut commands: Commands,
     q_player: Query<
-        (Entity, Option<&ShipDesignSections>),
+        (
+            Entity,
+            Option<&ShipDesignSections>,
+            Option<&ShipSectionCodes>,
+        ),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     subject: Res<HullViewSubject>,
-    q_subject: Query<(Entity, Option<&ShipDesignSections>), With<SpaceshipRootMarker>>,
+    q_subject: Query<
+        (
+            Entity,
+            Option<&ShipDesignSections>,
+            Option<&ShipSectionCodes>,
+        ),
+        With<SpaceshipRootMarker>,
+    >,
     q_sections: Query<
         (
             Entity,
@@ -159,8 +256,13 @@ pub(crate) fn assign_section_codes(
 ) {
     let player = q_player.single().ok();
     let shown = subject.hull().and_then(|hull| q_subject.get(hull).ok());
-    for (ship, design) in player.into_iter().chain(shown) {
-        assign_hull_codes(&mut commands, ship, design, &q_sections);
+    for (ship, design, held) in player.into_iter().chain(shown) {
+        let codes = design.map(|design| ShipSectionCodes::of(held, design));
+        assign_hull_codes(&mut commands, ship, codes.as_deref(), &q_sections);
+        // Owned only while the root holds no codes for this design.
+        if let Some(Cow::Owned(codes)) = codes {
+            commands.entity(ship).insert(codes);
+        }
     }
 }
 
@@ -173,7 +275,7 @@ pub(crate) fn assign_section_codes(
 fn assign_hull_codes(
     commands: &mut Commands,
     ship: Entity,
-    design: Option<&ShipDesignSections>,
+    codes: Option<&ShipSectionCodes>,
     q_sections: &Query<
         (
             Entity,
@@ -215,11 +317,10 @@ fn assign_hull_codes(
                 let slot = &mut next[kind_index(kind)];
                 *slot = (*slot).max(index);
             }
-        } else if let Some(code) = design
-            .zip(id)
-            .and_then(|(design, id)| design_section_code(design, &id.0))
-        {
-            commands.entity(entity).insert(SectionCode(code));
+        } else if let Some(code) = codes.zip(id).and_then(|(codes, id)| codes.get(&id.0)) {
+            commands
+                .entity(entity)
+                .insert(SectionCode(code.to_string()));
         } else {
             // Sort key: the stable authored id, so indices are deterministic across
             // runs regardless of ECS iteration order.
@@ -312,25 +413,46 @@ impl HullSectionView {
             .map(|h| (h.current.max(0.0) / h.max).clamp(0.0, 1.0))
     }
 
-    /// A one-word status: neutralized / critical / degraded / nominal.
+    /// A one-word status. `neutralized` is an inactive or zero-health section,
+    /// `critical` a quarter of its integrity or less, `degraded` anything else
+    /// under full, and `nominal` full or unknown integrity.
     pub(crate) fn status(&self) -> &'static str {
         if self.inactive || self.zero_health {
             return "neutralized";
         }
         match self.integrity() {
             Some(f) if f <= 0.25 => "critical",
-            Some(f) if f <= 0.7 => "degraded",
+            Some(f) if f < 1.0 => "degraded",
             _ => "nominal",
         }
     }
 
-    /// The theme colour of this status on the badge pip and condition bar.
+    /// The theme colour of this status on the condition bar.
     pub(crate) fn status_color(&self) -> UiColorType {
         match self.status() {
             "nominal" => UiColorType::Nominal,
             "degraded" => UiColorType::Accent,
             "critical" => UiColorType::Danger,
             _ => UiColorType::TextMuted,
+        }
+    }
+
+    /// The theme role of the block fill: [`Self::status_color`], except that
+    /// a nominal section takes `Text`, the colour each theme draws its own
+    /// readouts in.
+    pub(crate) fn block_color(&self) -> UiColorType {
+        match self.status() {
+            "nominal" => UiColorType::Text,
+            _ => self.status_color(),
+        }
+    }
+
+    /// The theme role of the badge pip: [`Self::status_color`], except that a
+    /// neutralized section takes `Shadow`, as a lost one does.
+    pub(crate) fn pip_color(&self) -> UiColorType {
+        match self.status() {
+            "neutralized" => UiColorType::Shadow,
+            _ => self.status_color(),
         }
     }
 }
@@ -567,24 +689,20 @@ pub(crate) fn panel_action_state(
     }
 }
 
-/// A request to start a plate repair job on a player-ship section, raised by
-/// the pane's repair key and panel button.
-#[derive(Message, Clone, Copy, Debug)]
-pub struct SectionRepairCommand {
-    /// The target section entity.
-    pub target: Entity,
-    /// Exact whole plates selected when the command was raised.
-    pub requested_plates: u32,
-}
-
-/// Start a plate repair job on a section by the [`plan_plate_repair`] rule,
-/// or `None`: a refusal changes nothing. `free_plates` is the plates no running job has queued
+/// Start a plate repair job on live section `entity`, design id `section`,
+/// by the [`plan_plate_repair`] rule, or `None`: a refusal changes nothing.
+/// `free_plates` is the plates no job claims
 /// ([`ShipRepairJobs::free_hold`]), and `busy` is true while the section
 /// already has a job. The job spends nothing now: the repair job tick fits
 /// one plate per [`PLATE_REPAIR_SECS`] while the game clock runs.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the section's ids, its state and the plates asked and free"
+)]
 pub(crate) fn start_plate_repair(
     code: &str,
-    section: Entity,
+    section: &str,
+    entity: Entity,
     health: Option<&Health>,
     disabled: bool,
     busy: bool,
@@ -595,5 +713,10 @@ pub(crate) fn start_plate_repair(
         return None;
     }
     let repair = plan_plate_repair(health, disabled, requested_plates, free_plates).ok()?;
-    Some(RepairJob::plates(section, code.to_string(), repair.plates))
+    Some(RepairJob::plates(
+        section.to_string(),
+        entity,
+        code.to_string(),
+        repair.plates,
+    ))
 }

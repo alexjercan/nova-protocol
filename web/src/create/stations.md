@@ -222,8 +222,8 @@ a `Station` recipe is refused undocked and its step waits, and the
 ## Rebuild
 
 A ship docked to a living station that offers `Rebuild` can rebuild a section
-it lost. The Hull pane lists each lost section under its old code (`PDC-1`)
-with a price or the reason it cannot be built. A lost section is one the
+it lost. The Hull pane shows each lost section on its view; picked, it reads
+its old code (`PDC-1`) with a price or the reason it cannot be built. A lost section is one the
 ship's design places and the ship no longer has. A station crafts only the
 sections its `research` opens, whatever its hold carries: a generated station
 holds every `Always` node its advancement reaches and a seeded half of the
@@ -240,19 +240,14 @@ holds the root, so any station rebuilds a start hull's parts.
 | the result | the section spawns where the design places it, at full health, with the key binding it had when it was lost |
 | events | `OnRebuilt` and one `OnCreditsChanged` per party with `cause: Rebuild`, see [Hold events](../events/#hold-events) |
 
-Undocked, a ship rebuilds a lost section in the field instead. A field
-rebuild needs no station and no credits: it is a timed job that takes the
-recipe's parts from the ship's hold alone when its time is up, 5 s of game
-time per part and at least 20 s. It refuses a section that is not lost, one
-with no live section to attach to, and a part the hold does not carry free of
-other jobs, and checks the same again at its end. It fires `OnRebuilt` with a
-price of 0 and no `OnCreditsChanged`. The proof is the scenario test
-`a_field_rebuild_restores_a_lost_docking_port_and_takes_the_recipe_parts`, and
-`field_repair_sandbox` plays it by hand.
+A ship that is not docked to such a station cannot rebuild: the Hull pane
+shows no Rebuild block, and a controlled owned station is no exception. An
+answered SOS rescue is the other source of `OnRebuilt`.
 
-A section code reads the ship's design, not its live sections, so a lost
-section keeps its code and a rebuilt one gets it back. A key binding the
-player set on a section is kept when the section is lost and across a save.
+A section code belongs to the design section, not to its live entity, so
+within a session a lost section keeps its code and a rebuilt one gets it back.
+A Load or a sector thaw codes the ship again from design order. A key binding
+the player set on a section is kept when the section is lost and across a save.
 
 The proof is `system_station_rebuild`: a ship loses a rebound PDC, docks,
 rebuilds it from hold and bought parts, and keeps it with its binding across

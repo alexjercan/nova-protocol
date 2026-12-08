@@ -688,12 +688,12 @@ fn running_ship_jobs(
         };
         running.push(plain(ShipJobType::Kit, left));
     }
+    // A rebuild job runs no clock and is instant once it runs: the strip
+    // shows timed work only.
     for job in jobs.map_or(&[][..], |jobs| jobs.0.as_slice()) {
-        let kind = match job.work {
-            RepairWorkType::Plates { .. } => ShipJobType::Repair,
-            RepairWorkType::FieldRebuild { .. } => ShipJobType::Rebuild,
-        };
-        running.push(plain(kind, job.progress()));
+        if let RepairWorkType::Plates { .. } = job.work {
+            running.push(plain(ShipJobType::Repair, job.progress()));
+        }
     }
     if let Some((step, recipes)) = craft.and_then(|queue| queue.steps.first()).zip(recipes) {
         running.push(plain(
@@ -1303,11 +1303,13 @@ mod tests {
         let (first, second) = (world.spawn_empty().id(), world.spawn_empty().id());
         let mut jobs = ShipRepairJobs::default();
         jobs.push(nova_ship::prelude::RepairJob::plates(
+            "hull_1".into(),
             first,
             "HULL-1".into(),
             4,
         ));
         jobs.push(nova_ship::prelude::RepairJob::plates(
+            "hull_2".into(),
             second,
             "HULL-2".into(),
             2,

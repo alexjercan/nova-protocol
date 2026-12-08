@@ -57,6 +57,7 @@ fn toggle_app() -> App {
     app.init_resource::<ButtonInput<MouseButton>>();
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<NovaOsCloseTransition>();
+    app.init_resource::<crate::pane::InterfacePaneType>();
     // The interface belongs to a ship: with none on the field the toggle is
     // inert (see `toggle_interface`), so the rig flies one.
     app.world_mut().spawn(PlayerSpaceshipMarker);

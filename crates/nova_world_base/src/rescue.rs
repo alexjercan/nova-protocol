@@ -153,8 +153,8 @@ mod answer {
     use nova_scenario::prelude::{StationBerth, StationBerthType};
     use nova_ship::prelude::{
         rescue_bill, shift_chase_cameras, AIFollow, DockAdmission, DockedShip, HullEnvelopeRadius,
-        RepairJobCancelRequest, RepairJobKey, RescueCallEnded, RescueEndType,
-        SectionRebuildRequest, ShipRepairJobs, ShipRescueCall, AI_FOLLOW_GAP,
+        RepairWorkType, RescueCallEnded, RescueEndType, SectionRebuildRequest, ShipCraftQueue,
+        ShipRepairJobs, ShipRescueCall, AI_FOLLOW_GAP,
     };
 
     use super::{answers, station_alive};
@@ -178,12 +178,16 @@ mod answer {
     /// ship stays where it is. Otherwise the answer, in this order:
     ///
     /// 1. takes the bill ([`rescue_bill`]) for the chain sections still
-    ///    lost, after it cancels a field rebuild running on one: the hold
-    ///    parts, then the credits as one `Rescue` credit change;
+    ///    lost: the hold parts, then the credits as one `Rescue` credit
+    ///    change;
     /// 2. rebuilds each such section through [`SectionRebuildRequest`] and
     ///    reports it `Rebuilt` with the parts taken from the hold for it and
     ///    its share of the credits charged
-    ///    ([`RescueBill::section_charges_cr`](nova_gameplay::prelude::RescueBill::section_charges_cr));
+    ///    ([`RescueBill::section_charges_cr`](nova_gameplay::prelude::RescueBill::section_charges_cr)).
+    ///    A pending rebuild job of such a section ends with no report, and
+    ///    its crafts lose their label and stay queued. The bill is planned
+    ///    from the free hold first, so the parts the job held stay in the
+    ///    hold;
     /// 3. moves the ship to the station's spawn point at rest, and each fleet
     ///    escort that is not docked to a clear fleet slot round it;
     /// 4. gives the ship a [`StationBerth`], which docks it at the port the
@@ -192,9 +196,7 @@ mod answer {
     ///    station for one (`berth_at_station`). A berth that gives up leaves
     ///    the ship paid for and fixed beside the station.
     ///
-    /// Runs after the repair jobs and their command flush, so a field
-    /// rebuild that ended this frame is a live section here and is neither
-    /// billed nor rebuilt twice.
+    /// Runs after the repair jobs: both take from the hold.
     ///
     /// # Panics
     ///
@@ -295,22 +297,6 @@ mod answer {
             .iter()
             .map(|rebuild| rebuild.section.clone())
             .collect();
-        let running: Vec<String> = world
-            .get::<ShipRepairJobs>(ship)
-            .into_iter()
-            .flat_map(|jobs| &jobs.0)
-            .filter_map(|job| match job.key() {
-                RepairJobKey::Lost(section) if ids.contains(&section) => Some(section),
-                _ => None,
-            })
-            .collect();
-        for section in running {
-            world.trigger(RepairJobCancelRequest {
-                entity: ship,
-                key: RepairJobKey::Lost(section),
-            });
-        }
-        world.flush();
         let bill = rescue_bill(world, ship, &ids);
         let mut entity = world.entity_mut(ship);
         {
@@ -342,6 +328,19 @@ mod answer {
             });
         }
         entity.insert(credits);
+        // A pending station rebuild of a section the answer rebuilds has
+        // nothing left to do. It ends here, in the answer, so no save sees
+        // a rebuild job on a kept section; its crafts stay as plain crafts.
+        if let Some(mut jobs) = entity.get_mut::<ShipRepairJobs>() {
+            jobs.0.retain(|job| {
+                !(matches!(job.work, RepairWorkType::Rebuild { .. }) && ids.contains(&job.section))
+            });
+        }
+        if let Some(mut queue) = entity.get_mut::<ShipCraftQueue>() {
+            for section in &ids {
+                queue.clear_job(section);
+            }
+        }
         for section in ids {
             world.trigger(SectionRebuildRequest {
                 entity: ship,

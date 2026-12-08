@@ -794,9 +794,8 @@ struct FrozenRcs {
 }
 
 impl FrozenShip {
-    /// Every item id the ship holds: its hold's stacks, its salvage pool,
-    /// what each surviving section holds, see [`FrozenSection::item_ids`],
-    /// and the parts its field rebuilds hold back.
+    /// Every item id the ship holds: its hold's stacks, its salvage pool and
+    /// what each surviving section holds, see [`FrozenSection::item_ids`].
     pub fn item_ids(&self) -> impl Iterator<Item = &ItemDesignId> {
         self.state
             .inventory
@@ -808,16 +807,6 @@ impl FrozenShip {
                     .sections
                     .values()
                     .flat_map(FrozenSection::item_ids),
-            )
-            .chain(
-                self.state
-                    .repairs
-                    .iter()
-                    .flat_map(|job| match &job.work {
-                        SavedRepairWorkType::FieldRebuild { parts, .. } => Some(parts.keys()),
-                        SavedRepairWorkType::Plates { .. } => None,
-                    })
-                    .flatten(),
             )
     }
 
@@ -1101,9 +1090,7 @@ pub fn freeze_ship(world: &World, ship: Entity) -> Result<FrozenShip, UnsettledB
                 .into_iter()
                 .flat_map(|jobs| &jobs.0)
                 .filter_map(|job| {
-                    SavedRepairJob::save(job, |section| {
-                        world.get::<EntityId>(section).map(|id| id.0.clone())
-                    })
+                    SavedRepairJob::save(job, |section| world.get::<EntityId>(section).is_some())
                 })
                 .collect(),
             rescue: root.get::<ShipRescueCall>().cloned(),
@@ -1353,6 +1340,7 @@ impl Plugin for SpaceshipPlugin {
         app.add_observer(rebuild_design_section);
         app.add_observer(add_design_section);
         app.add_observer(remove_design_section);
+        app.add_observer(remove_lost_design_section);
         app.add_observer(remember_lost_section_binding);
         app.add_observer(on_station_neutralized_turn_derelict);
     }
@@ -1686,16 +1674,175 @@ fn add_design_section(
     });
 }
 
+/// Take design section `section` out of ship `ship`'s design, for both
+/// removals, and return it. The ship's design becomes inline (see
+/// [`owned_ship_design`]) without it, its binding leaves the player
+/// controller's table, and [`RcsBudget::capacity`] is re-derived from the
+/// shrunk design section count with the spent delta-v held at that capacity:
+/// a save refuses an overspent magazine.
+///
+/// # Panics
+///
+/// When the design has no section `section`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the ship's design, controller and magazine each lose the section"
+)]
+fn drop_design_section(
+    commands: &mut Commands,
+    ship: Entity,
+    section: &str,
+    source: &SpaceshipDesign,
+    game_designs: &GameShipDesigns,
+    design: &mut ShipDesignSections,
+    controller: &mut SpaceshipController,
+    rcs_budget: &mut RcsBudget,
+) -> DesignSection {
+    let Some(index) = design.0.iter().position(|placed| placed.id == section) else {
+        panic!("drop_design_section: ship {ship:?} has no design section '{section}'");
+    };
+    let mut owned = owned_ship_design(&source.0, game_designs, design);
+    owned.sections.retain(|placed| placed.id != section);
+    let removed = design.0.remove(index);
+    rcs_budget.capacity = RcsBudget::capacity_for_sections(design.0.len());
+    rcs_budget.spent = rcs_budget.spent.min(rcs_budget.capacity);
+    if let SpaceshipController::Player(config) = controller {
+        config.input_mapping.remove(section);
+    }
+    commands
+        .entity(ship)
+        .insert(SpaceshipDesign(ShipDesignSource::Inline(owned)));
+    removed
+}
+
+/// Take a lost design section out of a ship's design for good, as a Hull pane
+/// Remove asks once the lost-removal rule found no cause.
+///
+/// The section's pending rebuild job is cancelled first, in this same step,
+/// as [`plan_rebuild_cancel`] plans: a save never sees the job without its
+/// section. When that cancel is refused, nothing changes: the job, the craft
+/// queue, the hold and the design stay, and the pane's Remove shows the
+/// refusal. Then the design, its inline copy, the binding and the RCS
+/// capacity drop the section as [`drop_design_section`] does. The root's
+/// pinned health, which still counted the destroyed section, drops by its
+/// pool. Nothing else goes in the hold.
+///
+/// # Panics
+///
+/// On a root with no authored design, or a section that is live or not in the
+/// design: the pane removes only a lost section of the player's ship. With a
+/// pending rebuild job and no hold, item catalog or recipe catalog: a rebuild
+/// job starts only on a ship with a hold, after both catalogs load.
+#[expect(
+    clippy::type_complexity,
+    reason = "the root's design, controller, magazine, pool, jobs, hold and queue in one query"
+)]
+fn remove_lost_design_section(
+    request: On<LostSectionRemoveRequest>,
+    mut commands: Commands,
+    game_designs: Res<GameShipDesigns>,
+    items: Option<Res<GameItems>>,
+    recipes: Option<Res<GameRecipes>>,
+    mut q_ship: Query<
+        (
+            &SpaceshipDesign,
+            &mut ShipDesignSections,
+            &mut SpaceshipController,
+            &mut RcsBudget,
+            Option<&mut Health>,
+            Option<&Children>,
+            Option<&mut ShipRepairJobs>,
+            Option<&mut ShipInventory>,
+            Option<&mut ShipCraftQueue>,
+        ),
+        (With<SpaceshipRootMarker>, Without<SectionMarker>),
+    >,
+    q_ids: Query<&EntityId, With<SectionMarker>>,
+) {
+    let ship = request.entity;
+    let Ok((
+        source,
+        mut design,
+        mut controller,
+        mut rcs_budget,
+        root_health,
+        children,
+        jobs,
+        hold,
+        mut queue,
+    )) = q_ship.get_mut(ship)
+    else {
+        panic!("remove_lost_design_section: {ship:?} is not an authored ship root");
+    };
+    let live = children
+        .into_iter()
+        .flatten()
+        .filter_map(|child| q_ids.get(*child).ok())
+        .any(|id| id.0 == request.section);
+    assert!(
+        !live,
+        "remove_lost_design_section: section '{}' of ship {ship:?} is live",
+        request.section
+    );
+    let pending = jobs.filter(|jobs| {
+        jobs.0.iter().any(|job| {
+            job.section == request.section && matches!(job.work, RepairWorkType::Rebuild { .. })
+        })
+    });
+    if let Some(mut jobs) = pending {
+        let items = items.expect("a rebuild job starts after the item catalog loads");
+        let recipes = recipes.expect("a rebuild job starts after the recipe catalog loads");
+        let mut hold = hold.expect("a rebuild job starts on a ship with a hold");
+        match plan_rebuild_cancel(
+            &jobs,
+            &request.section,
+            &hold,
+            queue.as_deref(),
+            &items,
+            &recipes,
+        ) {
+            Ok(cancel) => {
+                let had_queue = queue.is_some();
+                let empty = cancel.apply(&mut jobs, &mut hold, queue.as_deref_mut(), &items);
+                if had_queue && empty {
+                    commands.entity(ship).remove::<ShipCraftQueue>();
+                }
+            }
+            Err(refusal) => {
+                info!(
+                    "remove_lost_design_section: ship {ship:?} keeps lost '{}': the cancel of \
+                     its rebuild job is refused: {refusal:?}",
+                    request.section
+                );
+                return;
+            }
+        }
+    }
+    let removed = drop_design_section(
+        &mut commands,
+        ship,
+        &request.section,
+        source,
+        &game_designs,
+        &mut design,
+        &mut controller,
+        &mut rcs_budget,
+    );
+    if let Some(mut pool) = root_health {
+        pool.max = (pool.max - removed.config.base.health).max(0.0);
+    }
+    debug!(
+        "remove_lost_design_section: ship {ship:?} drops lost '{}'",
+        removed.id
+    );
+}
+
 /// Take a live design section off a ship for good, as a Hull pane delete
 /// asks once the delete rule put the section's parts in the hold.
 ///
-/// The ship's design becomes inline (see [`owned_ship_design`]) without the
-/// section, so a freeze and a save keep it gone and a rebuild does not list
-/// it. Its binding leaves the player controller's table. [`RcsBudget::capacity`]
-/// is re-derived from the shrunk design section count, and the spent
-/// delta-v is held at that capacity: a save refuses an overspent magazine.
-/// The section comes
-/// off by a [`SectionStripRequest`], which prunes it from its neighbours,
+/// The design drops the section ([`drop_design_section`]), so a freeze and a
+/// save keep it gone and a rebuild does not list it. The section comes off by
+/// a [`SectionStripRequest`], which prunes it from its neighbours,
 /// lowers the root's pinned health by its pool and despawns it.
 ///
 /// # Panics
@@ -1733,24 +1880,17 @@ fn remove_design_section(
         "remove_design_section: section {:?} hangs off {root:?}, not ship {ship:?}",
         request.section
     );
-    let Some(index) = design.0.iter().position(|section| section.id == id.0) else {
-        panic!(
-            "remove_design_section: ship {ship:?} has no design section '{}'",
-            id.0
-        );
-    };
-    let mut owned = owned_ship_design(&source.0, &game_designs, &design);
-    owned.sections.retain(|section| section.id != id.0);
-    design.0.remove(index);
-    rcs_budget.capacity = RcsBudget::capacity_for_sections(design.0.len());
-    rcs_budget.spent = rcs_budget.spent.min(rcs_budget.capacity);
-    if let SpaceshipController::Player(config) = controller.as_mut() {
-        config.input_mapping.remove(&id.0);
-    }
+    drop_design_section(
+        &mut commands,
+        ship,
+        &id.0,
+        source,
+        &game_designs,
+        &mut design,
+        &mut controller,
+        &mut rcs_budget,
+    );
     debug!("remove_design_section: ship {ship:?} loses '{}'", id.0);
-    commands
-        .entity(ship)
-        .insert(SpaceshipDesign(ShipDesignSource::Inline(owned)));
     commands.trigger(SectionStripRequest {
         entity: request.section,
     });
@@ -1920,6 +2060,20 @@ fn insert_spaceship_sections(
         }
     });
     let section_count = design_sections.len();
+    // A thawed rebuild job takes its section's parts from the design, which
+    // the root takes next.
+    let rebuild_parts: BTreeMap<String, BTreeMap<ItemDesignId, u32>> = thawing
+        .as_ref()
+        .into_iter()
+        .flat_map(|state| &state.repairs)
+        .filter(|job| job.work == SavedRepairWorkType::Rebuild)
+        .filter_map(|job| {
+            design_sections
+                .iter()
+                .find(|section| section.id == job.section)
+        })
+        .map(|section| (section.id.clone(), section.config.base.build.parts.clone()))
+        .collect();
     // A thaw keeps the magazine's fill and its last push; the capacity is
     // always fresh, off THIS spawn's resolved section count, not the one the
     // record froze with.
@@ -2010,14 +2164,20 @@ fn insert_spaceship_sections(
             root.insert(HadThruster);
         }
         // The jobs resume where they froze. A plate job finds its section
-        // among the ones this thaw spawned; the save check refused a job on
-        // a section the ship did not keep.
+        // among the ones this thaw spawned, a rebuild job its parts in the
+        // design; the save check refused a plate job on a section the ship
+        // did not keep and any job on a section its design lacks.
         let repairs = std::mem::take(&mut state.repairs);
         if !repairs.is_empty() {
             root.insert(ShipRepairJobs(
                 repairs
                     .into_iter()
-                    .map(|job| job.restore(|id| thawed_sections.get(id).copied()))
+                    .map(|job| {
+                        job.restore(
+                            |id| thawed_sections.get(id).copied(),
+                            |id| rebuild_parts.get(id).cloned(),
+                        )
+                    })
                     .collect(),
             ));
         }
@@ -2820,13 +2980,13 @@ mod tests {
         world
             .entity_mut(ship)
             .insert(ShipInventory::new(&items, 1_000_000, [(plate.clone(), 1)]));
-        let mut job = RepairJob::plates(bow, "HULL-1".to_string(), 2);
+        let mut job = RepairJob::plates("bow".to_string(), bow, "HULL-1".to_string(), 2);
         job.work = RepairWorkType::Plates {
-            section: bow,
+            entity: bow,
             queued: 2,
             spent: 1,
+            elapsed_secs: 1.0,
         };
-        job.elapsed_secs = 1.0;
         let station = GeneratedBodyId::new(SectorCoord::new(2, 0, -1), "cluster_station", 0);
         let mut call = ShipRescueCall::new(
             station.clone(),
@@ -2855,6 +3015,7 @@ mod tests {
                     (ItemRoleType::StoneOre.into(), 1),
                 ]
                 .into(),
+                job: None,
             }],
             next_id: 5,
         };
@@ -2887,13 +3048,13 @@ mod tests {
         assert_eq!(
             jobs.0[0].work,
             RepairWorkType::Plates {
-                section: bow,
+                entity: bow,
                 queued: 2,
                 spent: 1,
+                elapsed_secs: 1.0,
             },
             "the plate job works on the thawed section"
         );
-        assert_eq!(jobs.0[0].elapsed_secs, 1.0);
         assert_eq!(world.get::<ShipRescueCall>(thawed), Some(&call));
         assert_eq!(world.get::<ShipCraftQueue>(thawed), Some(&craft));
         assert_eq!(world.get::<ShipConsumableEffect>(thawed), Some(&effect));
@@ -4255,156 +4416,5 @@ mod tests {
 
         ron::from_str::<EventActionConfig>(r#"SetSpeedCap((id: "player_spaceship"))"#)
             .expect_err("SetSpeedCap is no longer an action tag");
-    }
-
-    /// A docking port lost in flight comes back from a field rebuild: when
-    /// the job's game time is up, a live port wears the design id again and
-    /// the recipe's parts left the hold, with no dock and no credits. Before
-    /// that, nothing is taken and no port spawns.
-    #[test]
-    fn a_field_rebuild_restores_a_lost_docking_port_and_takes_the_recipe_parts() {
-        use std::time::Duration;
-
-        use bevy::time::TimeUpdateStrategy;
-
-        let cube_points: Vec<LinkPoint> = [Vec3::X, Vec3::NEG_X, Vec3::Z, Vec3::NEG_Z]
-            .into_iter()
-            .enumerate()
-            .map(|(index, normal)| LinkPoint {
-                id: format!("socket_{index}"),
-                position: normal * 0.5,
-                normal,
-                skin: LinkPointSkinType::Clad,
-            })
-            .collect();
-        let recipe = BuildRecipe {
-            credits: 80,
-            parts: [
-                (ItemDesignId::from("Composite"), 1),
-                (ItemDesignId::from("Mechanism"), 1),
-                (ItemDesignId::from("Panel"), 2),
-            ]
-            .into(),
-            strip_yield: 0.5,
-            strip_keep: None,
-        };
-        let mut plate = section_prototype("plate");
-        plate.base.link_points = cube_points.clone();
-        let port = SectionConfig {
-            base: BaseSectionConfig {
-                id: "port".to_string(),
-                name: "port".to_string(),
-                link_points: cube_points,
-                build: recipe.clone(),
-                ..default()
-            },
-            kind: SectionKind::Docking(DockingSectionConfig::default()),
-        };
-
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins);
-        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs(1)));
-        // The virtual clock clamps a frame to 0.25 s by default.
-        app.world_mut()
-            .resource_mut::<Time<Virtual>>()
-            .set_max_delta(Duration::from_secs(60));
-        app.add_message::<RepairJobEnded>();
-        app.add_systems(Update, advance_ship_repair_jobs);
-        let world = app.world_mut();
-        world.insert_resource(GameSections(vec![plate, port]));
-        world.init_resource::<GameShipDesigns>();
-        world.insert_resource(test_items());
-        world.add_observer(insert_spaceship_sections);
-        world.add_observer(rebuild_design_section);
-        let placed = |id: &str, prototype: &str, z: f32| SpaceshipSectionConfig {
-            id: id.to_string(),
-            position: Vec3::new(0.0, 0.0, z),
-            rotation: Quat::IDENTITY,
-            source: SectionSource::prototype(prototype),
-        };
-        let ship = world
-            .spawn((
-                Transform::default(),
-                spaceship_scenario_object(SpaceshipConfig {
-                    design: ShipDesignSource::Inline(ShipDesign {
-                        sections: vec![
-                            placed("bow", "plate", 0.0),
-                            placed("stern", "plate", 1.0),
-                            placed("dock", "port", -1.0),
-                        ],
-                        ..default()
-                    }),
-                    inventory: ShipInventoryStock::new(recipe.parts.clone()),
-                    ..default()
-                }),
-            ))
-            .id();
-        world.flush();
-        let live_port = |world: &mut World| {
-            world
-                .query_filtered::<(&EntityId, &ChildOf), With<DockingSectionMarker>>()
-                .iter(world)
-                .filter(|(id, child)| id.0 == "dock" && child.parent() == ship)
-                .count()
-        };
-        let parts_held = |world: &World| {
-            let hold = world.get::<ShipInventory>(ship).unwrap();
-            recipe
-                .parts
-                .keys()
-                .map(|item| hold.count(item))
-                .collect::<Vec<_>>()
-        };
-        let lost = world
-            .query_filtered::<(Entity, &EntityId), With<DockingSectionMarker>>()
-            .iter(world)
-            .find(|(_, id)| id.0 == "dock")
-            .map(|(entity, _)| entity)
-            .expect("the port spawns with the ship");
-        world.despawn(lost);
-        assert_eq!(live_port(world), 0);
-        world
-            .entity_mut(ship)
-            .insert(ShipRepairJobs(vec![RepairJob::field_rebuild(
-                "dock".to_string(),
-                "DOCK-1".to_string(),
-                &recipe,
-            )]));
-        // The first frame's delta is zero; each later frame is one second.
-        app.update();
-
-        let duration = field_rebuild_duration_secs(&recipe) as u32;
-        for _ in 1..duration {
-            app.update();
-        }
-        assert_eq!(live_port(app.world_mut()), 0, "the job is still running");
-        assert_eq!(parts_held(app.world()), [1, 1, 2], "nothing is taken early");
-
-        app.update();
-        app.world_mut().flush();
-        assert_eq!(live_port(app.world_mut()), 1, "a live port is back");
-        assert_eq!(parts_held(app.world()), [0, 0, 0]);
-        assert!(app
-            .world()
-            .get::<ShipRepairJobs>(ship)
-            .unwrap()
-            .0
-            .is_empty());
-        let rebuilt: Vec<u32> = app
-            .world()
-            .get::<ShipInventoryReports>(ship)
-            .unwrap()
-            .0
-            .iter()
-            .filter_map(|report| match report {
-                ShipInventoryReport::Rebuilt { price_cr, .. } => Some(*price_cr),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            rebuilt,
-            [0],
-            "a field rebuild is reported once, at no price"
-        );
     }
 }

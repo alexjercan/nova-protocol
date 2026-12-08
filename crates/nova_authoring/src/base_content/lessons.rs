@@ -298,8 +298,7 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Calling SOS",
             still(
                 "world_sos",
-                "the Distress block in the Hull pane: NO DRIVE, the Fee, Rebuilds and Time, and \
-                 Call SOS",
+                "the Distress block in the Hull pane: NO DRIVE, the rescue Total and Call SOS",
             ),
             "With no working drive, flight computer or free port, your ship is stranded. Press \
              Call SOS in the Hull pane. A station rebuilds what you need to fly and takes the \

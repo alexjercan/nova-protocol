@@ -67,9 +67,24 @@ and saves like mined ore (`nova_scenario/src/wreck_cargo.rs`).
 The section spawn of an authored ship inserts `ShipDesignSections`
 (`design_sections.rs`) on the root: every design section with its pose and
 patched config, live or not. A lost section is a design section with no live
-child of that id. Section codes (`PDC-1`) derive from the design by
-`ShipDesignSections::class_index`, so a code holds while a sibling is lost and
-after a rebuild; a root with no design falls back to the live order.
+child of that id.
+
+Section codes (`PDC-1`) are the Hull pane's: it holds one per design section
+id on the ship root (`ShipSectionCodes`, `nova_interface`), live or lost. A
+code holds while its section is lost, after a rebuild and after another
+section leaves the design. A section with no code takes the lowest free index
+of its class. The codes are not saved: a loaded or thawed ship codes its
+design in id order (`ShipDesignSections::class_index`), and a root with no
+design codes its live sections. A job row shows its section's current code.
+The code a repair job or an SOS call stored stays, and its events, report and
+HUD notice show it.
+
+Known limitation: after a Load or a thaw codes a ship again in id order, a
+code stored before it can name another section's badge. This affects the job
+end notice (`nova_hud`), `OnRepaired` (`nova_ship`), and the SOS `Rebuilt`
+report and `OnRebuilt` (`nova_world_base`). These crates cannot read
+`ShipSectionCodes` in `nova_interface`, and the codes are not saved. The jobs
+and the SOS chain act by section id, so only the label is wrong.
 
 `remember_lost_section_binding` copies a lost section's live input binding
 into the root's `input_mapping` before it despawns, so a rebind the player made
@@ -94,46 +109,69 @@ half, a pad button keeps the key. Every common pad button but Right Trigger 2
 (the guns' trigger, which sections may share) belongs to a Flight or Always
 action and is refused.
 
-The Hull pane's Lost block (`nova_interface/src/hull/rebuild.rs`) lists
-every lost section as one row (code, price or field time, Rebuild), and plans its rebuild by `plan_section_rebuild`
-(`nova_gameplay::inventory`) at the site the ship is at
-(`RebuildSiteType`). Both sites read `lost_section_facts`
-(`design_sections.rs`): the section must be lost, and `rebuild_anchored` must
-find a live mate for its sockets.
+The Hull pane draws each lost section as a dark, see-through block at its design pose
+(`nova_interface/src/hull/scene.rs`). Picking one shows its head. The Rebuild
+block (`nova_interface/src/hull/rebuild.rs`) shows only while the ship is
+docked with a station that offers `Rebuild`, by `station_offers`
+(`nova_gameplay::markers`), the one gate the Inventory pane's Trade and Storage
+also read. Undocked, or docked at a hull without `Rebuild`, there is no block
+and no part is planned. A controlled owned station has no site of its own for
+Rebuild, only for Refit.
 
-- `Station`: docked to a station that offers `Rebuild`, by `station_offers`
-  (`nova_gameplay::markers`), the one gate the Inventory pane's Trade and
-  Storage also read. A lost section whose prototype is not in the station's
-  `StationBuilds` (read through `StationPartner.builds`) is refused before
-  payment, knowledge rather than materials. Hold parts go first, the rest are
-  bought at ask, refused when the station lacks stock or the ship lacks
-  credits. A confirmed rebuild moves parts and credits (cause `Rebuild` on
-  both parties), pushes `ShipInventoryReport::Rebuilt` (`OnRebuilt`), and
-  triggers `SectionRebuildRequest` at once.
-- `Field`: undocked. No station, no credits: every recipe part must be free in
-  the hold (`ShipRepairJobs::free_hold`). The pane pushes a
-  `RepairWorkType::FieldRebuild` job that holds the parts. When its
-  `field_rebuild_duration_secs` (5 s per part, at least 20 s) are up, the job
-  plans the rebuild again, takes the parts, pushes `Rebuilt` at price 0 and
-  triggers the same `SectionRebuildRequest`. A refusal at the end takes
-  nothing.
+The block is Rebuild, then the recipe card with the price. It plans the
+rebuild by `plan_section_rebuild` (`nova_gameplay::inventory`) over
+`lost_section_facts` (`design_sections.rs`): the section must be lost, and
+`rebuild_anchored` must find a live mate for its sockets. A lost section whose
+prototype is not in the station's `StationBuilds` (read through
+`StationPartner.builds`) is refused before payment, knowledge rather than
+materials. Hold parts that no repair job holds back go first, the rest are
+bought at ask, refused when the station lacks stock or the ship lacks credits.
+A confirmed rebuild moves parts and credits (cause `Rebuild` on both parties),
+pushes `ShipInventoryReport::Rebuilt` (`OnRebuilt`), and triggers
+`SectionRebuildRequest` at once.
 
-A short part or short credits disable a row's Rebuild with the short number
-in Danger, no live mate tags it `NO MOUNT`, and a part the station does not
-build has no Rebuild (`rebuild_row_refusal`). A section a field rebuild
-works on has no row: its Repairs row shows it. Docked at a hull without
-`Rebuild`, the block hides.
+Repair and Rebuild presses join one ordered stream of
+`SectionRecoveryCommand`s (`nova_interface/src/hull/recovery.rs`).
+`apply_hull_recovery_commands` applies them in write order and flushes each
+press before the next, so a Repair and a Rebuild in one frame see each
+other's claims in press order. A Rebuild refused only for missing parts plans
+the craft of what the job's claim and the station's stock do not cover
+(`CardPlanner::rebuild_parts_plan`). When it plans, the press takes the craft
+inputs and fees, queues the steps with the section id as their top steps' job
+label (`CraftQueueStep::job`) and pushes a `RepairWorkType::Rebuild` job. When
+it refuses, nothing changes and the deny cue plays. Nothing at the station is
+reserved. `rebuild_pending_sections`
+(`nova_ship/src/sections/station_rebuild.rs`, `SpaceshipSectionPlugin`, in
+`Update` after `RepairJobSystems` and `CraftJobSystems`) checks the rebuild
+jobs every frame in press order: dock, service, build list, lost section,
+mount, and payment from the job's held claim and the live station stock. The
+first that passes rebuilds as a press does; its labels clear, so crafts left
+in the queue feed the hold. The others wait. The press, the Rebuild card and
+this executor plan and pay through one resolver, `RebuildSite`; the Hull pane
+applies presses before it and lost-section Removes after it.
+
+Short credits, or a short part the craft cannot plan, disable Rebuild: a short part tile is yellow or
+red, a short price red. No live mate tags it `NO MOUNT`, and a part the
+station does not build has no Rebuild (`rebuild_refusal_gate`). While the
+section's Rebuild job is pending, the card hides Rebuild and its Craft and Raw
+blocks, and each part counts only the job's claim: its held units and the
+queued output it relies on (`CardPlanner::job_queued`), never the station's
+stock. A part the claim leaves short is red with its missing count.
 
 `rebuild_design_section` (`nova_scenario`) observes the request and spawns
 the section again at full health through the same per-section spawn the ship
-was built with. The field site makes a lost docking port recoverable without
-a dock.
+was built with. An answered SOS rescue raises the same request.
 
 ### Repair jobs
 
 `ShipRepairJobs` (`nova_ship/src/sections/repair_jobs.rs`) sits on a ship root
-and holds its running jobs, at most one per section. `advance_ship_repair_jobs`
-(`RepairJobSystems`, `Update`) runs them on `Time<Virtual>`, so the TAB
+and holds its jobs in press order, at most one per section. A plate job
+repairs a section the ship still has; a rebuild job waits for a station
+rebuild of a lost one (see above). Each job claims its parts in press order
+(`claim_parts`): held units, then its own labeled craft output, then any
+other step's unowed output. `free_hold` is the hold less every held claim.
+`advance_ship_repair_jobs` (`RepairJobSystems`, `Update`) runs plate jobs on
+`Time<Virtual>`, so the TAB
 interface and the pause menu, which pause it, hold every job. A plate job
 (`RepairWorkType::Plates`) is started by the Hull pane's repair against the
 plates no other job has queued, spends nothing at the start, and at the end of
@@ -142,16 +180,23 @@ plate leaves the hold, `HULL_PLATE_HEALTH` is added. It stops when the section
 is destroyed or disabled, full, or the hold has no plate. Every end writes one
 `RepairJobEnded` (the HUD notice reads it) and, for a plate job that fitted a
 plate, one `ShipInventoryReport::Repaired` naming every plate (`OnRepaired`).
-`RepairJobCancelRequest` ends a job early; fitted plates stay fitted. A world
+`RepairJobCancelRequest` ends a job early; fitted plates stay fitted. A
+cancelled rebuild job (`plan_rebuild_cancel`, shared with a lost-section
+Remove) ranks its own steps last in `claim_parts`; a labeled
+group another job claims is relabeled to it, and the rest leave the queue
+with their held inputs back in the hold, never their fees. A world
 save keeps each job as a `SavedRepairJob` on the ship's frozen state: its
-code, the section by design id (never an `Entity`) and its elapsed time. A
+code, the section by design id (never an `Entity`) and its work: a plate
+job's plates and elapsed time, or `Rebuild`. A craft step keeps its job
+label. A
 Load restores it on the thawed sections. A save is refused when a job names
-a section the design lacks, a plate job's section that is lost, or a field
-rebuild's section that is live. The job fields are required; a v0.18.0
+a section the design lacks, a plate job one that is lost, a rebuild job one
+that is kept, a craft label no rebuild job of the ship, or a work kind this
+build does not have. The job fields are required; a v0.18.0
 save is refused at its catalog digest before they are read. The HUD speed
 chip (`nova_hud/src/flight_status.rs`, `pick_ship_job` in
-`nova_hud/src/ship_jobs.rs`) shows the first job in flight as an icon in a
-progress ring, with `+n` for the other running jobs.
+`nova_hud/src/ship_jobs.rs`) shows the first plate job in flight as an icon in a
+progress ring, with `+n` for the other plate jobs.
 
 ### SOS rescue
 
@@ -174,18 +219,30 @@ still cannot fly. Otherwise the click asks `find_rescue_station`
 civilization is not Enemy to the player (with none, Call SOS is tagged
 `NO STATION` until the block leaves the offer), and inserts a `ShipRescueCall`
 (`nova_ship/src/sections/rescue_call.rs`) naming it and the chain.
+`rescue_offer` is the one rule for the offer: the open world, no call, no
+berth and a `rescue_quote`. By the same rule, `show_call_sos_objective`
+shows `CallSosObjective` (`nova_hud/src/objective_stack.rs`): a red held
+`CALL SOS` chip leads the objective stack and names the interface key, and
+`toggle_interface` (`nova_interface/src/pane.rs`) then opens the Hull pane.
+It is not a `GameObjectives` entry, never reads, and places no call. It
+hides while a call runs and once the ship docks, berths or is no longer
+stranded.
 `advance_ship_rescue_call` (`RescueSystems`) runs it for `RESCUE_SECS` on
 `Time<Virtual>`; `RescueCallCancelRequest` ends it for free, and
 `end_rescue_call_on_dock` ends it as `Docked` when the ship docks anywhere.
 When it is due, `answer_rescue_calls` (after `RescueSystems` and
-`RepairJobSystems`, so a field rebuild that ended this frame is live) first
+`RepairJobSystems`, as both take from the hold) first
 asks whether the station would still admit the ship: alive, its
 civilization's effective stance not Enemy (a provocation counts), and, while
 it is in play, `DockAdmission::turns_away` false. A refusal (`Refused`) takes
 nothing. Then it takes the bill `plan_rescue_bill` prices for the chain
 sections still lost (the `RESCUE_FEE_CR` fee plus each recipe, hold parts
 first, the rest at reference ask, credits floored at zero): the hold parts,
-then one `CreditChangeCauseType::Rescue` change. It rebuilds those sections
+then one `CreditChangeCauseType::Rescue` change. In the same exclusive step it ends the
+pending rebuild job of each such section, with no report, and clears that
+job's labels, so its crafts stay queued as plain crafts; other jobs and
+labels stay. The bill was planned from the free hold, so the parts the ended
+job held stay in the hold. It rebuilds those sections
 through `SectionRebuildRequest`, each with a `Rebuilt` report of its hold
 parts and its share of the charge after the fee, moves the player to the
 station's spawn point at rest with the chase camera (`shift_chase_cameras`),
@@ -421,9 +478,10 @@ dock. A `SectionDeleteRefusal` holds the Delete's `VerbGate` from
 `StripTarget::parts` call at the same health share as an allowed delete and,
 for a split, the sections that would lose the dock: every piece of
 `RefitBuildFaultType::Disconnected { pieces }` but the one holding the docked
-port. Away from a Refit dock the gate is `Hidden` and the Remove block hides
-with it. Otherwise the block has no head and ends in **Remove**, a Danger
-control, on its own row. A recipe card above it (`hull::panel`) takes the
+port. For a live section, away from a Refit dock the gate is `Hidden` and the
+Remove block hides with it; a lost section's Remove has its own gate below.
+Otherwise the block has no head and ends in **Remove**, a Danger control, on
+its own row. A recipe card above it (`hull::panel`) takes the
 section's code in and gives the parts back out as `xN` tiles, whether or not
 the removal can go; with no part back there is no card. A refused **Remove**
 is disabled, and only its tooltip names the cause: `Docked port`,
@@ -432,9 +490,42 @@ is disabled, and only its tooltip names the cause: `Docked port`,
 `Hold: <free> free / <need>`. On a split the Hull view outlines the severed
 sections with the refused ghost's Danger material (`update_hull_blocks`) and
 fills them with a translucent Danger fill (`sync_hull_target_face`, the
-block fill's only writer, which restores the family fill when the verdict
+block fill's only writer, which restores the health-tone fill when the verdict
 clears; `HullRuntime::delete_severed`). The Delete key on a refused delete
 changes nothing.
+
+### Removing a lost section
+
+A picked lost section has the same Remove button, docked or not, with no parts
+card and no `hull_delete` key. A run whose interface hides Refit shows none:
+that is every void world, because Refit is a generated-world feature.
+The button raises `LostSectionRemoveCommand`.
+`lost_section_remove_refusal` (`nova_ship/src/sections/design_sections.rs`) is
+the one rule the button and the act share. It refuses, in order: a pending SOS
+call whose chain names the section (`SOS rebuilds it`); a section that is the
+only way a rebuild reaches another lost one (`Holds a lost mount`); the
+design's last thruster (`Last thruster`), because `driveless_design` would
+then clear the stranded reason; and, for a thruster, flight computer or
+docking port with no working live one, the last lost one a rebuild can restore
+(`Last thruster`, `Last controller`, `Last docking port`); last, a pending
+rebuild job of the section whose cancel `plan_rebuild_cancel` refuses, its
+refund too heavy for the hold (`RebuildRefund`, tooltip `Hold: 2 kg free /
+4 kg` as a live Remove's). The button's gate and `apply_hull_lost_remove_commands`
+each plan that cancel from the state of their own frame, so a press after the
+hold filled is refused at the apply and changes nothing.
+
+A confirmed removal queues no report. `LostSectionRemoveRequest` reaches
+`remove_lost_design_section` (`nova_scenario/src/objects/spaceship.rs`). In
+that one step it first cancels the section's pending rebuild job by the
+Cancel rule (`plan_rebuild_cancel`, `RebuildCancel::apply`): groups another
+job claims are relabeled to it, the rest leave the queue, and their held
+inputs return to the hold, never their fees; crafts with no label stay. A
+cancel it finds refused changes nothing and keeps the section. So no save
+sees the job without its section. Nothing else comes back: the parts left
+with the section when it was destroyed. It then makes the design inline
+without the section, drops its `input_mapping` entry,
+sizes the RCS tank to the design left and lowers the root's max health by the
+section's. The world save keeps the shorter design. There is no undo.
 
 ### Stripping a docked wreck
 
@@ -589,7 +680,7 @@ raises `ShipSwitchCommand`, which `deals/switch.rs` applies
 lists that hull's sections, `assign_section_codes` codes them, and the view
 turns, zooms and selects as for the player ship. Every edit is off while the
 subject is set: Catalogue and the part in hand, Delete, Rebind, Repair, the
-rebuild list and the station outlines. A header over the Hull panel holds the
+lost-section blocks and the station outlines. A header over the Hull panel holds the
 hull's line and Close, back to the Ships pane; leaving the Hull pane any
 other way clears the subject too.
 
@@ -2265,11 +2356,9 @@ per contact. A symmetric rule - ram damage - wants both.
   `crates/nova_ship/src/sections/base_section.rs`.
 - Spawn path: `insert_spaceship_sections` -
   `crates/nova_scenario/src/objects/spaceship.rs`.
-- Repair jobs and field rebuild: `ShipRepairJobs`, `advance_ship_repair_jobs` -
-  `crates/nova_ship/src/sections/repair_jobs.rs`; proof: its unit tests and
-  `a_field_rebuild_restores_a_lost_docking_port_and_takes_the_recipe_parts`
-  in `crates/nova_scenario/src/objects/spaceship.rs`; by hand:
-  `examples/playable/field_repair_sandbox.rs`.
+- Repair jobs: `ShipRepairJobs`, `advance_ship_repair_jobs` -
+  `crates/nova_ship/src/sections/repair_jobs.rs`; proof: its unit tests; by
+  hand: `examples/playable/field_repair_sandbox.rs`.
 - SOS rescue: `ShipRescueCall`, `rescue_quote` -
   `crates/nova_ship/src/sections/rescue_call.rs`; `plan_rescue_bill` -
   `crates/nova_gameplay/src/rescue.rs`; `find_rescue_station`,

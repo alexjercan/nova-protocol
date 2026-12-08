@@ -14,7 +14,8 @@
 //! Ships -> Stations -> Production -> Research -> Factions -> Map over the
 //! shown panes,
 //! and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
-//! last pane. The `;` command modal opens over the pane without tearing it
+//! last pane. While the HUD shows `CALL SOS` ([`CallSosObjective`]), TAB
+//! opens Hull, where the Distress block offers the call. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
 //! and selection.
 //!
@@ -35,6 +36,7 @@ use nova_gameplay::{
     },
     GameStates, PauseStates,
 };
+use nova_hud::prelude::CallSosObjective;
 use nova_input::prelude::{
     ActionContext, ActiveContexts, InputBindings, InputDeviceType, InputSources,
 };
@@ -184,6 +186,9 @@ pub(crate) struct InterfaceRootMarker;
 ///
 /// It answers only under [`InputMode::Normal`]: TAB typed into a focused
 /// field is a character, not a close.
+///
+/// An open while the HUD shows `CALL SOS` picks the Hull pane, when the run
+/// shows it: the chip names this key for the Distress block.
 pub(crate) fn toggle_interface(
     sources: InputSources,
     bindings: Res<InputBindings>,
@@ -193,6 +198,8 @@ pub(crate) fn toggle_interface(
     mut next: ResMut<NextState<PauseStates>>,
     ship: Option<Res<HullRuntime>>,
     features: Option<Res<InterfaceFeatures>>,
+    sos: Option<Res<CallSosObjective>>,
+    mut pane: ResMut<InterfacePaneType>,
 ) {
     let Some(action) = bindings.get("interface_toggle") else {
         return;
@@ -203,12 +210,21 @@ pub(crate) fn toggle_interface(
     if mode.as_deref().copied().unwrap_or_default() != InputMode::Normal {
         return;
     }
-    toggle_interface_state(
-        *current.get(),
-        !player.is_empty() && features.is_some_and(|features| !features.is_empty()),
-        ship.is_some_and(|ship| ship.rebind_armed()),
-        &mut next,
-    );
+    let can_open = !player.is_empty()
+        && features
+            .as_ref()
+            .is_some_and(|features| !features.is_empty());
+    let rebind_armed = ship.is_some_and(|ship| ship.rebind_armed());
+    // The `CALL SOS` chip names this key: it opens on the Distress block.
+    if *current.get() == PauseStates::Unpaused
+        && can_open
+        && !rebind_armed
+        && sos.is_some_and(|sos| sos.shown())
+        && InterfaceFeatures::shown(features.as_deref(), InterfaceFeatureType::Hull)
+    {
+        pane.set_if_neq(InterfacePaneType::Hull);
+    }
+    toggle_interface_state(*current.get(), can_open, rebind_armed, &mut next);
 }
 
 /// The one open-or-close step the toggle key and the card's Close button

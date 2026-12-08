@@ -2,7 +2,7 @@
     Item((
         id: "HullPlate",
         name: "Hull plate",
-        about: "Structural plating. A Hull pane repair fits one at a time on a damaged section. Lost sections rebuild at a station or in the field from parts.",
+        about: "Structural plating. A Hull pane repair fits one at a time on a damaged section. A lost section needs a station to rebuild it.",
         category: Repair,
         mass_g: 10000,
         market: Traded(

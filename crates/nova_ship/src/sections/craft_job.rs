@@ -83,6 +83,11 @@ pub struct CraftQueueStep {
     /// The inputs the step holds for its unfinished batches: what left at
     /// Craft, and what its feeding steps made since.
     pub held: BTreeMap<ItemDesignId, u32>,
+    /// The design id of the section whose rebuild job queued this top step;
+    /// `None` for a craft the player asked for. Only a top step carries one.
+    /// It leaves with the step, and the job's end clears it, so the step's
+    /// output then goes to the hold as any craft's does.
+    pub job: Option<String>,
 }
 
 impl CraftQueueStep {
@@ -107,6 +112,18 @@ impl CraftQueueStep {
     pub fn owed(&self) -> u32 {
         self.feeds.values().sum()
     }
+
+    /// Units of the output its unfinished batches add to the hold: what
+    /// they make less what the step owes the steps it feeds.
+    ///
+    /// # Panics
+    ///
+    /// When `recipes` lacks the step's recipe.
+    pub fn unowed_output(&self, recipes: &GameRecipes) -> u32 {
+        let made =
+            recipes.design(&self.recipe).output_count() * self.queued.saturating_sub(self.done);
+        made.saturating_sub(self.owed())
+    }
 }
 
 /// The craft queue on a ship root: its steps in run order, every step after the steps that feed it. Only the front step runs.
@@ -124,13 +141,14 @@ pub struct ShipCraftQueue {
 
 impl ShipCraftQueue {
     /// Push a planned chain behind the queued steps, as
-    /// [`plan_craft`](nova_gameplay::prelude::plan_craft) ordered it.
+    /// [`plan_craft`](nova_gameplay::prelude::plan_craft) ordered it. Its
+    /// top steps carry the label `job` ([`CraftQueueStep::job`]).
     ///
     /// # Panics
     ///
     /// When a fed step does not stand later in the chain: the planner never
     /// orders one so.
-    pub fn push(&mut self, chain: &[CraftPlanStep]) {
+    pub fn push(&mut self, chain: &[CraftPlanStep], job: Option<&str>) {
         let base = self.next_id;
         for (index, step) in chain.iter().enumerate() {
             let feeds = step
@@ -151,11 +169,25 @@ impl ShipCraftQueue {
                 queued: step.batches,
                 done: 0,
                 elapsed_secs: 0.0,
+                job: step
+                    .feeds
+                    .is_empty()
+                    .then(|| job.map(str::to_string))
+                    .flatten(),
                 feeds,
                 held: step.held.clone(),
             });
         }
         self.next_id = base + chain.len() as u32;
+    }
+
+    /// Clear the label `job` from every step that carries it.
+    pub fn clear_job(&mut self, job: &str) {
+        for step in &mut self.steps {
+            if step.job.as_deref() == Some(job) {
+                step.job = None;
+            }
+        }
     }
 
     /// The step with id `id`.
@@ -202,9 +234,9 @@ impl ShipCraftQueue {
     /// recipe and batch range per step, a ship-mode step only of a recipe in
     /// `ship` (the [`ship_recipes`] of the player's research), every fed
     /// step queued after the steps that feed it and taking their output,
-    /// held items that are inputs, and enough held and owed input for every
-    /// unfinished batch. A free ship-mode step is never read as a paid
-    /// station step.
+    /// held items that are inputs, enough held and owed input for every
+    /// unfinished batch, and a job label only on a top step. A free
+    /// ship-mode step is never read as a paid station step.
     pub fn faults(&self, recipes: &GameRecipes, ship: &BTreeSet<RecipeDesignId>) -> Vec<String> {
         let mut faults = Vec::new();
         if self.steps.is_empty() {
@@ -246,6 +278,12 @@ impl ShipCraftQueue {
                 faults.push(format!(
                     "craft step {id} has {} s run of a {} s batch",
                     step.elapsed_secs, recipe.duration_secs
+                ));
+            }
+            if step.job.is_some() && !step.is_top() {
+                faults.push(format!(
+                    "craft step {id} feeds another step but carries job label '{}'",
+                    step.job.as_deref().unwrap_or_default()
                 ));
             }
             for taker in step.feeds.keys() {
@@ -785,10 +823,10 @@ mod tests {
         }
         let mut entity = world.entity_mut(ship);
         match entity.get_mut::<ShipCraftQueue>() {
-            Some(mut queue) => queue.push(&plan.steps),
+            Some(mut queue) => queue.push(&plan.steps, None),
             None => {
                 let mut queue = ShipCraftQueue::default();
-                queue.push(&plan.steps);
+                queue.push(&plan.steps, None);
                 entity.insert(queue);
             }
         }
@@ -1027,6 +1065,7 @@ mod tests {
                 elapsed_secs: 7.0,
                 feeds: BTreeMap::new(),
                 held,
+                job: None,
             }],
             next_id: 1,
         });
@@ -1088,6 +1127,7 @@ mod tests {
                     (ItemDesignId::from("IronOre"), 1),
                     (ItemDesignId::from("StoneOre"), 1),
                 ]),
+                job: None,
             }],
             next_id: 1,
         });

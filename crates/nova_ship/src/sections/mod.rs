@@ -52,6 +52,7 @@ pub mod skin_report;
 pub mod skin_style;
 pub mod skin_surface;
 pub mod station_buy;
+pub mod station_rebuild;
 pub mod thruster_section;
 pub mod torpedo_section;
 pub mod turret_section;
@@ -76,8 +77,9 @@ pub mod prelude {
         shell_shape::prelude::*, shell_skin::prelude::*, ship_measure::prelude::*,
         signature::prelude::*, skin_decor::prelude::*, skin_reading::prelude::*,
         skin_report::prelude::*, skin_style::prelude::*, skin_surface::prelude::*,
-        station_buy::prelude::*, thruster_section::prelude::*, torpedo_section::prelude::*,
-        turret_section::prelude::*, SpaceshipSectionPlugin, SpaceshipSectionSystems,
+        station_buy::prelude::*, station_rebuild::prelude::*, thruster_section::prelude::*,
+        torpedo_section::prelude::*, turret_section::prelude::*, SpaceshipSectionPlugin,
+        SpaceshipSectionSystems,
     };
 }
 
@@ -333,6 +335,15 @@ impl Plugin for SpaceshipSectionPlugin {
             craft_job::advance_ship_craft_queues
                 .in_set(craft_job::CraftJobSystems)
                 .after(repair_jobs::RepairJobSystems),
+        );
+        // A pending station rebuild pays from the hold after the repair jobs
+        // and the craft queue wrote it this frame, so a job whose last part
+        // a craft just finished rebuilds in the same frame.
+        app.add_systems(
+            Update,
+            station_rebuild::rebuild_pending_sections
+                .after(repair_jobs::RepairJobSystems)
+                .after(craft_job::CraftJobSystems),
         );
         // Consumables use and run on the same game clock, after the craft
         // job: all three write the hold.

@@ -147,7 +147,7 @@ const WIKI_PAGES = [
         category: "World",
         tags: ["ships", "combat"],
         summary:
-            "The loop from ore to a fixed hull: get material, craft on the ship or at a station, use a repair kit from the Inventory pane, and repair or rebuild in the field.",
+            "The loop from ore to a fixed hull: get material, craft on the ship or at a station, use a repair kit from the Inventory pane, repair in the field and rebuild at a station.",
         related: ["research", "interface", "combat-weapons", "keybinds", "hud"],
         headings: [
             "The tree",

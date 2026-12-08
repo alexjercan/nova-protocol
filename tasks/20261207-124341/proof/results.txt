@@ -1,0 +1,60 @@
+PASS B: font loaded
+PASS B: no horizontal overflow at 1920
+PASS B: no shortcut gesture copy in screen
+PASS B ship view fills the main panel; no board, no damaged/missing list, no count summary
+PASS B tones: 100% green, under 100% yellow, 25% or less red, lost black  got={"CTRL-1":"damaged","HULL-1":"pristine","HULL-2":"pristine","HULL-3":"damaged","PDC-1":"critical","DOCK-1":"missing","HULL-4":"missing","TRB-1":"missing"}
+PASS B missing silhouettes fill black with a light outline
+PASS B Distress: reasons, one total, full-width Call SOS; no missing list or bill lines  got="DISTRESS NO DRIVE NO PORT Total 1,115 cr Call SOS"
+PASS B Call SOS spans the block
+PASS B bill on hover: station, fee, three rebuilds, time  got="Answers Kessler Yard Fee 200 cr Rebuild DOCK-1 412 cr Rebuild HULL-4 164 cr Rebuild TRB-1 339 cr Time 20 s"
+PASS B DOCK-1 recipe tiles carry the required count only (x1, x2, x1)  got="Frame x1 Mechanism x2 Panel x1 80 cr DOCK-1 100%"
+PASS B DOCK-1 tiles: Frame held normal, Panel queued yellow, Mechanism uncraftable red  got={"Frame":"normal","Mechanism":"short","Panel":"craftable"}
+PASS B hover on a short tile gives held and source  got="Held 0 Queued 1"
+PASS B hover on the red tile gives held and missing  got="Held 0 Missing 2"
+PASS B DOCK-1 Raw: Iron plate missing 1, Graphite missing 1  got="Item Need Storage Craft Missing Iron plate 4 3 - 1 Graphite 2 1 - 1 Mechanism 2 - 2 -"
+PASS B DOCK-1 Rebuild disabled; tooltip names the missing inputs  got={"dis":true,"title":"Missing: Iron plate, Graphite"}
+PASS B detail order: action, recipe, Craft, Raw; queue at the foot
+PASS B CTRL-1 Repair with a held plate starts at once (timed)  got=["Panel:0/2","CTRL-1:repair:run"]
+PASS B TRB-1 Rebuild queues only the Nozzle deficit, behind the job; waits Parts  got=["Panel:0/2","CTRL-1:repair:run","TRB-1:rebuild:Parts","Nozzle@TRB-1:0/1"]
+PASS B Nozzle inputs left the hold at queue time  got={"HullPlate":0,"Frame":2,"IronPlate":3,"Ceramic":0,"Graphite":0}
+PASS B TRB-1 detail: Parts chip, no second Rebuild (no double queue)
+PASS B HULL-4 Rebuild counts the queued Panel: no new craft  got=["Panel:0/2","CTRL-1:repair:run","TRB-1:rebuild:Parts","Nozzle@TRB-1:0/1","HULL-4:rebuild:Parts"]
+PASS B HULL-3 repair tile: Hull plate x3, yellow (craftable shortage)  got=["Hull plate x3","card craftable"]
+PASS B HULL-3 Repair queues 3 Hull plates (the held plate went to CTRL-1)  got=["Panel:0/2","CTRL-1:repair:run","TRB-1:rebuild:Parts","Nozzle@TRB-1:0/1","HULL-4:rebuild:Parts","HULL-3:repair:Parts","HullPlate@HULL-3:0/3"]
+PASS B PDC-1 (red) Repair disabled: no plates and no iron left  got={"dis":true,"title":"Missing: Iron plate"}
+PASS B 10 s: CTRL-1 repaired (green); the first Panel landed  got={"scn":"field","credits":1240,"hold":{"HullPlate":0,"Frame":2,"IronPlate":0,"Ceramic":0,"Graphite":0,"Panel":1},"q":["Panel:1/2","TRB-1:rebuild:Parts","Nozzle@TRB-1:0/1","HULL-4:rebuild:Parts","HULL-3:repair:Parts","HullPlate@HULL-3:0/3"],"lost":["DOCK-1","HULL-4","TRB-1"],"removed":[],"hp":{"CTRL-1":100,"HULL-1":100,"HULL-2":160,"HULL-3":40,"PDC-1":12,"DOCK-1":0,"HULL-4":0,"TRB-1":0},"call":false}
+PASS B 40 s: crafts done; TRB-1 waits No mount, HULL-4 waits Dock, HULL-3 repair runs  got=["TRB-1:rebuild:No mount","HULL-4:rebuild:Dock","HULL-3:repair:run"]
+PASS B HULL-4 detail shows Dock: parts held, no station
+PASS B at Halden Rest: HULL-4 No service, TRB-1 No mount; nothing rebuilt  got=["TRB-1:rebuild:No mount","HULL-4:rebuild:No service","HULL-3:repair:run"]
+PASS B at Kessler Yard: HULL-4 then TRB-1 rebuild at once; 80 + 60 cr  got={"scn":"yard","credits":1100,"hold":{"HullPlate":0,"Frame":0,"IronPlate":0,"Ceramic":0,"Graphite":0,"Panel":0,"Nozzle":0},"q":["HULL-3:repair:run"],"lost":["DOCK-1"],"removed":[],"hp":{"CTRL-1":100,"HULL-1":100,"HULL-2":160,"HULL-3":40,"PDC-1":12,"DOCK-1":0,"HULL-4":100,"TRB-1":60},"call":false}
+PASS B docked: no Distress
+PASS B docked with parts held: Rebuild is instant, nothing queued  got={"scn":"yard","credits":1160,"hold":{"HullPlate":1,"Frame":1,"IronPlate":3,"Ceramic":2,"Graphite":1,"Panel":1},"q":[],"lost":["DOCK-1","TRB-1"],"removed":[],"hp":{"CTRL-1":85,"HULL-1":100,"HULL-2":160,"HULL-3":40,"PDC-1":12,"DOCK-1":0,"HULL-4":100,"TRB-1":0},"call":false}
+PASS B a job's craft has no own Cancel
+PASS B Cancel TRB-1: its Nozzle craft goes; Ceramic 2 and Graphite 1 come back  got={"scn":"field","credits":1240,"hold":{"HullPlate":1,"Frame":2,"IronPlate":3,"Ceramic":2,"Graphite":1},"q":["Panel:0/2"],"lost":["DOCK-1","HULL-4","TRB-1"],"removed":[],"hp":{"CTRL-1":85,"HULL-1":100,"HULL-2":160,"HULL-3":40,"PDC-1":12,"DOCK-1":0,"HULL-4":0,"TRB-1":0},"call":false}
+PASS B HULL-4 Remove disabled while TRB-1 mounts on it (rule open)  got={"dis":true,"title":"TRB-1 mounts on it"}
+PASS B Remove TRB-1: gone from the design, no refund  got={"scn":"field","credits":1240,"hold":{"HullPlate":1,"Frame":2,"IronPlate":3,"Ceramic":2,"Graphite":1},"q":["Panel:0/2"],"lost":["DOCK-1","HULL-4"],"removed":["TRB-1"],"hp":{"CTRL-1":85,"HULL-1":100,"HULL-2":160,"HULL-3":40,"PDC-1":12,"DOCK-1":0,"HULL-4":0,"TRB-1":0},"call":false}
+PASS B with no thruster in the design NO DRIVE clears; bill drops to DOCK-1 only  got="DISTRESS NO PORT Total 612 cr Call SOS"
+PASS B HULL-4 Remove enabled once nothing mounts on it
+PASS B SOS running: countdown and full-width Cancel SOS
+PASS B SOS answer: docked, nothing lost; two Panels landed in the call, so it paid 1,115 - 2 x 84 = 947  got={"scn":"yard","credits":293,"hold":{"HullPlate":1,"Frame":0,"IronPlate":3,"Ceramic":2,"Graphite":1,"Panel":0,"Mechanism":0,"Nozzle":0},"q":[],"lost":[],"removed":[],"hp":{"CTRL-1":85,"HULL-1":100,"HULL-2":160,"HULL-3":40,"PDC-1":12,"DOCK-1":80,"HULL-4":100,"TRB-1":60},"call":false}
+PASS B no station: NO STATION on a disabled Call SOS before any press; no total
+PASS A: font loaded
+PASS A: no horizontal overflow at 1920
+PASS A: no shortcut gesture copy in screen
+PASS A no automatic broadcast option
+PASS A Hit: no SOS cue yet; no lost-section notice line
+PASS A Stranded: objective-style CALL SOS above the objective  got="Tab CALL SOS Deliver 6 Medkit to Halden Rest"
+PASS A Stranded: SOS mark on a threat-tone speed chip
+PASS A no queue line or alert at the top
+PASS A CALL SOS opens TAB Hull on the Distress block
+PASS A bill on hover in the pane
+PASS A Call SOS returns to flight; objective counts down; job ring
+PASS A answered: current notice with the bill; DK; no SOS cue
+PASS A refused: current notice; CALL SOS back
+PASS A no station: objective says why before any press
+PASS A no station: Distress has NO STATION on a disabled Call SOS
+PASS A Recovery after the answer: chain rebuilt, HULL-3 picked, Repair first
+PASS A Repair joins the one queue with its plate craft  got="Panel,HULL-3:repair,HullPlate"
+PASS A Flight: job ring on the speed chip; no queue line at the top
+PASS no page errors  got=[]
+59/59 pass

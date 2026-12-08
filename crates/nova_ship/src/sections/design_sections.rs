@@ -4,7 +4,7 @@
 //! `nova_scenario`'s section spawn resolves the design and inserts
 //! [`ShipDesignSections`] beside the sections it spawns. A lost section is a
 //! design section with no live child of that id. A Hull pane station
-//! rebuild, or a field rebuild job when it ends, raises a
+//! rebuild, or an answered SOS rescue, raises a
 //! [`SectionRebuildRequest`], and the scenario crate spawns that design
 //! section again through the same per-section spawn the ship was built with.
 
@@ -14,11 +14,12 @@ use nova_gameplay::prelude::SectionClass;
 use super::prelude::*;
 
 /// The design sections list, the rebuild and removal requests, the anchor
-/// rule and the refit build checks.
+/// rule, the lost-removal rule and the refit build checks.
 pub mod prelude {
     pub use super::{
-        intake_in_dock_approach, lost_section_facts, rebuild_anchored, remove_build_fault,
-        rescue_rebuild_chain, ship_build_fault, DesignSection, LostSectionFacts,
+        intake_in_dock_approach, lost_section_facts, lost_section_remove_refusal, rebuild_anchored,
+        remove_build_fault, rescue_rebuild_chain, ship_build_fault, DesignSection,
+        LostSectionFacts, LostSectionRemoveRefusalType, LostSectionRemoveRequest,
         RefitBuildFaultType, RefitPlacedSection, SectionRebuildRequest, SectionRemoveRequest,
         ShipDesignSections,
     };
@@ -50,10 +51,11 @@ impl ShipDesignSections {
     }
 
     /// Design section `id`'s class and its 1-based place among the design
-    /// sections of that class, in id order: the index a section code shows.
-    /// It reads the design and not the live sections, so it holds while a
-    /// sibling is lost and when the section is rebuilt. `None` when the
-    /// design has no section `id`.
+    /// sections of that class, in id order. It reads the design and not the
+    /// live sections. It is the index a section code shows on a ship coded
+    /// anew; a ship the Hull pane already coded keeps its codes when a
+    /// section leaves the design, so those can differ from this order.
+    /// `None` when the design has no section `id`.
     pub fn class_index(&self, id: &str) -> Option<(SectionClass, u32)> {
         let class = self.get(id)?.config.kind.class();
         let before = self
@@ -67,8 +69,8 @@ impl ShipDesignSections {
 
 /// Asks to spawn design section `section` of ship `entity` again, at full
 /// health with the ship's binding for it. Raised by a Hull pane station
-/// rebuild and by a field rebuild job once the rebuild rule took the recipe;
-/// the scenario crate observes it.
+/// rebuild and by an answered SOS rescue once the recipe or the bill was
+/// taken; the scenario crate observes it.
 #[derive(EntityEvent, Clone, Debug)]
 pub struct SectionRebuildRequest {
     /// The ship root.
@@ -116,8 +118,8 @@ pub struct LostSectionFacts {
 }
 
 /// The [`LostSectionFacts`] of design section `section` against the ship's
-/// `live` sections, each its id and placement in ship-root space. The one
-/// reading the Hull pane's station rebuild and the field rebuild job share.
+/// `live` sections, each its id and placement in ship-root space. A station
+/// rebuild reads them ([`super::station_rebuild::ResolvedRebuildSite::plan`]).
 pub fn lost_section_facts(
     section: &DesignSection,
     live: &[(&str, PlacedSectionLinkPoints<'_>)],
@@ -136,6 +138,15 @@ pub fn lost_section_facts(
     }
 }
 
+/// A design section placed where its design puts it.
+fn place(section: &DesignSection) -> PlacedSectionLinkPoints<'_> {
+    PlacedSectionLinkPoints {
+        position: section.position,
+        rotation: section.rotation,
+        link_points: &section.config.base.link_points,
+    }
+}
+
 /// The lost design sections a rescue rebuilds, in rebuild order: for each
 /// class of `needs` in turn, the shortest chain of lost sections from the
 /// `live` ones (each its id and placement in ship-root space) to the nearest
@@ -150,13 +161,6 @@ pub fn rescue_rebuild_chain(
     live: &[(&str, PlacedSectionLinkPoints<'_>)],
     needs: &[SectionClass],
 ) -> Vec<String> {
-    fn place(section: &DesignSection) -> PlacedSectionLinkPoints<'_> {
-        PlacedSectionLinkPoints {
-            position: section.position,
-            rotation: section.rotation,
-            link_points: &section.config.base.link_points,
-        }
-    }
     let lost: Vec<&DesignSection> = design
         .0
         .iter()
@@ -209,6 +213,148 @@ pub fn rescue_rebuild_chain(
         .into_iter()
         .map(|index| lost[index].id.clone())
         .collect()
+}
+
+/// The ids of the `lost` sections a run of rebuilds from the `live` ones
+/// reaches when `skip` is not part of the design: each mates with a live
+/// section or with one the run reached before it.
+fn rebuildable_lost<'a>(
+    lost: &[&'a DesignSection],
+    live: &[PlacedSectionLinkPoints<'_>],
+    skip: Option<&str>,
+) -> std::collections::BTreeSet<&'a str> {
+    let kept = |section: &&&DesignSection| Some(section.id.as_str()) != skip;
+    let mut queue: Vec<&DesignSection> = lost
+        .iter()
+        .filter(kept)
+        .filter(|section| rebuild_anchored(live, place(section)))
+        .copied()
+        .collect();
+    let mut reached: std::collections::BTreeSet<&str> =
+        queue.iter().map(|section| section.id.as_str()).collect();
+    while let Some(at) = queue.pop() {
+        for section in lost.iter().filter(kept) {
+            if !reached.contains(section.id.as_str())
+                && rebuild_anchored(&[place(at)], place(section))
+            {
+                reached.insert(section.id.as_str());
+                queue.push(section);
+            }
+        }
+    }
+    reached
+}
+
+/// Why a lost design section stays in the design, in check order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LostSectionRemoveRefusalType {
+    /// The pending SOS call rebuilds it.
+    RescueCall,
+    /// Another lost section a rebuild reaches now would be out of reach
+    /// without it.
+    HoldsMount,
+    /// It is the design's only thruster, so a ship with no drive would stop
+    /// reading as stranded; or no thruster works and it is the only lost one
+    /// a rebuild reaches.
+    LastThruster,
+    /// No flight computer works and it is the only lost one a rebuild
+    /// reaches.
+    LastController,
+    /// No docking port works, docked or free, and it is the only lost one a
+    /// rebuild reaches.
+    LastDockingPort,
+    /// Its pending rebuild job's cancel would be refused: the refund of
+    /// `need_g` grams does not fit the `free_g` grams the hold has free
+    /// ([`plan_rebuild_cancel`](super::repair_jobs::plan_rebuild_cancel)).
+    RebuildRefund {
+        /// Grams the hold has free.
+        free_g: u32,
+        /// Grams the refund weighs.
+        need_g: u64,
+    },
+}
+
+/// Why lost design section `section` cannot be removed from `design`, or
+/// `None` when it can. `live` is every live section of the ship: its id, its
+/// placement in ship-root space and whether it works. `call` is the ship's
+/// pending SOS call. `cancel` is the refusal of the cancel of the section's
+/// pending rebuild job, which a removal runs first; `None` with no such job
+/// or a cancel that goes.
+///
+/// The Hull pane's Remove gate and its apply both read this.
+///
+/// # Panics
+///
+/// When `section` is not in `design`, or is live.
+pub fn lost_section_remove_refusal(
+    design: &ShipDesignSections,
+    live: &[(&str, PlacedSectionLinkPoints<'_>, bool)],
+    call: Option<&ShipRescueCall>,
+    cancel: Option<RebuildCancelRefusal>,
+    section: &str,
+) -> Option<LostSectionRemoveRefusalType> {
+    let is_live = |id: &str| live.iter().any(|(live, ..)| *live == id);
+    let target = design
+        .get(section)
+        .filter(|_| !is_live(section))
+        .unwrap_or_else(|| {
+            panic!("lost_section_remove_refusal: '{section}' is not a lost design section")
+        });
+    if call.is_some_and(|call| call.chain.iter().any(|rebuild| rebuild.section == section)) {
+        return Some(LostSectionRemoveRefusalType::RescueCall);
+    }
+    let lost: Vec<&DesignSection> = design.0.iter().filter(|s| !is_live(&s.id)).collect();
+    let placed: Vec<PlacedSectionLinkPoints<'_>> =
+        live.iter().map(|(_, placed, _)| *placed).collect();
+    let with = rebuildable_lost(&lost, &placed, None);
+    let without = rebuildable_lost(&lost, &placed, Some(section));
+    if with
+        .iter()
+        .any(|id| *id != section && !without.contains(id))
+    {
+        return Some(LostSectionRemoveRefusalType::HoldsMount);
+    }
+    let class = target.config.kind.class();
+    let last = match class {
+        SectionClass::Thruster => Some(LostSectionRemoveRefusalType::LastThruster),
+        SectionClass::Controller => Some(LostSectionRemoveRefusalType::LastController),
+        SectionClass::Docking => Some(LostSectionRemoveRefusalType::LastDockingPort),
+        _ => None,
+    };
+    if let Some(refusal) = last {
+        let of_class = |id: &str| {
+            design
+                .get(id)
+                .is_some_and(|section| section.config.kind.class() == class)
+        };
+        if class == SectionClass::Thruster
+            && !design.0.iter().any(|s| s.id != section && of_class(&s.id))
+        {
+            return Some(refusal);
+        }
+        let works = live.iter().any(|(id, _, working)| *working && of_class(id));
+        let spare = without.iter().any(|id| of_class(id));
+        if !works && with.contains(section) && !spare {
+            return Some(refusal);
+        }
+    }
+    cancel.map(|refusal| LostSectionRemoveRefusalType::RebuildRefund {
+        free_g: refusal.free_g,
+        need_g: refusal.need_g,
+    })
+}
+
+/// Asks to take lost design section `section` out of ship `entity`'s design
+/// for good. Raised by a Hull pane Remove once
+/// [`lost_section_remove_refusal`] found no cause; the scenario crate
+/// observes it. Nothing comes back: the parts left with the section when it
+/// was destroyed.
+#[derive(EntityEvent, Clone, Debug)]
+pub struct LostSectionRemoveRequest {
+    /// The ship root.
+    pub entity: Entity,
+    /// The lost design section id.
+    pub section: String,
 }
 
 /// Asks to take live section `section` off ship `entity` for good. Raised

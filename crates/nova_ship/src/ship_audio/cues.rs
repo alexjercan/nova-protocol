@@ -388,10 +388,9 @@ pub(super) fn play_threat_lock_cue(
 /// How far back above its threshold a hull must come before the alarm can
 /// sound again.
 ///
-/// Plate repair jobs and field rebuilds raise the aggregate in steps while
-/// the fight goes on, so a hull can climb back to its threshold and take the
-/// next hit there. Without the band that hull would sound the alarm on every
-/// hit around the line.
+/// Plate repair jobs raise the aggregate in steps while the fight goes on, so
+/// a hull can climb back to its threshold and take the next hit there. Without
+/// the band that hull would sound the alarm on every hit around the line.
 const WARN_HULL_REARM_MARGIN: f32 = 0.05;
 
 /// The hull alarm: this ship is down to the fraction of itself its computer

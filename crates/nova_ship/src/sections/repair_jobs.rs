@@ -1,68 +1,62 @@
-//! Repair work that runs on a ship over game time: plate repair jobs on
-//! damaged sections and field rebuilds of lost ones.
+//! Recovery work on a ship: timed plate repair jobs on damaged sections and
+//! pending station rebuilds of lost sections.
 //!
-//! [`ShipRepairJobs`] sits on a ship root and holds every running job. The
-//! Hull pane plans a job and pushes it; [`advance_ship_repair_jobs`] runs the
-//! jobs on the game clock, so the TAB interface and the pause menu, which
-//! stop `Time<Virtual>`, hold them. A ship flies and fights while its jobs
-//! run.
+//! [`ShipRepairJobs`] sits on a ship root and holds every job in press
+//! order. The Hull pane plans a job and pushes it. A section has at most one
+//! job, and a job names its section by design id ([`RepairJob::section`]).
 //!
-//! A plate job fits one hull plate at the end of each [`PLATE_REPAIR_SECS`]
-//! interval by the [`plan_plate_step`] rule: it spends one plate and adds
+//! A plate job runs on the game clock in [`advance_ship_repair_jobs`], so the
+//! TAB interface and the pause menu, which stop `Time<Virtual>`, hold it. It
+//! fits one hull plate at the end of each [`PLATE_REPAIR_SECS`] interval by
+//! the [`plan_plate_step`] rule: it spends one plate and adds
 //! [`HULL_PLATE_HEALTH`]. Nothing is spent when the job starts, so a cancel,
 //! a reload or a lost section never loses an unspent plate. The job stops
 //! with a reason when the section is destroyed, full or the hold has no
-//! plate. Jobs on different sections run side by side; a section has at
-//! most one job.
+//! plate it may take. Every end writes one [`RepairJobEnded`] for the HUD
+//! notice and the pane note. A job that spent a plate queues one `Repaired`
+//! report.
 //!
-//! A field rebuild builds a lost, anchored design section away from any
-//! station. When its [`field_rebuild_duration_secs`] end, it checks the
-//! section again by [`plan_section_rebuild`] at [`RebuildSiteType::Field`],
-//! takes the recipe's parts from the hold and raises the
-//! [`SectionRebuildRequest`] a station rebuild raises. A refusal at the end
-//! takes nothing.
+//! A rebuild job waits for a lost section's parts. The Hull pane starts one
+//! only at a station that offers Rebuild, when the parts are short, and
+//! rebuilds the section at once when the job's claimed parts and the live
+//! station can pay; the pane runs that check, not the tick here.
 //!
-//! Every end writes one [`RepairJobEnded`] for the HUD notice and the pane
-//! note. A plate job that spent a plate queues one `Repaired` report; a
-//! field rebuild queues one `Rebuilt` report at no price.
+//! Parts stay in the hold until a job uses them. [`claim_parts`] shares the
+//! hold and the craft queue's output between the jobs in press order; a
+//! claim reserves nothing, so when stock or queued output goes, a job waits.
+//! A rebuild job labels the top craft steps it queued with its section id
+//! ([`CraftQueueStep::job`]); a cancel ([`RepairJobCancelRequest`]) removes
+//! only the labeled crafts no other job claims.
 //!
-//! A save keeps the jobs as [`SavedRepairJob`]s: a plate job names its
-//! section by design id, never by entity, and a Load resumes each job with
-//! its elapsed time, queued and spent plates and held parts.
+//! A save keeps the jobs as [`SavedRepairJob`]s, keyed by section id, never
+//! by entity. A Load resumes each plate job with its elapsed time and its
+//! queued and spent plates, and each rebuild job with its section's parts.
 //!
 //! [`PLATE_REPAIR_SECS`]: nova_gameplay::prelude::PLATE_REPAIR_SECS
 //! [`plan_plate_step`]: nova_gameplay::prelude::plan_plate_step
 //! [`HULL_PLATE_HEALTH`]: nova_gameplay::prelude::HULL_PLATE_HEALTH
-//! [`field_rebuild_duration_secs`]: nova_gameplay::prelude::field_rebuild_duration_secs
-//! [`plan_section_rebuild`]: nova_gameplay::prelude::plan_section_rebuild
-//! [`RebuildSiteType::Field`]: nova_gameplay::prelude::RebuildSiteType::Field
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
-use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
-    field_rebuild_duration_secs, plan_plate_step, plan_section_rebuild, BuildRecipe, GameItems,
-    Health, IntegrityDisabledMarker, ItemDesignId, ItemRoleType, PlateRepairRefusalType,
-    RebuildSiteType, SectionMarker, SectionRebuildRefusalType, ShipInventory, ShipInventoryReport,
+    plan_plate_step, GameItems, GameRecipes, Health, IntegrityDisabledMarker, ItemDesignId,
+    ItemRoleType, PlateRepairRefusalType, SectionMarker, ShipInventory, ShipInventoryReport,
     ShipInventoryReports, SpaceshipRootMarker, PLATE_REPAIR_SECS,
 };
 
-use super::prelude::{
-    lost_section_facts, PlacedSectionLinkPoints, SectionLinkPoints, SectionRebuildRequest,
-    ShipDesignSections,
-};
+use super::prelude::{CraftQueueStep, ShipCraftQueue};
 
-/// The repair jobs, their tick, cancel and end.
+/// The recovery jobs, their claims, tick, cancel and end.
 pub mod prelude {
     pub use super::{
-        advance_ship_repair_jobs, RepairJob, RepairJobCancelRequest, RepairJobEndType,
-        RepairJobEnded, RepairJobKey, RepairJobSystems, RepairWorkType, SavedRepairJob,
-        SavedRepairWorkType, ShipRepairJobs,
+        advance_ship_repair_jobs, claim_parts, plan_rebuild_cancel, JobClaim, RebuildCancel,
+        RebuildCancelRefusal, RepairJob, RepairJobCancelRequest, RepairJobEndType, RepairJobEnded,
+        RepairJobSystems, RepairWorkType, SavedRepairJob, SavedRepairWorkType, ShipRepairJobs,
     };
 }
 
-/// The running repair jobs of a ship, in start order, on its root.
+/// The recovery jobs of a ship, in press order, on its root.
 ///
 /// Inserted by the Hull pane with the first job. A section has at most one
 /// job: [`ShipRepairJobs::push`] refuses a second.
@@ -70,122 +64,135 @@ pub mod prelude {
 #[reflect(Component)]
 pub struct ShipRepairJobs(pub Vec<RepairJob>);
 
-/// One running repair job.
+/// One recovery job.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 pub struct RepairJob {
+    /// The design id of the section: the job's identity, the save key and
+    /// the label of the craft steps it queued.
+    pub section: String,
     /// Pane code of the section (`HULL-3`), for the pane, the HUD and the
     /// reports.
     pub code: String,
     /// What the job does.
     pub work: RepairWorkType,
-    /// Game seconds run in the current interval of a plate job, or in the
-    /// whole of a field rebuild.
-    pub elapsed_secs: f32,
 }
 
 /// What a [`RepairJob`] does.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 pub enum RepairWorkType {
-    /// Fit `queued` hull plates to the live section `section`, one per
+    /// Fit `queued` hull plates to the live section, one per
     /// [`PLATE_REPAIR_SECS`].
     Plates {
-        /// The section, a child of the ship root.
-        section: Entity,
+        /// The live section, a child of the ship root. Runtime only: a Load
+        /// resolves it from [`RepairJob::section`].
+        entity: Entity,
         /// Plates the player queued; above zero.
         queued: u32,
         /// Plates fitted so far.
         spent: u32,
+        /// Game seconds run in the current interval.
+        elapsed_secs: f32,
     },
-    /// Build the lost design section `section` from `parts` in the hold.
-    FieldRebuild {
-        /// The design section id.
-        section: String,
-        /// The recipe's parts, held back from other jobs until the end.
+    /// Rebuild the lost section at a station that offers Rebuild once the
+    /// job's parts are held.
+    Rebuild {
+        /// The section's build parts, copied from the ship's design at the
+        /// press and at a Load. Runtime only.
         parts: BTreeMap<ItemDesignId, u32>,
-        /// Game seconds the rebuild takes.
-        duration_secs: f32,
     },
-}
-
-/// Which section a job works on: the identity a cancel names.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum RepairJobKey {
-    /// A plate job on this live section.
-    Section(Entity),
-    /// A field rebuild of this lost design section id.
-    Lost(String),
 }
 
 impl RepairJob {
-    /// A plate job fitting `queued` plates to `section`, coded `code`.
-    pub fn plates(section: Entity, code: String, queued: u32) -> Self {
+    /// A plate job fitting `queued` plates to the live section `entity`
+    /// with design id `section`, coded `code`.
+    pub fn plates(section: String, entity: Entity, code: String, queued: u32) -> Self {
         Self {
+            section,
             code,
             work: RepairWorkType::Plates {
-                section,
+                entity,
                 queued,
                 spent: 0,
+                elapsed_secs: 0.0,
             },
-            elapsed_secs: 0.0,
         }
     }
 
-    /// A field rebuild of design section `section`, coded `code`, built by
-    /// `recipe`: its parts, over [`field_rebuild_duration_secs`].
-    pub fn field_rebuild(section: String, code: String, recipe: &BuildRecipe) -> Self {
+    /// A rebuild job of lost section `section`, coded `code`, that needs
+    /// `parts`.
+    pub fn rebuild(section: String, code: String, parts: BTreeMap<ItemDesignId, u32>) -> Self {
         Self {
+            section,
             code,
-            work: RepairWorkType::FieldRebuild {
-                section,
-                parts: recipe.parts.clone(),
-                duration_secs: field_rebuild_duration_secs(recipe),
-            },
-            elapsed_secs: 0.0,
+            work: RepairWorkType::Rebuild { parts },
         }
     }
 
-    /// The section this job works on.
-    pub fn key(&self) -> RepairJobKey {
+    /// The live section a plate job works on; `None` for a rebuild job.
+    pub fn entity(&self) -> Option<Entity> {
         match &self.work {
-            RepairWorkType::Plates { section, .. } => RepairJobKey::Section(*section),
-            RepairWorkType::FieldRebuild { section, .. } => RepairJobKey::Lost(section.clone()),
+            RepairWorkType::Plates { entity, .. } => Some(*entity),
+            RepairWorkType::Rebuild { .. } => None,
         }
     }
 
-    /// The share of the whole job done, in `[0, 1]`.
+    /// The parts the job still needs: the plates a plate job has still to
+    /// fit, or a rebuild job's parts.
+    pub fn needs(&self) -> BTreeMap<ItemDesignId, u32> {
+        match &self.work {
+            RepairWorkType::Plates { queued, spent, .. } => {
+                let left = queued.saturating_sub(*spent);
+                if left == 0 {
+                    BTreeMap::new()
+                } else {
+                    BTreeMap::from([(ItemDesignId::from(ItemRoleType::HullPlate), left)])
+                }
+            }
+            RepairWorkType::Rebuild { parts } => parts.clone(),
+        }
+    }
+
+    /// The share of the whole job done, in `[0, 1]`. A rebuild job is
+    /// instant once it runs, so it shows none.
     pub fn progress(&self) -> f32 {
         match &self.work {
-            RepairWorkType::Plates { queued, spent, .. } => {
-                let done = *spent as f32 + self.elapsed_secs / PLATE_REPAIR_SECS;
+            RepairWorkType::Plates {
+                queued,
+                spent,
+                elapsed_secs,
+                ..
+            } => {
+                let done = *spent as f32 + elapsed_secs / PLATE_REPAIR_SECS;
                 (done / (*queued).max(1) as f32).clamp(0.0, 1.0)
             }
-            RepairWorkType::FieldRebuild { duration_secs, .. } => {
-                (self.elapsed_secs / duration_secs.max(f32::EPSILON)).clamp(0.0, 1.0)
-            }
+            RepairWorkType::Rebuild { .. } => 0.0,
         }
     }
 
-    /// Game seconds left if nothing stops the job, never below zero.
-    pub fn remaining_secs(&self) -> f32 {
+    /// Game seconds left if nothing stops a plate job, never below zero;
+    /// `None` for a rebuild job, which runs no clock.
+    pub fn remaining_secs(&self) -> Option<f32> {
         match &self.work {
-            RepairWorkType::Plates { queued, spent, .. } => {
-                (queued.saturating_sub(*spent) as f32 * PLATE_REPAIR_SECS - self.elapsed_secs)
-                    .max(0.0)
-            }
-            RepairWorkType::FieldRebuild { duration_secs, .. } => {
-                (duration_secs - self.elapsed_secs).max(0.0)
-            }
+            RepairWorkType::Plates {
+                queued,
+                spent,
+                elapsed_secs,
+                ..
+            } => Some(
+                (queued.saturating_sub(*spent) as f32 * PLATE_REPAIR_SECS - elapsed_secs).max(0.0),
+            ),
+            RepairWorkType::Rebuild { .. } => None,
         }
     }
 }
 
 impl ShipRepairJobs {
-    /// The job on `key`'s section, if one runs.
-    pub fn get(&self, key: &RepairJobKey) -> Option<&RepairJob> {
-        self.0.iter().find(|job| job.key() == *key)
+    /// The job on section `section`, if one runs.
+    pub fn get(&self, section: &str) -> Option<&RepairJob> {
+        self.0.iter().find(|job| job.section == section)
     }
 
-    /// Start `job`.
+    /// Start `job` behind the jobs already pressed.
     ///
     /// # Panics
     ///
@@ -193,184 +200,273 @@ impl ShipRepairJobs {
     /// only for a section with none.
     pub fn push(&mut self, job: RepairJob) {
         assert!(
-            self.get(&job.key()).is_none(),
+            self.get(&job.section).is_none(),
             "ShipRepairJobs: {} already has a job",
             job.code
         );
         self.0.push(job);
     }
 
-    /// What the hold `own` has left for a new job: `own` less the plates the
-    /// plate jobs have still to fit and the parts the field rebuilds hold
-    /// back, each at most what the hold carries.
+    /// The units each job claims from the hold `own`, in job order: each job
+    /// in press order takes what it still needs of what the jobs before it
+    /// left.
+    pub fn held_claims(&self, own: &ShipInventory) -> Vec<BTreeMap<ItemDesignId, u32>> {
+        let mut left: BTreeMap<ItemDesignId, u32> = own
+            .stacks()
+            .map(|(item, count)| (item.clone(), count))
+            .collect();
+        self.0
+            .iter()
+            .map(|job| take_held(&mut left, &job.needs()))
+            .collect()
+    }
+
+    /// What the hold `own` has left for anything that is not a job: `own`
+    /// less every job's held claim ([`Self::held_claims`]).
     pub fn free_hold(&self, own: &ShipInventory) -> ShipInventory {
-        let mut held_back: BTreeMap<ItemDesignId, u32> = BTreeMap::new();
-        for job in &self.0 {
-            match &job.work {
-                RepairWorkType::Plates { queued, spent, .. } => {
-                    *held_back
-                        .entry(ItemDesignId::from(ItemRoleType::HullPlate))
-                        .or_default() += queued.saturating_sub(*spent);
-                }
-                RepairWorkType::FieldRebuild { parts, .. } => {
-                    for (item, &count) in parts {
-                        *held_back.entry(item.clone()).or_default() += count;
-                    }
-                }
-            }
-        }
         let mut free = own.clone();
-        for (item, count) in held_back {
-            let taken = count.min(free.count(&item));
-            if taken > 0 {
-                free.remove(&item, taken);
+        for claim in self.held_claims(own) {
+            for (item, count) in claim {
+                free.remove(&item, count);
             }
         }
         free
     }
 }
 
-/// A [`RepairJob`] as a save keeps it. A plate job names its section by
-/// design id, which a Load resolves to the thawed section.
+/// Take from `left` up to each count of `needs`, and return what was taken.
+fn take_held(
+    left: &mut BTreeMap<ItemDesignId, u32>,
+    needs: &BTreeMap<ItemDesignId, u32>,
+) -> BTreeMap<ItemDesignId, u32> {
+    let mut taken = BTreeMap::new();
+    for (item, &need) in needs {
+        let Some(stock) = left.get_mut(item) else {
+            continue;
+        };
+        let units = need.min(*stock);
+        if units > 0 {
+            *stock -= units;
+            taken.insert(item.clone(), units);
+        }
+    }
+    taken
+}
+
+/// What one job claims of the hold and the craft queue: see
+/// [`claim_parts`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobClaim {
+    /// Units held in the hold.
+    pub held: BTreeMap<ItemDesignId, u32>,
+    /// Units of queued output, by step id, each with the units claimed: the
+    /// exact steps the job relies on.
+    pub steps: Vec<(u32, u32)>,
+    /// Units neither held nor queued for the job.
+    pub short: BTreeMap<ItemDesignId, u32>,
+}
+
+/// Share the hold `own` and the unowed output of `queue` between `jobs`, in
+/// press order.
+///
+/// Each job takes, per part it needs: held units first, then the output of
+/// the top steps labeled with its own section, then any other step's output,
+/// both in run order. A step's claimable output is what its unfinished
+/// batches make less what it owes the steps it feeds. With `last` set, the
+/// steps labeled `last` rank after every other step: a cancel of job `last`
+/// learns which of its crafts the other jobs still need. Nothing is stored:
+/// the claims are read again whenever the hold or the queue changes.
+///
+/// # Panics
+///
+/// When a step names a recipe `recipes` lacks: the save check and the craft
+/// planner take only loaded recipes.
+pub fn claim_parts(
+    jobs: &ShipRepairJobs,
+    own: &ShipInventory,
+    queue: Option<&ShipCraftQueue>,
+    recipes: &GameRecipes,
+    last: Option<&str>,
+) -> Vec<JobClaim> {
+    let steps = queue.map_or(&[][..], |queue| queue.steps.as_slice());
+    let mut output: BTreeMap<u32, u32> = steps
+        .iter()
+        .map(|step| (step.id, step.unowed_output(recipes)))
+        .collect();
+    let made = |step: &CraftQueueStep| recipes.design(&step.recipe).output_item().clone();
+    let mut held = own
+        .stacks()
+        .map(|(item, count)| (item.clone(), count))
+        .collect();
+    let mut claims = Vec::with_capacity(jobs.0.len());
+    for job in &jobs.0 {
+        let needs = job.needs();
+        let mut claim = JobClaim {
+            held: take_held(&mut held, &needs),
+            ..JobClaim::default()
+        };
+        let own_tops = steps
+            .iter()
+            .filter(|step| step.job.as_deref() == Some(job.section.as_str()));
+        let others = steps.iter().filter(|step| {
+            let label = step.job.as_deref();
+            label != Some(job.section.as_str()) && (last.is_none() || label != last)
+        });
+        let lasts = steps
+            .iter()
+            .filter(|step| last.is_some() && step.job.as_deref() == last);
+        let mut wants: BTreeMap<ItemDesignId, u32> = needs
+            .iter()
+            .map(|(item, need)| {
+                let got = claim.held.get(item).copied().unwrap_or(0);
+                (item.clone(), need - got)
+            })
+            .filter(|(_, want)| *want > 0)
+            .collect();
+        for step in own_tops.chain(others).chain(lasts) {
+            let item = made(step);
+            let Some(want) = wants.get_mut(&item).filter(|want| **want > 0) else {
+                continue;
+            };
+            let free = output.get_mut(&step.id).expect("every step has an output");
+            let units = (*want).min(*free);
+            if units > 0 {
+                *want -= units;
+                *free -= units;
+                claim.steps.push((step.id, units));
+            }
+        }
+        claim.short = wants.into_iter().filter(|(_, want)| *want > 0).collect();
+        claims.push(claim);
+    }
+    claims
+}
+
+/// A [`RepairJob`] as a save keeps it, keyed by its section's design id.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct SavedRepairJob {
+    /// See [`RepairJob::section`].
+    pub section: String,
     /// Pane code of the section.
     pub code: String,
     /// What the job does.
     pub work: SavedRepairWorkType,
-    /// See [`RepairJob::elapsed_secs`].
-    pub elapsed_secs: f32,
 }
 
-/// What a [`SavedRepairJob`] does: [`RepairWorkType`] with the plate job's
-/// section as its design id.
+/// What a [`SavedRepairJob`] does: [`RepairWorkType`] without its runtime
+/// fields.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub enum SavedRepairWorkType {
     /// See [`RepairWorkType::Plates`].
     Plates {
-        /// The live section's design id.
-        section: String,
         /// Plates the player queued.
         queued: u32,
         /// Plates fitted so far.
         spent: u32,
+        /// Game seconds run in the current interval.
+        elapsed_secs: f32,
     },
-    /// See [`RepairWorkType::FieldRebuild`].
-    FieldRebuild {
-        /// The lost design section id.
-        section: String,
-        /// The recipe's parts held back.
-        parts: BTreeMap<ItemDesignId, u32>,
-        /// Game seconds the rebuild takes.
-        duration_secs: f32,
-    },
+    /// See [`RepairWorkType::Rebuild`].
+    Rebuild,
 }
 
 impl SavedRepairJob {
-    /// `job` as a save keeps it, with `section_id` giving a plate job's
-    /// section design id. `None` for a plate job whose section is already
-    /// gone: the next tick would end it as destroyed, and every plate it
-    /// fitted was taken and reported already.
-    pub fn save(job: &RepairJob, section_id: impl Fn(Entity) -> Option<String>) -> Option<Self> {
+    /// `job` as a save keeps it. `None` for a plate job whose section entity
+    /// `alive` says is gone: the next tick would end it as destroyed, and
+    /// every plate it fitted was taken and reported already.
+    pub fn save(job: &RepairJob, alive: impl Fn(Entity) -> bool) -> Option<Self> {
         let work = match &job.work {
             RepairWorkType::Plates {
-                section,
+                entity,
                 queued,
                 spent,
-            } => SavedRepairWorkType::Plates {
-                section: section_id(*section)?,
-                queued: *queued,
-                spent: *spent,
-            },
-            RepairWorkType::FieldRebuild {
-                section,
-                parts,
-                duration_secs,
-            } => SavedRepairWorkType::FieldRebuild {
-                section: section.clone(),
-                parts: parts.clone(),
-                duration_secs: *duration_secs,
-            },
+                elapsed_secs,
+            } => {
+                if !alive(*entity) {
+                    return None;
+                }
+                SavedRepairWorkType::Plates {
+                    queued: *queued,
+                    spent: *spent,
+                    elapsed_secs: *elapsed_secs,
+                }
+            }
+            RepairWorkType::Rebuild { .. } => SavedRepairWorkType::Rebuild,
         };
         Some(Self {
+            section: job.section.clone(),
             code: job.code.clone(),
             work,
-            elapsed_secs: job.elapsed_secs,
         })
     }
 
-    /// The design section id the job works on.
-    pub fn section(&self) -> &str {
-        match &self.work {
-            SavedRepairWorkType::Plates { section, .. }
-            | SavedRepairWorkType::FieldRebuild { section, .. } => section,
-        }
-    }
-
-    /// Whether the job needs its section live (a plate job) rather than lost
-    /// (a field rebuild).
-    pub fn needs_live_section(&self) -> bool {
-        matches!(self.work, SavedRepairWorkType::Plates { .. })
-    }
-
     /// The running job again, with `section` giving the thawed entity of a
-    /// plate job's section.
+    /// plate job's section and `parts` the build parts of a rebuild job's
+    /// section, from the ship's design.
     ///
     /// # Panics
     ///
-    /// When `section` has no entity for a plate job's section: the save
-    /// check refuses a job on a section the ship did not keep.
-    pub fn restore(self, section: impl Fn(&str) -> Option<Entity>) -> RepairJob {
+    /// When `section` has no entity for a plate job's section, or `parts`
+    /// none for a rebuild job's: the save check refuses a plate job on a
+    /// section the ship did not keep and any job on a section its design
+    /// lacks.
+    pub fn restore(
+        self,
+        section: impl Fn(&str) -> Option<Entity>,
+        parts: impl Fn(&str) -> Option<BTreeMap<ItemDesignId, u32>>,
+    ) -> RepairJob {
         let work = match self.work {
             SavedRepairWorkType::Plates {
-                section: id,
                 queued,
                 spent,
+                elapsed_secs,
             } => RepairWorkType::Plates {
-                section: section(&id).unwrap_or_else(|| {
+                entity: section(&self.section).unwrap_or_else(|| {
                     panic!(
-                        "SavedRepairJob::restore: plate job {} names section '{id}' the thawed \
+                        "SavedRepairJob::restore: plate job {} names section '{}' the thawed \
                          ship lacks",
-                        self.code
+                        self.code, self.section
                     )
                 }),
                 queued,
                 spent,
+                elapsed_secs,
             },
-            SavedRepairWorkType::FieldRebuild {
-                section,
-                parts,
-                duration_secs,
-            } => RepairWorkType::FieldRebuild {
-                section,
-                parts,
-                duration_secs,
+            SavedRepairWorkType::Rebuild => RepairWorkType::Rebuild {
+                parts: parts(&self.section).unwrap_or_else(|| {
+                    panic!(
+                        "SavedRepairJob::restore: rebuild job {} names section '{}' the design \
+                         lacks",
+                        self.code, self.section
+                    )
+                }),
             },
         };
         RepairJob {
+            section: self.section,
             code: self.code,
             work,
-            elapsed_secs: self.elapsed_secs,
         }
     }
 }
 
-/// Asks to cancel the job on `key`'s section of ship `entity`. Plates the
-/// job already fitted stay fitted and are reported; nothing else is spent.
-/// A key with no job does nothing.
+/// Asks to cancel the job on section `section` of ship `entity`. Plates a
+/// plate job already fitted stay fitted and are reported; nothing else is
+/// spent. A rebuild job's cancel removes the crafts it labeled that no other
+/// job claims ([`cancel_repair_job`]). A section with no job does nothing.
 #[derive(EntityEvent, Clone, Debug)]
 pub struct RepairJobCancelRequest {
     /// The ship root.
     pub entity: Entity,
-    /// The section whose job to cancel.
-    pub key: RepairJobKey,
+    /// The design id of the section whose job to cancel.
+    pub section: String,
 }
 
-/// One repair job ended on ship `ship`.
+/// One plate job ended on ship `ship`.
 #[derive(Message, Clone, Debug, PartialEq)]
 pub struct RepairJobEnded {
     /// The ship root.
@@ -381,7 +477,7 @@ pub struct RepairJobEnded {
     pub end: RepairJobEndType,
 }
 
-/// How a [`RepairJob`] ended.
+/// How a plate [`RepairJob`] ended.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RepairJobEndType {
     /// A plate job fitted every queued plate.
@@ -389,8 +485,6 @@ pub enum RepairJobEndType {
         /// Plates fitted.
         plates: u32,
     },
-    /// A field rebuild took its parts and the section spawns again.
-    Rebuilt,
     /// A plate job stopped early.
     RepairStopped {
         /// Plates fitted before the stop.
@@ -398,11 +492,9 @@ pub enum RepairJobEndType {
         /// Why it stopped.
         reason: PlateRepairRefusalType,
     },
-    /// A field rebuild refused at its end; nothing was taken.
-    RebuildStopped(SectionRebuildRefusalType),
     /// The player cancelled the job.
     Cancelled {
-        /// Plates fitted before the cancel; zero for a field rebuild.
+        /// Plates fitted before the cancel.
         plates: u32,
     },
 }
@@ -411,14 +503,6 @@ pub enum RepairJobEndType {
 /// a pane that starts a job may run before or after it.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RepairJobSystems;
-
-/// The plates a plate job has fitted, or zero for a field rebuild.
-fn plates_spent(job: &RepairJob) -> u32 {
-    match job.work {
-        RepairWorkType::Plates { spent, .. } => spent,
-        RepairWorkType::FieldRebuild { .. } => 0,
-    }
-}
 
 /// Queue the `Repaired` report of a plate job that fitted `plates` plates
 /// to section `code`; nothing for none.
@@ -433,147 +517,84 @@ fn report_plates(reports: &mut ShipInventoryReports, code: &str, plates: u32) {
     });
 }
 
-/// Run every ship's repair jobs for this frame's game time.
+/// Run every ship's plate jobs for this frame's game time.
 ///
 /// A plate job ends as destroyed as soon as its section is gone, is no
 /// longer a section of the ship, is disabled or is at zero Health. At the end
-/// of each interval it takes one [`plan_plate_step`] step. A field rebuild
-/// ends when its time is up. See the module docs for what each end does.
-///
-/// # Panics
-///
-/// When a field rebuild ends on a ship with no [`ShipDesignSections`] or a
-/// design without its section, or before the item catalog loaded: the pane
-/// starts a field rebuild only for a lost section of a designed ship, after
-/// content loaded.
-#[expect(
-    clippy::type_complexity,
-    reason = "the ship's jobs, hold, reports, design and sections"
-)]
+/// of each interval it takes one [`plan_plate_step`] step, from the plates
+/// the rebuild jobs pressed before it do not claim. See the module docs for
+/// what each end does. Rebuild jobs do not tick here.
 pub fn advance_ship_repair_jobs(
     time: Res<Time>,
-    items: Option<Res<GameItems>>,
-    mut commands: Commands,
     mut q_ship: Query<
         (
             Entity,
             &mut ShipRepairJobs,
             &mut ShipInventory,
             &mut ShipInventoryReports,
-            Option<&ShipDesignSections>,
-            Option<&Children>,
         ),
         With<SpaceshipRootMarker>,
     >,
     mut q_health: Query<(&ChildOf, &mut Health, Has<IntegrityDisabledMarker>), With<SectionMarker>>,
-    q_live: Query<(&EntityId, &Transform, &SectionLinkPoints), With<SectionMarker>>,
     mut ended: MessageWriter<RepairJobEnded>,
 ) {
     let dt = time.delta_secs();
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    for (ship, mut jobs, mut own, mut reports, design, children) in &mut q_ship {
+    for (ship, mut jobs, mut own, mut reports) in &mut q_ship {
         if jobs.0.is_empty() {
             continue;
         }
         let mut index = 0;
+        // Plates the rebuild jobs before `index` claim.
+        let mut rebuild_plates = 0;
         while index < jobs.0.len() {
+            if matches!(jobs.0[index].work, RepairWorkType::Rebuild { .. }) {
+                rebuild_plates += jobs.held_claims(&own)[index]
+                    .get(&plate)
+                    .copied()
+                    .unwrap_or(0);
+                index += 1;
+                continue;
+            }
             let job = &mut jobs.0[index];
-            let end = match &mut job.work {
-                RepairWorkType::Plates {
-                    section,
-                    queued,
-                    spent,
-                } => match q_health.get_mut(*section) {
-                    Ok((child, mut health, disabled))
-                        if child.parent() == ship && !disabled && health.current > 0.0 =>
-                    {
-                        job.elapsed_secs += dt;
-                        if job.elapsed_secs < PLATE_REPAIR_SECS {
-                            None
-                        } else {
-                            job.elapsed_secs -= PLATE_REPAIR_SECS;
-                            match plan_plate_step(Some(&health), disabled, own.count(&plate)) {
-                                Ok(current) => {
-                                    own.remove(&plate, 1);
-                                    health.current = current;
-                                    *spent += 1;
-                                    (*spent >= *queued)
-                                        .then_some(RepairJobEndType::Repaired { plates: *spent })
-                                }
-                                Err(reason) => Some(RepairJobEndType::RepairStopped {
-                                    plates: *spent,
-                                    reason,
-                                }),
-                            }
-                        }
-                    }
-                    _ => Some(RepairJobEndType::RepairStopped {
-                        plates: *spent,
-                        reason: PlateRepairRefusalType::Destroyed,
-                    }),
-                },
-                RepairWorkType::FieldRebuild {
-                    section,
-                    duration_secs,
-                    ..
-                } => {
-                    job.elapsed_secs = (job.elapsed_secs + dt).min(*duration_secs);
-                    if job.elapsed_secs < *duration_secs {
+            let RepairWorkType::Plates {
+                entity,
+                queued,
+                spent,
+                elapsed_secs,
+            } = &mut job.work
+            else {
+                unreachable!("a rebuild job was skipped above");
+            };
+            let end = match q_health.get_mut(*entity) {
+                Ok((child, mut health, disabled))
+                    if child.parent() == ship && !disabled && health.current > 0.0 =>
+                {
+                    *elapsed_secs += dt;
+                    if *elapsed_secs < PLATE_REPAIR_SECS {
                         None
                     } else {
-                        let design = design.unwrap_or_else(|| {
-                            panic!("field rebuild: ship {ship:?} has no ShipDesignSections")
-                        });
-                        let lost = design.get(section).unwrap_or_else(|| {
-                            panic!("field rebuild: ship {ship:?} has no design section '{section}'")
-                        });
-                        let live: Vec<(&str, PlacedSectionLinkPoints<'_>)> = children
-                            .into_iter()
-                            .flatten()
-                            .filter_map(|child| q_live.get(*child).ok())
-                            .map(|(id, transform, points)| {
-                                (
-                                    id.0.as_str(),
-                                    PlacedSectionLinkPoints {
-                                        position: transform.translation,
-                                        rotation: transform.rotation,
-                                        link_points: &points.0,
-                                    },
-                                )
-                            })
-                            .collect();
-                        let facts = lost_section_facts(lost, &live);
-                        let items = items
-                            .as_deref()
-                            .expect("field rebuild: a job ends only after the item catalog loads");
-                        match plan_section_rebuild(
-                            items,
-                            &lost.config.base.id,
-                            &lost.config.base.build,
-                            RebuildSiteType::Field,
-                            facts.lost,
-                            facts.anchored,
-                            &own,
-                        ) {
-                            Ok(payment) => {
-                                for (item, &count) in &payment.from_hold {
-                                    own.remove(item, count);
-                                }
-                                reports.0.push(ShipInventoryReport::Rebuilt {
-                                    section: job.code.clone(),
-                                    parts: payment.from_hold,
-                                    price_cr: 0,
-                                });
-                                commands.trigger(SectionRebuildRequest {
-                                    entity: ship,
-                                    section: section.clone(),
-                                });
-                                Some(RepairJobEndType::Rebuilt)
+                        *elapsed_secs -= PLATE_REPAIR_SECS;
+                        let free = own.count(&plate).saturating_sub(rebuild_plates);
+                        match plan_plate_step(Some(&health), disabled, free) {
+                            Ok(current) => {
+                                own.remove(&plate, 1);
+                                health.current = current;
+                                *spent += 1;
+                                (*spent >= *queued)
+                                    .then_some(RepairJobEndType::Repaired { plates: *spent })
                             }
-                            Err(reason) => Some(RepairJobEndType::RebuildStopped(reason)),
+                            Err(reason) => Some(RepairJobEndType::RepairStopped {
+                                plates: *spent,
+                                reason,
+                            }),
                         }
                     }
                 }
+                _ => Some(RepairJobEndType::RepairStopped {
+                    plates: *spent,
+                    reason: PlateRepairRefusalType::Destroyed,
+                }),
             };
             let Some(end) = end else {
                 index += 1;
@@ -595,27 +616,245 @@ pub fn advance_ship_repair_jobs(
     }
 }
 
-/// Cancel the job a [`RepairJobCancelRequest`] names: report the plates it
-/// fitted and end it as cancelled.
+/// The ids of the top steps labeled `section`, grouped so that two tops
+/// sharing a feeding step stand in one group, each group in run order.
+fn labeled_groups(queue: &ShipCraftQueue, section: &str) -> Vec<Vec<u32>> {
+    let mut groups: Vec<(BTreeSet<u32>, Vec<u32>)> = Vec::new();
+    for step in &queue.steps {
+        if step.job.as_deref() != Some(section) {
+            continue;
+        }
+        let chain = queue.chain_of(step.id);
+        let joined: Vec<usize> = groups
+            .iter()
+            .enumerate()
+            .filter(|(_, (steps, _))| !steps.is_disjoint(&chain))
+            .map(|(index, _)| index)
+            .collect();
+        let mut merged = (chain, vec![step.id]);
+        for index in joined.into_iter().rev() {
+            let (steps, tops) = groups.remove(index);
+            merged.0.extend(steps);
+            merged.1.extend(tops);
+        }
+        merged.1.sort_unstable();
+        groups.push(merged);
+    }
+    groups.into_iter().map(|(_, tops)| tops).collect()
+}
+
+/// What cancelling a rebuild job does, as [`plan_rebuild_cancel`] planned
+/// it; [`RebuildCancel::apply`] does it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RebuildCancel {
+    /// The job's section.
+    section: String,
+    /// The steps that leave the queue.
+    removed: BTreeSet<u32>,
+    /// The top steps that stay, each with the section of the job that now
+    /// claims it.
+    relabel: Vec<(u32, String)>,
+    /// The items the removed steps hold, back to the hold.
+    refund: BTreeMap<ItemDesignId, u32>,
+}
+
+/// Why a rebuild job's cancel is refused: its refund of `need_g` grams does
+/// not fit the `free_g` grams the hold has free.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RebuildCancelRefusal {
+    /// Grams the hold has free.
+    pub free_g: u32,
+    /// Grams the refund weighs.
+    pub need_g: u64,
+}
+
+/// Plan the cancel of the rebuild job on `section` of `jobs`, with the ship's
+/// `hold` and craft `queue`.
+///
+/// Its labeled crafts go group by group, a group being tops that share a
+/// feeding step: a group no other job claims (by [`claim_parts`] with the
+/// job's own steps ranked last) leaves the queue with its feeders, and every
+/// item they hold returns to the hold, never credits. A group another job
+/// claims stays, relabeled to the first job that claims it. Crafts with no
+/// label are never removed. Refused when the refund does not fit the hold.
+///
+/// # Panics
+///
+/// When `jobs` has no rebuild job on `section`.
+pub fn plan_rebuild_cancel(
+    jobs: &ShipRepairJobs,
+    section: &str,
+    hold: &ShipInventory,
+    queue: Option<&ShipCraftQueue>,
+    items: &GameItems,
+    recipes: &GameRecipes,
+) -> Result<RebuildCancel, RebuildCancelRefusal> {
+    let index = jobs
+        .0
+        .iter()
+        .position(|job| {
+            job.section == section && matches!(job.work, RepairWorkType::Rebuild { .. })
+        })
+        .unwrap_or_else(|| panic!("plan_rebuild_cancel: no rebuild job on '{section}'"));
+    let mut cancel = RebuildCancel {
+        section: section.to_string(),
+        removed: BTreeSet::new(),
+        relabel: Vec::new(),
+        refund: BTreeMap::new(),
+    };
+    let Some(queue) = queue else {
+        return Ok(cancel);
+    };
+    let mut others = jobs.clone();
+    others.0.remove(index);
+    let claims = claim_parts(&others, hold, Some(queue), recipes, Some(section));
+    let claimant = |top: u32| {
+        others
+            .0
+            .iter()
+            .zip(&claims)
+            .find(|(_, claim)| claim.steps.iter().any(|(step, _)| *step == top))
+            .map(|(job, _)| job.section.clone())
+    };
+    for tops in labeled_groups(queue, section) {
+        match tops.iter().find_map(|top| claimant(*top)) {
+            Some(owner) => cancel
+                .relabel
+                .extend(tops.into_iter().map(|top| (top, owner.clone()))),
+            None => {
+                for top in tops {
+                    cancel.removed.extend(queue.chain_of(top));
+                }
+            }
+        }
+    }
+    for step in queue
+        .steps
+        .iter()
+        .filter(|step| cancel.removed.contains(&step.id))
+    {
+        for (item, count) in &step.held {
+            *cancel.refund.entry(item.clone()).or_insert(0) += count;
+        }
+    }
+    let need_g: u64 = cancel
+        .refund
+        .iter()
+        .map(|(item, count)| items.design(item).stack_mass_g(*count))
+        .sum();
+    let free_g = hold.free_g(items);
+    if need_g > u64::from(free_g) {
+        return Err(RebuildCancelRefusal { free_g, need_g });
+    }
+    Ok(cancel)
+}
+
+impl RebuildCancel {
+    /// End the job, drop and relabel its crafts and refund the held items,
+    /// on the ship whose `jobs`, `hold` and `queue` it was planned from.
+    /// Returns whether the queue is left empty.
+    ///
+    /// # Panics
+    ///
+    /// When `jobs` no longer has the job: apply a plan in the step that made
+    /// it.
+    pub fn apply(
+        self,
+        jobs: &mut ShipRepairJobs,
+        hold: &mut ShipInventory,
+        queue: Option<&mut ShipCraftQueue>,
+        items: &GameItems,
+    ) -> bool {
+        let index = jobs
+            .0
+            .iter()
+            .position(|job| job.section == self.section)
+            .unwrap_or_else(|| panic!("RebuildCancel::apply: no job on '{}'", self.section));
+        jobs.0.remove(index);
+        let Some(queue) = queue else {
+            return true;
+        };
+        queue.steps.retain(|step| !self.removed.contains(&step.id));
+        for (top, owner) in self.relabel {
+            if let Some(step) = queue.steps.iter_mut().find(|step| step.id == top) {
+                step.job = Some(owner);
+            }
+        }
+        for (item, count) in &self.refund {
+            hold.add(items, item, *count);
+        }
+        queue.steps.is_empty()
+    }
+}
+
+/// Cancel the job a [`RepairJobCancelRequest`] names.
+///
+/// A plate job reports the plates it fitted and ends as cancelled. A rebuild
+/// job ends with no report, as [`plan_rebuild_cancel`] plans; refused, with
+/// a warning, when the refund does not fit the hold.
+///
+/// # Panics
+///
+/// On a rebuild job's cancel before the item and recipe catalogs loaded: a
+/// rebuild job is started only after both.
 pub(crate) fn cancel_repair_job(
     request: On<RepairJobCancelRequest>,
-    mut q_ship: Query<(&mut ShipRepairJobs, &mut ShipInventoryReports)>,
+    items: Option<Res<GameItems>>,
+    recipes: Option<Res<GameRecipes>>,
+    mut commands: Commands,
+    mut q_ship: Query<(
+        &mut ShipRepairJobs,
+        &mut ShipInventoryReports,
+        &mut ShipInventory,
+        Option<&mut ShipCraftQueue>,
+    )>,
     mut ended: MessageWriter<RepairJobEnded>,
 ) {
-    let Ok((mut jobs, mut reports)) = q_ship.get_mut(request.entity) else {
+    let ship = request.entity;
+    let Ok((mut jobs, mut reports, mut hold, mut queue)) = q_ship.get_mut(ship) else {
         return;
     };
-    let Some(index) = jobs.0.iter().position(|job| job.key() == request.key) else {
+    let Some(index) = jobs.0.iter().position(|job| job.section == request.section) else {
         return;
     };
-    let job = jobs.0.remove(index);
-    let plates = plates_spent(&job);
-    report_plates(&mut reports, &job.code, plates);
-    ended.write(RepairJobEnded {
-        ship: request.entity,
-        code: job.code,
-        end: RepairJobEndType::Cancelled { plates },
-    });
+    match &jobs.0[index].work {
+        RepairWorkType::Plates { spent, .. } => {
+            let plates = *spent;
+            let job = jobs.0.remove(index);
+            report_plates(&mut reports, &job.code, plates);
+            ended.write(RepairJobEnded {
+                ship,
+                code: job.code,
+                end: RepairJobEndType::Cancelled { plates },
+            });
+        }
+        RepairWorkType::Rebuild { .. } => {
+            let items = items.expect("a rebuild job starts after the item catalog loads");
+            let recipes = recipes.expect("a rebuild job starts after the recipe catalog loads");
+            let planned = plan_rebuild_cancel(
+                &jobs,
+                &request.section,
+                &hold,
+                queue.as_deref(),
+                &items,
+                &recipes,
+            );
+            match planned {
+                Ok(cancel) => {
+                    let had_queue = queue.is_some();
+                    let empty = cancel.apply(&mut jobs, &mut hold, queue.as_deref_mut(), &items);
+                    if had_queue && empty {
+                        commands.entity(ship).remove::<ShipCraftQueue>();
+                    }
+                }
+                Err(refusal) => warn!(
+                    "repair job: cancel of rebuild {} on {ship:?} refused, the refund does not \
+                     fit: {refusal:?}",
+                    request.section
+                ),
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -711,6 +950,7 @@ mod tests {
         app.world_mut()
             .entity_mut(ship)
             .insert(ShipRepairJobs(vec![RepairJob::plates(
+                "hull_1".into(),
                 section,
                 "HULL-1".into(),
                 3,
@@ -753,6 +993,7 @@ mod tests {
         app.world_mut()
             .entity_mut(ship)
             .insert(ShipRepairJobs(vec![RepairJob::plates(
+                "hull_1".into(),
                 section,
                 "HULL-1".into(),
                 2,
@@ -764,7 +1005,7 @@ mod tests {
         assert_eq!(health(&app, section), 30.0);
         assert_eq!(plates(&app, ship), 5);
         assert_eq!(
-            app.world().get::<ShipRepairJobs>(ship).unwrap().0[0].elapsed_secs,
+            app.world().get::<ShipRepairJobs>(ship).unwrap().0[0].progress(),
             0.0
         );
 
@@ -782,6 +1023,7 @@ mod tests {
         app.world_mut()
             .entity_mut(ship)
             .insert(ShipRepairJobs(vec![RepairJob::plates(
+                "hull_1".into(),
                 section,
                 "HULL-1".into(),
                 3,
@@ -802,6 +1044,7 @@ mod tests {
         app.world_mut()
             .entity_mut(ship)
             .insert(ShipRepairJobs(vec![RepairJob::plates(
+                "hull_1".into(),
                 section,
                 "HULL-1".into(),
                 3,
@@ -819,26 +1062,36 @@ mod tests {
         assert!(repaired_reports(&app, ship).is_empty());
     }
 
-    /// A cancel ends the job; the plates it fitted stay fitted and are
-    /// reported, the rest stay in the hold.
+    /// A cancel ends the job it keys and no other; the plates that job fitted
+    /// stay fitted and are reported, and it spends no more.
     #[test]
     fn a_cancelled_plate_job_keeps_the_fitted_plates_and_spends_no_more() {
         let (mut app, ship, section) = plate_app(30.0, 5);
-        app.world_mut()
-            .entity_mut(ship)
-            .insert(ShipRepairJobs(vec![RepairJob::plates(
-                section,
-                "HULL-1".into(),
-                3,
-            )]));
+        let health_30 = Health {
+            current: 30.0,
+            max: 100.0,
+        };
+        let other = app
+            .world_mut()
+            .spawn((SectionMarker, health_30, ChildOf(ship)))
+            .id();
+        // The other job is first, so the cancel cannot pass by position.
+        app.world_mut().entity_mut(ship).insert(ShipRepairJobs(vec![
+            RepairJob::plates("hull_2".into(), other, "HULL-2".into(), 3),
+            RepairJob::plates("hull_1".into(), section, "HULL-1".into(), 3),
+        ]));
         app.update();
         app.world_mut().trigger(RepairJobCancelRequest {
             entity: ship,
-            key: RepairJobKey::Section(section),
+            section: "hull_1".into(),
         });
+        let jobs = app.world().get::<ShipRepairJobs>(ship).unwrap();
+        let keys: Vec<&str> = jobs.0.iter().map(|job| job.section.as_str()).collect();
+        assert_eq!(keys, vec!["hull_2"]);
         app.update();
         assert_eq!(health(&app, section), 50.0);
-        assert_eq!(plates(&app, ship), 4);
+        assert_eq!(health(&app, other), 70.0, "the other job goes on");
+        assert_eq!(plates(&app, ship), 2);
         assert_eq!(
             ends(&mut app),
             vec![RepairJobEndType::Cancelled { plates: 1 }]
@@ -846,10 +1099,9 @@ mod tests {
         assert_eq!(repaired_reports(&app, ship), vec![1]);
     }
 
-    /// Plates a plate job has still to fit and parts a field rebuild holds
-    /// are not free for a new job.
+    /// Plates a plate job has still to fit are not free for a new job.
     #[test]
-    fn running_jobs_hold_back_their_plates_and_parts_from_a_new_job() {
+    fn running_jobs_hold_back_their_plates_from_a_new_job() {
         let items = test_items();
         let own = ShipInventory::new(
             &items,
@@ -859,22 +1111,14 @@ mod tests {
                 (ItemDesignId::from("Panel"), 3),
             ],
         );
-        let recipe = BuildRecipe {
-            credits: 10,
-            parts: [(ItemDesignId::from("Panel"), 2)].into(),
-            strip_yield: 0.5,
-            strip_keep: None,
+        let mut plate_job =
+            RepairJob::plates("hull_1".into(), Entity::PLACEHOLDER, "HULL-1".into(), 3);
+        let RepairWorkType::Plates { spent, .. } = &mut plate_job.work else {
+            unreachable!("a plate job");
         };
-        let mut plate_job = RepairJob::plates(Entity::PLACEHOLDER, "HULL-1".into(), 3);
-        if let RepairWorkType::Plates { spent, .. } = &mut plate_job.work {
-            *spent = 1;
-        }
-        let jobs = ShipRepairJobs(vec![
-            plate_job,
-            RepairJob::field_rebuild("dock".into(), "DOCK-1".into(), &recipe),
-        ]);
-        let free = jobs.free_hold(&own);
+        *spent = 1;
+        let free = ShipRepairJobs(vec![plate_job]).free_hold(&own);
         assert_eq!(free.count(&ItemDesignId::from(ItemRoleType::HullPlate)), 2);
-        assert_eq!(free.count(&ItemDesignId::from("Panel")), 1);
+        assert_eq!(free.count(&ItemDesignId::from("Panel")), 3);
     }
 }

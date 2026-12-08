@@ -45,10 +45,10 @@ use super::{
     rebuild::StationSite,
     refit::{add_refusal_tag, live_bindings, SectionAddCommand, SectionBindingRow},
     scene::{
-        HullBlock, HullCameraMarker, HullRuntime, HullTargetFace, HullViewportMarker,
-        HULL_BLOCK_FILL_SCALE,
+        pick_lost_section, HullBlock, HullCameraMarker, HullLostBlock, HullRuntime, HullTargetFace,
+        HullViewportMarker, HULL_BLOCK_FILL_SCALE,
     },
-    sections::{HullSectionView, HullSections},
+    sections::{block_fill_alpha, HullSectionView, HullSections},
     HULL_LAYER,
 };
 use crate::{icons::SectionIconType, pane::InterfacePaneType};
@@ -85,6 +85,9 @@ pub struct HullPlacement {
 pub(crate) struct HullPlacementPreview {
     /// The live section whose block the pointer is over.
     pub(crate) hovered: Option<Entity>,
+    /// The lost section whose dark block the pointer is over, with no part
+    /// in hand; `hovered` is empty then.
+    pub(crate) hovered_lost: Option<String>,
     /// The placement of the part in hand, while one is aimed.
     pub(crate) placement: Option<HullPlacement>,
 }
@@ -139,8 +142,8 @@ pub(crate) fn on_hull_viewport_leave(_leave: On<PointerLeave>, mut runtime: ResM
     runtime.pointer = None;
 }
 
-/// Add the part in hand where the ghost stands, or select the block under
-/// the pointer when no part is in hand.
+/// Add the part in hand where the ghost stands, or select the live or lost
+/// block under the pointer when no part is in hand.
 ///
 /// With a part in hand a click on a badge places too, so the badge under a
 /// small block does not swallow it. With none, a badge click is the badge's
@@ -166,7 +169,9 @@ pub(crate) fn on_hull_viewport_click(
     if click.original_event_target() != click.entity {
         return;
     }
-    if let Some(hovered) = preview.hovered {
+    if let Some(lost) = &preview.hovered_lost {
+        pick_lost_section(&mut runtime, lost, bank.as_deref(), &mut commands);
+    } else if let Some(hovered) = preview.hovered {
         if runtime.selected != Some(hovered) {
             runtime.selected = Some(hovered);
             play_menu_select(&mut commands, bank.as_deref());
@@ -226,17 +231,18 @@ fn view_ray(
     camera.viewport_to_world(camera_pose, local).ok()
 }
 
-/// Where `ray` enters `view`'s block, in the scene's ship-local space. A
-/// block is its section's full collider box at its local pose, the box its
-/// outline draws. A ray that starts inside the box enters it where it starts.
-fn enter_block(ray: Ray3d, view: &HullSectionView) -> Option<Vec3> {
-    let to_local = view.local.compute_affine().inverse();
+/// Where `ray` enters the block at `pose` with `half_extents`, in the scene's
+/// ship-local space. A block is its section's full collider box at its local
+/// pose, the box its outline draws. A ray that starts inside the box enters it
+/// where it starts.
+fn enter_block(ray: Ray3d, pose: Transform, half_extents: Vec3) -> Option<Vec3> {
+    let to_local = pose.compute_affine().inverse();
     let origin = to_local.transform_point3(ray.origin);
     let direction = Dir3::new(to_local.transform_vector3(*ray.direction)).ok()?;
-    let half = view.half_extents.max(Vec3::splat(0.1));
+    let half = half_extents.max(Vec3::splat(0.1));
     let distance = RayCast3d::new(origin, direction, f32::MAX)
         .aabb_intersection_at(&Aabb3d::new(Vec3::ZERO, half))?;
-    Some(view.local.transform_point(origin + *direction * distance))
+    Some(pose.transform_point(origin + *direction * distance))
 }
 
 /// The block `ray` enters first among `views`, and where it enters it, in
@@ -245,7 +251,7 @@ pub(crate) fn pick_hull_block(ray: Ray3d, views: &[HullSectionView]) -> Option<(
     views
         .iter()
         .filter_map(|view| {
-            let hit = enter_block(ray, view)?;
+            let hit = enter_block(ray, view.local, view.half_extents)?;
             Some((view.entity, hit, ray.origin.distance_squared(hit)))
         })
         .min_by(|a, b| a.2.total_cmp(&b.2))
@@ -313,7 +319,7 @@ pub fn socket_lane_open(
     views
         .iter()
         .filter(|view| view.entity != own)
-        .all(|view| enter_block(lane, view).is_none())
+        .all(|view| enter_block(lane, view.local, view.half_extents).is_none())
 }
 
 /// Solve the block under the pointer and, with a part in hand, where a click
@@ -333,6 +339,7 @@ pub(crate) fn update_hull_placement(
     q_bindings: Query<SectionBindingRow, With<SectionMarker>>,
     q_camera: Query<(&Camera, &GlobalTransform), With<HullCameraMarker>>,
     q_viewport: Query<(&ComputedNode, &UiGlobalTransform), With<HullViewportMarker>>,
+    q_lost: Query<&HullLostBlock>,
     mut preview: ResMut<HullPlacementPreview>,
     mut cache: Local<GhostFitCache>,
 ) {
@@ -343,7 +350,7 @@ pub(crate) fn update_hull_placement(
     } else {
         Vec::new()
     };
-    let hit = (|| {
+    let ray = (|| {
         let pointer = runtime.pointer?;
         let (camera, camera_pose) = q_camera.single().ok()?;
         let (node, transform) = q_viewport.single().ok()?;
@@ -352,9 +359,27 @@ pub(crate) fn update_hull_placement(
         if camera.physical_target_size() != Some(node.size().round().as_uvec2()) {
             return None;
         }
-        let ray = view_ray(pointer, camera, camera_pose, node, transform)?;
-        pick_hull_block(ray, &blocks)
+        view_ray(pointer, camera, camera_pose, node, transform)
     })();
+    let mut hit = ray.and_then(|ray| pick_hull_block(ray, &blocks));
+    // With no part in hand a lost block in front takes the pointer. A held
+    // part aims at live blocks only.
+    let mut hovered_lost = None;
+    if let (Some(ray), None) = (ray, &held.0) {
+        let live = hit.map_or(f32::INFINITY, |(_, at)| ray.origin.distance_squared(at));
+        hovered_lost = q_lost
+            .iter()
+            .filter_map(|lost| {
+                let at = enter_block(ray, lost.local, lost.half_extents)?;
+                Some((ray.origin.distance_squared(at), &lost.section))
+            })
+            .filter(|(distance, _)| *distance < live)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, section)| section.clone());
+        if hovered_lost.is_some() {
+            hit = None;
+        }
+    }
     if let Some((entity, hit)) = hit {
         hovered = Some(entity);
         let resolved = if site.gate(StationServiceType::Refit) {
@@ -455,6 +480,9 @@ pub(crate) fn update_hull_placement(
     if preview.hovered != hovered {
         preview.hovered = hovered;
     }
+    if preview.hovered_lost != hovered_lost {
+        preview.hovered_lost = hovered_lost;
+    }
     if preview.placement != placement {
         preview.placement = placement;
     }
@@ -538,9 +566,9 @@ const TARGET_FACE_DEPTH: f32 = 0.04;
 /// the part mounts on: the face whose outward axis is nearest the target
 /// socket's normal. A block a delete of the selection would cut off the dock
 /// ([`HullRuntime::delete_severed`]) wears the translucent Danger fill. Every
-/// other block keeps its family fill. This system is the block fill's only
-/// writer, so a block goes back to its family fill the frame the part is put
-/// down or the verdict clears.
+/// other block wears its health tone's fill. This system is the block fill's
+/// only writer after the spawn, so a block goes back to its tone fill the frame
+/// the part is put down or the verdict clears.
 pub(crate) fn sync_hull_target_face(
     runtime: Res<HullRuntime>,
     held: Res<HeldPart>,
@@ -564,11 +592,16 @@ pub(crate) fn sync_hull_target_face(
     for (block, pose, mut material) in &mut q_block {
         let aimed = target == Some(block.section);
         let want = if aimed {
-            runtime.mat_blocks_solid.get(block.family as usize)
+            runtime
+                .mat_tones_solid
+                .iter()
+                .find(|(tone, _)| *tone == block.tone)
+                .map(|(_, material)| material)
         } else if severed.contains(&block.section) {
             runtime.mat_fill_severed.as_ref()
         } else {
-            runtime.mat_blocks.get(block.family as usize)
+            let alpha = block_fill_alpha(block.family, block.tone);
+            runtime.tone_fill(block.tone, alpha)
         };
         if let Some(want) = want {
             if material.0 != *want {

@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova - SOS on the HUD, owner design #469 (design mock)</title>
+<style>
+
+@font-face {
+  font-family: "NovaIosevka";
+  src: url("../../assets/fonts/SGr-IosevkaTerm-Medium.ttf") format("truetype");
+}
+:root {
+  /* base/hardware palette, assets/base/ui_themes/base.content.ron */
+  --text: #dcefe0; --text-body: #c3d2d8; --text-secondary: #8b9aa3; --text-muted: #69777f;
+  --text-hover: #ffffff; --text-inverse: #0a0d10;
+  --surface: #161b20; --surface-sunken: #0a0d10; --surface-raised: #232a31; --surface-lit: #2f383f;
+  --surface-hover: #222a31; --surface-hover-light: #3a444c; --surface-hover-dark: #12171b;
+  --background: #05070a; --border: #05070a;
+  --accent: #ffb84a; --accent-light: #ffd07a; --accent-dark: #e6952f;
+  --nominal: #36ff79; --nominal-light: #7dffab; --nominal-dark: #12b552;
+  --danger: #ff4e42; --danger-text: #ffd9d5; --danger-face: #6b2a26; --danger-face-dark: #3a1512;
+  --info: #36a3ff; --nav: #4de6ff; --research: #c58cff; --control-off: #55636c;
+  --highlight: #ffffff; --shadow: #000000;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--background); }
+body { font-family: "NovaIosevka", "Iosevka Term", "DejaVu Sans Mono", monospace; color: var(--text-body); font-size: 12px; }
+#screen { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--background); user-select: none; }
+
+/* ---------- buttons (role: button, button_primary) ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 10px; border: 1px solid var(--border); border-radius: 2px;
+  background: linear-gradient(180deg, var(--surface-lit) 0%, var(--surface) 55%, var(--surface-sunken) 100%);
+  color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,.77); font: inherit; font-size: 12px; cursor: default; white-space: nowrap; }
+.btn:hover { background: linear-gradient(180deg, var(--surface-hover-light) 0%, var(--surface-hover) 55%, var(--surface-hover-dark) 100%); color: var(--text-hover); }
+.btn:active { background: linear-gradient(180deg, var(--surface-sunken) 0%, var(--surface) 100%); box-shadow: none; }
+.btn.sel { background: linear-gradient(180deg, var(--accent-light) 0%, var(--accent) 55%, var(--accent-dark) 100%); color: var(--text-inverse); box-shadow: 0 0 7px rgba(255,184,74,.51); }
+.btn.primary { border-color: var(--nominal-dark); color: var(--nominal); min-width: 56px; }
+.btn[disabled], .btn.dis { background: transparent; border-color: rgba(220,239,224,.15); color: rgba(220,239,224,.35); box-shadow: none; }
+.btn.small { height: 18px; padding: 0 8px; font-size: 11px; }
+.keychip { display: inline-flex; align-items: center; height: 14px; padding: 0 4px; border: 1px solid rgba(255,184,74,.5); background: rgba(0,0,0,.3); color: var(--accent); font-size: 10px; border-radius: 2px; }
+
+/* ---------- top bar ---------- */
+#topbar { position: absolute; left: 17px; top: 17px; right: 17px; height: 22px; display: flex; align-items: center; gap: 6px; }
+#topbar .tab { padding: 0 14px; }
+#topbar .rule { flex: 1; height: 1px; background: #3d454b; margin: 0 14px 0 8px; }
+#topbar .cr { color: var(--text); font-size: 12px; margin-right: 18px; }
+#topbar .unit { color: var(--text-secondary); }
+#topbar .clock { color: var(--text-secondary); font-size: 11px; margin-right: 18px; }
+#topbar .next { color: var(--text-secondary); font-size: 11px; display: inline-flex; gap: 6px; align-items: center; margin-right: 20px; }
+
+/* ---------- panels (role: panel) ---------- */
+#frame { position: absolute; left: 17px; top: 52px; width: 1886px; height: 1011px; background: linear-gradient(168deg, #1c2228 0%, #12161a 70%, #0a0d10 100%); border: 1px solid var(--border); }
+.panel { position: absolute; border: 1px solid var(--border); border-radius: 2px; background: linear-gradient(168deg, var(--surface-raised) 0%, var(--surface-sunken) 88%, var(--border) 100%); box-shadow: 0 2px 8px rgba(0,0,0,.77); }
+#main { left: 30px; top: 66px; width: 1485px; height: 984px; padding: 12px; }
+#side { left: 1530px; top: 66px; width: 360px; height: 984px; display: flex; flex-direction: column; }
+
+/* ---------- head row ---------- */
+.headrow { display: flex; align-items: center; height: 24px; gap: 0; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; background: rgba(0,0,0,.67); border: 1px solid var(--border); border-radius: 2px; }
+.seg .btn { height: 18px; padding: 0 10px; box-shadow: none; }
+
+/* ---------- three columns ---------- */
+#cols { position: absolute; left: 12px; right: 12px; top: 48px; bottom: 12px; display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 16px; }
+.col { display: flex; flex-direction: column; min-width: 0; }
+.colhead { display: flex; align-items: center; height: 22px; gap: 8px; margin-bottom: 6px; }
+.blockh { color: var(--accent); font-size: 10px; letter-spacing: .02em; text-transform: uppercase; font-weight: 700; }
+.blockh .n { color: var(--text-secondary); margin-left: 6px; font-weight: 400; }
+.colhead .right { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 12px; }
+.meter { width: 110px; height: 6px; background: rgba(220,239,224,.3); position: relative; }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text); }
+.tag { display: inline-flex; align-items: center; height: 14px; padding: 0 4px; border: 1px solid rgba(255,255,255,.4); color: rgba(255,255,255,.85); font-size: 9px; border-radius: 2px; background: rgba(139,154,163,.27); letter-spacing: .03em; }
+.select { display: inline-flex; align-items: center; gap: 14px; height: 18px; padding: 0 8px; border: 1px solid rgba(220,239,224,.6); background: rgba(220,239,224,.12); color: var(--text); font-size: 12px; border-radius: 2px; position: relative; }
+.select .chev { color: var(--text-secondary); font-size: 10px; }
+.select:hover { border-color: rgba(220,239,224,.83); }
+.menu { position: absolute; top: 20px; left: -1px; min-width: 100%; z-index: 30; background: var(--surface-sunken); border: 1px solid rgba(220,239,224,.6); box-shadow: 0 2px 8px rgba(0,0,0,.77); }
+.menu div { padding: 4px 8px; white-space: nowrap; }
+.menu div:hover { background: rgba(255,255,255,.12); color: var(--text-hover); }
+.menu div.on { color: var(--accent); }
+.menu .ro { color: var(--text-secondary); margin-left: 8px; font-size: 10px; }
+
+.thead { display: flex; align-items: center; height: 18px; padding: 0 8px; font-size: 11px; color: var(--highlight); border-bottom: 1px solid var(--surface-lit); margin-bottom: 2px; }
+.thead .sort { cursor: default; }
+.thead .caret { color: var(--accent); font-size: 9px; margin-left: 3px; }
+.thead .r { margin-left: auto; color: var(--text-secondary); font-weight: 400; }
+.rows { overflow-y: auto; flex: 1; scrollbar-width: thin; scrollbar-color: var(--surface-lit) rgba(255,255,255,.08); }
+.row { display: flex; align-items: center; height: 26px; margin-bottom: 2px; padding: 0 8px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.07); border-radius: 2px; gap: 7px; font-size: 12px; color: var(--text-body); white-space: nowrap; }
+.row:hover { background: rgba(255,255,255,.27); border-color: rgba(255,255,255,.12); color: var(--text-hover); }
+.row.sel { background: var(--surface-raised); border-color: rgba(255,184,74,.74); color: var(--text-hover); }
+.row .nm { overflow: hidden; text-overflow: ellipsis; }
+.row .x { color: var(--text-secondary); }
+.row .x.zero { color: var(--text-muted); }
+.row.dim { color: var(--text-muted); }
+.row.dim .ico { opacity: .45; }
+.row .tail { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.row .flash { animation: flash .5s ease-out; }
+@keyframes flash { from { background: rgba(54,255,121,.35); } to { background: transparent; } }
+.row.refused { animation: refuse .45s ease-out; }
+@keyframes refuse { 0% { border-color: var(--danger); background: rgba(255,78,66,.3);} 100% {} }
+.ico { width: 12px; height: 12px; flex: none; -webkit-mask-size: 12px 12px; mask-size: 12px 12px; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.empty { padding: 18px 8px; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.empty b { color: var(--text-body); font-weight: 400; }
+
+/* ---------- hover card (tooltip) ---------- */
+#hover { position: absolute; z-index: 50; display: none; width: 240px; padding: 5px 8px; background: rgba(10,13,16,.97); border: 1px solid rgba(139,154,163,.55); box-shadow: 0 2px 8px rgba(0,0,0,.77); font-size: 11px; color: var(--text-body); pointer-events: none; }
+#hover .kv { display: flex; justify-content: space-between; height: 16px; align-items: center; }
+#hover .kv .l { color: var(--text-secondary); }
+#hover .kv .v { color: var(--text); }
+#hover .kv .v .u { color: var(--text-secondary); }
+#hover .ins { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 2px 0 4px; }
+#hover .ins span { display: inline-flex; gap: 4px; align-items: center; }
+#hover .hh { color: var(--text-secondary); font-size: 10px; margin-top: 2px; }
+.danger { color: var(--danger) !important; }
+.good { color: var(--nominal) !important; }
+
+/* ---------- side panel content ---------- */
+#detail { flex: 1 1 auto; overflow-y: auto; padding: 12px; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--surface-lit) transparent; }
+#queue { flex: 0 1 auto; max-height: 50%; overflow-y: auto; padding: 10px 12px 12px; border-top: 1px solid var(--surface-lit); }
+.dhead { display: flex; align-items: center; gap: 8px; height: 22px; margin-bottom: 8px; }
+.dhead .t { color: var(--highlight); font-size: 14px; }
+.dhead .s { color: var(--text-secondary); font-size: 12px; }
+.dhead .tag { margin-left: auto; }
+.stats { display: flex; gap: 22px; margin-bottom: 8px; }
+.stat .l { color: var(--text-secondary); font-size: 10px; display: block; margin-bottom: 2px; }
+.stat .v { color: var(--text); font-size: 12px; }
+.u { color: var(--text-secondary); }
+.bar { height: 6px; background: rgba(220,239,224,.3); margin-bottom: 14px; position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text); }
+.kvrow { display: flex; justify-content: space-between; height: 20px; align-items: center; font-size: 12px; }
+.kvrow .l { color: var(--text-secondary); font-size: 11px; }
+.kvrow .v { color: var(--text); }
+.about { color: var(--text-secondary); font-size: 11px; line-height: 1.45; margin: 4px 0 10px; }
+.block { margin-top: 12px; }
+.bh { display: flex; align-items: center; gap: 6px; height: 18px; margin-bottom: 6px; border-bottom: 1px solid rgba(105,119,127,.74); padding-bottom: 2px; }
+.bh .w { color: var(--accent); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.bh .tg { color: var(--text-body); font-size: 11px; }
+.bh .r { margin-left: auto; display: flex; gap: 6px; font-size: 11px; color: var(--text); }
+.bh .r .d { color: var(--text-secondary); }
+.amount { display: flex; align-items: center; gap: 8px; height: 24px; margin: 6px 0; }
+.field { width: 64px; height: 22px; background: rgba(220,239,224,.21); border: 1px solid rgba(220,239,224,.6); color: var(--text); font: inherit; font-size: 12px; text-align: right; padding: 0 6px; border-radius: 2px; outline: none; }
+.field:focus { border-color: var(--accent); background: rgba(220,239,224,.31); }
+.of { color: var(--text-secondary); font-size: 12px; min-width: 40px; }
+.track { flex: 1; height: 12px; background: rgba(0,0,0,.77); border: 1px solid var(--border); position: relative; min-width: 40px; }
+.track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--nominal-dark); min-width: 0; }
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0 2px; font-size: 12px; }
+.tbl th { font-size: 10px; color: var(--highlight); font-weight: 400; text-align: right; padding: 0 4px 2px; border-bottom: 1px solid var(--surface-lit); white-space: nowrap; }
+.tbl th:first-child { text-align: left; padding-left: 8px; }
+.tbl td { height: 26px; background: rgba(255,255,255,.15); text-align: right; padding: 0 4px; color: var(--text-body); white-space: nowrap; }
+.tbl td:first-child { text-align: left; padding-left: 8px; }
+.tbl td:last-child { padding-right: 8px; }
+.tbl td .cell { display: inline-flex; gap: 7px; align-items: center; }
+.tbl td.dim { color: var(--text-secondary); }
+.chain { background: rgba(0,0,0,.67); border: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 10px; margin: 8px 0 10px; }
+.step { display: grid; grid-template-columns: 1fr 58px 1fr; align-items: center; }
+.ins2 { display: flex; flex-direction: column; gap: 4px; }
+.card { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--surface-raised), var(--surface)); box-shadow: 0 2px 8px rgba(0,0,0,.77); font-size: 11px; color: var(--text); }
+.card .ico { width: 16px; height: 16px; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; }
+.card .c { color: var(--text-secondary); font-size: 10px; display: block; }
+.card.short { background: linear-gradient(180deg, var(--danger-face), var(--danger-face-dark)); border-color: rgba(255,78,66,.74); }
+.card.out { background: linear-gradient(180deg, var(--surface-lit), var(--surface)); border-color: rgba(54,255,121,.74); box-shadow: 0 0 6px rgba(54,255,121,.41); }
+.arrow { display: flex; flex-direction: column; align-items: center; color: var(--accent); font-size: 10px; gap: 2px; }
+.arrow i { display: block; width: 46px; height: 1px; background: rgba(220,239,224,.35); position: relative; }
+.arrow i::after { content: ""; position: absolute; right: -1px; top: -3px; border-left: 6px solid rgba(220,239,224,.5); border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; }
+.qrow td:first-child .cell { padding-left: calc(var(--d) * 14px); }
+.qbar { width: 70px; height: 6px; background: rgba(220,239,224,.3); position: relative; display: inline-block; vertical-align: middle; }
+.qbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--nominal-dark); box-shadow: 0 0 4px rgba(54,255,121,.5); }
+.pip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-body); }
+.pip::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 4px rgba(255,184,74,.6); }
+.pip.fault::before { background: var(--danger); box-shadow: 0 0 4px rgba(255,78,66,.6); }
+.paused { color: var(--text-muted); font-size: 10px; margin-top: 4px; }
+
+/* ---------- mock-only controls: deliberately NOT game styled ---------- */
+#mockbtn { position: absolute; right: 18px; bottom: 1px; height: 15px; padding: 0 8px; font: 10px/13px sans-serif; color: #ff5cf0; border: 1px dashed #ff5cf0; background: #14001a; z-index: 90; cursor: pointer; }
+#mockpanel { position: absolute; right: 18px; bottom: 20px; width: 360px; z-index: 90; display: none; font: 12px/1.4 sans-serif; color: #f6d9f3; background: #14001a; border: 1px dashed #ff5cf0; padding: 10px; }
+#mockpanel h4 { margin: 0 0 6px; font-size: 11px; color: #ff5cf0; letter-spacing: .05em; }
+#mockpanel label { display: block; margin: 2px 0; }
+#mockpanel button { font: 11px sans-serif; margin: 6px 6px 0 0; background: #2a0033; color: #f6d9f3; border: 1px solid #ff5cf0; padding: 2px 8px; }
+#mocklog { margin-top: 8px; max-height: 120px; overflow-y: auto; font: 11px/1.35 monospace; color: #d9b6d5; border-top: 1px dashed #66345f; padding-top: 6px; }
+#notes { width: 1920px; padding: 28px 40px 60px; font: 14px/1.5 sans-serif; color: #c9c0d6; background: #0d0a12; border-top: 2px dashed #ff5cf0; }
+#notes h2 { color: #ff5cf0; font-size: 16px; margin: 18px 0 6px; }
+#notes code { color: #fff; }
+#notes li { margin: 2px 0; }
+
+/* ---------- recovery tags shared by both SOS pages ---------- */
+.tag.danger { border-color: rgba(255,78,66,.7); background: rgba(255,78,66,.2); color: var(--danger-text) !important; }
+.tag.warn { border-color: rgba(255,184,74,.7); background: rgba(255,184,74,.15); color: var(--accent-light); }
+.tag.ok { border-color: rgba(54,255,121,.6); background: rgba(54,255,121,.12); color: var(--nominal-light); }
+.tag.info { border-color: rgba(54,163,255,.7); background: rgba(54,163,255,.15); color: #a9d6ff; }
+.tag.muted { border-color: rgba(139,154,163,.5); background: rgba(139,154,163,.12); color: var(--text-secondary); }
+.part { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.part .tag { margin-left: 2px; }
+.short { color: var(--danger) !important; }
+.qrow td:first-child .cell .u { font-size: 10px; }
+
+/* ---------- #469 Hull pane: full view, picked on the hull ---------- */
+.hview { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hview .sect { cursor: pointer; }
+.hview .sect:hover { stroke-width: 3; }
+.act { display: flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.act .btn.primary { min-width: 90px; }
+.btn.danger { border-color: rgba(255,78,66,.7); color: var(--danger-text); }
+.distress { border: 1px solid rgba(255,78,66,.6); background: linear-gradient(180deg, rgba(107,42,38,.45), rgba(58,21,18,.35)); padding: 8px; box-shadow: 0 0 10px rgba(255,78,66,.25); }
+.distress .bh { border-bottom-color: rgba(255,78,66,.5); }
+.distress .bh .w { color: var(--danger); }
+.distress .bar { margin-bottom: 8px; }
+.sosbtn { width: 100%; height: 34px; font-size: 14px; letter-spacing: .04em; border-color: rgba(255,78,66,.85); color: #fff; background: linear-gradient(180deg, #c8372e 0%, #8f241e 60%, #5c1713 100%); box-shadow: 0 0 10px rgba(255,78,66,.45); }
+.sosbtn:hover { background: linear-gradient(180deg, #e0463c 0%, #a52b24 60%, #6b1b16 100%); color: #fff; }
+.sosbtn.dis { background: rgba(58,21,18,.4); color: rgba(255,217,213,.5); box-shadow: none; }
+[data-bill] { cursor: default; }
+[data-bill] .v { border-bottom: 1px dotted rgba(220,239,224,.4); }
+.card.craftable { background: linear-gradient(180deg, #5a4520, #33270f); border-color: rgba(255,208,122,.8); }
+.btn.danger[disabled], .btn.danger.dis { border-color: rgba(220,239,224,.15); color: rgba(220,239,224,.35); }
+
+#space { position: absolute; inset: 0; }
+#ship { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 24px; padding: 0 10px; background: rgba(2,14,8,.62); border: 1px solid rgba(220,239,224,.34); border-radius: 2px; color: var(--text); font-size: 12px; white-space: nowrap; }
+.chip .u { color: var(--text-secondary); }
+.chip.obj { border-color: rgba(255,184,74,.6); color: var(--accent); }
+.chip.obj .u { color: var(--accent-dark); }
+.chip.obj.sos { border-color: rgba(255,78,66,.8); color: #ffd9d5; background: rgba(40,6,4,.72); cursor: pointer; box-shadow: 0 0 10px rgba(255,78,66,.35); }
+.chip.obj.sos .u { color: var(--danger); }
+.chip.obj.sos.dim { opacity: .6; cursor: default; box-shadow: none; }
+.chip.threat { background: rgba(14,4,4,.66); border-color: rgba(255,78,66,.45); color: #ffd9d5; }
+#objectives { position: absolute; top: 20px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#notices { position: absolute; top: 140px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; }
+#speed { position: absolute; left: 1090px; top: 600px; display: flex; align-items: center; gap: 6px; }
+#speed .chip { height: 28px; font-size: 16px; }
+#speed .chip.threat { color: #ffd9d5; }
+.mark { display: inline-flex; align-items: center; height: 16px; padding: 0 3px; font-size: 10px; background: var(--text); color: var(--text-inverse); }
+.mark.threat { background: var(--danger); color: #1a0504; }
+.jobring { width: 26px; height: 26px; position: relative; display: inline-block; }
+.jobring svg { position: absolute; inset: 0; }
+.jobring .g { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; color: var(--text); }
+#dock { position: absolute; bottom: 22px; left: 0; right: 0; display: flex; justify-content: center; gap: 8px; }
+.dchip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px 0 5px; background: rgba(2,14,8,.62); border: 1px solid rgba(220,239,224,.34); color: var(--text); font-size: 11px; letter-spacing: .04em; }
+.cap { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid currentColor; border-bottom-width: 2px; border-radius: 3px; font-size: 10px; opacity: .9; }
+#tab { position: absolute; inset: 0; display: none; background: var(--background); z-index: 40; }
+.lbl { position: absolute; font: 10px/14px sans-serif; color: #ff5cf0; border: 1px dashed #ff5cf0; background: #14001acc; padding: 0 4px; white-space: nowrap; pointer-events: none; z-index: 80; }
+.lbl.cur { color: #9fe6ff; border-color: #9fe6ff; }
+.lbl.open { color: #ffe27a; border-color: #ffe27a; }
+body.nolabels .lbl { display: none; }
+#mockpanel { width: 440px; }
+#mockpanel .steps button.on { background: #ff5cf0; color: #14001a; }
+#caption { margin-top: 8px; color: #f6d9f3; font: 12px/1.4 sans-serif; }
+</style>
+</head>
+<body>
+<div id="screen">
+  <canvas id="space" width="1920" height="1080"></canvas>
+  <svg id="ship" viewBox="0 0 1920 1080"></svg>
+  <div id="objectives" data-testid="objectives"></div>
+  <div id="notices" data-testid="notices"></div>
+  <div id="speed" data-testid="speed"></div>
+  <div id="dock" data-testid="dock"></div>
+  <div id="tab" data-testid="tab"></div>
+  <div id="hover" data-testid="hover"></div>
+  <div id="labels"></div>
+  <div id="mockbtn" data-testid="mock-toggle">MOCK FIXTURE</div>
+  <div id="mockpanel" data-testid="mockpanel">
+    <h4>SOS ON THE HUD, OWNER DESIGN #469. DESIGN MOCK - NOT GAME UI.</h4>
+    <div class="steps" id="steps"></div>
+    <div style="margin-top:6px"><b>Outcome</b>
+      <label><input type="radio" name="out" value="answered" checked> Station answers</label>
+      <label><input type="radio" name="out" value="refused"> Station refuses at answer</label>
+      <label><input type="radio" name="out" value="nostation"> No station in range</label></div>
+    <div style="margin-top:6px"><b>Time</b> (steps 6-7)
+      <button data-fly="10">Close TAB, fly 10 s</button><button data-fly="30">30 s</button></div>
+    <label style="margin-top:6px"><input type="checkbox" id="showlabels" checked> Show CURRENT / PROPOSED / OPEN labels</label>
+    <div id="mocklog" data-testid="log"></div>
+    <div id="caption" data-testid="caption"></div>
+  </div>
+</div>
+<div id="notes">
+  <h2>SOS on the HUD (owner design, issue #469)</h2>
+  <p>The player learns they are stranded in flight and opens the Distress block from the HUD. The call is never sent by itself. Recovery runs in the Hull pane (see the other page). Magenta tags mark proposed behavior, blue tags mark current behavior, yellow tags mark an open decision. Step through the flow in the MOCK FIXTURE drawer.</p>
+  <h2>Approved by the owner</h2>
+  <ul>
+    <li>A subtle sound when a section is lost. Documented only: the mock plays no audio, and no audio was verified.</li>
+    <li>A neutralized / SOS cue on the speed chip.</li>
+    <li>An objective-style <code>CALL SOS</code> at the top that opens the Distress block.</li>
+    <li>No automatic broadcast: the player sends the call.</li>
+    <li>Distress: red, one total with the bill on hover, a large full-width Call SOS.</li>
+    <li>No queue line at the top of the HUD; recovery and craft progress stay at the foot of the Hull detail.</li>
+  </ul>
+  <h2>Current behavior (code)</h2>
+  <ul>
+    <li>Stranded: no working thruster (unless the design has none), no working flight computer, or no free working docking port (<code>nova_gameplay/src/rescue.rs</code>). The offer is only in TAB Hull, Distress. The call runs 20 s of game time; TAB and pause hold it; the speed chip shows it as a job ring.</li>
+    <li>Speed chip marks today: <code>AP</code> and <code>DK</code> (<code>nova_hud/src/flight_status.rs</code>). A held objective chip leads with the interface key (<code>nova_hud/src/objective_stack.rs</code>).</li>
+    <li>Notices today: SOS ANSWERED: PAID n CR, SOS FAILED: NO ANSWER, SOS ENDED: DOCKED, NO FREE BERTH: SHIP FIXED. Section-lost sounds today: the Explosion category; no notice names a lost section.</li>
+  </ul>
+  <h2>Open in this mock</h2>
+  <ul>
+    <li>The speed chip mark word (<code>SOS</code> here) and its trigger: the stranded rule, or the neutralized rule (<code>NeutralizedMarker</code>), which differ.</li>
+    <li>The SOS objective words while calling and when no station is in range.</li>
+    <li>The lost-section sound: category, loudness and repeat limit.</li>
+  </ul>
+  <h2>Fixture</h2>
+  <ul><li>Ship, hold, balance, health, stations and the objective are invented. Recipes, asks, 20 s, 200 cr and the bill rule come from code and content. HUD positions are approximate; the ship is a flat placeholder for the 3D view.</li></ul>
+</div>
+<script>
+// Port of crates/nova_interface/src/icons.rs: category_coverage and SectionIconType::coverage.
+const V = (x, y) => [x, y];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, s) => [a[0] * s, a[1] * s];
+const len = a => Math.hypot(a[0], a[1]), dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const solid = (d, px) => clamp(0.5 - d / px, 0, 1);
+const circle = (p, c, r) => len(sub(p, c)) - r;
+const ring = (p, c, r, w) => Math.abs(len(sub(p, c)) - r) - w * 0.5;
+function segment(p, a, b, w) { const ba = sub(b, a); const t = clamp(dot(sub(p, a), ba) / dot(ba, ba), 0, 1); return len(sub(p, add(a, mul(ba, t)))) - w * 0.5; }
+function polygon(p, pts) { let m = -Infinity; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const e = sub(b, a); const n = [e[1], -e[0]]; const l = len(n); m = Math.max(m, dot(sub(p, a), [n[0] / l, n[1] / l])); } return m; }
+const COVER = {
+  Raw: (p, px) => solid(Math.min(circle(p, V(-0.4, 0.4), 0.36), circle(p, V(0.4, 0.42), 0.34), circle(p, V(0, -0.2), 0.4)), px),
+  Material: (p, px) => { const ingot = polygon(p, [V(-0.55, -0.35), V(0.55, -0.35), V(0.85, 0.55), V(-0.85, 0.55)]); const top = segment(p, V(-0.5, -0.35), V(0.5, -0.35), 0.12); return Math.max(solid(ingot, px) * 0.7, solid(Math.abs(ingot) - 0.06, px), solid(top, px)); },
+  Repair: (p, px) => { const head = ring(p, V(-0.35, -0.35), 0.3, 0.2); const jaw = circle(p, V(-0.62, -0.62), 0.22); const handle = segment(p, V(-0.15, -0.15), V(0.7, 0.7), 0.24); return solid(Math.min(Math.max(head, -jaw), handle), px); },
+  Parts: (p, px) => { let teeth = Infinity; for (let t = 0; t < 8; t++) { const a = Math.PI / 4 * t; const ax = V(Math.cos(a), Math.sin(a)); teeth = Math.min(teeth, segment(p, mul(ax, 0.5), mul(ax, 0.88), 0.22)); } return solid(Math.min(ring(p, V(0, 0), 0.42, 0.26), teeth), px); },
+  Weapon: (p, px) => { let t = Infinity; for (const ax of [V(1, 0), V(-1, 0), V(0, 1), V(0, -1)]) t = Math.min(t, segment(p, mul(ax, 0.3), mul(ax, 0.95), 0.14)); return solid(Math.min(ring(p, V(0, 0), 0.62, 0.14), t, circle(p, V(0, 0), 0.11)), px); },
+  Thruster: (p, px) => { const bell = polygon(p, [V(-0.22, -0.85), V(0.22, -0.85), V(0.62, 0.15), V(-0.62, 0.15)]); const plume = polygon(p, [V(-0.42, 0.3), V(0.42, 0.3), V(0, 0.95)]); return Math.max(solid(bell, px), solid(plume, px) * 0.6); },
+  Controller: (p, px) => { const d = (Math.abs(p[0]) + Math.abs(p[1]) - 0.85) * Math.SQRT1_2; return Math.max(solid(Math.abs(d) - 0.07, px), solid(circle(p, V(0, 0), 0.27), px)); },
+  Hull: (p, px) => { const hex = []; for (let c = 0; c < 6; c++) { const a = Math.PI / 3 * c; hex.push(V(Math.cos(a) * 0.88, Math.sin(a) * 0.88)); } const plate = polygon(p, hex); const riv = Math.min(circle(p, V(-0.38, 0), 0.11), circle(p, V(0.38, 0), 0.11)); return Math.max(solid(plate, px) * 0.35, solid(Math.abs(plate) - 0.07, px), solid(riv, px)); },
+  Docking: (p, px) => { let cl = Infinity; for (const d of [45, 135, 225, 315]) { const r = d * Math.PI / 180; const ax = V(Math.cos(r), Math.sin(r)); cl = Math.min(cl, segment(p, mul(ax, 0.66), mul(ax, 0.95), 0.24)); } return Math.max(solid(Math.min(ring(p, V(0, 0), 0.5, 0.16), cl), px), solid(circle(p, V(0, 0), 0.16), px) * 0.6); },
+};
+const TINT = { Raw: "var(--text-secondary)", Material: "var(--text)", Repair: "var(--nominal)", Parts: "var(--accent-light)", Weapon: "var(--danger)", Thruster: "var(--info)", Controller: "var(--accent-light)", Hull: "var(--text)", Docking: "var(--nominal)" };
+const MASK = {};
+(function () {
+  const N = 64, texel = 2 / N; const cv = document.createElement("canvas"); cv.width = cv.height = N; const g = cv.getContext("2d");
+  for (const [k, f] of Object.entries(COVER)) {
+    const img = g.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = f(V((x + 0.5) * texel - 1, (y + 0.5) * texel - 1), texel); const o = (y * N + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = Math.round(a * 255); }
+    g.putImageData(img, 0, 0); MASK[k] = cv.toDataURL();
+  }
+})();
+function ico(kind, size = 12, tint) { return `<span class="ico" style="width:${size}px;height:${size}px;-webkit-mask-size:${size}px ${size}px;mask-size:${size}px ${size}px;background:${tint || TINT[kind]};-webkit-mask-image:url(${MASK[kind]});mask-image:url(${MASK[kind]})"></span>`; }
+
+// Fixture shared by both pages. Recipes, asks, times and rule constants come from
+// assets/base and nova_gameplay; ship, hold, health, balance and stations are invented.
+const ITEM = {
+  HullPlate: { name: "Hull plate", cat: "Repair", ask: 40 },
+  Frame: { name: "Frame", cat: "Parts", ask: 100 },
+  Panel: { name: "Panel", cat: "Parts", ask: 84 },
+  Nozzle: { name: "Nozzle", cat: "Parts", ask: 95 },
+  Mechanism: { name: "Mechanism", cat: "Parts", ask: 124 },
+  IronPlate: { name: "Iron plate", cat: "Material", ask: 40 },
+  Ceramic: { name: "Ceramic", cat: "Material", ask: 28 },
+  Graphite: { name: "Graphite", cat: "Material", ask: 20 },
+};
+// assets/base/recipes: ship-site T1 crafts. One level: the fixture hold has no ore.
+const CRAFT = {
+  Frame: { ins: { IronPlate: 2 }, secs: 8 },
+  Panel: { ins: { IronPlate: 1, Ceramic: 1 }, secs: 8 },
+  Mechanism: { ins: { IronPlate: 2, Graphite: 1 }, secs: 10 },
+  Nozzle: { ins: { Ceramic: 2, Graphite: 1 }, secs: 10 },
+  HullPlate: { ins: { IronPlate: 1 }, secs: 4 },
+};
+// assets/base/sections build recipes
+const RECIPE = {
+  docking_port_section: { credits: 80, parts: { Frame: 1, Mechanism: 2, Panel: 1 } },
+  light_hull_section: { credits: 80, parts: { Frame: 1, Panel: 1 } },
+  basic_thruster_section: { credits: 60, parts: { Frame: 1, Nozzle: 1, Panel: 1 } },
+};
+// nova_gameplay constants
+const RESCUE_SECS = 20, RESCUE_FEE_CR = 200, HULL_PLATE_HEALTH = 20, PLATE_REPAIR_SECS = 4;
+// HullSectionView::status: critical at or under 25 %. The red cutoff is open.
+const CRITICAL = 0.25;
+function freshShip() {
+  return {
+    name: "Salvage Hauler", credits: 1240,
+    hold: { HullPlate: 1, Frame: 2, IronPlate: 3, Ceramic: 2, Graphite: 1 },
+    sections: [
+      { code: "CTRL-1", name: "Basic Controller", fam: "Controller", hp: 85, max: 100 },
+      { code: "HULL-1", name: "Light Hull", fam: "Hull", hp: 100, max: 100 },
+      { code: "HULL-2", name: "Cargo Hull", fam: "Hull", hp: 160, max: 160 },
+      { code: "HULL-3", name: "Light Hull", fam: "Hull", hp: 40, max: 100 },
+      { code: "PDC-1", name: "PDC Kinetic Turret", fam: "Weapon", hp: 12, max: 60 },
+      { code: "DOCK-1", name: "Docking Port", fam: "Docking", proto: "docking_port_section", lost: true, mount: "HULL-2", hp: 0, max: 80 },
+      { code: "HULL-4", name: "Light Hull", fam: "Hull", proto: "light_hull_section", lost: true, mount: "HULL-3", hp: 0, max: 100 },
+      { code: "TRB-1", name: "Basic Thruster", fam: "Thruster", proto: "basic_thruster_section", lost: true, mount: "HULL-4", hp: 0, max: 60 },
+    ],
+  };
+}
+// Flat placeholder geometry for the 3D views: x, y, w, h in ship units.
+const GEOM = { "HULL-1": [0, 40, 120, 70], "HULL-2": [120, 30, 110, 90], "HULL-3": [-90, 45, 90, 60], "HULL-4": [-170, 50, 80, 50], "TRB-1": [-220, 60, 50, 30], "DOCK-1": [230, 55, 40, 40], "PDC-1": [40, 0, 40, 40], "CTRL-1": [60, 110, 40, 30] };
+const sec = (ship, code) => ship.sections.find(s => s.code === code);
+const inDesign = ship => ship.sections.filter(s => !s.removed);
+const platesFor = s => Math.ceil((s.max - s.hp) / HULL_PLATE_HEALTH);
+// nova_gameplay::rescue::stranded_reasons. A design with no thruster is not short of a drive.
+function strandedReasons(ship) {
+  const d = inDesign(ship), live = f => d.some(s => s.fam === f && !s.lost);
+  const r = [];
+  if (d.some(s => s.fam === "Thruster") && !live("Thruster")) r.push("NO DRIVE");
+  if (!live("Controller")) r.push("NO CONTROLLER");
+  if (!live("Docking")) r.push("NO PORT");
+  return r;
+}
+// rescue_rebuild_chain: port class first, then thruster, each with its lost mounts.
+function rescueChain(ship) {
+  const r = strandedReasons(ship), out = [];
+  const withMounts = s => { const m = s.mount && sec(ship, s.mount); if (m && m.lost && !m.removed) withMounts(m); if (!out.includes(s)) out.push(s); };
+  if (r.includes("NO PORT")) { const s = sec(ship, "DOCK-1"); if (s.lost && !s.removed) withMounts(s); }
+  if (r.includes("NO DRIVE")) { const s = sec(ship, "TRB-1"); if (s.lost && !s.removed) withMounts(s); }
+  return out;
+}
+const cr = n => Math.round(n).toLocaleString("en-US");
+
+// Recovery model for the owner design (#469). One shared craft queue holds Inventory
+// orders, the deficit crafts of recovery jobs, and the Repair / Rebuild jobs themselves.
+let M = null;
+const STATIONS = { yard: { name: "Kessler Yard", rebuild: true }, halden: { name: "Halden Rest", rebuild: false } };
+function modelReset(scn) {
+  M = { ship: freshShip(), scn, queue: [], nextId: 1, call: null, log: [], pick: null };
+  // An Inventory order already in the queue: it is nobody's until a job counts it.
+  M.queue.push({ id: M.nextId++, kind: "craft", item: "Panel", n: 2, done: 0, t: 0, owner: null });
+}
+const mlog = t => M.log.unshift(t);
+const docked = () => M.scn === "yard" || M.scn === "halden";
+const station = () => STATIONS[M.scn] || null;
+const crafts = () => M.queue.filter(e => e.kind === "craft");
+const jobs = () => M.queue.filter(e => e.kind === "job");
+const jobOf = code => jobs().find(j => j.code === code);
+const addTo = (m, k, n) => { m[k] = (m[k] || 0) + n; };
+function needOf(s) { return s.lost ? { ...RECIPE[s.proto].parts } : { HullPlate: platesFor(s) }; }
+
+// Claims, in queue order: each waiting job takes held parts first, then queued output.
+function claims() {
+  const held = { ...M.ship.hold }, queued = {};
+  for (const c of crafts()) addTo(queued, c.item, c.n - c.done);
+  const per = {};
+  for (const j of jobs()) {
+    if (j.started) continue;
+    const row = {};
+    for (const [id, n] of Object.entries(j.need)) {
+      const h = Math.min(held[id] || 0, n); held[id] = (held[id] || 0) - h;
+      const q = Math.min(queued[id] || 0, n - h); queued[id] = (queued[id] || 0) - q;
+      row[id] = { n, held: h, queued: q, short: n - h - q };
+    }
+    per[j.id] = row;
+  }
+  return { per, held, queued };
+}
+// What a press would do now: per part held, queued, craft (deficit) or missing; plus the Raw rows.
+function preview(code) {
+  const s = sec(M.ship, code), c = claims(), held = c.held, queued = c.queued;
+  const rows = [], deficits = [];
+  for (const [id, n] of Object.entries(needOf(s))) {
+    const h = Math.min(held[id] || 0, n), q = Math.min(queued[id] || 0, n - h), d = n - h - q;
+    rows.push({ id, n, held: h, queued: q, deficit: d });
+    if (d) deficits.push([id, d]);
+  }
+  const mats = { ...held }, raw = new Map();
+  const rawRow = id => { if (!raw.has(id)) raw.set(id, { id, need: 0, storage: 0, craft: 0, missing: 0 }); return raw.get(id); };
+  for (const [id, d] of deficits) {
+    for (const [m, k] of Object.entries(CRAFT[id].ins)) { const rw = rawRow(m), want = k * d, t = Math.min(mats[m] || 0, want); mats[m] = (mats[m] || 0) - t; rw.need += want; rw.storage += t; rw.missing += want - t; }
+  }
+  for (const [id, d] of deficits) { const rw = rawRow(id); rw.need += d; rw.craft += d; }
+  const missing = [...raw.values()].reduce((a, r) => a + r.missing, 0);
+  return { s, rows, deficits, raw: [...raw.values()], missing, allHeld: !deficits.length && rows.every(r => !r.queued) };
+}
+function mountLost(s) { const m = s.mount && sec(M.ship, s.mount); return !!(m && m.lost && !m.removed); }
+// Why a waiting job waits, in this order: Parts, No mount, Dock, No service.
+function waitOf(j) {
+  const row = claims().per[j.id] || {};
+  if (Object.values(row).some(r => r.queued || r.short)) return "Parts";
+  if (j.work === "repair") return null;
+  const s = sec(M.ship, j.code);
+  if (mountLost(s)) return "No mount";
+  if (!docked()) return "Dock";
+  if (!station().rebuild) return "No service";
+  return null;
+}
+function takeParts(need) { for (const [id, n] of Object.entries(need)) M.ship.hold[id] -= n; }
+function rebuildNow(s) {
+  takeParts(RECIPE[s.proto].parts); M.ship.credits -= RECIPE[s.proto].credits;
+  s.lost = false; s.hp = s.max; mlog(`${s.code} REBUILT`);
+}
+// The single verb: Repair for a live section, Rebuild for a lost one.
+function act(code) {
+  const s = sec(M.ship, code); if (!s || s.removed || jobOf(code)) return false;
+  if (!s.lost && s.hp >= s.max) return false;
+  const p = preview(code);
+  if (p.missing) { mlog(`Refused: ${code} parts missing`); return false; }
+  if (s.lost && p.allHeld && docked() && station().rebuild && !mountLost(s)) { rebuildNow(s); settle(); return true; }
+  const j = { id: M.nextId++, kind: "job", work: s.lost ? "rebuild" : "repair", code, need: needOf(s), started: false, t: 0, secs: s.lost ? 0 : platesFor(s) * PLATE_REPAIR_SECS };
+  M.queue.push(j);
+  for (const [id, d] of p.deficits) {
+    for (const [m, k] of Object.entries(CRAFT[id].ins)) M.ship.hold[m] -= k * d; // inputs leave at Craft
+    M.queue.push({ id: M.nextId++, kind: "craft", item: id, n: d, done: 0, t: 0, owner: j.id });
+  }
+  mlog(`${code} ${j.work}: queued${p.deficits.length ? ", crafts " + p.deficits.map(([id, d]) => `${ITEM[id].name} ${d}`).join(", ") : ""}`);
+  settle(); return true;
+}
+function refundCraft(c) { for (const [m, k] of Object.entries(CRAFT[c.item].ins)) addTo(M.ship.hold, m, k * (c.n - c.done)); }
+// Cancel a top row: a job and its unfinished crafts, or an Inventory order. Items back, never credits.
+function cancel(id) {
+  const e = M.queue.find(x => x.id === id); if (!e || (e.kind === "craft" && e.owner)) return;
+  if (e.kind === "job") {
+    for (const c of crafts().filter(c => c.owner === e.id)) { refundCraft(c); M.queue.splice(M.queue.indexOf(c), 1); }
+    if (e.started) for (const [k, n] of Object.entries(e.need)) addTo(M.ship.hold, k, n);
+  } else refundCraft(e);
+  M.queue.splice(M.queue.indexOf(e), 1); mlog(`Cancelled ${e.kind === "job" ? e.code + " " + e.work : ITEM[e.item].name}`);
+}
+// Remove a lost section from the design: no refund; its pending job goes. What a removal does to
+// sections that mount on it is open, so the mock refuses it then.
+const dependents = code => inDesign(M.ship).filter(s => s.mount === code);
+function removeLost(code) {
+  const s = sec(M.ship, code); if (!s || !s.lost || dependents(code).length) return false;
+  const j = jobOf(code); if (j) cancel(j.id);
+  s.removed = true; if (M.pick === code) M.pick = null; mlog(`${code} removed`); return true;
+}
+// Zero-time transitions: a job whose parts are held starts (repair) or completes (rebuild at a valid station).
+// Repeats until nothing changes: a mount rebuilt at a dock frees the section on it.
+function settle() {
+  for (let again = true; again;) {
+    again = false;
+    for (const j of [...jobs()]) {
+      if (j.started || waitOf(j)) continue;
+      if (j.work === "repair") { takeParts(j.need); j.started = true; mlog(`${j.code} repair started`); }
+      else { rebuildNow(sec(M.ship, j.code)); M.queue.splice(M.queue.indexOf(j), 1); }
+      again = true;
+    }
+  }
+}
+function tick(dt) {
+  const c = crafts()[0];
+  if (c) { c.t += dt; if (c.t >= CRAFT[c.item].secs) { c.t = 0; c.done++; addTo(M.ship.hold, c.item, 1); if (c.done >= c.n) M.queue.splice(M.queue.indexOf(c), 1); } }
+  for (const j of [...jobs()]) if (j.started) { j.t += dt; if (j.t >= j.secs) { const s = sec(M.ship, j.code); s.hp = s.max; M.queue.splice(M.queue.indexOf(j), 1); mlog(`${j.code} REPAIRED`); } }
+  settle();
+}
+// ---- SOS: nova_gameplay::rescue::plan_rescue_bill. Hold parts first; parts other jobs claim are not free.
+function sosState() {
+  if (docked()) return null;
+  const reasons = strandedReasons(M.ship); if (!reasons.length) return null;
+  if (M.call) return { reasons, running: true };
+  const chain = rescueChain(M.ship);
+  const nofix = reasons.some(r => r === "NO PORT" ? !chain.some(s => s.fam === "Docking") : r === "NO DRIVE" ? !chain.some(s => s.fam === "Thruster") : true);
+  return { reasons, gate: M.scn === "nostation" ? "NO STATION" : nofix ? "NO FIX" : null };
+}
+function bill() {
+  const chain = rescueChain(M.ship), hold = { ...M.ship.hold }, per = claims().per;
+  for (const j of jobs()) if (!j.started && !chain.some(s => s.code === j.code)) for (const [id, r] of Object.entries(per[j.id] || {})) hold[id] -= r.held;
+  let owed = RESCUE_FEE_CR; const rows = [];
+  for (const s of chain) {
+    const r = RECIPE[s.proto]; let buy = 0;
+    for (const [id, n] of Object.entries(r.parts)) { const t = Math.max(0, Math.min(hold[id] || 0, n)); hold[id] = (hold[id] || 0) - t; buy += (n - t) * ITEM[id].ask; }
+    rows.push({ code: s.code, owed: r.credits + buy }); owed += r.credits + buy;
+  }
+  return { rows, owed, charged: Math.min(owed, M.ship.credits) };
+}
+function answer() {
+  const b = bill(), chain = rescueChain(M.ship);
+  for (const s of chain) { const j = jobOf(s.code); if (j) { for (const c of crafts()) if (c.owner === j.id) c.owner = null; M.queue.splice(M.queue.indexOf(j), 1); } }
+  for (const s of chain) { for (const [id, n] of Object.entries(RECIPE[s.proto].parts)) M.ship.hold[id] = Math.max(0, (M.ship.hold[id] || 0) - n); s.lost = false; s.hp = s.max; }
+  M.ship.credits -= b.charged; M.call = null; M.scn = "yard";
+  mlog(`SOS ANSWERED: PAID ${cr(b.charged)} CR`); settle();
+}
+function fly(secs) {
+  for (let k = 0; k < secs * 2; k++) { tick(0.5); if (M.call) { M.call.t += 0.5; if (M.call.t >= RESCUE_SECS) answer(); } }
+}
+
+// The Hull pane for the owner design: the full ship view, picked on the hull, and the
+// ordinary side detail (action, recipe, Craft and Raw, then the one In progress queue).
+const VIEW_W = 1485, VIEW_H = 984, VK = 2.4, VX = 682, VY = 324;
+function tone(s) {
+  if (s.lost) return "missing";
+  const f = s.hp / s.max;
+  return f >= 1 ? "pristine" : f <= CRITICAL ? "critical" : "damaged";
+}
+const TONE = {
+  pristine: ["rgba(54,255,121,.24)", "rgba(54,255,121,.8)"],
+  damaged: ["rgba(255,214,90,.42)", "rgba(255,220,110,.95)"],
+  critical: ["rgba(255,78,66,.42)", "rgba(255,78,66,.95)"],
+  missing: ["#000000", "rgba(220,239,224,.75)"],
+};
+function viewSvg() {
+  let g = `<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(220,239,224,.05)"/></pattern></defs><rect width="${VIEW_W}" height="${VIEW_H}" fill="rgba(70,84,94,.28)" data-pick=""/><rect width="${VIEW_W}" height="${VIEW_H}" fill="url(#grid)" data-pick=""/>`;
+  for (const s of inDesign(M.ship)) {
+    const [x, y, w, h] = GEOM[s.code], [fill, stroke] = TONE[tone(s)];
+    const X = VX + x * VK, Y = VY + y * VK, W = w * VK, H = h * VK, sel = M.pick === s.code;
+    g += `<rect class="sect" data-pick="${s.code}" data-tone="${tone(s)}" data-testid="sect-${s.code}" x="${X}" y="${Y}" width="${W}" height="${H}" fill="${fill}" stroke="${stroke}" stroke-width="${s.lost ? 2 : 1.5}"${s.lost ? ' stroke-dasharray="7 4"' : ""}><title>${s.code}</title></rect>`;
+    if (sel) g += `<rect x="${X - 4}" y="${Y - 4}" width="${W + 8}" height="${H + 8}" fill="none" stroke="var(--accent)" stroke-width="2" style="filter:drop-shadow(0 0 5px rgba(255,184,74,.7))" pointer-events="none"/>`;
+  }
+  return `<svg class="hview" viewBox="0 0 ${VIEW_W} ${VIEW_H}" data-testid="view">${g}</svg>`;
+}
+const WAIT_TONE = { Parts: "warn", Waiting: "warn", Dock: "danger", "No service": "danger", "No mount": "danger" };
+const waitChip = w => `<span class="tag ${WAIT_TONE[w]}" data-wait="${w}">${w}</span>`;
+const qbar = f => `<span class="qbar"><i style="width:${Math.round(f * 100)}%"></i></span>`;
+function card(id, n, c, cls = "", hov = "") { return `<div class="card ${cls}"${hov ? ` data-hov="${hov}"` : ""} data-part="${id}">${ico(ITEM[id].cat, 16)}<div>${ITEM[id].name}<span class="c">${c}</span></div></div>`; }
+function distressHtml() {
+  const st = sosState(); if (!st) return "";
+  let h = `<div class="block distress" data-testid="distress"><div class="bh"><span class="w">Distress</span><span class="r">${st.reasons.map(r => `<span class="tag danger">${r}</span>`).join("")}</span></div>`;
+  if (st.running) return h + `<div class="kvrow"><span class="l">${STATIONS.yard.name}</span><span class="v">${Math.ceil(RESCUE_SECS - M.call.t)} s</span></div><div class="bar"><i style="width:${M.call.t / RESCUE_SECS * 100}%;background:var(--danger)"></i></div><button class="btn sosbtn" data-sos="cancel" data-testid="cancel-sos">Cancel SOS</button></div>`;
+  if (!st.gate) h += `<div class="kvrow" data-bill="1" data-testid="bill"><span class="l">Total</span><span class="v">${cr(bill().owed)} <span class="u">cr</span></span></div>`;
+  return h + `<button class="btn sosbtn${st.gate ? " dis" : ""}" data-sos="call" data-testid="call-sos">${st.gate ? `<span class="tag danger" data-testid="sos-gate">${st.gate}</span>` : "Call SOS"}</button></div>`;
+}
+function billCard() {
+  const b = bill(); const kv = (l, v) => `<div class="kv"><span class="l">${l}</span><span class="v">${v}</span></div>`;
+  return kv("Answers", STATIONS.yard.name) + kv("Fee", `${RESCUE_FEE_CR} <span class="u">cr</span>`) + b.rows.map(r => kv(`Rebuild ${r.code}`, `${cr(r.owed)} <span class="u">cr</span>`)).join("") + (b.charged < b.owed ? kv("Pays", `${cr(b.charged)} <span class="u">cr</span>`) : "") + kv("Time", `${RESCUE_SECS} s`);
+}
+function actionHtml(s) {
+  const j = jobOf(s.code);
+  if (j) {
+    const st = j.started ? qbar(j.t / j.secs) : waitChip(waitOf(j));
+    return `<div class="act" data-testid="act">${st}${s.lost ? `<button class="btn small danger" data-remove="${s.code}"${dependents(s.code).length ? " disabled" : ""}>Remove</button>` : ""}</div>`;
+  }
+  if (!s.lost && s.hp >= s.max) return "";
+  const p = preview(s.code), miss = p.raw.filter(r => r.missing).map(r => ITEM[r.id].name).join(", ");
+  const verb = s.lost ? "Rebuild" : "Repair";
+  let h = `<div class="act" data-testid="act"><button class="btn primary" data-act="${s.code}"${p.missing ? ` disabled title="Missing: ${miss}"` : ""}>${verb}</button>`;
+  if (s.lost) { const dep = dependents(s.code); h += `<button class="btn danger" data-remove="${s.code}"${dep.length ? ` disabled title="${dep.map(d => d.code).join(", ")} mounts on it"` : ""}>Remove</button>`; }
+  return h + `</div>`;
+}
+function recipeHtml(s) {
+  const j = jobOf(s.code);
+  let rows;
+  if (j && !j.started) rows = Object.entries(claims().per[j.id]).map(([id, r]) => ({ id, n: r.n, held: r.held, queued: r.queued, deficit: r.short, craft: 0 }));
+  else if (j) rows = Object.entries(j.need).map(([id, n]) => ({ id, n, held: n, queued: 0, deficit: 0 }));
+  else { const p = preview(s.code); rows = p.rows.map(r => ({ ...r, short: r.deficit && Object.keys(CRAFT[r.id].ins).some(m => p.raw.find(x => x.id === m).missing) })); }
+  // Inventory and Catalogue tile: the required count only. Yellow: short but craftable or queued.
+  // Red: short and not craftable. Held, queued and craft counts are in the hover.
+  const cards = rows.map(r => {
+    const lack = r.queued + r.deficit, cls = r.short ? "short" : lack ? "craftable" : "";
+    const hov = lack ? [`Held ${r.held}`, r.queued ? `Queued ${r.queued}` : "", r.deficit ? (r.short ? `Missing ${r.deficit}` : `Craft ${r.deficit}`) : ""].filter(Boolean).join("|") : "";
+    return card(r.id, r.n, `x${r.n}`, cls, hov);
+  }).join("");
+  const over = s.lost ? `${RECIPE[s.proto].credits} cr` : `${platesFor(s) * PLATE_REPAIR_SECS} s`;
+  return `<div class="chain" data-testid="recipe"><div class="step"><div class="ins2">${cards}</div><div class="arrow">${over}<i></i></div><div class="card out">${ico(s.fam, 16)}<div>${s.code}<span class="c">100%</span></div></div></div></div>`;
+}
+function craftRawHtml(s) {
+  if (jobOf(s.code)) return "";
+  const p = preview(s.code); if (!p.deficits.length) return "";
+  const steps = p.deficits.map(([id, d]) => `<div class="step"><div class="ins2">${Object.entries(CRAFT[id].ins).map(([m, k]) => { const rw = p.raw.find(x => x.id === m); return card(m, k * d, `x${k * d}`, rw.missing ? "short" : ""); }).join("")}</div><div class="arrow">${CRAFT[id].secs * d} s<i></i></div>${card(id, d, `x${d}`, "out")}</div>`).join("");
+  const cell = v => v ? v : `<span class="u">-</span>`;
+  const raw = p.raw.map(r => `<tr><td><span class="cell">${ico(ITEM[r.id].cat)}${ITEM[r.id].name}</span></td><td>${r.need}</td><td>${cell(r.storage)}</td><td>${cell(r.craft)}</td><td class="${r.missing ? "danger" : ""}">${cell(r.missing)}</td></tr>`).join("");
+  return `<div class="block" data-testid="craft"><div class="bh"><span class="w">Craft</span></div><div class="chain">${steps}</div><div class="bh"><span class="w">Raw</span></div><table class="tbl" data-testid="raw"><tr><th>Item</th><th>Need</th><th>Storage</th><th>Craft</th><th>Missing</th></tr>${raw}</table></div>`;
+}
+function detailHtml() {
+  const ship = M.ship, d = inDesign(ship);
+  const tot = d.reduce((a, x) => a + (x.lost ? 0 : x.hp), 0), max = d.reduce((a, x) => a + x.max, 0);
+  let h = `<div class="dhead"><span class="t">${ship.name}</span><span class="tag">SALVAGE</span></div><div class="kvrow"><span class="l">Hull</span><span class="v">${Math.round(tot / max * 100)}%</span></div>`;
+  h += distressHtml();
+  const s = M.pick && sec(ship, M.pick);
+  if (!s || s.removed) return h;
+  const t = tone(s), pct = Math.round(s.hp / s.max * 100), barTone = { pristine: "var(--nominal)", damaged: "var(--accent-light)", critical: "var(--danger)" }[t];
+  h += `<div class="block" data-testid="pick"><div class="dhead"><span class="t">${s.code}</span><span class="s">${s.name}</span>${s.lost ? `<span class="tag danger">LOST</span>` : ""}</div>`;
+  if (!s.lost) h += `<div class="kvrow"><span class="l">Integrity</span><span class="v">${pct}%</span></div><div class="bar"><i style="width:${pct}%;background:${barTone}"></i></div>`;
+  if (!s.lost && s.hp >= s.max) return h + `</div>`;
+  return h + actionHtml(s) + recipeHtml(s) + craftRawHtml(s) + `</div>`;
+}
+function queueHtml() {
+  if (!M.queue.length) return "";
+  const front = crafts()[0];
+  const rows = M.queue.map(e => {
+    if (e.kind === "craft") {
+      const run = e === front ? qbar(e.t / CRAFT[e.item].secs) : waitChip("Waiting");
+      return `<tr class="qrow" style="--d:${e.owner ? 1 : 0}" data-q="${e.id}"><td><span class="cell">${ico(ITEM[e.item].cat)}${ITEM[e.item].name}</span></td><td>${e.done} <span class="u">/ ${e.n}</span></td><td>${run}</td><td>${e.owner ? "" : `<button class="btn small" data-cancel="${e.id}">Cancel</button>`}</td></tr>`;
+    }
+    const s = sec(M.ship, e.code), run = e.started ? qbar(e.t / e.secs) : waitChip(waitOf(e));
+    return `<tr class="qrow" style="--d:0" data-q="${e.id}" data-testid="job-${e.code}"><td><span class="cell">${ico(s.fam)}${e.code} <span class="u">${e.work === "repair" ? "Repair" : "Rebuild"}</span></span></td><td></td><td>${run}</td><td><button class="btn small" data-cancel="${e.id}">Cancel</button></td></tr>`;
+  }).join("");
+  return `<div class="bh"><span class="w">In progress</span></div><table class="tbl" data-testid="queue-table"><tr><th>Item</th><th>Count</th><th>Run</th><th></th></tr>${rows}</table>`;
+}
+function paneHtml() {
+  const tabs = ["Map", "Hull", "Inventory", "Jobs", "Ships", "Stations", "Production", "Research", "Factions"].map(t => `<span class="btn tab${t === "Hull" ? " sel" : ""}">${t}</span>`).join("");
+  return `<div id="topbar">${tabs}<span class="rule"></span><span class="cr" data-testid="credits">${cr(M.ship.credits)} <span class="unit">cr</span></span><span class="btn">Close&nbsp;&nbsp;<span class="keychip">Tab</span></span></div>
+  <div class="panel" id="main" style="padding:0;overflow:hidden">${viewSvg()}</div>
+  <div class="panel" id="side"><div id="detail" data-testid="detail">${detailHtml()}</div><div id="queue" data-testid="queue"${M.queue.length ? "" : ' style="display:none"'}>${queueHtml()}</div></div>`;
+}
+// Clicks on the pane. Returns true when the pane handled it.
+function paneClick(t) {
+  const b = t.closest("[data-act],[data-remove],[data-cancel],[data-sos]");
+  if (b) {
+    if (b.disabled || b.classList.contains("dis")) return true;
+    if (b.dataset.act) act(b.dataset.act);
+    else if (b.dataset.remove) removeLost(b.dataset.remove);
+    else if (b.dataset.cancel) cancel(Number(b.dataset.cancel));
+    else if (b.dataset.sos === "call") { M.call = { t: 0 }; mlog(`SOS sent: ${STATIONS.yard.name}`); }
+    else if (b.dataset.sos === "cancel") { M.call = null; mlog("SOS cancelled"); }
+    return true;
+  }
+  const p = t.closest("[data-pick]"); if (p && p.closest(".hview")) { M.pick = p.dataset.pick || null; return true; }
+  return false;
+}
+function paneHover(ev, hoverEl) {
+  const b = ev.target.closest && ev.target.closest("[data-bill],[data-hov]");
+  if (!b) { hoverEl.style.display = "none"; return; }
+  const kv = t => { const [l, v] = t.split(" "); return `<div class="kv"><span class="l">${l}</span><span class="v">${v}</span></div>`; };
+  const r = b.getBoundingClientRect(); hoverEl.innerHTML = b.dataset.bill ? billCard() : b.dataset.hov.split("|").map(kv).join(""); hoverEl.style.display = "block";
+  hoverEl.style.left = `${r.left - 250}px`; hoverEl.style.top = `${r.top}px`;
+}
+
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+(function () {
+  const g = $("space").getContext("2d"); const grd = g.createRadialGradient(1300, 380, 50, 1300, 380, 1300);
+  grd.addColorStop(0, "#0c1218"); grd.addColorStop(1, "#020305"); g.fillStyle = grd; g.fillRect(0, 0, 1920, 1080);
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 900; i++) { const a = rnd() * 0.8 + 0.1; g.fillStyle = `rgba(220,235,255,${a * a})`; const r = rnd() < 0.05 ? 1.4 : 0.7; g.beginPath(); g.arc(rnd() * 1920, rnd() * 1080, r, 0, 7); g.fill(); }
+})();
+let STEP = 0, OUT = "answered", KEY = "";
+const STEPS = ["1 Hit", "2 Stranded", "3 Distress", "4 Calling", "5 Outcome", "6 Recovery", "7 Flight"];
+const CAPTION = [
+  "Sections are shot off. Proposed: a subtle sound per lost section (not played here).",
+  "Stranded. Proposed: the SOS mark on the speed chip and CALL SOS at the top. Click it.",
+  "TAB Hull opens on the Distress block. Hover the total for the bill. Call SOS.",
+  "The call runs in flight. The objective counts down; the job ring is current.",
+  "The answer, a refusal, or no station in range.",
+  "TAB Hull after the outcome. Pick a section on the hull.",
+  "Back in flight. The job ring shows the running job; no queue line at the top.",
+];
+// Model state per step; steps 6 and 7 share one interactive state.
+function prepare() {
+  const key = OUT + "/" + (STEP >= 5 ? "rec" : STEP); if (key === KEY) return; KEY = key;
+  modelReset(OUT === "nostation" ? "nostation" : "field");
+  if (STEP === 3 && OUT !== "nostation") M.call = { t: 6 };
+  if (STEP >= 4 && OUT === "answered") answer();
+  if (STEP >= 4 && OUT === "refused") mlog("SOS FAILED: NO ANSWER");
+  if (STEP >= 5) M.pick = OUT === "answered" ? "HULL-3" : "TRB-1";
+}
+function shipSvg() {
+  let g = "";
+  for (const s of inDesign(M.ship)) if (!s.lost) { const [x, y, w, h] = GEOM[s.code]; g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(180,195,205,.16)" stroke="rgba(200,215,225,.35)"/>`; }
+  $("ship").innerHTML = `<g transform="translate(860 430)">${g}</g>`;
+}
+function lbl(x, y, text, kind) { return `<div class="lbl ${kind || ""}" style="left:${x}px;top:${y}px">${kind === "cur" ? "CURRENT" : kind === "open" ? "OPEN" : "PROPOSED"}: ${text}</div>`; }
+function anchorR(sel, dx, dy, text, kind) { const e = document.querySelector(sel); if (!e) return ""; const b = e.getBoundingClientRect(); return lbl(b.right + dx, b.top + dy, text, kind); }
+function anchor(sel, dx, dy, text, kind) { const e = document.querySelector(sel); if (!e) return ""; const b = e.getBoundingClientRect(); return lbl(b.left + dx, b.top + dy, text, kind); }
+const ringSvg = (p, glyph) => `<span class="jobring"><svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="11" fill="none" stroke="rgba(220,239,224,.2)" stroke-width="2.5"/><circle cx="13" cy="13" r="11" fill="none" stroke="var(--text)" stroke-width="2.5" stroke-dasharray="${69.1 * p} 70" transform="rotate(-90 13 13)"/></svg><span class="g">${glyph}</span></span>`;
+function jobRing() {
+  if (M.call) return ringSvg(M.call.t / RESCUE_SECS, "SOS");
+  const j = jobs().find(x => x.started), c = crafts()[0];
+  if (j) return ringSvg(j.t / j.secs, ico(sec(M.ship, j.code).fam, 12));
+  if (c) return ringSvg(c.t / CRAFT[c.item].secs, ico(ITEM[c.item].cat, 12));
+  return "";
+}
+function render() {
+  prepare();
+  shipSvg();
+  const st = sosState(), tab = STEP === 2 || STEP === 5;
+  let obj = "", notices = "", L = "";
+  if (STEP >= 1 && st) {
+    if (st.running) obj = `<span class="chip obj sos" data-testid="sos-obj"><span class="keychip">Tab</span>SOS <span class="u">${STATIONS.yard.name.toUpperCase()}  ${Math.ceil(RESCUE_SECS - M.call.t)} S</span></span>`;
+    else if (st.gate) obj = `<span class="chip obj sos dim" data-testid="sos-obj"><span class="keychip">Tab</span>SOS <span class="u">${st.gate}</span></span>`;
+    else obj = `<span class="chip obj sos" data-testid="sos-obj" data-open-distress="1"><span class="keychip">Tab</span>CALL SOS</span>`;
+  }
+  $("objectives").innerHTML = obj + `<span class="chip obj" data-testid="objective">Deliver 6 Medkit <span class="u">to Halden Rest</span></span>`;
+  if (STEP === 4 && OUT === "answered") notices = `<span class="chip" data-testid="n-answered">${M.log.find(l => l.startsWith("SOS ANSWERED"))}</span>`;
+  if (STEP === 4 && OUT === "refused") notices = `<span class="chip threat" data-testid="n-refused">SOS FAILED: NO ANSWER</span>`;
+  $("notices").innerHTML = notices;
+  const speedVal = STEP === 0 ? "41.6" : "0.0";
+  const sosMark = st && STEP >= 1;
+  $("speed").innerHTML = (docked() ? `<span class="mark">DK</span>` : sosMark ? `<span class="mark threat" data-testid="sos-mark">SOS</span>` : "") + `<span class="chip${sosMark ? " threat" : ""}" data-testid="speed-chip">${speedVal} <span class="u">m/s</span></span>${STEP >= 3 ? jobRing() : ""}`;
+  $("dock").innerHTML = [["Tab", "INTERFACE"], ["W", "DRIVE"], ["X", "STOP"], ["Shift", "RCS"], ["Ctrl", "RADAR"]].map(([c, w]) => `<span class="dchip"><span class="cap">${c}</span>${w}</span>`).join("");
+  $("tab").style.display = tab ? "block" : "none";
+  if (tab) $("tab").innerHTML = paneHtml();
+  if (STEP === 0) L += lbl(1000, 470, "subtle sound per lost section; not played in this mock");
+  if (!tab && st && STEP >= 1) {
+    L += anchor("[data-testid=sos-obj]", 220, 4, st.running ? "objective counts the call down" : st.gate ? "why SOS cannot help" : "objective-style CALL SOS; opens Distress");
+    L += anchor("[data-testid=sos-mark]", -10, -20, "SOS mark on the speed chip");
+    L += anchor("[data-testid=sos-mark]", -10, 36, "mark word and trigger", "open");
+  }
+  if (STEP === 3) L += anchor(".jobring", 34, 4, "job ring", "cur");
+  if (STEP === 4 && notices) L += anchor("#notices .chip", 300, 4, "notice", "cur");
+  if (tab) {
+    L += anchor("[data-testid=distress]", -232, 2, "red block, one total, bill on hover");
+    L += anchorR("[data-testid=act] > :last-child", 10, 3, "action first");
+    L += anchor("#queue .bh", 110, 0, "one queue at the foot");
+  }
+  if (STEP === 6) L += lbl(1150, 110, "no queue line at the top");
+  $("labels").innerHTML = L;
+  $("mocklog").innerHTML = M.log.slice(0, 8).map(l => `<div>${l}</div>`).join("");
+  $("steps").innerHTML = STEPS.map((s, i) => `<button data-step="${i}" class="${i === STEP ? "on" : ""}">${s}</button>`).join("");
+  $("caption").textContent = CAPTION[STEP];
+  document.body.dataset.curStep = STEP;
+}
+document.addEventListener("click", ev => {
+  const t = ev.target;
+  if (t.closest("#mockbtn")) { const p = $("mockpanel"); p.style.display = p.style.display === "block" ? "none" : "block"; return; }
+  const sp = t.closest("[data-step]"); if (sp) { STEP = Number(sp.dataset.step); render(); return; }
+  if (t.closest("[data-open-distress]")) { STEP = 2; render(); return; }
+  if (t.name === "out") { OUT = t.value; STEP = Math.min(STEP, 4); KEY = ""; render(); return; }
+  const fl = t.closest("[data-fly]"); if (fl) { STEP = 6; prepare(); fly(Number(fl.dataset.fly)); render(); return; }
+  if ((STEP === 2 || STEP === 5) && paneClick(t)) {
+    if (STEP === 2 && M.call) { STEP = 3; KEY = OUT + "/3"; }
+    render(); return;
+  }
+});
+document.addEventListener("mouseover", ev => paneHover(ev, $("hover")));
+document.addEventListener("change", ev => { if (ev.target.id === "showlabels") document.body.classList.toggle("nolabels", !ev.target.checked); });
+render();
+window.__mock = { get step() { return STEP; }, setStep(s) { STEP = s; render(); } };
+window.__M = () => M;
+</script>
+</body>
+</html>

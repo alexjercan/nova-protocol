@@ -28,7 +28,7 @@ use nova_gameplay::prelude::{
 
 use super::prelude::{
     rescue_rebuild_chain, DockedPort, DockedShip, DockingSectionMarker, PlacedSectionLinkPoints,
-    RepairWorkType, SectionLinkPoints, ShipDesignSections, ShipRepairJobs,
+    SectionLinkPoints, ShipDesignSections, ShipRepairJobs,
 };
 
 /// The rescue call, its tick, cancel and end.
@@ -177,9 +177,8 @@ fn live_sections(world: &World, ship: Entity) -> Vec<(&str, PlacedSectionLinkPoi
 }
 
 /// The bill of a rescue of `ship` that rebuilds the lost design sections
-/// `chain`, at its hold and balance now. Parts running repair jobs hold
-/// back stay out of it, except those of a field rebuild of a `chain`
-/// section, which the rescue cancels.
+/// `chain`, at its hold and balance now. Parts the ship's jobs hold back
+/// ([`ShipRepairJobs::free_hold`]) stay out of it.
 ///
 /// # Panics
 ///
@@ -198,17 +197,7 @@ pub fn rescue_bill(world: &World, ship: Entity, chain: &[String]) -> RescueBill 
         .get::<ShipCredits>(ship)
         .unwrap_or_else(|| panic!("rescue_bill: ship {ship:?} has no ShipCredits"));
     let free = match world.get::<ShipRepairJobs>(ship) {
-        Some(jobs) => ShipRepairJobs(
-            jobs.0
-                .iter()
-                .filter(|job| match &job.work {
-                    RepairWorkType::FieldRebuild { section, .. } => !chain.contains(section),
-                    RepairWorkType::Plates { .. } => true,
-                })
-                .cloned()
-                .collect(),
-        )
-        .free_hold(own),
+        Some(jobs) => jobs.free_hold(own),
         None => own.clone(),
     };
     let recipes: Vec<_> = chain

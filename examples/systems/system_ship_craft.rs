@@ -358,7 +358,7 @@ mod walk {
     fn push_station_step(world: &mut World) {
         let player = player(world);
         let mut queue = ShipCraftQueue::default();
-        queue.push(&[station_step()]);
+        queue.push(&[station_step()], None);
         world.entity_mut(player).insert(queue);
         let now = world.resource::<Time>().elapsed_secs();
         world.insert_resource(ForcedAt(now));

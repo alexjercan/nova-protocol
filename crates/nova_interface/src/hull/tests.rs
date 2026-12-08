@@ -16,11 +16,23 @@ use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
     prelude::{Amount, AmountChanged, AmountField, Tooltip, VerbGate},
-    theme::{ActiveUiTheme, UiColorType},
-    widget::{ButtonCueType, TextFieldFocused, ThemedFill, ThemedImageTint},
+    theme::{
+        base::base_ui_themes, resolve_theme, ActiveUiTheme, UiColorType, HARDWARE_THEME_ID,
+        PHOSPHOR_THEME_ID,
+    },
+    widget::{ButtonCueType, TextFieldFocused, ThemedBorder, ThemedFill, ThemedImageTint},
 };
 
-use super::{app::*, delete::SectionDeleteRefusal, scene::*, sections::*, *};
+use super::{
+    app::*,
+    delete::{apply_hull_lost_remove_commands, SectionDeleteRefusal},
+    panel::{update_hull_section_views, HullSectionHead},
+    queue::{update_hull_queue, HullQueueRows},
+    rescue::{update_hull_rescue, HullRescueBill},
+    scene::*,
+    sections::*,
+    *,
+};
 use crate::{
     icons::{InterfaceIcons, SectionIconType},
     pane::InterfacePaneType,
@@ -133,21 +145,19 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
     // A scheduled system keeps one reader cursor, so each frame reads only its
     // own commands; a `run_system_once` reader would replay older ones.
-    app.add_systems(Update, apply_hull_section_commands);
+    app.add_systems(Update, apply_hull_recovery_commands);
     let (ship, hull, turret, thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
     let repair = |app: &mut App, targets: &[(Entity, u32)]| {
         for &(target, requested_plates) in targets {
-            app.world_mut().write_message(SectionRepairCommand {
-                target,
-                requested_plates,
-            });
+            let press = repair_press(app.world(), target, requested_plates);
+            app.world_mut().write_message(press);
         }
         app.update();
     };
@@ -165,10 +175,8 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
                 jobs.0
                     .iter()
                     .map(|job| match job.work {
-                        RepairWorkType::Plates {
-                            section, queued, ..
-                        } => (section, queued),
-                        RepairWorkType::FieldRebuild { .. } => panic!("no field rebuild here"),
+                        RepairWorkType::Plates { entity, queued, .. } => (entity, queued),
+                        RepairWorkType::Rebuild { .. } => unreachable!("a repair press"),
                     })
                     .collect()
             })
@@ -221,26 +229,28 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
         .entity(thruster)
         .contains::<IntegrityDisabledMarker>());
 
-    // Another ship's section, a ship root and a despawned entity: silent, and
-    // no job starts on either ship.
+    // Another ship's section and an id no section carries: silent, and no
+    // job starts on either ship.
     let other = app.world_mut().spawn((SpaceshipRootMarker, stock(4))).id();
-    let foreign = app
-        .world_mut()
-        .spawn((
-            SectionMarker,
-            HullSectionMarker,
-            SectionClass::Hull,
-            SectionCode("HULL-9".to_string()),
-            Health {
-                current: 40.0,
-                max: 100.0,
-            },
-            ChildOf(other),
-        ))
-        .id();
-    let gone = app.world_mut().spawn_empty().id();
-    app.world_mut().despawn(gone);
-    repair(&mut app, &[(foreign, 1), (ship, 1), (gone, 1)]);
+    app.world_mut().spawn((
+        SectionMarker,
+        HullSectionMarker,
+        SectionClass::Hull,
+        SectionCode("HULL-9".to_string()),
+        EntityId::new("foreign".to_string()),
+        Health {
+            current: 40.0,
+            max: 100.0,
+        },
+        ChildOf(other),
+    ));
+    for section in ["foreign", "gone"] {
+        app.world_mut().write_message(SectionRecoveryCommand {
+            section: section.to_string(),
+            ask: RecoveryAskType::Repair { plates: 1 },
+        });
+    }
+    app.update();
     assert!(app.world().get::<ShipRepairJobs>(other).is_none());
     assert_eq!(queued(&app).len(), 2);
 }
@@ -361,7 +371,7 @@ fn ship_pane_renders_blocks_and_selects_section() {
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
 
     let (_ship, hull, _turret, _thruster) = spawn_scripted_ship(app.world_mut());
@@ -422,6 +432,41 @@ fn ship_pane_renders_blocks_and_selects_section() {
     app.world_mut().run_system_once(hull_input).unwrap();
     let after = app.world().resource::<HullRuntime>().selected;
     assert!(after.is_some() && after != before, "] cycles the selection");
+
+    // After a lost section left the design and another was rebuilt, `]` and
+    // `[` each visit every live section once, each under its own code.
+    let (mut app, ship) = thruster_trio_app();
+    lose(&mut app, ship, &["thr_a", "thr_c"]);
+    app.world_mut().write_message(LostSectionRemoveCommand {
+        section: "thr_a".to_string(),
+    });
+    frames(&mut app);
+    dock_to_rebuild(&mut app, ship, "thr_c");
+    app.world_mut().write_message(SectionRecoveryCommand {
+        section: "thr_c".to_string(),
+        ask: RecoveryAskType::Rebuild,
+    });
+    frames(&mut app);
+    let mut live = ["core", "port", "thr_b", "thr_c"].map(|id| live_of(&mut app, ship, id));
+    live.sort();
+    for key in [KeyCode::BracketRight, KeyCode::BracketLeft] {
+        let mut visited = live.map(|_| {
+            let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+            keys.reset_all();
+            keys.press(key);
+            app.world_mut().run_system_once(hull_input).unwrap();
+            let selected = app.world().resource::<HullRuntime>().selected;
+            selected.expect("a section is selected")
+        });
+        let mut codes = visited.map(|section| {
+            let code = app.world().get::<SectionCode>(section);
+            code.expect("a live section has a code").0.clone()
+        });
+        visited.sort();
+        codes.sort();
+        assert_eq!(visited, live, "{key:?} visits each live section once");
+        assert_eq!(codes, ["DOCK-1", "HULL-1", "THR-2", "THR-3"]);
+    }
 }
 
 /// LMB is the blip-SELECT button (the `Button` widget's Primary activation),
@@ -451,7 +496,7 @@ fn ship_orbit_drag_is_rmb_only() {
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
 
     spawn_scripted_ship(app.world_mut());
@@ -525,7 +570,7 @@ fn the_desk_turn_keys_do_not_turn_the_ship_view() {
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
     spawn_scripted_ship(app.world_mut());
     app.world_mut()
@@ -575,7 +620,7 @@ fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
     app.add_systems(Update, hull_input);
     spawn_scripted_ship(app.world_mut());
@@ -666,7 +711,7 @@ fn a_captured_rebind_key_does_nothing_else() {
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
     app.add_message::<SectionInputBindingChanged>();
     app.add_systems(Update, (apply_hull_rebind, hull_input).chain());
@@ -812,7 +857,7 @@ fn offset_ship_app() -> (App, Entity, Entity, Entity) {
     app.init_resource::<ActiveUiTheme>();
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
 
     let (hull, turret, thruster) = spawn_offset_ship(app.world_mut());
@@ -827,7 +872,8 @@ fn offset_ship_app() -> (App, Entity, Entity, Entity) {
 /// gets a block in the schematic, and the block of a section taken away goes
 /// with it. The scene is built once at open, so without the
 /// reconcile the new section has a badge but no block, and the old block
-/// points at a despawned section.
+/// points at a despawned section. A section of the design taken away leaves a
+/// lost block, whose outline is dashed until it is picked.
 #[test]
 fn an_added_section_gets_a_block_and_a_removed_one_loses_it_while_the_pane_is_open() {
     let (mut app, hull, turret, _thruster) = offset_ship_app();
@@ -845,6 +891,17 @@ fn an_added_section_gets_a_block_and_a_removed_one_loses_it_while_the_pane_is_op
             SectionClass::Turret,
         ))
         .id();
+    app.world_mut()
+        .entity_mut(ship)
+        .insert(ShipDesignSections(vec![DesignSection {
+            id: "cube_b".to_string(),
+            position: Vec3::new(9.0, 2.0, -1.0),
+            rotation: Quat::IDENTITY,
+            config: SectionConfig {
+                base: BaseSectionConfig::default(),
+                kind: SectionKind::Hull(HullSectionConfig::default()),
+            },
+        }]));
     app.world_mut().entity_mut(turret).despawn();
     app.world_mut()
         .run_system_once(assign_section_codes)
@@ -866,6 +923,67 @@ fn an_added_section_gets_a_block_and_a_removed_one_loses_it_while_the_pane_is_op
         "the removed section has no block: {blocks:?}"
     );
     assert_eq!(blocks.len(), 3, "one block per live section: {blocks:?}");
+
+    // The line segments of the outline of each block of one kind.
+    fn segments<Block: Component>(app: &mut App) -> Vec<usize> {
+        let outlines: Vec<Handle<Mesh>> = app
+            .world_mut()
+            .query_filtered::<(&ChildOf, &Mesh3d), With<HullBlockOutline>>()
+            .iter(app.world())
+            .filter(|(parent, _)| app.world().get::<Block>(parent.0).is_some())
+            .map(|(_, mesh)| mesh.0.clone())
+            .collect();
+        let meshes = app.world().resource::<Assets<Mesh>>();
+        outlines
+            .iter()
+            .map(|mesh| meshes.get(mesh).expect("an outline mesh").count_vertices() / 2)
+            .collect()
+    }
+    assert_eq!(
+        segments::<HullBlock>(&mut app),
+        [12; 3],
+        "a live block's outline is its 12 edges"
+    );
+    assert_eq!(
+        segments::<HullLostBlock>(&mut app),
+        [60],
+        "a one-cell lost block cuts each edge into five dashes"
+    );
+
+    // The one lost block's outline: its entity, mesh and material.
+    let lost_outline = |app: &mut App| {
+        app.world_mut()
+            .query_filtered::<(Entity, &ChildOf, &Mesh3d, &MeshMaterial3d<StandardMaterial>), With<HullBlockOutline>>()
+            .iter(app.world())
+            .find(|(_, parent, ..)| app.world().get::<HullLostBlock>(parent.0).is_some())
+            .map(|(outline, _, mesh, material)| (outline, mesh.0.clone(), material.0.clone()))
+            .expect("the lost block has an outline")
+    };
+    let (outline, ..) = lost_outline(&mut app);
+    app.world_mut().resource_mut::<HullRuntime>().selected_lost = Some("cube_b".to_string());
+    app.world_mut().run_system_once(update_hull_blocks).unwrap();
+    let runtime = app.world().resource::<HullRuntime>();
+    let picked = (
+        outline,
+        runtime.edge_mesh.clone().expect("the solid edges"),
+        runtime
+            .mat_outline_selected
+            .clone()
+            .expect("the selected outline"),
+    );
+    assert_eq!(
+        lost_outline(&mut app),
+        picked,
+        "a picked lost block keeps its outline, solid and selected"
+    );
+
+    app.world_mut().resource_mut::<HullRuntime>().selected_lost = None;
+    app.world_mut().run_system_once(update_hull_blocks).unwrap();
+    assert_eq!(
+        segments::<HullLostBlock>(&mut app),
+        [60],
+        "unpicked, the outline is dashed again"
+    );
 }
 
 fn ship_orbit(app: &mut App) -> HullOrbit {
@@ -1107,10 +1225,12 @@ fn mate_overlay_is_derived_from_live_section_link_points() {
 }
 
 #[test]
-fn block_fill_follows_family_not_status() {
-    // The block FILL names the section family, never its status: a critical
-    // turret and a healthy turret share one fill handle, and the hull has its
-    // own.
+fn block_fill_follows_health_tone() {
+    // The block FILL names the section's health, not its family: a critical
+    // turret differs from a healthy one and shares one fill handle with a
+    // critical thruster. The hull is fainter, so it is not the one compared;
+    // a damaged or critical plate is denser than a healthy one.
+    // A theme switch repaints the open view's fills in place, both ways.
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, StatesPlugin, AssetPlugin::default()));
     app.init_asset::<Image>();
@@ -1148,14 +1268,15 @@ fn block_fill_follows_family_not_status() {
             ChildOf(ship),
         )
     };
-    let hull = app
+    let thruster = app
         .world_mut()
         .spawn((
-            section("Block Hull", "cube_a", Vec3::ZERO),
-            HullSectionMarker,
-            SectionClass::Hull,
+            section("Block Drive", "cube_a", Vec3::ZERO),
+            ThrusterSectionMarker,
+            SectionClass::Thruster,
+            // 20/100 = critical.
             Health {
-                current: 100.0,
+                current: 20.0,
                 max: 100.0,
             },
         ))
@@ -1193,10 +1314,24 @@ fn block_fill_follows_family_not_status() {
             },
         ))
         .id();
+    let damaged_plate = app
+        .world_mut()
+        .spawn((
+            section("Keel plate", "cube_d", Vec3::new(0.0, 3.0, 0.0)),
+            HullSectionMarker,
+            SectionClass::Hull,
+            Health {
+                current: 50.0,
+                max: 100.0,
+            },
+        ))
+        .id();
     app.world_mut()
         .run_system_once(assign_section_codes)
         .unwrap();
-    app.world_mut().run_system_once(manage_hull_scene).unwrap();
+    // Scheduled, not run once: the repaint reads the theme's change tick.
+    app.add_systems(Update, manage_hull_scene);
+    app.update();
 
     let fill_of = |app: &mut App, sect: Entity| -> Handle<StandardMaterial> {
         app.world_mut()
@@ -1206,14 +1341,86 @@ fn block_fill_follows_family_not_status() {
             .map(|(_, m)| m.0.clone())
             .expect("block fill for section")
     };
-    let hull_fill = fill_of(&mut app, hull);
     let turret_fill = fill_of(&mut app, turret);
-    assert_eq!(
+    assert_ne!(
         turret_fill,
         fill_of(&mut app, healthy_turret),
-        "a critical turret's fill is the SAME handle as a healthy turret's",
+        "a critical turret's fill is not a healthy turret's",
     );
-    assert_ne!(hull_fill, turret_fill, "a turret's fill is not the hull's");
+    assert_eq!(
+        turret_fill,
+        fill_of(&mut app, thruster),
+        "a critical turret's fill is the SAME handle as a critical thruster's",
+    );
+
+    let color_of = |app: &App, handle: &Handle<StandardMaterial>| {
+        app.world()
+            .resource::<Assets<StandardMaterial>>()
+            .get(handle)
+            .expect("a Hull material")
+            .base_color
+    };
+    let healthy_fill = fill_of(&mut app, healthy_turret);
+    let healthy_block = app.world().resource::<HullRuntime>().blocks[&healthy_turret];
+    let alpha = SectionIconType::Weapon.block_alpha();
+    let plate_fill = fill_of(&mut app, damaged_plate);
+    for (family, tone, want) in [
+        (SectionIconType::Hull, UiColorType::Text, 0.22),
+        (SectionIconType::Hull, UiColorType::Accent, 0.35),
+        (SectionIconType::Hull, UiColorType::Danger, 0.35),
+        (SectionIconType::Hull, UiColorType::TextMuted, 0.22),
+        (SectionIconType::Weapon, UiColorType::Accent, 0.5),
+        (SectionIconType::Weapon, UiColorType::Danger, 0.5),
+    ] {
+        assert_eq!(
+            block_fill_alpha(family, tone),
+            want,
+            "{family:?} in {tone:?}"
+        );
+    }
+    for id in [PHOSPHOR_THEME_ID, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID] {
+        let theme = resolve_theme(id, &base_ui_themes()).expect("a base theme");
+        app.insert_resource(theme.clone());
+        app.update();
+
+        let runtime = app.world().resource::<HullRuntime>();
+        assert_eq!(
+            runtime.blocks[&healthy_turret], healthy_block,
+            "{id}: a theme switch keeps the blocks"
+        );
+        let lost = runtime.mat_lost.clone().expect("the lost fill");
+        let station = runtime.mat_station.clone().expect("the station outline");
+        assert_eq!(
+            fill_of(&mut app, healthy_turret),
+            healthy_fill,
+            "{id}: the block keeps its material"
+        );
+        assert_eq!(
+            color_of(&app, &healthy_fill),
+            theme.color_alpha(UiColorType::Text, alpha),
+            "{id}: a healthy fill is the theme's Text"
+        );
+        assert_eq!(
+            color_of(&app, &plate_fill),
+            theme.color_alpha(UiColorType::Accent, 0.35),
+            "{id}: a damaged hull plate wears the denser fill"
+        );
+        assert_eq!(
+            color_of(&app, &turret_fill),
+            theme.color_alpha(UiColorType::Danger, alpha),
+            "{id}: a critical fill is the theme's Danger"
+        );
+        assert_eq!(
+            color_of(&app, &station),
+            theme.color_alpha(UiColorType::TextSecondary, 0.45),
+            "{id}: the station outline follows the theme"
+        );
+        assert_eq!(
+            color_of(&app, &lost),
+            theme.color_alpha(UiColorType::Shadow, 0.5),
+            "{id}: a lost fill is translucent Shadow"
+        );
+    }
 }
 
 /// While a part is held, the block it aims at wears an opaque fill and an
@@ -1228,6 +1435,7 @@ fn a_held_part_draws_its_target_block_and_face_opaque() {
         .insert_resource(HeldPart(Some("pdc".to_string())));
     *app.world_mut().resource_mut::<HullPlacementPreview>() = HullPlacementPreview {
         hovered: Some(hull),
+        hovered_lost: None,
         placement: Some(HullPlacement {
             section: "cube_a".to_string(),
             point: "east".to_string(),
@@ -1303,8 +1511,8 @@ fn a_held_part_draws_its_target_block_and_face_opaque() {
 
 /// While a delete of the selection is refused as a split, the blocks of the
 /// sections that would come off the dock wear the Danger fill and every other
-/// block keeps its family fill. The frame the verdict clears, the cut-off
-/// blocks go back to their family fill.
+/// block keeps its tone fill. The frame the verdict clears, the cut-off
+/// blocks go back to their tone fill.
 #[test]
 fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
     let (mut app, hull, turret, _thruster) = offset_ship_app();
@@ -1317,18 +1525,15 @@ fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
             .map(|(_, material)| material.0.clone())
             .expect("a block per section")
     };
-    let turret_family = fill_of(&mut app, turret);
-    let hull_family = fill_of(&mut app, hull);
+    let turret_tone = fill_of(&mut app, turret);
+    let hull_tone = fill_of(&mut app, hull);
     let danger = app
         .world()
         .resource::<HullRuntime>()
         .mat_fill_severed
         .clone()
         .expect("the scene built the severed fill");
-    assert_ne!(
-        turret_family, danger,
-        "the family fill is not the Danger fill"
-    );
+    assert_ne!(turret_tone, danger, "the tone fill is not the Danger fill");
 
     app.world_mut().resource_mut::<HullRuntime>().delete_verdict =
         Some(Err(SectionDeleteRefusal {
@@ -1347,8 +1552,8 @@ fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
     );
     assert_eq!(
         fill_of(&mut app, hull),
-        hull_family,
-        "a block that keeps the dock keeps its family fill"
+        hull_tone,
+        "a block that keeps the dock keeps its tone fill"
     );
 
     app.world_mut().resource_mut::<HullRuntime>().delete_verdict =
@@ -1358,8 +1563,8 @@ fn a_split_delete_paints_the_cut_off_blocks_danger_and_restores_them() {
         .unwrap();
     assert_eq!(
         fill_of(&mut app, turret),
-        turret_family,
-        "the verdict cleared: the block is back on its family fill"
+        turret_tone,
+        "the verdict cleared: the block is back on its tone fill"
     );
 }
 
@@ -1424,6 +1629,61 @@ fn badge_shows_family_icon_status_pip_and_code() {
         vec!["PDC-1".to_string()],
         "the label carries only the code"
     );
+
+    // The pip's fill, its ring and the icon's tint of one badge.
+    let paint_of = |app: &App, badge: Entity| {
+        let children = app.world().get::<Children>(badge).expect("badge children");
+        let pip = children
+            .iter()
+            .find(|child| app.world().get::<HullStatusPip>(*child).is_some())
+            .expect("the badge has a status pip");
+        let ring = app.world().get::<ThemedBorder>(pip).expect("a pip ring");
+        (
+            app.world()
+                .get::<ThemedFill>(pip)
+                .expect("a pip fill")
+                .color,
+            (ring.color, ring.alpha),
+            children
+                .iter()
+                .find_map(|child| app.world().get::<ThemedImageTint>(child))
+                .expect("the family icon")
+                .color,
+        )
+    };
+    let (_, (_, critical_ring), _) = paint_of(&app, blip);
+    assert_eq!(critical_ring, 0.0, "a critical pip has no ring");
+
+    let mut neutralized = view_fixture(SectionClass::Turret, None);
+    neutralized.zero_health = true;
+    let lost = HullLostBlock {
+        section: "bow_gun".to_string(),
+        code: "PDC-2".to_string(),
+        family: SectionIconType::Weapon,
+        local: Transform::default(),
+        half_extents: Vec3::ONE,
+    };
+    let badges = app
+        .world_mut()
+        .run_system_once(move |mut commands: Commands| {
+            let icons = InterfaceIcons::blank();
+            [
+                spawn_hull_blip(&mut commands, viewport, &neutralized, &icons),
+                spawn_lost_blip(&mut commands, viewport, &lost, &icons),
+            ]
+        })
+        .unwrap();
+    for badge in badges {
+        assert_eq!(
+            paint_of(&app, badge),
+            (
+                UiColorType::Shadow,
+                (UiColorType::Highlight, 0.7),
+                UiColorType::TextSecondary
+            ),
+            "a neutralized or lost badge is dark, ringed and muted"
+        );
+    }
 }
 
 #[test]
@@ -1496,7 +1756,7 @@ fn panel_action_state_gates_repair() {
 
 #[test]
 fn panel_buttons_raise_section_repair_command() {
-    // Each button's `Activate` observer routes a SectionRepairCommand for the
+    // Each button's `Activate` observer routes a SectionRecoveryCommand for the
     // selected section, or arms a rebind, and the button clicks once - but only
     // when the panel marked that action enabled, which it shows as
     // `InteractionDisabled`. A disabled press stays silent. Pins every button
@@ -1511,11 +1771,11 @@ fn panel_buttons_raise_section_repair_command() {
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
     // A scheduled handler keeps one reader cursor, so a spent repair is never
     // replayed by a later step.
-    app.add_systems(Update, apply_hull_section_commands);
+    app.add_systems(Update, apply_hull_recovery_commands);
     hear_ui_cues(&mut app);
     let (ship, hull, turret, _thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut()
@@ -1568,8 +1828,8 @@ fn panel_buttons_raise_section_repair_command() {
     assert!(
         app.world()
             .get::<ShipRepairJobs>(ship)
-            .is_some_and(|jobs| jobs.get(&RepairJobKey::Section(hull)).is_some()),
-        "an enabled repair button routes through the SectionRepairCommand seam",
+            .is_some_and(|jobs| jobs.0.iter().any(|job| job.entity() == Some(hull))),
+        "an enabled repair button routes through the SectionRecoveryCommand stream",
     );
     app.world_mut().flush();
     assert_eq!(take_cues(&mut app), [UiSfx::MenuSelect]);
@@ -1638,8 +1898,9 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
     app.init_resource::<NovaOsCloseTransition>();
     app.insert_resource(InterfacePaneType::Hull);
     app.insert_resource(InterfaceIcons::blank());
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
+    app.add_message::<LostSectionRemoveCommand>();
     app.add_systems(Update, update_hull_panel);
     let (_, _, turret, _) = spawn_scripted_ship(app.world_mut());
     app.world_mut()
@@ -2260,7 +2521,7 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
         .world_mut()
         .query::<&Tooltip>()
         .iter(app.world())
-        .any(|tooltip| tooltip.0 == "Hull plate\nShort, have 0");
+        .any(|tooltip| tooltip.0 == "Hull plate\nHave 0\nMissing 1");
     assert!(
         ["x", "1", "80%", "100%"]
             .iter()
@@ -2297,7 +2558,7 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
 
 #[test]
 fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
-    // A repair processed by `apply_hull_section_commands` starts a job on the
+    // A repair processed by `apply_hull_recovery_commands` starts a job on the
     // section but leaves `requested_plates` untouched; the panel hides the
     // form, and its field lets go of the keyboard, while the Repairs block
     // shows the job.
@@ -2312,9 +2573,9 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
     app.insert_resource(nova_input::prelude::InputBindings::from_actions(
         flight_bindings(),
     ));
-    app.add_message::<SectionRepairCommand>();
+    app.add_message::<SectionRecoveryCommand>();
     app.add_message::<SectionDeleteCommand>();
-    app.add_systems(Update, apply_hull_section_commands);
+    app.add_systems(Update, apply_hull_recovery_commands);
     let (ship, hull, _turret, _thruster) = spawn_scripted_ship(app.world_mut());
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &items,
@@ -2342,15 +2603,13 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
         runtime.requested_plates = Some(1);
     }
     // Hull starts at 80/100: one plate (20 HP) fills it exactly.
-    app.world_mut().write_message(SectionRepairCommand {
-        target: hull,
-        requested_plates: 1,
-    });
+    let press = repair_press(app.world(), hull, 1);
+    app.world_mut().write_message(press);
     app.update();
     assert!(app
         .world()
         .get::<ShipRepairJobs>(ship)
-        .is_some_and(|jobs| jobs.get(&RepairJobKey::Section(hull)).is_some()));
+        .is_some_and(|jobs| jobs.0.iter().any(|job| job.entity() == Some(hull))));
     assert_eq!(
         app.world().resource::<HullRuntime>().requested_plates,
         Some(1),
@@ -2962,4 +3221,385 @@ fn a_run_that_hides_refit_shows_no_catalogue_switch_or_refit_while_docked_at_a_r
             "the station's refit, Refit shown: {refits}"
         );
     }
+}
+
+/// The undocked player ship with a hull, a port above it and three thrusters
+/// round it (`thr_a`, `thr_b`, `thr_c`), under the real spaceship observers and
+/// the Hull pane's code, apply, scene, badge and job row systems.
+fn thruster_trio_app() -> (App, Entity) {
+    use nova_scenario::prelude::{
+        spaceship_scenario_object, PlayerControllerConfig, SectionSource, ShipDesign,
+        ShipDesignSource, SpaceshipConfig, SpaceshipController, SpaceshipPlugin,
+        SpaceshipSectionConfig,
+    };
+
+    let mut app = App::new();
+    app.add_plugins((
+        MinimalPlugins,
+        StatesPlugin,
+        AssetPlugin::default(),
+        InputPlugin,
+        SpaceshipPlugin,
+    ));
+    app.init_asset::<Font>();
+    app.init_asset::<Image>();
+    app.init_asset::<Mesh>();
+    app.init_asset::<StandardMaterial>();
+    app.insert_state(PauseStates::Interface);
+    app.register_input_actions(crate::bindings::interface_bindings());
+    app.init_resource::<HullRuntime>();
+    app.init_resource::<HullViewSubject>();
+    app.init_resource::<HeldPart>();
+    app.init_resource::<HullPartPreview>();
+    app.init_resource::<HullPlacementPreview>();
+    app.init_resource::<ActiveUiTheme>();
+    app.init_resource::<NovaOsCloseTransition>();
+    app.insert_resource(InterfacePaneType::Hull);
+    app.insert_resource(InterfaceIcons::blank());
+    app.insert_resource(test_items());
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
+    app.add_message::<SectionRecoveryCommand>();
+    app.add_message::<SectionDeleteCommand>();
+    app.add_message::<LostSectionRemoveCommand>();
+    app.add_systems(
+        Update,
+        (
+            assign_section_codes,
+            apply_hull_recovery_commands,
+            rebuild_pending_sections,
+            apply_hull_lost_remove_commands,
+            manage_hull_scene,
+            project_hull_blips,
+            update_hull_queue,
+        )
+            .chain(),
+    );
+    app.world_mut().spawn((HullViewportMarker, Node::default()));
+    app.world_mut()
+        .spawn((HullQueueRows::default(), Node::default()));
+
+    let part = |id: &str, kind: SectionKind, position: Vec3| SpaceshipSectionConfig {
+        id: id.to_string(),
+        position,
+        rotation: Quat::IDENTITY,
+        source: SectionSource::Inline(SectionConfig {
+            base: BaseSectionConfig {
+                id: id.to_string(),
+                name: id.to_string(),
+                health: 100.0,
+                link_points: [
+                    ("px", Vec3::X),
+                    ("nx", Vec3::NEG_X),
+                    ("py", Vec3::Y),
+                    ("ny", Vec3::NEG_Y),
+                    ("pz", Vec3::Z),
+                    ("nz", Vec3::NEG_Z),
+                ]
+                .map(|(id, normal)| LinkPoint {
+                    id: id.to_string(),
+                    position: normal * 0.5,
+                    normal,
+                    skin: LinkPointSkinType::Clad,
+                })
+                .to_vec(),
+                ..default()
+            },
+            kind,
+        }),
+    };
+    let thruster = |id: &str, position: Vec3| {
+        let config = ThrusterSectionConfig {
+            magnitude: 1000.0,
+            ..default()
+        };
+        part(id, SectionKind::Thruster(config), position)
+    };
+    let sections = vec![
+        part(
+            "core",
+            SectionKind::Hull(HullSectionConfig::default()),
+            Vec3::ZERO,
+        ),
+        part(
+            "port",
+            SectionKind::Docking(DockingSectionConfig::default()),
+            Vec3::Y,
+        ),
+        thruster("thr_a", Vec3::NEG_X),
+        thruster("thr_b", Vec3::X),
+        thruster("thr_c", Vec3::Z),
+    ];
+    let ship = app
+        .world_mut()
+        .spawn((
+            Transform::default(),
+            spaceship_scenario_object(SpaceshipConfig {
+                design: ShipDesignSource::Inline(ShipDesign {
+                    sections,
+                    ..default()
+                }),
+                controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+                ..default()
+            }),
+        ))
+        .id();
+    let hold = ShipInventory::new(
+        &test_items(),
+        1_000_000,
+        [(ItemDesignId::from(ItemRoleType::HullPlate), 20)],
+    );
+    app.world_mut().entity_mut(ship).insert((
+        EntityId::new("player"),
+        Health::new(500.0),
+        hold,
+        ShipCredits(1_000),
+        ShipInventoryReports::default(),
+    ));
+    frames(&mut app);
+    (app, ship)
+}
+
+fn frames(app: &mut App) {
+    for _ in 0..3 {
+        app.update();
+    }
+}
+
+/// The live section of `ship` with design id `id`.
+fn live_of(app: &mut App, ship: Entity, id: &str) -> Entity {
+    app.world_mut()
+        .query_filtered::<(Entity, &EntityId, &ChildOf), With<SectionMarker>>()
+        .iter(app.world())
+        .find_map(|(entity, found, child)| {
+            (found.0 == id && child.parent() == ship).then_some(entity)
+        })
+        .unwrap_or_else(|| panic!("'{id}' is live"))
+}
+
+fn lose(app: &mut App, ship: Entity, ids: &[&str]) {
+    for id in ids {
+        let section = live_of(app, ship, id);
+        app.world_mut().entity_mut(section).despawn();
+    }
+    frames(app);
+}
+
+/// Dock `ship` by its port with a living station that rebuilds `builds`.
+fn dock_to_rebuild(app: &mut App, ship: Entity, builds: &str) {
+    let port = live_of(app, ship, "port");
+    let world = app.world_mut();
+    let station = world
+        .spawn((
+            SpaceshipRootMarker,
+            StationMarker,
+            StationServices(vec![StationServiceType::Rebuild]),
+            StationBuilds(vec![builds.to_string()]),
+            ShipInventory::new(&test_items(), 1_000_000, []),
+            ShipCredits(1_000),
+            ShipInventoryReports::default(),
+        ))
+        .id();
+    let station_port = world.spawn(ChildOf(station)).id();
+    let connection = world
+        .spawn(DockingConnection {
+            first_ship: ship,
+            first_section: port,
+            second_ship: station,
+            second_section: station_port,
+            helm: DockedHelmType::Neutral,
+            measurement_fault: false,
+        })
+        .id();
+    world.entity_mut(ship).insert(DockedShip {
+        connection,
+        helm: Quat::IDENTITY,
+        drives: false,
+    });
+}
+
+/// The code each thruster badge of the view spells, live and lost, sorted.
+fn thruster_badges(app: &mut App) -> Vec<String> {
+    let badges: Vec<Entity> = app
+        .world_mut()
+        .query_filtered::<Entity, Or<(With<HullBlip>, With<HullLostBlip>)>>()
+        .iter(app.world())
+        .collect();
+    let world = app.world();
+    let mut codes: Vec<String> = badges
+        .into_iter()
+        .flat_map(|badge| world.get::<Children>(badge).into_iter().flatten())
+        .filter(|child| world.get::<HullBlipLabel>(**child).is_some())
+        .flat_map(|label| world.get::<Children>(*label).into_iter().flatten())
+        .filter_map(|text| world.get::<Text>(*text).map(|text| text.0.clone()))
+        .filter(|code| code.starts_with("THR-"))
+        .collect();
+    codes.sort();
+    codes
+}
+
+/// A Repair press of `plates` plates on live section `target`, named by its
+/// design id as the pane's writers name it.
+fn repair_press(world: &World, target: Entity, plates: u32) -> SectionRecoveryCommand {
+    SectionRecoveryCommand {
+        section: world
+            .get::<EntityId>(target)
+            .expect("a live section has an id")
+            .0
+            .clone(),
+        ask: RecoveryAskType::Repair { plates },
+    }
+}
+
+/// Damage the live sections `ids` of `ship` and start a plate repair on each.
+fn repair(app: &mut App, ship: Entity, ids: &[&str]) {
+    for id in ids {
+        let section = live_of(app, ship, id);
+        app.world_mut()
+            .get_mut::<Health>(section)
+            .expect("a section has health")
+            .current = 40.0;
+        let press = repair_press(app.world(), section, 1);
+        app.world_mut().write_message(press);
+    }
+    frames(app);
+}
+
+/// The Cancel buttons of the In progress rows, by name.
+fn cancel_buttons(app: &mut App) -> Vec<(String, Entity)> {
+    let mut buttons: Vec<(String, Entity)> = app
+        .world_mut()
+        .query::<(&Name, Entity)>()
+        .iter(app.world())
+        .filter(|(name, _)| name.as_str().starts_with("HullRepairCancel-"))
+        .map(|(name, entity)| (name.as_str().to_string(), entity))
+        .collect();
+    buttons.sort();
+    buttons
+}
+
+/// The section ids the Cancel buttons asked to cancel.
+#[derive(Resource, Default)]
+struct Cancelled(Vec<String>);
+
+/// Record each cancel request and end its job, as the ship's observer does.
+fn record_cancels(app: &mut App) {
+    app.init_resource::<Cancelled>();
+    app.add_observer(
+        |request: On<RepairJobCancelRequest>,
+         mut cancelled: ResMut<Cancelled>,
+         mut q_jobs: Query<&mut ShipRepairJobs>| {
+            cancelled.0.push(request.section.clone());
+            q_jobs
+                .get_mut(request.entity)
+                .expect("the ship has jobs")
+                .0
+                .retain(|job| job.section != request.section);
+        },
+    );
+}
+
+/// Press the Cancel named `name` and return the section its request named.
+fn cancel(app: &mut App, name: &str) -> String {
+    let button = cancel_buttons(app)
+        .into_iter()
+        .find_map(|(found, entity)| (found == name).then_some(entity))
+        .unwrap_or_else(|| panic!("no {name}"));
+    app.world_mut().trigger(Activate { entity: button });
+    app.world_mut().flush();
+    frames(app);
+    app.world_mut()
+        .resource_mut::<Cancelled>()
+        .0
+        .pop()
+        .expect("Cancel asks")
+}
+
+/// Thrusters `a < b < c` with `a` and `c` lost and `b` live as `THR-2`:
+/// removing `a` leaves one code on each badge. The rebuilt `c` keeps the code
+/// its lost block showed, and each Cancel names and cancels its own job.
+#[test]
+fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
+    use nova_events::prelude::{GeneratedBodyId, Meters3, SectorCoord};
+    use nova_scenario::prelude::{OpenWorldSession, StartRoleDesignId, StartingStation};
+
+    let (mut app, ship) = thruster_trio_app();
+    record_cancels(&mut app);
+    assert_eq!(thruster_badges(&mut app), ["THR-1", "THR-2", "THR-3"]);
+    lose(&mut app, ship, &["thr_a", "thr_c"]);
+    app.world_mut().write_message(LostSectionRemoveCommand {
+        section: "thr_a".to_string(),
+    });
+    frames(&mut app);
+    assert_eq!(
+        thruster_badges(&mut app),
+        ["THR-2", "THR-3"],
+        "every badge keeps its own code"
+    );
+
+    // Design order would code the lost `c` THR-2. Its head and its line of
+    // the rescue bill read THR-3, as its badge does.
+    let design = app.world().get::<ShipDesignSections>(ship);
+    let by_order = design_section_code(design.expect("a design"), "thr_c");
+    assert_eq!(by_order.as_deref(), Some("THR-2"));
+    let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
+    runtime.selected = None;
+    runtime.selected_lost = Some("thr_c".to_string());
+    app.world_mut().spawn(HullSectionHead::default());
+    app.world_mut()
+        .run_system_once(update_hull_section_views)
+        .unwrap();
+    let head_texts = texts_under::<HullSectionHead>(&mut app);
+    assert!(head_texts.contains(&"THR-3".to_string()), "{head_texts:?}");
+    app.world_mut().resource_mut::<HullRuntime>().selected_lost = None;
+    // With `b` out of action the ship has no drive, so a rescue rebuilds `c`.
+    let b = live_of(&mut app, ship, "thr_b");
+    app.world_mut().entity_mut(b).insert(SectionInactiveMarker);
+    app.insert_resource(OpenWorldSession {
+        seed: 7,
+        role: StartRoleDesignId::from("industrial"),
+        start: StartingStation {
+            id: GeneratedBodyId::new(SectorCoord::new(2, 0, -1), "cluster_station", 0),
+            position: Meters3::ZERO,
+            spawn: Meters3::ZERO,
+        },
+    });
+    let bill = app
+        .world_mut()
+        .spawn((HullRescueBill, Tooltip::default()))
+        .id();
+    update_hull_rescue(app.world_mut());
+    let bill = &app.world().get::<Tooltip>(bill).expect("a bill").0;
+    assert!(bill.contains("Rebuild THR-3 "), "{bill}");
+    app.world_mut()
+        .entity_mut(b)
+        .remove::<SectionInactiveMarker>();
+    app.world_mut().remove_resource::<OpenWorldSession>();
+
+    repair(&mut app, ship, &["thr_b"]);
+    assert_eq!(cancel(&mut app, "HullRepairCancel-THR-2"), "thr_b");
+    assert!(cancel_buttons(&mut app).is_empty());
+
+    dock_to_rebuild(&mut app, ship, "thr_c");
+    app.world_mut().write_message(SectionRecoveryCommand {
+        section: "thr_c".to_string(),
+        ask: RecoveryAskType::Rebuild,
+    });
+    frames(&mut app);
+    let c = live_of(&mut app, ship, "thr_c");
+    assert_eq!(thruster_badges(&mut app), ["THR-2", "THR-3"]);
+    assert_eq!(
+        app.world().get::<SectionCode>(c),
+        Some(&SectionCode("THR-3".to_string())),
+        "the rebuilt section keeps its code"
+    );
+
+    repair(&mut app, ship, &["thr_b", "thr_c"]);
+    let names: Vec<String> = cancel_buttons(&mut app)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(names, ["HullRepairCancel-THR-2", "HullRepairCancel-THR-3"]);
+    assert_eq!(cancel(&mut app, "HullRepairCancel-THR-3"), "thr_c");
+    assert_eq!(cancel(&mut app, "HullRepairCancel-THR-2"), "thr_b");
+    assert!(cancel_buttons(&mut app).is_empty());
 }

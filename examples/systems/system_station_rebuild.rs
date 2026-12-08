@@ -5,10 +5,11 @@
 //! a hull block, a port on its nose, a drive on its tail and two PDCs: `pdc_a`
 //! on the controller's top and `pdc_b` on its starboard face, both away from
 //! the dock face. The player rebinds `pdc_a` and loses it, docks at the living
-//! station, opens the Hull pane and clicks Rebuild on the lost list. The
-//! player's hold covers the panel and one mechanism; the frame and the
-//! other mechanism are bought from the station's stock at ask. Then the player undocks
-//! and the hull is frozen and thawed the way a retiring cell does it.
+//! station, opens the Hull pane, picks the black `PDC-1` block's badge and
+//! clicks Rebuild. The player's hold covers the panel and one mechanism; the
+//! frame and the other mechanism are bought from the station's stock at ask.
+//! Then the player undocks and the hull is frozen and thawed the way a
+//! retiring cell does it.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
@@ -257,7 +258,7 @@ mod walk {
     /// How close a teleported hull must settle to its berth, and how slow.
     const BERTH_TOLERANCE: f32 = 0.05;
     const BERTH_REST: f32 = 0.01;
-    /// Frames the Hull pane gets to build its panel and list.
+    /// Frames the Hull pane gets to build its panel and view.
     const SETTLE_FRAMES: u32 = 10;
 
     /// What the run saw and recorded between beats.
@@ -754,7 +755,7 @@ mod walk {
         .add()
         .click_named(
             "station rebuild: pick the lost pdc_a",
-            &format!("HullMissing-{LOST_CODE}"),
+            &format!("HullLost-{LOST_CODE}"),
             ui_node_present(lost_button.clone()),
             SESSION_SECS,
         )

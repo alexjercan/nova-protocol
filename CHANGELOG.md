@@ -19,7 +19,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 - Hull pane repairs are now timed jobs: one hull plate every 4 s of game time, spent as it is fitted. Jobs on several sections run side by side; Tab and pause hold them; Cancel keeps fitted plates.
 - A ship with no drive, computer or free port can call SOS from the Hull pane. After 20 s of game time the nearest station that admits you bills 200 cr plus parts, rebuilds them and docks you.
-- A saved Open World now keeps running repair jobs, an SOS call, the craft queue and running repair kits, and a Load resumes them.
+- A saved Open World now keeps running repair jobs, pending rebuilds, an SOS call, the craft queue and running repair kits, and a Load resumes them.
+- Docked, Rebuild short of parts a craft here makes starts a job: it queues the missing parts and rebuilds once docked where it rebuilds with the parts and price. Cancel drops crafts no other job needs.
 - **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
 - Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship recipes run in flight; Station steps wait for a docked Craft station. Cancel refunds items.
 - **(breaking)** Crafting tree: ore refines into 7 materials; ships assemble parts, ammo and kits. A station crafts every station recipe up to its tier, from its advancement.
@@ -85,7 +86,6 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Ships & Sections
 
 - A whole light hull, basic thruster or mining beam gives back 1 panel, nozzle or capacitor when removed, stripped or shot off. Recipe field `strip_keep` names the part; without it, no minimum.
-- Undocked, a lost section rebuilds in the field from its recipe parts in the hold, with no credits, 5 s a part (20 s at least). A lost docking port no longer ends docking for good.
 - T3 Capital hulls research opens the Capital Bulkhead, a hull cell with 300 health and 1.5 t against the Reinforced Hull's 200 and 1 t. Generated ships can mount it.
 - The Interceptor flies five drives, up from three: the fastest armed start. The Patrol Picket gains a third drive and six hull cells, and stays the lightest armed start.
 - New look for the six start hulls, each in its own style and colour: a pusher tug with a bow boom, a fork-bowed hauler, a necked freighter, a dart interceptor, a hammerhead raider and a tower picket.
@@ -110,7 +110,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** An `OnResume` handler must be `once: true`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.
 - Each item has at most one recipe: lint, then load, refuse a mod recipe for an output another recipe makes. Replace a base recipe by its id.
 - **(breaking)** A `CargoIntake` section replaces `detection_range` with `pull_range` (m) and needs `pull_speed` (m/s). Lint requires `capture_gap < pull_range`.
-- `OnRepaired` now fires when a repair job ends, with every plate it fitted. `OnRebuilt` also fires for a field rebuild, with `price_cr: 0` and no `OnCreditsChanged`.
+- `OnRepaired` now fires when a repair job ends, with every plate it fitted.
 - `OnCreditsChanged` gains cause `Rescue`: an SOS rescue takes its charge in one change at the answer. Its `OnRebuilt` events carry hold parts and each section's share.
 - New base styles `scrap` and `patrol`, worn by the Raider and the Patrol Picket. Each lists fixtures of other base kits under its own palette and greeble rules.
 - New content kind `Palette`: a finish per role and for stations, `greeble_density` and `accents`. Lint refuses a hue near key magenta, an unknown accent, and under 8 palettes. The editor makes them.
@@ -156,8 +156,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Ship tab is now Hull, so it no longer reads like Ships. Its keys are `hull_*` and its Controls group HULL; a rebind saved under `ship_*` carries over.
 - Lessons: a click on Basic Training selects it and shows the course; its Start button launches it. Before, one click on the row started the course.
 - The Jobs pane lists every goal step, `GOAL-1`, `GOAL-2`, with meter, reward and Hand in, docked or in flight. The HUD notice posts `GOAL-1 done: hand in`, then `GOAL-1 PAID 3,000 CR`.
-- The Hull pane lists running repairs with a bar, the time left and Cancel. In flight the speed chip shows the first job, and a notice says how each one ends.
-- The Hull pane's Distress block tags why the ship is stranded and shows what a rescue costs, then shows the call with Cancel. The speed chip shows a red SOS icon; a notice says how it ends.
+- Hull In progress, at the foot of the side column, holds the craft queue with repairs and rebuilds, each with Cancel. In flight the speed chip shows the first job; a notice says how each ends.
+- Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
 - Inventory: Craft lists recipes with icons, tiers, costs and Raw counts by source. Craft and Items show the craft queue with Cancel under the detail, in at most half the column.
 - Inventory Craft view: double-click a recipe to Craft it at the amount shown, only while Craft is enabled.
@@ -176,7 +176,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Hull page: the ship you fly. Sections lists Hull %, Damaged and Missing above zero, jobs, keys, Repair and Remove with parts back and a refusal tooltip; Catalogue has a 3D preview and Place.
+- Hull page: the ship you fly, blocks toned by health, lost ones dark to pick. Sections lists Hull %, jobs, keys, Repair, Remove with parts back and a refusal tooltip; Catalogue: 3D preview, Place.
+- Hull Repair and Rebuild: the action above its recipe card. A short part is yellow when the queue or a craft here makes it, else red; a read-only craft chain and Raw table follow.
+- Hull pane, open world: Remove takes a lost section out of your design, docked or not, no refund. Refused while an SOS, a lost mount or your last thruster, controller or port needs it.
 - Hull Catalogue card: Ready, Buy, Queued, Craft or Unavailable, with one slot for Place or Craft. Buy tags bought parts and lists Raw. Craft queues only missing parts; In progress below.
 - Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.

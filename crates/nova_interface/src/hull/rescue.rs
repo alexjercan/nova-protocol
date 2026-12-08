@@ -6,9 +6,10 @@
 //! working thruster, flight computer or free docking port. A ship that lost
 //! only its guns flies and docks, so it is not stranded, and a hull built
 //! with no thruster, as a station, is not stranded for want of one. The
-//! block tags why (`NO DRIVE`, `NO CONTROLLER`, `NO PORT`), gives what the
-//! rescue would charge now, the rebuilds it carries and its time, and Call
-//! SOS. A click asks
+//! block, framed in the Danger tone, tags why (`NO DRIVE`, `NO CONTROLLER`,
+//! `NO PORT`) and gives one Total, what the rescue would charge now; its
+//! hover holds the bill (the fee, each rebuild's share and the time). A
+//! full-width Call SOS ends it. A click asks
 //! [`find_rescue_station`] for the nearest station that answers and places
 //! the [`ShipRescueCall`]; no station answering tags Call SOS `NO STATION`. A
 //! ship whose only thruster, flight computer or port is live but not working,
@@ -18,26 +19,33 @@
 //! the running part is the only sign of a placed or cancelled call. The call
 //! runs on the game clock, which this pane stops.
 //!
+//! In flight the HUD's `CALL SOS` chip ([`CallSosObjective`]) shows by the
+//! offer's rule ([`rescue_offer`]): stranded, before any call. It hides while
+//! a call runs and once the ship flies, docks or berths. It places nothing.
+//!
 //! Touch this module when changing how the pane offers, shows or cancels a
 //! rescue call.
+
+use std::borrow::Cow;
 
 use avian3d::prelude::Position;
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::*;
+use nova_hud::prelude::CallSosObjective;
 use nova_scenario::prelude::{OpenWorldSession, StationBerth};
 use nova_ship::prelude::*;
 use nova_ui::{
     prelude::{
         bar, button, control_row, metrics, spawn_block, spawn_kv, tag, text, verb_row, Bar,
-        RowAlign, TextRole, VerbGate,
+        RowAlign, TextRole, ThemedBorder, ThemedFill, ThemedRoleBorder, Tooltip, VerbGate,
     },
-    theme::UiColorType,
+    theme::{UiColorType, BORDER_W},
     widget::ButtonSpec,
 };
 use nova_world_base::prelude::find_rescue_station;
 
-use super::{design_section_code, HullRuntime};
+use super::{sections::ShipSectionCodes, HullRuntime};
 
 /// The Distress block, hidden unless the player ship is stranded or runs a
 /// call.
@@ -57,9 +65,7 @@ pub(crate) enum HullRescuePart {
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HullRescueField {
     /// The credits the call would take now.
-    Fee,
-    /// The lost sections the call would rebuild.
-    Rebuilds,
+    Total,
     /// The game seconds the running call has left.
     Time,
 }
@@ -68,9 +74,17 @@ pub(crate) enum HullRescueField {
 #[derive(Component)]
 pub(crate) struct HullRescueReason(StrandedType);
 
+/// The Total row, whose hover holds the bill.
+#[derive(Component)]
+pub(crate) struct HullRescueBill;
+
 /// The Call SOS button.
 #[derive(Component)]
 pub(crate) struct HullSosCall;
+
+/// The alpha of the Danger fill behind the Distress block: a tint that
+/// keeps its text readable.
+const DISTRESS_FILL_ALPHA: f32 = 0.08;
 
 /// The running call's progress bar.
 #[derive(Component)]
@@ -87,9 +101,21 @@ pub(crate) fn spawn_hull_rescue(panel: &mut ChildSpawnerCommands) {
         "Distress",
         (HullRescueBlock, Name::new("HullRescue")),
     );
+    // A Danger frame round the whole block in place of the block rule, so
+    // the offer reads apart from every other block of the column.
     block
+        .remove::<ThemedRoleBorder>()
+        .insert((
+            ThemedBorder::new(UiColorType::Danger),
+            ThemedFill::alpha(UiColorType::Danger, DISTRESS_FILL_ALPHA),
+            BackgroundColor(Color::NONE),
+        ))
         .entry::<Node>()
-        .and_modify(|mut node| node.display = Display::None);
+        .and_modify(|mut node| {
+            node.display = Display::None;
+            node.border = UiRect::all(Val::Px(BORDER_W));
+            node.padding = UiRect::all(Val::Px(metrics::GAP));
+        });
     block.with_children(|block| {
         block
             .spawn((
@@ -112,26 +138,23 @@ pub(crate) fn spawn_hull_rescue(panel: &mut ChildSpawnerCommands) {
                             tags.spawn((HullRescueReason(reason), tag(word, UiColorType::Danger)));
                         }
                     });
+                // The hover sits on a box round the value: a tooltip adds its
+                // panel as a child, and a text node with a child lays out empty.
                 spawn_kv(
                     offer,
-                    "Fee",
-                    (HullRescueField::Fee, text("", TextRole::Value)),
+                    "Total",
+                    (
+                        HullRescueBill,
+                        Tooltip::default(),
+                        Node::default(),
+                        children![(HullRescueField::Total, text("", TextRole::Value))],
+                    ),
                 );
-                spawn_kv(
-                    offer,
-                    "Rebuilds",
-                    (HullRescueField::Rebuilds, text("", TextRole::Value)),
-                );
-                spawn_kv(
-                    offer,
-                    "Time",
-                    text(format!("{RESCUE_SECS:.0} s"), TextRole::Value),
-                );
-                offer.spawn(verb_row(RowAlign::End)).with_children(|row| {
+                offer.spawn(verb_row(RowAlign::Start)).with_children(|row| {
                     row.spawn((
                         HullSosCall,
                         Name::new("HullSosCall"),
-                        button(ButtonSpec::control("Call SOS")),
+                        button(ButtonSpec::control("Call SOS").danger().fill()),
                         VerbGate::Ready,
                     ))
                     .observe(on_sos_button);
@@ -172,16 +195,37 @@ fn player_ship(world: &mut World) -> Option<Entity> {
         .next()
 }
 
+/// The SOS the open world offers `player` before any call: its quote, or
+/// `None` while a call runs, a station berth is under way, or
+/// [`rescue_quote`] offers none (docked, or not stranded). The Distress
+/// offer and the HUD's `CALL SOS` chip show by this one rule.
+fn rescue_offer(world: &World, player: Entity) -> Option<RescueQuote> {
+    (world.contains_resource::<OpenWorldSession>()
+        && world.get::<ShipRescueCall>(player).is_none()
+        && world.get::<StationBerth>(player).is_none())
+    .then(|| rescue_quote(world, player))
+    .flatten()
+}
+
+/// Show the HUD's `CALL SOS` chip while the player ship has an SOS offer
+/// ([`rescue_offer`]), and hide it otherwise.
+pub(crate) fn show_call_sos_objective(world: &mut World) {
+    let shown = player_ship(world).is_some_and(|player| rescue_offer(world, player).is_some());
+    if world.resource::<CallSosObjective>().shown() != shown {
+        world.resource_mut::<CallSosObjective>().show(shown);
+    }
+}
+
 /// Show the offer while the open-world player ship is stranded, the running
 /// call while it runs, and nothing otherwise; fill the tags, the texts, Call
 /// SOS's gate and the bar. A `NO STATION` tag lasts while the offer shows.
 pub(crate) fn update_hull_rescue(world: &mut World) {
     let player = player_ship(world);
-    let open_world = world.contains_resource::<OpenWorldSession>();
     let mut texts = Vec::new();
     let mut reasons = Vec::new();
     let mut progress = 0.0;
     let mut call_gate = VerbGate::Ready;
+    let mut bill = String::new();
     let state = match player {
         Some(player) => match world.get::<ShipRescueCall>(player) {
             Some(call) => {
@@ -192,13 +236,10 @@ pub(crate) fn update_hull_rescue(world: &mut World) {
                 progress = call.progress();
                 Some(HullRescuePart::Running)
             }
-            None => match (open_world && world.get::<StationBerth>(player).is_none())
-                .then(|| rescue_quote(world, player))
-                .flatten()
-            {
+            None => match rescue_offer(world, player) {
                 Some(quote) => {
-                    texts.push((HullRescueField::Fee, cr_text(quote.bill.charged_cr)));
-                    texts.push((HullRescueField::Rebuilds, quote.chain.len().to_string()));
+                    texts.push((HullRescueField::Total, cr_text(quote.bill.charged_cr)));
+                    bill = rescue_bill_lines(world, player, &quote);
                     reasons.clone_from(&quote.reasons);
                     call_gate = if !quote.unfixed.is_empty() {
                         VerbGate::Tagged("NO FIX")
@@ -246,6 +287,12 @@ pub(crate) fn update_hull_rescue(world: &mut World) {
             }
         }
     }
+    let mut q_bill = world.query_filtered::<&mut Tooltip, With<HullRescueBill>>();
+    for mut tooltip in q_bill.iter_mut(world) {
+        if tooltip.0 != bill {
+            tooltip.0.clone_from(&bill);
+        }
+    }
     let mut q_gate = world.query_filtered::<&mut VerbGate, With<HullSosCall>>();
     for mut gate in q_gate.iter_mut(world) {
         gate.set_if_neq(call_gate.clone());
@@ -256,6 +303,32 @@ pub(crate) fn update_hull_rescue(world: &mut World) {
             bar.0 = progress;
         }
     }
+}
+
+/// The section codes of `player`, for a quote [`rescue_quote`] planned.
+fn rescue_codes(world: &World, player: Entity) -> Cow<'_, ShipSectionCodes> {
+    let design = world
+        .get::<ShipDesignSections>(player)
+        .expect("rescue_quote read the design");
+    ShipSectionCodes::of(world.get::<ShipSectionCodes>(player), design)
+}
+
+/// The bill of `quote` for the Total's hover, one line each: the fee, each
+/// rebuild by its section code and its share of the charge, and the call's
+/// time. The lines sum to the Total, so a balance short of the bill shows
+/// what each part takes of what is paid.
+fn rescue_bill_lines(world: &World, player: Entity, quote: &RescueQuote) -> String {
+    let codes = rescue_codes(world, player);
+    let fee = quote.bill.charged_cr.min(RESCUE_FEE_CR);
+    let mut lines = vec![format!("Fee {}", cr_text(fee))];
+    for (section, charge) in quote.chain.iter().zip(quote.bill.section_charges_cr()) {
+        let code = codes
+            .get(section)
+            .expect("a rescue chain section is a design section");
+        lines.push(format!("Rebuild {code} {}", cr_text(charge)));
+    }
+    lines.push(format!("Time {RESCUE_SECS:.0} s"));
+    lines.join("\n")
 }
 
 /// Place the rescue call of `player`: the nearest station that answers and
@@ -298,18 +371,19 @@ pub(crate) fn place_rescue_call(world: &mut World, player: Entity) {
             return;
         }
     };
-    let design = world
-        .get::<ShipDesignSections>(player)
-        .expect("rescue_quote read the design");
+    let codes = rescue_codes(world, player);
     let chain = quote
         .chain
         .iter()
         .map(|section| RescueRebuild {
             section: section.clone(),
-            code: design_section_code(design, section)
-                .expect("a rescue chain section is a design section"),
+            code: codes
+                .get(section)
+                .expect("a rescue chain section is a design section")
+                .to_string(),
         })
         .collect();
+    drop(codes);
     info!(
         "place_rescue_call: SOS to station {}, rebuilding {:?}",
         station.id, quote.chain

@@ -23,9 +23,8 @@ use nova_world_base::prelude::largest_visitor;
 
 use super::{
     delete::build_fault_tag,
-    rebuild::{ResolvedSite, SiteHolds, StationSite},
+    rebuild::{ResolvedSite, StationSite},
     scene::HullRuntime,
-    sections::{code_prefix, design_section_code},
 };
 
 /// The word for a recipe that cannot be paid: the price itself when the
@@ -144,17 +143,6 @@ pub(crate) fn live_bindings(
             Some((id.0.clone(), *class, sources.clone()))
         })
         .collect()
-}
-
-/// The pane code a section of `class` added to `design` takes: its id sorts
-/// after every id of its class ([`added_section_id`]), so it is the next one.
-fn added_section_code(design: &ShipDesignSections, class: SectionClass) -> String {
-    let before = design
-        .0
-        .iter()
-        .filter(|section| section.config.kind.class() == class)
-        .count();
-    format!("{}-{}", code_prefix(class), before + 1)
 }
 
 /// The word for a refused add, on the placement ghost's callout.
@@ -325,8 +313,11 @@ pub(crate) fn apply_hull_add_commands(
                 command.prototype
             )
         });
-        let code =
-            design_section_code(resolved.design, &section.id).expect("a design section has a code");
+        let codes = resolved.codes();
+        let code = codes
+            .get(&section.id)
+            .expect("a design section has a code")
+            .to_string();
         let planned = {
             let (placed, live) = resolved.refit_design();
             let fit = section_add_fit(
@@ -359,13 +350,20 @@ pub(crate) fn apply_hull_add_commands(
             }
         };
         let payment = &plan.payment;
-        resolved.pay(&mut q_holds, payment, CreditChangeCauseType::Add);
+        let (site, ..) = resolved.partner.expect("a planned add has a site");
+        pay_at_site(
+            &mut q_holds,
+            resolved.player,
+            site,
+            payment,
+            CreditChangeCauseType::Add,
+        );
         let (.., mut own_reports) = q_holds
             .get_mut(resolved.player)
             .expect("the controlled hull carries a hold");
         let class = offered.kind.class();
         let id = added_section_id(resolved.design, class);
-        let new_code = added_section_code(resolved.design, class);
+        let new_code = codes.free(class);
         own_reports.0.push(ShipInventoryReport::Added {
             section: new_code.clone(),
             part: offered.base.id.clone(),

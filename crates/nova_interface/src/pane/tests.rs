@@ -488,6 +488,7 @@ fn tab_typed_into_a_focused_field_does_not_close_the_interface() {
     app.register_input_actions(crate::bindings::interface_bindings());
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.insert_resource(FieldHasKeyboard(true));
+    app.init_resource::<InterfacePaneType>();
     app.add_systems(
         PreUpdate,
         (|field: Res<FieldHasKeyboard>, mut claims: MessageWriter<ClaimKeyboard>| {
@@ -596,24 +597,21 @@ fn a_tab_click_lands_while_the_ship_column_is_scrolled_under_the_head() {
 }
 
 /// The owner's report: with many sections lost, the Hull page's side column
-/// ran past the window and the wheel did not move it. The Missing table
-/// here is the real one, drawn from a design whose forty plates are all
-/// lost; the wheel over the column must bring its last row into view.
+/// ran past the window and the wheel did not move it. The In progress panel
+/// here is the real one, drawn from forty running plate jobs; the wheel
+/// over its rows must bring the last row into view.
 #[test]
-fn the_ship_page_column_scrolls_when_its_tables_overflow() {
+fn the_ship_page_queue_scrolls_when_its_rows_overflow() {
     use bevy::input::{
         mouse::{MouseScrollUnit, MouseWheel},
         touch::TouchPhase,
     };
-    use nova_ship::prelude::{
-        BaseSectionConfig, DesignSection, HullSectionConfig, SectionConfig, SectionKind,
-        ShipDesignSections,
-    };
+    use nova_ship::prelude::{RepairJob, ShipRepairJobs};
 
-    use crate::hull::{scroll_hull_panel, update_hull_missing, HullRuntime, HullViewSubject};
+    use crate::hull::{scroll_hull_panel, update_hull_queue, HullRuntime, HullViewSubject};
 
-    /// Lost plates: far more rows than the column holds at the rig's size.
-    const LOST: usize = 40;
+    /// Running jobs: far more rows than the column holds at the rig's size.
+    const JOBS: usize = 40;
     /// Wheel notches the test may spend before it gives up.
     const NOTCHES: usize = 60;
 
@@ -621,41 +619,33 @@ fn the_ship_page_column_scrolls_when_its_tables_overflow() {
     let app = &mut rig.app;
     app.init_resource::<HullRuntime>();
     app.init_resource::<HullViewSubject>();
-    app.add_systems(Update, (update_hull_missing, scroll_hull_panel).chain());
+    app.insert_resource(nova_gameplay::test_support::test_items());
+    app.add_systems(Update, (update_hull_queue, scroll_hull_panel).chain());
     app.world_mut().resource_mut::<HullRuntime>().active = true;
-    let design = (0..LOST)
+    let jobs = (1..=JOBS)
         .map(|index| {
-            let id = format!("plate_{index:02}");
-            DesignSection {
-                id: id.clone(),
-                position: Vec3::new(index as f32, 0.0, 0.0),
-                rotation: Quat::IDENTITY,
-                config: SectionConfig {
-                    base: BaseSectionConfig {
-                        id: id.clone(),
-                        name: id,
-                        ..default()
-                    },
-                    kind: SectionKind::Hull(HullSectionConfig::default()),
-                },
-            }
+            let section = app.world_mut().spawn_empty().id();
+            RepairJob::plates(format!("hull_{index}"), section, format!("HULL-{index}"), 1)
         })
         .collect();
     app.world_mut().spawn((
         SpaceshipRootMarker,
         PlayerSpaceshipMarker,
-        ShipDesignSections(design),
+        ShipRepairJobs(jobs),
     ));
     *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Hull;
     settle(app);
 
-    let last = format!("HullMissing-HULL-{LOST}");
+    let last = format!(
+        "{}HULL-{JOBS}",
+        crate::hull::prelude::HULL_JOB_CANCEL_PREFIX
+    );
     let world = rig.app.world_mut();
-    let column = rect_named(world, crate::hull::prelude::HULL_SIDE_COLUMN);
+    let column = rect_named(world, crate::hull::prelude::HULL_QUEUE_PANEL);
     let row = rect_named(world, &last);
     assert!(
         row.min.y > column.max.y,
-        "the last Missing row {row:?} must start below the column {column:?}"
+        "the last In progress row {row:?} must start below the panel {column:?}"
     );
 
     move_cursor_to(&mut rig, column.center());
@@ -675,7 +665,8 @@ fn the_ship_page_column_scrolls_when_its_tables_overflow() {
     let row = rect_named(world, &last);
     assert!(
         inside(row, column),
-        "after {notches} notches the last Missing row {row:?} must lie in the column {column:?}"
+        "after {notches} notches the last In progress row {row:?} must lie in the panel \
+         {column:?}"
     );
 }
 

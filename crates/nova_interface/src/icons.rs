@@ -236,8 +236,9 @@ impl SectionIconType {
         }
     }
 
-    /// The tint of the family's icon and 3D block. Hull keeps the ink colour,
-    /// so the bulk of a ship reads as the hull and the rest stands out.
+    /// The tint of the family's icon and of the Catalogue ghost's fill. Hull
+    /// keeps the ink colour, so the bulk of a ship reads as the hull and the
+    /// rest stands out.
     pub(crate) fn color(self) -> UiColorType {
         match self {
             Self::Weapon => UiColorType::Danger,
@@ -250,8 +251,9 @@ impl SectionIconType {
         }
     }
 
-    /// Alpha of the 3D block fill. Hull stays faint so the tinted parts inside
-    /// the outline read first.
+    /// Alpha of the 3D block fill. Hull stays faint so the other sections
+    /// inside the outline read first; `block_fill_alpha` in `hull::sections`
+    /// makes a hurt hull denser.
     pub(crate) fn block_alpha(self) -> f32 {
         match self {
             Self::Hull => 0.22,

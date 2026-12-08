@@ -1310,7 +1310,7 @@ mod walk {
         .add()
         .click_named(
             "station round trip: pick the lost section",
-            &format!("HullMissing-{LOST_CODE}"),
+            &format!("HullLost-{LOST_CODE}"),
             ui_node_present(format!("HullRebuild-{LOST_CODE}")),
             SESSION_SECS,
         )

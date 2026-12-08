@@ -1269,12 +1269,12 @@ pub struct RepairedEventInfo {
     pub count: u32,
 }
 
-/// A Hull pane rebuild at a docked station, or a field rebuild job at its
-/// end, put a lost section back (`onrebuilt`).
+/// A Hull pane rebuild at a docked station, or an answered SOS rescue, put a
+/// lost section back (`onrebuilt`).
 ///
 /// One event per rebuild the rule allows; a refused rebuild fires nothing.
 /// The credits a station rebuild paid also raise one `OnCreditsChanged` per
-/// party; a field rebuild pays none.
+/// party.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("onrebuilt")]
 #[event_info(RebuiltEventInfo)]
@@ -1284,9 +1284,10 @@ pub struct OnRebuiltEvent;
 /// code of the rebuilt section, every part the recipe spent and the credits
 /// the ship paid the station.
 ///
-/// The section is named by its pane code (`PDC-1`), as a repair names it:
-/// the code derives from the design, so it is the code the section had
-/// before it was lost.
+/// The section is named by its pane code (`PDC-1`), as a repair names it. A
+/// lost section keeps its code within a session, so a station rebuild names
+/// the code the pane showed for it. An SOS rescue names the code its call stored, which a
+/// Load between the call and its answer can leave behind the pane's.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
 pub struct RebuiltEventInfo {
     /// Scenario id of the rebuilt ship.
@@ -1303,7 +1304,7 @@ pub struct RebuiltEventInfo {
     #[serde(rename = "parts")]
     pub parts: std::collections::BTreeMap<String, u32>,
     /// Credits the ship paid: the recipe's work plus the bought parts at ask
-    /// at a station, 0 for a field rebuild.
+    /// at a station, or the section's share of a rescue charge.
     #[serde(rename = "price_cr")]
     pub price_cr: u32,
 }

@@ -21,6 +21,13 @@
 //! chip: it names the key, and its scenario completes the objective on the
 //! first interface open.
 //!
+//! A stranded player ship with no rescue call placed leads the stack with
+//! one more held chip, `CALL SOS`, in the threat red ([`CallSosObjective`]).
+//! It is not an objective: no scenario posts it, it never reads, and the
+//! ordinary chips below it keep their own lifecycle. It names the interface
+//! key, which then opens on the Hull pane and its Distress block. It never
+//! places the call; the player does, in that block.
+//!
 //! That read model is the owner's call: idle cruise has NO objective cue at
 //! all, on purpose. The
 //! standing answers to "what am I doing" are the world-anchored objective
@@ -59,8 +66,9 @@ use crate::prelude::*;
 /// `ObjectiveChipHolds`, `OBJECTIVE_DWELL_SECS` and `ObjectiveStackPlugin`.
 pub mod prelude {
     pub use super::{
-        objective_stack_hud, ObjectiveChipHolds, ObjectiveNotifications, ObjectiveStackChip,
-        ObjectiveStackHudMarker, ObjectiveStackPlugin, OBJECTIVE_DWELL_SECS,
+        objective_stack_hud, CallSosObjective, ObjectiveChipHolds, ObjectiveNotifications,
+        ObjectiveStackChip, ObjectiveStackHudMarker, ObjectiveStackPlugin, ObjectiveStackSosChip,
+        OBJECTIVE_DWELL_SECS,
     };
 }
 
@@ -126,6 +134,9 @@ const HELD_KEY_PX: f32 = 20.0;
 /// The footer word under a stack of ordinary notifications.
 const TAB_LABEL: &str = "OBJECTIVES";
 
+/// The words of the [`CallSosObjective`] chip.
+const CALL_SOS_LABEL: &str = "CALL SOS";
+
 /// Marker for the top-centre stack root; spawned by [`objective_stack_hud`].
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct ObjectiveStackHudMarker;
@@ -134,6 +145,11 @@ pub struct ObjectiveStackHudMarker;
 /// Public so rigs and screenshot examples can assert on the stack's contents.
 #[derive(Component, Debug, Clone, Deref, DerefMut, Reflect)]
 pub struct ObjectiveStackChip(pub String);
+
+/// The `CALL SOS` chip at the top of the stack, shown while
+/// [`CallSosObjective`] does. Public so driven runs can find it.
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct ObjectiveStackSosChip;
 
 /// The stack's `TAB` footer - one per stack, shown while any chip is.
 #[derive(Component, Debug, Clone, Reflect)]
@@ -299,6 +315,35 @@ impl ObjectiveChipHolds {
     }
 }
 
+/// Whether the player ship is stranded with no rescue call placed: the
+/// stack then leads with the held `CALL SOS` chip
+/// ([`ObjectiveStackSosChip`]), and the interface opens on the Hull pane.
+///
+/// The Hull pane's Distress owner in `nova_interface` writes it each frame
+/// by the rule its SOS offer shows by; nothing else does. A run without that
+/// owner leaves it hidden.
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq)]
+pub struct CallSosObjective {
+    shown: bool,
+    /// Seconds since the chip showed, which seeds its posting pop.
+    age_secs: f32,
+}
+
+impl CallSosObjective {
+    /// Show or hide the chip. A chip that comes back pops again.
+    pub fn show(&mut self, shown: bool) {
+        if shown && !self.shown {
+            self.age_secs = 0.0;
+        }
+        self.shown = shown;
+    }
+
+    /// Whether the chip shows.
+    pub fn shown(&self) -> bool {
+        self.shown
+    }
+}
+
 /// UI bundle for the stack: a top-centre column the chips are reconciled into.
 /// Empty until an objective posts.
 pub fn objective_stack_hud() -> impl Bundle {
@@ -349,7 +394,8 @@ fn clear_the_readout_strip(
 }
 
 /// Drives the objective notification stack: posting detection, the read
-/// lifecycle and the rendered chips. Inits [`ObjectiveNotifications`]; runs
+/// lifecycle and the rendered chips. Inits [`ObjectiveNotifications`],
+/// [`ObjectiveChipHolds`] and [`CallSosObjective`]; runs
 /// `post_objective_notifications`, `age_objective_notifications`,
 /// `read_on_nova_os`, `keep_held_objective_chips`, `sync_objective_chips`,
 /// `breathe_objective_chips` and `clear_the_readout_strip` in Update within
@@ -364,6 +410,7 @@ impl Plugin for ObjectiveStackPlugin {
 
         app.init_resource::<ObjectiveNotifications>();
         app.init_resource::<ObjectiveChipHolds>();
+        app.init_resource::<CallSosObjective>();
         app.register_type::<ObjectiveChipHolds>();
         app.register_type::<ObjectiveStackHudMarker>();
         app.register_type::<ObjectiveStackChip>();
@@ -447,13 +494,21 @@ fn post_objective_notifications(
         .retain(|(id, _)| live.iter().any(|(live_id, _)| live_id == id));
 }
 
-/// Age every notification, mark the ones past their dwell read, and drop the
-/// ones whose fade has finished.
-fn age_objective_notifications(time: Res<Time>, mut notifications: ResMut<ObjectiveNotifications>) {
+/// Age every notification and the shown `CALL SOS` chip, mark the
+/// notifications past their dwell read, and drop the ones whose fade has
+/// finished.
+fn age_objective_notifications(
+    time: Res<Time>,
+    mut notifications: ResMut<ObjectiveNotifications>,
+    mut sos: ResMut<CallSosObjective>,
+) {
+    let delta = time.delta_secs();
+    if sos.shown {
+        sos.age_secs += delta;
+    }
     if notifications.shown.is_empty() {
         return;
     }
-    let delta = time.delta_secs();
     for shown in &mut notifications.shown {
         shown.age_secs += delta;
         // The dwell runs from the POSTING: the chip is on screen from that
@@ -529,6 +584,7 @@ fn keep_held_objective_chips(
 fn sync_objective_chips(
     notifications: Res<ObjectiveNotifications>,
     holds: Res<ObjectiveChipHolds>,
+    sos: Res<CallSosObjective>,
     theme: Res<ActiveUiTheme>,
     assets: Option<Res<NovaHudAssets>>,
     bindings: Option<Res<InputBindings>>,
@@ -561,6 +617,7 @@ fn sync_objective_chips(
         .entity(stack)
         .queue_silenced(rebuild_objective_stack_children(
             shown,
+            sos.shown.then_some(sos.age_secs),
             theme.clone(),
             key,
             tab_cap,
@@ -583,6 +640,7 @@ fn sync_objective_chips(
 /// the slider track's remedy (`nova_ui::widget::slider`), for the same race.
 fn rebuild_objective_stack_children(
     shown: Vec<(ObjectiveNotification, bool)>,
+    sos_age_secs: Option<f32>,
     theme: ActiveUiTheme,
     key: String,
     tab_cap: Option<KeyCap>,
@@ -590,11 +648,26 @@ fn rebuild_objective_stack_children(
 ) -> impl EntityCommand {
     move |mut entity: EntityWorldMut| {
         entity.despawn_related::<Children>();
-        if shown.is_empty() {
+        if shown.is_empty() && sos_age_secs.is_none() {
             return;
         }
         entity.insert(Children::spawn(SpawnWith(
             move |stack: &mut RelatedSpawner<ChildOf>| {
+                // The SOS chip leads: a stranded ship's way out comes before
+                // any errand.
+                if let Some(age) = sos_age_secs {
+                    let pop =
+                        HudEmphasis::popped_at_age(CHIP_POP_SCALE, CHIP_POP_SECS, age).laid_out();
+                    let scale = pop.scale();
+                    let ink = ChipTone::Threat.text(&theme);
+                    stack.spawn(sos_chip(pop, &theme)).with_children(|chip| {
+                        match tab_cap.as_ref() {
+                            Some(cap) => chip.spawn(held_key_cap(cap, scale)),
+                            None => chip.spawn(held_key_text(&key, ink, scale)),
+                        };
+                        chip.spawn(chip_label(CALL_SOS_LABEL, ink, scale));
+                    });
+                }
                 // Newest on top: the freshest posting is the one to read first.
                 for (shown, held) in shown.iter().rev() {
                     let alpha = shown.alpha();
@@ -613,13 +686,21 @@ fn rebuild_objective_stack_children(
                                     chip.spawn(held_key_cap(cap, scale));
                                 }
                                 (true, None) => {
-                                    chip.spawn(held_key_text(&key, alpha, scale, &theme));
+                                    chip.spawn(held_key_text(
+                                        &key,
+                                        chip_alpha(alpha, &theme),
+                                        scale,
+                                    ));
                                 }
                                 (false, _) => {
                                     chip.spawn(chip_diamond(alpha, scale, &theme));
                                 }
                             }
-                            chip.spawn(chip_label(&shown.message, alpha, scale, &theme));
+                            chip.spawn(chip_label(
+                                &shown.message,
+                                chip_alpha(alpha, &theme),
+                                scale,
+                            ));
                         });
                 }
                 // One TAB affordance for the ordinary chips, riding them: it
@@ -658,15 +739,7 @@ fn objective_chip(
     theme: &ActiveUiTheme,
 ) -> impl Bundle {
     let alpha = shown.alpha();
-    let scale = pop.scale();
-    let mut node = chip_node();
-    node.max_width = Val::Percent(80.0);
-    // The border keeps its width.
-    node.padding = UiRect::axes(
-        Val::Px(grown_px(metrics::PAD_X, scale)),
-        Val::Px(grown_px(metrics::GAP_S, scale)),
-    );
-    node.column_gap = Val::Px(grown_px(metrics::GAP_S, scale));
+    let node = stack_chip_node(pop.scale());
     (
         Name::new("ObjectiveStackChip"),
         ObjectiveStackChip(shown.id.clone()),
@@ -688,6 +761,37 @@ fn objective_chip(
             let edge = ChipTone::Amber.border(theme);
             edge.with_alpha(edge.alpha() * alpha)
         }),
+        Pickable::IGNORE,
+    )
+}
+
+/// A stack chip's node, laid out at its pop `scale`. The border keeps its
+/// width.
+fn stack_chip_node(scale: f32) -> Node {
+    let mut node = chip_node();
+    node.max_width = Val::Percent(80.0);
+    node.padding = UiRect::axes(
+        Val::Px(grown_px(metrics::PAD_X, scale)),
+        Val::Px(grown_px(metrics::GAP_S, scale)),
+    );
+    node.column_gap = Val::Px(grown_px(metrics::GAP_S, scale));
+    node
+}
+
+/// The `CALL SOS` chip's shell: [`objective_chip`]'s, in the threat tone, at
+/// full opacity since it never reads. Its children are the interface key and
+/// [`chip_label`].
+fn sos_chip(pop: HudEmphasis, theme: &ActiveUiTheme) -> impl Bundle {
+    let node = stack_chip_node(pop.scale());
+    (
+        Name::new("ObjectiveStackSosChip"),
+        ObjectiveStackSosChip,
+        HudKeepOutPanel,
+        pop,
+        node,
+        ThemedRadius::control(),
+        BackgroundColor(ChipTone::Threat.fill()),
+        BorderColor::all(ChipTone::Threat.border(theme)),
         Pickable::IGNORE,
     )
 }
@@ -726,24 +830,24 @@ fn held_key_cap(cap: &KeyCap, scale: f32) -> impl Bundle {
     )
 }
 
-/// The interface key's NAME in the chip's text paint, for a key the pack
+/// The interface key's NAME in the chip's text `color`, for a key the pack
 /// draws no cap for (the rule `key_glyphs` states for every consumer). Text,
 /// so the breath drives it with the label. At the chip's pop `scale`.
-fn held_key_text(key: &str, alpha: f32, scale: f32, theme: &ActiveUiTheme) -> impl Bundle {
+fn held_key_text(key: &str, color: Color, scale: f32) -> impl Bundle {
     (
         Name::new("ObjectiveStackKey"),
         ObjectiveStackKeyMarker,
         Text::new(key.to_string()),
         TextFont::from_font_size(grown_px(CHIP_FONT_PX, scale)),
         UiText,
-        TextColor(chip_alpha(alpha, theme)),
+        TextColor(color),
         Pickable::IGNORE,
     )
 }
 
-/// The chip's text: the objective's message in capitals, at the chip's pop
+/// The chip's text: `message` in capitals and `color`, at the chip's pop
 /// `scale`.
-fn chip_label(message: &str, alpha: f32, scale: f32, theme: &ActiveUiTheme) -> impl Bundle {
+fn chip_label(message: &str, color: Color, scale: f32) -> impl Bundle {
     (
         Name::new("ObjectiveStackLabel"),
         Text::new(message.to_uppercase()),
@@ -753,7 +857,7 @@ fn chip_label(message: &str, alpha: f32, scale: f32, theme: &ActiveUiTheme) -> i
             linebreak: LineBreak::WordBoundary,
             ..default()
         },
-        TextColor(chip_alpha(alpha, theme)),
+        TextColor(color),
         // A shrinkable label beside the keycap measured two lines tall at one
         // line wide (85x41 px in `system_interface_chip`), so the text sat on
         // the chip's top edge. A message past the chip's width cap now runs
@@ -1030,6 +1134,7 @@ mod tests {
         app.init_resource::<GameObjectives>();
         app.init_resource::<ObjectiveNotifications>();
         app.init_resource::<ObjectiveChipHolds>();
+        app.init_resource::<CallSosObjective>();
         nova_gameplay::test_support::show_every_interface_feature(&mut app);
         // `NovaHudPlugin` keeps the pulse clock in the game.
         app.init_resource::<PresentationClock>();
@@ -1546,6 +1651,7 @@ mod tab_footer_sizing_tests {
         app.init_resource::<GameObjectives>();
         app.init_resource::<ObjectiveNotifications>();
         app.init_resource::<ObjectiveChipHolds>();
+        app.init_resource::<CallSosObjective>();
         nova_gameplay::test_support::show_every_interface_feature(&mut app);
         // A pack that draws Tab and nothing else, with the interface moved onto a
         // key it has no art for.
@@ -1607,6 +1713,7 @@ mod tab_footer_sizing_tests {
         app.init_resource::<GameObjectives>();
         app.init_resource::<ObjectiveNotifications>();
         app.init_resource::<ObjectiveChipHolds>();
+        app.init_resource::<CallSosObjective>();
         nova_gameplay::test_support::show_every_interface_feature(&mut app);
 
         let tab = load_png(&mut app, &format!("{KEY_GLYPH_DIR}/T_Tab_Key_Alt.png"));

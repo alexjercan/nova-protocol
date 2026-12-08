@@ -342,10 +342,11 @@ name = "scenario_interface_sandbox"
 path = "examples/playable/scenario_interface_sandbox.rs"
 required-features = ["debug"]
 
-# Field repair by hand: undocked in a void with three hurt plates, the docking
-# port lost, and hull plates and the port's recipe parts in the hold. Repair
-# and Rebuild run as jobs on the game clock. Nothing ends it; under
-# NOVA_AUTOPILOT a smoke walk rebuilds the port in the field and checks it.
+# Field repair by hand: undocked in a void with two hurt plates, the docking
+# port and a plate lost, and hull plates and the port's recipe parts in the
+# hold. Repair runs as a job on the game clock; Remove takes the lost plate out
+# of the design; the lost port offers no Rebuild and no Remove. Nothing ends it;
+# under NOVA_AUTOPILOT a smoke walk checks that and repairs a plate.
 [[example]]
 name = "field_repair_sandbox"
 path = "examples/playable/field_repair_sandbox.rs"

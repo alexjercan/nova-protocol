@@ -168,8 +168,8 @@ const RECIPE_COLUMNS: &[TableColumn] = &[
 const CANCEL_COLUMN_PX: f32 = 72.0;
 
 /// An In progress row: output, Count (batches done of all), run state,
-/// Cancel.
-const JOB_COLUMNS: &[TableColumn] = &[
+/// Cancel. The Hull Sections view's job rows use the same columns.
+pub(crate) const JOB_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Item", ColumnWidthType::Share(1.0)),
     TableColumn::new("Count", ColumnWidthType::Px(58.0)).end(),
     TableColumn::new("Run", ColumnWidthType::Px(80.0)),
@@ -441,8 +441,9 @@ pub(crate) struct StepView {
     id: u32,
     name: String,
     category: ItemCategoryType,
-    /// Steps above it that it feeds, at any depth.
-    depth: usize,
+    /// Steps above it that it feeds, at any depth; the Hull Sections view
+    /// adds one under the job a step's group serves.
+    pub(crate) depth: usize,
     done: u32,
     queued: u32,
     state: StepStateType,
@@ -851,7 +852,11 @@ pub(crate) fn batch_max(
 /// makes it, its unmade output past what it owes the steps it feeds. The
 /// queue's own estimate, the one [`queue_pending_g`] weighs; a later craft
 /// may still take them.
-fn queue_output_units(queue: &ShipCraftQueue, recipes: &GameRecipes, item: &ItemDesignId) -> u32 {
+pub(crate) fn queue_output_units(
+    queue: &ShipCraftQueue,
+    recipes: &GameRecipes,
+    item: &ItemDesignId,
+) -> u32 {
     queue
         .steps
         .iter()
@@ -971,6 +976,27 @@ impl PartsBuild<'_> {
     /// Some recipe item is missing that the queue does not already make.
     pub(crate) fn wants(&self) -> bool {
         !self.asks.is_empty() || !self.uncraftable.is_empty()
+    }
+
+    /// The units of `item` the asks would craft, in whole batches, and the
+    /// missing units of it no recipe here makes. Both are 0 for an item that
+    /// is held or queued in full. An ask is no promise: count the crafted
+    /// units only while [`Self::plan`] is `Ok`, which is when the Hull
+    /// Catalogue shows Craft rather than Unavailable.
+    pub(crate) fn units(&self, item: &ItemDesignId) -> (u32, u32) {
+        let crafted = self
+            .asks
+            .iter()
+            .filter(|(recipe, _)| recipe.output_item() == item)
+            .map(|(recipe, batches)| recipe.output_count().saturating_mul(*batches))
+            .fold(0, u32::saturating_add);
+        let uncraftable = self
+            .uncraftable
+            .iter()
+            .filter(|(missing, _)| missing == item)
+            .map(|(_, count)| *count)
+            .fold(0, u32::saturating_add);
+        (crafted, uncraftable)
     }
 
     /// The plan the catalogue's Craft queues: every ask in one
@@ -1602,8 +1628,8 @@ pub(crate) fn over_job_panel(mut node: Mut<Node>) {
 }
 
 /// Spawn the In progress panel at the foot of a [`side_column`], hidden
-/// until its owner shows it for a queue with a step: `head` takes
-/// [`spawn_job_head`], `rows` takes [`spawn_steps`] and scrolls; the panel
+/// until its owner shows it for a row: `head` takes [`spawn_job_head`],
+/// `rows` takes [`spawn_steps`] or [`spawn_step_row`] rows and scrolls; the panel
 /// holds at most half the column. `panel`, `head` and `rows` mark the parts
 /// for their owner's queries.
 pub(crate) fn spawn_job_panel(
@@ -1812,75 +1838,87 @@ pub(crate) fn spawn_steps(
     queue: &QueueView,
     icons: &InterfaceIcons,
 ) {
+    rows.spawn(data_table(JOB_COLUMNS, None))
+        .with_children(|table| {
+            for step in &queue.steps {
+                spawn_step_row(table, queue.ship, step, icons);
+            }
+        });
+}
+
+/// Spawn one In progress row of a step of `ship`'s queue under `table`, a
+/// [`JOB_COLUMNS`] table: its output indented by its depth, Count, its run
+/// state and, on a step the player asked for, Cancel.
+pub(crate) fn spawn_step_row(
+    table: &mut ChildSpawnerCommands,
+    ship: Entity,
+    step: &StepView,
+    icons: &InterfaceIcons,
+) {
     let cols = JOB_COLUMNS;
-    rows.spawn(data_table(cols, None)).with_children(|table| {
-        for step in &queue.steps {
-            table
-                .spawn((Name::new(craft_step_name(step.id)), table_row()))
-                .with_children(|cells| {
-                    cells.spawn(table_cell(&cols[0])).with_children(|cell| {
-                        if step.depth > 0 {
-                            cell.spawn(Node {
-                                width: px(metrics::GAP_L * step.depth as f32),
-                                flex_shrink: 0.0,
-                                ..default()
-                            });
-                        }
-                        cell.spawn(cell_icon(
-                            icons.category(step.category),
-                            category_color(step.category),
-                        ));
-                        cell.spawn(cell_text(step.name.clone(), CellInkType::Body));
+    table
+        .spawn((Name::new(craft_step_name(step.id)), table_row()))
+        .with_children(|cells| {
+            cells.spawn(table_cell(&cols[0])).with_children(|cell| {
+                if step.depth > 0 {
+                    cell.spawn(Node {
+                        width: px(metrics::GAP_L * step.depth as f32),
+                        flex_shrink: 0.0,
+                        ..default()
                     });
-                    cells.spawn(table_cell(&cols[1])).with_child((
-                        value_unit_toned(
-                            step.done.to_string(),
-                            &format!("/ {}", step.queued),
-                            UiColorType::TextBody,
-                        ),
-                        CellInkType::Body,
-                    ));
-                    cells
-                        .spawn(table_cell(&cols[2]))
-                        .with_children(|cell| match step.state {
-                            StepStateType::Run => {
-                                cell.spawn((JobFieldType::Run, bar(0.0, UiColorType::Accent)));
-                            }
-                            StepStateType::Waiting => {
-                                cell.spawn(state_chip("Waiting", StateChipType::Waiting));
-                            }
-                            StepStateType::Dock => {
-                                cell.spawn(state_chip("Dock", StateChipType::Fault));
-                            }
-                        });
-                    cells.spawn(table_cell(&cols[3])).with_children(|cell| {
-                        let Some(gate) = step.cancel.clone() else {
-                            return;
-                        };
-                        let (ship, id) = (queue.ship, step.id);
-                        gated_verb(cell, craft_cancel_name(id), ButtonSpec::row("Cancel"), gate)
-                            .observe(
-                                move |activate: On<Activate>,
-                                      q_gate: Query<&VerbGate>,
-                                      mut runtime: ResMut<CraftRuntime>,
-                                      mut commands: Commands| {
-                                    if q_gate
-                                        .get(activate.entity)
-                                        .is_ok_and(|gate| *gate != VerbGate::Ready)
-                                    {
-                                        return;
-                                    }
-                                    commands.trigger(CraftJobCancelRequest {
-                                        entity: ship,
-                                        step: id,
-                                    });
-                                    runtime.cue = Some(ActionOutcomeType::Done);
-                                },
-                            );
-                    });
+                }
+                cell.spawn(cell_icon(
+                    icons.category(step.category),
+                    category_color(step.category),
+                ));
+                cell.spawn(cell_text(step.name.clone(), CellInkType::Body));
+            });
+            cells.spawn(table_cell(&cols[1])).with_child((
+                value_unit_toned(
+                    step.done.to_string(),
+                    &format!("/ {}", step.queued),
+                    UiColorType::TextBody,
+                ),
+                CellInkType::Body,
+            ));
+            cells
+                .spawn(table_cell(&cols[2]))
+                .with_children(|cell| match step.state {
+                    StepStateType::Run => {
+                        cell.spawn((JobFieldType::Run, bar(0.0, UiColorType::Accent)));
+                    }
+                    StepStateType::Waiting => {
+                        cell.spawn(state_chip("Waiting", StateChipType::Waiting));
+                    }
+                    StepStateType::Dock => {
+                        cell.spawn(state_chip("Dock", StateChipType::Fault));
+                    }
                 });
-        }
-    });
+            cells.spawn(table_cell(&cols[3])).with_children(|cell| {
+                let Some(gate) = step.cancel.clone() else {
+                    return;
+                };
+                let id = step.id;
+                gated_verb(cell, craft_cancel_name(id), ButtonSpec::row("Cancel"), gate).observe(
+                    move |activate: On<Activate>,
+                          q_gate: Query<&VerbGate>,
+                          mut runtime: ResMut<CraftRuntime>,
+                          mut commands: Commands| {
+                        if q_gate
+                            .get(activate.entity)
+                            .is_ok_and(|gate| *gate != VerbGate::Ready)
+                        {
+                            return;
+                        }
+                        commands.trigger(CraftJobCancelRequest {
+                            entity: ship,
+                            step: id,
+                        });
+                        runtime.cue = Some(ActionOutcomeType::Done);
+                    },
+                );
+            });
+        });
 }
 
 /// Spawn the Craft panel's head: the recipe's output, its site and the fee
@@ -2500,7 +2538,7 @@ pub(crate) fn apply_craft_start_commands(
                     .entity(site.ship)
                     .entry::<ShipCraftQueue>()
                     .or_default()
-                    .and_modify(move |mut queue| queue.push(&steps));
+                    .and_modify(move |mut queue| queue.push(&steps, None));
                 runtime.batches = 1;
                 runtime.cue = Some(ActionOutcomeType::Done);
                 return;
@@ -2552,7 +2590,7 @@ pub(crate) fn section_parts_build<'r>(
 /// Take what `plan` takes out of the own stocks of `site` and buy the rest
 /// from its partner, and move the fees and the buys from the player ship's
 /// balance to the partner's.
-fn take_craft_inputs(ships: &mut InventoryShips, site: &CraftSite, plan: &CraftPlan) {
+pub(crate) fn take_craft_inputs(ships: &mut InventoryShips, site: &CraftSite, plan: &CraftPlan) {
     let partner = site.partner;
     for take in &plan.takes {
         for (source, &count) in site.sources.iter().zip(&take.from) {

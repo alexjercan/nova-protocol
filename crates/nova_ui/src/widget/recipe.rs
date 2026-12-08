@@ -7,9 +7,13 @@
 //! tile does, so every tile's tooltip names the whole item; a need tile with
 //! a held count adds it on a second line, `Have M`; a need the player is
 //! short of frames itself in the danger tone, paints its count red and adds
-//! `Short, have M`, so the colour is not the only sign. A need the caller buys
-//! ([`RecipeNeed::bought`]) takes an amber frame and tint, with the credit
-//! mark and the count bought at its top right. The arrow runs
+//! `Short, have M`, so the colour is not the only sign. A need whose shortage
+//! queued or craftable units may cover ([`RecipeTallyType::CountPending`])
+//! is pending instead: an amber count, frame and tint over the plain face.
+//! Its tooltip lists `Have`, then `Queued`, `Craft` and `Missing`, each of
+//! the last three only above zero; short past them it draws red. A need the
+//! caller buys ([`RecipeNeed::bought`]) takes an amber frame and tint, with
+//! the credit mark and the count bought at its top right. The arrow runs
 //! empty while the recipe waits and fills while it runs ([`RecipeArrow`]).
 //! A repair's out tile carries a gain bar: what the part has, and what the
 //! repair adds.
@@ -61,10 +65,10 @@ const BOUGHT_ICON_PX: f32 = 12.0;
 const BOUGHT_INSET: f32 = 4.0;
 /// The gap between the tag's credit mark and its count.
 const BOUGHT_GAP: f32 = 2.0;
-/// The alpha of a bought need's amber frame.
-const BOUGHT_FRAME_ALPHA: f32 = 0.75;
-/// The alpha of a bought need's amber tint.
-const BOUGHT_TINT_ALPHA: f32 = 0.07;
+/// The alpha of a bought or pending need's amber frame.
+const ACCENT_FRAME_ALPHA: f32 = 0.75;
+/// The alpha of a bought or pending need's amber tint.
+const ACCENT_TINT_ALPHA: f32 = 0.07;
 
 /// What a need tile reads beside its count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +80,18 @@ pub enum RecipeTallyType {
     Count,
     /// `xN`, short: a count the caller's plan does not cover.
     CountShort,
+    /// `xN` of a need whose shortage output not yet made may cover. Short
+    /// while `have` is below the need; pending while all three reach it.
+    CountPending {
+        /// The units held where the recipe draws from.
+        have: u32,
+        /// The units the craft queue still owes.
+        queued: u32,
+        /// The units a craft that can be queued where the ship is now would
+        /// make; 0 while that craft would be refused, for example for an
+        /// input nothing covers.
+        craft: u32,
+    },
 }
 
 /// The second tooltip line of a short count tile.
@@ -137,6 +153,22 @@ impl RecipeNeed {
             RecipeTallyType::Have(have) => have < self.need,
             RecipeTallyType::Count => false,
             RecipeTallyType::CountShort => true,
+            RecipeTallyType::CountPending { have, .. } => have < self.need,
+        }
+    }
+
+    /// Short, with the held, queued and craftable units together reaching the
+    /// need: the tile draws amber instead of red.
+    fn is_pending(&self) -> bool {
+        match self.tally {
+            RecipeTallyType::CountPending {
+                have,
+                queued,
+                craft,
+            } => self.is_short() && have.saturating_add(queued).saturating_add(craft) >= self.need,
+            RecipeTallyType::Have(_) | RecipeTallyType::Count | RecipeTallyType::CountShort => {
+                false
+            }
         }
     }
 }
@@ -461,12 +493,15 @@ fn count_span(run: String, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// A need tile: `xN`, framed red with a red count when short, or under a
-/// [`bought_tag`] while the caller buys some. Its tooltip names the item, with
-/// the held count or the shortage under it.
+/// A need tile: `xN`, framed red with a red count when short, amber while
+/// pending, or under a [`bought_tag`] while the caller buys some. Its tooltip
+/// names the item, with the held count or the shortage under it.
 fn need_tile(need: RecipeNeed) -> impl Bundle {
-    let short = need.is_short();
-    let count_tone = if short {
+    let pending = need.is_pending();
+    let short = need.is_short() && !pending;
+    let count_tone = if pending {
+        UiColorType::Accent
+    } else if short {
         UiColorType::Danger
     } else {
         UiColorType::TextBody
@@ -485,6 +520,25 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
         RecipeTallyType::Have(have) => Some(format!("Have {have}")),
         RecipeTallyType::Count => None,
         RecipeTallyType::CountShort => Some(SHORT_TOOLTIP.to_string()),
+        RecipeTallyType::CountPending {
+            have,
+            queued,
+            craft,
+        } => {
+            let missing = need
+                .need
+                .saturating_sub(have)
+                .saturating_sub(queued)
+                .saturating_sub(craft);
+            let mut lines = vec![format!("Have {have}")];
+            lines.extend(
+                [("Queued", queued), ("Craft", craft), ("Missing", missing)]
+                    .into_iter()
+                    .filter(|&(_, count)| count > 0)
+                    .map(|(word, count)| format!("{word} {count}")),
+            );
+            Some(lines.join("\n"))
+        }
     };
     let hint = tile_hint(&need.name, tally);
     let mut node = tile_node();
@@ -499,7 +553,8 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
         surface,
         hint,
         Children::spawn((
-            // First, so the icon and the words draw over its tint.
+            // First, so the icon and the words draw over their tint.
+            SpawnIter(pending.then(|| accent_overlay(overlay_node())).into_iter()),
             SpawnIter(need.bought.into_iter().map(bought_tag)),
             Spawn(tile_icon(need.icon, need.tone)),
             Spawn(tile_words(need.name, line)),
@@ -507,18 +562,38 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
     )
 }
 
-/// The tag of a bought need: an amber frame and tint laid over the tile's own
-/// face and frame, with the credit mark and the `count` bought at its top
-/// right.
+/// A node that covers a tile's face and frame.
+fn overlay_node() -> Node {
+    Node {
+        position_type: PositionType::Absolute,
+        left: px(-BORDER_W),
+        right: px(-BORDER_W),
+        top: px(-BORDER_W),
+        bottom: px(-BORDER_W),
+        border: UiRect::all(px(BORDER_W)),
+        ..default()
+    }
+}
+
+/// An amber frame and tint on `node`, laid over the tile's own face and
+/// frame, so no theme surface of its own is needed.
+fn accent_overlay(node: Node) -> impl Bundle {
+    (
+        node,
+        BorderColor::all(Color::NONE),
+        BackgroundColor(Color::NONE),
+        ThemedBorder::alpha(UiColorType::Accent, ACCENT_FRAME_ALPHA),
+        ThemedFill::alpha(UiColorType::Accent, ACCENT_TINT_ALPHA),
+        ThemedRadius::control(),
+        Pickable::IGNORE,
+    )
+}
+
+/// The tag of a bought need: an [`accent_overlay`] with the credit mark and
+/// the `count` bought at its top right.
 fn bought_tag((count, credit): (u32, Handle<Image>)) -> impl Bundle {
     (
-        Node {
-            position_type: PositionType::Absolute,
-            left: px(-BORDER_W),
-            right: px(-BORDER_W),
-            top: px(-BORDER_W),
-            bottom: px(-BORDER_W),
-            border: UiRect::all(px(BORDER_W)),
+        accent_overlay(Node {
             padding: UiRect {
                 top: px(BOUGHT_INSET),
                 right: px(BOUGHT_INSET),
@@ -528,14 +603,8 @@ fn bought_tag((count, credit): (u32, Handle<Image>)) -> impl Bundle {
             justify_content: JustifyContent::FlexEnd,
             align_items: AlignItems::FlexStart,
             column_gap: px(BOUGHT_GAP),
-            ..default()
-        },
-        BorderColor::all(Color::NONE),
-        BackgroundColor(Color::NONE),
-        ThemedBorder::alpha(UiColorType::Accent, BOUGHT_FRAME_ALPHA),
-        ThemedFill::alpha(UiColorType::Accent, BOUGHT_TINT_ALPHA),
-        ThemedRadius::control(),
-        Pickable::IGNORE,
+            ..overlay_node()
+        }),
         children![
             (
                 ImageNode::new(credit),
@@ -821,5 +890,20 @@ mod tests {
         assert!(!need(2, 60).is_short());
         let chain = RecipeNeed::count("Carbon ore", Handle::default(), UiColorType::Text, 4);
         assert!(!chain.is_short());
+        // Queued and craftable units never count as held; they only turn a
+        // shortage from red to pending when together they reach the need.
+        let pending = |have, queued, craft| RecipeNeed {
+            tally: RecipeTallyType::CountPending {
+                have,
+                queued,
+                craft,
+            },
+            ..need(4, have)
+        };
+        assert!(!pending(4, 0, 0).is_short() && !pending(4, 0, 0).is_pending());
+        assert!(pending(1, 2, 1).is_short() && pending(1, 2, 1).is_pending());
+        assert!(pending(0, 0, 8).is_short() && pending(0, 0, 8).is_pending());
+        assert!(pending(1, 1, 1).is_short() && !pending(1, 1, 1).is_pending());
+        assert!(!need(4, 1).is_pending());
     }
 }

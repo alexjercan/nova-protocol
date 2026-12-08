@@ -15,7 +15,7 @@
 //! renders proxy BLOCKS (built from each section's authored
 //! [`SectionCollider`](nova_ship::prelude::SectionCollider) + local
 //! transform) into an offscreen image shown in the pane. Each block is
-//! filled in its section family's tint and wrapped in a box outline (a
+//! filled in its health tone and wrapped in a box outline (a
 //! `cuboid_edges` wireframe) with a gap, so adjacent sections read apart; an
 //! arrow past the foremost block marks the bow. The interactive SECTIONS
 //! ride on top as projected clickable badges: the family icon, a status pip
@@ -33,23 +33,27 @@
 //! field has the caret, these keys type into it instead. The hints name
 //! only the keys that apply now.
 //!
-//! The side column holds the Hull panel over the Section panel. The Hull
-//! panel (`panel`) is the hull summary, the In progress table of running
-//! repair jobs (`repair_jobs`), the Missing table of lost sections
-//! (`rebuild`) and Distress. The Section panel shows the picked section:
-//! its head, Controls, Repair as a recipe card over the plate amount line,
-//! and Remove; or a picked lost section's head and Rebuild. A block whose
+//! The side column holds the Hull panel over the Section panel in one
+//! scrolling detail, and the In progress panel at its foot (`queue`): the
+//! shared craft queue with the repair and rebuild jobs, shown with or
+//! without a picked section while it holds a row. The Hull panel (`panel`)
+//! is the hull summary and Distress. The Section panel shows the
+//! picked section: its head, Controls, Repair as the plate amount line and
+//! Repair over a recipe card, and Remove; or a lost section's head,
+//! Rebuild and Remove, picked on its silhouette in the view. Remove takes a
+//! lost section out of the design anywhere (`delete`). A block whose
 //! verb cannot work here hides and takes no space; a verb short of a
 //! resource is disabled; another cause tags it with one word
 //! ([`VerbGate`](nova_ui::prelude::VerbGate)). Section verbs never sit in
 //! the Hull panel.
 //!
-//! Repair runs as a job on the game clock through a single
-//! `SectionRepairCommand` seam (pane key or Repair -> message), spending
-//! hull plates from the player ship's `ShipInventory`. Rebuild raises a
-//! `SectionRebuildCommand`: at once at a docked station that offers
-//! Rebuild, or as a timed field rebuild from the hold's parts while the
-//! ship is undocked.
+//! Repair (pane key or verb) and Rebuild raise one ordered
+//! `SectionRecoveryCommand` stream (`recovery`). Repair runs as a job on the
+//! game clock, spending hull plates from the player ship's `ShipInventory`.
+//! Rebuild shows only while the ship is docked with a station that offers
+//! Rebuild: it rebuilds at once when the free hold and the station can pay,
+//! or starts a rebuild job that queues the craft of its short parts and
+//! rebuilds at once when its parts are held at such a station.
 //!
 //! Catalogue (`catalogue`) is a parts table beside the part detail. Place
 //! puts the part in hand (`HeldPart`) and returns to Sections: a ghost block
@@ -76,11 +80,12 @@
 //!
 //! | Module | Concern |
 //! | --- | --- |
-//! | `sections` | Section codes, the live section view and the repair seam. |
-//! | `app` | The page layout, the view switch and the repair action handler. |
+//! | `sections` | Section codes, the live section view and the plate repair rule. |
+//! | `app` | The page layout and the view switch. |
 //! | `panel` | The Hull panel summary and the Section panel's head, Repair card and Remove card. |
-//! | `rebuild` | The Missing table, the Rebuild block and the rebuild action handler. |
-//! | `repair_jobs` | The In progress table: running repair jobs, their bars and Cancel. |
+//! | `rebuild` | The Rebuild block. |
+//! | `recovery` | The Repair and Rebuild press stream and the pending rebuilds. |
+//! | `queue` | The In progress panel: the shared craft queue and the repair and rebuild jobs, their bars and Cancel. |
 //! | `rescue` | The Distress block: the SOS call a stranded ship places, its bar and Cancel. |
 //! | `refit` | The Add action handler, its refusal tags and the refit readings. |
 //! | `delete` | The Delete action: its rule, handler and gate. |
@@ -95,10 +100,11 @@ mod delete;
 mod ghost;
 mod held;
 mod panel;
+mod queue;
 mod rebind;
 mod rebuild;
+mod recovery;
 mod refit;
-mod repair_jobs;
 // The answer moves the ship through avian's pose, which the web build has
 // none of, so the web build offers no call.
 #[cfg(not(target_arch = "wasm32"))]
@@ -112,17 +118,17 @@ mod tests;
 use bevy::prelude::*;
 use nova_gameplay::prelude::{GameItems, GameRecipes};
 use nova_hud::prelude::PreviewPlugin;
-use nova_ship::prelude::HeldPart;
+use nova_ship::prelude::{rebuild_pending_sections, HeldPart};
 use nova_ui::input_mode::prelude::{in_input_mode, InputMode};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use self::rescue::*;
 pub(crate) use self::{
-    app::*, catalogue::*, delete::*, ghost::*, held::*, panel::*, rebind::*, rebuild::*, refit::*,
-    repair_jobs::*, scene::*, sections::*,
+    app::*, catalogue::*, delete::*, ghost::*, held::*, panel::*, queue::*, rebind::*, rebuild::*,
+    recovery::*, refit::*, scene::*, sections::*,
 };
 pub use self::{
-    delete::{delete_yield_lines, SectionDeleteCommand},
+    delete::{delete_yield_lines, LostSectionRemoveCommand, SectionDeleteCommand},
     ghost::{
         hull_ghost_aim, hull_hovered_section, hull_placement, hull_view_window_px,
         socket_lane_open, HullPlacement, HULL_GHOST_CALLOUT,
@@ -150,16 +156,15 @@ pub mod prelude {
             HULL_CRAFT, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
             HULL_PART_PREVIEW_SCENE, HULL_PROGRESS_PANEL,
         },
-        delete::{delete_yield_lines, SectionDeleteCommand},
+        delete::{delete_yield_lines, LostSectionRemoveCommand, SectionDeleteCommand},
         ghost::{
             hull_ghost_aim, hull_hovered_section, hull_placement, hull_view_window_px,
             socket_lane_open, HullPlacement, HULL_GHOST_CALLOUT,
         },
         held::HULL_HELD_PANEL,
         panel::{HULL_CONTROL, HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY},
-        rebuild::HULL_MISSING,
+        queue::{HULL_JOB_CANCEL_PREFIX, HULL_QUEUE_PANEL},
         refit::SectionAddCommand,
-        repair_jobs::HULL_REPAIR_JOBS,
         scene::{
             cuboid_edges, ease_orbit_center, hull_framing, HullRuntime, HullViewType,
             HULL_BLOCK_FILL_SCALE,
@@ -202,18 +207,22 @@ impl Plugin for HullPanePlugin {
         app.init_resource::<HullViewSubject>();
         app.add_observer(drop_section_codes_of_hull_left);
         app.init_resource::<HullPlacementPreview>();
-        app.add_message::<SectionRepairCommand>();
-        app.add_message::<SectionRebuildCommand>();
+        app.add_message::<SectionRecoveryCommand>();
         app.add_message::<SectionAddCommand>();
         app.add_message::<SectionDeleteCommand>();
+        app.add_message::<LostSectionRemoveCommand>();
         app.add_systems(
             Update,
             (
                 // Split in two: one tuple holds at most twenty systems.
                 (
                     assign_section_codes,
-                    apply_hull_section_commands,
-                    apply_hull_rebuild_commands,
+                    // Presses first, in write order; then `nova_ship` runs
+                    // the rebuild jobs a press left waiting.
+                    apply_hull_recovery_commands.before(rebuild_pending_sections),
+                    // After the rebuilds: a section they brought back is no
+                    // longer lost.
+                    apply_hull_lost_remove_commands.after(rebuild_pending_sections),
                     apply_hull_add_commands,
                     apply_hull_delete_commands,
                     reselect_placed_section,
@@ -250,9 +259,8 @@ impl Plugin for HullPanePlugin {
                 (
                     update_hull_summary,
                     update_hull_section_views,
-                    update_hull_missing.run_if(hull_view_editable),
                     update_hull_rebuild_card.run_if(hull_view_editable),
-                    update_hull_repair_jobs.run_if(hull_view_editable),
+                    update_hull_queue.run_if(resource_exists::<GameItems>),
                     #[cfg(not(target_arch = "wasm32"))]
                     update_hull_rescue.run_if(hull_view_editable),
                     update_hull_catalogue
@@ -266,6 +274,17 @@ impl Plugin for HullPanePlugin {
             )
                 .chain()
                 .in_set(HullPaneSystems),
+        );
+        // Reads the sections this frame lost or got back; the HUD draws the
+        // chip it sets in the same frame. The HUD plugin owns the resource;
+        // a headless rig without it draws no chip.
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_systems(
+            Update,
+            show_call_sos_objective
+                .run_if(resource_exists::<nova_hud::prelude::CallSosObjective>)
+                .after(nova_ship::prelude::SpaceshipSectionSystems)
+                .before(nova_hud::prelude::NovaHudSystems),
         );
         // The part preview's socket marks. Gated like the Parts gallery's
         // group: registering one adds render-side systems a headless app

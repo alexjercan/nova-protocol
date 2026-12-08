@@ -12,21 +12,22 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::{
     asset::RenderAssetUsages,
     camera::{visibility::RenderLayers, ImageRenderTarget, RenderTarget},
-    mesh::PrimitiveTopology,
+    mesh::{PrimitiveTopology, VertexAttributeValues},
     prelude::*,
     ui_widgets::{Activate, Button},
 };
+use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::{
     derive_link_point_graph, GalleryCategory, GameSections, HeldPart, MountPose,
-    PlacedSectionCollider, PlacedSectionLinkPoints, ShipRepairJobs,
+    PlacedSectionCollider, PlacedSectionLinkPoints, ShipDesignSections, ShipRepairJobs,
 };
 use nova_sound::prelude::*;
 use nova_ui::{
     input_mode::prelude::InputMode,
     prelude::{text, AmountChanged, TextRole, VerbGate},
     theme::{ActiveUiTheme, UiColorType},
-    widget::{ButtonCueType, ThemedBorder, ThemedFill, ThemedRadius},
+    widget::{ButtonCueType, ThemedBorder, ThemedFill, ThemedImageTint, ThemedRadius},
 };
 
 use super::{
@@ -62,7 +63,8 @@ pub(crate) enum HullPanelField {
     /// The banner over the view while a rebind is armed. The banner row and
     /// its text both carry it: the row is shown or hidden, the text is set.
     RebindPrompt,
-    /// The Remove block, shown while Delete works at this dock.
+    /// The Remove block, shown while Delete works at this dock or while a
+    /// lost section is picked.
     Salvage,
 }
 
@@ -102,16 +104,36 @@ pub(crate) struct HullSceneRoot;
 #[derive(Component)]
 pub(crate) struct HullMateOverlay;
 
-/// A schematic block for one section, filled in its family's tint so the
-/// weapons, thrusters and controller read apart from the hull.
+/// A schematic block for one section, filled in its health tone; the badge
+/// carries the family icon.
 #[derive(Component)]
 pub(crate) struct HullBlock {
     pub(crate) section: Entity,
-    /// The section's family, which picks its translucent or solid fill.
+    /// The section's family, which with the tone picks how translucent its
+    /// fill is ([`block_fill_alpha`]).
     pub(crate) family: SectionIconType,
+    /// The section's [`HullSectionView::block_color`], which colours the
+    /// fill; `project_hull_blips` keeps it current.
+    pub(crate) tone: UiColorType,
     /// The section's full collider size; the fill is this times
     /// [`HULL_BLOCK_FILL_SCALE`].
     pub(crate) full: Vec3,
+}
+
+/// The translucent dark block of a lost section: a design section of the
+/// player ship with no live section of its id. Its [`HullBlockOutline`] is
+/// dashed; while the section is picked it is solid and takes the accent.
+#[derive(Component)]
+pub(crate) struct HullLostBlock {
+    /// The design section id, as [`HullRuntime::selected_lost`] holds it.
+    pub(crate) section: String,
+    /// The code the section had and its rebuild gets back.
+    pub(crate) code: String,
+    pub(crate) family: SectionIconType,
+    /// The design pose in the ship's local space.
+    pub(crate) local: Transform,
+    /// Half the design collider's size, in engine units.
+    pub(crate) half_extents: Vec3,
 }
 
 /// The opaque plate on the face of the hovered block that the held part
@@ -119,10 +141,11 @@ pub(crate) struct HullBlock {
 #[derive(Component)]
 pub(crate) struct HullTargetFace;
 
-/// The bright box outline riding on a [`HullBlock`] (a `LineList` of the cuboid's
-/// 12 edges) - the separation cue that keeps adjacent sections from merging. Its
-/// material switches to the accent while its section is selected; the section identity lives
-/// on the parent [`HullBlock`], which the outline derives via [`ChildOf`].
+/// The bright box outline riding on a [`HullBlock`] or a [`HullLostBlock`] (a
+/// `LineList` of the cuboid's 12 edges) - the separation cue that keeps adjacent
+/// sections from merging. Its material switches to the accent while its section
+/// is selected; the section identity lives on the parent block, which the
+/// outline derives via [`ChildOf`].
 #[derive(Component)]
 pub(crate) struct HullBlockOutline;
 
@@ -132,6 +155,14 @@ pub(crate) struct HullBlockOutline;
 #[derive(Component)]
 pub(crate) struct HullBlip {
     pub(crate) section: Entity,
+}
+
+/// The badge of a lost section over its [`HullLostBlock`]: the badge of a
+/// [`HullBlip`] with a neutralized section's dark pip and muted icon.
+#[derive(Component)]
+pub(crate) struct HullLostBlip {
+    /// The design section id.
+    pub(crate) section: String,
 }
 
 /// A badge's code label. Shown only for the selected section: a carrier has
@@ -173,16 +204,27 @@ pub struct HullRuntime {
     pub(crate) blocks: bevy::platform::collections::HashMap<Entity, Entity>,
     /// The structural mate overlay, rebuilt when the section tree changes.
     pub(crate) mate_overlay: Option<Entity>,
-    /// The fill per section family, the outline edge mesh and the mate
-    /// overlay material, made at open and shared by every block.
+    /// The [`HullLostBlock`]s, rebuilt when the section tree changes.
+    pub(crate) lost_blocks: Vec<Entity>,
+    /// The badge of each lost block, keyed by the block.
+    pub(crate) lost_blips: bevy::platform::collections::HashMap<Entity, Entity>,
+    /// The translucent dark fill of every lost block.
+    pub(crate) mat_lost: Option<Handle<StandardMaterial>>,
+    /// The translucent fill per section family, worn by the held part's ghost.
     pub(crate) mat_blocks: Vec<Handle<StandardMaterial>>,
-    /// The opaque fill per family, worn by the block a held part aims at so
-    /// the faces behind it do not show through.
-    pub(crate) mat_blocks_solid: Vec<Handle<StandardMaterial>>,
+    /// The translucent block fill per status tone and fill alpha, shared by
+    /// every block. [`paint_hull_materials`] makes it and every other material
+    /// here.
+    pub(crate) mat_tones: Vec<(UiColorType, f32, Handle<StandardMaterial>)>,
+    /// The opaque fill per status tone, worn by the block a held part aims at
+    /// so the faces behind it do not show through.
+    pub(crate) mat_tones_solid: Vec<(UiColorType, Handle<StandardMaterial>)>,
     /// The target face plate and its material.
     pub(crate) target_face: Option<Entity>,
     pub(crate) mat_target_face: Option<Handle<StandardMaterial>>,
     pub(crate) mat_mates: Option<Handle<StandardMaterial>>,
+    /// The bow arrow's fill.
+    pub(crate) mat_bow: Option<Handle<StandardMaterial>>,
     pub(crate) edge_mesh: Option<Handle<Mesh>>,
     /// The box outline, and its accent variant for the selected section;
     /// swapped per block in `update_hull_blocks`.
@@ -258,8 +300,8 @@ pub struct HullRuntime {
     /// Which view of the page shows. Back to Sections when the pane closes
     /// or the ship leaves a station that refits.
     pub(crate) view: HullViewType,
-    /// The lost design section the Section panel shows, picked in the
-    /// Missing table. A live selection clears it.
+    /// The lost design section the Section panel shows, picked on its dark
+    /// block or its badge in the view. A live selection clears it.
     pub(crate) selected_lost: Option<String>,
     /// The Catalogue view's filter, sort and picked part.
     pub(crate) catalogue: CatalogueState,
@@ -285,6 +327,18 @@ impl HullRuntime {
     /// The lost design section the Section panel shows, if any.
     pub fn selected_lost(&self) -> Option<&str> {
         self.selected_lost.as_deref()
+    }
+
+    /// The translucent block fill of a status tone at a family's alpha.
+    pub(super) fn tone_fill(
+        &self,
+        tone: UiColorType,
+        alpha: f32,
+    ) -> Option<&Handle<StandardMaterial>> {
+        self.mat_tones
+            .iter()
+            .find(|(of, at, _)| *of == tone && *at == alpha)
+            .map(|(.., material)| material)
     }
 
     /// Whether a section rebind capture owns the keys: waiting for its key,
@@ -352,10 +406,11 @@ impl HullRuntime {
 }
 
 /// Build the schematic block scene + camera when the Hull pane opens, tear it down on
-/// close, and keep one block per live section while it is open.
+/// close, and keep one block per live section and per lost section while it is
+/// open.
 ///
-/// A station add, delete or rebuild changes the section tree under an open
-/// pane. Only the blocks and the mate overlay follow it; the camera, its
+/// Damage, or a station add, delete or rebuild, changes the section tree under an
+/// open pane. Only the blocks and the mate overlay follow it; the camera, its
 /// orbit and the selection stay as the player left them.
 #[expect(
     clippy::too_many_arguments,
@@ -373,7 +428,9 @@ pub(crate) fn manage_hull_scene(
     meshes: Option<ResMut<Assets<Mesh>>>,
     materials: Option<ResMut<Assets<StandardMaterial>>>,
     sections: HullSections,
+    site: StationSite,
     q_coded: Query<(), Added<SectionCode>>,
+    q_design: Query<(), Changed<ShipDesignSections>>,
     mut removed: RemovedComponents<SectionMarker>,
 ) {
     // Shown, not active: the scene, camera and selection survive the command
@@ -381,14 +438,21 @@ pub(crate) fn manage_hull_scene(
     let active = interface_shown(&pause, &close) && *pane == InterfacePaneType::Hull;
     // Read every frame, so a despawn from before the pane opened is not
     // taken for a change to the open scene.
-    let tree_changed = removed.read().count() > 0 || !q_coded.is_empty();
+    let tree_changed = removed.read().count() > 0 || !q_coded.is_empty() || !q_design.is_empty();
     // A new subject on the open pane (a Switch, or the subject lost) builds
     // the scene afresh, as an open does.
     let resubject = active && runtime.active && sections.subject_changed();
     if active == runtime.active && !resubject {
+        // A theme switch repaints the open scene's materials in place.
+        if active && theme.is_changed() {
+            if let Some(mut materials) = materials {
+                paint_hull_materials(&mut runtime, &theme, &mut materials);
+            }
+        }
         if active && tree_changed {
             if let Some(mut meshes) = meshes {
-                reconcile_hull_blocks(&mut commands, &mut runtime, &mut meshes, &sections);
+                let lost = lost_sections(&sections, &site);
+                reconcile_hull_blocks(&mut commands, &mut runtime, &mut meshes, &sections, lost);
             }
         }
         return;
@@ -406,8 +470,12 @@ pub(crate) fn manage_hull_scene(
         for (_, blip) in runtime.blips.drain() {
             commands.entity(blip).try_despawn();
         }
+        for (_, blip) in runtime.lost_blips.drain() {
+            commands.entity(blip).try_despawn();
+        }
         // The blocks and the overlay went with the scene root.
         runtime.blocks.clear();
+        runtime.lost_blocks.clear();
         runtime.mate_overlay = None;
         runtime.target_face = None;
         runtime.image = None;
@@ -440,36 +508,14 @@ pub(crate) fn manage_hull_scene(
 
     let views = sections.collect();
     runtime.show_mates = false;
-    let (centroid, radius) = hull_framing(&views);
+    let lost = lost_sections(&sections, &site);
+    let boxes = framing_boxes(&views, &lost);
+    let (centroid, radius) = hull_framing(&boxes);
 
     let image = images.add(new_render_target_image(UVec2::splat(64)));
     runtime.image = Some(image.clone());
 
-    // One fill per section family, plus the edge outline and its selected
-    // variant. Shared handles, so selecting a section only swaps its outline
-    // material, never respawns. Colours come from the theme when the pane
-    // opens; a theme change shows on the next open.
-    runtime.mat_blocks = SectionIconType::ALL
-        .map(|icon| materials.add(unlit(theme.color_alpha(icon.color(), icon.block_alpha()))))
-        .to_vec();
-    // Darker than the family tint, so the accent plate on the target face
-    // reads against it.
-    let surface = theme.color(UiColorType::Surface);
-    runtime.mat_blocks_solid = SectionIconType::ALL
-        .map(|icon| materials.add(solid(theme.color(icon.color()).mix(&surface, 0.45))))
-        .to_vec();
-    runtime.mat_target_face = Some(materials.add(solid(theme.color(UiColorType::Accent))));
-    runtime.mat_mates = Some(materials.add(unlit(theme.color(UiColorType::Accent))));
-    runtime.mat_outline = Some(materials.add(unlit(theme.color_alpha(UiColorType::Text, 0.95))));
-    runtime.mat_outline_selected = Some(materials.add(unlit(theme.color(UiColorType::Accent))));
-    runtime.mat_ghost_go = Some(materials.add(unlit(theme.color(UiColorType::Nominal))));
-    runtime.mat_ghost_no = Some(materials.add(unlit(theme.color(UiColorType::Danger))));
-    // Denser than any family fill, so a cut-off block reads through the
-    // neighbours and the docked station's outlines over it.
-    runtime.mat_fill_severed =
-        Some(materials.add(unlit(theme.color_alpha(UiColorType::Danger, 0.6))));
-    runtime.mat_station =
-        Some(materials.add(unlit(theme.color_alpha(UiColorType::TextSecondary, 0.45))));
+    paint_hull_materials(&mut runtime, &theme, &mut materials);
 
     let scene_root = commands
         .spawn((
@@ -521,6 +567,12 @@ pub(crate) fn manage_hull_scene(
         runtime.blocks.insert(view.entity, block);
     }
     runtime.mate_overlay = spawn_mate_overlay(&mut commands, &runtime, &mut meshes, &views);
+    // The foremost block, live or lost, which the bow arrow starts clear of.
+    let bow = boxes
+        .iter()
+        .map(|(at, half)| at.z - half.max_element())
+        .fold(f32::INFINITY, f32::min);
+    respawn_lost_blocks(&mut commands, &mut runtime, &mut meshes, lost);
     if let Some(material) = runtime.mat_target_face.clone() {
         let face = commands
             .spawn((
@@ -539,16 +591,11 @@ pub(crate) fn manage_hull_scene(
 
     // Bow is ship-local -Z. The arrow starts clear of the foremost block and
     // points away from the hull, so the view reads fore and aft.
-    let bow = views
-        .iter()
-        .map(|view| view.local.translation.z - view.half_extents.max_element())
-        .fold(f32::INFINITY, f32::min);
-    if bow.is_finite() {
+    if let Some(bow_mat) = runtime.mat_bow.clone().filter(|_| bow.is_finite()) {
         let length = radius * 0.2;
         let gap = length * 0.15;
         let shaft = length * 0.03;
         let point_back = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
-        let bow_mat = materials.add(unlit(theme.color_alpha(UiColorType::Accent, 0.9)));
         commands.spawn((
             Mesh3d(meshes.add(Cylinder::new(shaft, length * 0.7))),
             MeshMaterial3d(bow_mat.clone()),
@@ -582,14 +629,116 @@ pub(crate) fn manage_hull_scene(
     runtime.selected = views.first().map(|v| v.entity);
 }
 
+/// Make every Hull scene material in `theme`'s colours. A material that exists
+/// is overwritten under its handle, so a repaint reaches what already wears it.
+fn paint_hull_materials(
+    runtime: &mut HullRuntime,
+    theme: &ActiveUiTheme,
+    materials: &mut Assets<StandardMaterial>,
+) {
+    let mut paint = |handle: Option<Handle<StandardMaterial>>, material: StandardMaterial| {
+        if let Some(handle) = handle {
+            if let Some(mut shown) = materials.get_mut(&handle) {
+                *shown = material;
+                return handle;
+            }
+        }
+        materials.add(material)
+    };
+
+    // The ghost's fill per section family.
+    let old = std::mem::take(&mut runtime.mat_blocks);
+    runtime.mat_blocks = SectionIconType::ALL
+        .map(|icon| {
+            let color = theme.color_alpha(icon.color(), icon.block_alpha());
+            paint(old.get(icon as usize).cloned(), unlit(color))
+        })
+        .to_vec();
+    // Every colour `HullSectionView::block_color` returns.
+    let tones = [
+        UiColorType::Text,
+        UiColorType::Accent,
+        UiColorType::Danger,
+        UiColorType::TextMuted,
+    ];
+    let old = std::mem::take(&mut runtime.mat_tones);
+    for tone in tones {
+        for family in SectionIconType::ALL {
+            let alpha = block_fill_alpha(family, tone);
+            if runtime.tone_fill(tone, alpha).is_none() {
+                let handle = old
+                    .iter()
+                    .find(|(of, at, _)| *of == tone && *at == alpha)
+                    .map(|(.., handle)| handle.clone());
+                let handle = paint(handle, unlit(theme.color_alpha(tone, alpha)));
+                runtime.mat_tones.push((tone, alpha, handle));
+            }
+        }
+    }
+    // Darker than the tone, so the accent plate on the target face reads
+    // against it.
+    let surface = theme.color(UiColorType::Surface);
+    let old = std::mem::take(&mut runtime.mat_tones_solid);
+    runtime.mat_tones_solid = tones
+        .map(|tone| {
+            let handle = old
+                .iter()
+                .find(|(of, _)| *of == tone)
+                .map(|(_, handle)| handle.clone());
+            let color = theme.color(tone).mix(&surface, 0.45);
+            (tone, paint(handle, solid(color)))
+        })
+        .to_vec();
+
+    let accent = theme.color(UiColorType::Accent);
+    let mut repaint = |slot: &mut Option<Handle<StandardMaterial>>, material| {
+        *slot = Some(paint(slot.take(), material));
+    };
+    repaint(&mut runtime.mat_target_face, solid(accent));
+    repaint(&mut runtime.mat_mates, unlit(accent));
+    repaint(
+        &mut runtime.mat_bow,
+        unlit(theme.color_alpha(UiColorType::Accent, 0.9)),
+    );
+    repaint(
+        &mut runtime.mat_outline,
+        unlit(theme.color_alpha(UiColorType::Text, 0.95)),
+    );
+    repaint(&mut runtime.mat_outline_selected, unlit(accent));
+    repaint(
+        &mut runtime.mat_ghost_go,
+        unlit(theme.color(UiColorType::Nominal)),
+    );
+    repaint(
+        &mut runtime.mat_ghost_no,
+        unlit(theme.color(UiColorType::Danger)),
+    );
+    // Denser than any tone fill, so a cut-off block reads through the
+    // neighbours and the docked station's outlines over it.
+    repaint(
+        &mut runtime.mat_fill_severed,
+        unlit(theme.color_alpha(UiColorType::Danger, 0.6)),
+    );
+    repaint(
+        &mut runtime.mat_station,
+        unlit(theme.color_alpha(UiColorType::TextSecondary, 0.45)),
+    );
+    repaint(
+        &mut runtime.mat_lost,
+        unlit(theme.color_alpha(UiColorType::Shadow, 0.5)),
+    );
+}
+
 /// Despawn the blocks of sections that are gone, spawn one for each new
-/// section, and rebuild the mate overlay over the new tree.
+/// section, and rebuild the lost blocks and the mate overlay over the new tree.
 fn reconcile_hull_blocks(
     commands: &mut Commands,
     runtime: &mut HullRuntime,
     meshes: &mut Assets<Mesh>,
     sections: &HullSections,
+    lost: Vec<HullLostBlock>,
 ) {
+    respawn_lost_blocks(commands, runtime, meshes, lost);
     let views = sections.collect();
     let live: BTreeSet<Entity> = views.iter().map(|view| view.entity).collect();
     runtime.blocks.retain(|section, block| {
@@ -609,6 +758,92 @@ fn reconcile_hull_blocks(
         commands.entity(overlay).try_despawn();
     }
     runtime.mate_overlay = spawn_mate_overlay(commands, runtime, meshes, &views);
+}
+
+/// The lost sections of the shown hull, in design order. None for a hull shown
+/// read-only, or for one with no design.
+fn lost_sections(sections: &HullSections, site: &StationSite) -> Vec<HullLostBlock> {
+    if sections.read_only() {
+        return Vec::new();
+    }
+    // Any service resolves the same design and live sections.
+    let Some(resolved) = site.resolve(StationServiceType::Rebuild) else {
+        return Vec::new();
+    };
+    let codes = resolved.codes();
+    resolved
+        .lost()
+        .map(|section| HullLostBlock {
+            section: section.id.clone(),
+            code: codes
+                .get(&section.id)
+                .expect("a lost section is a section of the design")
+                .to_string(),
+            family: SectionIconType::of(section.config.kind.class()),
+            local: Transform::from_translation(section.position).with_rotation(section.rotation),
+            half_extents: section
+                .config
+                .base
+                .collider
+                .unwrap_or_default()
+                .aabb_half_extents(),
+        })
+        .collect()
+}
+
+/// Replace the lost blocks with one per section of `lost`, shaped as a live
+/// block: a dark fill inside a dashed outline at the full collider size.
+fn respawn_lost_blocks(
+    commands: &mut Commands,
+    runtime: &mut HullRuntime,
+    meshes: &mut Assets<Mesh>,
+    lost: Vec<HullLostBlock>,
+) {
+    for block in runtime.lost_blocks.drain(..) {
+        commands.entity(block).try_despawn();
+    }
+    for lost in lost {
+        let full = (lost.half_extents * 2.0).max(Vec3::splat(0.2));
+        let fill = full * HULL_BLOCK_FILL_SCALE;
+        let mut block = commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(fill.x, fill.y, fill.z))),
+            lost.local,
+            RenderLayers::layer(HULL_LAYER),
+            lost,
+        ));
+        if let Some(root) = runtime.scene_root {
+            block.insert(ChildOf(root));
+        }
+        if let Some(material) = &runtime.mat_lost {
+            block.insert(MeshMaterial3d(material.clone()));
+        }
+        let edges = meshes.add(dashed_cuboid_edges(full));
+        spawn_block_outline(&mut block, runtime, Some(edges), full);
+        runtime.lost_blocks.push(block.id());
+    }
+}
+
+/// The box outline of a block: the unit `edges` mesh at its `full` collider
+/// size.
+fn spawn_block_outline(
+    block: &mut EntityCommands,
+    runtime: &HullRuntime,
+    edges: Option<Handle<Mesh>>,
+    full: Vec3,
+) {
+    if let (Some(edges), Some(outline)) = (edges, &runtime.mat_outline) {
+        block.with_children(|block| {
+            block.spawn((
+                HullBlockOutline,
+                Mesh3d(edges),
+                MeshMaterial3d(outline.clone()),
+                // Unit edges scaled to the FULL collider size (the fill inside
+                // is smaller, so the outline frames it with a visible gap).
+                Transform::from_scale(full),
+                RenderLayers::layer(HULL_LAYER),
+            ));
+        });
+    }
 }
 
 /// One docked-station section outline in the Hull view: not a block of the
@@ -678,7 +913,7 @@ pub(crate) fn sync_hull_station_blocks(
     runtime.station_colliders = colliders;
 }
 
-/// One proxy per section: a family-tinted fill shrunk to leave a GAP to its
+/// One proxy per section: a health-toned fill shrunk to leave a GAP to its
 /// neighbours, wrapped in a box OUTLINE at the full collider size. The gap
 /// and outline keep adjacent sections from merging.
 fn spawn_hull_block(
@@ -689,10 +924,13 @@ fn spawn_hull_block(
 ) -> Entity {
     let full = (view.half_extents * 2.0).max(Vec3::splat(0.2));
     let fill = full * HULL_BLOCK_FILL_SCALE;
+    let family = SectionIconType::of(view.kind);
+    let tone = view.block_color();
     let mut block = commands.spawn((
         HullBlock {
             section: view.entity,
-            family: SectionIconType::of(view.kind),
+            family,
+            tone,
             full,
         },
         Mesh3d(meshes.add(Cuboid::new(fill.x, fill.y, fill.z))),
@@ -706,25 +944,10 @@ fn spawn_hull_block(
     if let Some(root) = runtime.scene_root {
         block.insert(ChildOf(root));
     }
-    if let Some(material) = runtime
-        .mat_blocks
-        .get(SectionIconType::of(view.kind) as usize)
-    {
+    if let Some(material) = runtime.tone_fill(tone, block_fill_alpha(family, tone)) {
         block.insert(MeshMaterial3d(material.clone()));
     }
-    if let (Some(edges), Some(outline)) = (&runtime.edge_mesh, &runtime.mat_outline) {
-        block.with_children(|block| {
-            block.spawn((
-                HullBlockOutline,
-                Mesh3d(edges.clone()),
-                MeshMaterial3d(outline.clone()),
-                // Unit edges scaled to the FULL collider size (the fill inside
-                // is smaller, so the outline frames it with a visible gap).
-                Transform::from_scale(full),
-                RenderLayers::layer(HULL_LAYER),
-            ));
-        });
-    }
+    spawn_block_outline(&mut block, runtime, runtime.edge_mesh.clone(), full);
     block.id()
 }
 
@@ -757,17 +980,34 @@ fn spawn_mate_overlay(
     Some(overlay.id())
 }
 
-/// The whole-ship framing in ship-local space: the centroid of the sections
-/// and the orbit radius that fits the furthest one.
-pub fn hull_framing(views: &[HullSectionView]) -> (Vec3, f32) {
-    let centroid = if views.is_empty() {
+/// The `(centre, half extents)` box of every live and lost section, the input
+/// of [`hull_framing`].
+fn framing_boxes<'a>(
+    views: &[HullSectionView],
+    lost: impl IntoIterator<Item = &'a HullLostBlock>,
+) -> Vec<(Vec3, Vec3)> {
+    views
+        .iter()
+        .map(|view| (view.local.translation, view.half_extents))
+        .chain(
+            lost.into_iter()
+                .map(|lost| (lost.local.translation, lost.half_extents)),
+        )
+        .collect()
+}
+
+/// The whole-ship framing in ship-local space: the centroid of the section
+/// boxes, each a `(centre, half extents)` pair, and the orbit radius that fits
+/// the furthest one. The pane passes its live and its lost sections.
+pub fn hull_framing(boxes: &[(Vec3, Vec3)]) -> (Vec3, f32) {
+    let centroid = if boxes.is_empty() {
         Vec3::ZERO
     } else {
-        views.iter().map(|v| v.local.translation).sum::<Vec3>() / views.len() as f32
+        boxes.iter().map(|(at, _)| *at).sum::<Vec3>() / boxes.len() as f32
     };
-    let extent = views
+    let extent = boxes
         .iter()
-        .map(|v| (v.local.translation - centroid).length() + v.half_extents.max_element())
+        .map(|(at, half)| (*at - centroid).length() + half.max_element())
         .fold(2.0_f32, f32::max);
     (
         centroid,
@@ -853,14 +1093,16 @@ pub(crate) fn hull_input(
     held: Res<HeldPart>,
     sections: HullSections,
     catalogue: Option<Res<GameSections>>,
-    mut commands: MessageWriter<SectionRepairCommand>,
+    mut presses: MessageWriter<SectionRecoveryCommand>,
     mut deletes: MessageWriter<SectionDeleteCommand>,
+    q_ids: Query<&EntityId, With<SectionMarker>>,
     q_inventory: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
     mut q_camera: Query<&mut HullOrbit, With<HullCameraMarker>>,
     mut q_mates: Query<&mut Visibility, With<HullMateOverlay>>,
     q_panel: Query<&bevy::picking::hover::Hovered, With<HullScrollMarker>>,
     mode: Option<Res<InputMode>>,
     preview: Res<super::catalogue::HullPartPreview>,
+    q_lost: Query<&HullLostBlock>,
 ) {
     let Some((motion_delta, wheel_delta)) = input.active_pointer(InterfacePaneType::Hull) else {
         return;
@@ -948,7 +1190,8 @@ pub(crate) fn hull_input(
     // chases it here.
     if let Ok(mut orbit) = q_camera.single_mut() {
         if input.just_pressed("viewer_reframe") {
-            reset_hull_orbit(&mut orbit, hull_framing(&list).1, runtime.selected);
+            let radius = hull_framing(&framing_boxes(&list, &q_lost)).1;
+            reset_hull_orbit(&mut orbit, radius, runtime.selected);
         } else if runtime.selected != orbit.centered_on {
             // Selection changed: ease the center onto the newly selected section's
             // local position (same scene frame as the blips, so no reprojection).
@@ -1018,46 +1261,77 @@ pub(crate) fn hull_input(
         }
         // A refused draft is sent too: the handler buzzes it.
         if input.just_pressed("hull_repair") {
-            commands.write(SectionRepairCommand {
-                target: sel,
-                requested_plates: runtime.requested_plates.unwrap_or(0),
-            });
+            if let Ok(id) = q_ids.get(sel) {
+                presses.write(SectionRecoveryCommand {
+                    section: id.0.clone(),
+                    ask: RecoveryAskType::Repair {
+                        plates: runtime.requested_plates.unwrap_or(0),
+                    },
+                });
+            }
         }
     }
 }
 
-/// Give the SELECTED section's box outline the accent material, the outline
+/// Give the SELECTED section's box outline, live or lost, the accent material, the outline
 /// of every section a delete of the selection would cut off the dock
 /// ([`HullRuntime::delete_severed`]) the Danger one the refused ghost wears,
-/// and every other block's outline the base one. The fill is
-/// `sync_hull_target_face`'s: the family tint, or the Danger fill on a
-/// severed block; status rides the badge pip and the panel condition bar.
+/// and every other block's outline the base one. A picked lost block's outline
+/// also takes the solid edges, and its dashes back when unpicked. The fill is
+/// `sync_hull_target_face`'s: the health tone, or the Danger fill on a
+/// severed block.
 pub(crate) fn update_hull_blocks(
     runtime: Res<HullRuntime>,
-    mut q_outline: Query<(&ChildOf, &mut MeshMaterial3d<StandardMaterial>), With<HullBlockOutline>>,
+    meshes: Option<ResMut<Assets<Mesh>>>,
+    mut q_outline: Query<
+        (
+            &ChildOf,
+            &Transform,
+            &mut Mesh3d,
+            &mut MeshMaterial3d<StandardMaterial>,
+        ),
+        With<HullBlockOutline>,
+    >,
     q_block: Query<&HullBlock>,
+    q_lost: Query<&HullLostBlock>,
 ) {
     if !runtime.active {
         return;
     }
-    let (Some(base), Some(selected), Some(severed)) = (
+    let (Some(base), Some(selected), Some(severed), Some(edges), Some(mut meshes)) = (
         &runtime.mat_outline,
         &runtime.mat_outline_selected,
         &runtime.mat_ghost_no,
+        &runtime.edge_mesh,
+        meshes,
     ) else {
         return;
     };
-    for (parent, mut material) in &mut q_outline {
+    for (parent, pose, mut mesh, mut material) in &mut q_outline {
         // The section identity lives on the parent block, not the outline.
-        let Ok(block) = q_block.get(parent.0) else {
-            continue;
-        };
-        let want = if runtime.selected == Some(block.section) {
-            selected
-        } else if runtime.delete_severed().contains(&block.section) {
-            severed
+        let want = if let Ok(block) = q_block.get(parent.0) {
+            if runtime.selected == Some(block.section) {
+                selected
+            } else if runtime.delete_severed().contains(&block.section) {
+                severed
+            } else {
+                base
+            }
+        } else if let Ok(lost) = q_lost.get(parent.0) {
+            let picked = runtime.selected_lost.as_deref() == Some(lost.section.as_str());
+            if picked && mesh.0 != *edges {
+                mesh.0 = edges.clone();
+            } else if !picked && mesh.0 == *edges {
+                // The outline's scale is the block's full size.
+                mesh.0 = meshes.add(dashed_cuboid_edges(pose.scale));
+            }
+            if picked {
+                selected
+            } else {
+                base
+            }
         } else {
-            base
+            continue;
         };
         if material.0 != *want {
             material.0 = want.clone();
@@ -1066,8 +1340,8 @@ pub(crate) fn update_hull_blocks(
 }
 
 /// Project each section through the ship camera into the viewport and keep a
-/// clickable badge per section in sync. Writes only what changed: a carrier
-/// has two thousand badges.
+/// clickable badge per live and lost section in sync, and each live block's
+/// health tone with it. Writes only what changed: a carrier has two thousand badges.
 #[expect(
     clippy::too_many_arguments,
     reason = "one system reading the panel, its camera and the ship it draws"
@@ -1079,8 +1353,17 @@ pub(crate) fn project_hull_blips(
     sections: HullSections,
     q_camera: Query<(&Camera, &GlobalTransform), With<HullCameraMarker>>,
     q_viewport: Query<(Entity, &ComputedNode), With<HullViewportMarker>>,
-    mut q_blip: Query<(&mut Node, &mut Visibility, &mut ThemedBorder, &Children), With<HullBlip>>,
-    mut q_pip: Query<&mut ThemedFill, With<HullStatusPip>>,
+    mut q_blip: Query<
+        (&mut Node, &mut Visibility, &mut ThemedBorder, &Children),
+        (
+            Or<(With<HullBlip>, With<HullLostBlip>)>,
+            Without<HullStatusPip>,
+        ),
+    >,
+    q_lost: Query<(Entity, &HullLostBlock)>,
+    mut q_pip: Query<(&mut ThemedFill, &mut ThemedBorder), With<HullStatusPip>>,
+    mut q_icon: Query<&mut ThemedImageTint>,
+    mut q_block: Query<&mut HullBlock>,
     preview: Res<HullPlacementPreview>,
     held: Res<HeldPart>,
 ) {
@@ -1108,26 +1391,20 @@ pub(crate) fn project_hull_blips(
     // The badge of the block a held part aims at would sit on the face the
     // part mounts on, so it hides while the part is aimed there.
     let aimed = held.id().and(preview.hovered);
-    let mut seen = bevy::platform::collections::HashSet::new();
-    for view in &list {
-        seen.insert(view.entity);
-        let Some(&blip) = runtime.blips.get(&view.entity) else {
-            let id = spawn_hull_blip(&mut commands, viewport, view, &icons);
-            runtime.blips.insert(view.entity, id);
-            continue;
-        };
-        // A just-spawned blip is not queryable until the command flush, so its
-        // updates simply wait a frame.
-        let Ok((mut node, mut visibility, mut border, children)) = q_blip.get_mut(blip) else {
-            continue;
-        };
+    // Put one badge over the scene position `at`, and ring it while selected.
+    let sync_badge = |node: &mut Mut<Node>,
+                      visibility: &mut Mut<Visibility>,
+                      border: &mut Mut<ThemedBorder>,
+                      at: Vec3,
+                      covered: bool,
+                      selected: bool| {
         if !stale_camera {
             // Project the section's SCENE-space position (its local offset - the
             // scene root is anchored at the origin, so blocks and blips share this
             // frame). Projecting the world position would only line up when the ship
             // sits at the world origin, so blips would drift off the blocks in flight.
             let projected = camera
-                .world_to_viewport(cam_gt, view.local.translation)
+                .world_to_viewport(cam_gt, at)
                 .ok()
                 .map(|p| p * to_logical)
                 .filter(|p| p.x >= 0.0 && p.y >= 0.0 && p.x <= size.x && p.y <= size.y);
@@ -1140,20 +1417,58 @@ pub(crate) fn project_hull_blips(
                 }
             }
             visibility.set_if_neq(match projected {
-                Some(_) if aimed != Some(view.entity) => Visibility::Inherited,
+                Some(_) if !covered => Visibility::Inherited,
                 _ => Visibility::Hidden,
             });
         }
-        let selected = runtime.selected == Some(view.entity);
         let alpha = if selected { 1.0 } else { 0.0 };
         if border.alpha != alpha {
             border.alpha = alpha;
         }
-        let status = view.status_color();
+    };
+    let mut seen = bevy::platform::collections::HashSet::new();
+    for view in &list {
+        seen.insert(view.entity);
+        let tone = view.block_color();
+        if let Some(&block) = runtime.blocks.get(&view.entity) {
+            if let Ok(mut block) = q_block.get_mut(block) {
+                if block.tone != tone {
+                    block.tone = tone;
+                }
+            }
+        }
+        let Some(&blip) = runtime.blips.get(&view.entity) else {
+            let id = spawn_hull_blip(&mut commands, viewport, view, &icons);
+            runtime.blips.insert(view.entity, id);
+            continue;
+        };
+        // A just-spawned blip is not queryable until the command flush, so its
+        // updates simply wait a frame.
+        let Ok((mut node, mut visibility, mut border, children)) = q_blip.get_mut(blip) else {
+            continue;
+        };
+        sync_badge(
+            &mut node,
+            &mut visibility,
+            &mut border,
+            view.local.translation,
+            aimed == Some(view.entity),
+            runtime.selected == Some(view.entity),
+        );
+        let status = view.pip_color();
+        let (tint, ring) = badge_paint(SectionIconType::of(view.kind), status);
         for child in children.iter() {
-            if let Ok(mut pip) = q_pip.get_mut(child) {
+            if let Ok((mut pip, mut border)) = q_pip.get_mut(child) {
                 if pip.color != status {
                     pip.color = status;
+                }
+                if border.alpha != ring {
+                    border.alpha = ring;
+                }
+            }
+            if let Ok(mut icon) = q_icon.get_mut(child) {
+                if icon.color != tint {
+                    icon.color = tint;
                 }
             }
         }
@@ -1170,6 +1485,32 @@ pub(crate) fn project_hull_blips(
             commands.entity(blip).try_despawn();
         }
     }
+
+    for (block, lost) in &q_lost {
+        let Some(&blip) = runtime.lost_blips.get(&block) else {
+            let id = spawn_lost_blip(&mut commands, viewport, lost, &icons);
+            runtime.lost_blips.insert(block, id);
+            continue;
+        };
+        let Ok((mut node, mut visibility, mut border, _)) = q_blip.get_mut(blip) else {
+            continue;
+        };
+        sync_badge(
+            &mut node,
+            &mut visibility,
+            &mut border,
+            lost.local.translation,
+            false,
+            runtime.selected_lost.as_deref() == Some(lost.section.as_str()),
+        );
+    }
+    runtime.lost_blips.retain(|block, blip| {
+        let keep = q_lost.contains(*block);
+        if !keep {
+            commands.entity(*blip).try_despawn();
+        }
+        keep
+    });
 }
 
 pub(crate) const HULL_BLIP_PX: f32 = 24.0;
@@ -1191,12 +1532,69 @@ pub(crate) fn spawn_hull_blip(
     view: &HullSectionView,
     icons: &InterfaceIcons,
 ) -> Entity {
-    let icon = SectionIconType::of(view.kind);
+    spawn_badge(
+        commands,
+        viewport,
+        icons,
+        HullBlip {
+            section: view.entity,
+        },
+        SectionIconType::of(view.kind),
+        &view.code,
+        view.pip_color(),
+    )
+}
+
+/// The badge of a lost section, see [`HullLostBlip`]. It is named
+/// `HullLost-<code>` so a walk can click it.
+pub(super) fn spawn_lost_blip(
+    commands: &mut Commands,
+    viewport: Entity,
+    lost: &HullLostBlock,
+    icons: &InterfaceIcons,
+) -> Entity {
+    spawn_badge(
+        commands,
+        viewport,
+        icons,
+        (
+            HullLostBlip {
+                section: lost.section.clone(),
+            },
+            Name::new(format!("HullLost-{}", lost.code)),
+        ),
+        lost.family,
+        &lost.code,
+        UiColorType::Shadow,
+    )
+}
+
+/// How a badge draws around its `pip` role: the family icon's tint and the
+/// alpha of the pip's ring. A `Shadow` pip, a neutralized or lost section,
+/// takes a light ring and drops the family colour, which is red on a weapon.
+fn badge_paint(family: SectionIconType, pip: UiColorType) -> (UiColorType, f32) {
+    if pip == UiColorType::Shadow {
+        (UiColorType::TextSecondary, 0.7)
+    } else {
+        (family.color(), 0.0)
+    }
+}
+
+/// A badge button over `viewport`: the `family` icon, a status pip in the `pip`
+/// colour and the hidden `code` label.
+fn spawn_badge(
+    commands: &mut Commands,
+    viewport: Entity,
+    icons: &InterfaceIcons,
+    marker: impl Bundle,
+    family: SectionIconType,
+    code: &str,
+    pip: UiColorType,
+) -> Entity {
+    let (tint, ring) = badge_paint(family, pip);
     let badge = commands
         .spawn((
-            HullBlip {
-                section: view.entity,
-            },
+            marker,
             Button,
             // A press selects, or commits a held part, and each cues itself.
             ButtonCueType::Owned,
@@ -1216,29 +1614,34 @@ pub(crate) fn spawn_hull_blip(
             BorderColor::all(Color::NONE),
             ThemedBorder::alpha(UiColorType::Accent, 0.0),
             ThemedRadius::control(),
-            children![
-                icon_node(icons.section(icon), icon.color(), HULL_BLIP_PX - 6.0),
-                (
-                    HullStatusPip,
-                    Node {
-                        position_type: PositionType::Absolute,
-                        right: Val::Px(-4.0),
-                        top: Val::Px(-4.0),
-                        width: Val::Px(7.0),
-                        height: Val::Px(7.0),
-                        border_radius: BorderRadius::MAX,
-                        ..default()
-                    },
-                    BackgroundColor(Color::NONE),
-                    ThemedFill::new(view.status_color()),
-                    Pickable::IGNORE,
-                ),
-            ],
+            children![icon_node(icons.section(family), tint, HULL_BLIP_PX - 6.0)],
         ))
         // Selection through `Activate` (fires on click or keyboard activation),
         // not `Interaction` polling (`rtt-ui-select-via-activate-not-interaction`).
         .observe(on_hull_blip_click)
         .id();
+
+    // The fill draws inside the border only: the 7 px dot is the node less its
+    // 1 px ring, which is clear unless the pip is dark.
+    commands.spawn((
+        HullStatusPip,
+        Node {
+            position_type: PositionType::Absolute,
+            right: Val::Px(-5.0),
+            top: Val::Px(-5.0),
+            width: Val::Px(9.0),
+            height: Val::Px(9.0),
+            border: UiRect::all(Val::Px(1.0)),
+            border_radius: BorderRadius::MAX,
+            ..default()
+        },
+        BackgroundColor(Color::NONE),
+        ThemedFill::new(pip),
+        BorderColor::all(Color::NONE),
+        ThemedBorder::alpha(UiColorType::Highlight, ring),
+        Pickable::IGNORE,
+        ChildOf(badge),
+    ));
 
     // The code label, hidden until this section is the selection
     // (`label_the_selected_section`). A child, so a click on it bubbles to the
@@ -1257,7 +1660,7 @@ pub(crate) fn spawn_hull_blip(
         ThemedRadius::control(),
         Visibility::Hidden,
         ChildOf(badge),
-        children![text(&view.code, TextRole::Body)],
+        children![text(code, TextRole::Body)],
     ));
     commands.entity(viewport).add_child(badge);
     badge
@@ -1272,10 +1675,17 @@ pub(crate) fn spawn_hull_blip(
 pub(crate) fn label_the_selected_section(
     runtime: Res<HullRuntime>,
     q_blip: Query<(&HullBlip, &Children)>,
+    q_lost: Query<(&HullLostBlip, &Children)>,
     mut q_label: Query<&mut Visibility, With<HullBlipLabel>>,
 ) {
-    for (blip, children) in &q_blip {
-        let selected = runtime.selected == Some(blip.section);
+    let live = q_blip
+        .iter()
+        .map(|(blip, children)| (runtime.selected == Some(blip.section), children));
+    let lost = q_lost.iter().map(|(blip, children)| {
+        let picked = runtime.selected_lost.as_deref() == Some(blip.section.as_str());
+        (picked, children)
+    });
+    for (selected, children) in live.chain(lost) {
         for child in children.iter() {
             let Ok(mut visibility) = q_label.get_mut(child) else {
                 continue;
@@ -1289,11 +1699,28 @@ pub(crate) fn label_the_selected_section(
     }
 }
 
-/// Select a section when its blip is activated, with one click if the
-/// selection changes.
+/// Pick the lost design section `section` in place of any live selection, with
+/// one click if the pick changes.
+pub(super) fn pick_lost_section(
+    runtime: &mut HullRuntime,
+    section: &str,
+    bank: Option<&SoundBank<UiSfx>>,
+    commands: &mut Commands,
+) {
+    if runtime.selected.is_none() && runtime.selected_lost.as_deref() == Some(section) {
+        return;
+    }
+    runtime.selected = None;
+    runtime.selected_lost = Some(section.to_string());
+    play_menu_select(commands, bank);
+}
+
+/// Select a live or lost section when its blip is activated, with one click if
+/// the selection changes.
 pub(crate) fn on_hull_blip_click(
     activate: On<Activate>,
     q_blip: Query<&HullBlip>,
+    q_lost: Query<&HullLostBlip>,
     preview: Res<HullPlacementPreview>,
     held: Res<HeldPart>,
     mut runtime: ResMut<HullRuntime>,
@@ -1314,16 +1741,20 @@ pub(crate) fn on_hull_blip_click(
             play_menu_select(&mut commands, bank.as_deref());
         }
     }
+    if let Ok(blip) = q_lost.get(activate.entity) {
+        pick_lost_section(&mut runtime, &blip.section, bank.as_deref(), &mut commands);
+    }
 }
 
 /// Frame the whole ship when Fit is clicked: ease the centre home and set the
-/// radius that fits every section, keeping the current angles.
+/// radius that fits every section, live or lost, keeping the current angles.
 pub(crate) fn on_hull_fit_button(
     _activate: On<Activate>,
     pause: Res<State<PauseStates>>,
     runtime: Res<HullRuntime>,
     sections: HullSections,
     mut q_camera: Query<&mut HullOrbit, With<HullCameraMarker>>,
+    q_lost: Query<&HullLostBlock>,
 ) {
     if *pause.get() != PauseStates::Interface {
         return;
@@ -1331,7 +1762,7 @@ pub(crate) fn on_hull_fit_button(
     let Ok(mut orbit) = q_camera.single_mut() else {
         return;
     };
-    let (_, radius) = hull_framing(&sections.collect());
+    let (_, radius) = hull_framing(&framing_boxes(&sections.collect(), &q_lost));
     orbit.radius = radius;
     orbit.center_target = orbit.center_home;
     orbit.centered_on = runtime.selected;
@@ -1345,18 +1776,20 @@ pub(crate) fn on_hull_reset_button(
     runtime: Res<HullRuntime>,
     sections: HullSections,
     mut q_camera: Query<&mut HullOrbit, With<HullCameraMarker>>,
+    q_lost: Query<&HullLostBlock>,
 ) {
     if *pause.get() != PauseStates::Interface {
         return;
     }
     if let Ok(mut orbit) = q_camera.single_mut() {
-        let (_, radius) = hull_framing(&sections.collect());
+        let (_, radius) = hull_framing(&framing_boxes(&sections.collect(), &q_lost));
         reset_hull_orbit(&mut orbit, radius, runtime.selected);
     }
 }
 
 /// Re-frame the whole ship as the pane opened: restore the default angles and
-/// the `radius` that fits every section, and retarget the centre home.
+/// the `radius` that fits every section, live or lost, and retarget the centre
+/// home.
 /// Consuming the current selection (`centered_on = selected`)
 /// makes the reframe STICK - `hull_input` will not chase the still-selected
 /// section back.
@@ -1374,7 +1807,8 @@ pub(crate) fn on_hull_repair_button(
     _activate: On<Activate>,
     pause: Res<State<PauseStates>>,
     runtime: Res<HullRuntime>,
-    mut section_commands: MessageWriter<SectionRepairCommand>,
+    mut presses: MessageWriter<SectionRecoveryCommand>,
+    q_ids: Query<&EntityId, With<SectionMarker>>,
 ) {
     if *pause.get() != PauseStates::Interface
         || !runtime.panel_repair_enabled
@@ -1382,10 +1816,11 @@ pub(crate) fn on_hull_repair_button(
     {
         return;
     }
-    if let (Some(target), Some(requested_plates)) = (runtime.selected, runtime.requested_plates) {
-        section_commands.write(SectionRepairCommand {
-            target,
-            requested_plates,
+    let section = runtime.selected.and_then(|target| q_ids.get(target).ok());
+    if let (Some(section), Some(plates)) = (section, runtime.requested_plates) {
+        presses.write(SectionRecoveryCommand {
+            section: section.0.clone(),
+            ask: RecoveryAskType::Repair { plates },
         });
     }
 }
@@ -1548,4 +1983,42 @@ pub fn cuboid_edges() -> Mesh {
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; count])
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; count])
+}
+
+/// The dash, the gap and the fewest dashes of an edge of a lost block's
+/// outline, in cells: the broken edge reads where the dark fill blends with the
+/// ground, and fine dashes, three at least, do not read as corner brackets.
+const HULL_LOST_DASH: f32 = 0.12;
+const HULL_LOST_GAP: f32 = 0.08;
+const HULL_LOST_DASHES_MIN: f32 = 3.0;
+
+/// [`cuboid_edges`] with each edge cut into a whole number of dashes, one at
+/// each end. The count follows the edge's length on a block of `full` size, in
+/// cells, and the dash and gap stretch to fill it.
+fn dashed_cuboid_edges(full: Vec3) -> Mesh {
+    let mut mesh = cuboid_edges();
+    let ends = mesh
+        .attribute(Mesh::ATTRIBUTE_POSITION)
+        .and_then(VertexAttributeValues::as_float3)
+        .expect("cuboid_edges has positions");
+    let mut positions = Vec::new();
+    for edge in ends.chunks_exact(2) {
+        let (from, to) = (Vec3::from(edge[0]), Vec3::from(edge[1]));
+        let length = ((to - from) * full).length();
+        let dashes = ((length + HULL_LOST_GAP) / (HULL_LOST_DASH + HULL_LOST_GAP))
+            .round()
+            .max(HULL_LOST_DASHES_MIN);
+        // The share of the edge that one cell of the pattern takes.
+        let cell = 1.0 / (dashes * HULL_LOST_DASH + (dashes - 1.0) * HULL_LOST_GAP);
+        for dash in 0..dashes as u32 {
+            let start = dash as f32 * (HULL_LOST_DASH + HULL_LOST_GAP) * cell;
+            positions.push(from.lerp(to, start).to_array());
+            positions.push(from.lerp(to, start + HULL_LOST_DASH * cell).to_array());
+        }
+    }
+    let count = positions.len();
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; count]);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; count]);
+    mesh
 }

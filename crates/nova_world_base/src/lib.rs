@@ -448,10 +448,8 @@ impl Plugin for NovaWorldBasePlugin {
                     // A due rescue call is answered after this frame's
                     // tick, and the rescued ship berths in the same frame
                     // its station stands, like the fresh player ship at the
-                    // starting station. After the repair jobs too: the sync
-                    // point before this exclusive system applies a field
-                    // rebuild that ended this frame, so the answer sees that
-                    // section live and neither bills nor rebuilds it again.
+                    // starting station. After the repair jobs too: both take
+                    // from the hold.
                     // Native only: both move the ship through avian's
                     // `Position`/`Rotation`, which the web build has none of.
                     #[cfg(not(target_arch = "wasm32"))]

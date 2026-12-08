@@ -260,6 +260,7 @@ fn fixture_queue(recipe: &str, queued: u32) -> nova_ship::prelude::ShipCraftQueu
             elapsed_secs: 0.0,
             feeds: Default::default(),
             held: [(ItemRoleType::IronOre.into(), queued.max(1))].into(),
+            job: None,
         }],
         next_id: 1,
     }
@@ -1944,13 +1945,16 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
     // A station step part run, and a ship step queued behind it.
     let mut saved_job = fixture_queue(FIXTURE_STATION_RECIPE, 1);
     saved_job.steps[0].elapsed_secs = 6.0;
-    saved_job.push(&[nova_gameplay::prelude::CraftPlanStep {
-        recipe: FIXTURE_RECIPE.into(),
-        mode: nova_gameplay::prelude::CraftModeType::Ship,
-        batches: 1,
-        feeds: Default::default(),
-        held: [(iron.clone(), 1)].into(),
-    }]);
+    saved_job.push(
+        &[nova_gameplay::prelude::CraftPlanStep {
+            recipe: FIXTURE_RECIPE.into(),
+            mode: nova_gameplay::prelude::CraftModeType::Ship,
+            batches: 1,
+            feeds: Default::default(),
+            held: [(iron.clone(), 1)].into(),
+        }],
+        None,
+    );
     world.entity_mut(player).insert(saved_job.clone());
     let digest = leave_and_save(&mut world);
     drop(world);
@@ -7263,7 +7267,12 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
         ));
         if plate_job {
             ship.insert(nova_ship::prelude::ShipRepairJobs(vec![
-                nova_ship::prelude::RepairJob::plates(ghost, "HULL-9".to_string(), 1),
+                nova_ship::prelude::RepairJob::plates(
+                    "ghost".to_string(),
+                    ghost,
+                    "HULL-9".to_string(),
+                    1,
+                ),
             ]));
         }
         if let Some(call) = call {
@@ -7431,6 +7440,76 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             ))
         ))),
     );
+}
+
+/// A dev save with a field rebuild job, a variant this build does not have,
+/// is refused as another layout and left on disk as it was: no migration
+/// drops or rewrites the job.
+#[test]
+fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Jobs").unwrap();
+    let mut world = World::new();
+    let ghost = world.spawn(EntityId("ghost".to_string())).id();
+    let ship = world
+        .spawn((
+            spaceship_scenario_object(SpaceshipConfig::default()),
+            ShipInventory::new(&items(), 10_000, []),
+            DamageMarks::default(),
+            RcsBudget::default(),
+            nova_ship::prelude::ShipRepairJobs(vec![nova_ship::prelude::RepairJob::plates(
+                "ghost".to_string(),
+                ghost,
+                "HULL-9".to_string(),
+                1,
+            )]),
+        ))
+        .id();
+    let saved_state = WorldSaveState {
+        player: with_ship(
+            state(1, 750).player,
+            freeze_ship(&world, ship).expect("a bare ship is settled"),
+        ),
+        ..state(1, 750)
+    };
+    write_world(&folder, &header("Jobs", 1), &saved_state).unwrap();
+    drop(lock);
+    let path = folder.path.join("state.1.ron");
+    let written = std::fs::read_to_string(&path).unwrap();
+    let plates = "Plates(queued:1,spent:0,elapsed_secs:0.0)";
+    assert_eq!(written.matches(plates).count(), 1, "{written}");
+    let old = written.replacen(
+        plates,
+        "FieldRebuild(parts:{\"Panel\":1},duration_secs:20.0)",
+        1,
+    );
+    std::fs::write(&path, &old).unwrap();
+    let names = files(&folder.path);
+
+    let Err(WorldRefusal::Unreadable(reason)) = open_world(
+        root.path(),
+        "jobs",
+        &catalog(7),
+        &roles(),
+        &items(),
+        &scenarios(),
+        &designs(),
+        &profiles(),
+        &recipes(),
+        &GameConsumables::default(),
+        &GameEncounters::default(),
+        &fixture_research(),
+    )
+    .map(|_| ()) else {
+        panic!("a save with a field rebuild job opened");
+    };
+    assert!(
+        reason.starts_with("state.1.ron does not match the v0.19.0 layout")
+            && reason.contains("FieldRebuild"),
+        "{reason}"
+    );
+    assert_eq!(files(&folder.path), names);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), old);
 }
 
 /// A saved consumable effect of an item no consumable takes, or a clock at

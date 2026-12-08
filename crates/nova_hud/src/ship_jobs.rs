@@ -23,8 +23,7 @@ pub mod prelude {
 }
 
 /// What a running ship job is. The declaration order is the order the speed
-/// chip picks the front job in, except that a repair and a rebuild share one
-/// rank ([`ShipJobType::rank`]).
+/// chip picks the front job in ([`ShipJobType::rank`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Reflect)]
 pub enum ShipJobType {
     /// A rescue call waiting for its answer.
@@ -33,8 +32,6 @@ pub enum ShipJobType {
     Kit,
     /// A plate repair job on a live section.
     Repair,
-    /// A field rebuild of a lost section.
-    Rebuild,
     /// The front step of the craft queue.
     Craft,
     /// A whole-hull strip of a docked wreck.
@@ -43,32 +40,29 @@ pub enum ShipJobType {
 
 impl ShipJobType {
     /// Every kind, in the order [`ShipJobGlyphs`] stores its mask.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 5] = [
         Self::Rescue,
         Self::Kit,
         Self::Repair,
-        Self::Rebuild,
         Self::Craft,
         Self::Strip,
     ];
 
     /// The pick order: a rescue call, then a consumable, then the repair
-    /// jobs in their start order, then the craft queue, then a strip. A
-    /// repair and a rebuild are both repair jobs, so they share a rank and
-    /// the first started is the front one.
+    /// jobs in their start order, then the craft queue, then a strip.
     fn rank(self) -> u8 {
         match self {
             Self::Rescue => 0,
             Self::Kit => 1,
-            Self::Repair | Self::Rebuild => 2,
+            Self::Repair => 2,
             Self::Craft => 3,
             Self::Strip => 4,
         }
     }
 
     /// The glyph: a bar over a dot for a rescue call, a dot for a
-    /// consumable, a plus for a repair, a square for a rebuild, a diamond for
-    /// a craft step and three cuts for a strip. Each fits inside the job ring.
+    /// consumable, a plus for a repair, a diamond for a craft step and three
+    /// cuts for a strip. Each fits inside the job ring.
     fn coverage(self, p: Vec2, px: f32) -> f32 {
         // The mockup's 14 px icon box: one unit is 7 px, the ring's inner
         // edge sits at about 5 px, and each glyph keeps inside 3 px.
@@ -84,11 +78,6 @@ impl ShipJobType {
                 let upright = segment(p, Vec2::new(0.0, u(-3.0)), Vec2::new(0.0, u(3.0)), u(1.6));
                 let across = segment(p, Vec2::new(u(-3.0), 0.0), Vec2::new(u(3.0), 0.0), u(1.6));
                 solid(upright.min(across), px)
-            }
-            Self::Rebuild => {
-                let q = p.abs() - Vec2::splat(u(2.5));
-                let outside = q.max(Vec2::ZERO).length() + q.x.max(q.y).min(0.0);
-                solid(outside.abs() - u(1.4) * 0.5, px)
             }
             Self::Craft => {
                 // A diamond outline: the square's distance, turned 45 degrees.
@@ -279,19 +268,5 @@ mod tests {
             assert_eq!((icon.kind, icon.tone), (kind, tone), "{running:?}");
             assert_eq!(icon.more, running.len() - 1);
         }
-    }
-
-    /// Repair jobs and rebuilds share one list in start order: the first
-    /// started is the front one, whichever kind it is.
-    #[test]
-    fn a_rebuild_started_first_leads_the_repair_jobs() {
-        let icon = pick_ship_job(&[
-            job(ShipJobType::Rebuild, 0.75),
-            job(ShipJobType::Repair, 0.4),
-        ])
-        .expect("two jobs run");
-        assert_eq!(icon.kind, ShipJobType::Rebuild);
-        assert_eq!(icon.ring, 0.75);
-        assert_eq!(icon.more, 1);
     }
 }
