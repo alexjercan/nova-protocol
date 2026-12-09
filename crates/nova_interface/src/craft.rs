@@ -33,8 +33,8 @@
 //!   Weight each and the description); then the Craft action box: the
 //!   amount row (field, "/ most", meter, Max) with Craft, Total time and
 //!   Cost (each non-zero part of fees and buys, red while Craft cannot
-//!   queue it, `-` while a unit is short); then the step chain and the Raw
-//!   table.
+//!   queue it and it is above 0, `-` while a unit is short); then the step
+//!   chain and the Raw table.
 //!   The chain is one row per step [`plan_craft`] queues, in run order like
 //!   the Raw table: the first step on top, the asked step last. A row shows
 //!   what the step uses, its time on the arrow, what it makes, each as the
@@ -526,7 +526,8 @@ pub(crate) struct CardView {
     /// The fees and the buys of a plan that prices every unit; `None` while
     /// a unit is short or no plan runs here, so the Cost reads `-`.
     cost: Option<(u64, u64)>,
-    /// Craft queues these batches now; the Cost is red while it does not.
+    /// Craft queues these batches now; a Cost above 0 is red while it does
+    /// not.
     actionable: bool,
 }
 
@@ -2290,8 +2291,8 @@ pub(crate) fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
 }
 
 /// Spawn the Craft action box's figures under its amount row: Total time
-/// and Cost (the fees and the buys, red while Craft cannot queue them;
-/// `-` while a unit is short).
+/// and Cost (the fees and the buys, red while Craft cannot queue them and
+/// they are above 0; `-` while a unit is short).
 fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
     spawn_kv(
         foot,
@@ -2309,15 +2310,17 @@ fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
 }
 
 /// The Cost figure of `cost`, the fees and the buys: red while the action
-/// does not take it now, `-` while no quote prices every unit.
+/// does not take it now and it is above 0, `-` while no quote prices every
+/// unit. A Cost of 0 stays neutral while a gate other than credits, such as
+/// room, refuses the action.
 pub(crate) fn cost_value(cost: Option<(u64, u64)>, actionable: bool) -> impl Bundle {
-    let tone = if actionable {
-        UiColorType::Text
-    } else {
-        UiColorType::Danger
-    };
     match cost {
         Some((fee_cr, buy_cr)) => {
+            let tone = if actionable || fee_cr + buy_cr == 0 {
+                UiColorType::Text
+            } else {
+                UiColorType::Danger
+            };
             value_unit_toned(cr_digits(fee_cr + buy_cr), &cost_unit(fee_cr, buy_cr), tone)
         }
         None => value_unit_toned("-".to_string(), "", UiColorType::TextSecondary),

@@ -26,8 +26,8 @@
 //!    Place, tagged `PRICE`. A Craft refused for a full hold is tagged
 //!    `HOLD`, for fees the station balance cannot take `PRICE`. Under
 //!    Craft, the Total time and Cost (fees and purchases, red while Craft is
-//!    refused, `-` while a unit is short) of what it queues, while its plan
-//!    has them;
+//!    refused and it is above 0, `-` while a unit is short) of what it
+//!    queues, while its plan has them;
 //! 4. the section's recipe card, with no side labels: each recipe part as
 //!    `xN`, in the danger tone while the hold and the station's stock
 //!    together fall short, and Place's price. While Place buys parts, each
@@ -528,7 +528,7 @@ pub(crate) struct BuildView {
     /// the station's stock and the queue miss; `None` while none is missing.
     missing: Option<PartsRowsView>,
     /// Why Craft is refused; `None` while it is ready or nothing is
-    /// missing. The Cost is red while it is `Some`.
+    /// missing. A Cost above 0 is red while it is `Some`.
     refusal: Option<PartsRefusalType>,
     gate: VerbGate,
 }
@@ -1223,8 +1223,8 @@ fn spawn_craft(verbs: &mut ChildSpawnerCommands, gate: VerbGate, prototype: &str
 }
 
 /// Spawn the Total time and Cost of the plan of `missing`, if it has totals:
-/// the Cost red while Craft is refused (`actionable` false), `-` while a
-/// unit is short.
+/// a Cost above 0 red while Craft is refused (`actionable` false), `-`
+/// while a unit is short.
 fn spawn_craft_totals(slot: &mut ChildSpawnerCommands, missing: &PartsRowsView, actionable: bool) {
     let Some((secs, cost)) = missing.totals else {
         return;

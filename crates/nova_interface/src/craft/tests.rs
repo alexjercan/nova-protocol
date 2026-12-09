@@ -989,6 +989,27 @@ fn the_cost_lists_each_non_zero_part_and_skips_zero_parts() {
     assert_eq!(cost_unit(0, 0), "cr");
 }
 
+#[test]
+fn a_zero_cost_stays_neutral_while_a_gate_other_than_credits_refuses_craft() {
+    let mut world = World::new();
+    let tone = |world: &mut World, cost, actionable| {
+        let entity = world.spawn(cost_value(cost, actionable)).id();
+        world.get::<ThemedText>(entity).map(|themed| themed.color)
+    };
+    assert_eq!(
+        tone(&mut world, Some((0, 0)), false),
+        Some(UiColorType::Text)
+    );
+    assert_eq!(
+        tone(&mut world, Some((2, 0)), false),
+        Some(UiColorType::Danger)
+    );
+    assert_eq!(
+        tone(&mut world, Some((2, 0)), true),
+        Some(UiColorType::Text)
+    );
+}
+
 /// A ship recipe: 1 iron plate makes 1 hull plate in 4 s.
 fn ship_hull_from_plate() -> RecipeDesign {
     RecipeDesign {
