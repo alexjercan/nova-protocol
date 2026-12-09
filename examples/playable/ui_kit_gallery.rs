@@ -777,7 +777,7 @@ fn need(
         tone: category_color(category),
         need,
         tally: RecipeTallyType::Have(have),
-        bought: None,
+        bought: false,
     }
 }
 

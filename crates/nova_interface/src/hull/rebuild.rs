@@ -623,7 +623,7 @@ fn spawn_rebuild_card(
                 tone: category_color(*category),
                 need: *need,
                 tally: *tally,
-                bought: None,
+                bought: false,
             })
             .collect(),
         over: view.over.clone(),

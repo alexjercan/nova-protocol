@@ -271,15 +271,21 @@ mod smoke {
     }
 
     /// The drawn texts under the node named `name`, in tree order: a tile's
-    /// or a name cell's hidden tooltip panel repeats its name, so the walk
-    /// skips each [`TooltipPanel`].
+    /// or a name cell's hidden tooltip panel repeats its name, and the Raw
+    /// Credits row holds its parts both in its cells and labeled, one of
+    /// them not displayed, so the walk skips each [`TooltipPanel`] and each
+    /// node that is not displayed.
     fn drawn_texts_under(world: &mut World, name: &str) -> Vec<String> {
         let root =
             node(world, name).unwrap_or_else(|| panic!("inventory_sandbox: a node named {name}"));
         let mut stack = vec![root];
         let mut out = Vec::new();
         while let Some(entity) = stack.pop() {
-            if world.get::<TooltipPanel>(entity).is_some() {
+            if world.get::<TooltipPanel>(entity).is_some()
+                || world
+                    .get::<Node>(entity)
+                    .is_some_and(|node| node.display == Display::None)
+            {
                 continue;
             }
             if let Some(text) = world.get::<Text>(entity) {
@@ -1364,9 +1370,19 @@ mod smoke {
         };
         let (columns, craft) = (head("Missing") + 1, head("Craft"));
         // While Buy shows or a fee is due, the Credits row follows the head:
-        // its label, then its total or `-`. No item row reads a price.
+        // its label, then its Buy part or `-` and its Missing part while the
+        // balance is short, each after its word once the row wraps. No item
+        // row reads a price.
         let credits = if raw.get(columns).is_some_and(|text| text == "Credits") {
-            2
+            1 + raw[columns + 1..]
+                .iter()
+                .take_while(|text| {
+                    matches!(text.as_str(), "Buy" | "Missing" | "-")
+                        || text
+                            .chars()
+                            .all(|glyph| glyph.is_ascii_digit() || glyph == ',')
+                })
+                .count()
         } else {
             0
         };

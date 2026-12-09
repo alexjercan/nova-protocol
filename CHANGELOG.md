@@ -159,7 +159,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull In progress, at the foot of the side column, holds the craft queue with repairs and rebuilds, each with Cancel. In flight the speed chip shows the first job; a notice says how each ends.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory: the Craft list shows what each recipe makes now; hover reads inputs, time, tier and cost. Raw, as in Hull, counts by source under a Credits row of the whole cost; one queue sits below.
+- Inventory: the Craft list shows what each recipe makes now; hover reads inputs, time, tier, cost. Raw, as in Hull, counts by source under Credits: Buy, then red Missing over balance; one queue below.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown hold's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
 - Inventory: an item or recipe detail is an identity box (icon, name, holder, category, Weight each) over an action box headed by its verb. A refused move shows the room or balance by the red figure.

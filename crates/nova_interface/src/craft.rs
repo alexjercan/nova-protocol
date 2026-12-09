@@ -49,11 +49,15 @@
 //!   Craft's gate stays the affordability check) and Missing (nothing
 //!   covers them). While the Buy column shows, or a priced craft charges
 //!   credits, a Credits row heads the table: the Cost, the fees and the
-//!   buys at the market's quote as Craft charges them, such as `270 cr`, and
-//!   no other figure. While a unit is short no quote prices the craft, so
-//!   it reads a dim `-`, never what the units it can buy cost. The total
-//!   stands under Buy; after the label while there is no Buy column, it is
-//!   too wide for the column or the row wraps. A row whose name does not
+//!   buys at the market's quote as Craft charges them, split by the ship's
+//!   balance into the part it covers, under Buy, and the rest, red under
+//!   Missing: 155 due on 100 reads Buy `100`, Missing `55`; an empty
+//!   balance reads Buy `0` and the whole quote Missing. While a unit is
+//!   short no quote prices the craft, so Buy reads a dim `-`, never what
+//!   the units it can buy cost. The parts stand after the label, each with
+//!   its column's word, such as `Buy 100  Missing 55`, while there is no
+//!   Buy column, a part is too wide for its column or the row wraps. A row
+//!   whose name does not
 //!   fit the Item column puts its name
 //!   on a first line of its own, wrapping, and its counts on a second line
 //!   under their heads, so no name or count is cut. A count wider than its
@@ -188,8 +192,8 @@ const RAW_SHORT_PX: f32 = 40.0;
 /// The width of a Raw count column with a seven-glyph head.
 const RAW_LONG_PX: f32 = 48.0;
 
-/// The width of the Buy column while a Credits total of six or seven
-/// glyphs, such as `248 cr`, stands in it.
+/// The width of the Buy column while a Credits Buy part of six or seven
+/// glyphs, such as `24,800`, stands in it.
 const RAW_BUY_WIDE_PX: f32 = 52.0;
 
 /// The Buy column, and the Buy column at [`RAW_BUY_WIDE_PX`].
@@ -209,8 +213,9 @@ const RAW_SPILLED: &str = "*";
 /// less the cell's [`metrics::PAD_X`] at its end, at [`RAW_GLYPH_PX`] a
 /// glyph. A figure held at the column's end runs into the start padding,
 /// which the cell's clip still holds. A longer count stands on a line of
-/// the row's own instead; a longer Credits total widens Buy to
-/// [`RAW_BUY_WIDE_PX`], or past that stands after the label.
+/// the row's own instead; a longer Credits Buy part widens Buy to
+/// [`RAW_BUY_WIDE_PX`], or past that both Credits parts stand after the
+/// label, as they do for a Missing part wider than Missing.
 fn raw_glyphs(column: TableColumn) -> usize {
     let ColumnWidthType::Px(width) = column.width else {
         unreachable!("a Raw figure column has a fixed width");
@@ -220,7 +225,7 @@ fn raw_glyphs(column: TableColumn) -> usize {
 
 /// The Raw table's columns, indexed by [`RawColumnsType::index`]: Ships
 /// while own ships are docked here; Buy while the docked partner trades, at
-/// [`RAW_BUY_WIDE_PX`] while the Credits total needs it.
+/// [`RAW_BUY_WIDE_PX`] while the Credits Buy part needs it.
 const RAW_COLUMNS: [&[TableColumn]; 6] = {
     const ITEM: TableColumn = TableColumn::new("Item", ColumnWidthType::Share(1.0));
     const NEED: TableColumn = raw_column("Need", RAW_SHORT_PX);
@@ -500,6 +505,9 @@ pub(crate) struct RawView {
     /// [`CraftPlan::buy_cr`]), Place's price ([`RecipePayment::price_cr`]).
     /// `None` while a unit is short, so no partial sum reads as a price.
     cost: Option<u64>,
+    /// The payer's balance the action checks: the Credits row splits `cost`
+    /// into the part it covers, under Buy, and the rest, under Missing.
+    balance_cr: u64,
 }
 
 /// The Craft panel as drawn; its amount and gate are written in place.
@@ -1027,6 +1035,7 @@ impl PartsBuild<'_> {
                     columns: RawColumnsType::of(site),
                     rows: Vec::new(),
                     cost: None,
+                    balance_cr: u64::from(self.stocks.own_cr),
                 },
                 None,
             ),
@@ -1096,7 +1105,7 @@ impl CraftSite {
 /// `site`: one row per part, in id order, with the units from the ship's
 /// hold under Storage, the units from the station's stock under Buy, and
 /// Place's whole price, the recipe's credits and the bought units, as the
-/// Credits total. The Buy column shows whether or not the docked partner
+/// Credits row's quote. The Buy column shows whether or not the docked partner
 /// trades, as Place buys from its stock.
 pub(crate) fn place_raw(payment: &RecipePayment, items: &GameItems, site: &CraftSite) -> RawView {
     let parts: BTreeSet<&ItemDesignId> = payment
@@ -1128,6 +1137,7 @@ pub(crate) fn place_raw(payment: &RecipePayment, items: &GameItems, site: &Craft
             })
             .collect(),
         cost: Some(u64::from(payment.price_cr)),
+        balance_cr: u64::from(site.stocks.own_cr),
     }
 }
 
@@ -1212,12 +1222,14 @@ fn plan_rows(
         .iter()
         .map(|step| chain_step(recipes.design(&step.recipe), items, step.batches))
         .collect();
+    let cost = priced(plan).then_some(plan.cost_cr());
     (
         chain,
         RawView {
             columns: RawColumnsType::of(site),
             rows: inputs.chain(asked).collect(),
-            cost: priced(plan).then_some(plan.fee_cr + plan.buy_cr),
+            cost,
+            balance_cr: u64::from(site.stocks.own_cr),
         },
     )
 }
@@ -1825,8 +1837,9 @@ pub(crate) fn spawn_step_row(
 /// (Need), then where they come from: Storage, Ships, made by a step
 /// (Craft), bought (Buy: a craft plan's estimate, exact from [`place_raw`]),
 /// and covered by nothing (Missing, in the danger tone), a dim `-` for
-/// none. While the Buy column shows or the [`RawView::cost`] is not 0, the
-/// Credits row ([`spawn_raw_credits`]) heads the rows with the cost. The
+/// none. While the Buy column shows or the [`RawView::cost`] is a quote
+/// above 0, the Credits row ([`spawn_raw_credits`]) heads the rows with the
+/// cost split by [`RawView::balance_cr`] under Buy and Missing. The
 /// column heads name each source; the head has no hover. A row
 /// whose name does not fit the Item column beside the counts wraps: its
 /// name takes the first line and the counts the second, so nothing is cut.
@@ -1880,18 +1893,24 @@ pub(crate) fn spawn_steps_and_raw(
     block.spawn(block_header("Raw", ""));
     // One line of a row: at least a one-line row's height inside its border.
     let line_h = px(metrics::LIST_ROW_H - 2.0 * nova_ui::theme::BORDER_W);
-    // The Credits row's total while a quote prices the action, and how many
-    // glyphs it takes.
-    let total = raw.cost.map(|cost| {
-        let total = format!("{} cr", cr_digits(cost));
-        let glyphs = total.chars().count();
-        (total, glyphs)
+    // The Credits row's split while a quote prices the action: the part the
+    // payer's balance covers (Buy) and the rest (Missing).
+    let split = raw.cost.map(|cost| {
+        let buy = cost.min(raw.balance_cr);
+        (buy, cost - buy)
     });
+    let glyphs = |cr: u64| cr_digits(cr).chars().count();
     let (short_buy, wide_buy_glyphs) = (raw_glyphs(RAW_BUY), raw_glyphs(RAW_BUY_WIDE));
-    let wide_buy = raw.columns.buy
-        && total
-            .as_ref()
-            .is_some_and(|(_, glyphs)| (short_buy + 1..=wide_buy_glyphs).contains(glyphs));
+    // Missing is the last column of every Raw table.
+    let missing_glyphs = raw_glyphs(RAW_COLUMNS[0][RAW_COLUMNS[0].len() - 1]);
+    // Both parts stand after the label while one does not fit its column;
+    // Buy then keeps its narrow width, as it holds no Credits part.
+    let after_label = !raw.columns.buy
+        || split.is_some_and(|(buy, missing)| {
+            glyphs(buy) > wide_buy_glyphs || glyphs(missing) > missing_glyphs
+        });
+    let wide_buy = !after_label
+        && split.is_some_and(|(buy, _)| (short_buy + 1..=wide_buy_glyphs).contains(&glyphs(buy)));
     let cols = RAW_COLUMNS[raw.columns.index(wide_buy)];
     block
         .spawn((Name::new(CRAFT_RAW), data_table(cols, None)))
@@ -1899,11 +1918,7 @@ pub(crate) fn spawn_steps_and_raw(
             // With no Buy column a fee alone still shows: after the label,
             // so no material column changes for it.
             if raw.columns.buy || raw.cost.is_some_and(|cost| cost > 0) {
-                let after_label = !raw.columns.buy
-                    || total
-                        .as_ref()
-                        .is_some_and(|(_, glyphs)| *glyphs > wide_buy_glyphs);
-                spawn_raw_credits(table, cols, (total, after_label), line_h, icons);
+                spawn_raw_credits(table, cols, (split, after_label), line_h, icons);
             }
             for row in &raw.rows {
                 // Each count beside its column, and whether it is Missing.
@@ -2032,35 +2047,41 @@ fn raw_cells(line_h: Val) -> impl Bundle {
 }
 
 /// Spawn the Raw table's Credits row into `table` of `cols`, over the item
-/// rows: the credit mark and `Credits`, then the action's whole `total`
-/// under Buy, a dim `-` while no quote prices it, and no other figure, as
-/// the row counts no units. A total with no Buy column, or wider than
-/// [`RAW_BUY_WIDE`] holds, stands `after_label` instead, on a line of its
-/// own; one that fits moves there by [`place_raw_prices`] while the row
-/// wraps, the cells hidden.
+/// rows: the credit mark and `Credits`, then the action's whole quote split
+/// by the payer's balance, the `split` of the part it covers and the rest.
+/// The covered part stands under Buy in Body ink, such as `100`, and `0`
+/// while the balance is empty; the rest stands under Missing in Danger ink,
+/// as a Missing count does, and the cell is blank while it is 0. A dim `-`
+/// under Buy reads no quote, so no partial sum reads as a price. With no
+/// Buy column, or a part wider than its column, both parts stand
+/// `after_label` instead, each with its column's word, such as
+/// `Buy 100  Missing 55`; parts that fit their columns move there by
+/// [`place_raw_prices`] while the row wraps, the cells hidden.
 fn spawn_raw_credits(
     table: &mut ChildSpawnerCommands,
     cols: &[TableColumn],
-    (total, after_label): (Option<(String, usize)>, bool),
+    (split, after_label): (Option<(u64, u64)>, bool),
     line_h: Val,
     icons: &InterfaceIcons,
 ) {
     // Buy is the column before Missing, the last.
-    let buy_at = cols.len() - 2;
+    let (buy_at, missing_at) = (cols.len() - 2, cols.len() - 1);
     let mut line = spawn_raw_line(table);
     let mut placed = None;
     line.with_children(|parts| {
         let mut name = parts.spawn(table_cell(&cols[0]));
         name.entry::<Node>().and_modify(move |mut node| {
             node.flex_basis = if after_label { percent(100) } else { Val::Auto };
+            node.flex_wrap = FlexWrap::Wrap;
             node.min_height = line_h;
         });
         let name_id = name.id();
+        let mut labeled = None;
         name.with_children(|cell| {
             cell.spawn(cell_icon(icons.credit(), UiColorType::Accent));
             cell.spawn(cell_text("Credits", CellInkType::Body));
-            if let (true, Some((total, _))) = (after_label, &total) {
-                cell.spawn(raw_price(total));
+            if let Some((buy, missing)) = split {
+                labeled = Some(spawn_raw_labeled_cr(cell, (buy, missing), after_label));
             }
         });
         if after_label {
@@ -2071,32 +2092,81 @@ fn spawn_raw_credits(
         cells.with_children(|cells| {
             for (at, column) in cols.iter().enumerate().skip(1) {
                 let mut cell = cells.spawn(table_cell(column));
-                if at != buy_at {
-                    continue;
-                }
-                let buy_id = cell.id();
-                match &total {
-                    Some((total, _)) => {
+                match split {
+                    Some((buy, _)) if at == buy_at => {
                         cell.with_children(|cell| {
-                            placed = Some(RawPricePlace {
-                                name: name_id,
-                                counts: counts_id,
-                                buy: buy_id,
-                                price: cell.spawn(raw_price(total)).id(),
-                                wrapped_at: None,
-                            });
+                            spawn_raw_price(cell, &cr_digits(buy), false);
                         });
                     }
-                    None => {
+                    Some((_, missing)) if at == missing_at && missing > 0 => {
+                        cell.with_children(|cell| {
+                            spawn_raw_price(cell, &cr_digits(missing), true);
+                        });
+                    }
+                    None if at == buy_at => {
                         cell.with_child(cell_text("-", CellInkType::Dim));
                     }
+                    _ => {}
                 }
             }
+        });
+        placed = labeled.map(|labeled| RawPricePlace {
+            name: name_id,
+            counts: counts_id,
+            labeled,
+            wrapped_at: None,
         });
     });
     if let Some(placed) = placed {
         line.insert(placed);
     }
+}
+
+/// Spawn the Credits row's labeled parts into its name cell `parent`, after
+/// the label and pushed to the row's end: `Buy` and the covered part, then
+/// `Missing` and the rest while it is not 0, each word dim and each figure
+/// in its column's ink. The two parts wrap apart, the second under the
+/// first, so no figure is cut. Shown while `shown`; [`place_raw_prices`]
+/// shows it while the row wraps.
+fn spawn_raw_labeled_cr(
+    parent: &mut ChildSpawnerCommands,
+    (buy, missing): (u64, u64),
+    shown: bool,
+) -> Entity {
+    parent
+        .spawn((
+            Node {
+                display: if shown { Display::Flex } else { Display::None },
+                margin: UiRect::left(Val::Auto),
+                flex_wrap: FlexWrap::Wrap,
+                justify_content: JustifyContent::FlexEnd,
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP_L),
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
+        .with_children(|group| {
+            for (word, cr, danger) in [("Buy", buy, false), ("Missing", missing, true)] {
+                if danger && cr == 0 {
+                    continue;
+                }
+                group
+                    .spawn((
+                        Node {
+                            flex_shrink: 0.0,
+                            column_gap: px(metrics::GAP_S),
+                            ..default()
+                        },
+                        Pickable::IGNORE,
+                    ))
+                    .with_children(|part| {
+                        part.spawn(cell_text(word, CellInkType::Dim));
+                        spawn_raw_price(part, &cr_digits(cr), danger);
+                    });
+            }
+        })
+        .id()
 }
 
 /// Spawn a Raw count into `parent`: a dim `-` for 0, else the count, in
@@ -2119,21 +2189,29 @@ fn spawn_raw_count(parent: &mut ChildSpawnerCommands, count: u32, danger: bool) 
     }
 }
 
-/// The Credits row's total, such as `270 cr`: in the Buy cell, or after
-/// the label pushed to the row's end.
-fn raw_price(price: &str) -> impl Bundle + use<> {
-    (
-        cell_text(price.to_string(), CellInkType::Body),
-        Node {
-            margin: UiRect::left(Val::Auto),
-            flex_shrink: 0.0,
-            ..default()
-        },
-    )
+/// Spawn a Credits row figure, such as `270`, into `parent`, pushed to its
+/// end: in Danger ink while `danger` (Missing), as [`spawn_raw_count`] draws
+/// a Missing count, else in Body ink.
+fn spawn_raw_price(parent: &mut ChildSpawnerCommands, price: &str, danger: bool) {
+    let node = Node {
+        margin: UiRect::left(Val::Auto),
+        flex_shrink: 0.0,
+        ..default()
+    };
+    if danger {
+        parent.spawn((
+            text_toned(price.to_string(), TextRole::Body, UiColorType::Danger),
+            TextLayout::new(Justify::Left, LineBreak::NoWrap),
+            Pickable::IGNORE,
+            node,
+        ));
+    } else {
+        parent.spawn((cell_text(price.to_string(), CellInkType::Body), node));
+    }
 }
 
-/// The Credits row whose total fits the Buy cell: [`place_raw_prices`] moves
-/// the total after the label and hides the then empty cells while the row
+/// The Credits row whose parts fit their cells: [`place_raw_prices`] shows
+/// the labeled parts after the label and hides the cells while the row
 /// wraps, and undoes both once it does not.
 #[derive(Component, Debug)]
 pub(crate) struct RawPricePlace {
@@ -2141,25 +2219,24 @@ pub(crate) struct RawPricePlace {
     name: Entity,
     /// The count cells.
     counts: Entity,
-    /// The Buy cell.
-    buy: Entity,
-    /// The total's text.
-    price: Entity,
+    /// The labeled parts after the label, `Buy 100  Missing 55`.
+    labeled: Entity,
     /// The row's width, in physical px, when its name part did not fit
-    /// beside the cells, the total moved after the label and the cells hid;
-    /// `None` while the total stands in the Buy cell.
+    /// beside the cells, the labeled parts showed and the cells hid; `None`
+    /// while the parts stand in their cells.
     wrapped_at: Option<f32>,
 }
 
-/// Move each [`RawPricePlace`] total after its row's label once the cells
-/// wrap under the name part, and hide the cells, which then hold nothing,
-/// so the row is the one line of the label and the total; once the row is
-/// wider than when it wrapped, show the cells and move the total back into
-/// the Buy cell, and the next layout decides again. The hidden cells do not
-/// change the row's width, so the row does not flip back and forth. It
-/// reads this frame's layout, so a moved total draws one frame later.
+/// Show each [`RawPricePlace`]'s labeled parts after its row's label once
+/// the cells wrap under the name part, and hide the cells, so the row is
+/// the label and the labeled parts on a line of their own, which wrap
+/// apart; once the row is wider
+/// than when it wrapped, hide the labeled parts and show the cells, and
+/// the next layout decides again. Only one of the two shows, so no figure
+/// reads twice. The hidden cells do not change the row's width, so the row
+/// does not flip back and forth. It reads this frame's layout, so the
+/// switch draws one frame later.
 pub(crate) fn place_raw_prices(
-    mut commands: Commands,
     mut rows: Query<(&mut RawPricePlace, &ComputedNode)>,
     nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
     mut cells: Query<&mut Node>,
@@ -2176,22 +2253,26 @@ pub(crate) fn place_raw_prices(
         }
         let wrapped = counts_at.translation.y - counts.size().y / 2.0
             >= name_at.translation.y + name.size().y / 2.0 - 0.5;
-        match place.wrapped_at {
+        let shown = match place.wrapped_at {
             None if wrapped => {
-                commands.entity(place.price).insert(ChildOf(place.name));
-                if let Ok(mut node) = cells.get_mut(place.counts) {
-                    node.display = Display::None;
-                }
                 place.wrapped_at = Some(width);
+                true
             }
             Some(at) if width > at + 0.5 => {
-                commands.entity(place.price).insert(ChildOf(place.buy));
-                if let Ok(mut node) = cells.get_mut(place.counts) {
-                    node.display = Display::Flex;
-                }
                 place.wrapped_at = None;
+                false
             }
-            _ => {}
+            _ => continue,
+        };
+        for (entity, on) in [(place.labeled, shown), (place.counts, !shown)] {
+            if let Ok(mut node) = cells.get_mut(entity) {
+                node.display = if on { Display::Flex } else { Display::None };
+            }
+        }
+        // The name part takes the whole line while the labeled parts show,
+        // so they wrap apart within it rather than push the label out.
+        if let Ok(mut node) = cells.get_mut(place.name) {
+            node.flex_basis = if shown { percent(100) } else { Val::Auto };
         }
     }
 }

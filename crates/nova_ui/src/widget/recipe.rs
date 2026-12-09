@@ -12,8 +12,8 @@
 //! is pending instead: an amber count, frame and tint over the plain face.
 //! Its tooltip lists `Have`, then `Queued`, `Craft` and `Missing`, each of
 //! the last three only above zero; short past them it draws red. A need the
-//! caller buys ([`RecipeNeed::bought`]) takes an amber frame and tint, with
-//! the credit mark and the count bought at its top right. The arrow runs
+//! caller buys ([`RecipeNeed::bought`]) takes the same amber frame and tint;
+//! the caller's Raw table shows how many it buys. The arrow runs
 //! empty while the recipe waits and fills while it runs ([`RecipeArrow`]).
 //! A repair's out tile carries a gain bar: what the part has, and what the
 //! repair adds.
@@ -57,14 +57,6 @@ const ARROW_LINE_H: f32 = 2.0;
 const ARROW_HEAD: [f32; 8] = [10.0, 9.0, 8.0, 6.0, 5.0, 4.0, 3.0, 1.0];
 /// The height of a repair tile's gain bar.
 const GAIN_H: f32 = 6.0;
-/// The room a bought need keeps clear at its right for its tag.
-const BOUGHT_PAD: f32 = 30.0;
-/// The side of the credit mark in a bought need's tag.
-const BOUGHT_ICON_PX: f32 = 12.0;
-/// How far the tag stands in from the tile's frame.
-const BOUGHT_INSET: f32 = 4.0;
-/// The gap between the tag's credit mark and its count.
-const BOUGHT_GAP: f32 = 2.0;
 /// The alpha of a bought or pending need's amber frame.
 const ACCENT_FRAME_ALPHA: f32 = 0.75;
 /// The alpha of a bought or pending need's amber tint.
@@ -128,9 +120,9 @@ pub struct RecipeNeed {
     pub need: u32,
     /// The held count, or a count alone.
     pub tally: RecipeTallyType,
-    /// How many of the need the caller buys, with the credit mark; `None`
-    /// draws no tag.
-    pub bought: Option<(u32, Handle<Image>)>,
+    /// The caller buys some of the need: the tile takes the amber frame and
+    /// tint.
+    pub bought: bool,
 }
 
 impl RecipeNeed {
@@ -142,7 +134,7 @@ impl RecipeNeed {
             tone,
             need: count,
             tally: RecipeTallyType::Count,
-            bought: None,
+            bought: false,
         }
     }
 
@@ -494,7 +486,7 @@ fn count_span(run: String, tone: UiColorType) -> impl Bundle {
 }
 
 /// A need tile: `xN`, framed red with a red count when short, amber while
-/// pending, or under a [`bought_tag`] while the caller buys some. Its tooltip
+/// pending or while the caller buys some. Its tooltip
 /// names the item, with the held count or the shortage under it.
 fn need_tile(need: RecipeNeed) -> impl Bundle {
     let pending = need.is_pending();
@@ -541,21 +533,17 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
         }
     };
     let hint = tile_hint(&need.name, tally);
-    let mut node = tile_node();
-    if need.bought.is_some() {
-        node.padding.right = px(BOUGHT_PAD);
-    }
+    let accent = pending || need.bought;
     (
         RecipeNeedTile,
-        node,
+        tile_node(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         surface,
         hint,
         Children::spawn((
             // First, so the icon and the words draw over their tint.
-            SpawnIter(pending.then(|| accent_overlay(overlay_node())).into_iter()),
-            SpawnIter(need.bought.into_iter().map(bought_tag)),
+            SpawnIter(accent.then(accent_overlay).into_iter()),
             Spawn(tile_icon(need.icon, need.tone)),
             Spawn(tile_words(need.name, line)),
         )),
@@ -575,61 +563,17 @@ fn overlay_node() -> Node {
     }
 }
 
-/// An amber frame and tint on `node`, laid over the tile's own face and
-/// frame, so no theme surface of its own is needed.
-fn accent_overlay(node: Node) -> impl Bundle {
+/// An amber frame and tint laid over the tile's own face and frame, so no
+/// theme surface of its own is needed.
+fn accent_overlay() -> impl Bundle {
     (
-        node,
+        overlay_node(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         ThemedBorder::alpha(UiColorType::Accent, ACCENT_FRAME_ALPHA),
         ThemedFill::alpha(UiColorType::Accent, ACCENT_TINT_ALPHA),
         ThemedRadius::control(),
         Pickable::IGNORE,
-    )
-}
-
-/// The tag of a bought need: an [`accent_overlay`] with the credit mark and
-/// the `count` bought at its top right.
-fn bought_tag((count, credit): (u32, Handle<Image>)) -> impl Bundle {
-    (
-        accent_overlay(Node {
-            padding: UiRect {
-                top: px(BOUGHT_INSET),
-                right: px(BOUGHT_INSET),
-                ..default()
-            },
-            flex_direction: FlexDirection::Row,
-            justify_content: JustifyContent::FlexEnd,
-            align_items: AlignItems::FlexStart,
-            column_gap: px(BOUGHT_GAP),
-            ..overlay_node()
-        }),
-        children![
-            (
-                ImageNode::new(credit),
-                Node {
-                    width: px(BOUGHT_ICON_PX),
-                    height: px(BOUGHT_ICON_PX),
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-                ThemedImageTint::new(UiColorType::Accent),
-                Pickable::IGNORE,
-            ),
-            (
-                UiText,
-                Text::new(count.to_string()),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                TextFont {
-                    font_size: FontSize::Px(TEXT_LABEL),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::Accent),
-                Pickable::IGNORE,
-            ),
-        ],
     )
 }
 
@@ -883,7 +827,7 @@ mod tests {
             tone: UiColorType::Text,
             need,
             tally: RecipeTallyType::Have(have),
-            bought: None,
+            bought: false,
         };
         assert!(need(1, 0).is_short());
         assert!(!need(2, 2).is_short());

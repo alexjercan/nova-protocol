@@ -1132,7 +1132,7 @@ fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipeSpec
             tone: category_color(card.category),
             need: card.need,
             tally: card.tally,
-            bought: None,
+            bought: false,
         }],
         over: format!("{} s", card.secs),
         under: String::new(),

@@ -740,7 +740,24 @@ mod smoke {
         let table = found(world, area, CRAFT_RAW)?;
         let (mut head, mut rows) = (Vec::new(), Vec::new());
         for &child in world.get::<Children>(table).expect("a built table") {
-            let said = words(world, &nodes_under(world, child));
+            // The Credits row holds its parts twice, in the cells and
+            // labeled after its label; `place_raw_prices` hides one of them.
+            let drawn: Vec<Entity> = nodes_under(world, child)
+                .into_iter()
+                .filter(|&node| {
+                    std::iter::successors(Some(node), |&at| {
+                        (at != child)
+                            .then(|| world.get::<ChildOf>(at).map(ChildOf::parent))
+                            .flatten()
+                    })
+                    .all(|at| {
+                        world
+                            .get::<Node>(at)
+                            .is_none_or(|each| each.display != Display::None)
+                    })
+                })
+                .collect();
+            let said = words(world, &drawn);
             if world.get::<TableRow>(child).is_some() {
                 rows.push(said);
             } else {
@@ -754,15 +771,16 @@ mod smoke {
         Some((head, credits, rows))
     }
 
-    /// The need tiles under `root` that wear the credit tag: the item and the
-    /// count in the tag, which stands at the tile's top right with the mark.
-    fn tagged_tiles(world: &World, root: Entity) -> Vec<(String, u32)> {
+    /// The items of the need tiles under `root` that wear the amber frame of
+    /// a bought need. The frame holds no credit mark and no count: Raw lists
+    /// how many Place buys.
+    fn tagged_tiles(world: &World, root: Entity) -> Vec<String> {
         let mut tagged = Vec::new();
         for tile in nodes_under(world, root) {
             if world.get::<RecipeNeedTile>(tile).is_none() {
                 continue;
             }
-            let Some(tag) = world.get::<Children>(tile).and_then(|children| {
+            let Some(frame) = world.get::<Children>(tile).and_then(|children| {
                 children.iter().find(|&child| {
                     world
                         .get::<ThemedBorder>(child)
@@ -775,31 +793,13 @@ mod smoke {
                 .get::<Tooltip>(tile)
                 .and_then(|tip| tip.0.lines().next().map(str::to_string))
                 .expect("hull_page_sandbox: a tile names its item");
-            let inside = nodes_under(world, tag);
-            let mark = inside
-                .iter()
-                .copied()
-                .find(|&at| world.get::<ImageNode>(at).is_some())
-                .expect("hull_page_sandbox: the tag has its credit mark");
-            let count = inside
-                .iter()
-                .copied()
-                .find(|&at| world.get::<Text>(at).is_some())
-                .expect("hull_page_sandbox: the tag has its count");
-            let [tile_box, mark_box, count_box] = [tile, mark, count].map(|at| rect(world, at));
             assert!(
-                mark_box.width() > 0.0
-                    && mark_box.max.x <= count_box.min.x + 0.5
-                    && tile_box.max.x - count_box.max.x <= 6.5
-                    && count_box.min.y - tile_box.min.y <= 6.5,
-                "hull_page_sandbox: the tag of {item} stands at the top right: tile {tile_box:?}, \
-                 mark {mark_box:?}, count {count_box:?}"
+                world
+                    .get::<Children>(frame)
+                    .is_none_or(|inside| inside.is_empty()),
+                "hull_page_sandbox: the frame of {item} holds no credit mark or count"
             );
-            let count = world
-                .get::<Text>(count)
-                .and_then(|text| text.0.parse().ok())
-                .expect("hull_page_sandbox: the tag counts");
-            tagged.push((item, count));
+            tagged.push(item);
         }
         tagged.sort();
         tagged
@@ -1269,11 +1269,11 @@ mod smoke {
         );
         let recipe = world.get::<Children>(area).expect("a built recipe area")[0];
         let tags = tagged_tiles(world, recipe);
-        let mut bought: Vec<(String, u32)> = payment.as_ref().map_or_else(Vec::new, |payment| {
+        let mut bought: Vec<String> = payment.as_ref().map_or_else(Vec::new, |payment| {
             payment
                 .bought
-                .iter()
-                .map(|(item, &count)| (item_name(world, item), count))
+                .keys()
+                .map(|item| item_name(world, item))
                 .collect()
         });
         bought.sort();
@@ -1299,7 +1299,7 @@ mod smoke {
                 credits,
                 &Some(vec![
                     "Credits".to_string(),
-                    format!("{} cr", cr_digits(u64::from(payment.price_cr))),
+                    cr_digits(u64::from(payment.price_cr)),
                 ]),
                 "hull_page_sandbox: the Buy Raw Credits row"
             );

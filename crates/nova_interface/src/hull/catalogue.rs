@@ -31,11 +31,12 @@
 //! 4. the section's recipe card, with no side labels: each recipe part as
 //!    `xN`, in the danger tone while the hold and the station's stock
 //!    together fall short, and Place's price. While Place buys parts, each
-//!    tile it buys from carries the credit mark and the count bought;
+//!    tile it buys from takes the amber frame;
 //! 5. for Buy, the Raw table of the recipe parts: what the hold gives under
 //!    Storage, what Place buys under Buy, headed by the Credits row of the
 //!    whole Place price: the recipe's credits and each bought part at its
-//!    reference price. Where the slot holds Craft,
+//!    reference price, split by the ship's balance into Buy and a red
+//!    Missing ([`spawn_steps_and_raw`]). Where the slot holds Craft,
 //!    Craft: the step chain and the Raw table of the missing parts' plan
 //!    alone ([`PartsBuild::rows`]). Nothing the hold has, Place buys or the
 //!    queue owes is in them. While no valid plan exists, they show what the
@@ -1273,8 +1274,7 @@ fn spawn_part_recipe(
                         bought: row
                             .payment
                             .as_ref()
-                            .and_then(|payment| payment.bought.get(item))
-                            .map(|&count| (count, icons.credit())),
+                            .is_some_and(|payment| payment.bought.contains_key(item)),
                     })
                     .collect(),
                 over: row.price_cr.map_or_else(|| "-".to_string(), cr_text),
