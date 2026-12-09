@@ -274,15 +274,15 @@ spawn only; it has no runtime action yet.
 
 What the ship carries at spawn: a map from item id to stack count, with
 quoted keys (`inventory: {"HullPlate": 8}`; a bare key fails to load). The
-field is required; write `inventory: {}` for an empty hold. A count of `0` or
+field is required; write `inventory: {}` for no cargo. A count of `0` or
 the same item listed twice fails lint and load. An item id no loaded mod
-defines fails lint, then load. The design sets the hold: 100 kg per
-hull section. Stock heavier than the hold fails lint, then load. Stock shows
+defines fails lint, then load. The design sets the cargo: 100 kg per
+hull section. Stock heavier than the cargo fails lint, then load. Stock shows
 in the TAB interface's Inventory pane. A Hull pane repair spends hull plates,
 and every weapon's idle reload draws its matching round from this same stock
 - see [Turret `reload`](../sections/#turret). A docked player can
 Give items to any ship and Take them from a neutralized or `lootable: true`
-one, never past the receiving ship's hold. The player can also Buy items from
+one, never past the receiving ship's cargo. The player can also Buy items from
 any other docked ship at the item's ask and Sell to it at the item's bid,
 moving `credits` between the two ships at once. A trade takes only stock the
 seller carries and credits the buyer holds; nothing restocks. A scenario
@@ -296,7 +296,7 @@ The table below is the base catalog; a mod adds its own items under its own
 ids, and any ship's stock, a canister or a trade may carry them the same way.
 The base game must define all eleven ids below, each in its category:
 `HullPlate` feeds a repair, the ammunition a weapon's reload, the ores mining
-yield, generated ship holds draw `Rations` and `SalvagedParts`, and a
+yield, generated ships draw `Rations` and `SalvagedParts`, and a
 supply job that asks for `Medkit` reads as a rescue. A dependent mod may
 replace one with its own mass and prices, never another category; a mod item
 of its own is generic authored stock. See [Content files](../mod-files/#content-files).
@@ -370,7 +370,7 @@ buy or sell a `Contraband` item; the station still docks the ship that
 carries one and stores the item. A station that is not lawful trades it like
 any other item. No station stocks one and no job board asks for one. The
 `base/salvage_broker` profile sells them, and an intact generated scavenger
-carries one unit in half its holds.
+carries one unit in half of them.
 
 `PdcRound` feeds both Kinetic and Pierce turret mounts - the mount decides the
 round's damage type, not the item. `Torpedo` feeds every torpedo bay type,
@@ -393,7 +393,7 @@ credits: 0,
      which `spaceship_scenario_object` inserts as `ShipCredits`).
      Trade: crates/nova_gameplay/src/inventory.rs `plan_item_trade`.
      Parse: crates/nova_gameplay/src/inventory.rs (`ShipInventoryStock` Deserialize).
-     Hold: crates/nova_scenario/src/objects/ship_design.rs
+     Cargo: crates/nova_scenario/src/objects/ship_design.rs
      (`ResolvedShipDesign::cargo_capacity_g` :402, `HULL_SECTION_CARGO_G` :393);
      overstock lint in crates/nova_scenario/src/lint/ship.rs
      `check_object_prototypes`. Item catalog: crates/nova_gameplay/src/inventory.rs
@@ -641,10 +641,10 @@ it lives, point defense.
 |---|---|---|---|
 | `design` | source | required | `Prototype("<id>")` names a [station design](../stations/) by id; an id no loaded content declares fails at lint and at load. `Inline((..))` carries the station's `design` fields whole, linted as a `Station` item |
 | `allegiance` | side | required | which side the station is on: `Player`, `Enemy` or `Neutral`. Player and Enemy stations fire on hostile sides; a Neutral station fires only back at a side that hit it |
-| `derelict` | bool | required | `true` spawns a dead station: its systems inactive, its hold open to Take |
+| `derelict` | bool | required | `true` spawns a dead station: its systems inactive, its cargo open to Take |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second. It must define the station's post (see [How a station behaves](../stations/#how-a-station-behaves)): in a planet's or anchor's well the circular orbit speed on the tangent, `station_orbit_velocity`, within 5 percent; out of every well `(0.0, 0.0, 0.0)`. Anything else fails at lint and at load. The well must be up when the station spawns, in the same event or an earlier one: the lint checks the whole script and does not order triggers, so a station spawned before its planet passes the lint and fails at load |
 
-The hold opens with the design's `stock` and the design's `credits`; the
+The cargo opens with the design's `stock` and the design's `credits`; the
 storage opens empty. A station takes no `controller`, `capabilities`,
 `inventory`, `lootable` or `credits` of its own: those are the design's, or
 fixed by what a station is.

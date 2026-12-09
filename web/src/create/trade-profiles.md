@@ -8,7 +8,7 @@ profile.
 
 The trade list and the job list are independent. Either or both may be
 empty. An empty profile is valid traffic that only visits. A trade never
-creates cargo or credits: a visit plans each trade against the ship's hold
+creates cargo or credits: a visit plans each trade against the ship's cargo
 and balance and the station's stock, balance and price.
 
 This page is the field-by-field trade profile reference. For general RON
@@ -60,7 +60,7 @@ station that admits it, and a station never admits a visitor to its last
 free docking port: that port stays the player's. A lawful station admits a ship that carries a
 `Contraband` item, but its market does not deal in the item: the visit
 trades none of it there and posts no `Procure` job for it. A profile that
-sells the item, like `base/salvage_broker`, clears its hold at a station
+sells the item, like `base/salvage_broker`, clears its cargo at a station
 that is not lawful.
 
 ## Overlay and lint

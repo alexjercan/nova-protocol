@@ -125,7 +125,7 @@ build: (
 A strip is the Inventory pane's salvage of a whole docked wreck (a derelict
 or a neutralized ship). It takes the sections off one at a time, the port
 that holds the dock last, and each part of a section's recipe goes into the
-player's hold as `count * strip_yield * health share`, rounded down. The
+player's cargo as `count * strip_yield * health share`, rounded down. The
 `strip_keep` part goes in as `max(count * strip_yield, 1) * health share`,
 rounded down: a whole section gives at least one, and damage may still round it
 to zero. Without `strip_keep` there is no minimum: a recipe may give nothing
@@ -139,7 +139,7 @@ section takes 1 s per recipe part, at least 3 s, and fires `OnStripped` (see
 [Hold events](../events/#hold-events)). When the port comes off, the wreck is
 gone.
 
-A rebuild takes the parts from the ship's hold first and buys the rest from
+A rebuild takes the parts from the ship's cargo first and buys the rest from
 the station's stock at ask. The ship pays the recipe's `credits` plus the
 bought parts; see [Rebuild](../stations/#rebuild). An add pays the new part's
 recipe the same way; see [Add](../stations/#add).
@@ -446,7 +446,7 @@ Who raises each cue:
 | `StowDoors` | The turret's stow machine or a mining emitter's sequence, against the lift: it shuts the lids only once the gun or tip is fully in, and parts them before moving it out. | shut over the sunk gun or tip |
 | `Charge` | The railgun's charge system, from the committed trigger to the shot. It writes the charge fraction straight in, so `open_seconds` and `close_seconds` are unread on this cue: the travel is the authored `charge_seconds`, and the snap back to 0 is the shot leaving. | fully charged, the instant before firing |
 | `DockTube` | The docking port's sleeve, once the dock's fixed joint EXISTS - never before it, so the tube can never be what holds the two hulls together. It stows again the moment the dock is released. | the sleeve fully out, 0.5 cells past the port face |
-| `IntakeDoor` | The cargo intake, while a canister with an item that fits the hold is in its detection volume or a jettison waits on it. It drops a canister only at progress 1. | the door fully folded open |
+| `IntakeDoor` | The cargo intake, while a canister with an item that fits the cargo is in its detection volume or a jettison waits on it. It drops a canister only at progress 1. | the door fully folded open |
 
 Authoring a `StowLift` track is what MAKES a turret retractable - the stow
 machine is armed on turrets that have one and on no others. Such a turret
@@ -1253,9 +1253,9 @@ dock with a line on the HUD, unless the player owns it.
 
 ## Cargo intake
 
-`CargoIntakeSectionConfig` - a cargo intake: a hold mouth behind a door on the
+`CargoIntakeSectionConfig` - a cargo intake: a cargo mouth behind a door on the
 section's local `-Z` face. The door opens for a nearby canister that fits the
-hold, the intake takes one, at any speed, into the ship's
+cargo, the intake takes one, at any speed, into the ship's
 [inventory](../objects/#inventory), and the Inventory pane's Jettison drops
 canisters out through it. Two ship: `cargo_intake_section`, a 3x2x1 box on
 the top deck of the mining tug, the salvage hauler and the line warship, door
@@ -1285,7 +1285,7 @@ kind: CargoIntake((
 - `door_sound` - the door servo, played when the door starts to open (quieter)
   and to close. Required.
 - `eject_sound` - played as a canister leaves the door. Required.
-- `take_sound` - played as a canister is taken into the hold. Required.
+- `take_sound` - played as a canister is taken into the cargo. Required.
 - `capture_gap` (meters) - the depth, out from the face plane, of the intake's
   trigger: a box a canister's collider must touch to be taken. Less than
   `pull_range`.
@@ -1295,7 +1295,7 @@ kind: CargoIntake((
 - `eject_speed` (meters per second) - how fast a dropped canister leaves the
   face, relative to the intake's own point velocity.
 - `pull_range` (meters) - the intake's reach. A canister centre in front of
-  the face and within this distance of the face centre, with an item the hold
+  the face and within this distance of the face centre, with an item the cargo
   has room for, is pulled to the trigger and opens the door; the pull does not
   wait for the door. The HUD tags every canister in reach and draws a pickup
   line to it. More than `capture_gap`. Required.
@@ -1310,8 +1310,8 @@ kind: CargoIntake((
 The trigger is measured from the `-Z` face of the section's `Cuboid`
 collider, so an intake must author one; it is a detached sensor, not a child
 of the ship body, so weapons and sight lines pass through it. A take moves
-every whole item that fits the hold's free mass, in item id order, and leaves
-the rest in the same canister with the same id; a hold with no room for any
+every whole item that fits the cargo's free mass, in item id order, and leaves
+the rest in the same canister with the same id; an intake whose cargo has no room for any
 of its items takes nothing, pulls nothing and keeps the door shut. A canister touching two
 triggers goes to the first intake, and the next sees only what is left. A
 canister can hold several item types up to 1,000 kg total; hull plates weigh

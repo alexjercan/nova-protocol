@@ -54,8 +54,8 @@ never panics a scenario). All 62 at a glance:
 | [`SetAIPointDefenseRange`](#setaipointdefenserange) | [ship state](#ship-state) | change how close an inbound torpedo gets before the guns answer |
 | [`SetTradeProfile`](#settradeprofile) | [ship state](#ship-state) | give a generated AI trader a trade profile for its station visits, or clear it |
 | [`GrantCredits`](#grantcredits) | [ship state](#ship-state) | grant credits to a ship or a station, or charge it |
-| [`GiveItems`](#giveitems) | [ship state](#ship-state) | put items into the hold of a ship or a station |
-| [`TakeItems`](#takeitems) | [ship state](#ship-state) | take items out of the hold of a ship or a station |
+| [`GiveItems`](#giveitems) | [ship state](#ship-state) | put items into the cargo of a ship or a station |
+| [`TakeItems`](#takeitems) | [ship state](#ship-state) | take items out of the cargo of a ship or a station |
 | [`PostJob`](#postjob) | [ship state](#ship-state) | post a procurement on the job board of a generated station |
 | [`SetStance`](#setstance) | [ship state](#ship-state) | set the stance a civilization holds toward the player |
 | [`VariableSet`](#variableset) | [variables](#variables-timers-debugging) | evaluate an expression and store the result in a variable |
@@ -133,7 +133,7 @@ SpawnScenarioObject((
 ```
 
 The fields are those of a [`Spaceship`](../objects/#spaceship) object. The
-stock must fit the hold of the design.
+stock must fit the cargo of the design.
 
 ### SpawnStartRole
 
@@ -529,7 +529,7 @@ HintEmphasisSet((verb: "RADAR")),
 
 | field | type | default | meaning |
 |---|---|---|---|
-| `verb` | string | required | one of `"STOP"`, `"GOTO"`, `"ORBIT"`, `"CANCEL"`, `"RADAR"`, `"RCS"`, `"DOCK"`, `"HELM"`; unknown verbs warn and do nothing |
+| `verb` | string | required | one of `"DRIVE"` (the THRUST chip), `"STOP"`, `"GOTO"`, `"ORBIT"`, `"CANCEL"`, `"RADAR"`, `"RCS"`, `"DOCK"`, `"HELM"`; unknown verbs warn and do nothing |
 
 The dock draws a verb the player cannot use yet dim, so emphasizing an
 unavailable verb pulses its dim chip. Emphasis never
@@ -1609,7 +1609,7 @@ binding fail lint.
 
 ### GiveItems
 
-Put items into the hold of one ship or station.
+Put items into the cargo of one ship or station.
 
 ```ron
 GiveItems((ship: "player", item: "IronOre", count: 4)),
@@ -1629,7 +1629,7 @@ error and raises [`OnActionRefused`](../events/#onactionrefused):
 
 | `reason` | when |
 |---|---|
-| `hold_full` | the stack weighs more than the free room in the hold |
+| `hold_full` | the stack weighs more than the free room in the cargo |
 | `unknown_ship` | no live ship or station carries the id |
 
 The new stack shows in the Inventory pane. The action raises no hold event:
@@ -1643,7 +1643,7 @@ that is neither a ship nor a station fail lint, then load.
 
 ### TakeItems
 
-Take items out of the hold of one ship or station. The items are gone;
+Take items out of the cargo of one ship or station. The items are gone;
 nothing drops into the world.
 
 ```ron
@@ -1665,7 +1665,7 @@ action that cannot run takes nothing, logs an error and raises
 
 | `reason` | when |
 |---|---|
-| `short_items` | the hold carries fewer of the item than `count` |
+| `short_items` | cargo has fewer of the item than `count` |
 | `unknown_ship` | no live ship or station carries the id |
 
 Like [`GiveItems`](#giveitems), it raises no hold event, and the same three

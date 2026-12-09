@@ -150,7 +150,7 @@ Supported queries:
 | `Scenario((property: Sector))` | String | slug of the generated-world sector the player stands in: `sector_0_0_0`, with `n` for a minus sign (`sector_1_0_n2`). The same text `OnSectorEntered` carries as `sector` |
 | `Entity((filter: (id: "..."), property: Speed))` | Number | speed of exactly one matching entity, in METERS PER SECOND - so a literal compared against it is a real m/s figure (the shipped manual cap is 250) |
 | `Entity((filter: (id: "..."), property: Credits))` | Number | the credits that ship or station holds |
-| `Entity((filter: (id: "..."), property: Items("IronOre")))` | Number | how many units of that item the ship's or station's hold carries; 0 for an item the hold lacks |
+| `Entity((filter: (id: "..."), property: Items("IronOre")))` | Number | how many units of that item the ship's or station's cargo has; 0 for an item it lacks |
 
 `Entity` is strict-single. Zero matches, multiple matches, a missing velocity
 for `Speed`, or a target that is neither a ship nor a station for `Credits`
