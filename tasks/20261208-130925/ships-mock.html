@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova - Ships page and worker jobs (design mock)</title>
+<style>
+@font-face { font-family: "NovaIosevka"; src: url("../../assets/fonts/SGr-IosevkaTerm-Medium.ttf") format("truetype"); }
+:root {
+  /* base/hardware palette, assets/base/ui_themes/base.content.ron */
+  --text: #dcefe0; --text-body: #c3d2d8; --text-secondary: #8b9aa3; --text-muted: #69777f;
+  --text-hover: #ffffff; --text-inverse: #0a0d10;
+  --surface: #161b20; --surface-sunken: #0a0d10; --surface-raised: #232a31; --surface-lit: #2f383f;
+  --surface-hover: #222a31; --surface-hover-light: #3a444c; --surface-hover-dark: #12171b;
+  --background: #05070a; --border: #05070a;
+  --accent: #ffb84a; --accent-light: #ffd07a; --accent-dark: #e6952f;
+  --nominal: #36ff79; --nominal-dark: #12b552;
+  --danger: #ff4e42; --info: #36a3ff; --nav: #4de6ff; --control-off: #55636c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--background); }
+body { font-family: "NovaIosevka", "Iosevka Term", "DejaVu Sans Mono", monospace; color: var(--text-body); font-size: 12px; }
+
+/* ---------- review chrome (not game UI) ---------- */
+#review { padding: 10px 14px; border-bottom: 1px solid #2a3238; }
+#review h1 { margin: 0 0 6px; font-size: 14px; color: var(--text); font-weight: 600; }
+#review .sub { color: var(--text-secondary); margin-bottom: 8px; }
+#scen { display: flex; flex-wrap: wrap; gap: 4px; }
+#scen a { display: inline-block; padding: 3px 8px; border: 1px solid #2f383f; border-radius: 2px; color: var(--text-body); text-decoration: none; background: var(--surface); }
+#scen a.on { background: var(--accent); color: var(--text-inverse); border-color: var(--accent-dark); }
+#scen a:focus-visible { outline: 2px solid var(--nav); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; color: var(--text-secondary); font-size: 11px; }
+.lg { display: inline-block; width: 9px; height: 9px; margin-right: 4px; vertical-align: -1px; }
+
+/* ---------- game frame ---------- */
+#gamewrap { padding: 12px 14px; overflow-x: auto; }
+#game { position: relative; min-width: 980px; height: 720px; display: flex; gap: 16px; padding: 12px; background: linear-gradient(168deg, #1c2228 0%, #12161a 70%, #0a0d10 100%); border: 1px solid #000; }
+.panel { border: 1px solid var(--border); border-radius: 2px; background: linear-gradient(168deg, var(--surface-raised) 0%, var(--surface-sunken) 88%, var(--border) 100%); box-shadow: 0 2px 8px rgba(0,0,0,.77); padding: 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+#tablePanel { flex: 1 1 0; min-width: 0; }
+#detail { width: 360px; flex: 0 0 360px; overflow-y: auto; }
+
+/* ---------- widgets ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 10px; border: 1px solid var(--border); border-radius: 2px;
+  background: linear-gradient(180deg, var(--surface-lit) 0%, var(--surface) 55%, var(--surface-sunken) 100%);
+  color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,.77); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: linear-gradient(180deg, var(--surface-hover-light) 0%, var(--surface-hover) 55%, var(--surface-hover-dark) 100%); color: var(--text-hover); }
+.btn:focus-visible { outline: 2px solid var(--nav); outline-offset: 1px; }
+.btn.sel { background: linear-gradient(180deg, var(--accent-light) 0%, var(--accent) 55%, var(--accent-dark) 100%); color: var(--text-inverse); box-shadow: 0 0 7px rgba(255,184,74,.51); }
+.btn.primary { border-color: var(--nominal-dark); color: var(--nominal); min-width: 56px; }
+.btn.danger { color: var(--danger); }
+.btn[disabled] { background: transparent; border-color: rgba(220,239,224,.15); color: rgba(220,239,224,.35); box-shadow: none; cursor: not-allowed; }
+.ibtn { width: 22px; height: 22px; padding: 0; font-size: 12px; }
+.ibtn.ok { color: var(--nominal); border-color: var(--nominal-dark); }
+.ibtn.x { color: var(--danger); }
+.seg { display: inline-flex; gap: 2px; padding: 2px; background: rgba(0,0,0,.67); border: 1px solid var(--border); border-radius: 2px; flex-wrap: wrap; }
+.seg .btn { height: 20px; padding: 0 10px; box-shadow: none; }
+.headrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+.hlabel { color: var(--text-secondary); font-size: 11px; }
+.dd { position: relative; display: inline-block; }
+.dd > .btn { min-width: 120px; justify-content: space-between; gap: 10px; }
+.dd > .btn::after { content: "\25BE"; color: var(--text-secondary); }
+.dd .pop { position: absolute; top: 24px; left: 0; min-width: 100%; z-index: 20; background: var(--surface); border: 1px solid #000; box-shadow: 0 4px 14px rgba(0,0,0,.9); padding: 2px; display: none; }
+.dd.open .pop { display: block; }
+.pop .opt { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; color: var(--text-body); cursor: pointer; white-space: nowrap; }
+.pop .opt:hover, .pop .opt.cur { background: var(--surface-lit); color: var(--text-hover); }
+.pop .opt.cur::before { content: "\2713"; color: var(--accent); margin-right: 2px; }
+
+.chip { display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border: 1px solid currentColor; border-radius: 2px; font-size: 10px; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; background: rgba(0,0,0,.25); }
+.chip[title] { cursor: help; border-style: dashed; }
+.c-nav { color: var(--nav); } .c-acc { color: var(--accent); } .c-sec { color: var(--text-secondary); } .c-mut { color: var(--text-muted); }
+.c-ok { color: var(--nominal); } .c-warn { color: var(--accent); } .c-off { color: var(--control-off); } .c-bad { color: var(--danger); } .c-info { color: var(--info); }
+
+table.dt { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.dt th { text-align: left; color: var(--text-secondary); font-weight: 400; font-size: 11px; height: 24px; border-bottom: 1px solid #2f383f; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt th.end, .dt td.end { text-align: right; }
+.dt td { height: 26px; padding: 0 6px; border-bottom: 1px solid rgba(47,56,63,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-body); }
+.dt tbody tr { cursor: pointer; }
+.dt tbody tr:hover td { background: rgba(255,255,255,.04); }
+.dt tbody tr.pick td { background: rgba(255,184,74,.12); }
+.dt tbody tr.pick td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.dt tbody tr.muted td { color: var(--text-secondary); }
+.dt td .chip + .chip { margin-left: 4px; }
+.unit { color: var(--text-secondary); }
+.red { color: var(--danger); }
+.hp { display: inline-flex; align-items: center; gap: 6px; width: 100%; }
+.hp .bar { flex: 1; height: 6px; background: rgba(0,0,0,.6); border: 1px solid #000; min-width: 30px; }
+.hp .bar i { display: block; height: 100%; background: var(--text); }
+.hp.low .bar i { background: var(--danger); }
+.hp b { font-weight: 400; width: 34px; text-align: right; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+.empty { padding: 18px 8px; color: var(--text-secondary); text-align: center; }
+
+.dhead { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: 24px; }
+.dhead .name { color: var(--text); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dhead .rn { text-decoration: underline dotted var(--text-muted); text-underline-offset: 4px; cursor: text; }
+.dhead .st { display: inline-flex; gap: 6px; align-items: center; }
+.block { display: flex; flex-direction: column; gap: 8px; }
+.bh { display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; font-weight: 700; border-bottom: 1px solid #2f383f; padding-bottom: 3px; }
+.bh .fig { margin-left: auto; color: var(--text); text-transform: none; font-weight: 400; font-size: 12px; letter-spacing: 0; }
+.bh .fig .hlabel { margin-right: 6px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grow { flex: 1; }
+.kv { display: grid; grid-template-columns: 110px 1fr; row-gap: 3px; }
+.kv .k { color: var(--text-secondary); } .kv .v { color: var(--text); }
+.ore { display: flex; flex-direction: column; border: 1px solid #000; background: rgba(0,0,0,.35); }
+.ore .o { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 8px; cursor: pointer; border-bottom: 1px solid rgba(47,56,63,.5); }
+.ore .o:last-child { border-bottom: 0; }
+.ore .o:hover { background: rgba(255,255,255,.05); }
+.ore .o.cur { background: rgba(255,184,74,.14); color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.ore .o.off { color: var(--text-muted); cursor: not-allowed; }
+.ore .o .rad { width: 10px; height: 10px; border: 1px solid var(--text-secondary); border-radius: 50%; }
+.ore .o.cur .rad { background: var(--accent); border-color: var(--accent); }
+.ore .o .meta { margin-left: auto; color: var(--text-secondary); font-size: 11px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.field { width: 54px; height: 20px; background: var(--surface-sunken); border: 1px solid #2f383f; color: var(--text); font: inherit; text-align: right; padding: 0 4px; }
+.addrow td { color: var(--nav) !important; }
+#detail .dt th, #detail .dt td { padding: 0 4px; text-overflow: clip; }
+.picker { border: 1px solid #000; background: var(--surface); box-shadow: 0 4px 14px rgba(0,0,0,.9); max-height: 190px; overflow-y: auto; }
+.picker .opt { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 8px; cursor: pointer; }
+.picker .opt:hover { background: var(--surface-lit); color: var(--text-hover); }
+.shift { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.shift .bar { flex: 1; height: 8px; min-width: 60px; background: rgba(0,0,0,.6); border: 1px solid #000; }
+.shift .bar i { display: block; height: 100%; background: var(--accent); }
+.shift b { font-weight: 400; color: var(--text); white-space: nowrap; }
+
+/* ---------- review notes ---------- */
+#notes { padding: 4px 14px 24px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+#notes section { border: 1px solid #2a3238; background: #0c1014; padding: 8px 10px; }
+#notes h2 { margin: 0 0 6px; font-size: 12px; }
+#notes ul { margin: 0; padding-left: 16px; line-height: 1.5; color: var(--text-body); }
+#notes li { margin-bottom: 3px; }
+#notes code { color: var(--nav); font-size: 11px; }
+h2.cur { color: var(--info); } h2.req { color: var(--nominal); } h2.dec { color: var(--accent); }
+#decisions { padding: 0 14px 30px; }
+#decisions h2 { font-size: 13px; color: var(--accent); margin: 10px 0 6px; }
+#decisions table { border-collapse: collapse; width: 100%; }
+#decisions td, #decisions th { border: 1px solid #2a3238; padding: 5px 7px; vertical-align: top; text-align: left; line-height: 1.45; }
+#decisions th { color: var(--text-secondary); font-weight: 400; }
+#decisions td:first-child { color: var(--accent); white-space: nowrap; }
+.tag-d { color: var(--accent); }
+
+/* Narrow review widths: the game keeps a 360 px detail beside a flexible
+   table; below 900 px this mock stacks them so both stay legible. The table
+   drops the hull bar (the percent stays), gives Where the slack, and scrolls
+   only below 600 px so Fee stays in view. */
+@media (max-width: 900px) {
+  #game { flex-direction: column; min-width: 0; height: auto; }
+  #tablePanel { flex: 0 0 auto; height: 420px; }
+  #tablePanel .scroll { overflow-x: auto; }
+  #tablePanel table.dt { min-width: 600px; }
+  #tablePanel .dt th, #tablePanel .dt td { padding: 0 4px; }
+  #tablePanel .hp .bar { display: none; }
+  #tablePanel col:nth-child(1) { width: 14% !important; }
+  #tablePanel col:nth-child(2) { width: 15% !important; }
+  #tablePanel col:nth-child(3) { width: 11% !important; }
+  #tablePanel col:nth-child(4) { width: 14% !important; }
+  #tablePanel col:nth-child(5) { width: 11% !important; }
+  #tablePanel col:nth-child(6) { width: 16% !important; }
+  #tablePanel col:nth-child(7) { width: 9% !important; }
+  #tablePanel col:nth-child(8) { width: 10% !important; }
+  #detail { width: auto; flex: 0 0 auto; }
+  #notes { grid-template-columns: 1fr; }
+}
+@media (max-width: 1300px) and (min-width: 901px) {
+  #notes { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div id="review">
+  <h1>Ships page and worker jobs - design mock (task 20261208-130925)</h1>
+  <div class="sub">Mock data only. Pick a state below; rows, filters, Job, Follow/Hold, ore list, Add item and Hire are clickable. Notes under the frame mark <b style="color:var(--info)">current</b> code, <b style="color:var(--nominal)">requested</b> behavior and <b style="color:var(--accent)">decisions</b> that need approval. Owner review: Fleet has no Dock at; Fleet orders are a Follow / Hold selector; Hire shows the shift left as a bar; states read as table statuses, details on hover (dashed chips).</div>
+  <nav id="scen" aria-label="Mock states"></nav>
+  <div class="legend">
+    <span><i class="lg" style="background:var(--info)"></i>Current behavior (code)</span>
+    <span><i class="lg" style="background:var(--nominal)"></i>Requested (task user facts)</span>
+    <span><i class="lg" style="background:var(--accent)"></i>Decision needing approval (agent proposal)</span>
+  </div>
+</div>
+
+<div id="gamewrap">
+  <div id="game">
+    <div class="panel" id="tablePanel">
+      <div class="headrow" id="filters"></div>
+      <div class="scroll" id="tableScroll"></div>
+    </div>
+    <div class="panel" id="detail"></div>
+  </div>
+</div>
+
+<div id="notes">
+  <section><h2 class="cur">Current behavior</h2><ul id="nCur"></ul></section>
+  <section><h2 class="req">Requested</h2><ul id="nReq"></ul></section>
+  <section><h2 class="dec">Decisions for this state</h2><ul id="nDec"></ul></section>
+</div>
+
+<div id="decisions">
+  <h2>Decisions requiring approval (recommendation first)</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Question</th><th>Recommendation</th><th>Alternative and consequence</th></tr></thead>
+    <tbody id="decTable"></tbody>
+  </table>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- data
+const ORES = [
+  { id: "Nearest", name: "Nearest", color: "#c3d2d8", reach: "any ore in reach" },
+  { id: "IronOre", name: "Iron ore", color: "#b9785a", reach: "3.1 km" },
+  { id: "Ice", name: "Ice", color: "#8fd8ff", reach: "4.4 km" },
+  { id: "CopperOre", name: "Copper ore", color: "#e08a3c", reach: "6.0 km" },
+  { id: "Silicate", name: "Silicate", color: "#a9a38c", reach: null },
+];
+const ITEMS = [
+  ["Fuel", "#ffb84a"], ["Iron ore", "#b9785a"], ["Ice", "#8fd8ff"], ["Steel plate", "#9aa7b0"],
+  ["Copper ore", "#e08a3c"], ["Coolant", "#4de6ff"], ["Hull patch", "#c58cff"], ["Rations", "#36ff79"],
+];
+const STATIONS = ["Cinder Post", "Vell Annex"];
+
+function baseShips() {
+  return [
+    { id: "kestrel", name: "Kestrel", kind: "player", station: null, job: null, state: "PLAYER", where: "Halden Yard", cargo: [420, 1800], hp: .92, fee: null, live: true },
+    { id: "moth", name: "Moth", kind: "worker", station: "Cinder Post", job: "Idle", state: "Docked", why: "Idle at home: no fee", where: "Cinder Post", cargo: [0, 2400], hp: .88, fee: 38, live: true },
+    { id: "auger", name: "Auger 2", kind: "worker", station: "Cinder Post", job: "Mine", ore: "IronOre", state: "Mining", where: "Rock field 3.1 km", cargo: [1350, 3000], hp: .74, fee: 46, live: true },
+    { id: "tally", name: "Tally", kind: "worker", station: "Cinder Post", job: "Trade", state: "Waiting", why: "No trade items: waits beside Cinder Post, no fee", where: "Cinder Post 0.3 km", cargo: [0, 2000], hp: 1, fee: 41, live: true, keep: [] },
+    { id: "warden", name: "Warden", kind: "worker", station: "Vell Annex", job: "Patrol", state: "Patrolling", where: "Vell Annex 2.4 km", cargo: [0, 600], hp: .41, fee: 52, live: true },
+    { id: "skiff", name: "Skiff 7", kind: "worker", station: "Vell Annex", job: "Mine", ore: "Nearest", state: "On run", where: "Vell Annex", cargo: [800, 2000], hp: null, fee: 44, live: false },
+    { id: "brisket", name: "Brisket", kind: "fleet", station: null, job: "Fleet", state: "Following", where: "You 0.8 km", cargo: [200, 2200], hp: .97, fee: null, live: true, order: "Follow" },
+    { id: "lark", name: "Lark", kind: "hired", station: null, job: "Fleet", state: "Following", where: "You 1.1 km", cargo: [0, 900], hp: .83, fee: 152, live: true, order: "Follow", from: "Halden Yard", shiftMin: 60, leftMin: 41 },
+    { id: "hulk", name: "Old Ferret", kind: "parked", station: "Cinder Post", job: null, state: "Docked", where: "Cinder Post", cargo: [0, 1500], hp: .6, fee: null, live: true },
+    { id: "drover", name: "Drover 4", kind: "offer", station: "Halden Yard", job: "For hire", state: "Docked", where: "Halden Yard", cargo: [0, 2600], hp: 1, fee: 152, live: true, run: "Mine" },
+    { id: "pell", name: "Pell", kind: "offer", station: "Halden Yard", job: "For hire", state: "Docked", where: "Halden Yard", cargo: [0, 1400], hp: .9, fee: 118, live: true, run: "Patrol", short: true },
+  ];
+}
+
+const S = {
+  ships: [], picked: "kestrel", filter: { station: "All", job: "All", state: "All" }, open: null,
+  stations: STATIONS.slice(), hireConfirm: false, hireVariant: "A",
+  picker: false, balance: { "Cinder Post": 2140, "Vell Annex": 310 },
+};
+
+// ---------------------------------------------------------------- scenarios
+const SC = {};
+function sc(id, label, setup, notes) { SC[id] = { id, label, setup, notes }; }
+const pick = id => () => { S.picked = id; };
+
+sc("player", "Player", pick("kestrel"), {
+  cur: ["A controlled ship off the books gets a row with State <code>PLAYER</code>, Job Fleet, Station None (<code>ships/view.rs:881-925</code>). A controlled station worker keeps its worker row, Job and verbs, State <code>PLAYER</code> (<code>view.rs:877-888</code>).", "Detail: rename title, Hull, Where, Cargo kv rows (<code>detail.rs:314-320</code>, <code>Parked</code> kind)."],
+  req: ["Keep ship name and status; replace the other details with [INFO] to view the ship in Hull.", "Hull column removed; Cargo reads used/capacity kg; Hull % keeps the bar and adds the number.", "Station and Job use chips, with [NONE] and [FLEET] where they apply. Station, Job and State are dropdowns."],
+  dec: ["D7: Player row Job chip reads [NONE] and Station [NONE] while not homed; a controlled station worker keeps its worker detail. The name stays a rename field.", "D9: Info on the controlled ship opens the normal Hull pane (editable), not the read-only Info subject."],
+});
+sc("offer", "For hire (Hire)", () => { S.picked = "drover"; S.hireVariant = "A"; }, {
+  cur: ["Head: ship name, station name cell, and a FOR HIRE tag in the status place (<code>detail.rs:219-280</code>); kv rows repeat Hull, Cargo, Job, Hull % (<code>detail.rs:329-334</code>).", "Hire block: Per shift fee, Shift, Info, Repeat box (off by default, <code>ships/mod.rs:168</code>), Hire (<code>detail.rs:794-848</code>).", "Offer Cargo reads its capacity as the load (<code>view.rs:1472</code>).", "Offers keep the ALLIES ONLY tag and the FLEET FULL refusal (<code>deals/worker_deal.rs:53-54</code>).", "Hire pays one shift from the player at once (<code>deals/worker_deal.rs:209</code>)."],
+  req: ["Title is ship name and status, not FOR HIRE and the station name. [INFO] above a Hire block with price, time and Hire.", "Remove Hull, Cargo, Job, Hull % and preferred-job duplicates.", "Remove Repeat controls and flags."],
+  dec: ["D11: Hire acts at once (this variant) or confirms inline (next state). Recommend inline confirm.", "D15: Offer Cargo reads the offer hold's real load over capacity.", "D16: The join and renew terms move to the Hire hover; no inline text."],
+});
+sc("offer-confirm", "For hire (inline confirm)", () => { S.picked = "drover"; S.hireVariant = "B"; S.hireConfirm = true; }, {
+  cur: ["No confirmation today: Hire raises <code>WorkerDealCommand</code> at once."],
+  req: ["Implementation hint: compare Jobs-style inline accept/X (task 20261208-132631)."],
+  dec: ["D11: Hire turns into [check] and [X] in place. Check re-runs the plan (fleet side, credits); X restores Hire. No price repeat in the confirm. A stale-price refusal needs the quoted fee on <code>WorkerDealCommand</code> (<code>deals/worker_deal.rs:31-34</code>), a new field."],
+});
+sc("offer-short", "For hire (short)", () => { S.picked = "pell"; S.hireVariant = "A"; }, {
+  cur: ["Short balance paints the fee red and gates Hire with the refusal (<code>view.rs:1497-1507</code>)."],
+  req: ["No user fact for this state."],
+  dec: ["Keep the current refusal gate and red fee (agent proposal)."],
+});
+sc("hired-follow", "Hired Fleet: following", () => { S.picked = "lark"; ship("lark").order = "Follow"; ship("lark").state = "Following"; }, {
+  cur: ["Assignment offers Follow and every owned station; a hire can be homed at a station (<code>station_ledger.rs:1942</code>) and then pays shift fee and run fee.", "Hire kv rows From, Shift left, Next shift (<code>detail.rs:350-358</code>); Hire block with Repeat and Dismiss (<code>detail.rs:767-786</code>).", "Shift renews only with Repeat on; short or Repeat off ends the hire (<code>hire_shifts.rs:64-113</code>)."],
+  req: ["A hired ship has only the Fleet job. Fleet follows by default.", "Owner review: Fleet orders are a two-option Follow / Hold selector that shows the active order. Fleet has no Dock at. Hire shows the shift time left with a progress bar.", "Jobs repeat by default; remove Repeat."],
+  dec: ["D3: Remove homed hires (<code>WorkerRecord.hire</code>, <code>StationLedgerCommand::Hire</code>).", "D4: Shift renews every shift while the player can pay; a short renewal ends the hire like Dismiss. Today an offer's Repeat starts off, so this changes the default.", "D5: Follow / Hold selector under Job, Follow lit; Hold raises <code>FleetOrderCommand { order: Hold }</code>. Pressing the lit option sends nothing.", "D8: Hired Job shows the single [FLEET] option, others not shown.", "D17: The bar fills with the time left of the shift; the hover gives minutes and the renewal fee. Shift left today is text only (<code>detail.rs:350-358</code>)."],
+});
+sc("hired-hold", "Hired Fleet: holding", () => { S.picked = "lark"; ship("lark").order = "Hold"; ship("lark").state = "Holding"; }, {
+  cur: ["Hold only sets Hold; releasing it needs Follow on Assignment (<code>detail.rs:689-698</code>, <code>view.rs:308-313</code>).", "Hold saves as <code>SavedFleetOrderType::Hold</code>; Follow saves nothing (<code>save/fleet_orders.rs:6,57</code>)."],
+  req: ["Hold is reversible.", "Owner review: a two-option Follow / Hold selector shows the active order; Follow ends a Hold. Fleet has no Dock at."],
+  dec: ["D5: Hold lit; Follow raises <code>FleetOrderCommand { order: Follow }</code>, so no Assignment pick is needed. Pressing the lit option sends nothing. The Fleet Dock order dies."],
+});
+sc("fleet-owned", "Owned Fleet", () => { S.picked = "brisket"; }, {
+  cur: ["Assignment Follow plus Hold and Dock at; picking a station Assigns it to that station's books (<code>view.rs:313</code>)."],
+  req: ["Job selector replaces Assignment: Mine, Trade, Patrol, Idle, Fleet.", "Owner review: Fleet has no Dock at. To dock, pick Idle.", "Owner review: Follow / Hold selector under Job, as for a hire."],
+  dec: ["D5: Owned and hired Fleet share the Follow / Hold selector; both directions send one order, the lit option none.", "D2: A fleet ship that takes a station job goes to the nearest owned station; with 2+ owned stations a Station select picks another.", "D8: Fleet stays off for a frozen worker and while the fleet is full, as Follow is today (<code>view.rs:969-971,1027</code>, <code>station_ledger.rs:2317-2342</code>)."],
+});
+sc("idle", "Owned Idle", () => { S.picked = "moth"; ship("moth").state = "Docked"; }, {
+  cur: ["Idle exists for station workers: flies to <code>assignment.station</code>, docks, hands in, no fee (<code>station_fleet.rs:560-585</code>). A ship a Switch left keeps its hold (<code>hand_in_held</code>, <code>station_fleet.rs:565-577</code>)."],
+  req: ["Idle docks at the owned station automatically.", "Owner review: no inline state text; the table status carries it, with optional hover detail."],
+  dec: ["D2: Idle keeps the ship's home station; a fleet ship uses the nearest owned station.", "D16: State reads Docked (Returning on the way); hover 'Idle at home: no fee'. The Where column names the station."],
+});
+sc("idle-noport", "Idle: no free port", () => { S.picked = "moth"; const m = ship("moth"); m.state = "Waiting"; m.why = "Cinder Post has no free port: docks when one opens"; m.where = "Cinder Post 0.6 km"; }, {
+  cur: ["A full station is waited on (<code>nova_ship/src/flight/order.rs:784-806</code>); a failed order retries after 30 s (<code>station_fleet.rs:770</code>)."],
+  req: ["Resolve which station Idle uses with no free port.", "Owner review: a concise table status, detail on hover."],
+  dec: ["D2: Keep the wait; no other station is tried.", "D16: State reads Waiting with the hover 'Cinder Post has no free port'. Today it reads Returning (<code>view.rs:1161-1163</code>); the row needs a new read of the port wait (<code>nova_ship/src/flight/order.rs:784-806</code>)."],
+});
+sc("no-station", "No owned station", () => { S.stations = []; S.ships = S.ships.filter(x => ["player", "fleet", "hired", "offer"].includes(x.kind)); S.picked = "brisket"; }, {
+  cur: ["With no owned station Assignment offers Follow only; no Dock at options."],
+  req: ["Omit Dock at when empty.", "Owner review: Fleet has no Dock at in any state."],
+  dec: ["D2: Mine, Trade, Patrol and Idle are shown off with the hover 'Needs an owned station'."],
+});
+sc("frozen", "Frozen worker", () => { S.picked = "skiff"; }, {
+  cur: ["A worker frozen with its sector reads On run or Docked, no Hull % (<code>view.rs:1228-1270</code>); Follow is off for it (<code>view.rs:1027</code>). No live hull, so no Switch."],
+  req: ["Info opens the right hull without switching control."],
+  dec: ["D9: Info is off with the hover 'Out of sector'.", "D8: Fleet is off with the hover 'Out of sector'; other jobs stay open."],
+});
+sc("mine", "Mine (ore list)", () => { S.picked = "auger"; }, {
+  cur: ["Mine starts on Nearest; Ore select lists Nearest and each ore a rock in reach yields, plus the kept ore (<code>view.rs:1057</code>, <code>detail.rs:578</code>).", "Mine is off while no ore-bearing rock is in reach (<code>view.rs:1043</code>)."],
+  req: ["Explore a vertical ore selector with Nearest and individual ores."],
+  dec: ["D10: Vertical list replaces the select; a kept ore with no rock in reach shows off with its reason. The ranges shown are new data (<code>OreEntry</code> has none, <code>view.rs:232</code>); drop them if not approved."],
+});
+sc("trade-empty", "Trade: empty", () => { S.picked = "tally"; ship("tally").keep = []; }, {
+  cur: ["Trade targets are per station (<code>StationLedger.keep</code>), seeded at purchase from market targets and held items (<code>station_ledger.rs:1309-1318</code>).", "Header reads 'Trade targets' with 'Cinder Post, 1 trader'; ADD ITEM is a separate block (<code>targets.rs:170-245</code>).", "A trader with no trip pays no fee (<code>station_fleet.rs:1065-1071</code>), leaves the dock and waits beside its station, retrying (<code>station_fleet.rs:732-743</code>)."],
+  req: ["Trade starts with no items. Remove the trader-count copy and the TRADE TARGETS header. Add item is a table row that opens an item selector."],
+  dec: ["D6: The list stays per station and starts empty at purchase. A trader with an empty list waits beside the station and pays nothing, as today.", "D16: No inline hint. State reads Waiting (as today, <code>view.rs:1168</code>) with the hover 'No trade items'."],
+});
+sc("trade-picker", "Trade: picker", () => { S.picked = "tally"; ship("tally").keep = []; S.picker = true; }, {
+  cur: ["Add item is a scrolling table of items off the list; a click adds it at <code>KEEP_ADD_COUNT</code> = 10."],
+  req: ["Pressing Add item opens an item selector."],
+  dec: ["D6: Selector lists items off the list; a pick adds it at target 10 and closes."],
+});
+sc("trade-set", "Trade: configured", () => { S.picked = "tally"; const t = ship("tally"); t.keep = [["Fuel", 12, 40], ["Iron ore", 64, 0], ["Ice", 18, 18]]; t.state = "Flying out"; t.why = null; t.where = "Cinder Post 1.8 km"; }, {
+  cur: ["Target field submits Keep; Next run shows Sell/Buy/-; X removes (Ignore)."],
+  req: ["Preserve the rest of the trade table behavior."],
+  dec: [],
+});
+sc("patrol", "Patrol", () => { S.picked = "warden"; }, {
+  cur: ["One run is one shift of <code>patrol_shift_seconds</code> (3600 s content) after the first undocked frame (<code>station_fleet.rs:746-753</code>)."],
+  req: ["Preserve Patrol behavior except for the requested changes. Charge the existing fee each run."],
+  dec: [],
+});
+sc("short", "Insufficient credits", () => { S.picked = "warden"; const w = ship("warden"); w.job = "Idle"; w.state = "No funds"; w.why = "Vell Annex has 30 cr of the 52 cr Patrol fee. Pick a job to retry."; w.where = "Vell Annex"; S.balance["Vell Annex"] = 30; }, {
+  cur: ["A short start sets <code>WorkerRecord.short</code>; the ship waits docked and retries every frame (<code>station_ledger.rs:564-571</code>). A log only; the Ships fee and the Stations credits read red (<code>stations/view.rs:317-322,367</code>)."],
+  req: ["Charge the existing fee each run; move the ship to Idle when credits are insufficient. Fee is not repeated in the detail.", "Owner review: no inline notice; the table status carries it, with optional hover detail."],
+  dec: ["D1: Check at each run start at the home dock (live and frozen). Short sets the job to Idle and raises one HUD notice; no auto-resume.", "D16: State reads No funds; the hover gives balance, fee and job. It holds until the next job pick.", "D12: The <code>short</code> retry flag dies; the red fee shows only on rows where the station is short of the next run fee now."],
+});
+sc("empty", "Empty filter result", () => { S.filter = { station: "Vell Annex", job: "Trade", state: "All" }; S.picked = null; }, {
+  cur: ["No empty-table text exists; the detail picks the first shown row or shows none."],
+  req: ["Consistent filter behavior."],
+  dec: ["D13: An empty table shows only its column heads, per the shared nova_ui table rule: no sentence, no Clear button, no workaround. The detail reads 'Pick a ship.'"],
+});
+sc("filter-open", "Filter dropdown", () => { S.open = "job"; }, {
+  cur: ["Station and State are selects; Job is a segmented row with For hire only while offers exist (<code>ships/mod.rs:437-489</code>)."],
+  req: ["Stations, State and Job are dropdown filters. Remove the Hull and Repeat columns."],
+  dec: ["D7: Job options: All, Mine, Trade, Patrol, Idle, Fleet, then For hire while docked at a station with offers. Station options: All and owned stations."],
+});
+
+const DECISIONS = [
+  ["D1", "What counts as a chargeable run and what happens when the station is short?",
+   "Keep today's run starts: Mine one trip, Trade one trip with work, Patrol one shift, all charged at the start from the home dock to the station balance. Idle and Fleet never charge. A job change charges at the first start of the new job. Short at a start: job becomes Idle, ship stays docked, State reads No funds (D16), one HUD notice. No auto-resume.",
+   "Charge at run end, or keep waiting and retry: either breaks the requested Idle transition or charges for work the station could not fund."],
+  ["D2", "Which station does a station job or Idle use?",
+   "A homed ship keeps its station. A fleet ship that takes Mine, Trade, Patrol or Idle goes to the nearest owned station, live or frozen, as Assign allows today. With 2+ owned stations a Station select under Job moves it. No owned station: those jobs are off. No free port: wait as today; the ship reads Waiting (D16).",
+   "No Station select: Move between stations dies and the nearest station is the only choice."],
+  ["D3", "What happens to hires homed at a station?",
+   "Delete homed hires: WorkerRecord.hire, WorkerHire, StationLedgerCommand::Hire and the Assign path for hired ships. A hired ship stays in the fleet.",
+   "Keep homed hires with Fleet as the only UI choice: dead code path and a double fee remain."],
+  ["D4", "How does a hire renew without Repeat?",
+   "Each shift renews from the player's credits while they cover the fee. A short renewal ends the hire like Dismiss, with a HUD notice. Dismiss stays.",
+   "End after one shift: hired ships disappear every hour unless re-hired."],
+  ["D5", "Fleet Follow / Hold, and the Fleet Dock order now that Fleet has no Dock at",
+   "Fleet orders are a two-option Follow / Hold selector, owned and hired alike, the active order lit. Follow and Hold each raise FleetOrderCommand; pressing the lit option sends nothing. Picking a station job clears the order. Owner review removed Dock at from Fleet, so delete the Fleet Dock order (FLEET_DOCK_KEY, SavedFleetOrderType::Dock, the Docking fleet state). To dock an owned ship, pick Idle. A saved Hold loads unchanged; a dev save with a Dock order fails loudly (D12).",
+   "Keep loading a saved Dock order that nothing in the UI can set again: a dead path kept for an unshipped save format."],
+  ["D6", "Where does the empty Trade list live?",
+   "Keep the per-station StationLedger.keep. Seed it empty when a station is bought (station_ledger.rs:1309-1318). Empty list: traders wait beside the station, no fee, as today.",
+   "Per-ship lists: new saved field, new run input, and two traders of one station can fight over stock."],
+  ["D7", "Chips and filters",
+   "Station: owned station chip (nav), foreign station chip (secondary), [FLEET] for fleet ships, [NONE] otherwise. Job: [MINE] [TRADE] [PATROL] [IDLE] [FLEET] [FOR HIRE], [NONE] for the player ship and parked hulls. [HIRED] follows the ship name. Fee reads 'N cr'; the header hover says per run for station jobs and per shift for hires and offers.",
+   "Fee as 'N cr/run' or 'N cr/shift' and [FLEET][HIRED] in Job: clear without hover, but they truncate in a 1120 px window."],
+  ["D8", "Hired Job selector and the Fleet gate",
+   "Hired: show the single [FLEET] option selected; no other job buttons. Owned: Fleet is off for a frozen worker and while the fleet is full, as Follow is today.",
+   "Show all five with four off: more noise, same result."],
+  ["D9", "Info route",
+   "Info on a live ship other than the controlled one sets HullSubjectType::Info(entity) (read-only, no control change). On the controlled ship it opens the Hull pane as usual. A frozen ship's Info is off with the hover 'Out of sector'.",
+   "Read-only for the controlled ship too: blocks edits the player can make now."],
+  ["D10", "Ore picker",
+   "Vertical list: Nearest, then each ore in reach (range is new data, optional); a kept ore out of reach shows off with 'No rock in reach'. Replaces the Ore select.",
+   "Keep the select: smaller, but hides ranges and is what the user asked to explore."],
+  ["D11", "Hire confirmation",
+   "Inline: Hire becomes [check][X]. Check re-plans and refuses an unaffordable or blocked hire; a stale-price refusal needs the quoted fee on WorkerDealCommand. X cancels. Share the pattern only if Production ships it first.",
+   "Direct Hire as today: one click, no guard for a paid action."],
+  ["D12", "Save data and stored orders",
+   "WORLD_SAVE_VERSION v0.19.0 is unreleased and v0.18.0 saves already refuse. Delete WorkerRecord.repeat, ran, short and hire, HireContract.repeat, SavedShipsPane.hire_repeat and the saved Fleet Dock order with no migration; the No funds reason (D16) is its own saved field; dev saves with those fields fail loudly at load. Stations short warning (stations/view.rs:317-322) reads balance against the next fee instead.",
+   "Accept and drop the old fields: compatibility code for an unshipped format, against AGENTS.md."],
+  ["D13", "Empty states",
+   "Table: an empty table shows only its column heads (D13). Detail with no row: 'Pick a ship.' Trade empty: no hint; the row reads Waiting with the hover 'No trade items' (D16).",
+   "Silent empty table."],
+  ["D14", "Parked owned hulls",
+   "Keep them as non-workers: Job [NONE], detail with rename title, status, Info and Switch. Stations 'Your ships here' (stations/view.rs:582-587) counts parked hulls by row kind, not by the Fleet job.",
+   "Give them a Job selector: new ledger entry path from a parked hull."],
+  ["D15", "Offer Cargo",
+   "Offer rows read the offer hold's real load over capacity (today load = capacity, view.rs:1472).",
+   "Show capacity only for offers: breaks the one Cargo format."],
+  ["D16", "Where do state explanations go?",
+   "In the State chip, table and detail alike: a concise word, with an optional hover detail (dashed chip). No inline hint or notice. Words: Docked/Returning for Idle, Waiting for no free port and for an empty trade list, No funds for a shortage. No funds holds until the next job pick and is saved with the worker. Hire terms move to the Hire hover. Waiting for no free port needs a new read of the port wait.",
+   "No stored shortage reason: the row reads Docked after a shortage and only the one HUD notice says why."],
+  ["D17", "Hired shift bar",
+   "Hire block: From, then a bar of the shift time left (fill = left / shift length) with '41 min left'. The hover gives minutes and the renewal fee. Dismiss stays.",
+   "Bar of time used: fills toward renewal, but reads opposite to the Hull % bar."],
+];
+
+// ---------------------------------------------------------------- helpers
+function ship(id) { return S.ships.find(s => s.id === id); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const kg = n => String(n);
+function stateTone(s) {
+  if (s === "PLAYER") return "c-nav";
+  if (s === "Docked") return "c-off";
+  if (s === "Waiting" || s === "Holding") return "c-warn";
+  if (s === "Gone" || s === "No funds") return "c-bad";
+  if (s === "Following") return "c-nav";
+  return "c-ok";
+}
+const chip = (t, tone, why) => `<span class="chip ${tone}"${why ? ` title="${esc(why)}"` : ""}>${esc(t)}</span>`;
+const stateChip = s => chip(s.state, stateTone(s.state), s.why);
+function stationChip(s) {
+  if (s.kind === "fleet" || s.kind === "hired") return chip("Fleet", "c-nav");
+  if (!s.station) return chip("None", "c-mut");
+  const owned = S.stations.includes(s.station);
+  return chip(s.station, owned ? "c-nav" : "c-sec");
+}
+function jobChip(s) {
+  if (s.kind === "offer") return chip("For hire", "c-acc");
+  if (!s.job) return chip("None", "c-mut");
+  return chip(s.job, s.job === "Idle" ? "c-off" : "c-info");
+}
+function feeCell(s) {
+  if (s.fee == null || (s.kind === "worker" && s.job === "Idle")) return `<span class="c-mut">-</span>`;
+  const short = s.kind === "worker" ? (S.balance[s.station] ?? 9999) < s.fee : !!s.short;
+  return `<span class="${short ? "red" : ""}">${s.fee}</span> <span class="unit">cr</span>`;
+}
+function hpCell(s) {
+  if (s.hp == null) return `<span class="c-mut">-</span>`;
+  const p = Math.round(s.hp * 100);
+  return `<span class="hp ${s.hp < .5 ? "low" : ""}"><span class="bar"><i style="width:${p}%"></i></span><b class="${s.hp < .5 ? "red" : ""}">${p}%</b></span>`;
+}
+function shows(s) {
+  const f = S.filter;
+  if (s.kind === "offer") return (f.job === "All" || f.job === "For hire") && f.station === "All" && f.state === "All";
+  if (f.job === "For hire") return false;
+  if (f.job !== "All" && s.job !== f.job) return false;
+  if (f.station !== "All" && s.station !== f.station) return false;
+  if (f.state !== "All" && s.state !== f.state) return false;
+  return true;
+}
+
+// ---------------------------------------------------------------- render
+function dropdown(key, label, opts, cur) {
+  const open = S.open === key ? " open" : "";
+  return `<span class="hlabel">${label}</span><span class="dd${open}" data-dd="${key}"><button class="btn" aria-haspopup="listbox" aria-expanded="${!!open}">${esc(cur)}</button>
+    <span class="pop" role="listbox">${opts.map(o => `<span class="opt${o === cur ? " cur" : ""}" role="option" data-ddv="${esc(o)}">${esc(o)}</span>`).join("")}</span></span>`;
+}
+function renderFilters() {
+  const states = ["All", ...[...new Set(S.ships.filter(s => s.kind !== "offer").map(s => s.state))].sort()];
+  const jobs = ["All", "Mine", "Trade", "Patrol", "Idle", "Fleet"];
+  if (S.ships.some(s => s.kind === "offer")) jobs.push("For hire");
+  document.getElementById("filters").innerHTML =
+    dropdown("station", "Station", ["All", ...S.stations], S.filter.station) +
+    dropdown("job", "Job", jobs, S.filter.job) +
+    dropdown("state", "State", states, S.filter.state);
+}
+const COLS = [["Ship", 15], ["Station", 13], ["Job", 10], ["State", 12], ["Where", 14], ["Cargo", 14, "end"], ["Hull %", 13], ["Fee", 9, "end"]];
+function renderTable() {
+  const rows = S.ships.filter(shows);
+  const own = rows.filter(s => s.kind !== "offer"), offers = rows.filter(s => s.kind === "offer");
+  const all = [...own, ...offers];
+  if (S.picked && !all.some(s => s.id === S.picked)) S.picked = all[0]?.id ?? null;
+  if (!S.picked && all.length) S.picked = all[0].id;
+  const head = `<colgroup>${COLS.map(c => `<col style="width:${c[1]}%">`).join("")}</colgroup><thead><tr>${COLS.map(c => `<th class="${c[2] || ""}"${c[0] === "Fee" ? ' title="Per run for a station job, per shift for a hire or an offer"' : ""}>${c[0]} <span class="unit">↕</span></th>`).join("")}</tr></thead>`;
+  const body = all.map(s => `<tr data-row="${s.id}" class="${s.id === S.picked ? "pick" : ""} ${s.kind === "offer" ? "muted" : ""}" tabindex="0">
+      <td title="${esc(s.name)}">${esc(s.name)}${s.kind === "hired" ? " " + chip("Hired", "c-acc") : ""}</td><td>${stationChip(s)}</td><td>${jobChip(s)}</td>
+      <td>${stateChip(s)}</td><td title="${esc(s.where)}">${esc(s.where)}</td>
+      <td class="end">${kg(s.cargo[0])}/${kg(s.cargo[1])} <span class="unit">kg</span></td><td>${hpCell(s)}</td><td class="end">${feeCell(s)}</td></tr>`).join("");
+  document.getElementById("tableScroll").innerHTML = `<table class="dt">${head}<tbody>${body}</tbody></table>`;
+}
+
+function infoRow(s, extra = "") {
+  const dis = !s.live ? ` disabled title="Out of sector: no live hull to show"` : ` title="View this ship in Hull, read-only"`;
+  const sw = ["fleet", "parked", "worker", "hired"].includes(s.kind) && s.live ? `<span class="grow"></span><button class="btn">Switch</button>` : "";
+  return `<div class="row"><button class="btn" data-act="info"${dis}>Info</button>${extra}${sw}</div>`;
+}
+function head(s, statusHtml) {
+  return `<div class="dhead"><div class="name${["offer", "hired"].includes(s.kind) ? "" : " rn"}" title="${["offer", "hired"].includes(s.kind) ? esc(s.name) : "Click to rename"}">${esc(s.name)}</div><div class="st">${statusHtml}</div></div>`;
+}
+function jobBlock(s) {
+  const hasStation = S.stations.length > 0;
+  const jobs = s.kind === "hired" ? ["Fleet"] : ["Mine", "Trade", "Patrol", "Idle", "Fleet"];
+  const btns = jobs.map(j => {
+    const why = j !== "Fleet" ? (!hasStation ? "Needs an owned station" : "") : (s.kind === "worker" && !s.live ? "Out of sector" : (s.kind === "worker" && S.fleetFull ? "Fleet is full" : ""));
+    return `<button class="btn${s.job === j ? " sel" : ""}" data-job="${j}"${why ? ` disabled title="${why}"` : ""}>${j}</button>`;
+  }).join("");
+  let h = `<div class="block"><div class="bh">Job</div><div class="row"><span class="seg">${btns}</span></div>`;
+  if (s.job !== "Fleet" && S.stations.length > 1 && s.kind === "worker") {
+    h += `<div class="row"><span class="hlabel">Station</span>${dropdown("home", "", S.stations, s.station).replace('<span class="hlabel"></span>', "")}</div>`;
+  }
+  if (s.job === "Fleet") {
+    const orders = ["Follow", "Hold"].map(o => `<button class="btn${s.order === o ? " sel" : ""}" data-order="${o}" role="radio" aria-checked="${s.order === o}" title="${o === "Follow" ? "Follow your ship" : "Hold position"}">${o}</button>`).join("");
+    h += `<div class="row"><span class="hlabel">Order</span><span class="seg" role="radiogroup" aria-label="Fleet order">${orders}</span></div>`;
+  }
+  return h + `</div>`;
+}
+function oreBlock(s) {
+  const items = ORES.filter(o => o.reach || o.id === s.ore).map(o => {
+    const off = !o.reach;
+    return `<div class="o${o.id === s.ore ? " cur" : ""}${off ? " off" : ""}" data-ore="${o.id}" role="radio" aria-checked="${o.id === s.ore}" ${off ? `title="No rock in reach"` : ""}>
+      <span class="rad"></span>${o.id === "Nearest" ? "" : `<span class="sw" style="background:${o.color}"></span>`}${esc(o.name)}<span class="meta">${o.id === "Nearest" ? "nearest rock of any ore" : o.reach ? o.reach + " (new data)" : "no rock in reach"}</span></div>`;
+  }).join("");
+  return `<div class="block"><div class="bh">Ore</div><div class="ore" role="radiogroup">${items}</div></div>`;
+}
+function tradeBlock(s) {
+  const nextRun = (have, tgt) => have > tgt ? `Sell ${have - tgt}` : have < tgt ? `Buy ${tgt - have}` : `<span class="c-mut">-</span>`;
+  const rows = s.keep.map((k, i) => `<tr><td><span class="sw" style="background:${(ITEMS.find(x => x[0] === k[0]) || [0, "#888"])[1]}"></span> ${esc(k[0])}</td>
+     <td class="end">${k[1]}</td><td class="end"><input class="field" value="${k[2]}" data-tgt="${i}" aria-label="Target ${esc(k[0])}"></td><td class="end">${nextRun(k[1], k[2])}</td>
+     <td class="end"><button class="btn ibtn x" data-rm="${i}" title="Remove">✕</button></td></tr>`).join("");
+  const add = `<tr class="addrow"><td colspan="5"><button class="btn" data-act="add" aria-expanded="${S.picker}">+ Add item</button></td></tr>`;
+  const left = ITEMS.filter(it => !s.keep.some(k => k[0] === it[0]));
+  const picker = S.picker ? `<div class="picker" role="listbox">${left.map(it => `<div class="opt" data-add="${esc(it[0])}"><span class="sw" style="background:${it[1]}"></span>${esc(it[0])}</div>`).join("")}</div>` : "";
+  return `<div class="block"><table class="dt"><colgroup><col><col style="width:44px"><col style="width:64px"><col style="width:74px"><col style="width:32px"></colgroup>
+    <thead><tr><th>Item</th><th class="end">Have</th><th class="end">Target</th><th class="end">Next run</th><th></th></tr></thead><tbody>${rows}${add}</tbody></table>${picker}</div>`;
+}
+function renderDetail() {
+  const d = document.getElementById("detail");
+  const s = ship(S.picked);
+  if (!s) { d.innerHTML = `<div class="empty">Pick a ship.</div>`; return; }
+  const st = stateChip(s);
+  let h = "";
+  switch (s.kind) {
+    case "player":
+      h += head(s, st) + infoRow(s); break;
+    case "parked":
+      h += head(s, st) + infoRow(s); break;
+    case "offer": {
+      h += head(s, st) + infoRow(s);
+      let act;
+      if (S.hireConfirm) act = `<button class="btn ibtn ok" data-act="hire-ok" title="Confirm hire">✓</button><button class="btn ibtn x" data-act="hire-x" title="Cancel">✕</button>`;
+      else act = `<button class="btn primary" data-act="hire"${s.short ? ` disabled title="Needs ${s.fee} cr"` : ` title="Joins your fleet and follows. Renews each shift while you can pay."`}>Hire</button>`;
+      h += `<div class="block"><div class="bh">Hire<span class="fig"><span class="hlabel">1 h shift</span><span class="${s.short ? "red" : ""}">${s.fee}</span> <span class="unit">cr</span></span></div>
+        <div class="row"><span class="grow"></span>${act}</div></div>`;
+      break;
+    }
+    case "hired":
+      h += head(s, chip("Hired", "c-acc") + st) + infoRow(s) + jobBlock(s) +
+        `<div class="block"><div class="bh">Hire</div><div class="kv"><span class="k">From</span><span class="v">${esc(s.from)}</span><span class="k">Shift</span>
+           <span class="v shift" title="${s.leftMin} of ${s.shiftMin} min left. Renews for ${s.fee} cr while you can pay." role="progressbar" aria-valuemin="0" aria-valuemax="${s.shiftMin}" aria-valuenow="${s.leftMin}" aria-label="Shift time left"><span class="bar"><i style="width:${Math.round(100 * s.leftMin / s.shiftMin)}%"></i></span><b>${s.leftMin} min left</b></span></div>
+         <div class="row"><span class="grow"></span><button class="btn danger">Dismiss</button></div></div>`;
+      break;
+    case "fleet":
+      h += head(s, st) + infoRow(s) + jobBlock(s); break;
+    case "worker":
+      h += head(s, st) + infoRow(s) + jobBlock(s);
+      if (s.job === "Mine") h += oreBlock(s);
+      if (s.job === "Trade") h += tradeBlock(s);
+      break;
+  }
+  d.innerHTML = h;
+}
+function renderNotes(id) {
+  const n = SC[id]?.notes || { cur: [], req: [], dec: [] };
+  const li = a => a.length ? a.map(x => `<li>${x}</li>`).join("") : `<li class="c-mut">None for this state.</li>`;
+  document.getElementById("nCur").innerHTML = li(n.cur);
+  document.getElementById("nReq").innerHTML = li(n.req);
+  document.getElementById("nDec").innerHTML = li(n.dec);
+}
+function render() { renderFilters(); renderTable(); renderDetail(); }
+
+// ---------------------------------------------------------------- events
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-row],[data-dd] > .btn,[data-ddv],[data-job],[data-order],[data-act],[data-ore],[data-add],[data-rm]");
+  if (!t) { if (S.open) { S.open = null; render(); } return; }
+  if (t.dataset.row) { S.picked = t.dataset.row; S.picker = false; S.hireConfirm = false; S.open = null; }
+  else if (t.matches("[data-dd] > .btn")) { const k = t.parentElement.dataset.dd; S.open = S.open === k ? null : k; }
+  else if (t.dataset.ddv != null) {
+    const k = t.closest("[data-dd]").dataset.dd, v = t.dataset.ddv, s = ship(S.picked);
+    if (k === "home" && s) { s.station = v; }
+    else if (k in S.filter) S.filter[k] = v;
+    S.open = null;
+  }
+  else if (t.dataset.job) {
+    const s = ship(S.picked), j = t.dataset.job;
+    if (s.job !== j) {
+      if (j === "Fleet") { s.kind = s.kind === "hired" ? "hired" : "fleet"; s.station = null; s.order = "Follow"; s.state = "Following"; s.where = "You 0.4 km"; }
+      else { if (s.kind === "fleet") { s.kind = "worker"; s.station = S.stations[0]; s.fee = s.fee ?? 40; } s.order = null; s.state = j === "Idle" ? "Returning" : "Flying out"; if (j === "Mine") s.ore = "Nearest"; if (j === "Trade" && !s.keep) s.keep = []; }
+      s.job = j; s.why = null;
+    }
+  }
+  else if (t.dataset.order) {
+    // The lit option is the active order: pressing it sends nothing.
+    const s = ship(S.picked), o = t.dataset.order;
+    if (s.order !== o) { s.order = o; s.state = o === "Hold" ? "Holding" : "Following"; }
+  }
+  else if (t.dataset.ore) { const o = ORES.find(x => x.id === t.dataset.ore); if (o.reach) ship(S.picked).ore = o.id; }
+  else if (t.dataset.add) { const s = ship(S.picked); s.keep.push([t.dataset.add, 0, 10]); if (s.state === "Waiting") { s.state = "Flying out"; s.why = null; } S.picker = false; }
+  else if (t.dataset.rm) { ship(S.picked).keep.splice(+t.dataset.rm, 1); }
+  else if (t.dataset.act) {
+    const s = ship(S.picked), a = t.dataset.act;
+    if (a === "add") S.picker = !S.picker;
+    if (a === "hire") { if (S.hireVariant === "B") S.hireConfirm = true; }
+    if (a === "hire-x") S.hireConfirm = false;
+    if (a === "hire-ok") S.hireConfirm = false;
+  }
+  render();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && (S.open || S.picker)) { S.open = null; S.picker = false; render(); }
+  const r = e.target.closest && e.target.closest("[data-row]");
+  if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); r.click(); }
+});
+document.addEventListener("change", e => {
+  const i = e.target.dataset.tgt; if (i == null) return;
+  const v = parseInt(e.target.value, 10); if (Number.isFinite(v) && v >= 0) ship(S.picked).keep[+i][2] = v; render();
+});
+
+function load(id) {
+  if (!SC[id]) id = "player";
+  Object.assign(S, { ships: baseShips(), picked: "kestrel", filter: { station: "All", job: "All", state: "All" }, open: null,
+    stations: STATIONS.slice(), hireConfirm: false, hireVariant: "A", picker: false, balance: { "Cinder Post": 2140, "Vell Annex": 310 } });
+  SC[id].setup();
+  document.querySelectorAll("#scen a").forEach(a => a.classList.toggle("on", a.dataset.s === id));
+  renderNotes(id);
+  render();
+}
+document.getElementById("scen").innerHTML = Object.values(SC).map(s => `<a href="#${s.id}" data-s="${s.id}">${esc(s.label)}</a>`).join("");
+document.getElementById("decTable").innerHTML = DECISIONS.map(d => `<tr><td>${d[0]}</td><td>${esc(d[1])}</td><td>${esc(d[2])}</td><td>${esc(d[3])}</td></tr>`).join("");
+window.addEventListener("hashchange", () => load(location.hash.slice(1)));
+load(location.hash.slice(1));
+</script>
+</body>
+</html>

@@ -69,9 +69,70 @@ mock phase.
   `system_station_hire` passed its Hire claim, then failed in escort
   formation flight; `news_0160_station_pane` panicked before the Ships pane
   with 0 workers for hire, not 2.
-- Open: Fleet/Idle assignment (in progress), automatic repeat and fee
-  handling, the Mine and Trade pickers, and the final layout and Save/Load
-  proof.
+- Slice 2, Fleet/Idle and Follow / Hold: done, commit `972c66380`. A
+  fleet ship you own takes Mine, Trade, Patrol or Idle at the nearest owned
+  station (one atomic `Assign { station, ship, run }`); Idle docks it there
+  and Job Fleet brings it back. A station worker's Job adds Fleet; Station
+  moves it between owned stations. Order is a Follow / Hold selector for
+  owned and hired fleet ships; the lit option sends nothing. A hire has only
+  Fleet. The Fleet Dock order, its save fields and homed hires are removed;
+  old dev records with them refuse to load, unrewritten. Proof:
+  `tasks/20261208-130925/slice2-proof.html`.
+- Slice 2 limits: all checks ran on the mixed checkout, not the exact
+  commit. The no-free-port display state stays deferred. Its screenshots
+  still show Repeat and the hire's Repeat and Dismiss, which slice 3
+  changes.
+- Unconfirmed follow-up, not investigated: in `system_ships_stations`,
+  HOME's patrol and trader each stayed in HOME's one DOCK approach lane
+  after an undock, seemingly because no free port waits at their next
+  stop, and blocked every other dock there for minutes. The example now
+  drops HOME's `StationKeptPort` and takes both workers into the fleet
+  before the Escort's Idle dock, then homes the Hauler on Idle to free a
+  fleet side; its module doc discloses this.
+- Slice 3, automatic repeat and per-run fees: done, commit `e713f949e`.
+  Repeat is gone from Ships, the books, hires and saves. Each run pays its
+  job fee once at the home gate, live and frozen; a Trade run with no trip
+  pays nothing. A station short of the next fee puts the worker on Idle
+  (books and assignment, live or frozen) with one HUD notice, `TRADER IDLE:
+  HOME CANNOT PAY 266 CR`; nothing saves the shortage, so a Load posts
+  nothing. A transfer alone does not resume it; a new job does. A hire
+  renews each shift while the leader can pay; an unpaid renewal ends it as
+  Dismiss does. A frozen worker reads Docked only while its home's frozen
+  record lists it. Old dev records with `repeat`, `ran`, `short`,
+  `hire_repeat` or `logged_gate` refuse to load, unrewritten. Proof:
+  `tasks/20261208-130925/slice3-proof.html`.
+- Slice 3 follow-up (D4), commit `30d71ff81`: an unpaid renewal ends the
+  hire with one HUD notice, `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`;
+  a paid renewal, a Dismiss and a Load post none, and nothing saves it.
+  A disposable fixture through the real save writer and loader proved one
+  fee per run and per shift across a Load: a paid frozen run charges
+  nothing until its next gate, then once; a hire mid-shift charges once at
+  its end; a Load after an unpaid end or an Idle shortage posts and charges
+  nothing. The stale Fleet Dock order text left in `docs/sections.md` is
+  removed.
+- Slice 3 limits: all checks ran on the mixed checkout, not the exact
+  commits. The Save/Load worker proof uses the frozen-settle path; a live
+  worker mid-run across a Load is not proven. The two `save_continuity`
+  replay tests still fail on worker physics, raider combat-mirror and
+  music timer keys with no ledger, hire or credit key in the diff, cause
+  undetermined. `system_station_hire` fails its escort RCS flight claim
+  (0.077 u/s over 0.05), as in slice 1. A frozen record that a cell job
+  still shares refuses the Idle write; the worker's live gate posts the
+  notice after its thaw.
+- Slice 4, Mine and Trade pickers: done, commit `4e28c0396`. A miner's Ore
+  block is a vertical list, Nearest then each ore; Nearest is the default,
+  the lit row and an ore out of reach send nothing. A bought station opens
+  its books with no Trade targets (the owning `StationLedger::open` path);
+  the target table's last row, Add item, opens the shared list editor
+  search and a pick keeps the item at 10; Escape or an outside click adds
+  nothing. Saved targets load unchanged; a trader with no trip pays no fee.
+  Proof: `tasks/20261208-130925/slice4-proof.html`.
+- Slice 4 limits: all checks ran on the mixed checkout, not the exact
+  commit. The shared popup runs past the window edge at 1920x1080 and
+  640x600. The off Ore row is proven only by a unit test. A rebuild under an
+  open popup is now skipped; the lost-pick race was not reproduced. No item
+  swatches in the popup; the mock's "No trade items" hover is not built.
+- Open: the final layout and Save/Load proof.
 
 ## Done when
 
