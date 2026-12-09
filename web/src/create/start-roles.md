@@ -1,8 +1,8 @@
 # Start roles for mods
 
 A `StartRole` is one New Game start: the icon its row shows, the catalog
-hull the player flies, the kit it starts with, a sum of credits and a hold
-of items, the job mix its station boards lean to, and its goal, a finite chain of
+hull the player flies, the kit it starts with, a sum of credits and cargo,
+the job mix its station boards lean to, and its goal, a finite chain of
 steps that each pay a reward. Roles are content like ships and stations. Create a new id to
 add a role, or reuse a base id to replace that role. The New Game wizard
 lists the roles in merge order.
@@ -64,7 +64,7 @@ A `kit` has two fields, both required:
 | field | type | meaning |
 |---|---|---|
 | `credits` | whole number | the credits the ship starts with |
-| `stock` | stock | the items the hold starts with, in the [stock format](../objects/#inventory). It must fit the hull's hold (100 kg per hull section) |
+| `stock` | stock | the items the cargo starts with, in the [stock format](../objects/#inventory). It must fit the hull's cargo (100 kg per hull section) |
 
 ## The goal
 
@@ -163,7 +163,7 @@ role that:
 - lists a fitted perk that is no known section, that is not on the hull,
   or that it lists twice;
 - seeds its kit `stock` with an unknown item;
-- seeds a kit heavier than the hull's hold;
+- seeds a kit heavier than the hull's cargo;
 - gives its `goal` no step, a step a count of zero or a `reward_cr` of 0;
 - grants a research node the merged tree does not hold, the research root,
   which every run holds, or one node twice.
@@ -194,7 +194,7 @@ first, so a role that a mod change removed shows `content changed`.
 A kit's worth at ask is its credits plus its items at their `ask_cr` per
 `lot`. An unarmed role starts with 2,200 cr, an armed one with
 1,800 cr and the scavenger, whose hull is the dearest, with 1,500 cr. A
-PDC-armed hull also carries 3,000 `PdcRound` in its shared hold, not per
+PDC-armed hull also carries 3,000 `PdcRound` in its shared cargo, not per
 mount: 30 whole lots of 100 at 10 cr each, so 300 cr at ask. Every kit also
 carries 3 `RepairKit`, 360 cr at ask, and 1 `Frame` and 2 `Panel`, 268 cr
 at ask, so each start can rebuild one light hull section before it can craft
@@ -217,5 +217,7 @@ checks, docks at a generated station and jettisons an item through its cargo
 intake and takes it back in, and Load last save brings the role,
 the hull and the kit back from disk. The `military` walk of `start_role_sandbox`
 (`NOVA_AUTOPILOT=1`) proves the fitted perk: its start station, at T1,
-refuses a second Serpent bay at every free socket as not built, and once the
-station holds Torpedo bays the same add places one.
+refuses a second Serpent bay at every free socket with no blueprint, still
+refuses it once the station holds Torpedo bays, and once the player holds
+Torpedo bays refuses it above the T1 station's tier. With the station at T2,
+a walk fixture, the same add places one.

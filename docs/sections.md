@@ -39,16 +39,16 @@ A destroyed section drops no canister. Its `BuildRecipe::strip_parts`,
 and `ShipWreckFragmentMarker` require the pool, and the frozen ship and the
 frozen fragment save it. A severed fragment drops its pool where its last
 section dies. A ship's pool pays out in three places, and each takes all of
-it. A destroyed ship root drops its hold, its pool, and for a station its
+it. A destroyed ship root drops its cargo, its pool, and for a station its
 `StationStorage`, in one drop. A neutralized AI ship (not a station) with a
 section standing drops its pool once, off its top, and gets
 `SalvageReleasedMarker`; an Enemy one with no live docking port also
-surrenders its whole hold into that drop (`release_salvage`), and a port lost
-later surrenders the hold then. A hull neutralized with no section standing
+surrenders its whole cargo into that drop (`release_salvage`), and a port lost
+later surrenders the cargo then. A hull neutralized with no section standing
 is mid-kill and pays only in its destruction drop. The emptied hold and the
 saved marker keep a Load from paying twice. Sections lost after that wait in
 the pool for the destruction or the strip. A whole-hull
-strip puts the pool in the stripping hold with the berth's parts
+strip puts the pool in the stripping cargo with the berth's parts
 (`plan_strip_step`). A ship's drops share one budget of
 `SHIP_DROP_MAX_CANISTERS` (3): the pool counts the canisters each neutralize
 drop packed, saved with it, and the next drop gets what is left, at least one
@@ -127,7 +127,7 @@ rebuild by `plan_section_rebuild` (`nova_gameplay::inventory`) over
 `rebuild_anchored` must find a live mate for its sockets. A lost section whose
 prototype is not in the station's `StationBuilds` (read through
 `StationPartner.builds`) is refused before payment, knowledge rather than
-materials. Hold parts that no repair job holds back go first, the rest are
+materials. Parts in cargo that no repair job holds back go first, the rest are
 bought at ask, refused when the station lacks stock or the ship lacks credits.
 A confirmed rebuild moves parts and credits (cause `Rebuild` on both parties),
 pushes `ShipInventoryReport::Rebuilt` (`OnRebuilt`), and triggers
@@ -149,7 +149,7 @@ reserved. `rebuild_pending_sections`
 jobs every frame in press order: dock, service, build list, lost section,
 mount, and payment from the job's held claim and the live station stock. The
 first that passes rebuilds as a press does; its labels clear, so crafts left
-in the queue feed the hold. The others wait. The press, the Rebuild card and
+in the queue feed the cargo. The others wait. The press, the Rebuild card and
 this executor plan and pay through one resolver, `RebuildSite`; the Hull pane
 applies presses before it and lost-section Removes after it.
 
@@ -177,22 +177,22 @@ and holds its jobs in press order, at most one per section. A plate job
 repairs a section the ship still has; a rebuild job waits for a station
 rebuild of a lost one (see above). Each job claims its parts in press order
 (`claim_parts`): held units, then its own labeled craft output, then any
-other step's unowed output. `free_hold` is the hold less every held claim.
+other step's unowed output. `free_hold` is the cargo less every held claim.
 `advance_ship_repair_jobs` (`RepairJobSystems`, `Update`) runs plate jobs on
 `Time<Virtual>`, so the TAB
 interface and the pause menu, which pause it, hold every job. A plate job
 (`RepairWorkType::Plates`) is started by the Hull pane's repair against the
 plates no other job has queued, spends nothing at the start, and at the end of
 each `PLATE_REPAIR_SECS` interval fits one plate by `plan_plate_step`: one
-plate leaves the hold, `HULL_PLATE_HEALTH` is added. It stops when the section
-is destroyed or disabled, full, or the hold has no plate. Every end writes one
+plate leaves the cargo, `HULL_PLATE_HEALTH` is added. It stops when the section
+is destroyed or disabled, full, or the cargo has no plate. Every end writes one
 `RepairJobEnded` (the HUD notice reads it) and, for a plate job that fitted a
 plate, one `ShipInventoryReport::Repaired` naming every plate (`OnRepaired`).
 `RepairJobCancelRequest` ends a job early; fitted plates stay fitted. A
 cancelled rebuild job (`plan_rebuild_cancel`, shared with a lost-section
 Remove) ranks its own steps last in `claim_parts`; a labeled
 group another job claims is relabeled to it, and the rest leave the queue
-with their held inputs back in the hold, never their fees. A world
+with their held inputs back in the cargo, never their fees. A world
 save keeps each job as a `SavedRepairJob` on the ship's frozen state: its
 code, the section by design id (never an `Entity`) and its work: a plate
 job's plates and elapsed time, or `Rebuild`. A craft step keeps its job
@@ -239,19 +239,19 @@ stranded.
 `Time<Virtual>`; `RescueCallCancelRequest` ends it for free, and
 `end_rescue_call_on_dock` ends it as `Docked` when the ship docks anywhere.
 When it is due, `answer_rescue_calls` (after `RescueSystems` and
-`RepairJobSystems`, as both take from the hold) first
+`RepairJobSystems`, as both take from the cargo) first
 asks whether the station would still admit the ship: alive, its
 civilization's effective stance not Enemy (a provocation counts), and, while
 it is in play, `DockAdmission::turns_away` false. A refusal (`Refused`) takes
 nothing. Then it takes the bill `plan_rescue_bill` prices for the chain
-sections still lost (the `RESCUE_FEE_CR` fee plus each recipe, hold parts
-first, the rest at reference ask, credits floored at zero): the hold parts,
+sections still lost (the `RESCUE_FEE_CR` fee plus each recipe, cargo parts
+first, the rest at reference ask, credits floored at zero): the cargo parts,
 then one `CreditChangeCauseType::Rescue` change. In the same exclusive step it ends the
 pending rebuild job of each such section, with no report, and clears that
 job's labels, so its crafts stay queued as plain crafts; other jobs and
-labels stay. The bill was planned from the free hold, so the parts the ended
-job held stay in the hold. It rebuilds those sections
-through `SectionRebuildRequest`, each with a `Rebuilt` report of its hold
+labels stay. The bill was planned from the free cargo, so the parts the ended
+job held stay in the cargo. It rebuilds those sections
+through `SectionRebuildRequest`, each with a `Rebuilt` report of its cargo
 parts and its share of the charge after the fee, moves the player to the
 station's spawn point at rest with the chase camera (`shift_chase_cameras`),
 puts each undocked fleet escort at a clear slot on its `AIFollow::side`, and
@@ -278,8 +278,8 @@ research node whose threshold is below the floor of a recipe it opens or the
 advancement of a section it opens. The two-sided
 rules refuse the pack that last set either definition. The Craft list (`nova_interface/src/craft.rs`)
 lists only the recipes that run where the ship is (`runs_here`). It queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
-against the live stocks (the hold less what repair jobs hold back, the
-docked station's Storage, the hold of a docked station the player owns, own
+against the live stocks (the cargo less what repair jobs hold back, the
+docked station's Storage, the cargo of a docked station the player owns, own
 ships docked with it, then the docked market at its quote), takes every
 input out at Craft, pays the fees and the buys to the docked partner, and
 pushes the steps onto the `ShipCraftQueue`
@@ -288,17 +288,19 @@ covers is made by the one recipe that outputs it where the ship is
 (`RecipeDesign::mode_at`: `Ship` mode for a ship recipe in
 `ship_recipes`, the ones no node opens and the ones a node the player
 holds opens; else `Station` mode where `RecipeDesign::runs_at` passes, the
-docked station's tier, the highest its own `StationResearch` opens, at
-least the recipe's, or, at a station the player owns, a node of its own or
-of the player's `PlayerResearch` opening the recipe, read through
-`CraftStationAt::new`; a ship recipe in `Station` mode pays its
+docked station's tier, from its `StationAdvancement`, at least the
+recipe's, or a node of its own opening the recipe, read through
+`CraftStationAt::new` with no grant. The player's `PlayerResearch` adds no
+recipe here, even at a station the player owns: only owned-station
+Production (`make_fault` and the Production rows) passes it as the grant. A
+ship recipe in `Station` mode pays its
 `station_fee_cr`. Each step keeps its `CraftModeType`; a `Ship` step whose
 recipe leaves `ship_recipes` waits, and Load refuses one), one step per recipe in the chain, child steps
 first; the queue holds any number of steps. `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
 so the TAB interface holds it. A step turns its held inputs into output per
 batch; the output gives each step it feeds (`CraftQueueStep::feeds`) the
-units it owes, the earliest queued first, and the rest enters the hold. A
+units it owes, the earliest queued first, and the rest enters the cargo. A
 batch whose output does not fit waits at its end. A `Station` step waits
 while the ship has no dock at a Craft station that crafts its recipe
 (`CraftStations::site`); a Load thaws the ship before it rebuilds the
@@ -330,20 +332,20 @@ narrows the grid. The header draws its own Close only when
 the toggle key close it, and the top bar's Close closes the interface. The
 hint row is key chips with one verb each, keyed by `GalleryHost.close_keys`,
 which `manage_ship_gallery` rewrites from the live binding. The wheel over
-the grid (`GalleryGrid`'s `Hovered`) pages it (`page_gallery_by_wheel`). A part the station's `StationBuilds` does not name, or
-whose recipe the player's hold and the station's stock together cannot carry
+the grid (`GalleryGrid`'s `Hovered`) pages it (`page_gallery_by_wheel`). A part
+whose recipe the player's cargo and the station's stock together cannot carry
 (`plan_recipe_payment` finds a missing part), has `placeable: false`: its
 tile text, border and focus card title are muted, a theme surface veil greys
 its 3D preview, it has no `tile` line, Place on its card is disabled with the
-`note` as its tooltip (`NOT BUILT`, or `PARTS` for a missing part), the tile
+`note` as its tooltip (`PARTS` for a missing part), the tile
 itself carries that same `note` as its hover tooltip, and Enter and Q do not
 take it. Credits do not mute: a part the ship cannot pay for keeps its full
 ink with the credits it needs (`400 cr`) on its tile and as its note, both in
 Danger (`GalleryEntry.short`), and Place on its card is disabled
 (`VerbGate::Disabled`), so Enter and Q do not take it either
-(`GalleryEntry::ready`). A section a station's research opens that `GameSections`
-lacks panics when the catalogue opens; the research tree lint refuses it
-first. Every tile's label
+(`GalleryEntry::ready`). A section the player's research opens that
+`GameSections` lacks panics when the Hull Catalogue opens; the research tree
+lint refuses it first. Every tile's label
 strip is a fixed height (`LABEL_H`): the name sits left on one clipped line,
 with the `GalleryEntry.tile` line (a price, or the credits a short ship
 needs, such as `300 cr`) right-aligned beside it when the part has one, and the category sits
@@ -362,9 +364,9 @@ into held, bought and short, with the item's ask, the price
 share; its `new` panics when the
 split does not sum to the count. Its tooltip, pointer-only and shown only for
 an item the station sells, lines up `Required N`, then only the sources that
-apply: `From the hold N`, `Bought N at <ask> cr, <total> cr`, and
+apply: `From cargo N`, `Bought N at <ask> cr, <total> cr`, and
 `Missing N` (a short part is not placeable but its row stays at full alpha).
-`supply: None` is a part the station does not build: the row is muted, with
+`supply: None` is a part the station does not sell: the row is muted, with
 the plain required count, no price and no tooltip. The split is
 pointer-only; a keyboard user reads the quantity and total cells and the
 note's tag word. Place on the focus
@@ -419,7 +421,7 @@ shows at the pose with a Nominal outline for a valid add and a Danger outline
 for a refusal, and its callout beside the pointer shows the price, or the
 refusal's tag word (`add_refusal_tag`: `TAKEN`, `BLOCKED`, `OVERLAP`,
 `BERTH`, ...).
-The Placing block gives the parts the hold gives and the parts bought at the
+The Placing block gives the parts the cargo gives and the parts bought at the
 station's ask (`RecipePayment`): the click buys exactly those, so it is the
 quick buy. A click with a valid ghost raises
 `SectionAddCommand`; a click with a refused ghost buzzes and changes nothing. A click on a section badge commits the same way (`commit_placement`),
@@ -467,9 +469,9 @@ so a dock never hands the neutralize rule a beaten ship:
 `RefitPlacedSection::working`, so a collapse-disabled computer, gun or drive
 counts for nothing, the thrust floor reads working drives only, a ship with
 none working may shed its dead ones, and an unarmed ship has no weapon to
-keep; the mass count is not checked), and a hold too full for the parts.
+keep; the mass count is not checked), and too little cargo room for the parts.
 The parts are the strip rule's: `plan_section_yield` at the section's health
-share. `plan_hull_delete` is the one rule the button and the act share. A confirmed delete puts them in the hold, pushes
+share. `plan_hull_delete` is the one rule the button and the act share. A confirmed delete puts them in the cargo, pushes
 `ShipInventoryReport::Stripped` with the player ship's own id as `hull`
 (`OnStripped`), clears the selection and triggers `SectionRemoveRequest`.
 `remove_design_section` (`nova_scenario/src/objects/spaceship.rs`) makes the
@@ -495,8 +497,8 @@ section's code in and gives the parts back out as `xN` tiles, whether or not
 the removal can go; with no part back there is no card. A refused **Remove**
 is disabled, and only its tooltip names the cause: `Docked port`,
 `Splits ship`, `Sockets`, `Blocked lane`, `Thrust too low`,
-`Last controller`, `Last weapon`, `Too few controllers`, or a full hold's
-`Hold: <free> free / <need>`. On a split the Hull view outlines the severed
+`Last controller`, `Last weapon`, `Too few controllers`, or, for full cargo,
+`Cargo: <free> free / <need>`. On a split the Hull view outlines the severed
 sections with the refused ghost's Danger material (`update_hull_blocks`) and
 fills them with a translucent Danger fill (`sync_hull_target_face`, the
 block fill's only writer, which restores the health-tone fill when the verdict
@@ -518,17 +520,17 @@ then clear the stranded reason; and, for a thruster, flight computer or
 docking port with no working live one, the last lost one a rebuild can restore
 (`Last thruster`, `Last controller`, `Last docking port`); last, a pending
 rebuild job of the section whose cancel `plan_rebuild_cancel` refuses, its
-refund too heavy for the hold (`RebuildRefund`, tooltip `Hold: 2 kg free /
+refund too heavy for the cargo (`RebuildRefund`, tooltip `Cargo: 2 kg free /
 4 kg` as a live Remove's). The button's gate and `apply_hull_lost_remove_commands`
 each plan that cancel from the state of their own frame, so a press after the
-hold filled is refused at the apply and changes nothing.
+cargo filled is refused at the apply and changes nothing.
 
 A confirmed removal queues no report. `LostSectionRemoveRequest` reaches
 `remove_lost_design_section` (`nova_scenario/src/objects/spaceship.rs`). In
 that one step it first cancels the section's pending rebuild job by the
 Cancel rule (`plan_rebuild_cancel`, `RebuildCancel::apply`): groups another
 job claims are relabeled to it, the rest leave the queue, and their held
-inputs return to the hold, never their fees; crafts with no label stay. A
+inputs return to the cargo, never their fees; crafts with no label stay. A
 cancel it finds refused changes nothing and keeps the section. So no save
 sees the job without its section. Nothing else comes back: the parts left
 with the section when it was destroyed. It then makes the design inline
@@ -555,17 +557,17 @@ mark. The legend stands in the figure column under
 bar show the job's
 `yielded` over `yielded` plus the plan of the live sections at their current
 health, recomputed each frame; `yielded` is what the strip recovered, not
-what the hold carries now. The block is a grid of action, label, bar and
+what is in cargo now. The block is a grid of action, label, bar and
 figure tracks; every bar shares one track, so the bars are one width. Take
 all stands in the action column of the Cargo row, and Take credits in a
 Credits row with the wreck's balance as its figure (`place_loot_row` moves
 each `LootPart` into its `StripLootSlot`); where the block is hidden, the same
 verbs stand in a row over the lists. Take all
 writes `TakeAllCommand`: `plan_loot_take` plans
-what fits of every hold stack in id order, then of every stack in a dead
+what fits of every cargo stack in id order, then of every stack in a dead
 station's `StationStorage` (`LootTake::taken_stored`, the player's own
 stored items; `None` for a ship or a living station), then the credits. A
-hold part moves through the Take rule; a stored part leaves the storage
+cargo part moves through the Take rule; a stored part leaves the storage
 with one `ShipInventoryReport::Withdrawn` (`OnWithdrawn`) per stack. A
 strip runs the same take first and again before the berth, so it never
 demolishes a hull with loot or storage in it. `plan_hull_strip`
@@ -587,7 +589,7 @@ The plan sums each live section's `StripTarget::parts`
 (`BuildRecipe::strip_parts_at`: `floor(count * strip_yield * health share)`
 per part, and `floor(max(count * strip_yield, 1) * health share)` for the
 `strip_keep` part) and its `strip_duration_secs`: `STRIP_SECS_PER_PART` (1 s) per
-recipe part, at least `STRIP_MIN_SECS` (3 s). A small hold is no refusal:
+recipe part, at least `STRIP_MIN_SECS` (3 s). A small cargo space is no refusal:
 the strip holds at the first section that does not fit.
 
 A planned strip moves the loot (`take_loot`, the Take all path), then inserts
@@ -595,15 +597,15 @@ A planned strip moves the loot (`take_loot`, the Take all path), then inserts
 on the player root. `advance_hull_strip` (`inventory/strip/mod.rs`) runs it on the
 virtual clock with the pane open or shut, so it holds while the TAB
 interface is open; the block's progress line and the strip icon on the HUD
-speed chip (amber while a full hold holds it) show it. It takes one live
+speed chip (amber while cargo is full) show it. It takes one live
 section at a time, the one `next_strip_section` names: the farthest from the
 berth (the partner's port that holds the dock) in hops over `ConnectedTo`,
 sections cut off from the berth first, ties in pane code order, the berth
 last, so the rest stays joined to the berth. When a section's timer ends,
-`plan_strip_step` plans its parts with the Salvage Recovery they pay; a
-hold without room for both holds the job there
+`plan_strip_step` plans its parts with the Salvage Recovery they pay; with no cargo room for both,
+the job waits there
 (`HullStripPauseType::HoldFull`) until there is room. Otherwise the parts
-go into the hold, the job takes the recovery after the section, the pane
+go into the cargo, the job takes the recovery after the section, the pane
 pushes `ShipInventoryReport::Stripped`
 (`OnStripped`, once per section) and triggers `SectionStripRequest`.
 `strip_section` takes the section off without the destroy path, so it fires
@@ -619,7 +621,7 @@ it into `HullStripJob::looted` for the end note, and holds under `HoldFull`
 the wreck's whole `ShipSalvage` pool, planned together by `plan_strip_step`
 and held under `HoldFull` until both fit, end the strip: the job triggers
 `DockingReleaseRequest` for the player and
-despawns the wreck, its hold, storage and balance empty; a retiring cell freezes
+despawns the wreck, its cargo, storage and balance empty; a retiring cell freezes
 only the bodies still live in it, so the wreck stays gone. An undock, or a
 dock with another hull, stops the job and keeps what it took. The player's
 saved controls keep the job (`SavedHullStrip`), with its recovery.
@@ -632,7 +634,7 @@ the player's held research and levels once, into the job's
 `lost`, per item type; the step pays `floor(lost * share)` less the job's
 `paid`, so the whole strip rounds down once per item type. The salvage pool
 of sections the hull lost before is no loss of this strip. The parts, the
-recovered parts and the job's recovery change in one frame, after the hold
+recovered parts and the job's recovery change in one frame, after the cargo
 check, so a held section pays nothing and a save holds both or neither. A
 stopped strip keeps what it paid and drops the fractions; a new strip reads
 the share again and counts only the sections still on the hull. The plan
@@ -748,7 +750,7 @@ moves the control in place:
   (`ParkedHull`); docked to the target, it joins the fleet. A Switch that
   needs a fleet slot and finds none is refused (`FleetFull`).
 
-Each hull keeps its name, id, hold, balance, craft queue and jobs; a ship
+Each hull keeps its name, id, cargo, balance, craft queue and jobs; a ship
 left as a worker with no `GeneratedBodyId` takes a minted one. A
 controlled ship belongs to no cell: the save keeps it in the player's record
 (`SavedControlledType::Ship`, with its `FlownTermsType`). A controlled
@@ -761,11 +763,11 @@ controller and takes the marker, and the fleet thaws to follow it
 The Ships pane offers Switch (`SHIPS_SWITCH`) on fleet, parked and worker
 rows, and the Stations pane (`STATIONS_SWITCH`) beside Show on map on an
 owned station's detail, each in the detail's head while the rule holds; both raise `ShipSwitchCommand`
-(`nova_interface/src/deals/switch.rs`). The Inventory pane lists the hold
+(`nova_interface/src/deals/switch.rs`). The Inventory pane lists the cargo
 of a docked `OwnedShipMarker` ship as storage. `OwnedShipMarker`
 (`nova_gameplay`) is the one record that a ship is the player's: a parked
 hull and an escort the player owns carry it; a hired escort does not, as its
-hold stays its station's; a neutralized escort loses it with
+cargo stays its station's; a neutralized escort loses it with
 `PlayerFleetMarker`.
 
 ### The controlled hull
@@ -780,7 +782,7 @@ well's pull is past the RCS gravity authority, X ends at once and brakes
 nothing; its hint stays lit. SHIFT + X matches the travel lock's velocity
 as on a ship. GOTO and ORBIT stay off: a station has no drive.
 
-The refit site (`StationSite`, `nova_interface/src/ship/rebuild.rs`) is the
+The refit site (`StationSite`, `nova_interface/src/hull/rebuild.rs`) is the
 living station the controlled root is docked at, or the root itself while
 it is an owned, living station. Place, the Catalogue rows, the Q pick and
 a section's part preparation share one gate, `SectionFitting`
@@ -801,7 +803,7 @@ site, its native tier, its ownership and the change ticks of the tree and
 `PlayerResearch` panics. Rebuild still reads the station's `StationBuilds`.
 At another hull's site the parts come from the hull's cargo first and the
 rest are bought from the station; the price goes to the station. A station
-at its own site pays from its own books: parts from its hold, the recipe's
+at its own site pays from its own books: parts from its cargo, the recipe's
 credits spent from its balance, nothing bought. A Thruster is refused on a
 station (`SectionAddRefusalType::NoDrive`).
 The fit counts the sections of every ship docked at the station.
@@ -810,7 +812,7 @@ The Ships pane lists the docked station's own workers on offer as rows with
 Job `For hire` (`nova_interface/src/ships/view.rs`; the deal is
 `deals/worker_deal.rs`) (`StationWorkersOnOffer` in
 `nova_ship/src/sections/escort_hire.rs`): each live AI ship whose
-`StationAssignment` names the station, outside the fleet, with an empty hold
+`StationAssignment` names the station, outside the fleet, with empty cargo
 and no credits, docked at the station or flying no order within
 `OFFER_REACH` (8 km). A station the player owns offers none: its workers are
 the player's already. Each row's detail shows one deal, Hire, with its fee
@@ -914,7 +916,7 @@ derelict), the Stations pane's Buy station block
 authored service gates it: every such station is
 for sale. The price is `station_price_cr`
 (`nova_ship/src/sections/station_buy.rs`): every live section's recipe at ask
-(`hull_price_cr`), the station's hold at ask and its credits, times
+(`hull_price_cr`), the station's cargo at ask and its credits, times
 `STATION_OWNERSHIP_FACTOR` (2/1). The player's storage there is already the
 player's and is not priced. `plan_station_buy` checks, in order: docked, for
 sale (`StationSaleType`), not owned, and the player's balance. A confirmed buy
@@ -929,7 +931,7 @@ owned hull (`HullRenameCommand` in `nova_world_base::hull_names`), and an
 owned station keeps its name when it dies. The price goes to the
 civilization, so the station keeps its balance, stock and services. An owned
 station admits the player whatever the player's side (see "Who lets a dock
-in"), and its hold is the player's: a trade with it is free on both sides
+in"), and its cargo is the player's: a trade with it is free on both sides
 (`TradePriceType::Owned` in `plan_item_trade`) and a station recipe crafted
 there pays no fee (`CraftStationAt::owned`); storage withdraw was already
 free. Its other services still price at ask. Its credits and its
@@ -965,7 +967,7 @@ runtime counts a civilization's stations.
 | `Torpedo`    | Torpedo bay. Fires guided torpedoes of an authored `torpedo_type` (name, tint, `max_speed`, `weave_angle`, `weave_rate`) that detonate an Explosive area blast (`blast_radius`, `blast_damage`), optional `ammunition: Limited(n)` drawing `Torpedo` on reload. The TYPE is the run-in - how fast and how evasively; everything else on the config is the tube. |
 | `Railgun`    | Spinal lance. No traverse: the HULL aims it down `muzzle_offset`. Tapping the trigger commits, the bolt walks the bore for `charge_seconds`, and the shot leaves whether or not the nose is still on the target. The slug deals `slug_damage` to every layer it rakes; `slug_power` and not a layer count bounds it, optional `rake_radius` spends that budget on a wider corridor instead of unused depth, `slug_speed` x `slug_lifetime` is the reach, and `recoil_impulse` lands at the muzzle point so an off-axis mount yaws the ship. Usually `ammunition: Limited(1)` with a long `reload` drawing `RailSlug`. |
 | `Docking`    | Docking port. A cylindrical, rotationally symmetric collar that holds this hull to another one. `capture_distance`, `capture_angle` and the two relative-speed ceilings are the envelope a `DOCK` is graded against; the sleeve that reaches across once the dock holds is an animation track, not a collider (see [below](#docking-ports-and-what-holds-a-pair-together)). |
-| `CargoIntake` | Cargo intake. Takes the whole items of a `CargoCanister` that fit the hold's free mass into the ship's `ShipInventory`, in item id order (`CargoCanister::take_fitting`), and leaves the rest in the same canister with the same `CargoCanisterRuntimeId`; and drops the Inventory pane's jettisons from a `CargoIntakeEjectionQueue`, front first, one at a time while the door is open and the birth point is clear. Each live intake owns a detached static Avian `Sensor` trigger, `aperture_width` by `aperture_height` by `capture_gap` deep, in front of the `Cuboid` collider's -Z face: not a child collider, since hulls have no collision layer of their own and a sensor in the ship's compound would join it for mass, bullets, locks and overlap reads. A canister centre in front of the face within `pull_range` of its centre is in reach (`in_pull_reach`); one in reach with at least one item that fits the hold's free mass, and not jettisoned, opens the door (visual only for a take); a canister whose collider touches the trigger gives up every whole item that fits, at any speed, and is despawned once empty; a canister in two triggers goes to the first intake in entity order, and the next sees only what is left; `eject_speed` sets a drop; the `IntakeDoor` track gates the drop only: `pull_canisters_to_intakes`, chained after `run_cargo_intakes` and before the avian step, steers the `LinearVelocity` of each canister in reach that `fits_any` the hold, door open or not, (after this tick's takes) toward the intake's point velocity plus `pull_speed` at the trigger centre, slowed to stop there, changing it by at most `CARGO_BEAM_ACCELERATION` (4 m/s2) a second (nearest face wins, then lower intake entity); a canister the ship outruns lags out of reach and is let go. A pulled canister is on `CARGO_BEAM_LAYER`, which only the triggers share, so it passes through hulls and pushes none; every other canister is on the default layer. A jettisoned canister carries `CargoCanisterJettisoned` (saved as `FrozenCanister.jettisoned`) and is not pulled until it is out of every intake's `pull_range`. The door, drop and take trigger events that `ship_audio/machinery.rs` voices (`cargo_intake_section.rs`). |
+| `CargoIntake` | Cargo intake. Takes the whole items of a `CargoCanister` that fit the cargo's free mass into the ship's `ShipInventory`, in item id order (`CargoCanister::take_fitting`), and leaves the rest in the same canister with the same `CargoCanisterRuntimeId`; and drops the Inventory pane's jettisons from a `CargoIntakeEjectionQueue`, front first, one at a time while the door is open and the birth point is clear. Each live intake owns a detached static Avian `Sensor` trigger, `aperture_width` by `aperture_height` by `capture_gap` deep, in front of the `Cuboid` collider's -Z face: not a child collider, since hulls have no collision layer of their own and a sensor in the ship's compound would join it for mass, bullets, locks and overlap reads. A canister centre in front of the face within `pull_range` of its centre is in reach (`in_pull_reach`); one in reach with at least one item that fits the cargo's free mass, and not jettisoned, opens the door (visual only for a take); a canister whose collider touches the trigger gives up every whole item that fits, at any speed, and is despawned once empty; a canister in two triggers goes to the first intake in entity order, and the next sees only what is left; `eject_speed` sets a drop; the `IntakeDoor` track gates the drop only: `pull_canisters_to_intakes`, chained after `run_cargo_intakes` and before the avian step, steers the `LinearVelocity` of each canister in reach that `fits_any` the cargo, door open or not, (after this tick's takes) toward the intake's point velocity plus `pull_speed` at the trigger centre, slowed to stop there, changing it by at most `CARGO_BEAM_ACCELERATION` (4 m/s2) a second (nearest face wins, then lower intake entity); a canister the ship outruns lags out of reach and is let go. A pulled canister is on `CARGO_BEAM_LAYER`, which only the triggers share, so it passes through hulls and pushes none; every other canister is on the default layer. A jettisoned canister carries `CargoCanisterJettisoned` (saved as `FrozenCanister.jettisoned`) and is not pulled until it is out of every intake's `pull_range`. The door, drop and take trigger events that `ship_audio/machinery.rs` voices (`cargo_intake_section.rs`). |
 | `Mining` | Mining emitter. Each emitter deploys on its own key: a player ship's `input_mapping` entry for the section becomes a `SpaceshipMiningInputBinding` rig that sets that section's `MiningSectionHeld` (`input/player/weapons.rs`), and lint and spawn refuse a player mining section with no entry or an empty one, and two mining sections that share a source. While it is held, `drive_mining_emitters` opens the `StowDoors` track, then extends the `StowLift` tip; on release the tip goes in before the doors shut (`mining_section.rs`). Each change of the doors' target triggers `MiningDoorsMoved`, and `ship_audio` plays the authored `door_open_sound` or `door_close_sound` at the section; the spawn snap and a held key play nothing. Each fully deployed emitter pulses on its own clock every `pulse_interval_seconds`. A pulse casts a ray from its collider's -Z face against asteroid colliders within `reach` without a travel lock, picks the nearest hit (including barren rock), and carves `carve_radius_cells` there if it holds ore. Other bodies do not occlude this asteroid-only ray. Ore is paid per newly emptied corner after the remesh, then leaves the rock as canisters one at a time. A passed pulse plays the authored `pulse_sound` at the hit and, in a rendered app, flares the additive beam shader (`assets/shaders/mining_beam.wesl`) and throws a fixed spark burst. A refusal is a `MiningPulse` with a `MiningRefusalType`, plays the authored `refusal_sound` once at the emitter face and changes nothing (`nova_scenario/src/mining.rs`). |
 
 `run_cargo_intakes` publishes `CargoPickupReadiness` for each live intake/canister pair on the fixed clock, including out-of-reach canisters. A pair names only the ship, intake, canister, `in_reach` and `ready`; it carries no pose. The HUD draws its live pickup sight from rendered `GlobalTransform` poses, with the face from `cargo_intake_face`, the helper the fixed pass also uses: one line for every canister a pair puts `in_reach` of a player intake, to the nearer face, then the lower intake entity, and a cross on each intake with a line (`pickup_sight.rs`). The canister tag shows for the same canisters (`cargo_canister_chips.rs`). No pair in reach draws no sight. `ready` means this pass takes at least one item. A take that empties the canister despawns it in the same pass, so its line clears with it; a canister with items left stays a candidate. `CargoCanisterTaken` voices every take.
@@ -1270,7 +1272,7 @@ the player, written every frame by `nova_world_base`'s
 `sync_civilization_sides`); `HostileStation` for a living station the ship
 is hostile to by `ship_relation` (a Player station and an Enemy-flagged
 ship, or a station answering the ship's fire); and admitted otherwise. No
-station reads the hold of the ship that asks: a lawful station
+station reads the cargo of the ship that asks: a lawful station
 (`LawfulStationMarker`) admits a ship that carries contraband, and its
 market refuses the item (see `market_deals_in` in `nova_gameplay`).
 `DockAdmission::turns_away` is the two refusals that waiting for a port
@@ -1444,7 +1446,7 @@ A `SpaceshipConfig` (`crates/nova_scenario/src/objects/spaceship.rs`) has a
 `controller` (`None`, `Player`, or `AI`), an `allegiance`, a `capabilities` set
 (what this spawn is permitted to do), a required `inventory` stock, a required
 `lootable` flag and a required `credits` balance. Stock must fit the resolved
-hull's hold at 100 kg per hull section; lint rejects heavier stock and load
+hull's cargo at 100 kg per hull section; lint rejects heavier stock and load
 fails if it escapes lint. `lootable: true` permits Take while docked even when
 the ship was not neutralized; `credits` funds Buy and Sell against real stock.
 A `design` is a `ShipDesignSource`, either an `Inline` `ShipDesign` or a

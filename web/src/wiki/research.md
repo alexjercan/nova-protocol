@@ -1,6 +1,6 @@
 # Research
 
-Research nodes come from one research tree. Each station holds its own nodes: the world gives them. A station's tier comes from its advancement, never from research. You hold your own nodes too: one set and one queue for all the stations you own. Your nodes apply at every station you own. Your queue spends research packs from the hold of the ship or station you control, one unit at a time, in the order you give it. It needs no station you own and no dock. Research changes what a station can do, never how it looks. You run it from the [Research pane](../interface/#research).
+Research nodes come from one research tree. Each station holds its own nodes: the world gives them. A station's tier comes from its advancement, never from research. You hold your own nodes too: one set and one queue for all the stations you own. Your nodes apply at every station you own. Your queue spends research packs from the cargo of the ship or station you control, one unit at a time, in the order you give it. It needs no station you own and no dock. Research changes what a station can do, never how it looks. You run it from the [Research pane](../interface/#research).
 
 A start role can grant nodes: you hold each from the New Game on, as if you had researched it, but you do not hold the nodes it needs. Those stay to research. Industrial starts with **Mining Beam**, Bounty Hunter with **Point Defence** and Scavenger with **Salvage Recovery I**; the other roles start with none.
 
@@ -14,12 +14,13 @@ A start role can grant nodes: you hold each from the New Game on, as if you had 
 
 | What | At a station you do not own | At a station you own |
 | --- | --- | --- |
-| Sections it builds | The sections its nodes open. It rebuilds and adds only these. | The sections its nodes and your nodes open. |
-| Station recipes it crafts | Every station recipe at or below its tier, and each one its nodes open, for you in the [Craft list](../interface/#crafting). Also each ship recipe that a node opens, for its station fee, until your research opens it on board. | The same, and each recipe your nodes open, also in its own [Production](../interface/#production) slots. |
+| Sections it rebuilds | The sections its nodes open. | The sections its nodes and your nodes open. |
+| Sections you fit at its Refit | The sections your nodes open, up to the lower of your research tier and its tier. | The sections your nodes open, up to your research tier. |
+| Station recipes it crafts | Every station recipe at or below its tier, and each one its nodes open, for you in the [Craft list](../interface/#crafting). Also each ship recipe that a node opens, for its station fee, until your research opens it on board. | The same in the Craft list, with no fee: your nodes add no recipe there. Its own [Production](../interface/#production) slots also make each recipe your nodes open, above its tier too. |
 | Its tier | From its advancement: T1 below 0.25, T2 from 0.25, T3 from 0.5. | The same: no research changes its tier. |
 | Bonuses | Its nodes' bonuses, see [Bonuses](#bonuses). | Its nodes' and your nodes' bonuses. A node that both hold counts once, at your level. |
 
-Every station holds the root, **T1 core**. So every station builds a hull, a drive, a flight computer, a docking port and a cargo intake, and refines ore. Every generated station also holds the six T1 nodes below that it reaches at advancement 0, so it builds a PDC turret and a mining beam too.
+Every station holds the root, **T1 core**. So every station rebuilds a hull, a drive, a flight computer, a docking port and a cargo intake, and refines ore. Every generated station also holds the six T1 nodes below that it reaches at advancement 0, so it rebuilds a PDC turret and a mining beam too.
 
 Your research also decides what your ship crafts on board, and which station recipes a station crafts for you with no fee: those your nodes open, such as steel after **Steel**. A station must still craft the recipe. A ship recipe that a node opens, such as PDC rounds from **Point Defence**, runs on your ship with no fee only while you hold that node. Until then a docked station crafts it for its fee, see [Crafting](../crafting/#tiers).
 
@@ -39,7 +40,7 @@ A generated station starts with the set its civilization holds at its advancemen
      assets/base/recipes/base.content.ron; pack tiers:
      assets/base/research/base.content.ron. -->
 
-A node costs research packs. A pack is craft-only: no market buys, sells or stocks it, no job asks for it, and it shows no price. Craft it and keep it in the hold of the ship or station you control. Take packs on board in the [Inventory pane](../interface/#take-and-give), or let a station you own craft the advanced and expert packs in its Production slots.
+A node costs research packs. A pack is craft-only: no market buys, sells or stocks it, no job asks for it, and it shows no price. Craft it and keep it in the cargo of the ship or station you control. Take packs on board in the [Inventory pane](../interface/#take-and-give), or let a station you own craft the advanced and expert packs in its Production slots.
 
 | Pack | Tier | One batch takes | Where | Time |
 | --- | --- | --- | --- | --- |
@@ -60,8 +61,8 @@ A node never costs a pack above its own tier. A T1 node costs research packs onl
 You have one research queue. It has no limit, and it takes no production slot. It runs wherever you are, docked or in flight, with or without a station you own.
 
 - The head of the queue runs one unit at a time on the play clock. The clock stops while the game is paused or the interface is open, so research does too.
-- When a unit ends, it takes its packs from the hold of the ship or station you control at that moment. Nothing is paid before a unit ends, and nothing comes back.
-- While that hold has fewer packs than one unit takes, the head waits. The time it ran toward its unit stays, and the wait adds none.
+- When a unit ends, it takes its packs from the cargo of the ship or station you control at that moment. Nothing is paid before a unit ends, and nothing comes back.
+- While that cargo has fewer packs than one unit takes, the head waits. The time it ran toward its unit stays, and the wait adds none.
 - A [Switch](../interface/#ships) keeps the queue, its order and its units. The next unit takes its packs from the hull you switched to.
 - When the last unit ends, the node joins your research at once, at every station you own. A [repeating node](#repeating-nodes) that you already have gains a level.
 - **Research** adds a node to the end of the queue. A `Locked` node adds each node it needs first.
@@ -129,7 +130,7 @@ The Research panel shows each time and rail bonus as the percent in effect, such
      crates/nova_authoring/src/base_content/research.rs. Packs are per unit:
      P1 Research pack, P2 Advanced, P3 Expert. -->
 
-The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites**. Each is the first node of its research band: every other node of the band needs it, and it needs only nodes of lower bands. Branch nodes hang between them. A research band is not a station tier: a station's tier comes from its advancement, and gives every station recipe of that tier and below, see [Crafting](../crafting/#tiers). **Steel**, **T2 metallurgy**, **Armor plate**, **Torpedo bays**, **Carbon fibre**, **Composite**, **T3 composites** and **Railgun** also give their recipe at every station you own, also at a station of a lower tier. Steel is T1 research, so a T1 station you own makes steel before T2 metallurgy. T2 metallurgy needs Steel and Electronics and gives the advanced research pack; Armor plate needs T2 metallurgy and takes steel. T3 composites gives the expert research pack. No research changes a station's tier. Packs are per unit: P1 is a research pack, P2 an advanced one and P3 an expert one. For a [repeating node](#repeating-nodes), the units are those of level 1.
+The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites**. Each is the first node of its research band: every other node of the band needs it, and it needs only nodes of lower bands. Branch nodes hang between them. A research band is not a station tier: a station's tier comes from its advancement, and gives every station recipe of that tier and below, see [Crafting](../crafting/#tiers). **Steel**, **T2 metallurgy**, **Armor plate**, **Torpedo bays**, **Carbon fibre**, **Composite**, **T3 composites** and **Railgun** also give their recipe to the Production slots of every station you own, also at a station of a lower tier. They do not add it to the Craft list there. Steel is T1 research, so a T1 station you own makes steel in Production before T2 metallurgy. T2 metallurgy needs Steel and Electronics and gives the advanced research pack; Armor plate needs T2 metallurgy and takes steel. T3 composites gives the expert research pack. No research changes a station's tier. Packs are per unit: P1 is a research pack, P2 an advanced one and P3 an expert one. For a [repeating node](#repeating-nodes), the units are those of level 1.
 
 | Node | Tier | Needs | Units, packs per unit | Gives | Generated stations |
 | --- | --- | --- | --- | --- | --- |
@@ -185,6 +186,6 @@ A mod can add nodes and packs, and change the base ones; see [Research for mods]
 <!-- crates/nova_scenario/src/objects/switch.rs; rename:
      crates/nova_world_base/src/hull_names.rs. -->
 
-A station is a hull that cannot carry thrusters. Docked at a station you own, **Switch** on its Stations detail hands your control to it. You turn it and move it with RCS, fire its guns, refit it from its own Catalogue, and craft on it. Its parts and credits come from its own hold and balance. **Switch** on one of your ships docked at it takes you back. See [Controlling a station](../interface/#controlling-a-station).
+A station is a hull that cannot carry thrusters. Docked at a station you own, **Switch** on its Stations detail hands your control to it. You turn it and move it with RCS, fire its guns, refit it from its own Catalogue, and craft on it. Its parts and credits come from its own cargo and balance. **Switch** on one of your ships docked at it takes you back. See [Controlling a station](../interface/#controlling-a-station).
 
 A ship or station you own takes a new name with **Rename**: 1 to 24 characters, and no other hull of yours may carry it. See [Naming a ship or station](../interface/#naming-a-ship-or-station).

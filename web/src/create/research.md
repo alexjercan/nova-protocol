@@ -13,15 +13,22 @@
      assets/mods/example/example.content.ron. -->
 
 Each station holds a set of nodes from one research tree. The nodes decide
-which sections the station builds, which recipes above its tier it crafts,
+which sections the station rebuilds, which recipes above its tier it crafts,
 and its bonuses. A station's tier comes from its `advancement` only: `T1`
 below 0.25, `T2` from 0.25 and `T3` from 0.5. A station crafts every
 `Station` recipe at or below its tier. The player holds one
 more set, saved with the world, and adds nodes to it by research, spending
-research packs from the hold of the ship or station the player controls, on
+research packs from the cargo of the ship or station the player controls, on
 the play clock, with no owned station needed. At a
-station the player owns, the player's nodes add their sections, recipes and
-bonuses to the station's own, but never move its tier. The player side is in
+station the player owns, the player's nodes add their sections, bonuses and
+Production recipes to the station's own, but never move its tier or the
+recipes of the player's Craft there. The player fits a section at a `Refit`
+station only with its exact blueprint: a node the player holds, done or
+granted by the start role, opens it. The section's fitting tier is the
+`tier` of that node, the higher of the two for `UnlockSectionWith`. A
+station the player does not own fits up to the lower of the player's
+research tier (the highest band marker held) and its own tier; a station
+the player owns fits up to the player's research tier. The player side is in
 the [wiki](../../wiki/research/).
 
 A mod authors the tree with two content kinds, as it authors items:
@@ -43,7 +50,7 @@ and its `ResearchPack`. The base T2 pack:
 Item((
     id: "AdvancedResearchPack",
     name: "Advanced research pack",
-    about: "Steel, circuit and panel packed for a station's research. Crafted at a T2 station, never traded.",
+    about: "Advanced research pack",
     category: Research,
     mass_g: 70000,
     market: CraftOnly,
@@ -114,9 +121,9 @@ Every field is required. There is no default.
 | effect | what it gives the station | rule |
 |---|---|---|
 | `ResearchTier(T1)`, `ResearchTier(T2)`, `ResearchTier(T3)` | nothing: it marks the first node of a research band | exactly one node marks each band; only the root marks `T1`. A marker needs only nodes of lower bands, and every other node of its band needs it |
-| `UnlockRecipe("<id>")` | a `Ship` recipe the player's ship crafts on board with no fee; for the player, a `Station` recipe that a station which crafts it crafts with no fee; or a `Station` recipe it crafts above its tier, such as at a station the player owns whose own tier is lower | a loaded `Ship` recipe, or a `Station` recipe above `T1`: every station crafts a `T1` one with no node. A `Ship` recipe that no node opens runs on any ship. One that a node opens runs on board only while the player holds the node; until then it runs docked at a station for its `station_fee_cr`, as a `T1` station recipe. The base game opens `base/pdc_round` from `base/pdc_ammo`, `base/steel` from `base/steel_smelting`, `base/torpedo` from `base/torpedo_bays`, `base/rail_slug` from `base/railgun`, `base/advanced_research_pack` from `base/t2_metallurgy` and `base/expert_research_pack` from `base/t3_composites`, among others |
-| `UnlockSection("<id>")` | a section it builds | a loaded section |
-| `UnlockSectionWith(section: "<id>", with: "<node>")` | a section it builds once it also holds `with`, done in either order. Neither node alone opens it. It adds no node and no cost | a loaded section; `with` is a node of the tree, not this node, and not a node this one needs, directly or through others. The threshold is at least the threshold of `with`, and the closure and `tier` checks take both nodes |
+| `UnlockRecipe("<id>")` | a `Ship` recipe the player's ship crafts on board with no fee; for the player, a `Station` recipe that a station which crafts it crafts with no fee; or a `Station` recipe it crafts above its tier. A node of the player's opens it only in the Production of a station the player owns whose own tier is lower, never in the player's Craft there | a loaded `Ship` recipe, or a `Station` recipe above `T1`: every station crafts a `T1` one with no node. A `Ship` recipe that no node opens runs on any ship. One that a node opens runs on board only while the player holds the node; until then it runs docked at a station for its `station_fee_cr`, as a `T1` station recipe. The base game opens `base/pdc_round` from `base/pdc_ammo`, `base/steel` from `base/steel_smelting`, `base/torpedo` from `base/torpedo_bays`, `base/rail_slug` from `base/railgun`, `base/advanced_research_pack` from `base/t2_metallurgy` and `base/expert_research_pack` from `base/t3_composites`, among others |
+| `UnlockSection("<id>")` | a section it rebuilds; for the player, the blueprint to fit it at a `Refit` station | a loaded section |
+| `UnlockSectionWith(section: "<id>", with: "<node>")` | a section it rebuilds, and for the player a blueprint, once it also holds `with`, done in either order. Neither node alone opens it. It adds no node and no cost | a loaded section; `with` is a node of the tree, not this node, and not a node this one needs, directly or through others. The threshold is at least the threshold of `with`, and the closure and `tier` checks take both nodes |
 | `Bonus(stat: <stat>, percent: <n>)` | a stat moves by `percent` per level held | a stat with a floor: below 0, at least its floor, and only on a node that does not repeat. `StorageCap`: above 0 |
 | `Approach(stat: <stat>, percent: <n>)` | each level closes `percent` of the gap between a stat's scale and its floor | a stat with a floor; only on a repeating node; 1 to 99 |
 | `SalvageRecovery(percent: <n>)` | for the parts a wreck Strip loses: each level takes `percent` of what the levels before leave lost. Only a whole-hull Strip pays it | 1 to 100 |
@@ -198,7 +205,7 @@ the marker holds the plated hulls:
 ResearchNode((
     id: "base/t2_metallurgy",
     name: "T2 metallurgy",
-    about: "The first T2 research. Advanced research packs crafted at every station you own, below T2 too.",
+    about: "The first T2 research. Advanced research packs made in Production at every station you own, below T2 too.",
     tier: T2,
     needs: [
         "base/steel_smelting",

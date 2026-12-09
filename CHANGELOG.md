@@ -37,8 +37,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A recovery or a neutralize with no wreck or hostile near the station now names its own: a derelict or one raider up to 16 km out, put there on Accept. Before, it posted as a Bring job.
 - Your starting station's board now posts three jobs your start hull can do and lists every one. Before, it hid a job the hull could not do and could list fewer than three.
 - A role goal is a chain of paid steps: three of the role's work for 3,000 cr, then one owned station for 10,000 cr. The transport counts cargo runs; the pirate counts any ship it neutralizes.
-- A recovery now asks for hold room for its whole stack as well as a docking section: Accept is disabled behind `HOLD` on a hull too small. Before, it asked for the docking section alone.
-- A Bring or Recover job is done once its stack is in your hold, by Take or Strip: it reads Done, posts its HUD notice and fires `OnJobDone`. Before, Bring never did and Recover waited for the undock.
+- A recovery now needs cargo room for its whole stack as well as a docking section: Accept is disabled on a hull too small, its hover `Cargo too small`. Before, it asked for the docking section alone.
+- A Bring or Recover job is done once its stack is in cargo, by Take or Strip: it reads Done, posts its HUD notice and fires `OnJobDone`. Before, Bring never did and Recover waited for the undock.
 - A kill is an offence only when your ship or a fleet escort landed the last hit no more than 30 s before the hull went dead. Before, one old hit made a later kill by anything yours.
 - Start credits are 2,200 cr for the industrial and the transport, 1,800 cr for the bounty hunter, the military and the pirate, and 1,500 cr for the scavenger. Before, 1,000 to 2,200 cr.
 - A station board asks for raw material by the lot of four: 8 to 32 units of an ore, up from 2 to 8, so an ore run pays about what another job pays for its time.
@@ -50,13 +50,13 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Generated stations grow to fit their port arms, reaching up to 1.5 km from the centre at the most advanced. An escort's hauler waits 2 km off its station, up from 1 km.
 - **(breaking)** Stations no longer sell ships: a ship joins your fleet only by Hire.
 - **(breaking)** Switch hands you a ship or station of yours docked with you or at your station: fly it, fire its guns, refit, craft. X brakes a station on its RCS. The hull you leave keeps its job.
-- Switch onto the station your ship is docked at leaves that ship as the station's Idle worker, assignable in the Ships pane. It keeps its hold and credits until you give it a job.
-- Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
+- Switch onto the station your ship is docked at leaves that ship as the station's Idle worker, assignable in the Ships pane. It keeps its cargo and credits until you give it a job.
+- Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its cargo and brings it home to the station's cargo; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
 - A station's free workers are on offer: Hire one for a shift's fee; it renews while you can pay, else ends with a HUD notice; Hire asks once. Before, escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance puts the worker on Idle with one HUD notice.
-- An owned station's production slots craft station recipes from its hold free; buy more, each dearer. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
-- Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
+- Owned stations craft from their cargo for free. Extra slots cost more each time. Traders sell stock above Trade targets and buy shortfalls. Frozen workers keep running.
+- Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its cargo sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, and Dismiss for a hired escort. A save keeps each Hold.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
@@ -78,7 +78,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Combat & Weapons
 
-- A neutralized enemy with no working docking port jettisons its hold in canisters for your intake. Its credits and sections stay aboard; one with a port keeps its hold until the port is lost.
+- A neutralized enemy with no working docking port jettisons its cargo in canisters for your intake. Its credits and sections stay aboard; one with a port keeps its cargo until the port is lost.
 - **(breaking)** A section shot off drops nothing; its parts wait on the hull. A neutralize, kill or strip pays them; a ship's drops share 3 canisters, close together.
 - PDC-armed start roles (scavenger, bounty hunter, military, pirate) carry 3,000 PDC rounds, up from 1,000.
 - A generated station that sells PDC rounds opens with at least 4,000, up from 2,000, and restocks back to it.
@@ -94,7 +94,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New look for the six start hulls, each in its own style and colour: a pusher tug with a bow boom, a fork-bowed hauler, a necked freighter, a dart interceptor, a hammerhead raider and a tower picket.
 - The new start hull shapes reach further from their centre and turn slower. Sustained deg/s: hauler 71 to 59, freighter 75 to 67, interceptor 86 to 76, raider 82 to 73, picket 78 to 76, tug 64 to 63.
 - Industrial plating is now ochre, armoured plating dark blue-grey and salvage plating rust, on every ship, wreck and station in those styles.
-- A cargo intake's tractor beam pulls a canister its hold has room for through any hull: 120 m, up to 8 m/s (wide: 160 m, 10 m/s). Outrun it and it lags out of reach. A tag and line mark each.
+- A cargo intake's tractor beam pulls a canister its cargo has room for through any hull: 120 m, up to 8 m/s (wide: 160 m, 10 m/s). Outrun it and it lags out of reach. A tag and line mark each.
 - Each civilization paints its generated ships, wrecks and stations in one of 15 palettes, reds included; the role sets the tone. Neighbours never share one.
 - A civilization's palette also sets how many greebles its hulls carry and adds its own accent pieces. Civilian stripes, fins and doors now match their hull.
 - Each civilization builds its generated ships its own way: longer or stouter hulls, a waist or a shoulder, a pointed or a blunt bow, its own plating pattern. Smaller escort raiders keep their shape.
@@ -114,7 +114,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Each item has at most one recipe: lint, then load, refuse a mod recipe for an output another recipe makes. Replace a base recipe by its id.
 - **(breaking)** A `CargoIntake` section replaces `detection_range` with `pull_range` (m) and needs `pull_speed` (m/s). Lint requires `capture_gap < pull_range`.
 - `OnRepaired` now fires when a repair job ends, with every plate it fitted.
-- `OnCreditsChanged` gains cause `Rescue`: an SOS rescue takes its charge in one change at the answer. Its `OnRebuilt` events carry hold parts and each section's share.
+- `OnCreditsChanged` gains cause `Rescue`: an SOS rescue takes its charge in one change at the answer. Its `OnRebuilt` events carry the parts taken from cargo and each section's share.
 - New base styles `scrap` and `patrol`, worn by the Raider and the Patrol Picket. Each lists fixtures of other base kits under its own palette and greeble rules.
 - New content kind `Palette`: a finish per role and for stations, `greeble_density` and `accents`. Lint refuses a hue near key magenta, an unknown accent, and under 8 palettes. The editor makes them.
 - **(breaking)** A style fixture needs `tint: Hull` or `tint: Baked`. A `Hull` piece paints its magenta key in the hull's top finish; lint refuses a key with no tint, or a tint with no key.
@@ -163,16 +163,16 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Jobs pane lists every goal step, `GOAL-1`, `GOAL-2`, with meter, reward and Hand in, docked or in flight. The HUD notice posts `GOAL-1 done: hand in`, then `GOAL-1 PAID 3,000 CR`.
 - Hull In progress, at the foot of the side column, holds the craft queue with repairs and rebuilds, each with Cancel. In flight the speed chip shows the first job; a notice says how each ends.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
-- Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
+- Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
 - Inventory: the Craft list shows what each recipe makes now; hover reads inputs, time, tier, cost. Raw, as in Hull, counts by source under Credits: Buy, then red Missing over balance; one queue below.
 - Inventory: Craft shows Cost and the Raw Credits row only for a craft with a station step or a buy, `0 cr` where the station waives its fee. A free ship craft shows neither, docked or not.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
-- Inventory: the Target head shows the shown hold's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
+- Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
 - Inventory: an item or recipe detail is an identity box (icon, name, holder, category, Weight each) over an action box headed by its verb. A refused move shows the room or balance by the red figure.
 - Inventory: the Strip block aligns Strip, Take all and Take credits in a left column beside Total, Cargo and Credits; bars share one width. Where it is hidden, the verbs sit in a row over the lists.
 - Inventory: the Strip Cargo meter stacks Onboard, Target cargo and Salvage est. to a capacity mark, with Free after and Over by. Strip's refusal and a held strip's need are hovers.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
-- The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's hold count, its hand-in rule, the Objectives head count and the Inventory result line.
+- The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's cargo count, its hand-in rule and the Inventory result line.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
 - The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
 - The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
@@ -222,7 +222,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine.
 - Map Sectors draws stations in their relation tone and one job mark per sector with jobs you hold; the mark selects its sector. Wreck, `JOB-n` and `STN-1 (3)` marks go.
 - Map Sectors: a sector pick reads its coordinates, class and Distance and lists the jobs you hold there. With nothing picked the panel is empty: the Objectives and Relation blocks go.
-- Map Sectors fills a visited sector as Planets, Asteroids or Sparse in stronger tones.
+- Map Sectors fills a visited sector as Planets, Asteroids or Sparse in stronger tones. The Local/Sectors key hint keeps one width, so the hints beside it stay put.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A sector, beacon or far station shows its icon.
@@ -239,12 +239,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out from anywhere, buys slots, lists its slots, stock and ships, and Shows on map. Buy station docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input, time left. An empty slot lists recipes as icon rows, locked dim; a set one shows its name and Stop.
 - Production pane: a `+` row arms a slot buy; Confirm or a second click buys it if slot, price and balance still match. Esc, Cancel, another button, pane switch or close cancels it.
-- Map hints show Turn, Tilt and Reframe from your bindings. The Local/Sectors hint keeps its width when it switches.
 - Research pane: your tree, a separate line per need, panned by drag or scrollbar; a Queue overlay in node style. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
 - The Stations hub shows an owned station's own Craft tier.
 - Factions pane, the 8th tab: each civilization you have met with its relation, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
-- Inventory rows read icon, name and count; hover reads weight and prices. A narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the hold.
+- Inventory rows read icon, name and count; hover reads weight and prices. A narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.
@@ -252,13 +251,13 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
 - New Game draws the seed chart on a worker thread, so the menu and its backdrop keep running through Randomize and Create. Next stays greyed until the typed seed's chart lands.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
-- Inventory pane: a Research filter, with its own flask icon and colour. A research pack shows no price and adds nothing to the hold's value.
+- Inventory pane: a Research filter, with its own flask icon and colour. A research pack shows no price and adds nothing to the cargo's value.
 - Rename a ship or station you own with the pen by its name in the Ships, Stations or Hull head: Enter renames, Esc keeps the old name. 1 to 24 characters, unique among yours.
 - Ships detail head: the ship's name, its station (home, parked at or offering; hover for which), its state and Switch. A fleet ship shows no station. Stations: Switch by Show on map.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
+- Map Local detail reads Distance, a station's Relation and `NEUTRALIZED` on a neutralized ship, not Bearing. Key hints list Turn, Tilt and Reframe from your bindings.
 
-- Map Local detail reads Distance, a station's Relation and `NEUTRALIZED` on a neutralized ship, not Bearing.
 ### Audio & Visuals
 
 - Background music: 10 songs play by situation (menu, cruise, enemies near, combat, docked) with fades and gaps. Pause ducks it. A Load plays on the saved song from its place.
@@ -293,7 +292,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A neutralized player ship that is repaired is back in the fight: enemies target it again. Before, it stayed neutralized and was never targeted again. AI ships stay neutralized.
 - A section destroyed in the same frame its ship's section graph was built no longer stops the game with an "Entity despawned" command error.
 - A job you drop, and a job whose board slot renews, now takes its hauler, raiders, caller or wreck out of a sector you have left too. Before, they came back with no job when you returned.
-- A Recover job counts only what you take off its wreck while docked and still carry. Before, items already in the hold or bought elsewhere counted toward it.
+- A Recover job counts only what you take off its wreck while docked and still carry. Before, items already in cargo or bought elsewhere counted toward it.
 - A tapped burn key no longer leaves the drive hum on for about a second: the hum ends with the plume. The RCS hiss stops within 0.12 s of the last push.
 - World sounds no longer crackle or jump in level when the camera turns or moves fast, as in a hard turn or a burn. Before, the drive hum and RCS hiss stepped by several dB a frame.
 - The menu duel no longer ends half a second after the first hit: the interceptor breaks the raider in view on its first pass, and the siege torpedo still fires at a winner that has lost its guns.

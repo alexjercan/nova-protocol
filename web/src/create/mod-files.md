@@ -317,7 +317,7 @@ trade profile and a station stock never name a `CraftOnly` item. Any ship's stoc
 canister, or a trade may carry the id, mod items included. The base game
 must define eleven role ids that the game itself uses: `HullPlate` feeds a
 repair, the ammunition feeds a weapon's reload, the ores are mining yield,
-generated ship holds draw the two trade goods `Rations` and
+generated ships draw the two trade goods `Rations` and
 `SalvagedParts`, and a supply job that asks for `Medkit` reads as a
 rescue. A role id keeps its category: `HullPlate` and `Medkit` are `Repair`;
 `PdcRound`, `RailSlug` and `Torpedo` are `Ammo`; `StoneOre`, `IronOre`,
@@ -376,14 +376,14 @@ Lint, then load, refuse a recipe that:
   from reference prices alone. A `CraftOnly` output has no bid, so this rule
   does not judge it;
 - takes a `CraftOnly` item as an input;
-- makes an output heavier than its inputs, so a batch always fits the hold;
+- makes an output heavier than its inputs, so a batch always fits the cargo;
 - is a `Ship` recipe above `T1`;
 - has a tier below the tier of the recipe that makes one of its inputs, so a
   station that crafts a recipe can craft its whole chain. The base steel is
   `T2`, so armor plate, torpedoes and rail slugs, which take it, are `T2` or
   more;
 - is a `Station` recipe whose tier floor is below the lowest `advancement` of
-  a section that reloads its output from the hold. A station that cannot
+  a section that reloads its output from the cargo. A station that cannot
   build a railgun must not make rail slugs: the base rail slug is `T3`, with
   the railgun lance at 0.5.
 
@@ -433,7 +433,7 @@ recipes). See [Research for mods](../research/) for the whole rule set.
      base: assets/base/research/base.content.ron. -->
 
 A `ResearchNode` is one node of the station research tree. A station holds a
-set of nodes; the sections those nodes open are what it builds. Its key is
+set of nodes; the sections those nodes open are what it rebuilds, and the player's nodes are the player's blueprints to fit at a `Refit` station. Its key is
 `id`. Every field is required. The example mod's node:
 
 ```ron
@@ -558,7 +558,7 @@ reusing its id. The kinds are a closed set: a mod cannot add one.
 The draw is fixed by the world seed and the count of encounters the world has
 had, so one world meets the same encounters in the same order. A draw the
 player's hull cannot take is spent with no encounter: a hail whose job the
-hull cannot do (no docking section, or no hold room for a supply stack), or a
+hull cannot do (no docking section, or no cargo room for a supply stack), or a
 place where no civilization builds the hulls. The
 [wiki](../../wiki/ships/#encounters) says when an encounter comes, where it
 stands and how each kind ends. The cheat command `encounter <id>` puts one
@@ -665,7 +665,7 @@ Lint, then load, refuse a pack whose track:
 - An [item](../objects/#inventory) is one entry in the catalog a ship's stock,
   a cargo canister, or a trade can carry - what it is called, what it is for,
   what it weighs, and what a trader pays for it.
-- A [recipe](#recipes) turns hold items into another item, on the ship or at
+- A [recipe](#recipes) turns cargo items into another item, on the ship or at
   a station.
 - A [consumable](#consumables) makes an item usable from the Inventory pane,
   such as a repair kit.
