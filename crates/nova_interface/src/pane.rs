@@ -2,8 +2,7 @@
 //! with a Map pane, a Hull pane, an Inventory pane, a Jobs pane, a Ships
 //! pane, a Stations pane, a Production pane, a Research pane and a Factions
 //! pane. The
-//! Inventory pane's Craft button opens the Craft view over it
-//! (`crate::craft`).
+//! Inventory pane holds the Craft list and panel (`crate::craft`).
 //!
 //! The running scenario's [`InterfaceFeatures`] set which panes exist: a
 //! generated world shows every pane, a void world the ones it lists. A

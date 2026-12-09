@@ -1,7 +1,7 @@
 //! The TAB interface and the `;` command modal.
 //!
 //! TAB opens a themed full-screen interface with a Map pane, a Hull pane, an
-//! Inventory pane with its Craft view, a Jobs pane, a Ships pane, a
+//! Inventory pane with its Craft list, a Jobs pane, a Ships pane, a
 //! Stations pane, a Production pane, a Research pane and a Factions pane,
 //! over the frozen world. `;` opens `NOVA COMMANDS`, a
 //! command-only modal on the retained CRT monitor, over any surface -
@@ -23,8 +23,8 @@
 //! | `terminal` | The command modal: casing, CRT, prompt, input, sound. |
 //! | `map` | The Map pane: a schematic 3D view of local space. |
 //! | `ship` | The Hull pane: a schematic 3D viewer of the player ship. |
-//! | `inventory` | The Inventory pane's Items view: the player hold, partner sources and the item detail with its verbs. |
-//! | `craft` | The Inventory pane's Craft view: the recipe table, the running job and the recipe card. |
+//! | `inventory` | The Inventory pane: the item lists, the fit to the width and the item detail with its verbs. |
+//! | `craft` | The Inventory pane's Craft list, Craft panel and In progress queue. |
 //! | `jobs` | The Jobs pane: the held jobs and the docked station's board. |
 //! | `ships` | The Ships pane: every ship the player owns or hires, and the docked station's offers. |
 //! | `stations` | The Stations pane: the docked station and every owned station's books. |

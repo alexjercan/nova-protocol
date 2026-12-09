@@ -1,7 +1,7 @@
 //! The craft queue a ship runs over game time: any number of steps, each N
 //! batches of one recipe.
 //!
-//! A craft (the Craft view) plans a chain by [`plan_craft`] and pushes its
+//! A craft (the Craft panel) plans a chain by [`plan_craft`] and pushes its
 //! steps onto [`ShipCraftQueue`] on the ship root, the craftable
 //! prerequisites first. Every input leaves the stocks and the market at
 //! Craft into the step that takes it ([`CraftQueueStep::held`]), and the

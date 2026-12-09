@@ -28,9 +28,9 @@ pub enum InterfaceFeatureType {
     Hull,
     /// The Hull tab's Catalogue view: a different section, or a free slot.
     Refit,
-    /// The Inventory tab, Items view.
+    /// The Inventory tab: the item lists and their detail.
     Inventory,
-    /// The Inventory's Craft view.
+    /// The Inventory's Craft list and Craft panel.
     Craft,
     /// The Jobs tab.
     Jobs,
