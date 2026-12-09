@@ -648,7 +648,7 @@ fn form_rows(item: &Content, inherited: &UiPalette, rows: &mut Vec<InspectorRow>
                     group: vec![kit],
                     ..list_row(AssetListType::Stock, "Stock", item)
                 }
-                .saying("What the role starts with in its hold: an item and a count a row."),
+                .saying("What the role starts with in its cargo: an item and a count a row."),
             );
             rows.extend(walked);
         }

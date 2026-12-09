@@ -1314,7 +1314,7 @@ impl SupplyFramingType {
             Self::Repair => "to patch its breached hull",
             Self::SupplyRun => "to get it under way",
         };
-        format!("Dock with the stranded caller with {count} {name} in your hold {why}.")
+        format!("Dock with the stranded caller with {count} {name} in your cargo {why}.")
     }
 }
 
@@ -1520,7 +1520,7 @@ impl Job {
         };
         match &self.kind {
             JobType::Procure { item, count } => {
-                format!("Bring {count} {} in your hold.", item_name(item))
+                format!("Bring {count} {} in your cargo.", item_name(item))
             }
             JobType::Recover {
                 wreck_name,
@@ -4635,7 +4635,7 @@ mod tests {
                 "Medkit",
                 3,
                 "Rescue a stranded crew with 3 Medkit",
-                "Dock with the stranded caller with 3 Medkit in your hold for its injured \
+                "Dock with the stranded caller with 3 Medkit in your cargo for its injured \
                  crew.",
                 "Rescue",
             ),
@@ -4643,14 +4643,14 @@ mod tests {
                 "Rations",
                 6,
                 "Resupply a stranded ship with 6 Rations",
-                "Dock with the stranded caller with 6 Rations in your hold to feed its crew.",
+                "Dock with the stranded caller with 6 Rations in your cargo to feed its crew.",
                 "Resupply",
             ),
             (
                 "PdcRound",
                 400,
                 "Rearm a stranded ship with 400 PDC round",
-                "Dock with the stranded caller with 400 PDC round in your hold to refill its \
+                "Dock with the stranded caller with 400 PDC round in your cargo to refill its \
                  magazines.",
                 "Rearm",
             ),
@@ -4658,7 +4658,7 @@ mod tests {
                 "HullPlate",
                 4,
                 "Repair a stranded ship with 4 Hull plate",
-                "Dock with the stranded caller with 4 Hull plate in your hold to patch its \
+                "Dock with the stranded caller with 4 Hull plate in your cargo to patch its \
                  breached hull.",
                 "Repair",
             ),
@@ -4666,7 +4666,7 @@ mod tests {
                 "WaterIce",
                 5,
                 "Supply a stranded ship with 5 Water ice",
-                "Dock with the stranded caller with 5 Water ice in your hold to get it under \
+                "Dock with the stranded caller with 5 Water ice in your cargo to get it under \
                  way.",
                 "Supply",
             ),

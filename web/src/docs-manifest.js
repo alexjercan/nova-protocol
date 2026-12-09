@@ -367,7 +367,7 @@ const WIKI_PAGES = [
         parent: "sections",
         tags: ["ships"],
         summary:
-            "A hold mouth behind an accordion door: fly it onto a canister to take it whole, or drop cargo through it in canisters.",
+            "A cargo mouth behind an accordion door: fly it onto a canister to take it whole, or drop cargo through it in canisters.",
         related: ["sections", "interface", "sections/mining-beam"],
         headings: [
             "Taking a canister in",
@@ -731,7 +731,7 @@ const CREATE_PAGES = [
         toc: true,
         tags: ["modding", "reference", "ships"],
         summary:
-            "Author a New Game start as content: the catalog hull the player flies and a kit of credits and items that fits its hold.",
+            "Author a New Game start as content: the catalog hull the player flies and a kit of credits and items that fits its cargo space.",
         related: ["ships", "objects", "base-content"],
         headings: [
             "The StartRole item",

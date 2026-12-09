@@ -5302,14 +5302,14 @@ const AMMO_WEAPONS: AmmoWeapon[] = [
 // against the reload rule and watch the level. The point the plot makes that
 // prose cannot is that a batch arrives only after a whole quiet interval,
 // so a pause one tick short of the delay returns nothing. The plot
-// assumes the ship's hold keeps enough matching reserve for full batches and does
+// assumes cargo has enough matching reserve for full batches and does
 // not model it: crates/nova_ship/src/sections/ammo.rs `batch_rounds` caps a
 // batch at that reserve, and an empty reserve stops the reload.
 function initAmmoRhythm(host: HTMLElement): void {
     header(
         host,
         "Trigger discipline: what a magazine is worth",
-        "While the hold keeps matching ammunition, a weapon is never left " +
+        "While cargo has matching ammunition, a weapon is never left " +
             "with nothing - it refills. What it imposes is a RHYTHM: a " +
             "batch only lands after a whole quiet interval, and every shot " +
             "that lands restarts that interval. Set a burst and a pause and " +
@@ -5468,7 +5468,7 @@ function initAmmoRhythm(host: HTMLElement): void {
                 `${quiet.toFixed(2)} quiet seconds buy ${batches} batch` +
                 `${batches === 1 ? "" : "es"} - ${back} ${w.unit} against ` +
                 `the ${spent.toFixed(0)} the burst spends. The weapon holds ` +
-                "this pattern while the hold keeps a matching reserve; the " +
+                "this pattern while cargo has a matching reserve; the " +
                 "magazine is never the thing you run out of.";
         } else {
             readout.classList.add("is-warn");
@@ -5516,7 +5516,7 @@ function initAmmoRhythm(host: HTMLElement): void {
     const note = el(
         "p",
         "widget__note",
-        "Sustained is the rate a weapon holds, while the hold keeps a " +
+        "Sustained is the rate a weapon holds, while cargo has a " +
             "matching reserve, by firing each batch the moment it lands. " +
             "An EMPTY trigger pull does not restart " +
             "the interval, so a dry weapon reloads while you are still " +
@@ -11578,7 +11578,7 @@ function initCollapseBudget(host: HTMLElement): void {
 // runtime is crates/nova_ship/src/sections/cargo_intake_section.rs:
 // CARGO_CANISTER_SIZE 0.94 x 0.58 x 0.58 units; a canister whose centre is in
 // front of the face and within pull_range of the face centre is in reach
-// (in_pull_reach); with room in the hold for one whole item
+// (in_pull_reach); with cargo room for one whole item
 // (CargoCanister::fits_any in crates/nova_gameplay/src/inventory.rs) it opens
 // the door (run_cargo_intakes) and moves straight at the trigger at
 // pull_speed, door open or not (pull_canisters_to_intakes); the take is a
@@ -11600,11 +11600,11 @@ const INTAKE_BIRTH_M = CANISTER_SIDE_M / 2 + INTAKE_CAPTURE_GAP_M + 0.5;
 
 /** What one intake does with one canister in the widget's side view. */
 export interface IntakeTake {
-    /** The canister's centre is in front of the face, within 120 m of it, and the hold has room for an item: it is pulled in and the door opens. */
+    /** The canister's centre is in front of the face, within 120 m of it, and cargo has room for an item: it is pulled in and the door opens. */
     doorOpens: boolean;
     /** The canister's outline meets the 1 m slab in front of the opening. */
     touchesSlab: boolean;
-    /** The slab is touched and the hold has room: every whole item that fits goes in. */
+    /** The slab is touched and cargo has room: every whole item that fits goes in. */
     taken: boolean;
 }
 
@@ -11694,12 +11694,12 @@ function initCargoIntakeTake(host: HTMLElement): void {
     controls.appendChild(tilt.row);
     let room = true;
     const keys = el("div", "widget__keys");
-    const roomKey = el("button", "widget__btn is-on", "HOLD HAS ROOM");
+    const roomKey = el("button", "widget__btn is-on", "CARGO HAS ROOM");
     roomKey.type = "button";
     roomKey.setAttribute("aria-pressed", "true");
     roomKey.addEventListener("click", () => {
         room = !room;
-        roomKey.textContent = room ? "HOLD HAS ROOM" : "HOLD FULL";
+        roomKey.textContent = room ? "CARGO HAS ROOM" : "CARGO FULL";
         roomKey.classList.toggle("is-on", room);
         roomKey.setAttribute("aria-pressed", String(room));
         update();
@@ -11855,7 +11855,7 @@ function initCargoIntakeTake(host: HTMLElement): void {
             ),
             sectionCell(
                 room ? "ROOM" : "FULL",
-                "hold free mass",
+                "free cargo mass",
                 room ? "is-live" : "is-dead"
             ),
             sectionCell(
@@ -11867,15 +11867,15 @@ function initCargoIntakeTake(host: HTMLElement): void {
         readout.classList.remove("is-warn", "is-fault");
         if (verdict.taken) {
             readout.textContent =
-                "TAKEN. Part of the canister is in the slab and the hold has " +
-                "room, so every whole item that fits goes into the hold at " +
+                "TAKEN. Part of the canister is in the slab and cargo has " +
+                "room, so every whole item that fits goes into cargo at " +
                 "once and the rest stays in the canister. The door, speed " +
                 "and angle play no part.";
         } else if (verdict.touchesSlab) {
             readout.classList.add("is-fault");
             readout.textContent =
-                "NOT TAKEN: the hold is full. The canister touches the slab " +
-                "but no item in it fits the hold's free mass, so it stays out.";
+                "NOT TAKEN: cargo is full. The canister touches the slab " +
+                "but no item in it fits the free cargo mass, so it stays out.";
         } else if (verdict.doorOpens) {
             readout.classList.add("is-warn");
             readout.textContent =
@@ -11887,10 +11887,10 @@ function initCargoIntakeTake(host: HTMLElement): void {
         } else if (!room && centreM <= INTAKE_PULL_M) {
             readout.classList.add("is-warn");
             readout.textContent =
-                `DOOR SHUT: the hold is full. The centre is ` +
+                `DOOR SHUT: cargo is full. The centre is ` +
                 `${meters(centreM, 1)} from the face centre, inside ` +
                 `${INTAKE_PULL_M} m, but the intake pulls and opens only ` +
-                "for a canister with an item the hold has room for.";
+                "for a canister with an item that fits in cargo.";
         } else {
             readout.classList.add("is-warn");
             readout.textContent =
@@ -11928,7 +11928,7 @@ function initCargoIntakeTake(host: HTMLElement): void {
                 "p",
                 "widget__note",
                 "This scope shows the current rules, not this release's: the " +
-                    "intake now takes the whole items that fit the hold and " +
+                    "intake now takes the whole items that fit in cargo and " +
                     "leaves the rest in the canister."
             )
         );
@@ -12538,7 +12538,7 @@ const GENERATED_SHIP_ROLES = [
         intake: false,
     },
 ];
-// Every ship's hold and credits (nova_world_base/src/sector_ships.rs
+// Every ship's cargo and credits (nova_world_base/src/sector_ships.rs
 // `ship_stock`, `ship_credits`): a role-specific item mix and a balance,
 // both scaled by the civilization's advancement; a wreck's of each are
 // drawn apart from the intact ship's, roughly half the goods and a
@@ -12631,7 +12631,7 @@ function initGeneratedShipRoles(host: HTMLElement): void {
     const buildStat = stat(stats, "build");
     const liveStat = stat(stats, "live");
     const offStat = stat(stats, "off");
-    const holdStat = stat(stats, "hold");
+    const holdStat = stat(stats, "cargo");
     const allegianceStat = stat(stats, "allegiance");
     const readout = el("p", "widget__readout");
 
@@ -12760,7 +12760,7 @@ function initGeneratedShipRoles(host: HTMLElement): void {
             : "every section";
         offStat.textContent = extinct ? listed : "none";
         holdStat.textContent = extinct
-            ? "mixed goods, about half a hold's share, and a share of its credits"
+            ? "mixed goods, about half its cargo space, and a share of its credits"
             : "its own goods and credits";
         allegianceStat.textContent = "Neutral, nobody flies it";
         if (extinct) {
@@ -12776,7 +12776,7 @@ function initGeneratedShipRoles(host: HTMLElement): void {
             readout.textContent =
                 `An intact ${role.label} ship of a living civilization. It is ` +
                 `level with every section live, the ${listed} included, and ` +
-                "its hold carries its own seeded goods and credits. On lock it " +
+                "it carries its own seeded goods and credits. On lock it " +
                 `reads <civilization> ${role.label}.`;
         }
     };
@@ -15104,7 +15104,7 @@ export interface CraftStep {
     batches: number;
 }
 
-/** What one Craft of a recipe queues when the hold carries only ore. */
+/** What one Craft of a recipe queues when cargo is only ore. */
 export interface CraftChain {
     /** One step per recipe, in run order: a step runs after its inputs. */
     steps: CraftStep[];
@@ -15202,8 +15202,8 @@ function initCraftingTree(host: HTMLElement): void {
         "Craft list: the tree from ore",
         "Pick where the ship is, then a recipe. A station recipe that does " +
             "not run there is dim here, after the live rows, and Craft is " +
-            "disabled; the game's Craft list does not list it. The chain is what one Craft queues when the hold " +
-            "carries only ore. Ship recipes run as if your research opens each on board."
+            "disabled; the game's Craft list does not list it. The chain is what one Craft queues when cargo " +
+            "is only ore. Ship recipes run as if your research opens each on board."
     );
 
     const sites: CraftSite[] = ["ship", 1, 2, 3];

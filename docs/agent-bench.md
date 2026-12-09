@@ -187,7 +187,7 @@ second and degrees:
 - `me`: id, `position_m`, `speed_mps`, `velocity_bearing_deg`,
   `turn_rate_dps`, `health`, `cargo` (`capacity_g`, `used_g` and `free_g` in
   grams, `credits`, and `items` as `{item, count}` in the game's item order,
-  empty for an empty hold), `weapons_hot`, `combat_lock`, `travel_lock`,
+  empty for empty cargo), `weapons_hot`, `combat_lock`, `travel_lock`,
   `radar` (the acquisition dwell while the radar gesture is held: the
   candidate, the dwell target, `dwell_secs` of `dwell_needed` and the
   `dwell_fill` a player watches on the ring, itself null when no dwell is
@@ -268,7 +268,7 @@ no carve result or intake position. It does show all live canisters, their
 contents, and their distance and bearing from the player's ship. A newly
 visible ore canister shows ore in the world, not its source or pickup; a
 canister's disappearance alone can also mean it was destroyed. On trigger
-contact the intake takes the whole items that fit the free hold mass and
+contact the intake takes the whole items that fit the free cargo mass and
 leaves the rest in the same canister with the same `id`, so a canister can
 stay live after a pickup; only an increase in the relevant `me.cargo.items`
 count proves pickup.

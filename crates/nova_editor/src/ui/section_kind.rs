@@ -62,7 +62,7 @@ pub(crate) fn section_kind_hint(kind: &str) -> Option<&'static str> {
         "Torpedo" => "Launches guided torpedoes.",
         "Railgun" => "A spinal lance the whole hull aims.",
         "Docking" => "A telescoping port that docks at stations.",
-        "CargoIntake" => "A hold mouth that takes in cargo canisters.",
+        "CargoIntake" => "A cargo mouth that takes in canisters.",
         "Mining" => "A beam that cuts ore out of rock.",
         _ => return None,
     })

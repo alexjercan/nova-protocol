@@ -40,7 +40,7 @@
 //! BERTH: SHIP FIXED` when the paid berth gives up. A craft step the player
 //! asked for that finishes ([`CraftJobEnded`]) posts `CRAFTED 500 PDC
 //! ROUND`; a step that feeds it posts nothing, and a craft never stops on its
-//! own. A cancel posts nothing: the player pressed it in the Craft view,
+//! own. A cancel posts nothing: the player pressed it in the Inventory pane,
 //! where its row goes. The player's hold reserve of an ammunition item
 //! crossing into LOW or DRY ([`AmmoReserveCrossed`]) posts `PDC ROUND LOW:
 //! 400` or `TORPEDO DRY`, once per crossing. Two posters live elsewhere and

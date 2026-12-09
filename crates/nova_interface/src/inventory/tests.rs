@@ -1879,7 +1879,7 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
 }
 
 /// Decision 35: the view opens with nothing picked and the detail shows the
-/// hold: the ship's name over the category table, with no Hold tag, mass
+/// hold: the ship's name over the category table, with no Cargo tag, mass
 /// row or Categories head. A pick lasts until its row leaves the shown rows,
 /// here under a filter, and a click on the table area under the rows clears
 /// it; either way the hold summary comes back.
@@ -1893,7 +1893,7 @@ fn the_detail_shows_the_hold_until_a_pick_and_again_once_its_row_leaves() {
             && texts.iter().any(|text| text == "Category")
             && !texts.iter().any(|text| {
                 // A tag and a block head draw their words in capitals.
-                ["Hold", "Categories"]
+                ["Cargo", "Categories"]
                     .iter()
                     .any(|word| text.eq_ignore_ascii_case(word))
                     || text == "Hull plate"

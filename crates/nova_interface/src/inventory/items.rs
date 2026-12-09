@@ -688,7 +688,7 @@ fn spawn_head(head: &mut ChildSpawnerCommands, view: &HeadView) {
 
 /// The label a place reads in the Target select: the docked partner's
 /// `<name> Market` while it trades, the bare name of a station the player
-/// owns, `<name> Hold` for any other ship or wreck; `<name> Storage`; an own
+/// owns, `<name> Cargo` for any other ship or wreck; `<name> Storage`; an own
 /// ship hold and a station away read their names.
 fn source_label(
     source: &InventorySideType,
@@ -706,7 +706,7 @@ fn source_label(
             format!("{} Market", partner())
         }
         InventorySideType::Partner if terms.is_some_and(|terms| terms.owned) => partner(),
-        InventorySideType::Partner => format!("{} Hold", partner()),
+        InventorySideType::Partner => format!("{} Cargo", partner()),
         InventorySideType::Storage => format!("{} Storage", partner()),
         InventorySideType::Hold(ship) => ships.name_or(*ship, "Ship"),
         InventorySideType::Station(id) => stocks

@@ -42,7 +42,7 @@ Short definitions for the terms and units that recur across the wiki, grouped th
 - **Neutralized** - out of the fight for good. An armed ship that loses its last working gun, or the flight computer it had, stops fighting; an unarmed ship that ever had a thruster goes the same way once the last working one dies. Either way the hull survives: the [viewfinder](../hud/#target-viewfinder) tags the wreck NEUTRALIZED, its mounts stop answering, and it stays rather than despawning. A non-player ship drops its order and brakes to a stop on its own RCS while it can, then drifts. See [Taking a ship apart](../ships/#taking-a-ship-apart).
 - **Material** - a refined good, such as iron plate or steel. Your ship refines iron plate, graphite, water, ceramic and silicon from ore; steel and carbon fibre are station recipes. Your ship assembles materials into parts; a section never takes a material. See [Crafting and consumables](../crafting/#materials).
 - **Tier** - T1, T2 or T3 on a recipe. A station's tier comes from its advancement, and it crafts every station recipe at or below that tier. No research changes it. A research band, T1 to T3 on a research node, is not a station tier. Every ship recipe is T1. See [Crafting and consumables](../crafting/#tiers).
-- **Consumable** - a hold item you use for one effect. The base game has one, the repair kit: select it in the Inventory pane and press **Use**. See [Crafting and consumables](../crafting/#consumables).
+- **Consumable** - a cargo item you use for one effect. The base game has one, the repair kit: select it in the Inventory pane and press **Use**. See [Crafting and consumables](../crafting/#consumables).
 
 ## Targeting
 

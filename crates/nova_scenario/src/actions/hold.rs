@@ -310,7 +310,7 @@ fn give_items(world: &mut World, config: &GiveItemsActionConfig) {
             id,
             ActionRefusalType::HoldFull,
             format_args!(
-                "{count} of '{item}' weigh {mass_g} g and the hold has room for {free_g} g"
+                "{count} of '{item}' weigh {mass_g} g and the cargo has room for {free_g} g"
             ),
         );
     }

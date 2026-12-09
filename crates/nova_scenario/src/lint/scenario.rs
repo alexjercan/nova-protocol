@@ -4261,12 +4261,12 @@ mod tests {
         );
         assert_eq!(
             overstock(ItemRoleType::HullPlate, 11),
-            ["ship 'warship': inventory stock of 110 kg exceeds its 100 kg hold"]
+            ["ship 'warship': inventory stock of 110 kg exceeds its 100 kg cargo capacity"]
         );
         assert!(overstock(ItemRoleType::PdcRound, 500).is_empty());
         assert_eq!(
             overstock(ItemRoleType::PdcRound, 501),
-            ["ship 'warship': inventory stock of 100.2 kg exceeds its 100 kg hold"]
+            ["ship 'warship': inventory stock of 100.2 kg exceeds its 100 kg cargo capacity"]
         );
     }
 

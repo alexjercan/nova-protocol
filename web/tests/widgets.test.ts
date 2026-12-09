@@ -1099,16 +1099,16 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.equal(small.shedFrames, 1);
 }
 
-// Intake: the pull reads the centre and the hold's room, the take any part in
-// the 1 m slab, and a full hold refuses a touching canister.
+// Intake: the pull reads the centre and cargo room, the take any part in
+// the 1 m slab, and full cargo refuses a touching canister.
 {
     const endOn = cargoIntakeTake(0.5, 0, 90, true);
     assert.ok(endOn.doorOpens && endOn.touchesSlab && endOn.taken);
     assert.ok(cargoIntakeTake(1, 0, 90, true).taken, "the slab is inclusive");
     assert.ok(!cargoIntakeTake(1.01, 0, 90, true).touchesSlab);
     const full = cargoIntakeTake(0.5, 0, 90, false);
-    assert.ok(full.touchesSlab && !full.taken, "a full hold takes nothing");
-    assert.ok(!full.doorOpens, "a full hold keeps the door shut");
+    assert.ok(full.touchesSlab && !full.taken, "full cargo takes nothing");
+    assert.ok(!full.doorOpens, "full cargo keeps the door shut");
     // Along the face, 4.7 m half length over a 7.65 m half opening.
     assert.ok(cargoIntakeTake(0, 12.3, 0, true).taken);
     assert.ok(
@@ -1254,7 +1254,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.deepEqual(
         [starved.askCr, starved.bidCr],
         [15, 9],
-        "an empty hold asks x1.5 and pays x1.25 per lot of 100 (8.75 rounds to 9)"
+        "empty cargo asks x1.5 and pays x1.25 per lot of 100 (8.75 rounds to 9)"
     );
     const half = priceFactors("HullPlate", "RockOnly", "Civilian", 0.5);
     assert.deepEqual(half.scarcity, { ask: 1.25, bid: 1.125 }, "linear to 1");

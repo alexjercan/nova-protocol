@@ -215,7 +215,7 @@ pub fn lint_station_design(
             issues.push(LintIssue::error(
                 source,
                 format!(
-                    "station '{id}': stock of {} exceeds its {} hold",
+                    "station '{id}': stock of {} exceeds its {} cargo capacity",
                     kg_text(stock_g),
                     kg_text(capacity_g),
                 ),
@@ -506,7 +506,7 @@ mod tests {
         assert!(
             errors(&heavy)
                 .iter()
-                .any(|message| message.contains("exceeds its 200 kg hold")),
+                .any(|message| message.contains("exceeds its 200 kg cargo capacity")),
             "{:?}",
             errors(&heavy)
         );
