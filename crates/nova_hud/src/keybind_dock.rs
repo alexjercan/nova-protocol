@@ -10,7 +10,7 @@
 //!   keycap PICTURE (see [`super::key_glyphs`]) plus the verb's word. A chip
 //!   draws only while its verb applies to the situation
 //!   ([`VerbHint::shown`]), in three groups, in [`DOCK_VERBS`] order: the
-//!   core group (INTERFACE, DRIVE, STOP, RCS, RADAR) while the flight rig
+//!   core group (INTERFACE, DRIVE as THRUST, STOP, RCS, RADAR) while the flight rig
 //!   exists; the situational group (GOTO, ORBIT, CANCEL, DOCK, HELM, MINE)
 //!   while there is a lock, a well, a maneuver, a port, a docked pair or a
 //!   bound mining section to act on; the weapon group (AIM, FIRE, TORPEDO,
@@ -152,7 +152,8 @@ const DOCK_CHIP_GAP_PX: f32 = metrics::GAP_S;
 const DOCK_CHIP_PAD_PX: f32 = metrics::GAP_S;
 
 /// The verb names, in dock display order (left to right): the core group,
-/// then the situational group, then the weapon group.
+/// then the situational group, then the weapon group. A name is the
+/// scenario emphasis token; the chip's word is [`verb_word`]'s.
 pub const DOCK_VERBS: [&str; 16] = [
     "INTERFACE",
     "DRIVE",
@@ -455,7 +456,7 @@ pub fn keybind_dock_hud() -> impl Bundle {
                 ),
                 (
                     ChipLabel,
-                    Text::new(DOCK_VERBS[index]),
+                    Text::new(verb_word(DOCK_VERBS[index])),
                     TextFont::from_font_size(CHIP_TEXT_PX),
                     UiText,
                     TextColor(Color::NONE),
@@ -991,7 +992,17 @@ fn update_dock(
 fn chip_word(hints: &FlightVerbHints, index: usize) -> &'static str {
     match (dock_verb(index), hints.stop_verb) {
         ("STOP", StopVerbType::Match) => "MATCH",
-        (verb, _) => verb,
+        (verb, _) => verb_word(verb),
+    }
+}
+
+/// The word a dock verb's chip shows. DRIVE's chip reads THRUST; DRIVE stays
+/// its name in [`DOCK_VERBS`], so a scenario's `HintEmphasisSet("DRIVE")`
+/// still pulses it.
+fn verb_word(verb: &'static str) -> &'static str {
+    match verb {
+        "DRIVE" => "THRUST",
+        verb => verb,
     }
 }
 

@@ -78,7 +78,8 @@ pub struct FlightVerbHints {
     /// The INTERFACE verb hint (open the interface), labelled off
     /// `interface_toggle`; shown and available while the flight rig exists.
     pub interface: VerbHint,
-    /// The DRIVE verb hint (the main-drive burn), labelled off `main_drive`;
+    /// The DRIVE verb hint (the main-drive burn), drawn as THRUST, labelled
+    /// off `main_drive`, on the desk Space first when it holds Space;
     /// available while a live thruster answers it and the hull flies.
     pub drive: VerbHint,
     /// Whether the main-drive burn is held, so the DRIVE chip paints hot.
@@ -331,6 +332,31 @@ pub(super) fn update_flight_verb_hints(
             .map(|source| source.glyph_label())
             .unwrap_or_default()
     };
+    // On the desk, THRUST's keycap is Space whenever the label would show a
+    // key and `main_drive` holds Space, whatever its order: Space is the key
+    // the chip teaches, W stays a second key that also burns. On a pad the
+    // label is `hint_source`'s, its keyboard fallback included.
+    let drive_key = || -> String {
+        if !rig_exists {
+            return String::new();
+        }
+        let space = InputSource::Keyboard(KeyCode::Space);
+        bindings
+            .as_deref()
+            .and_then(|table| table.get("main_drive"))
+            .and_then(|action| {
+                let source = action.hint_source(*device)?;
+                let desk_key =
+                    *device == InputDeviceType::Desk && matches!(source, InputSource::Keyboard(_));
+                Some(if desk_key && action.keyboard.contains(&space) {
+                    space
+                } else {
+                    source
+                })
+            })
+            .map(|source| source.glyph_label())
+            .unwrap_or_default()
+    };
 
     // DOCK and HELM hold no pad button of their own: on a pad each is the RCS
     // modifier plus the button of the verb it rides (`on_autopilot_goto_input`,
@@ -496,7 +522,7 @@ pub(super) fn update_flight_verb_hints(
             ..default()
         },
         drive: VerbHint {
-            key: label("main_drive"),
+            key: drive_key(),
             shown: rig_exists,
             ..helm_gate(thrusters)
         },
@@ -841,7 +867,7 @@ mod tests {
         ] {
             assert!(hint.shown, "{verb} is a core verb");
         }
-        assert_eq!(hints.drive.key, "W");
+        assert_eq!(hints.drive.key, "Space");
         assert!(hints.drive.available, "a live thruster answers the drive");
         for (verb, hint) in [
             ("GOTO", &hints.goto),

@@ -155,6 +155,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Interface & HUD
 
+- The key row's DRIVE chip reads THRUST with the Space keycap; W still burns. Main Drive bound without Space shows its own key. Scenarios still pulse it as `DRIVE`.
 - The Ship tab is now Hull, so it no longer reads like Ships. Its keys are `hull_*` and its Controls group HULL; a rebind saved under `ship_*` carries over.
 - Lessons: a click on Basic Training selects it and shows the course; its Start button launches it. Before, one click on the row started the course.
 - The Jobs pane lists every goal step, `GOAL-1`, `GOAL-2`, with meter, reward and Hand in, docked or in flight. The HUD notice posts `GOAL-1 done: hand in`, then `GOAL-1 PAID 3,000 CR`.
