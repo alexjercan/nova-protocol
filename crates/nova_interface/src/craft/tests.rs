@@ -1054,18 +1054,111 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
     };
     let plate = ship_plate();
     let from_storage = site(0, 100);
-    assert_eq!(craft_max(&recipes, &plate, &from_storage.stocks), 50);
-    assert_eq!(batch_max(&recipes, &plate, &items, &from_storage, 0), 3);
+    assert_eq!(craft_most(&recipes, &plate, &items, &from_storage, 0), 3);
     assert_eq!(
-        batch_max(&recipes, &plate, &items, &from_storage, 10_000),
+        craft_most(&recipes, &plate, &items, &from_storage, 10_000),
         2
     );
     assert_eq!(
-        batch_max(&recipes, &plate, &items, &from_storage, 40_000),
+        craft_most(&recipes, &plate, &items, &from_storage, 40_000),
         0
     );
     let from_hold = site(100, 0);
-    assert_eq!(batch_max(&recipes, &plate, &items, &from_hold, 0), 50);
+    assert_eq!(craft_most(&recipes, &plate, &items, &from_hold, 0), 50);
+}
+
+/// Owner report, 2026-12-09: a full hold that a queued research pack owes
+/// 40 kg read `x0` and refused every craft, though five packs from the hold
+/// free 240 kg and leave it full. The row reads `x5` and Shift+click queues
+/// the five; a command for one, whose pack would not fit, is refused and
+/// changes nothing.
+#[test]
+fn a_full_hold_owing_a_pack_offers_and_queues_the_five_packs_that_fit() {
+    #[derive(Resource, Default)]
+    struct Written(usize);
+    let pack = RecipeDesign {
+        id: RecipeDesignId::from("test/research_pack"),
+        inputs: vec![
+            (ItemDesignId::from("IronPlate"), 1),
+            (ItemDesignId::from("Ceramic"), 1),
+            (ItemDesignId::from("Silicon"), 1),
+        ],
+        output: (ItemDesignId::from("ResearchPack"), 1),
+        duration_secs: 12.0,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        tier: CraftTierType::T1,
+    };
+    let mut app = craft_app();
+    app.insert_resource(GameRecipes::new([pack.clone()]));
+    app.init_resource::<Written>();
+    app.add_systems(
+        Update,
+        (|mut starts: MessageReader<CraftStartCommand>, mut written: ResMut<Written>| {
+            written.0 += starts.read().count();
+        })
+        .before(apply_craft_start_commands),
+    );
+    let items = test_items();
+    let hold = ShipInventory::new(
+        &items,
+        288_000,
+        pack.inputs.iter().map(|(item, _)| (item.clone(), 6)),
+    );
+    let ship = app
+        .world_mut()
+        .spawn((
+            SpaceshipRootMarker,
+            PlayerSpaceshipMarker,
+            hold,
+            ShipCredits(100),
+        ))
+        .id();
+    let one = CraftStartCommand {
+        ask: CraftAskType::Recipe {
+            recipe: pack.id.clone(),
+            batches: 1,
+        },
+    };
+    app.update();
+    app.world_mut().write_message(one.clone());
+    app.update();
+    app.world_mut().get_mut::<ShipInventory>(ship).unwrap().add(
+        &items,
+        &ItemDesignId::from(ItemRoleType::Rations),
+        24,
+    );
+    app.update();
+    let load = |world: &World| {
+        let hold = world.get::<ShipInventory>(ship).unwrap();
+        (hold.used_g(&items), hold.capacity_g())
+    };
+    assert_eq!(load(app.world()), (288_000, 288_000));
+    let row = named(app.world_mut(), &craft_row_name(&pack.id));
+    assert_eq!(texts_of(app.world_mut(), row), ["Research pack", "x5"]);
+
+    let before = (steps(app.world(), ship), load(app.world()));
+    app.world_mut().write_message(one);
+    app.update();
+    assert_eq!(
+        app.world().resource::<CraftRuntime>().cue,
+        Some(ActionOutcomeType::Refused)
+    );
+    assert_eq!((steps(app.world(), ship), load(app.world())), before);
+
+    let written = app.world().resource::<Written>().0;
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .press(KeyCode::ShiftLeft);
+    app.world_mut().trigger(Activate { entity: row });
+    app.world_mut()
+        .resource_mut::<ButtonInput<KeyCode>>()
+        .release(KeyCode::ShiftLeft);
+    app.update();
+    app.update();
+    assert_eq!(app.world().resource::<Written>().0, written + 1);
+    let queued: Vec<u32> = steps(app.world(), ship).iter().map(|step| step.1).collect();
+    assert_eq!(queued, [1, 5]);
+    assert_eq!(load(app.world()), (48_000, 288_000));
 }
 
 /// Each step chain row reads its recipe's inputs and output times the

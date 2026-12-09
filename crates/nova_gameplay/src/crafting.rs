@@ -56,12 +56,12 @@ use crate::{
 /// Glob-import surface: `use nova_gameplay::crafting::prelude::*`.
 pub mod prelude {
     pub use super::{
-        craft_batches_max, craft_max, plan_craft, plan_craft_short, plan_recipe_requirements,
-        recipe_faults, recipe_floor_fault, recipe_making, recipe_output_faults,
-        recipe_shape_faults, recipe_tier_faults, recipe_value_faults, ship_recipes, CraftModeType,
-        CraftOffer, CraftPlan, CraftPlanStep, CraftRefusalType, CraftSiteType, CraftStationAt,
-        CraftStocks, CraftTake, CraftTierType, GameRecipes, RecipeDesign, RecipeDesignId,
-        RecipeRequirements, CRAFT_BATCHES_MAX,
+        craft_batches_max, plan_craft, plan_craft_short, plan_recipe_requirements, recipe_faults,
+        recipe_floor_fault, recipe_making, recipe_output_faults, recipe_shape_faults,
+        recipe_tier_faults, recipe_value_faults, ship_recipes, CraftModeType, CraftOffer,
+        CraftPlan, CraftPlanStep, CraftRefusalType, CraftSiteType, CraftStationAt, CraftStocks,
+        CraftTake, CraftTierType, GameRecipes, RecipeDesign, RecipeDesignId, RecipeRequirements,
+        CRAFT_BATCHES_MAX,
     };
 }
 
@@ -1217,26 +1217,6 @@ fn plan_chain(
     })
 }
 
-/// The most batches of `recipe` a craft can queue with `stocks`, at most
-/// [`CRAFT_BATCHES_MAX`]: what the own stocks, the sub-crafts, the market
-/// and the balance cover. Zero when one batch is refused.
-pub fn craft_max(recipes: &GameRecipes, recipe: &RecipeDesign, stocks: &CraftStocks) -> u32 {
-    let passes = |batches| plan_craft(recipes, &[(recipe, batches)], stocks).is_ok();
-    if !passes(1) {
-        return 0;
-    }
-    let (mut low, mut high) = (1, CRAFT_BATCHES_MAX);
-    while low < high {
-        let mid = (low + high).div_ceil(2);
-        if passes(mid) {
-            low = mid;
-        } else {
-            high = mid - 1;
-        }
-    }
-    low
-}
-
 /// One fault per recipe after the first that makes an output an earlier
 /// recipe of `recipes` makes, keyed by the later recipe's id: a craft picks
 /// its sub-craft by output, so each output has one recipe.
@@ -1790,7 +1770,7 @@ mod tests {
 
     /// A merged step may not pass the batch cap: a craft whose chain needs
     /// more batches of one recipe than [`CRAFT_BATCHES_MAX`] is refused, and
-    /// the max stops below it.
+    /// one batch fewer passes.
     #[test]
     fn a_merged_step_past_the_batch_cap_is_refused() {
         let recipes = chain();
@@ -1806,7 +1786,7 @@ mod tests {
             plan_craft(&recipes, &[(kit, 334)], &stocks),
             Err(CraftRefusalType::BadBatches)
         );
-        assert_eq!(craft_max(&recipes, kit, &stocks), 333);
+        assert!(plan_craft(&recipes, &[(kit, 333)], &stocks).is_ok());
     }
 
     /// An input comes from the ship, then Storage, then an own docked ship,
@@ -1874,7 +1854,6 @@ mod tests {
             plan_craft(&recipes, &[(&steel(), 1)], &poor),
             Err(CraftRefusalType::ShortCredits { need: 28, have: 27 })
         );
-        assert_eq!(craft_max(&recipes, &steel(), &stocks), 1);
         let full = CraftStocks {
             station_cr: Some(u32::MAX - 27),
             ..stocks
@@ -1980,7 +1959,6 @@ mod tests {
         };
         let plan = plan_craft(&recipes, &[(&steel(), 3)], &stocks).unwrap();
         assert_eq!(plan.cost_cr(), 0);
-        assert_eq!(craft_max(&recipes, &steel(), &stocks), 3);
     }
 
     /// At a station that runs it, a station recipe the player's research

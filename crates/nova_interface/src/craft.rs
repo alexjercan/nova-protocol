@@ -71,22 +71,25 @@
 //!   batches need crafts first, so they sit under the amount row, in a part
 //!   that scrolls: every part above the row keeps its height at any batch
 //!   count, and Max never moves from under the pointer. The amount runs
-//!   to [`batch_max`]: what the stocks, the market and the balance cover, and
-//!   what the hold has room for once the queue and the craft put their outputs
-//!   in it. A recipe the ship can make none of reads `0 / 0`: a short row
-//!   with an empty meter, Max and Craft disabled. Craft and both gestures
-//!   act only while the batches lie in 1 to the most. Past it, the chain and
-//!   the Raw table show what one craft takes by [`plan_craft_short`]: a short row's
-//!   Missing holds the units nothing covers, in the danger tone.
+//!   to [`craft_most`]: the most batches the stocks, the market and the
+//!   balance cover and the hold has room for once the queue and the craft
+//!   put their outputs in it. A recipe the ship can make none of reads
+//!   `0 / 0`: a short row with an empty meter, Max and Craft disabled.
+//!   Craft and both gestures act only on a count [`craft_fits`] passes; a
+//!   count under the most can still be refused for room. Past the most,
+//!   the chain and the Raw table show what one craft takes by
+//!   [`plan_craft_short`]: a short row's Missing holds the units nothing
+//!   covers, in the danger tone.
 //!
 //! The view writes no result line: the queue, the rows and the hold show a
 //! craft and a refusal. Craft and a refused craft play the outcome cue.
 //!
 //! Craft writes a [`CraftStartCommand`]; [`apply_craft_start_commands`]
-//! checks the batches against the most with the live queue, refuses at x0
-//! with nothing moved, plans it again by [`plan_craft`], takes every input from the stocks and
-//! the market, pays the fees and the buys to the docked station and pushes
-//! the chain onto the [`ShipCraftQueue`]. The queue runs in `nova_ship` on
+//! plans the batches once by [`plan_craft`], refuses with nothing moved when
+//! that plan's outputs do not fit the hold with the live queue, takes every
+//! input of that plan from the stocks and the market, pays the fees and the
+//! buys to the docked station and pushes the chain onto the
+//! [`ShipCraftQueue`]. The queue runs in `nova_ship` on
 //! the game clock, which the interface holds, so a step moves only while
 //! the player flies. The ship's own stock is the hold less what running
 //! repair jobs hold back.
@@ -94,9 +97,12 @@
 //! Touch this module when changing what the Craft list and panel show or
 //! how Craft queues a craft.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
+use bevy::{
+    ecs::change_detection::Tick, input::mouse::MouseWheel, picking::hover::Hovered, prelude::*,
+    ui_widgets::Activate,
+};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
@@ -251,7 +257,7 @@ const RAW_COLUMNS: [&[TableColumn]; 6] = {
 #[derive(Resource, Debug)]
 pub struct CraftRuntime {
     /// The cue the last Craft or Cancel owes: Done for a chain queued or
-    /// cancelled, Refused for a craft past the most or one [`plan_craft`]
+    /// cancelled, Refused for a craft whose outputs do not fit or one [`plan_craft`]
     /// refused. Taken by
     /// [`play_craft_cue`] once the sound bank lands.
     cue: Option<ActionOutcomeType>,
@@ -266,6 +272,11 @@ pub struct CraftRuntime {
     /// it covers none or no recipe is picked. Written each frame the view
     /// draws.
     max_batches: u32,
+    /// Whether `batches` of the picked recipe pass [`craft_fits`]: Craft's
+    /// gate. Written each frame the view draws.
+    ready: bool,
+    /// The [`craft_most`] and [`craft_fits`] the view last read.
+    most: CraftMostCache,
     /// The parts last built.
     view: CraftView,
 }
@@ -278,8 +289,83 @@ impl Default for CraftRuntime {
             descending: false,
             click: DoubleClick::default(),
             max_batches: 0,
+            ready: false,
+            most: CraftMostCache::default(),
             view: CraftView::default(),
         }
+    }
+}
+
+/// Everything [`craft_most`] and [`craft_fits`] read: the catalogs by
+/// their last change, the stocks and balances, the hold's load and
+/// capacity, and what the queue owes the hold. Two equal keys give the
+/// same counts.
+#[derive(Debug, PartialEq)]
+struct CraftMostKey {
+    recipes_changed: Tick,
+    items_changed: Tick,
+    stocks: CraftStocks,
+    load_g: (u64, u64),
+    pending_g: u64,
+}
+
+/// The counts the view read under one [`CraftMostKey`]: each listed
+/// recipe's [`craft_most`], and the picked recipe's [`craft_fits`] at one
+/// batch count. A frame whose key differs drops them, so a count is read
+/// again only after what it reads changed, the pane closed or not.
+#[derive(Debug, Default)]
+struct CraftMostCache {
+    key: Option<CraftMostKey>,
+    most: BTreeMap<RecipeDesignId, u32>,
+    fits: Option<(RecipeDesignId, u32, bool)>,
+}
+
+impl CraftMostCache {
+    /// Keep the counts read under `key`, else drop them for it.
+    fn observe(&mut self, key: CraftMostKey) {
+        if self.key.as_ref() != Some(&key) {
+            *self = Self {
+                key: Some(key),
+                ..default()
+            };
+        }
+    }
+
+    /// The [`craft_most`] of `recipe` under the observed key.
+    fn most(
+        &mut self,
+        recipes: &GameRecipes,
+        recipe: &RecipeDesign,
+        items: &GameItems,
+        site: &CraftSite,
+        pending_g: u64,
+    ) -> u32 {
+        if let Some(most) = self.most.get(&recipe.id) {
+            return *most;
+        }
+        let most = craft_most(recipes, recipe, items, site, pending_g);
+        self.most.insert(recipe.id.clone(), most);
+        most
+    }
+
+    /// The [`craft_fits`] of `batches` of `recipe` under the observed key.
+    fn fits(
+        &mut self,
+        recipes: &GameRecipes,
+        recipe: &RecipeDesign,
+        items: &GameItems,
+        site: &CraftSite,
+        pending_g: u64,
+        batches: u32,
+    ) -> bool {
+        if let Some((id, at, fits)) = &self.fits {
+            if *id == recipe.id && *at == batches {
+                return *fits;
+            }
+        }
+        let fits = craft_fits(recipes, recipe, items, site, pending_g, batches);
+        self.fits = Some((recipe.id.clone(), batches, fits));
+        fits
     }
 }
 
@@ -793,39 +879,152 @@ pub(crate) fn queue_pending_g(
         .sum()
 }
 
-/// The most batches of `recipe` the amount row offers at `site`: what
-/// [`craft_max`] covers, cut to the most whose outputs still fit the hold
-/// with the `pending_g` the queue owes it. A craft from the hold's own stock
-/// never grows the load, as no output outweighs its inputs; one from
-/// Storage, an own ship or the market does. Zero when one batch does not
-/// fit.
-pub(crate) fn batch_max(
+/// Whether a craft of `batches` batches of `recipe` may queue at `site`:
+/// [`plan_craft`] passes it and its outputs fit the hold once the queue
+/// lands the `pending_g` it owes. One plan.
+pub(crate) fn craft_fits(
+    recipes: &GameRecipes,
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    site: &CraftSite,
+    pending_g: u64,
+    batches: u32,
+) -> bool {
+    plan_craft(recipes, &[(recipe, batches)], &site.stocks)
+        .is_ok_and(|plan| hold_after_g(&plan, recipes, items, site, pending_g) <= site.load_g.1)
+}
+
+/// A batch count no [`craft_fits`] of `recipe` at `site` passes above,
+/// without planning. Each bound is one [`plan_craft`] or [`hold_after_g`]
+/// enforces:
+/// - [`CRAFT_BATCHES_MAX`], and 0 where the recipe runs in no mode.
+/// - The fee of the asked step: a plan pays at least its batches times it,
+///   and [`plan_craft`] refuses fees past the balance.
+/// - Each input: a plan uses no more of it than [`obtainable`] gives.
+/// - Room: the asked step's whole output lands, as no step of its chain
+///   feeds it, and the plan frees at most the mass of the hold stock it
+///   takes from. Skipped for an output of no mass.
+///
+/// An input count of 0, or an input or output count whose product with
+/// [`CRAFT_BATCHES_MAX`] overflows, bounds nothing: the planner needs none
+/// of it, or saturates it.
+fn craft_ceiling(
     recipes: &GameRecipes,
     recipe: &RecipeDesign,
     items: &GameItems,
     site: &CraftSite,
     pending_g: u64,
 ) -> u32 {
-    let fits = |batches| {
-        plan_craft(recipes, &[(recipe, batches)], &site.stocks)
-            .is_ok_and(|plan| hold_after_g(&plan, recipes, items, site, pending_g) <= site.load_g.1)
-    };
-    let most = craft_max(recipes, recipe, &site.stocks);
-    if most == 0 || !fits(1) {
+    let stocks = &site.stocks;
+    let station = stocks.station.as_ref();
+    let Some(mode) = recipe.mode_at(&stocks.ship, station) else {
         return 0;
+    };
+    let mut ceiling = u64::from(CRAFT_BATCHES_MAX);
+    let fee = recipe.site.fee_in(mode, site.waives(recipe));
+    if fee > 0 {
+        ceiling = ceiling.min(u64::from(stocks.own_cr) / u64::from(fee));
     }
-    // Past what the hold covers the load only grows with the batches, so
-    // the batches that fit run from 1 up to one count.
-    let (mut low, mut high) = (1, most);
-    while low < high {
-        let mid = (low + high).div_ceil(2);
-        if fits(mid) {
-            low = mid;
-        } else {
-            high = mid - 1;
+    let (mut known, mut open) = (BTreeMap::new(), BTreeSet::new());
+    for (item, count) in &recipe.inputs {
+        if *count == 0 || count.checked_mul(CRAFT_BATCHES_MAX).is_none() {
+            continue;
         }
+        let units = obtainable(recipes, stocks, item, &mut known, &mut open);
+        ceiling = ceiling.min(units / u64::from(*count));
     }
-    low
+    let count = recipe.output_count();
+    let out_g = items.design(recipe.output_item()).stack_mass_g(count);
+    if count.checked_mul(CRAFT_BATCHES_MAX).is_some() && out_g > 0 {
+        let freed_g: u128 = stocks.stocks.first().map_or(0, |hold| {
+            hold.iter()
+                .map(|(item, count)| u128::from(items.design(item).stack_mass_g(*count)))
+                .sum()
+        });
+        let room_g = (u128::from(site.load_g.1) + freed_g)
+            .saturating_sub(u128::from(site.load_g.0) + u128::from(pending_g));
+        ceiling = ceiling.min(u64::try_from(room_g / u128::from(out_g)).unwrap_or(u64::MAX));
+    }
+    u32::try_from(ceiling).expect("the ceiling is at most CRAFT_BATCHES_MAX")
+}
+
+/// An upper bound on the units of `item` one [`plan_craft`] at `stocks` can
+/// use, `u64::MAX` for none. A plan covers an input from the own stocks,
+/// then a step of a recipe that makes it here, then the market, and takes
+/// no more of a stock or an offer than it holds. A plan merges the steps of
+/// one recipe and refuses a merged step past [`CRAFT_BATCHES_MAX`], so each
+/// recipe that runs here and makes `item` adds at most that many batches
+/// times its output count, a leftover unit counted. Its batches times an
+/// input count is what the plan uses of that input, so the input's own
+/// bound bounds them too. Every such recipe counts, also one the planner
+/// skips to break a loop. An input count of 0, or one whose product with
+/// [`CRAFT_BATCHES_MAX`] overflows, bounds nothing: the planner needs none
+/// of it, or saturates it. An item already `open` lies on a recipe loop
+/// and bounds nothing. `known` keeps each bound found: one found while a
+/// loop was cut is looser, and still a bound for any caller.
+fn obtainable(
+    recipes: &GameRecipes,
+    stocks: &CraftStocks,
+    item: &ItemDesignId,
+    known: &mut BTreeMap<ItemDesignId, u64>,
+    open: &mut BTreeSet<ItemDesignId>,
+) -> u64 {
+    if let Some(units) = known.get(item) {
+        return *units;
+    }
+    if !open.insert(item.clone()) {
+        return u64::MAX;
+    }
+    let held: u64 = stocks
+        .stocks
+        .iter()
+        .filter_map(|stock| stock.get(item))
+        .map(|count| u64::from(*count))
+        .sum();
+    let market = stocks
+        .market
+        .get(item)
+        .map_or(0, |offer| u64::from(offer.stock));
+    let mut units = held.saturating_add(market);
+    for maker in recipes.iter().filter(|recipe| {
+        recipe.output_item() == item
+            && recipe
+                .mode_at(&stocks.ship, stocks.station.as_ref())
+                .is_some()
+    }) {
+        let mut batches = u64::from(CRAFT_BATCHES_MAX);
+        for (input, count) in &maker.inputs {
+            if *count == 0 || count.checked_mul(CRAFT_BATCHES_MAX).is_none() {
+                continue;
+            }
+            let have = obtainable(recipes, stocks, input, known, open);
+            batches = batches.min(have / u64::from(*count));
+        }
+        units = units.saturating_add(batches * u64::from(maker.output_count().max(1)));
+    }
+    open.remove(item);
+    known.insert(item.clone(), units);
+    units
+}
+
+/// The most batches of `recipe` a craft may queue at `site` with the
+/// `pending_g` the queue owes the hold: the largest count [`craft_fits`]
+/// passes, 0 for none. A refused count can lie under a passing one: more
+/// batches from the hold free more room than their outputs take, and an
+/// input can come from Storage first and from a sub-craft out of the hold
+/// past it. So each count from [`craft_ceiling`] down is tried until one
+/// passes: at most that many plans.
+pub(crate) fn craft_most(
+    recipes: &GameRecipes,
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    site: &CraftSite,
+    pending_g: u64,
+) -> u32 {
+    (1..=craft_ceiling(recipes, recipe, items, site, pending_g))
+        .rev()
+        .find(|batches| craft_fits(recipes, recipe, items, site, pending_g, *batches))
+        .unwrap_or(0)
 }
 
 /// Units of `item` the steps of `queue` still owe the hold: each step that
@@ -2438,9 +2637,11 @@ pub(crate) fn update_craft_view(
     if !craft {
         return;
     }
-    let (Some(items), Some(recipes)) = (items.as_deref(), recipes.as_deref()) else {
+    let (Some(items), Some(recipes)) = (items, recipes) else {
         return;
     };
+    let (items_changed, recipes_changed) = (items.last_changed(), recipes.last_changed());
+    let (items, recipes) = (&*items, &*recipes);
     let Some(site) = player_site(&ships, &q_player, &stations) else {
         return;
     };
@@ -2451,11 +2652,19 @@ pub(crate) fn update_craft_view(
         descending: runtime.descending,
     };
     let player_queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
+    let pending_g = player_queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    runtime.most.observe(CraftMostKey {
+        recipes_changed,
+        items_changed,
+        stocks: site.stocks.clone(),
+        load_g: site.load_g,
+        pending_g,
+    });
     let rows = sorted_rows(
         shown
             .iter()
             .map(|recipe| {
-                let most = craft_most(recipes, recipe, items, &site, player_queue);
+                let most = runtime.most.most(recipes, recipe, items, &site, pending_g);
                 recipe_row(recipe, items, &site, most)
             })
             .collect(),
@@ -2473,11 +2682,17 @@ pub(crate) fn update_craft_view(
         .picked_recipe()
         .map(|selected| recipes.design(selected));
     runtime.max_batches = picked.map_or(0, |recipe| {
-        craft_most(recipes, recipe, items, &site, player_queue)
+        runtime.most.most(recipes, recipe, items, &site, pending_g)
     });
     if picked.is_some() {
         runtime.batches = craft_amount(runtime.batches.max(1), runtime.max_batches).value;
     }
+    runtime.ready = picked.is_some_and(|recipe| {
+        runtime.batches > 0
+            && runtime
+                .most
+                .fits(recipes, recipe, items, &site, pending_g, runtime.batches)
+    });
 
     let table = TableView {
         rows,
@@ -2530,10 +2745,7 @@ pub(crate) fn update_craft_view(
             recipe,
             items,
             &site,
-            (
-                runtime.batches.max(1),
-                craft_gate(runtime.batches, runtime.max_batches) == VerbGate::Ready,
-            ),
+            (runtime.batches.max(1), runtime.ready),
             &ship_name,
         )
     });
@@ -2636,14 +2848,14 @@ pub(crate) fn sync_craft_view(
             }
         }
     }
-    // `max_batches` is this frame's `craft_most`: 0 with no recipe picked.
-    let gate = craft_gate(runtime.batches, runtime.max_batches);
+    // `ready` is this frame's `craft_fits`: false with no recipe picked.
+    let gate = craft_gate(runtime.ready);
     for mut make in &mut q_make {
         make.set_if_neq(gate.clone());
     }
 }
 
-/// The batch amount row for `batches` of the [`batch_max`] `max`:
+/// The batch amount row for `batches` of the [`craft_most`] `max`:
 /// from 1 to `max`, or `0 / 0`, a short row, when `max` is 0.
 pub(crate) fn craft_amount(batches: u32, max: u32) -> Amount {
     if max == 0 {
@@ -2662,7 +2874,7 @@ pub(crate) fn craft_amount(batches: u32, max: u32) -> Amount {
 }
 
 /// Take a move of the amount row as the batch count. The row clamps it from
-/// 1 to the [`batch_max`], and the kit row ticks.
+/// 1 to the [`craft_most`], and the kit row ticks.
 fn on_craft_amount(changed: On<AmountChanged>, mut runtime: ResMut<CraftRuntime>) {
     let batches = craft_amount(changed.value, runtime.max_batches).value;
     if runtime.batches != batches {
@@ -2696,38 +2908,23 @@ fn on_craft_start(
     );
 }
 
-/// The most batches of `recipe` a craft may queue now at `site`, with what
-/// the player's `queue` owes the hold: the [`batch_max`]. The one limit the
-/// amount row's top, Craft, the row gestures and
-/// [`apply_craft_start_commands`] read; 0 lets no craft of it start.
-pub(crate) fn craft_most(
-    recipes: &GameRecipes,
-    recipe: &RecipeDesign,
-    items: &GameItems,
-    site: &CraftSite,
-    queue: Option<&ShipCraftQueue>,
-) -> u32 {
-    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
-    batch_max(recipes, recipe, items, site, pending_g)
-}
-
-/// The gate of a craft of `batches` batches while [`craft_most`] reads
-/// `most`: Ready from 1 to `most`, else Disabled. So `0 / 0` passes
-/// nothing.
-fn craft_gate(batches: u32, most: u32) -> VerbGate {
-    if (1..=most).contains(&batches) {
+/// Craft's gate for a count whose [`craft_fits`] reads `fits`: Ready only
+/// for a count that queues. A count under the most can still be refused.
+fn craft_gate(fits: bool) -> VerbGate {
+    if fits {
         VerbGate::Ready
     } else {
         VerbGate::Disabled
     }
 }
 
-/// Write a [`CraftStartCommand`] for `batches` batches of `recipe`, or for
-/// its [`craft_most`] with `None`, while [`craft_gate`] reads Ready against
-/// the live `site` and queue: Craft's press, a double click on a recipe row
-/// (one batch) and a Shift+click (the most). No site, or a gate that does
-/// not pass, writes nothing. [`apply_craft_start_commands`] reads the same
-/// gate again and plans the craft.
+/// Write a [`CraftStartCommand`] for `batches` batches of `recipe` while
+/// they pass [`craft_fits`] against the live `site` and queue, or for its
+/// [`craft_most`] with `None`, read on demand: Craft's press, a double
+/// click on a recipe row (one batch) and a Shift+click (the most). No site,
+/// a count that does not fit, or a most of 0 writes nothing.
+/// [`apply_craft_start_commands`] plans the command once more and applies
+/// that plan.
 fn start_craft(
     recipes: &GameRecipes,
     site: Option<&CraftSite>,
@@ -2741,9 +2938,14 @@ fn start_craft(
         return;
     };
     let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
-    let most = craft_most(recipes, design, items, site, queue);
-    let batches = batches.unwrap_or(most);
-    if craft_gate(batches, most) == VerbGate::Ready {
+    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    let batches = match batches {
+        Some(batches) => {
+            craft_fits(recipes, design, items, site, pending_g, batches).then_some(batches)
+        }
+        None => Some(craft_most(recipes, design, items, site, pending_g)).filter(|most| *most > 0),
+    };
+    if let Some(batches) = batches {
         starts.write(CraftStartCommand {
             ask: CraftAskType::Recipe {
                 recipe: recipe.clone(),
@@ -2760,8 +2962,9 @@ fn start_craft(
 /// are disabled on the same checks, so a refusal here means the stocks
 /// changed between the draw and the press.
 ///
-/// The Craft panel's Craft plans its recipe by [`plan_craft`]. The Hull
-/// catalogue's Craft plans its section's [`PartsBuild`] again from Place's
+/// The Craft panel's Craft plans its recipe once by [`plan_craft`], checks
+/// that plan's outputs against the hold as [`craft_fits`] does, and applies
+/// that same plan. The Hull catalogue's Craft plans its section's [`PartsBuild`] again from Place's
 /// live sources and the live queue, so a second press for parts already
 /// queued finds nothing to build and queues nothing.
 ///
@@ -2801,15 +3004,23 @@ pub(crate) fn apply_craft_start_commands(
                     continue;
                 };
                 let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
-                let most = craft_most(recipes, recipe, ships.items(), &site, queue);
-                if craft_gate(*batches, most) == VerbGate::Ready {
-                    plan_craft(recipes, &[(recipe, *batches)], &site.stocks)
-                        .map_err(|refusal| format!("{} refused: {refusal:?}", recipe.id))
-                } else {
-                    Err(format!(
-                        "{} refused: {batches} batches past the most, {most}",
-                        recipe.id
-                    ))
+                let pending_g =
+                    queue.map_or(0, |queue| queue_pending_g(queue, recipes, ships.items()));
+                // The one plan the command reads: the hold check and the
+                // queue below take this plan, as `craft_fits` would.
+                match plan_craft(recipes, &[(recipe, *batches)], &site.stocks) {
+                    Ok(plan) => {
+                        let after_g = hold_after_g(&plan, recipes, ships.items(), &site, pending_g);
+                        if after_g <= site.load_g.1 {
+                            Ok(plan)
+                        } else {
+                            Err(format!(
+                                "{} refused: {batches} batches leave {after_g} g in a hold of {} g",
+                                recipe.id, site.load_g.1
+                            ))
+                        }
+                    }
+                    Err(refusal) => Err(format!("{} refused: {refusal:?}", recipe.id)),
                 }
             }
             CraftAskType::SectionParts { prototype } => {
