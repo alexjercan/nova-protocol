@@ -1,6 +1,7 @@
 //! The icon masks the interface panes draw: one silhouette per section
 //! family, per kind of map body, per item category, per chart mark, per
-//! job kind and per start role shape, plus the credit and pen marks.
+//! job kind and per start role shape, plus the credit and pen marks and the
+//! hatch tile.
 //!
 //! Each mask is a white shape whose alpha is its coverage, drawn once at
 //! startup and tinted by the theme where it is shown, so a theme change never
@@ -11,6 +12,7 @@
 
 use bevy::{
     asset::RenderAssetUsages,
+    image::ImageSampler,
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
@@ -83,6 +85,7 @@ pub struct InterfaceIcons {
     pub(crate) roles: [Handle<Image>; ROLE_ICONS.len()],
     pub(crate) credit: Handle<Image>,
     pub(crate) pen: Handle<Image>,
+    pub(crate) hatch: Handle<Image>,
 }
 
 impl InterfaceIcons {
@@ -126,6 +129,12 @@ impl InterfaceIcons {
         self.pen.clone()
     }
 
+    /// The hatch tile: diagonal stripes, bottom left to top right, that a
+    /// tiled image repeats seamlessly.
+    pub(crate) fn hatch(&self) -> Handle<Image> {
+        self.hatch.clone()
+    }
+
     /// Default handles for every mask, for tests that build pane markup
     /// without drawing images.
     #[cfg(test)]
@@ -139,6 +148,7 @@ impl InterfaceIcons {
             roles: std::array::from_fn(|_| Handle::default()),
             credit: Handle::default(),
             pen: Handle::default(),
+            hatch: Handle::default(),
         }
     }
 }
@@ -1026,6 +1036,38 @@ fn icon_mask(images: &mut Assets<Image>, coverage: impl Fn(Vec2, f32) -> f32) ->
     ))
 }
 
+/// Hatch tile edge and stripe period, in texels.
+const HATCH_TEXELS: u32 = 8;
+
+/// Draw the hatch tile: half of each period along x + y is a stripe. Nearest
+/// sampling keeps the edges sharp where a tiled image repeats it.
+fn hatch_mask(images: &mut Assets<Image>) -> Handle<Image> {
+    let mut data = Vec::with_capacity((HATCH_TEXELS * HATCH_TEXELS * 4) as usize);
+    for y in 0..HATCH_TEXELS {
+        for x in 0..HATCH_TEXELS {
+            let alpha = if (x + y) % HATCH_TEXELS < HATCH_TEXELS / 2 {
+                255
+            } else {
+                0
+            };
+            data.extend_from_slice(&[255, 255, 255, alpha]);
+        }
+    }
+    let mut image = Image::new(
+        Extent3d {
+            width: HATCH_TEXELS,
+            height: HATCH_TEXELS,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    image.sampler = ImageSampler::nearest();
+    images.add(image)
+}
+
 /// Draw every icon mask once.
 pub fn init_interface_icons(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
     commands.insert_resource(InterfaceIcons {
@@ -1039,6 +1081,7 @@ pub fn init_interface_icons(mut commands: Commands, mut images: ResMut<Assets<Im
         roles: ROLE_ICONS.map(|icon| icon_mask(&mut images, |p, px| role_coverage(icon, p, px))),
         credit: icon_mask(&mut images, credit_coverage),
         pen: icon_mask(&mut images, pen_coverage),
+        hatch: hatch_mask(&mut images),
     });
 }
 

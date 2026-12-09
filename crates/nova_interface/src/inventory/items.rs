@@ -440,7 +440,6 @@ pub(crate) enum DraftFigureType {
 /// holds the item detail or the Craft panel over the one In progress panel.
 /// `fit_inventory_pane` shows and sizes them.
 pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
-    let _ = icons;
     body.spawn((
         InventoryPaneMarker,
         Name::new(INVENTORY_PANE),
@@ -488,7 +487,7 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                             ..default()
                         },
                     ));
-                    spawn_strip_block(panel);
+                    spawn_strip_block(panel, icons);
                     // `place_loot_row` fills and shows it.
                     panel.spawn((
                         LootRow,

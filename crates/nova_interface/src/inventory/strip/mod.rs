@@ -7,9 +7,12 @@
 //! column, a label column and a value column. Its rows: Strip beside the
 //! whole strip and its time, the running section, the sections taken, under
 //! them one tile per part that names what the strip recovered so far over
-//! what it plans to give, Take all beside the Cargo meter (the hold with the
-//! mass still to come), and Take credits beside the wreck's balance
-//! ([`place_loot_row`]). Every meter's bar shares one grid track, so the
+//! what it plans to give, Take all beside the Cargo meter, and Take credits
+//! beside the wreck's balance ([`place_loot_row`]). The Cargo meter stacks
+//! the player's hold, the wreck's cargo and the parts still to come in hold
+//! order up to the capacity, and outlines past a capacity mark the mass
+//! that would not fit ([`cargo_meter`]). Its legend stands in the figure
+//! column while the lists stand side by side, else in a row under the bar. Every meter's bar shares one grid track, so the
 //! bars are one width; they shrink together where the figures need the
 //! room. While one list shows
 //! (`InventoryLayoutType::OneList` or `OneColumn`), the block stands over the Target list only: over the Ship
@@ -23,11 +26,13 @@
 //! [`HullStripJob`] on the player ship. When that take would leave anything
 //! behind, at the player's own dead station, or while a hull the player owns
 //! is parked at the partner, the strip does not start and nothing moves: the
-//! button is disabled by the same rule. A hold short of room paints the Cargo
-//! meter in the danger tone; the other two causes have no sign in the pane,
-//! so the disabled button carries a tag word (`OWN STATION`,
-//! `OWN SHIP PARKED`) through its [`VerbGate`]. The block writes no result line: the meters, the part
-//! tiles and the hold show a strip start, run and end.
+//! button is disabled by the same rule. A hold short of room shows as the
+//! Cargo meter's Over by; that and a wreck balance the player's credits
+//! cannot hold are named in the button's hover. The other two causes have no
+//! sign in the pane, so the disabled button carries a tag word
+//! (`OWN STATION`, `OWN SHIP PARKED`) through its [`VerbGate`]. The block
+//! writes no result line: the meters, the part tiles and the hold show a
+//! strip start, run and end.
 //! [`advance_hull_strip`] runs the job on the game clock, with the pane open
 //! or shut, so the player starts it and flies on; the TAB interface's pause
 //! holds it like any other game work.
@@ -70,9 +75,12 @@ use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{button, metrics, text, TextRole, VerbGate},
+    prelude::{button, metrics, text, text_toned, TextRole, VerbGate},
     theme::UiColorType,
-    widget::{ButtonCueType, ButtonSpec, ThemedBorder, ThemedFill, ThemedRadius, ThemedText},
+    widget::{
+        ButtonCueType, ButtonSpec, ThemedBorder, ThemedFill, ThemedImageTint, ThemedRadius,
+        ThemedText, Tooltip,
+    },
 };
 
 use super::{
@@ -113,8 +121,7 @@ pub(crate) enum StripBlockField {
     Step,
     /// Sections taken over the hull's sections.
     Sections,
-    /// The hold, used over capacity, with the mass still to come or a held
-    /// section's need.
+    /// The narrow Cargo figure: the hold after the strip over its capacity.
     Cargo,
 }
 
@@ -124,7 +131,133 @@ pub(crate) enum StripBlockFill {
     Total,
     Step,
     Sections,
-    Cargo,
+}
+
+/// A part of the Cargo meter: a segment of its bar, and the legend weight
+/// of the same name.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum StripCargoPart {
+    /// The player's hold now.
+    Onboard,
+    /// The wreck's hold, and a dead station's storage, now.
+    Target,
+    /// The parts the strip plans to give from here.
+    Salvage,
+    /// The room left after them.
+    Free,
+    /// The mass past the capacity.
+    Over,
+    /// The capacity: the mark on the bar, shown while over.
+    Capacity,
+}
+
+/// Which form of the Cargo legend a node belongs to: the wide form in the
+/// figure column while the lists stand side by side
+/// (`InventoryLayoutType::Lists`), else the narrow form of a total figure
+/// and a row of chips under the bar.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum StripCargoLegend {
+    Wide,
+    Narrow,
+}
+
+/// A legend weight text of the Cargo meter.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct StripCargoWeight(StripCargoPart);
+
+/// A Cargo legend node shown only while the meter is over capacity, in the
+/// legend form it belongs to.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct StripCargoOver(StripCargoLegend);
+
+/// The node under the Total figure that carries a held section's need as
+/// its hover.
+#[derive(Component)]
+pub(crate) struct StripHeldHint;
+
+/// The Cargo meter's figures, in grams. Each part counts what fits of it in
+/// hold order (Onboard, Target, Salvage) up to the capacity.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct StripCargoMeter {
+    pub(crate) onboard_g: u64,
+    pub(crate) target_g: u64,
+    pub(crate) salvage_g: u64,
+    pub(crate) capacity_g: u64,
+    /// Onboard, Target and Salvage summed.
+    pub(crate) total_g: u64,
+    /// The capacity left after the total, zero when over.
+    pub(crate) free_g: u64,
+    /// The total past the capacity, zero when it fits.
+    pub(crate) over_g: u64,
+}
+
+impl StripCargoMeter {
+    /// The bar's scale: the capacity, or the total when it is larger.
+    fn scale_g(&self) -> u64 {
+        self.capacity_g.max(self.total_g)
+    }
+
+    /// The grams `part` draws on the bar.
+    fn bar_g(&self, part: StripCargoPart) -> u64 {
+        let fit_onboard = self.onboard_g.min(self.capacity_g);
+        let fit_target = self.target_g.min(self.capacity_g - fit_onboard);
+        let fit_salvage = self
+            .salvage_g
+            .min(self.capacity_g - fit_onboard - fit_target);
+        match part {
+            StripCargoPart::Onboard => fit_onboard,
+            StripCargoPart::Target => fit_target,
+            StripCargoPart::Salvage => fit_salvage,
+            StripCargoPart::Free => self.free_g,
+            StripCargoPart::Over => self.over_g,
+            StripCargoPart::Capacity => 0,
+        }
+    }
+
+    /// The share of the bar `part` takes; for the capacity mark, its place.
+    fn share(&self, part: StripCargoPart) -> f32 {
+        let scale = self.scale_g();
+        if scale == 0 {
+            return 0.0;
+        }
+        let grams = match part {
+            StripCargoPart::Capacity => self.capacity_g,
+            _ => self.bar_g(part),
+        };
+        grams as f32 / scale as f32
+    }
+
+    /// The legend weight of `part`.
+    fn weight_g(&self, part: StripCargoPart) -> u64 {
+        match part {
+            StripCargoPart::Onboard => self.onboard_g,
+            StripCargoPart::Target => self.target_g,
+            StripCargoPart::Salvage => self.salvage_g,
+            StripCargoPart::Free => self.free_g,
+            StripCargoPart::Over => self.over_g,
+            StripCargoPart::Capacity => self.capacity_g,
+        }
+    }
+}
+
+/// The Cargo meter of a hold holding `onboard_g` of `capacity_g`, with the
+/// wreck's `target_g` and the strip's `salvage_g` still to come.
+pub(crate) fn cargo_meter(
+    onboard_g: u64,
+    target_g: u64,
+    salvage_g: u64,
+    capacity_g: u64,
+) -> StripCargoMeter {
+    let total_g = onboard_g + target_g + salvage_g;
+    StripCargoMeter {
+        onboard_g,
+        target_g,
+        salvage_g,
+        capacity_g,
+        total_g,
+        free_g: capacity_g.saturating_sub(total_g),
+        over_g: total_g.saturating_sub(capacity_g),
+    }
 }
 
 /// A cell of the running section's row, shown while a strip job exists.
@@ -164,7 +297,8 @@ pub(crate) struct StripYieldTile {
 }
 
 /// The Strip button: hidden while a strip runs or the partner is not a wreck,
-/// disabled with a tooltip while the loot it takes first has no room.
+/// disabled while the loot it takes first does not fit, with the cause as
+/// its hover.
 #[derive(Component)]
 pub(crate) struct StripBlockButton;
 
@@ -432,8 +566,9 @@ pub(crate) fn plan_strip_press<'a>(
 }
 
 /// How Strip answers a `refusal`: hidden where no strip can happen,
-/// disabled for a hold short of room (the Cargo meter shows it), and tagged
-/// for a cause with no sign in the pane.
+/// disabled for a hold or a balance short of room (the Cargo meter shows the
+/// hold, the button's hover names both), and tagged for a cause with no sign
+/// in the pane.
 fn strip_gate(refusal: HullStripRefusalType) -> VerbGate {
     match refusal {
         HullStripRefusalType::OwnedStation => VerbGate::Tagged("OWN STATION"),
@@ -506,8 +641,9 @@ fn yield_tiles(
 /// a grid of the action, label, bar and figure tracks, in rows of Strip and
 /// the Total meter, the Step meter shown while a strip runs, the Sections
 /// meter, the part tiles under its bar, the Take all slot and the Cargo
-/// meter, and the Take credits slot and the balance slot.
-pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands) {
+/// meter, the narrow Cargo legend's row, and the Take credits slot and the
+/// balance slot.
+pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
     panel
         .spawn((
             StripBlock,
@@ -543,6 +679,7 @@ pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands) {
                     button(ButtonSpec::control("Strip").primary()),
                     VerbGate::Hidden,
                     ButtonCueType::Owned,
+                    Tooltip::default(),
                 ))
                 .observe(on_strip_button);
             });
@@ -576,12 +713,7 @@ pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands) {
                 },
             ));
             block.spawn((StripLootSlot(LootPartType::TakeAll), action_slot()));
-            spawn_meter_cells(
-                block,
-                "Cargo",
-                StripBlockFill::Cargo,
-                StripBlockField::Cargo,
-            );
+            spawn_cargo_cells(block, icons);
             block.spawn((
                 StripLootSlot(LootPartType::TakeCredits),
                 StripCreditsRow,
@@ -652,30 +784,297 @@ fn spawn_meter_cells(
             ));
         })
         .id();
-    let mut value = block.spawn((
+    let value = (
         field,
         text("", TextRole::Value),
         TextLayout::new(Justify::Right, LineBreak::NoWrap),
-        Node {
+    );
+    let figure = if field == StripBlockField::Time {
+        // The hover sits on a node over the text: a text node with a child
+        // lays out at zero size.
+        block
+            .spawn((
+                StripHeldHint,
+                Tooltip::default(),
+                Pickable {
+                    should_block_lower: false,
+                    is_hoverable: true,
+                },
+                Node {
+                    justify_self: JustifySelf::End,
+                    ..default()
+                },
+            ))
+            .with_child((value, Name::new(INVENTORY_STRIP_PROGRESS)))
+            .id()
+    } else {
+        block
+            .spawn((
+                value,
+                Node {
+                    justify_self: JustifySelf::End,
+                    ..default()
+                },
+            ))
+            .id()
+    };
+    [label, bar, figure]
+}
+
+/// The Cargo row's label, bar and figure cells, then the narrow legend's
+/// row under the bar. The bar holds one segment per [`StripCargoPart`] in
+/// hold order and the capacity mark; it does not clip, so the mark stands
+/// over and under it. The figure cell holds the narrow total figure and the
+/// wide legend.
+fn spawn_cargo_cells(block: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
+    block.spawn((
+        text("Cargo", TextRole::Label),
+        TextLayout::new(Justify::Left, LineBreak::NoWrap),
+    ));
+    block
+        .spawn((
+            Name::new("StripCargoBar"),
+            Node {
+                height: Val::Px(8.0),
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            ThemedFill::alpha(UiColorType::TextSecondary, 0.25),
+        ))
+        .with_children(|track| {
+            for part in [
+                StripCargoPart::Onboard,
+                StripCargoPart::Target,
+                StripCargoPart::Salvage,
+                StripCargoPart::Free,
+                StripCargoPart::Over,
+            ] {
+                let mut segment = track.spawn((
+                    part,
+                    Name::new(format!("StripCargo{part:?}")),
+                    // Shrinkable, so a part's 2 px floor takes its room from
+                    // the others and the bar stays at its track's width.
+                    Node {
+                        width: Val::Percent(0.0),
+                        height: Val::Percent(100.0),
+                        ..default()
+                    },
+                ));
+                cargo_swatch_paint(&mut segment, part, icons);
+            }
+            track.spawn((
+                StripCargoPart::Capacity,
+                Name::new("StripCargoCapacity"),
+                Node {
+                    display: Display::None,
+                    position_type: PositionType::Absolute,
+                    width: Val::Px(2.0),
+                    top: Val::Px(-3.0),
+                    bottom: Val::Px(-3.0),
+                    margin: UiRect::left(Val::Px(-1.0)),
+                    ..default()
+                },
+                BackgroundColor(Color::NONE),
+                ThemedFill::new(UiColorType::DangerText),
+            ));
+        });
+    block
+        .spawn(Node {
             justify_self: JustifySelf::End,
             ..default()
-        },
-    ));
-    if field == StripBlockField::Time {
-        value.insert(Name::new(INVENTORY_STRIP_PROGRESS));
+        })
+        .with_children(|figure| {
+            figure.spawn((
+                StripBlockField::Cargo,
+                StripCargoLegend::Narrow,
+                text("", TextRole::Value),
+                TextLayout::new(Justify::Right, LineBreak::NoWrap),
+            ));
+            figure
+                .spawn((
+                    StripCargoLegend::Wide,
+                    Name::new("StripCargoLegend"),
+                    Node {
+                        display: Display::Grid,
+                        grid_template_columns: vec![GridTrack::auto(); 6],
+                        align_items: AlignItems::Center,
+                        column_gap: Val::Px(metrics::GAP_S),
+                        row_gap: Val::Px(2.0),
+                        ..default()
+                    },
+                ))
+                .with_children(|legend| {
+                    for (part, label) in [
+                        (StripCargoPart::Onboard, "Onboard"),
+                        (StripCargoPart::Target, "Target cargo"),
+                        (StripCargoPart::Salvage, "Salvage est."),
+                        (StripCargoPart::Free, "Free after"),
+                        (StripCargoPart::Over, "Over by"),
+                        (StripCargoPart::Capacity, "Capacity"),
+                    ] {
+                        let over = part == StripCargoPart::Over;
+                        let mut swatch = legend.spawn(cargo_swatch_node());
+                        cargo_swatch_paint(&mut swatch, part, icons);
+                        if over {
+                            swatch.insert(StripCargoOver(StripCargoLegend::Wide));
+                        }
+                        let mut name = legend.spawn(cargo_legend_label(label, over));
+                        if over {
+                            name.insert(StripCargoOver(StripCargoLegend::Wide));
+                        }
+                        let mut weight = legend.spawn(cargo_legend_weight(part, over));
+                        weight.insert(Node {
+                            justify_self: JustifySelf::End,
+                            margin: UiRect::right(Val::Px(metrics::GAP_L)),
+                            ..default()
+                        });
+                        if over {
+                            weight.insert(StripCargoOver(StripCargoLegend::Wide));
+                        }
+                    }
+                });
+        });
+    block.spawn((StripCargoLegend::Narrow, Node::default()));
+    block
+        .spawn((
+            StripCargoLegend::Narrow,
+            Name::new("StripCargoChips"),
+            Node {
+                grid_column: GridPlacement::span(3),
+                min_width: Val::Px(0.0),
+                flex_direction: FlexDirection::Row,
+                flex_wrap: FlexWrap::Wrap,
+                column_gap: Val::Px(metrics::GAP_L),
+                row_gap: Val::Px(2.0),
+                ..default()
+            },
+        ))
+        .with_children(|chips| {
+            for (part, label) in [
+                (StripCargoPart::Onboard, "Onboard"),
+                (StripCargoPart::Target, "Target cargo"),
+                (StripCargoPart::Salvage, "Salvage est."),
+                (StripCargoPart::Free, "Free after"),
+                (StripCargoPart::Over, "Over by"),
+            ] {
+                let over = part == StripCargoPart::Over;
+                let mut chip = chips.spawn(Node {
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(metrics::GAP_S),
+                    ..default()
+                });
+                if over {
+                    chip.insert(StripCargoOver(StripCargoLegend::Narrow));
+                }
+                chip.with_children(|chip| {
+                    let mut swatch = chip.spawn(cargo_swatch_node());
+                    cargo_swatch_paint(&mut swatch, part, icons);
+                    chip.spawn(cargo_legend_label(label, over));
+                    chip.spawn(cargo_legend_weight(part, over));
+                });
+            }
+        });
+}
+
+/// A Cargo legend swatch's box.
+fn cargo_swatch_node() -> Node {
+    Node {
+        width: Val::Px(10.0),
+        height: Val::Px(10.0),
+        flex_shrink: 0.0,
+        ..default()
     }
-    [label, bar, value.id()]
+}
+
+/// Paint `node` as `part` draws on the Cargo bar: the hold now in Accent,
+/// the wreck's cargo in Info, the salvage estimate hatched in Nominal
+/// greens, the free room as the bare track, and the overflow as a Danger
+/// outline with no fill. The capacity has no swatch.
+fn cargo_swatch_paint(node: &mut EntityCommands, part: StripCargoPart, icons: &InterfaceIcons) {
+    let fill = |color| (BackgroundColor(Color::NONE), ThemedFill::new(color));
+    match part {
+        StripCargoPart::Onboard => {
+            node.insert(fill(UiColorType::Accent));
+        }
+        StripCargoPart::Target => {
+            node.insert(fill(UiColorType::Info));
+        }
+        StripCargoPart::Salvage => {
+            node.insert(fill(UiColorType::NominalDark))
+                .entry::<Node>()
+                .and_modify(|mut node| node.overflow = Overflow::clip());
+            node.with_child((
+                ImageNode::new(icons.hatch()).with_mode(NodeImageMode::Tiled {
+                    tile_x: true,
+                    tile_y: true,
+                    stretch_value: 1.0,
+                }),
+                ThemedImageTint::new(UiColorType::NominalLight),
+                Node {
+                    width: Val::Percent(100.0),
+                    height: Val::Percent(100.0),
+                    ..default()
+                },
+            ));
+        }
+        StripCargoPart::Free => {
+            node.insert((
+                BackgroundColor(Color::NONE),
+                ThemedFill::alpha(UiColorType::TextSecondary, 0.25),
+            ));
+        }
+        StripCargoPart::Over => {
+            node.insert((
+                BorderColor::all(Color::NONE),
+                ThemedBorder::new(UiColorType::Danger),
+            ))
+            .entry::<Node>()
+            .and_modify(|mut node| node.border = UiRect::all(Val::Px(2.0)));
+        }
+        StripCargoPart::Capacity => {}
+    }
+}
+
+/// A Cargo legend label, in Danger for the Over by entry.
+fn cargo_legend_label(label: &'static str, over: bool) -> impl Bundle {
+    let color = if over {
+        UiColorType::Danger
+    } else {
+        UiColorType::TextSecondary
+    };
+    (
+        text_toned(label, TextRole::Label, color),
+        TextLayout::new(Justify::Left, LineBreak::NoWrap),
+    )
+}
+
+/// A Cargo legend weight that [`update_strip_block`] writes, in Danger for
+/// the Over by entry.
+fn cargo_legend_weight(part: StripCargoPart, over: bool) -> impl Bundle {
+    let color = if over {
+        UiColorType::Danger
+    } else {
+        UiColorType::Text
+    };
+    (
+        StripCargoWeight(part),
+        text_toned("", TextRole::Label, color),
+        TextLayout::new(Justify::Right, LineBreak::NoWrap),
+    )
 }
 
 /// Keep the strip block on the docked partner and the running job: shown only
 /// at a wreck, and while one list shows only over the Target list; the Strip
 /// button while no strip runs, disabled while [`plan_strip_press`] refuses
 /// for room, at the player's own station or for
-/// a parked hull the player owns, the four meters, and the part tiles. A hold
-/// short of room for the take paints the Cargo meter in Danger; the other two
-/// refusals tag the button through its [`VerbGate`]. A held strip reads `Cargo full` on the
-/// Total row and shows the mass its section needs as the Cargo row's `+`, both in
-/// Danger.
+/// a parked hull the player owns, the four meters, and the part tiles. The
+/// Cargo meter reads [`cargo_meter`] of the player's hold, the wreck's cargo
+/// and the plan from here, in the wide legend while the lists stand side by
+/// side, else in the narrow one. A refusal for room names its cause, the
+/// wreck cargo over capacity or a balance the player's credits cannot hold,
+/// as the button's hover; the other two refusals tag the button through its
+/// [`VerbGate`]. A held strip reads `Cargo full` on the Total row in Danger,
+/// with its section's need and the room free now as that figure's hover.
 #[expect(
     clippy::type_complexity,
     reason = "the block, its texts, its button, its fills and its tiles"
@@ -691,7 +1090,7 @@ pub(crate) fn update_strip_block(
     site: StripSite,
     ships: InventoryShips,
     mut commands: Commands,
-    mut q_button: Query<&mut VerbGate, With<StripBlockButton>>,
+    mut q_button: Query<(&mut VerbGate, &mut Tooltip), With<StripBlockButton>>,
     q_job: Query<&HullStripJob, With<PlayerSpaceshipMarker>>,
     mut q_field: Query<(&StripBlockField, &mut Text, &mut ThemedText)>,
     mut q_fill: Query<(&StripBlockFill, &mut Node, &mut ThemedFill)>,
@@ -701,8 +1100,12 @@ pub(crate) fn update_strip_block(
             Or<(With<StripBlock>, With<StripStepRow>)>,
             Without<StripBlockFill>,
             Without<StripBlockButton>,
+            Without<StripCargoPart>,
+            Without<StripCargoLegend>,
+            Without<StripCargoOver>,
         ),
     >,
+    mut cargo_nodes: StripCargoNodes,
     mut q_tiles: Query<(Entity, &mut StripYieldTiles)>,
 ) {
     let Some(items) = items else {
@@ -719,15 +1122,13 @@ pub(crate) fn update_strip_block(
         .as_ref()
         .err()
         .map_or(VerbGate::Ready, |refusal| strip_gate(*refusal));
-    for mut button in &mut q_button {
-        if *button != gate {
-            *button = gate.clone();
-        }
-    }
     // Each meter as (fill share, fill colour, text, text colour).
     let empty = (0.0, UiColorType::Accent, String::new(), UiColorType::Text);
     let (mut total, mut step, mut sections, mut cargo) =
         (empty.clone(), empty.clone(), empty.clone(), empty);
+    let mut meter = cargo_meter(0, 0, 0, 0);
+    let mut refusal_hint = String::new();
+    let mut held_hint = String::new();
     let mut tiles = Vec::new();
     if let (Some(partner), Some(hull), Some(player)) = (&partner, &hull, player) {
         let strip = hull.plan();
@@ -782,49 +1183,67 @@ pub(crate) fn update_strip_block(
             UiColorType::Text,
         );
         let (_, own, _, _) = ships.ship(player);
-        let used_g = own.used_g(&items);
-        let capacity_g = own.capacity_g();
-        let share = if capacity_g > 0 {
-            (used_g as f32 / capacity_g as f32).min(1.0)
-        } else {
-            1.0
+        let stacks_g = |stacks: &BTreeMap<ItemDesignId, u32>| -> u64 {
+            stacks
+                .iter()
+                .map(|(item, &count)| items.design(item).stack_mass_g(count))
+                .sum()
         };
-        let used = format!(
-            "{} / {}",
-            kg_text(u64::from(used_g)),
-            kg_text(u64::from(capacity_g))
+        // The wreck's cargo now: what a Take all would move and what it
+        // would leave, which split its hold and storage.
+        meter = cargo_meter(
+            u64::from(own.used_g(&items)),
+            stacks_g(&hull.loot.taken) + stacks_g(&hull.loot.stayed),
+            stacks_g(&strip.parts),
+            u64::from(own.capacity_g()),
         );
-        cargo = match held {
-            Some(HullStripPauseType::HoldFull { need_g, .. }) => (
-                share,
-                UiColorType::Danger,
-                format!("{used}  +{}", kg_text(need_g)),
-                UiColorType::Danger,
+        let over = meter.over_g > 0;
+        cargo = (
+            0.0,
+            UiColorType::Accent,
+            format!(
+                "{} / {}",
+                kg_text(meter.total_g).trim_end_matches(" kg"),
+                kg_text(meter.capacity_g)
             ),
-            None => {
-                let mass_g: u64 = strip
-                    .parts
-                    .iter()
-                    .map(|(item, &count)| items.design(item).stack_mass_g(count))
-                    .sum();
-                let tone = if no_room {
-                    UiColorType::Danger
-                } else {
-                    UiColorType::Accent
-                };
-                (
-                    share,
-                    tone,
-                    format!("{used}  +{}", kg_text(mass_g)),
-                    if no_room {
-                        UiColorType::Danger
-                    } else {
-                        UiColorType::Text
-                    },
-                )
+            if over {
+                UiColorType::Danger
+            } else {
+                UiColorType::Text
+            },
+        );
+        if no_room {
+            let mut causes = Vec::new();
+            if !hull.loot.stayed.is_empty() {
+                let cargo_over_g =
+                    (meter.onboard_g + meter.target_g).saturating_sub(meter.capacity_g);
+                causes.push(format!("Target cargo over by {}", kg_text(cargo_over_g)));
             }
-        };
+            if hull.loot.stayed_cr > 0 {
+                causes.push("Wreck balance overflows your credits".to_string());
+            }
+            refusal_hint = causes.join("\n");
+        }
+        if let Some(HullStripPauseType::HoldFull { need_g, free_g }) = held {
+            let needs = format!(
+                "needs {}, {} free",
+                kg_text(need_g),
+                kg_text(u64::from(free_g))
+            );
+            held_hint = match job.and_then(|job| job.step.as_ref()) {
+                Some(running) => format!("{} {needs}", running.code),
+                None => needs,
+            };
+        }
         tiles = yield_tiles(&strip.parts, job);
+    }
+    for (mut button, mut hint) in &mut q_button {
+        if *button != gate {
+            *button = gate.clone();
+        }
+        if hint.0 != refusal_hint {
+            hint.0.clone_from(&refusal_hint);
+        }
     }
     for (field, mut text, mut themed) in &mut q_field {
         let (_, _, line, color) = match field {
@@ -845,7 +1264,6 @@ pub(crate) fn update_strip_block(
             StripBlockFill::Total => &total,
             StripBlockFill::Step => &step,
             StripBlockFill::Sections => &sections,
-            StripBlockFill::Cargo => &cargo,
         };
         let width = Val::Percent(share.clamp(0.0, 1.0) * 100.0);
         if node.width != width {
@@ -855,6 +1273,8 @@ pub(crate) fn update_strip_block(
             themed.color = *color;
         }
     }
+    let wide = runtime.layout == InventoryLayoutType::Lists;
+    cargo_nodes.update(&meter, wide, &held_hint);
     let over_list =
         runtime.layout == InventoryLayoutType::Lists || runtime.list == InventoryListType::Target;
     for (mut node, block) in &mut q_shown {
@@ -884,6 +1304,124 @@ pub(crate) fn update_strip_block(
                 }
             });
         drawn.0.clone_from(&tiles);
+    }
+}
+
+/// The Cargo meter's nodes and the held hover that [`update_strip_block`]
+/// writes.
+#[derive(SystemParam)]
+pub(crate) struct StripCargoNodes<'w, 's> {
+    segments: Query<
+        'w,
+        's,
+        (&'static StripCargoPart, &'static mut Node),
+        (
+            Without<StripBlockFill>,
+            Without<StripCargoLegend>,
+            Without<StripCargoOver>,
+        ),
+    >,
+    shown: Query<
+        'w,
+        's,
+        (
+            &'static mut Node,
+            &'static mut Visibility,
+            Option<&'static StripCargoLegend>,
+            Option<&'static StripCargoOver>,
+        ),
+        (
+            Or<(With<StripCargoLegend>, With<StripCargoOver>)>,
+            Without<StripBlockFill>,
+        ),
+    >,
+    weights:
+        Query<'w, 's, (&'static StripCargoWeight, &'static mut Text), Without<StripBlockField>>,
+    held: Query<'w, 's, &'static mut Tooltip, (With<StripHeldHint>, Without<StripBlockButton>)>,
+}
+
+impl StripCargoNodes<'_, '_> {
+    /// Draw `meter`: each bar segment's share, the capacity mark while over,
+    /// the legend weights, the `wide` or narrow legend, the Over by entries
+    /// while over, and `held_hint` as the Total figure's hover.
+    fn update(&mut self, meter: &StripCargoMeter, wide: bool, held_hint: &str) {
+        let over = meter.over_g > 0;
+        for (part, mut node) in &mut self.segments {
+            let percent = Val::Percent(meter.share(*part) * 100.0);
+            // The Over segment's border would draw at zero width, so it and
+            // the mark leave the bar while the total fits.
+            if matches!(part, StripCargoPart::Over | StripCargoPart::Capacity) {
+                let display = if over { Display::Flex } else { Display::None };
+                if node.display != display {
+                    node.display = display;
+                }
+            }
+            if *part == StripCargoPart::Capacity {
+                if node.left != percent {
+                    node.left = percent;
+                }
+                continue;
+            }
+            if node.width != percent {
+                node.width = percent;
+            }
+            // A part with mass keeps a sliver, so a small cargo still shows.
+            let min = if *part != StripCargoPart::Free && meter.bar_g(*part) > 0 {
+                Val::Px(2.0)
+            } else {
+                Val::Px(0.0)
+            };
+            if node.min_width != min {
+                node.min_width = min;
+            }
+        }
+        for (weight, mut text) in &mut self.weights {
+            let line = kg_text(meter.weight_g(weight.0));
+            if text.0 != line {
+                text.0 = line;
+            }
+        }
+        for (mut node, mut visibility, legend, over_entry) in &mut self.shown {
+            if let Some(legend) = legend {
+                let display = if (*legend == StripCargoLegend::Wide) == wide {
+                    if *legend == StripCargoLegend::Wide {
+                        Display::Grid
+                    } else {
+                        Display::Flex
+                    }
+                } else {
+                    Display::None
+                };
+                if node.display != display {
+                    node.display = display;
+                }
+            }
+            match over_entry {
+                // A wide entry keeps its grid place, so Capacity stays put.
+                Some(StripCargoOver(StripCargoLegend::Wide)) => {
+                    let shown = if over {
+                        Visibility::Inherited
+                    } else {
+                        Visibility::Hidden
+                    };
+                    if *visibility != shown {
+                        *visibility = shown;
+                    }
+                }
+                Some(StripCargoOver(StripCargoLegend::Narrow)) => {
+                    let display = if over { Display::Flex } else { Display::None };
+                    if node.display != display {
+                        node.display = display;
+                    }
+                }
+                None => {}
+            }
+        }
+        for mut hint in &mut self.held {
+            if hint.0 != held_hint {
+                hint.0 = held_hint.to_string();
+            }
+        }
     }
 }
 

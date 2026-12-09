@@ -9,8 +9,8 @@
 //!
 //! - [`VerbGate`]: how a verb answers its place and state. A verb that cannot
 //!   work here is hidden, a verb short of a resource is disabled, and a verb
-//!   blocked by a hidden cause shows one [`tag`] word. No verb carries a
-//!   refusal sentence.
+//!   blocked by a hidden cause shows one [`tag`] word. No verb shows a
+//!   refusal sentence; a disabled verb may name its cause in a hover.
 //! - [`Short`]: a value that blocks its verb paints in the danger tone.
 //! - [`amount_row`]: a field, its "/ max", a block meter, Max and an optional
 //!   confirm verb on one line, kept in step by [`sync_amount_rows`] and
@@ -240,8 +240,8 @@ pub(super) fn apply_short_tone(
 /// the pane head names the mode once. A verb short of a resource is
 /// [`Disabled`](Self::Disabled), and the caller marks the blocking value
 /// [`Short`]. A verb blocked by a cause the screen does not show is
-/// [`Tagged`](Self::Tagged) with one upper-case word. A verb never carries a
-/// sentence.
+/// [`Tagged`](Self::Tagged) with one upper-case word. A verb never shows a
+/// sentence; a disabled verb may name its cause in a [`Tooltip`](super::Tooltip) hover.
 #[derive(Component, Clone, Debug, Default, PartialEq, Eq)]
 pub enum VerbGate {
     /// The verb works.

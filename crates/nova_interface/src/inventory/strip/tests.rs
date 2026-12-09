@@ -693,7 +693,7 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
     app.world_mut()
         .commands()
         .spawn(Node::default())
-        .with_children(spawn_strip_block);
+        .with_children(|panel| spawn_strip_block(panel, &InterfaceIcons::blank()));
     // Room for hull B's one 10 kg circuit, not for the turret's 70 kg.
     let (player, wreck) = dock_with_a_wreck(app.world_mut(), 15_000);
     app.update();
@@ -738,15 +738,13 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
         block_text(&mut app, StripBlockField::Time),
         ("Cargo full".to_string(), UiColorType::Danger)
     );
-    let (cargo_text, cargo_color) = block_text(&mut app, StripBlockField::Cargo);
-    assert!(cargo_text.contains("  +"), "{cargo_text}");
-    assert_eq!(cargo_color, UiColorType::Danger);
-    let mut q = app.world_mut().query::<(&StripBlockFill, &ThemedFill)>();
-    let cargo_fill = q
-        .iter(app.world())
-        .find(|(fill, _)| **fill == StripBlockFill::Cargo)
-        .map(|(_, themed)| themed.color);
-    assert_eq!(cargo_fill, Some(UiColorType::Danger));
+    let (cargo_text, _) = block_text(&mut app, StripBlockField::Cargo);
+    assert!(!cargo_text.contains('+'), "{cargo_text}");
+    let mut q = app
+        .world_mut()
+        .query_filtered::<&Tooltip, With<StripHeldHint>>();
+    let held = q.single(app.world()).expect("the Total figure's hover");
+    assert!(held.0.ends_with("needs 70 kg, 5 kg free"), "{}", held.0);
 }
 
 /// A strip demolishes the station and every hull parked there with it, so it

@@ -535,8 +535,15 @@ Docked with a hull the player may loot (neutralized, or a derelict with
 strip block over the partner column (`nova_interface/src/inventory/strip/`):
 the Strip button that raises `HullStripCommand` and four meters: Total (the
 job's `progress`, the time), Step (the running section, shown while a job
-exists), Sections (taken over taken plus live) and Cargo (used over capacity,
-with the plan's mass or a held section's need). Part tiles under the Sections
+exists), Sections (taken over taken plus live) and Cargo. The Cargo bar
+(`cargo_meter`) stacks in hold order up to the capacity the player's cargo
+(Onboard), the partner's cargo and a dead station's storage now (Target
+cargo, `LootTake::taken` plus `stayed`) and the plan of the live sections
+(Salvage est.), then the room left (Free after); a total past the capacity
+scales the bar to the total and outlines the rest (Over by) past a capacity
+mark. The legend stands in the figure column under
+`InventoryLayoutType::Lists`, else in a row under the bar beside a
+`total / capacity` figure. Part tiles under the Sections
 bar show the job's
 `yielded` over `yielded` plus the plan of the live sections at their current
 health, recomputed each frame; `yielded` is what the strip recovered, not
@@ -563,7 +570,11 @@ station), and a take that would leave a stack or the credits behind
 (`NoRoom`, read from `HullStripPartner::loot`). The strip block and
 `apply_hull_strip_commands` both read it through `plan_strip_press`: on
 `NoRoom`, `OwnedStation` or `OwnedHullsParked` the Strip button is disabled
-and its tooltip names the reason, and a press moves nothing.
+and a press moves nothing. `NoRoom` names its cause in the button's hover,
+the Target cargo over capacity or a wreck balance the player's credits
+cannot hold; the other two tag the button. A held strip reads `Cargo full`
+on the Total row, with the section's need and the room free now as its
+hover.
 The plan sums each live section's `StripTarget::parts`
 (`BuildRecipe::strip_parts_at`: `floor(count * strip_yield * health share)`
 per part, and `floor(max(count * strip_yield, 1) * health share)` for the
