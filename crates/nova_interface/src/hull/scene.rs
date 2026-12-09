@@ -173,7 +173,7 @@ pub(crate) struct HullBlipLabel;
 /// The ship camera's orbit state (own spherical math, like `MapOrbit`, because
 /// the shared smoothed orbit does not drive an RTT camera -
 /// `verify-reused-driver-actually-moves`).
-#[derive(Component, Clone, Copy)]
+#[derive(Component, Clone)]
 pub(crate) struct HullOrbit {
     pub(crate) theta: f32,
     pub(crate) phi: f32,
@@ -186,10 +186,20 @@ pub(crate) struct HullOrbit {
     /// The whole-ship centroid; `viewer_reframe` re-frames the ship by
     /// retargeting here.
     pub(crate) center_home: Vec3,
-    /// The selection `center_target` was last set for. The center only retargets
-    /// when `HullRuntime.selected` diverges from this, so the home reframe is
-    /// not immediately chased back to the still-selected section.
-    pub(crate) centered_on: Option<Entity>,
+    /// The pick `center_target` was last set for. The center only retargets
+    /// when [`HullRuntime::pick`] diverges from this, so the home reframe is
+    /// not immediately chased back to the still-picked section.
+    pub(crate) centered_on: Option<HullPickType>,
+}
+
+/// A section the Hull view can pick: a live section, or a lost section by
+/// its design section id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum HullPickType {
+    /// A live section entity, as [`HullRuntime::selected`] holds it.
+    Live(Entity),
+    /// A lost design section id, as [`HullRuntime::selected_lost`] holds it.
+    Lost(String),
 }
 
 /// Live state of the Hull pane.
@@ -351,6 +361,14 @@ impl HullRuntime {
     /// The selected section, if any.
     pub fn selected(&self) -> Option<Entity> {
         self.selected
+    }
+
+    /// The picked section, live or lost. A live pick clears a lost one, so
+    /// at most one is set.
+    pub(crate) fn pick(&self) -> Option<HullPickType> {
+        self.selected
+            .map(HullPickType::Live)
+            .or_else(|| self.selected_lost.clone().map(HullPickType::Lost))
     }
 
     /// The Catalogue view's type filter.
@@ -554,7 +572,7 @@ pub(crate) fn manage_hull_scene(
             center_home: centroid,
             // Treat the default selection as already centered at home, so the app
             // OPENS framed on the whole ship instead of chasing section 0 on frame 1.
-            centered_on: views.first().map(|v| v.entity),
+            centered_on: views.first().map(|v| HullPickType::Live(v.entity)),
         },
         ChildOf(scene_root),
     ));
@@ -1191,23 +1209,35 @@ pub(crate) fn hull_input(
     if let Ok(mut orbit) = q_camera.single_mut() {
         if input.just_pressed("viewer_reframe") {
             let radius = hull_framing(&framing_boxes(&list, &q_lost)).1;
-            reset_hull_orbit(&mut orbit, radius, runtime.selected);
-        } else if runtime.selected != orbit.centered_on {
-            // Selection changed: ease the center onto the newly selected section's
-            // local position (same scene frame as the blips, so no reprojection).
-            // An added section is selected before `HullSections` lists it.
-            // The selection stays unconsumed until it is listed, so the view
-            // still eases onto the placed part.
-            match runtime
-                .selected
-                .map(|sel| list.iter().find(|v| v.entity == sel))
-            {
-                Some(Some(view)) => {
-                    orbit.center_target = view.local.translation;
-                    orbit.centered_on = runtime.selected;
+            reset_hull_orbit(&mut orbit, radius, runtime.pick());
+        } else if runtime.pick() != orbit.centered_on {
+            // Pick changed: ease the center onto the newly picked section's
+            // local position (same scene frame as the blips, so no
+            // reprojection): a live section's pose, or a lost one's design
+            // pose. The radius stays, so a pick recenters and never zooms.
+            // An added section is selected before `HullSections` lists it,
+            // and a lost block spawns a frame after its section is lost. The
+            // pick stays unconsumed until it is drawn, so the view still eases
+            // onto it.
+            let pick = runtime.pick();
+            let target = match &pick {
+                Some(HullPickType::Live(sel)) => list
+                    .iter()
+                    .find(|v| v.entity == *sel)
+                    .map(|view| view.local.translation),
+                Some(HullPickType::Lost(id)) => q_lost
+                    .iter()
+                    .find(|lost| lost.section == *id)
+                    .map(|lost| lost.local.translation),
+                None => None,
+            };
+            match (pick, target) {
+                (Some(pick), Some(target)) => {
+                    orbit.center_target = target;
+                    orbit.centered_on = Some(pick);
                 }
-                None => orbit.centered_on = None,
-                Some(None) => {}
+                (None, _) => orbit.centered_on = None,
+                (Some(_), None) => {}
             }
         }
     }
@@ -1765,7 +1795,7 @@ pub(crate) fn on_hull_fit_button(
     let (_, radius) = hull_framing(&framing_boxes(&sections.collect(), &q_lost));
     orbit.radius = radius;
     orbit.center_target = orbit.center_home;
-    orbit.centered_on = runtime.selected;
+    orbit.centered_on = runtime.pick();
 }
 
 /// Restore the default view when Reset is clicked, the same reframe as the
@@ -1783,22 +1813,22 @@ pub(crate) fn on_hull_reset_button(
     }
     if let Ok(mut orbit) = q_camera.single_mut() {
         let (_, radius) = hull_framing(&framing_boxes(&sections.collect(), &q_lost));
-        reset_hull_orbit(&mut orbit, radius, runtime.selected);
+        reset_hull_orbit(&mut orbit, radius, runtime.pick());
     }
 }
 
 /// Re-frame the whole ship as the pane opened: restore the default angles and
 /// the `radius` that fits every section, live or lost, and retarget the centre
 /// home.
-/// Consuming the current selection (`centered_on = selected`)
-/// makes the reframe STICK - `hull_input` will not chase the still-selected
+/// Consuming the current pick (`centered_on = pick`)
+/// makes the reframe STICK - `hull_input` will not chase the still-picked
 /// section back.
-fn reset_hull_orbit(orbit: &mut HullOrbit, radius: f32, selected: Option<Entity>) {
+fn reset_hull_orbit(orbit: &mut HullOrbit, radius: f32, pick: Option<HullPickType>) {
     orbit.theta = HULL_THETA_DEFAULT;
     orbit.phi = HULL_PHI_DEFAULT;
     orbit.radius = radius;
     orbit.center_target = orbit.center_home;
-    orbit.centered_on = selected;
+    orbit.centered_on = pick;
 }
 
 /// Raise a Repair on the selected section when the panel button is clicked, unless

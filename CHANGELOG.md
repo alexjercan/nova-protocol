@@ -186,6 +186,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
 - Hull page: the ship you fly, blocks toned by health, lost ones dark to pick. Sections lists Hull %, jobs, keys, Repair, Remove with parts back and a refusal tooltip; Catalogue: 3D preview, Place.
 - Hull Repair and Rebuild: the action above its recipe card. A short part is yellow when the queue or a craft here makes it, else red; a read-only craft chain and Raw table follow.
+- Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull pane, open world: Remove takes a lost section out of your design, docked or not, no refund. Refused while an SOS, a lost mount or your last thruster, controller or port needs it.
 - Hull Catalogue card: Ready, Buy, Queued, Craft or Unavailable, with one slot for Place or Craft. Buy tags bought parts and lists Raw. Craft queues only missing parts; In progress below.
 - Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.

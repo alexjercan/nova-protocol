@@ -987,13 +987,14 @@ fn an_added_section_gets_a_block_and_a_removed_one_loses_it_while_the_pane_is_op
 }
 
 fn ship_orbit(app: &mut App) -> HullOrbit {
-    *app.world_mut()
+    app.world_mut()
         .query_filtered::<&HullOrbit, With<HullCameraMarker>>()
         .single(app.world())
         .unwrap()
 }
 
 /// Advance the real clock and drive the camera `frames` times, so the
+        .clone()
 /// exponential center ease actually integrates over real time.
 fn drive_frames(app: &mut App, frames: usize, dt: f32) {
     // The first real update only starts the clock, with a zero delta.
@@ -1009,12 +1010,13 @@ fn drive_frames(app: &mut App, frames: usize, dt: f32) {
 }
 
 /// Selecting a non-default section retargets the orbit center to that section's
-/// LOCAL position, and `drive_hull_camera` eases the live center onto it. The
+/// LOCAL position, and `drive_hull_camera` eases the live center onto it; a
+/// picked lost section does the same at its design pose. The
 /// pane still OPENS framed on the whole-ship centroid. Fails if the ease is a
 /// no-op (`test-the-wiring-system-not-just-its-pure-helpers`).
 #[test]
 fn ship_orbit_recenters_on_selected_section() {
-    let (mut app, _hull, turret, _thruster) = offset_ship_app();
+    let (mut app, _hull, turret, thruster) = offset_ship_app();
 
     let centroid = Vec3::new(3.0, 2.0, -1.0);
     let orbit = ship_orbit(&mut app);
@@ -1042,7 +1044,7 @@ fn ship_orbit_recenters_on_selected_section() {
     let orbit = ship_orbit(&mut app);
     assert_eq!(
         orbit.centered_on,
-        Some(turret),
+        Some(HullPickType::Live(turret)),
         "reconcile records the new selection"
     );
     assert!(
@@ -1072,6 +1074,49 @@ fn ship_orbit_recenters_on_selected_section() {
 }
 
 /// Selecting a section with no `ShipInventory` on the player ship (mid
+
+    // Lose the drive and pick it by its design section id: the center
+    // retargets to its design pose as a live pick does, and the zoom stays.
+    let drive_local = Vec3::new(-3.0, 2.0, -1.0);
+    let ship = app.world().get::<ChildOf>(thruster).unwrap().0;
+    app.world_mut()
+        .entity_mut(ship)
+        .insert(ShipDesignSections(vec![DesignSection {
+            id: "cube_c".to_string(),
+            position: drive_local,
+            rotation: Quat::IDENTITY,
+            config: SectionConfig {
+                base: BaseSectionConfig::default(),
+                kind: SectionKind::Hull(HullSectionConfig::default()),
+            },
+        }]));
+    app.world_mut().entity_mut(thruster).despawn();
+    app.world_mut().run_system_once(manage_hull_scene).unwrap();
+    {
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
+        runtime.selected = None;
+        runtime.selected_lost = Some("cube_c".to_string());
+    }
+    let radius = ship_orbit(&mut app).radius;
+    app.world_mut().run_system_once(hull_input).unwrap();
+    let orbit = ship_orbit(&mut app);
+    assert_eq!(
+        orbit.centered_on,
+        Some(HullPickType::Lost("cube_c".to_string()))
+    );
+    assert!(
+        orbit.center_target.abs_diff_eq(drive_local, 1e-4),
+        "a lost pick retargets to its design pose, got {:?}",
+        orbit.center_target
+    );
+    drive_frames(&mut app, 60, 1.0 / 60.0);
+    let orbit = ship_orbit(&mut app);
+    assert!(
+        orbit.center.abs_diff_eq(drive_local, 1e-2),
+        "eased center reaches the lost section, got {:?}",
+        orbit.center
+    );
+    assert_eq!(orbit.radius, radius, "a lost pick does not zoom");
 /// transition, same window `update_hull_panel` already guards) must not panic
 /// a `single().expect(..)` on the missing inventory; it treats stock as empty
 /// and starts the draft at All once the inventory arrives.
@@ -1157,7 +1202,7 @@ fn ship_reset_reframes_whole_ship_and_sticks() {
     );
     assert_eq!(
         orbit.centered_on,
-        Some(turret),
+        Some(HullPickType::Live(turret)),
         "T consumes the selection so the reframe is not chased back"
     );
     assert!(

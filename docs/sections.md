@@ -110,7 +110,10 @@ half, a pad button keeps the key. Every common pad button but Right Trigger 2
 action and is refused.
 
 The Hull pane draws each lost section as a dark, see-through block at its design pose
-(`nova_interface/src/hull/scene.rs`). Picking one shows its head. The Rebuild
+(`nova_interface/src/hull/scene.rs`). Picking one shows its head, and
+`hull_input` eases the orbit pivot onto its design pose at the same radius,
+as for a live pick: `HullOrbit::centered_on` holds the pick as a
+`HullPickType`, a lost one by its design section id. The Rebuild
 block (`nova_interface/src/hull/rebuild.rs`) shows only while the ship is
 docked with a station that offers `Rebuild`, by `station_offers`
 (`nova_gameplay::markers`), the one gate the Inventory pane's Trade and Storage
