@@ -9,12 +9,15 @@
 //!   first pickable hull the camera's centre ray meets, or a body whose
 //!   anchor projects within [`RADAR_PICK_TOLERANCE`] of the centre. Both
 //!   slots pick this way. At the hold THRESHOLD the destination slot is
-//!   latched from the CURRENT raised stance (combat while
-//!   [`WeaponsRaised`](crate::camera::prelude::WeaponsRaised),
-//!   else travel) and written LIVE with the candidate every held frame
-//!   (keep-last: sweeping over empty space never drops the lock). Releasing
-//!   just ends the search - the lock sticks. A hold that never resolves a
-//!   candidate leaves the slots untouched.
+//!   latched from the CURRENT raised stance (combat while RMB holds the
+//!   weapons raised, else travel) and written LIVE with the candidate every
+//!   held frame after its dwell (keep-last: sweeping over empty space never
+//!   drops the lock). Releasing RMB under a combat hold turns the search to
+//!   travel that frame: the combat candidate and dwell are dropped, the
+//!   travel pick earns its own dwell, and the combat lock already held stays.
+//!   Releasing CTRL just ends the search - the locks stick, and a later RMB
+//!   release acquires nothing. A hold that never resolves a candidate leaves
+//!   the slots untouched.
 //! - Tap CTRL (`RadarClearInput`, a `Tap` condition) = staged clear: the
 //!   combat lock first, then the travel lock (disengaging an engaged GOTO);
 //!   while raised, only ever the combat lock.

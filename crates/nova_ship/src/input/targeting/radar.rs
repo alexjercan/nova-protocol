@@ -7,7 +7,10 @@ use bevy_enhanced_input::prelude::*;
 use nova_gameplay::prelude::*;
 
 use super::gesture::RadarHoldInput;
-use crate::prelude::*;
+use crate::{
+    camera::{action_held, CombatInput},
+    prelude::*,
+};
 
 /// How far from the screen centre a body may sit and still be under the
 /// crosshair, as a share of the viewport half-height: 24 px on a 1080p
@@ -32,9 +35,17 @@ const RADAR_HOLD_TOLERANCE: f32 = 2.0 * RADAR_PICK_TOLERANCE;
 /// raised stance and written with the candidate every frame it resolves - the
 /// lock is LIVE under the sweep; releasing merely stops the retargeting. A
 /// `None` candidate never writes (keep-last), so the tap window (pre-Fired)
-/// and an empty sweep both leave the slots alone. Runs inside the pause-gated
-/// input set, so a pause freezes the writes while the release observers still
-/// tear the search down.
+/// and an empty sweep both leave the slots alone. Lowering the weapons while
+/// CTRL holds a combat search turns it into a travel search, that frame:
+/// the combat candidate and its dwell are dropped, the travel pick earns its
+/// own dwell, and the combat lock already held stays. Runs inside the
+/// pause-gated input set, so a pause freezes the writes while the release
+/// observers still tear the search down.
+///
+/// The stance is read off the RMB action, not [`WeaponsRaised`]: that flag is
+/// derived in `NovaCameraSystems`, which runs after this set, so reading it
+/// would latch or write the old slot on the frame RMB changes. The wheel reads
+/// the action for the same reason.
 #[expect(
     clippy::type_complexity,
     reason = "one query term per radar search input"
@@ -46,12 +57,12 @@ pub(super) fn update_radar_search(
     time: Res<Time>,
     settings: Res<TargetingSettings>,
     q_hold: Query<&TriggerState, With<Action<RadarHoldInput>>>,
+    q_combat: Query<&TriggerState, With<Action<CombatInput>>>,
     q_canisters: Query<(), With<CargoCanister>>,
     mut acquired_cue: MessageWriter<RadarLockAcquired>,
     mut retarget_cue: MessageWriter<RadarRetargeted>,
     mut spaceship: Query<
         (
-            Option<&WeaponsRaised>,
             &SensorContacts,
             &mut RadarState,
             &mut TravelLock,
@@ -61,13 +72,21 @@ pub(super) fn update_radar_search(
     >,
 ) {
     let hold_fired = q_hold.iter().any(|&state| state == TriggerState::Fired);
-    for (raised, contacts, mut radar, mut travel, mut combat) in &mut spaceship {
+    let raised = action_held(&q_combat);
+    for (contacts, mut radar, mut travel, mut combat) in &mut spaceship {
+        if hold_fired && radar.engaged == Some(RadarSlot::Combat) && !raised {
+            radar.engaged = Some(RadarSlot::Travel);
+            radar.candidate = None;
+            radar.dwell_target = None;
+            radar.dwell_secs = 0.0;
+            radar.dwell_needed = 0.0;
+        }
         let Some(ray) = centre.ray() else {
             continue;
         };
         let origin = contacts.origin;
-        let combat_pick = radar.engaged == Some(RadarSlot::Combat)
-            || (radar.engaged.is_none() && raised.is_some_and(|raised| raised.0));
+        let combat_pick =
+            radar.engaged == Some(RadarSlot::Combat) || (radar.engaged.is_none() && raised);
         let is_canister = |entity| q_canisters.contains(entity);
         // The first hull the ray meets that belongs to a body the radar may
         // pick. Every other collider - the player's own hull, rounds in
@@ -104,7 +123,7 @@ pub(super) fn update_radar_search(
             continue;
         }
         let slot = *radar.engaged.get_or_insert_with(|| {
-            if raised.is_some_and(|raised| raised.0) {
+            if raised {
                 RadarSlot::Combat
             } else {
                 RadarSlot::Travel
@@ -633,7 +652,9 @@ mod tests {
             .get(canister)
             .is_some());
         assert_eq!(candidate(&mut world, player), Some(canister));
-        world.entity_mut(player).insert(WeaponsRaised(true));
+        // RMB held: the search reads the combat action's state, not the
+        // derived stance flag.
+        world.spawn((Action::<CombatInput>::new(), TriggerState::Fired));
         search(&mut world);
         assert_eq!(candidate(&mut world, player), Some(neutral));
     }

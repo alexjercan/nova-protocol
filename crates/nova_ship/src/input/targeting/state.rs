@@ -138,7 +138,8 @@ pub enum RadarSlot {
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default, Reflect)]
 #[reflect(Component)]
 pub struct RadarState {
-    /// The latched destination slot; `None` until the hold threshold.
+    /// The latched destination slot; `None` until the hold threshold. A
+    /// combat slot turns to travel the frame the weapons lower under the hold.
     pub engaged: Option<RadarSlot>,
     /// The current best candidate under the look ray (with hysteresis).
     /// `None` = searching empty space; the engaged slot keeps its last

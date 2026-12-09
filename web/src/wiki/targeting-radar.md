@@ -30,7 +30,7 @@ Hold <kbd>Ctrl</kbd> to run the radar: it picks the body under the **centre of y
 <details class="explain">
 <summary>Show explanation</summary>
 
-The clocks, exactly: the tap/hold threshold is 0.25 s - at or past it the press is a sweep, under it a clearing tap. The slot latches from your stance *at the threshold*, not at the press, so raising weapons a tenth of a second into the hold still lands a combat lock. The dwell then grows linearly with range, from 0.6 s point-blank to 1.5 s at 20 km and beyond; the white ring on the HUD is that dwell filling. A target you are charging on keeps a circle twice as wide, so a hand that drifts a little does not restart it. Sweeping onto empty space resets the charge; re-designating to a new target starts a fresh dwell while the old lock keeps holding underneath - so you never trade a lock for a maybe. Once a lock commits it sticks; releasing just ends the sweep.
+The clocks, exactly: the tap/hold threshold is 0.25 s - at or past it the press is a sweep, under it a clearing tap. The slot latches from your stance *at the threshold*, not at the press, so raising weapons a tenth of a second into the hold still lands a combat lock. The dwell then grows linearly with range, from 0.6 s point-blank to 1.5 s at 20 km and beyond; the white ring on the HUD is that dwell filling. A target you are charging on keeps a circle twice as wide, so a hand that drifts a little does not restart it. Sweeping onto empty space resets the charge; re-designating to a new target starts a fresh dwell while the old lock keeps holding underneath - so you never trade a lock for a maybe. Once a lock commits it sticks; releasing <kbd>Ctrl</kbd> just ends the sweep, and lowering weapons mid-sweep turns it to travel (see [Stances and slots](#stances-and-slots)).
 
 </details>
 
@@ -58,6 +58,8 @@ Your stance picks the slot the lock lands in:
 
 - Weapons **lowered** writes the **travel lock** (white crosshair), which feeds [GOTO](../flight-autopilot/).
 - Weapons **raised** (combat stance) writes the **combat lock** (red reticle), which feeds guns, torpedoes and fine-lock. Your weapons are hot while raised or while a combat lock exists.
+
+Release the right mouse button while you still hold <kbd>Ctrl</kbd> and the sweep turns into a travel sweep on that frame: the combat charge is dropped, the travel lock needs its own full dwell, and a combat lock you already hold stays. Release <kbd>Ctrl</kbd> first and the sweep ends as usual; lowering after that locks nothing until you hold <kbd>Ctrl</kbd> again.
 
 ## Per-section fine-lock
 

@@ -205,7 +205,10 @@ mod tests {
     fn gesture_app() -> (App, Entity) {
         use bevy::input::InputPlugin;
 
-        use crate::input::player::FlightInputMarker;
+        use crate::{
+            camera::{player_input_rig, PlayerInputMarker},
+            input::{bindings::camera_bindings, player::FlightInputMarker},
+        };
 
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, InputPlugin, EnhancedInputPlugin));
@@ -233,6 +236,7 @@ mod tests {
         }
         app.init_resource::<AcquiredCueCount>();
         app.add_input_context::<FlightInputMarker>();
+        app.add_input_context::<PlayerInputMarker>();
         app.add_observer(on_radar_start);
         app.add_observer(on_radar_commit);
         app.add_observer(on_radar_cancel);
@@ -300,6 +304,11 @@ mod tests {
         app.cleanup();
         app.update();
         spawn_flight_rig(&mut app);
+        // The camera rig carries RMB (`CombatInput`), the stance the search
+        // reads.
+        app.world_mut().spawn(player_input_rig(
+            &nova_input::prelude::InputBindings::from_actions(camera_bindings()),
+        ));
         app.update();
         (app, ship)
     }
@@ -340,6 +349,16 @@ mod tests {
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
             .release(KeyCode::ControlLeft);
+    }
+    fn press_rmb(app: &mut App) {
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .press(MouseButton::Right);
+    }
+    fn release_rmb(app: &mut App) {
+        app.world_mut()
+            .resource_mut::<ButtonInput<MouseButton>>()
+            .release(MouseButton::Right);
     }
     fn travel_of(app: &App, ship: Entity) -> Option<Entity> {
         app.world().get::<TravelLock>(ship).unwrap().0
@@ -476,7 +495,7 @@ mod tests {
         press_ctrl(&mut app);
         app.update();
         app.update();
-        app.world_mut().entity_mut(ship).insert(WeaponsRaised(true));
+        press_rmb(&mut app);
         for _ in 0..4 {
             app.update();
         }
@@ -599,11 +618,14 @@ mod tests {
         let (mut app, ship) = gesture_app();
         let target = spawn_ship(&mut app, Vec3::new(0.0, 0.0, 100.0));
         let enemy = spawn_ship(&mut app, Vec3::new(0.0, 100.0, 0.0));
+        // RMB raises for the radar search. The tap clear reads the derived
+        // stance flag, which this rig does not derive, so it is set too.
         app.world_mut().entity_mut(ship).insert((
             TravelLock(Some(target)),
             CombatLock(Some(enemy)),
             WeaponsRaised(true),
         ));
+        press_rmb(&mut app);
 
         // Raised tap: combat only, never travel.
         press_ctrl(&mut app);
@@ -657,6 +679,7 @@ mod tests {
             app.world_mut()
                 .entity_mut(ship)
                 .insert((CombatLock(Some(enemy)), WeaponsRaised(true)));
+            press_rmb(&mut app);
 
             press_ctrl(&mut app);
             for _ in 0..held {
@@ -1094,7 +1117,7 @@ mod tests {
         // gesture is pending mid-dwell and commits at completion.
         let (mut app, ship) = gesture_app();
         set_dwell(&mut app, 1.0);
-        app.world_mut().entity_mut(ship).insert(WeaponsRaised(true));
+        press_rmb(&mut app);
         let enemy = spawn_ship(&mut app, Vec3::new(0.0, 0.0, -100.0));
 
         press_ctrl(&mut app);
@@ -1120,5 +1143,136 @@ mod tests {
             Some(enemy),
             "the completed dwell commits the combat lock"
         );
+    }
+
+    /// Step until `done` holds, returning how many frames it took.
+    fn frames_until(app: &mut App, done: impl Fn(&App) -> bool) -> u32 {
+        let mut frames = 0;
+        while !done(app) {
+            app.update();
+            frames += 1;
+            assert!(frames < 200, "the gesture never got there");
+        }
+        frames
+    }
+
+    #[test]
+    fn releasing_rmb_on_the_combat_commit_frame_writes_no_combat_lock() {
+        // Twin run, RMB held throughout: the frame the combat dwell commits.
+        let commit_frames = {
+            let (mut app, ship) = gesture_app();
+            set_dwell(&mut app, 1.0);
+            let ahead = spawn_ship(&mut app, Vec3::new(0.0, 0.0, -100.0));
+            press_rmb(&mut app);
+            press_ctrl(&mut app);
+            frames_until(&mut app, |app| combat_of(app, ship) == Some(ahead))
+        };
+
+        let (mut app, ship) = gesture_app();
+        set_dwell(&mut app, 1.0);
+        spawn_ship(&mut app, Vec3::new(0.0, 0.0, -100.0));
+        press_rmb(&mut app);
+        press_ctrl(&mut app);
+        for _ in 1..commit_frames {
+            app.update();
+        }
+        assert_eq!(
+            radar_of(&app, ship).engaged,
+            Some(RadarSlot::Combat),
+            "guard: a combat search one frame short of its commit"
+        );
+        assert_eq!(combat_of(&app, ship), None);
+
+        release_rmb(&mut app);
+        app.update();
+        let radar = radar_of(&app, ship);
+        assert_eq!(
+            combat_of(&app, ship),
+            None,
+            "the release frame makes no final combat write"
+        );
+        assert_eq!(radar.engaged, Some(RadarSlot::Travel));
+        assert!(
+            radar.dwell_secs < radar.dwell_needed,
+            "the travel pick starts its own dwell: {radar:?}"
+        );
+        assert_eq!(travel_of(&app, ship), None);
+    }
+
+    #[test]
+    fn releasing_rmb_under_a_held_ctrl_turns_the_search_to_travel() {
+        // Ordinary lowered hold: the travel dwell in frames, latch to commit.
+        let travel_dwell_frames = {
+            let (mut app, ship) = gesture_app();
+            set_dwell(&mut app, 1.0);
+            let ahead = spawn_ship(&mut app, Vec3::new(0.0, 0.0, -100.0));
+            press_ctrl(&mut app);
+            frames_until(&mut app, |app| {
+                app.world()
+                    .get::<RadarState>(ship)
+                    .is_some_and(|radar| radar.engaged.is_some())
+            });
+            assert_eq!(radar_of(&app, ship).engaged, Some(RadarSlot::Travel));
+            1 + frames_until(&mut app, |app| travel_of(app, ship) == Some(ahead))
+        };
+
+        let (mut app, ship) = gesture_app();
+        set_dwell(&mut app, 1.0);
+        let ahead = spawn_ship(&mut app, Vec3::new(0.0, 0.0, -100.0));
+        press_rmb(&mut app);
+        press_ctrl(&mut app);
+        frames_until(&mut app, |app| combat_of(app, ship) == Some(ahead));
+
+        release_rmb(&mut app);
+        app.update();
+        assert_eq!(
+            radar_of(&app, ship).engaged,
+            Some(RadarSlot::Travel),
+            "the same hold turns to travel the frame RMB releases"
+        );
+        let switched_dwell_frames =
+            1 + frames_until(&mut app, |app| travel_of(app, ship) == Some(ahead));
+        assert_eq!(
+            switched_dwell_frames, travel_dwell_frames,
+            "the switched search waits the normal travel dwell"
+        );
+        assert_eq!(
+            combat_of(&app, ship),
+            Some(ahead),
+            "the acquired combat lock stays"
+        );
+
+        release_ctrl(&mut app);
+        app.update();
+        assert!(app.world().get::<RadarState>(ship).is_none());
+        assert_eq!(combat_of(&app, ship), Some(ahead), "both locks stick");
+        assert_eq!(travel_of(&app, ship), Some(ahead), "both locks stick");
+    }
+
+    #[test]
+    fn releasing_ctrl_first_ends_the_search_and_rmb_release_acquires_nothing() {
+        let (mut app, ship) = gesture_app();
+        set_dwell(&mut app, 1.0);
+        let ahead = spawn_ship(&mut app, Vec3::new(0.0, 0.0, -100.0));
+        press_rmb(&mut app);
+        press_ctrl(&mut app);
+        frames_until(&mut app, |app| combat_of(app, ship) == Some(ahead));
+
+        release_ctrl(&mut app);
+        app.update();
+        assert!(
+            app.world().get::<RadarState>(ship).is_none(),
+            "the search closes on the CTRL release"
+        );
+        release_rmb(&mut app);
+        for _ in 0..40 {
+            app.update();
+        }
+        assert_eq!(
+            travel_of(&app, ship),
+            None,
+            "no travel lock without a new CTRL hold"
+        );
+        assert_eq!(combat_of(&app, ship), Some(ahead), "the combat lock sticks");
     }
 }

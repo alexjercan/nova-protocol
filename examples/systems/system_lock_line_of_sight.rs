@@ -497,20 +497,16 @@ fn the_lock_let_go() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predi
     })
 }
 
-/// Raise the stance, on a beat of its own ahead of the radar hold.
-///
-/// The radar latches its slot at the hold threshold from the `WeaponsRaised`
-/// flag the camera chain derived the frame BEFORE, and a frame that carries
-/// the whole threshold fires the hold one frame after the press. Pressed in
-/// the same beat as the radar, the stance lands in that frame on a host that
-/// clamps its frames, the latch reads it still lowered, and the gesture writes
-/// a travel lock where the beat asserts a combat one (CI run 35378063995).
+/// Raise the stance, on a beat of its own ahead of the radar hold, so the
+/// combat action is held before the hold threshold latches the slot and the
+/// beat asserts a combat lock, not a travel one.
 #[cfg(feature = "debug")]
 fn raise_the_weapons(world: &mut World) {
     press_action("combat_stance")(world);
 }
 
-/// The stance has reached the ship: the flag the radar latches its slot from.
+/// The stance has reached the ship: the camera chain derived it from the held
+/// combat action, which the radar latches its slot from.
 #[cfg(feature = "debug")]
 fn the_weapons_are_raised() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
     std::sync::Arc::new(|world: &World| {
