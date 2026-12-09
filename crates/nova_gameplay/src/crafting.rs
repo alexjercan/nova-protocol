@@ -17,8 +17,10 @@
 //!   station's own [`StationResearch`], and at a station the player owns
 //!   the [`PlayerResearch`] too. The station takes the recipe's station fee
 //!   per batch, none at a station the player owns
-//!   ([`CraftStationAt::owned`]). A ship recipe whose node the player does
-//!   not hold runs here too, for its `station_fee_cr`.
+//!   ([`CraftStationAt::owned`]) and none for a recipe the player's research
+//!   opens ([`CraftStationAt::researched`]), which the station must still
+//!   run. A ship recipe whose node the player does not hold runs here too,
+//!   for its `station_fee_cr`.
 //!
 //! A ship recipe is [`CraftTierType::T1`]. The mod merge publishes the effective
 //! recipes as [`GameRecipes`]; [`recipe_faults`], [`recipe_floor_fault`]
@@ -176,12 +178,13 @@ pub enum CraftSiteType {
 }
 
 impl CraftSiteType {
-    /// The fee one batch run in `mode` pays: none on the ship, none at a
-    /// station the player owns (`owned`), else the station fee.
-    pub fn fee_in(self, mode: CraftModeType, owned: bool) -> u32 {
+    /// The fee one batch run in `mode` pays: none on the ship, none where
+    /// the station waives it (`waived`, [`CraftStationAt::waives`]), else
+    /// the station fee.
+    pub fn fee_in(self, mode: CraftModeType, waived: bool) -> u32 {
         match (mode, self) {
             (CraftModeType::Ship, _) => 0,
-            (CraftModeType::Station, _) if owned => 0,
+            (CraftModeType::Station, _) if waived => 0,
             (
                 CraftModeType::Station,
                 Self::Ship {
@@ -633,6 +636,12 @@ pub struct CraftStationAt {
     pub tier: CraftTierType,
     /// The player owns it: its recipes take no fee.
     pub owned: bool,
+    /// The recipes the player's held research opens
+    /// ([`PlayerResearch::held`]): a station-mode step of one takes no fee
+    /// here, though the station must still run it
+    /// ([`RecipeDesign::runs_at`]). [`Self::new`] leaves it empty; the
+    /// player's craft site fills it.
+    pub researched: BTreeSet<RecipeDesignId>,
 }
 
 impl CraftStationAt {
@@ -658,7 +667,14 @@ impl CraftStationAt {
             recipes,
             tier: CraftTierType::at_advancement(advancement.0),
             owned: player.is_some(),
+            researched: BTreeSet::new(),
         }
+    }
+
+    /// The station takes no fee for a station-mode step of `recipe`: the
+    /// player owns it, or the player's research opens `recipe`.
+    pub fn waives(&self, recipe: &RecipeDesignId) -> bool {
+        self.owned || self.researched.contains(recipe)
     }
 }
 
@@ -827,8 +843,8 @@ impl CraftPlanner<'_> {
             }
             children.extend(child);
         }
-        let owned = self.station.is_some_and(|at| at.owned);
-        self.fee_cr += u64::from(recipe.site.fee_in(mode, owned)) * u64::from(batches);
+        let waived = self.station.is_some_and(|at| at.waives(&recipe.id));
+        self.fee_cr += u64::from(recipe.site.fee_in(mode, waived)) * u64::from(batches);
         let index = self.steps.len();
         self.steps.push(SourcedStep {
             recipe: recipe.id.clone(),
@@ -1249,13 +1265,13 @@ pub fn recipe_output_faults<'a>(
 }
 
 /// The whole batches of `recipe` run in `mode` the hold `hold` and the
-/// balance `own_cr` cover, at most [`CRAFT_BATCHES_MAX`], with no fee at a
-/// station the player owns (`owned`). Zero when one input or the fee is
+/// balance `own_cr` cover, at most [`CRAFT_BATCHES_MAX`], with no fee where
+/// the station waives it (`waived`). Zero when one input or the fee is
 /// short.
 pub fn craft_batches_max(
     recipe: &RecipeDesign,
     mode: CraftModeType,
-    owned: bool,
+    waived: bool,
     hold: &ShipInventory,
     own_cr: u32,
 ) -> u32 {
@@ -1265,7 +1281,7 @@ pub fn craft_batches_max(
         .map(|(item, count)| hold.count(item) / (*count).max(1))
         .min()
         .unwrap_or(0);
-    let by_fee = match recipe.site.fee_in(mode, owned) {
+    let by_fee = match recipe.site.fee_in(mode, waived) {
         0 => u32::MAX,
         fee => own_cr / fee,
     };
@@ -1965,6 +1981,25 @@ mod tests {
         let plan = plan_craft(&recipes, &[(&steel(), 3)], &stocks).unwrap();
         assert_eq!(plan.cost_cr(), 0);
         assert_eq!(craft_max(&recipes, &steel(), &stocks), 3);
+    }
+
+    /// At a station that runs it, a station recipe the player's research
+    /// opens takes no fee; what the craft buys still costs credits.
+    #[test]
+    fn a_researched_station_recipe_takes_no_fee_but_pays_its_buys() {
+        let recipes = chain();
+        let mut station = t2_station();
+        station.researched.insert(steel().id);
+        let stocks = CraftStocks {
+            ship: aboard(&recipes),
+            station: Some(station),
+            stocks: vec![stock(&[("IronPlate", 2)])],
+            market: BTreeMap::from([offer("IronPlate", 3), offer("Graphite", 1)]),
+            station_cr: Some(0),
+            own_cr: 1_000,
+        };
+        let plan = plan_craft(&recipes, &[(&steel(), 1)], &stocks).unwrap();
+        assert_eq!((plan.fee_cr, plan.buy_cr), (0, 20));
     }
 
     /// Two recipes for one output are a fault on the later one: a craft

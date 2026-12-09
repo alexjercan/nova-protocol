@@ -348,8 +348,9 @@ pub struct CraftStations<'w, 's> {
     /// The merged tree; a rig that merged no content has none, and its
     /// stations hold no node.
     tree: Option<Res<'w, GameResearchTree>>,
-    /// The player's research, which a station the player owns adds; a rig
-    /// with no station ledger has none, and its owned stations add nothing.
+    /// The player's research, which a station the player owns adds and
+    /// which waives a station's fee for each recipe it opens; a rig with no
+    /// station ledger has none, and its owned stations add nothing.
     player: Option<Res<'w, PlayerResearch>>,
     stations: Query<
         'w,
@@ -371,6 +372,8 @@ impl CraftStations<'_, '_> {
     /// whether the player owns it, when it is a living station that offers
     /// Craft: the root it is docked at, or the hull itself while it is a
     /// station. `docked` is the hull's [`DockedShip`].
+    /// The site waives its fee for each recipe the player's research opens
+    /// ([`CraftStationAt::researched`]).
     ///
     /// # Panics
     ///
@@ -400,11 +403,10 @@ impl CraftStations<'_, '_> {
         let no_tree = GameResearchTree::default();
         let tree = self.tree.as_deref().unwrap_or(&no_tree);
         let no_player = PlayerResearch::default();
-        let player = owned.then(|| self.player.as_deref().unwrap_or(&no_player));
-        Some((
-            partner,
-            CraftStationAt::new(tree, research, *advancement, player),
-        ))
+        let player = self.player.as_deref().unwrap_or(&no_player);
+        let mut at = CraftStationAt::new(tree, research, *advancement, owned.then_some(player));
+        at.researched = tree.recipes(&player.held());
+        Some((partner, at))
     }
 
     /// The ship recipes the player's hulls run on board ([`ship_recipes`])

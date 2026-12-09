@@ -356,6 +356,82 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
     assert_eq!(world.get::<VerbGate>(make), Some(&VerbGate::Ready));
 }
 
+/// The [`test_spine_tree`] with a T2 node, `test/steel_smelting`, that
+/// opens [`station_steel`].
+fn steel_tree() -> GameResearchTree {
+    let smelting = ResearchNodeDesign {
+        id: ResearchNodeDesignId::from("test/steel_smelting"),
+        name: "Steel smelting".to_string(),
+        about: "Opens steel for tests.".to_string(),
+        tier: CraftTierType::T2,
+        needs: vec![ResearchNodeDesignId::from("base/t2")],
+        units: 1,
+        unit_secs: 1.0,
+        packs: Default::default(),
+        effects: vec![ResearchEffectType::UnlockRecipe(station_steel().id)],
+        repeats: false,
+        generation: ResearchGenerationType::Always {
+            threshold: CraftTierType::T2.floor(),
+        },
+    };
+    GameResearchTree::new(test_spine_tree().iter().cloned().chain([smelting]))
+}
+
+/// Owner policy, 2026-12-09: a station recipe the player's research opens
+/// still needs a station that runs it, but that station takes no fee for
+/// it; what the craft buys still costs credits. The card's Cost and the
+/// credits a craft moves agree: 8 cr of fees before the node, none after.
+#[test]
+fn a_researched_station_recipe_takes_no_fee_and_the_debit_matches_the_cost() {
+    let mut app = craft_app();
+    app.insert_resource(GameRecipes::new([ship_plate(), station_steel()]));
+    app.insert_resource(steel_tree());
+    app.init_resource::<PlayerResearch>();
+    let ship = spawn_player(app.world_mut());
+    app.world_mut().entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [
+            (ItemDesignId::from("IronPlate"), 4),
+            (ItemDesignId::from("Graphite"), 2),
+        ],
+    ));
+    let station = dock_at_craft_station(app.world_mut(), ship, CraftTierType::T2);
+    let craft = |app: &mut App| -> Vec<String> {
+        app.world_mut().resource_mut::<InventoryRuntime>().selected =
+            Some(InventoryPickType::Recipe(station_steel().id));
+        app.update();
+        app.update();
+        let cost = named(app.world_mut(), CRAFT_COST);
+        let quote = texts_of(app.world_mut(), cost);
+        app.world_mut().write_message(CraftStartCommand {
+            ask: CraftAskType::Recipe {
+                recipe: station_steel().id,
+                batches: 1,
+            },
+        });
+        app.update();
+        quote
+    };
+    let credits = |app: &App| {
+        (
+            app.world().get::<ShipCredits>(ship).map(|cr| cr.0),
+            app.world().get::<ShipCredits>(station).map(|cr| cr.0),
+        )
+    };
+
+    assert_eq!(craft(&mut app), ["8"]);
+    assert_eq!(credits(&app), (Some(92), Some(8)));
+
+    app.world_mut()
+        .resource_mut::<PlayerResearch>()
+        .done
+        .insert(ResearchNodeDesignId::from("test/steel_smelting"));
+    assert_eq!(craft(&mut app), ["0"]);
+    assert_eq!(credits(&app), (Some(92), Some(8)));
+    assert_eq!(steps(app.world(), ship).len(), 2);
+}
+
 /// A queue step as a test reads it: recipe, batches, the steps it feeds
 /// with the units each is owed, and the held inputs.
 type StepRead = (RecipeDesignId, u32, Vec<(u32, u32)>, Vec<(String, u32)>);

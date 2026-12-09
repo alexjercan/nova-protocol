@@ -168,7 +168,9 @@ it runs as a `T1` station recipe that pays its `station_fee_cr`. A
 `Station` recipe runs only while
 the ship is docked to a living station whose `services` list `Craft` and
 whose tier, from its `advancement`, is at least the recipe's `tier`, or whose
-`research` opens the recipe, and pays that station its fee a batch. A
+`research` opens the recipe, and pays that station its fee a batch, none
+while a node of the player's research opens the recipe; the buys still
+cost. A
 station you own crafts the same way, with no fee, and also crafts each
 `Station` recipe that a node of the player's research opens; no research
 moves its tier. A `Ship` recipe is `T1` and may take `Raw` items: the base ore

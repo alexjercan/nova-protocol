@@ -21,7 +21,7 @@ A start role can grant nodes: you hold each from the New Game on, as if you had 
 
 Every station holds the root, **T1 core**. So every station builds a hull, a drive, a flight computer, a docking port and a cargo intake, and refines ore. Every generated station also holds the six T1 nodes below that it reaches at advancement 0, so it builds a PDC turret and a mining beam too.
 
-Your research also decides what your ship crafts on board. A ship recipe that a node opens, such as PDC rounds from **Point Defence**, runs on your ship with no fee only while you hold that node. Until then a docked station crafts it for its fee, see [Crafting](../crafting/#tiers).
+Your research also decides what your ship crafts on board, and which station recipes a station crafts for you with no fee: those your nodes open, such as steel after **Steel**. A station must still craft the recipe. A ship recipe that a node opens, such as PDC rounds from **Point Defence**, runs on your ship with no fee only while you hold that node. Until then a docked station crafts it for its fee, see [Crafting](../crafting/#tiers).
 
 <details class="explain">
 <summary>Show explanation</summary>

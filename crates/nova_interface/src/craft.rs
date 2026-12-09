@@ -13,7 +13,8 @@
 //!   row is dense: the output's icon and name, then `xN`, the output units
 //!   of [`craft_most`] batches, dim at `x0`. Its hover holds each input of
 //!   one batch, Time, Tier and Cost (the fee of a batch, `-` for a ship
-//!   recipe or at a station the player owns). A filter matches the output's
+//!   recipe or where the station waives the fee: one the player owns, or a
+//!   recipe the player's research opens). A filter matches the output's
 //!   category. Rows sort by the output's name. No row is picked at first. A
 //!   click picks a row, a double click queues one batch and a Shift+click
 //!   queues the most.
@@ -379,10 +380,13 @@ pub(crate) struct CraftSite {
 }
 
 impl CraftSite {
-    /// The ship is docked at a station the player owns: its recipes take no
-    /// fee.
-    fn owned(&self) -> bool {
-        self.stocks.station.as_ref().is_some_and(|at| at.owned)
+    /// The docked station takes no fee for `recipe`
+    /// ([`CraftStationAt::waives`]).
+    fn waives(&self, recipe: &RecipeDesign) -> bool {
+        self.stocks
+            .station
+            .as_ref()
+            .is_some_and(|at| at.waives(&recipe.id))
     }
 
     /// The mode a step of `recipe` runs in here ([`RecipeDesign::mode_at`]);
@@ -395,7 +399,7 @@ impl CraftSite {
     /// it runs nowhere here.
     fn batch_fee_cr(&self, recipe: &RecipeDesign) -> u32 {
         self.mode(recipe)
-            .map_or(0, |mode| recipe.site.fee_in(mode, self.owned()))
+            .map_or(0, |mode| recipe.site.fee_in(mode, self.waives(recipe)))
     }
 }
 

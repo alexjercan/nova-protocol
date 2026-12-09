@@ -66,6 +66,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ammo time I, II and III+ cut ammo craft time, never reload, to no less than 40%. Storage I and II add 25% storage each; Storage III+ adds 5% a level.
 - Salvage Recovery I, II and III+ join the research tree; the Scavenger starts with I. A wreck Strip returns that share of its lost parts, rounded once per part over the hull.
 - A ship recipe a node opens runs free on board only while you hold that node; else a docked station crafts it for 2 cr a batch. Frames, panels, PDC rounds and repair kits are gated so.
+- A station recipe your research opens, such as steel, takes no fee at a station that crafts it. What Craft buys from the market still costs credits.
 - New T1 nodes: Point Defence, Structural parts, Gear parts, Electronics, Mining Beam, Hull Repair. PDC and mining beam mounts leave T1 core. Industrial holds Mining Beam, Bounty Hunter Point Defence.
 - Steel (T1), Armor plate, Carbon fibre and Composite open their recipes at every station you own; T2 metallurgy and T3 composites open the research packs. Armor plate needs T2 metallurgy.
 - Torpedo bays is T2 research and opens torpedoes; Torpedo Bays II, T3, opens the Dart bay. Generated ships mount torpedo bays only from advancement 0.25, T2.
