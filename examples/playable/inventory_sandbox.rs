@@ -1,4 +1,4 @@
-//! inventory_sandbox: the Inventory tab by hand, its Items and Craft views,
+//! inventory_sandbox: the Inventory tab by hand, its item and Craft lists,
 //! docked at SHOP, a station you do not own, with HOME, a station you own,
 //! 4 km off.
 //!
@@ -9,19 +9,20 @@
 //!
 //! What to try:
 //!
-//! 1. `Tab`, then the Inventory tab: Your ship and the Target are two
-//!    tables of one shape. The Target select in the right table's head
-//!    picks SHOP Market, SHOP Storage or HOME. A filter changes the rows of
-//!    both tables, never the columns. With nothing picked, the detail shows
-//!    the hold: Hold, Items, Value and one row per category;
+//! 1. `Tab`, then the Inventory tab: Your ship, the Target and Craft stand
+//!    side by side, each row an icon, a name and `xN`, its figures in its
+//!    hover. The Target select in the Target's head picks SHOP Market, SHOP
+//!    Storage or HOME. A filter changes the rows of every list. With nothing
+//!    picked, the detail shows the hold: Hold, Items, Value and one row per
+//!    category;
 //! 2. pick a row: the detail shows the item and its price, then the move
 //!    section: the verb, the Target and the balance it moves against, the
 //!    amount row ending in the verb, the price and the Weight. At SHOP
 //!    Market an own row sells and a Market row buys; at SHOP Storage they
 //!    Give and Take. HOME reads only: its rows offer nothing. A click on a
-//!    table's area under its rows clears the pick;
-//! 3. Craft in the head's switch: the recipes SHOP crafts at T2, In
-//!    progress and the Craft panel: Total time, Cost, the batches and Craft,
+//!    list's area under its rows clears the pick;
+//! 3. a Craft row: the recipes SHOP crafts at T2, In progress and the Craft
+//!    panel: Total time, Cost, the batches and Craft,
 //!    then the step chain (Hull plate from the hold's ore is two steps) and
 //!    Raw, the Hull plate asked for over where each input comes from. Max
 //!    stops at what the hold has room for;
@@ -36,17 +37,17 @@
 //! waits empty until the walk has checked the hold summary with nothing
 //! picked, and a smoke walk checks the summary of the stocked hold, the
 //! Target list, the Sell and Buy verbs, Give to SHOP
-//! Storage, a filter, the read-only HOME Target and the Craft view at SHOP, then undocks, docks at HOME and
-//! checks Give and Take with a Give that moves no credits. Before it
-//! leaves SHOP, it reads the queue under the Items detail against the Craft
-//! view's, cancels both chains there with the pointer and finds the detail
-//! filling the column over the empty queue; it wheels the detail and the
+//! Storage, a filter, the read-only HOME Target and the Craft list at SHOP,
+//! then undocks, docks at HOME and checks Give and Take with a Give that
+//! moves no credits. Before it leaves SHOP, it reads the queue under the
+//! item detail, cancels both chains there with the pointer and finds the
+//! detail filling the column over the empty queue; it wheels the detail and the
 //! queue apart where one overflows. With
 //! `NOVA_CAPTURE=1` it shoots `hold-empty.png`, `hold-full.png`,
 //! `hold-picked.png`, `inventory-items.png`, `inventory-craft-one.png`,
 //! `inventory-craft-max.png`, `inventory-craft.png`,
 //! `inventory-items-queue.png`, `inventory-items-cancel.png`,
-//! `inventory-craft-cancel.png`, `inventory-items-empty.png` and
+//! `inventory-items-empty.png` and
 //! `inventory-owned.png`, each again in the Hardware theme
 //! (`-hardware.png`), and exits.
 
@@ -71,14 +72,14 @@ use ships_stations_void::{staged, Staging, HOME_ID};
 #[command(name = "inventory_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "The Inventory tab by hand: Items and Craft at a trader, Give and Take at your own station",
+    about = "The Inventory tab by hand: items and Craft at a trader, Give and Take at your own station",
     long_about = None
 )]
 struct Cli;
 
 /// The fixture hold, put aboard once docked, each stack as far as it fits:
 /// 256 kg of the tender's 300 kg, in every category but Food and
-/// Contraband, so the hold summary's Categories table shows both counts and
+/// Contraband, so the hold summary's category table shows both counts and
 /// dim zero rows. The research pack is craft-only: its row shows no value.
 /// No Iron plate is aboard, so a Hull plate refines the Iron ore first: a
 /// two-step chain. Twelve Iron ore cover the walk's three Hull plate
@@ -175,7 +176,7 @@ mod smoke {
         nova_interface::{
             craft::prelude::*,
             inventory::{
-                INVENTORY_DETAIL, INVENTORY_FILTER_PREFIX, INVENTORY_TARGET, INVENTORY_VIEW_PREFIX,
+                InventoryRuntime, INVENTORY_DETAIL, INVENTORY_FILTER_PREFIX, INVENTORY_TARGET,
             },
             pane::InterfacePaneType,
         },
@@ -195,9 +196,8 @@ mod smoke {
     const SETTLE_FRAMES: u32 = 20;
     /// Frames a theme switch gets to repaint.
     const THEME_FRAMES: u32 = 30;
-    /// The craft queue's mounts: under the Items detail and on Craft.
+    /// The craft queue's one mount, at the foot of the detail column.
     const ITEMS_PROGRESS: &str = "InventoryProgressPanel";
-    const CRAFT_PROGRESS: &str = "CraftProgressPanel";
     /// A row of the hold that no Craft takes.
     const OWN_ROUNDS: &str = "InventoryRowOwnPdcRound";
     /// The draft's verb button.
@@ -205,7 +205,7 @@ mod smoke {
     /// The rows the walk picks.
     const OWN_ORE: &str = "InventoryRowOwnIronOre";
     const PARTNER_ORE: &str = "InventoryRowPartnerIronOre";
-    /// The recipe the walk picks on the Craft view.
+    /// The recipe the walk picks on the Craft list.
     const PICKED_RECIPE: &str = "base/hull_plate";
     /// A T2 Station recipe SHOP, a T2 station, crafts.
     const RESEARCHED_RECIPE: &str = "base/steel";
@@ -229,9 +229,9 @@ mod smoke {
             .map(|(entity, _)| entity)
     }
 
-    /// The entity named `name` under the node named `panel`. The Craft view
-    /// and the Items view mount the craft queue under the same names, so a
-    /// queue node is looked up in the panel on screen.
+    /// The entity named `name` under the node named `panel`: the Hull
+    /// catalogue mounts the craft queue under the same names, so a queue
+    /// node is looked up in the panel on screen.
     fn node_in(world: &mut World, panel: &str, name: &str) -> Option<Entity> {
         let mut stack = vec![node(world, panel)?];
         while let Some(entity) = stack.pop() {
@@ -326,11 +326,19 @@ mod smoke {
         Some((word, gate))
     }
 
-    /// The column heads of both tables, in query order.
+    /// The column heads of the three lists, in tree order.
     fn heads(world: &mut World) -> Vec<String> {
-        let mut heads = world.query_filtered::<Entity, With<TableHead>>();
-        let entities: Vec<Entity> = heads.iter(world).collect();
-        entities
+        let panel = node(world, "InventoryTablePanel").expect("inventory_sandbox: the lists panel");
+        let mut stack = vec![panel];
+        let mut heads = Vec::new();
+        while let Some(entity) = stack.pop() {
+            if world.get::<TableHead>(entity).is_some() {
+                heads.push(entity);
+            } else if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter().rev());
+            }
+        }
+        heads
             .into_iter()
             .flat_map(|entity| texts_of(world, entity))
             .collect()
@@ -409,7 +417,8 @@ mod smoke {
             .map(|rest| format!("InventoryRow{rest}"))
     }
 
-    /// At SHOP: the Target list, the Sell verb, the detail's quote.
+    /// At SHOP: the Target list, the Sell verb, and the quote as the Sell's
+    /// You get, with no quote row in the identity box.
     fn assert_the_trader(world: &mut World) {
         assert_eq!(
             targets(world),
@@ -418,8 +427,9 @@ mod smoke {
         );
         let detail = texts_under(world, INVENTORY_DETAIL);
         assert!(
-            detail.iter().any(|text| text == "SHOP pays"),
-            "inventory_sandbox: the detail reads SHOP's bid: {detail:?}"
+            detail.iter().any(|text| text == "You get")
+                && !detail.iter().any(|text| text == "SHOP pays"),
+            "inventory_sandbox: the Sell reads SHOP's bid as You get: {detail:?}"
         );
         assert_eq!(
             verb(world).map(|(word, _)| word),
@@ -540,7 +550,7 @@ mod smoke {
             .step("inventory sandbox: settle Raw")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("inventory sandbox: Raw changes the rows, never the columns")
+            .step("inventory sandbox: Raw changes the rows only")
             .on_enter(|world: &mut World| {
                 let own = names_with(world, "InventoryRowOwn");
                 assert!(
@@ -629,17 +639,17 @@ mod smoke {
             })
             .until(frames(1))
             .add()
-            .click_named(
-                "inventory sandbox: open the Craft view",
-                &named(INVENTORY_VIEW_PREFIX, "Craft"),
-                ui_node_present(craft_row_name(&RecipeDesignId::from(PICKED_RECIPE))),
-                BEAT_SECS,
-            )
+            .step("inventory sandbox: the Craft list holds Hull plate")
+            .until(ui_node_present(craft_row_name(&RecipeDesignId::from(
+                PICKED_RECIPE,
+            ))))
+            .deadline(BEAT_SECS)
+            .add()
             .click_named(
                 "inventory sandbox: pick Hull plate",
                 &craft_row_name(&RecipeDesignId::from(PICKED_RECIPE)),
                 when(|world| {
-                    world.resource::<CraftRuntime>().selected()
+                    world.resource::<InventoryRuntime>().picked_recipe()
                         == Some(&RecipeDesignId::from(PICKED_RECIPE))
                 }),
                 BEAT_SECS,
@@ -686,7 +696,7 @@ mod smoke {
                         "inventory_sandbox: {kept} in the Craft panel: {card:?}"
                     );
                 }
-                assert_cancel_whole(world, "CraftProgressPanel", 1);
+                assert_cancel_whole(world, ITEMS_PROGRESS, 1);
                 info!("inventory_sandbox: PASS one Hull plate reads its two-step chain and Raw");
             })
             .until(frames(1))
@@ -773,7 +783,7 @@ mod smoke {
                 ui_node_present(craft_step_name(3)),
                 BEAT_SECS,
             )
-            .step("inventory sandbox: check the Craft view")
+            .step("inventory sandbox: check the Craft list")
             .on_enter(|world: &mut World| {
                 // Each Craft queues an Iron plate step that feeds its Hull
                 // plate step.
@@ -783,7 +793,7 @@ mod smoke {
                     (2, "Iron plate"),
                     (3, "Hull plate"),
                 ] {
-                    let row = node_in(world, "CraftProgressPanel", &craft_step_name(index))
+                    let row = node_in(world, ITEMS_PROGRESS, &craft_step_name(index))
                         .unwrap_or_else(|| panic!("inventory_sandbox: step {index} is drawn"));
                     let job = texts_of(world, row);
                     assert!(
@@ -791,7 +801,7 @@ mod smoke {
                         "inventory_sandbox: In progress step {index} is {name}: {job:?}"
                     );
                 }
-                assert_cancel_whole(world, "CraftProgressPanel", 3);
+                assert_cancel_whole(world, ITEMS_PROGRESS, 3);
                 let rows = names_with(world, "CraftRow-");
                 assert!(
                     rows.len() > 3,
@@ -807,32 +817,20 @@ mod smoke {
                         "inventory_sandbox: {recipe} listed"
                     );
                 }
-                let chip = texts_under(world, CRAFT_SITE_CHIP);
-                assert_eq!(
-                    chip,
-                    ["STATION T2"],
-                    "inventory_sandbox: the head's site chip"
-                );
-                let progress = texts_under(world, "CraftProgressPanel");
+                let progress = texts_under(world, ITEMS_PROGRESS);
                 assert!(
                     progress.first().is_some_and(|head| head == "IN PROGRESS")
                         && progress.get(1).is_some_and(String::is_empty),
                     "inventory_sandbox: the In progress head shows no count: {progress:?}"
                 );
                 info!(
-                    "inventory_sandbox: PASS the Craft view: rows, steel listed, rail slug not, \
+                    "inventory_sandbox: PASS the Craft list: rows, steel listed, rail slug not, \
                      queued steps and the card"
                 );
             })
             .until(frames(1))
             .add();
         let script = shots(script, "inventory-craft");
-        let script = script.click_named(
-            "inventory sandbox: back to Items",
-            &named(INVENTORY_VIEW_PREFIX, "Items"),
-            when(|world| !world.resource::<CraftRuntime>().is_open()),
-            BEAT_SECS,
-        );
         let script = items_queue(script)
             .step("inventory sandbox: close the interface and undock")
             .on_enter(|world: &mut World| {
@@ -1034,26 +1032,18 @@ mod smoke {
             .expect("inventory_sandbox: the queue rows scroll")
     }
 
-    /// Both mounts of the queue read the same steps and the same texts, and
-    /// the queue's steps are `ids`.
+    /// The one queue panel draws exactly the queue's steps, `ids`.
     fn assert_one_queue(world: &mut World, ids: &[u32]) {
         assert_eq!(queue_ids(world), ids, "inventory_sandbox: the one queue");
         for id in 0..4 {
-            for panel in [ITEMS_PROGRESS, CRAFT_PROGRESS] {
-                assert_eq!(
-                    node_in(world, panel, &craft_step_name(id)).is_some(),
-                    ids.contains(&id),
-                    "inventory_sandbox: step {id} in {panel}"
-                );
-            }
+            assert_eq!(
+                node_in(world, ITEMS_PROGRESS, &craft_step_name(id)).is_some(),
+                ids.contains(&id),
+                "inventory_sandbox: step {id} in {ITEMS_PROGRESS}"
+            );
         }
         let items = texts_under(world, ITEMS_PROGRESS);
-        let craft = texts_under(world, CRAFT_PROGRESS);
-        assert_eq!(
-            items, craft,
-            "inventory_sandbox: both queue panels read the same"
-        );
-        info!("inventory_sandbox: PASS both queue panels hold steps {ids:?} and read {items:?}");
+        info!("inventory_sandbox: PASS the queue panel holds steps {ids:?} and reads {items:?}");
     }
 
     /// The Items column: the detail over the queue panel, which takes at most
@@ -1240,8 +1230,8 @@ mod smoke {
             .add()
     }
 
-    /// On the Items view with the two Hull plate chains queued: the queue
-    /// under the detail reads as on Craft, its Cancel cancels in the one
+    /// With an item picked and the two Hull plate chains queued: the queue
+    /// under the detail holds every step, its Cancel cancels in the one
     /// queue, the detail and the queue scroll apart, and with an empty queue
     /// the detail fills the column.
     fn items_queue(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
@@ -1303,34 +1293,6 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "inventory-items-cancel")
-            .click_named(
-                "inventory sandbox: Craft after the Cancel",
-                &named(INVENTORY_VIEW_PREFIX, "Craft"),
-                when(|world| world.resource::<CraftRuntime>().is_open()),
-                BEAT_SECS,
-            )
-            .step("inventory sandbox: settle Craft after the Cancel")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("inventory sandbox: Craft reads the same queue")
-            .on_enter(|world: &mut World| {
-                assert_one_queue(world, &[0, 1]);
-                assert_eq!(display_of(world, CRAFT_PROGRESS), Display::Flex);
-                assert_cancel_whole(world, CRAFT_PROGRESS, 1);
-                info!("inventory_sandbox: PASS the Craft view shows the queue after the Cancel");
-            })
-            .until(frames(1))
-            .add();
-        let script = shots(script, "inventory-craft-cancel")
-            .click_named(
-                "inventory sandbox: Items after the Cancel",
-                &named(INVENTORY_VIEW_PREFIX, "Items"),
-                when(|world| !world.resource::<CraftRuntime>().is_open()),
-                BEAT_SECS,
-            )
-            .step("inventory sandbox: settle Items after the Cancel")
-            .until(frames(SETTLE_FRAMES))
-            .add()
             .step("inventory sandbox: aim at the last Cancel")
             .on_enter(|world: &mut World| assert_the_aim(world, 1))
             .until(frames(1))
@@ -1347,9 +1309,7 @@ mod smoke {
             .step("inventory sandbox: the empty queue hides its panel")
             .on_enter(|world: &mut World| {
                 assert!(queue_ids(world).is_empty());
-                for panel in [ITEMS_PROGRESS, CRAFT_PROGRESS] {
-                    assert_eq!(display_of(world, panel), Display::None, "{panel}");
-                }
+                assert_eq!(display_of(world, ITEMS_PROGRESS), Display::None);
                 assert_eq!(ui_node_rect(world, ITEMS_PROGRESS), None);
                 let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
                 let column = world
@@ -1403,8 +1363,21 @@ mod smoke {
                 .unwrap_or_else(|| panic!("inventory_sandbox: the Raw head: {raw:?}"))
         };
         let (columns, craft) = (head("Missing") + 1, head("Craft"));
+        // While Buy shows or a fee is due, the Credits row follows the head:
+        // its label, then its total or `-`. No item row reads a price.
+        let credits = if raw.get(columns).is_some_and(|text| text == "Credits") {
+            2
+        } else {
+            0
+        };
+        assert!(
+            !raw[columns + credits..]
+                .iter()
+                .any(|text| text.ends_with(" cr")),
+            "inventory_sandbox: no Raw item row reads a price: {raw:?}"
+        );
         assert_eq!(
-            raw.len() % columns,
+            (raw.len() - credits) % columns,
             0,
             "inventory_sandbox: whole Raw rows: {raw:?}"
         );
@@ -1471,18 +1444,13 @@ mod smoke {
             .then_some(detail)
     }
 
-    /// The summary counts `items` stacks, and its Categories table lists
-    /// every filter category, in filter order.
+    /// The summary's category table lists every filter category, in filter
+    /// order, and its Items column sums to `items` stacks.
     fn assert_summary(summary: &[String], items: usize) {
         let at = |word: &str| summary.iter().position(|text| text == word);
-        let count = at("Items").and_then(|label| summary.get(label + 1));
-        assert_eq!(
-            count.map(String::as_str),
-            Some(items.to_string().as_str()),
-            "inventory_sandbox: Items counts the stacks: {summary:?}"
-        );
         let order: Vec<usize> = [
             "Raw",
+            "Material",
             "Repair",
             "Parts",
             "Ammo",
@@ -1496,6 +1464,19 @@ mod smoke {
         assert!(
             order.windows(2).all(|pair| pair[0] < pair[1]),
             "inventory_sandbox: the categories in filter order: {summary:?}"
+        );
+        let counted: usize = order
+            .iter()
+            .map(|label| {
+                summary
+                    .get(label + 1)
+                    .and_then(|count| count.parse::<usize>().ok())
+                    .unwrap_or_else(|| panic!("an Items count after {label} in {summary:?}"))
+            })
+            .sum();
+        assert_eq!(
+            counted, items,
+            "inventory_sandbox: the Items column counts the stacks: {summary:?}"
         );
     }
 

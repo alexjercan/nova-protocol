@@ -1,8 +1,8 @@
 //! The interface the player left, as a save keeps it: the open tab and the
 //! state every pane keeps while the interface is closed. That is the Jobs
 //! pane's pick and asks, the Hull pane's Catalogue filter and sort and its
-//! SOS refusal, the Inventory and Craft views' filters, sorts, picks and
-//! drafts, the picks, filters and sorts of Ships, Stations, Production and
+//! SOS refusal, the Inventory pane's filter, pick, draft and name sorts and
+//! the Craft panel's batches, the picks, filters and sorts of Ships, Stations, Production and
 //! Factions, and the Research pane's station and pick. The Map keeps nothing: a close resets it, and entering
 //! Sectors sets the layer from the player's cell.
 //!
@@ -165,8 +165,17 @@ pub struct SavedInventoryDraft<P> {
     pub quantity: u32,
 }
 
-/// The Inventory pane's Items view: the category filter, the partner source,
-/// the picked row, the open draft and the two tables' sorts.
+/// The one row the Inventory pane's detail shows, of the three lists.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SavedInventoryPickType<P> {
+    /// An item row of Your ship or of the Target.
+    Item(SavedInventorySideType<P>, ItemDesignId),
+    /// A recipe row of Craft.
+    Recipe(RecipeDesignId),
+}
+
+/// The Inventory pane: the category filter of every list, the partner
+/// source, the pick, the open draft and the name sort of each item list.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedInventoryPane<P> {
@@ -174,30 +183,24 @@ pub struct SavedInventoryPane<P> {
     pub filter: Option<ItemCategoryType>,
     /// The partner table's source; `None` takes the first.
     pub source: Option<SavedInventorySideType<P>>,
-    /// The row the detail panel shows.
-    pub selected: Option<(SavedInventorySideType<P>, ItemDesignId)>,
+    /// The row the detail panel shows; `None` shows the hold summary.
+    pub selected: Option<SavedInventoryPickType<P>>,
     /// The move the picked row offers, with its amount.
     pub draft: Option<SavedInventoryDraft<P>>,
-    /// The sort of Your ship's table.
-    pub own_sort: Option<SavedTableSort>,
-    /// The sort of the partner table.
-    pub partner_sort: Option<SavedTableSort>,
+    /// Your ship's rows run from Z to A.
+    pub own_descending: bool,
+    /// The partner's rows run from Z to A.
+    pub partner_descending: bool,
 }
 
-/// The Inventory pane's Craft view.
+/// The Inventory pane's Craft list and panel.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedCraftPane {
-    /// The Craft view shows in place of the Items view.
-    pub open: bool,
-    /// The picked recipe; the first shown row while none is.
-    pub selected: Option<RecipeDesignId>,
     /// The batch count the amount row shows.
     pub batches: u32,
-    /// The category the rows show; `None` shows every one.
-    pub filter: Option<ItemCategoryType>,
-    /// The Recipes table's sort.
-    pub sort: Option<SavedTableSort>,
+    /// The recipe rows run from Z to A.
+    pub descending: bool,
 }
 
 /// What a Ships row stands for. `P` is a picked body.
@@ -337,9 +340,9 @@ pub struct SavedInterfaceState<P> {
     pub pane: SavedPaneType,
     /// The Hull pane.
     pub hull: SavedHullPane,
-    /// The Inventory pane's Items view.
+    /// The Inventory pane's item lists and detail.
     pub inventory: SavedInventoryPane<P>,
-    /// The Inventory pane's Craft view.
+    /// The Inventory pane's Craft list and panel.
     pub craft: SavedCraftPane,
     /// The Jobs pane.
     pub jobs: SavedJobsPane,
@@ -377,15 +380,15 @@ pub struct ResumedInterface(pub SavedInterfaceState<Entity>);
 
 // By hand: a derive would ask `P: Default`, and a pick has no default.
 impl<P> Default for SavedInventoryPane<P> {
-    /// Every category, the first source, nothing picked, no sort.
+    /// Every category, the first source, nothing picked, A to Z.
     fn default() -> Self {
         Self {
             filter: None,
             source: None,
             selected: None,
             draft: None,
-            own_sort: None,
-            partner_sort: None,
+            own_descending: false,
+            partner_descending: false,
         }
     }
 }
@@ -445,6 +448,21 @@ impl<P> SavedInventorySideType<P> {
             Self::Station(id) => Some(id),
             Self::Own | Self::Partner | Self::Storage | Self::Hold(_) => None,
         }
+    }
+}
+
+impl<P> SavedInventoryPickType<P> {
+    /// The side of an item pick; `None` for a recipe pick.
+    fn side(&self) -> Option<&SavedInventorySideType<P>> {
+        match self {
+            Self::Item(side, _) => Some(side),
+            Self::Recipe(_) => None,
+        }
+    }
+
+    /// The owned station an item pick reads.
+    fn station(&self) -> Option<&GeneratedBodyId> {
+        self.side().and_then(SavedInventorySideType::station)
     }
 }
 
@@ -517,7 +535,12 @@ impl<P> SavedInterfaceState<P> {
             None => None,
         };
         let selected = match inventory.selected {
-            Some((side, item)) => side.map_body(&mut f)?.map(|side| (side, item)),
+            Some(SavedInventoryPickType::Item(side, item)) => side
+                .map_body(&mut f)?
+                .map(|side| SavedInventoryPickType::Item(side, item)),
+            Some(SavedInventoryPickType::Recipe(recipe)) => {
+                Some(SavedInventoryPickType::Recipe(recipe))
+            }
             None => None,
         };
         let draft = match inventory.draft {
@@ -542,8 +565,8 @@ impl<P> SavedInterfaceState<P> {
                 source,
                 selected,
                 draft,
-                own_sort: inventory.own_sort,
-                partner_sort: inventory.partner_sort,
+                own_descending: inventory.own_descending,
+                partner_descending: inventory.partner_descending,
             },
             craft,
             jobs,
@@ -583,7 +606,7 @@ impl<P> SavedInterfaceState<P> {
         if inventory
             .selected
             .as_ref()
-            .and_then(|(side, _)| side.station())
+            .and_then(SavedInventoryPickType::station)
             .is_some_and(|id| !is_owned(id))
         {
             inventory.selected = None;
@@ -706,10 +729,12 @@ pub(super) fn validate_interface(
         None => Err(format!("{what} {id} is not an owned station")),
     };
     let inventory = &interface.inventory;
-    let sides = inventory
-        .source
-        .iter()
-        .chain(inventory.selected.iter().map(|(side, _)| side));
+    let sides = inventory.source.iter().chain(
+        inventory
+            .selected
+            .iter()
+            .filter_map(SavedInventoryPickType::side),
+    );
     for id in sides.filter_map(SavedInventorySideType::station) {
         owned("the Inventory station", id)?;
     }
@@ -755,7 +780,10 @@ pub(super) fn validate_interface_designs(
     let named = inventory
         .selected
         .iter()
-        .map(|(_, item)| item)
+        .filter_map(|pick| match pick {
+            SavedInventoryPickType::Item(_, item) => Some(item),
+            SavedInventoryPickType::Recipe(_) => None,
+        })
         .chain(inventory.draft.iter().map(|draft| &draft.item));
     for item in named {
         if items.get(item).is_none() {
@@ -764,10 +792,10 @@ pub(super) fn validate_interface_designs(
             ));
         }
     }
-    if let Some(recipe) = &interface.craft.selected {
+    if let Some(SavedInventoryPickType::Recipe(recipe)) = &inventory.selected {
         if recipes.get(recipe).is_none() {
             return Err(format!(
-                "the Craft pick '{}' is not in the recipe catalog",
+                "the Inventory pick '{}' is not in the recipe catalog",
                 recipe.0
             ));
         }

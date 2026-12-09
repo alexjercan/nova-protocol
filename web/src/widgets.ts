@@ -14772,7 +14772,7 @@ function initSoundLevels(host: HTMLElement): void {
 // assets/base/recipes/base.content.ron (from
 // crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`) and the
 // names and categories of their items in assets/base/items/base.content.ron.
-// tests/widgets.test.ts reads both files and checks every field. A Make plans
+// tests/widgets.test.ts reads both files and checks every field. A Craft plans
 // one step per recipe of its chain, each step after the steps that make its
 // inputs (`plan_craft`); the queue has no cap.
 
@@ -15104,7 +15104,7 @@ export interface CraftStep {
     batches: number;
 }
 
-/** What one Make of a recipe queues when the hold carries only ore. */
+/** What one Craft of a recipe queues when the hold carries only ore. */
 export interface CraftChain {
     /** One step per recipe, in run order: a step runs after its inputs. */
     steps: CraftStep[];
@@ -15122,7 +15122,7 @@ function craftMaker(item: string): CraftRecipe | undefined {
 }
 
 /**
- * The chain one Make of `batches` of the recipe that makes `output` queues
+ * The chain one Craft of `batches` of the recipe that makes `output` queues
  * from ore alone: every recipe under it once, with the batches its parents
  * need, rounded up to whole batches.
  */
@@ -15199,10 +15199,10 @@ function craftSecsText(secs: number): string {
 function initCraftingTree(host: HTMLElement): void {
     header(
         host,
-        "Craft view: the tree from ore",
-        "Pick where the ship is, then a recipe. A station recipe the " +
-            "station's research does not open stays in the table, dim and " +
-            "after the live rows, and Make is disabled. The chain is what one Make queues when the hold " +
+        "Craft list: the tree from ore",
+        "Pick where the ship is, then a recipe. A station recipe that does " +
+            "not run there is dim here, after the live rows, and Craft is " +
+            "disabled; the game's Craft list does not list it. The chain is what one Craft queues when the hold " +
             "carries only ore. Ship recipes run as if your research opens each on board."
     );
 
@@ -15245,13 +15245,13 @@ function initCraftingTree(host: HTMLElement): void {
     const controls = el("div", "widget__controls");
     controls.appendChild(batchControl.row);
 
-    // The head's site chip, as crates/nova_interface/src/craft.rs
-    // CRAFT_SITE_CHIP draws it: SHIP, or STATION and the docked tier.
+    // The site the keys above pick: SHIP, or STATION and the docked tier.
+    // The game's Craft column has no such chip; it lists what runs there.
     const siteChip = el("span", "widget__recipe-site");
     const table = el("div", "widget__recipes");
     const head = el("div", "widget__recipe widget__recipe--head");
     for (const [word, cls] of [
-        ["Makes", "widget__recipe-makes"],
+        ["Craft", "widget__recipe-makes"],
         ["Needs", "widget__recipe-needs"],
         ["Time", ""],
         ["Tier", ""],
@@ -15305,7 +15305,7 @@ function initCraftingTree(host: HTMLElement): void {
     const timeStat = stat(stats, "time");
     const feeStat = stat(stats, "fees");
     const oreStat = stat(stats, "ore");
-    const makeStat = stat(stats, "Make");
+    const craftStat = stat(stats, "Craft");
     const readout = el("p", "widget__readout");
 
     const update = (): void => {
@@ -15368,7 +15368,7 @@ function initCraftingTree(host: HTMLElement): void {
             .map(([item, n]) => `${n} ${craftItemName(item)}`)
             .join(", ");
         const enabled = topRuns && blocked.length === 0;
-        makeStat.textContent = enabled ? "enabled" : "disabled";
+        craftStat.textContent = enabled ? "enabled" : "disabled";
 
         readout.classList.remove("is-warn", "is-fault");
         const name = craftItemName(picked.output[0]);
@@ -15377,9 +15377,9 @@ function initCraftingTree(host: HTMLElement): void {
             readout.textContent =
                 site === "ship"
                     ? `${name} is a station recipe. Undocked, every station ` +
-                      "row is dim and its Make is disabled."
+                      "row is dim and its Craft is disabled."
                     : `${name} is T${picked.tier}: it needs a station whose ` +
-                      "research opens it. Here its row is dim and Make is " +
+                      "research opens it. Here its row is dim and Craft is " +
                       "disabled.";
             return;
         }
@@ -15399,9 +15399,9 @@ function initCraftingTree(host: HTMLElement): void {
             return;
         }
         readout.textContent =
-            `One Make queues ${plan.steps.length} steps, inputs first, and ` +
+            `One Craft queues ${plan.steps.length} steps, inputs first, and ` +
             `runs them one at a time in ${craftSecsText(plan.secs)} of game ` +
-            "time. Inputs and fees leave at Make; a station you own takes no fee.";
+            "time. Inputs and fees leave at Craft; a station you own takes no fee.";
     };
 
     host.appendChild(siteKeys.row);

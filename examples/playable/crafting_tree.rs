@@ -15,15 +15,14 @@
 //!
 //! What to do:
 //!
-//! 1. press Tab, open the Inventory tab and click Craft: the head reads
-//!    STATION T1; Steel and every T2 or T3 recipe are not listed;
+//! 1. press Tab, open the Inventory tab and click Craft: at the T1 station
+//!    Steel and every T2 or T3 recipe are not listed;
 //! 2. pick Panel and Craft: the chain refines the iron plate, the water and
 //!    the ceramic at the station first, then assembles the panel; make a
 //!    Frame the same way;
 //! 3. close Tab: the queue runs only while you fly;
 //! 4. press D to undock, then G: the staging berths the tender at
-//!    WAYSTATION and docks. There the head reads STATION T2 and Steel is
-//!    listed;
+//!    WAYSTATION (T2) and docks. There Steel is listed;
 //! 5. open the Hull tab and add a light hull section at a free socket: it
 //!    takes the Frame and the Panel from the hold and 80 cr.
 //!
@@ -32,12 +31,12 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk checks the staging, opens the Craft view at DEPOT, checks that
+//! walk checks the staging, opens the Craft list at DEPOT, checks that
 //! Steel is not listed, makes a Panel and a Frame from ore, closes the
 //! interface until the queue is done, undocks, docks at WAYSTATION, checks
 //! that Steel is listed with Craft ready, and adds a light hull section from
 //! the crafted parts through the Hull pane's add command. `NOVA_CAPTURE=1`
-//! shoots the Craft view at T1 and with Steel picked at T2, each in
+//! shoots the Craft list at T1 and with Steel picked at T2, each in
 //! Phosphor and Hardware.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -249,7 +248,7 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
-            craft::prelude::*, hull::SectionAddCommand, inventory::INVENTORY_VIEW_PREFIX,
+            craft::prelude::*, hull::SectionAddCommand, inventory::InventoryRuntime,
             pane::InterfacePaneType,
         },
     };
@@ -266,7 +265,7 @@ mod smoke {
     const BEAT_SECS: f32 = 60.0;
     /// Real seconds the 46 s queue may take under a software renderer.
     const CHAIN_SECS: f32 = 900.0;
-    /// Frames the Craft view gets to build its rows and card.
+    /// Frames the Craft list gets to build its rows and card.
     const SETTLE_FRAMES: u32 = 10;
     /// Frames one add attempt waits for the section before the next socket.
     const ADD_FRAMES: u32 = 20;
@@ -284,10 +283,6 @@ mod smoke {
 
     fn row(recipe: &str) -> String {
         craft_row_name(&RecipeDesignId::from(recipe))
-    }
-
-    fn switch(view: &str) -> String {
-        format!("{INVENTORY_VIEW_PREFIX}{view}")
     }
 
     fn player(world: &mut World) -> Entity {
@@ -329,7 +324,8 @@ mod smoke {
 
     fn picked(recipe: &'static str) -> Arc<Predicate> {
         when(move |world| {
-            world.resource::<CraftRuntime>().selected() == Some(&RecipeDesignId::from(recipe))
+            world.resource::<InventoryRuntime>().picked_recipe()
+                == Some(&RecipeDesignId::from(recipe))
         })
     }
 
@@ -408,11 +404,8 @@ mod smoke {
         info!("crafting_tree: PASS staged docked at DEPOT (T1) with ore aboard");
     }
 
-    /// At DEPOT the head reads STATION T1, Steel is not listed, and a
-    /// refining recipe is.
+    /// At DEPOT (T1) Steel is not listed, and a refining recipe is.
     fn assert_t1_rows(world: &mut World) {
-        let chip = texts_under(world, CRAFT_SITE_CHIP);
-        assert_eq!(chip, ["STATION T1"], "crafting_tree: the head at DEPOT");
         assert!(
             !listed(world, STEEL_RECIPE),
             "crafting_tree: Steel not listed at T1"
@@ -421,7 +414,7 @@ mod smoke {
             listed(world, IRON_PLATE_RECIPE),
             "crafting_tree: Iron plate listed at T1"
         );
-        info!("crafting_tree: PASS at T1 the head reads {chip:?} and Steel is not listed");
+        info!("crafting_tree: PASS at T1 Steel is not listed");
     }
 
     /// One Panel from ore queues one step per recipe, the refining first.
@@ -482,25 +475,24 @@ mod smoke {
         );
     }
 
-    /// At WAYSTATION the head reads STATION T2 and Steel is listed with its
-    /// T2 chip.
+    /// At WAYSTATION (T2) Steel is listed with T2 in its hover.
     fn assert_t2_rows(world: &mut World) {
-        let chip = texts_under(world, CRAFT_SITE_CHIP);
-        assert_eq!(
-            chip,
-            ["STATION T2"],
-            "crafting_tree: the head at WAYSTATION"
-        );
         assert!(
             listed(world, STEEL_RECIPE),
             "crafting_tree: Steel listed at T2"
         );
-        let steel = texts_under(world, &row(STEEL_RECIPE));
+        let name = row(STEEL_RECIPE);
+        let steel = world
+            .query::<(&Name, &nova_ui::prelude::Tooltip)>()
+            .iter(world)
+            .find(|(each, _)| each.as_str() == name)
+            .map(|(_, hover)| hover.0.clone())
+            .unwrap_or_default();
         assert!(
-            steel.iter().any(|text| text == "T2"),
-            "crafting_tree: the Steel row carries its T2 chip: {steel:?}"
+            steel.lines().any(|line| line == "Tier  T2"),
+            "crafting_tree: the Steel row's hover reads its T2 tier: {steel:?}"
         );
-        info!("crafting_tree: PASS at T2 the head reads {chip:?} and Steel is listed: {steel:?}");
+        info!("crafting_tree: PASS at T2 Steel is listed: {steel:?}");
     }
 
     fn assert_t2_steel_make(world: &mut World) {
@@ -698,27 +690,21 @@ mod smoke {
             .add()
     }
 
-    /// Open the Inventory pane and its Craft view, and wait for the rows.
+    /// Open the Inventory pane and wait for its Craft list's rows.
     fn open_craft(script: AutopilotPlugin<GameStates>, at: &str) -> AutopilotPlugin<GameStates> {
         script
             .step(format!("crafting tree: open the Inventory pane at {at}"))
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Inventory);
             })
-            .until(ui_node_present(switch("Craft")))
+            .until(ui_node_present(CRAFT_RECIPES))
             .deadline(BEAT_SECS)
             .add()
-            .click_named(
-                &format!("crafting tree: open the Craft view at {at}"),
-                &switch("Craft"),
-                when(|world| world.resource::<CraftRuntime>().is_open()),
-                BEAT_SECS,
-            )
-            .step(format!("crafting tree: the Craft view shows at {at}"))
+            .step(format!("crafting tree: the Craft list shows at {at}"))
             .until(ui_node_present(row(IRON_PLATE_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
-            .step(format!("crafting tree: settle the Craft view at {at}"))
+            .step(format!("crafting tree: settle the Craft list at {at}"))
             .until(frames(SETTLE_FRAMES))
             .add()
     }

@@ -33,7 +33,7 @@ Your ship refines four ores into materials and assembles the materials into part
 | Step | Where | How |
 | --- | --- | --- |
 | Get ore | anywhere | Cut it with a [mining beam](../sections/mining-beam/), [buy](../interface/#buy-and-sell) it, or [take](../interface/#take-and-give) it from a wreck. |
-| Refine | anywhere, in flight too | Ship recipes in the [Craft view](../interface/#crafting): ore to iron plate, graphite, water, ceramic and silicon. No fee and no research. |
+| Refine | anywhere, in flight too | Ship recipes in the [Craft list](../interface/#crafting): ore to iron plate, graphite, water, ceramic and silicon. No fee and no research. |
 | Assemble | anywhere, in flight too | Ship recipes: materials to parts, hull plates, PDC rounds, repair kits and medkits. No fee on board; most need their [research node](../research/#the-base-tree) first. |
 | Station work | docked at a living station of the tier | Station recipes, such as steel and torpedoes, for a fee a batch. |
 | Use | the Inventory pane, docked or not | Select your repair kit row and press **Use**. |
@@ -66,7 +66,7 @@ A craft queues the whole chain of what you lack, one step for each recipe in it.
 | T2 | from 0.25 | 8 cr | steel, armor plate, torpedo, advanced research pack |
 | T3 | from 0.5 | 20 cr | carbon fibre, composite, rail slug, expert research pack |
 
-Every ship recipe is T1. The five ore recipes (iron plate, graphite, water, ceramic and silicon), the medkit and the research pack run on your ship with no station and no research. Each other ship recipe runs on your ship only while you hold the node that opens it, such as **Hull Repair** for hull plates and repair kits; until then a docked station crafts it as a T1 recipe for 2 cr a batch. Every living station offers Craft. The Craft view lists the recipes that run where you are, and its head chip reads the docked station's tier, as `STATION T2`, or `SHIP` undocked. A station recipe above the station's tier is not listed. Undocked, no station recipe is listed. Docked or not, a ship recipe that your ship may run runs on board with no fee. A station you own crafts by its own tier the same way, takes no fee, and also crafts each recipe your research opens, such as torpedoes after **Torpedo bays**, steel after **Steel**, advanced research packs after **T2 metallurgy** and expert research packs after **T3 composites**. No research changes a station's tier. You research with research packs on the [Research](../interface/#research) pane. See [Research](../research/) for the packs, the queue and the whole tree.
+Every ship recipe is T1. The five ore recipes (iron plate, graphite, water, ceramic and silicon), the medkit and the research pack run on your ship with no station and no research. Each other ship recipe runs on your ship only while you hold the node that opens it, such as **Hull Repair** for hull plates and repair kits; until then a docked station crafts it as a T1 recipe for 2 cr a batch. Every living station offers Craft. The Craft list shows the recipes that run where you are. A station recipe above the station's tier is not listed unless the station's research opens it. Undocked, no station recipe is listed. Docked or not, a ship recipe that your ship may run runs on board with no fee. A station you own crafts by its own tier the same way, takes no fee, and also crafts each recipe your research opens, such as torpedoes after **Torpedo bays**, steel after **Steel**, advanced research packs after **T2 metallurgy** and expert research packs after **T3 composites**. No research changes a station's tier. You research with research packs on the [Research](../interface/#research) pane. See [Research](../research/) for the packs, the queue and the whole tree.
 
 A generated station stocks the parts of the sections it builds, and each material and part that a recipe it crafts makes, so a T1 station sells iron plate and no steel. A **Craft** buys an input you lack from the docked market, so you can craft from what the station sells.
 
@@ -90,7 +90,7 @@ A recipe is never below the tier of a recipe that makes one of its inputs, so a 
 
 Iron plate, graphite, water, ceramic and silicon are ship recipes: they need no research. A station you own can also run them in its Production slots. Steel and carbon fibre are station recipes. Stone ore enters the tree only in ceramic and silicon.
 
-| Recipe | One batch takes | Makes | Time | Tier | From ore |
+| Recipe | One batch takes | Craft | Time | Tier | From ore |
 | --- | --- | --- | --- | --- | --- |
 | Iron plate | 2 iron ore | 1 iron plate | 6 s | T1 | 2 iron |
 | Graphite | 2 carbon ore | 1 graphite | 6 s | T1 | 2 carbon |
@@ -104,7 +104,7 @@ Iron plate, graphite, water, ceramic and silicon are ship recipes: they need no 
 
 The ship assembles six parts anywhere. Armor plate and composite are station work, and they are what marks a higher-tier section.
 
-| Recipe | One batch takes | Makes | Time | Where | From ore |
+| Recipe | One batch takes | Craft | Time | Where | From ore |
 | --- | --- | --- | --- | --- | --- |
 | Frame | 2 iron plates | 1 frame | 8 s | Ship | 4 iron |
 | Panel | 1 iron plate, 1 ceramic | 1 panel | 8 s | Ship | 2 iron, 2 stone, 1 ice |
@@ -117,7 +117,7 @@ The ship assembles six parts anywhere. Armor plate and composite are station wor
 
 ### Supply
 
-| Recipe | One batch takes | Makes | Time | Where | From ore |
+| Recipe | One batch takes | Craft | Time | Where | From ore |
 | --- | --- | --- | --- | --- | --- |
 | Hull plate | 1 iron plate | 1 hull plate | 4 s | Ship | 2 iron |
 | PDC round | 1 iron plate, 1 graphite | 150 PDC rounds | 8 s | Ship | 2 iron, 2 carbon |
@@ -132,7 +132,7 @@ Rations and salvaged parts have no recipe: buy them, or take them from a wreck.
 
 A research pack is craft-only: no market buys, sells or stocks it, and no job asks for it. Craft it from parts you carry or buy.
 
-| Recipe | One batch takes | Makes | Time | Where | From ore |
+| Recipe | One batch takes | Craft | Time | Where | From ore |
 | --- | --- | --- | --- | --- | --- |
 | Research pack | 1 iron plate, 1 ceramic, 1 silicon | 1 research pack | 12 s | Ship | 2 iron, 2 carbon, 4 stone, 1 ice |
 | Advanced research pack | 1 steel, 1 circuit, 1 panel | 1 advanced research pack | 20 s | Station, T2 | 8 iron, 4 carbon, 4 stone, 1 ice |

@@ -71,13 +71,13 @@ use super::{
     SavedComponentLock, SavedControlledShip, SavedControlledType, SavedControls, SavedCraftPane,
     SavedDock, SavedDockHelm, SavedFactionsPane, SavedFleet, SavedHullPane, SavedInterface,
     SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
-    SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedLock,
-    SavedObjective, SavedObjectiveLine, SavedObjectiveType, SavedPaneType, SavedPlayer,
-    SavedProductionPane, SavedResearchPane, SavedScenario, SavedShipJobFilterType,
-    SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationPickType,
-    SavedStationsPane, SavedTableSort, SavedWaypoint, WorldRefusal, WorldResumeProgress,
-    WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState, WorldSaveStatus,
-    WORLD_SAVE_VERSION,
+    SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
+    SavedJobsPickType, SavedLock, SavedObjective, SavedObjectiveLine, SavedObjectiveType,
+    SavedPaneType, SavedPlayer, SavedProductionPane, SavedResearchPane, SavedScenario,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort, SavedWaypoint, WorldRefusal,
+    WorldResumeProgress, WorldResumeRefused, WorldSaveHeader, WorldSaveSession, WorldSaveState,
+    WorldSaveStatus, WORLD_SAVE_VERSION,
 };
 use crate::{
     test_support::{fixture_research, fixture_roles, FIXTURE_ROLE_ID, FIXTURE_SCENARIO_ID},
@@ -9658,7 +9658,10 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
         inventory: SavedInventoryPane {
             filter: Some(ItemCategoryType::Repair),
             source: Some(SavedInventorySideType::Hold(pick.clone())),
-            selected: Some((SavedInventorySideType::Own, plate.clone())),
+            selected: Some(SavedInventoryPickType::Item(
+                SavedInventorySideType::Own,
+                plate.clone(),
+            )),
             draft: Some(SavedInventoryDraft {
                 action: SavedInventoryActionType::Store(SavedInventoryStoreType::Ship(
                     pick.clone(),
@@ -9666,15 +9669,12 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
                 item: plate,
                 quantity: 2,
             }),
-            own_sort: sort(1),
-            partner_sort: sort(3),
+            own_descending: true,
+            partner_descending: false,
         },
         craft: SavedCraftPane {
-            open: true,
-            selected: Some(FIXTURE_RECIPE.into()),
             batches: 3,
-            filter: Some(ItemCategoryType::Repair),
-            sort: sort(0),
+            descending: true,
         },
         jobs: SavedJobsPane {
             picked: Some(SavedJobsPickType::Goal(1)),
@@ -9717,38 +9717,47 @@ const MET: CivilizationId = CivilizationId {
 /// A save keeps the interface as the player left it, and a Load puts it
 /// back on its release frame: the tab, the Map's Sectors layer, the Hull
 /// pane's Catalogue filter, sort and SOS tag, the
-/// Inventory and Craft views, the Jobs pick and ask, and the Ships,
+/// Inventory pane with an item pick or a recipe pick and each name sort
+/// either way, the Craft batches and sort, the Jobs pick and ask, and the Ships,
 /// Stations, Production and Factions picks, filters and sorts, with every
 /// picked body on the respawned body. The Load waits while that body is not
 /// in the window.
 #[test]
 fn a_load_puts_back_the_interface_the_player_left_with_its_pick_on_the_respawned_body() {
-    let root = tempfile::tempdir().unwrap();
-    let (mut world, _player) = armed_session(root.path());
-    run_until_idle(&mut world);
-    world.insert_resource(ledger(&[(SectorCoord::new(1, 0, 0), &["target"])]));
-    world.resource_mut::<CivilizationStances>().meet(MET);
-    let target = spawn_target(&mut world, "target");
-    world.insert_resource(InterfaceRecord {
-        shown: false,
-        state: interface_record(target, MET),
-    });
-    let digest = leave_and_save(&mut world);
-    drop(world);
+    type Pick = fn(SavedInterfaceState<Entity>) -> SavedInterfaceState<Entity>;
+    let item_pick: Pick = |record| record;
+    let recipe_pick: Pick = |mut record| {
+        record.inventory.selected = Some(SavedInventoryPickType::Recipe(FIXTURE_RECIPE.into()));
+        record
+    };
+    for pick in [item_pick, recipe_pick] {
+        let root = tempfile::tempdir().unwrap();
+        let (mut world, _player) = armed_session(root.path());
+        run_until_idle(&mut world);
+        world.insert_resource(ledger(&[(SectorCoord::new(1, 0, 0), &["target"])]));
+        world.resource_mut::<CivilizationStances>().meet(MET);
+        let target = spawn_target(&mut world, "target");
+        world.insert_resource(InterfaceRecord {
+            shown: false,
+            state: pick(interface_record(target, MET)),
+        });
+        let digest = leave_and_save(&mut world);
+        drop(world);
 
-    let mut world = load_in(App::new(), root.path(), digest, &roles());
-    world.spawn(SectorRoot(SectorCoord::ORIGIN));
-    frame(&mut world);
-    assert!(
-        !world.contains_resource::<ResumedInterface>(),
-        "the Load waits while the picked body is not in the window"
-    );
-    let target = spawn_target(&mut world, "target");
-    frame(&mut world);
-    assert_eq!(
-        world.get_resource::<ResumedInterface>(),
-        Some(&ResumedInterface(interface_record(target, MET)))
-    );
+        let mut world = load_in(App::new(), root.path(), digest, &roles());
+        world.spawn(SectorRoot(SectorCoord::ORIGIN));
+        frame(&mut world);
+        assert!(
+            !world.contains_resource::<ResumedInterface>(),
+            "the Load waits while the picked body is not in the window"
+        );
+        let target = spawn_target(&mut world, "target");
+        frame(&mut world);
+        assert_eq!(
+            world.get_resource::<ResumedInterface>(),
+            Some(&ResumedInterface(pick(interface_record(target, MET))))
+        );
+    }
 }
 
 /// A save waits while the interface is on screen, as the window's close
@@ -9799,7 +9808,7 @@ fn a_save_drops_a_pick_the_world_no_longer_holds() {
     world.despawn(gone);
     let lost = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_station", 0);
     let mut record = interface_record(gone, MET);
-    record.inventory.selected = Some((
+    record.inventory.selected = Some(SavedInventoryPickType::Item(
         SavedInventorySideType::Station(lost.clone()),
         ItemRoleType::HullPlate.id().into(),
     ));
@@ -9907,7 +9916,10 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
         (
             SavedInterface {
                 inventory: SavedInventoryPane {
-                    selected: Some((SavedInventorySideType::Own, "ghost_item".into())),
+                    selected: Some(SavedInventoryPickType::Item(
+                        SavedInventorySideType::Own,
+                        "ghost_item".into(),
+                    )),
                     ..SavedInventoryPane::default()
                 },
                 ..SavedInterface::default()
@@ -9916,13 +9928,13 @@ fn a_world_whose_interface_record_names_what_it_does_not_keep_is_refused_on_open
         ),
         (
             SavedInterface {
-                craft: SavedCraftPane {
-                    selected: Some("ghost_recipe".into()),
-                    ..SavedCraftPane::default()
+                inventory: SavedInventoryPane {
+                    selected: Some(SavedInventoryPickType::Recipe("ghost_recipe".into())),
+                    ..SavedInventoryPane::default()
                 },
                 ..SavedInterface::default()
             },
-            "the Craft pick 'ghost_recipe' is not in the recipe catalog".to_string(),
+            "the Inventory pick 'ghost_recipe' is not in the recipe catalog".to_string(),
         ),
     ];
     let open = || {

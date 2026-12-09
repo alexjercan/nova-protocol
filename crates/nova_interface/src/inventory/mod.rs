@@ -1,37 +1,49 @@
 //! The TAB interface's Inventory pane: what the player ship carries, what
-//! a partner source holds, and the moves between them; the Craft view sits
-//! behind the same pane (`crate::craft`).
+//! a partner source holds, the recipes that run here, and the moves and
+//! crafts between them. The Craft list and the Craft panel come from
+//! `crate::craft`.
 //!
-//! The Items view splits into the table panel and the detail panel. The
-//! table panel's head holds the Items and Craft switch and the category
-//! filter; a filter changes the rows, never the columns. Under it stand two
-//! tables: Your ship (Item, Have, Weight, Value at the reference bid) with
-//! its hold meter, and the Target (Item, Stock, Price, vs Ref). The Target
-//! table's head holds one select that picks the other side
-//! ([`verbs::partner_sources`]): the docked partner's hold (Market while it
-//! trades), its Storage, each own ship hold docked beside the player, and
-//! each station the player owns and is not docked at, read live or frozen
-//! ([`OwnedStocks`]). A station read away is read only. At a wreck the
-//! player may loot, the head also holds Take credits and Take all.
+//! The pane splits into the lists panel and the detail column. The lists
+//! panel's head holds the category filter, one for all three lists; a
+//! filter changes the rows only. Under it stand three equal lists: Your ship
+//! with its hold meter, the Target with the shown source's hold meter, and
+//! Craft (`crate::craft`). A row is dense: icon, name and
+//! `xN`; its figures are in its hover. The Target's head holds one select
+//! that picks the other side ([`verbs::partner_sources`]): the docked
+//! partner's hold (Market while it trades), its Storage, each own ship hold
+//! docked beside the player, and each station the player owns and is not
+//! docked at, read live or frozen ([`OwnedStocks`]). A station read away is
+//! read only. The Target head shows the shown source's balance where it has
+//! one. At a wreck the player may loot, with the docked partner shown, Take
+//! all and Take credits with the wreck's balance stand under the strip
+//! block's Hold meter, or in a full-width row over the lists where the block
+//! is hidden. With no source the Target list reads `No target.` only. The
+//! three heads share one row and the three tables the row under it, so the
+//! tables start level however a head wraps.
 //!
-//! With nothing picked, the detail panel shows the player ship's hold: the
-//! ship, Hold, Items and Value, the hold bar, then one row per filter
-//! category with its items, weight and value.
+//! The detail column shows the picked row's detail, or the Craft panel for
+//! a recipe; with nothing picked, the player ship's hold: the ship's name
+//! and hull class, then one row per filter category with its items, weight
+//! and value. At its foot stands the one In progress panel
+//! with its Cancel verbs (`crate::craft`), only while the craft queue holds
+//! a step. The detail and the queue scroll apart.
 //!
-//! Under the detail panel, in the same column, stands the Craft view's In
-//! progress panel with its Cancel verbs (`crate::craft`), only while the
-//! craft queue holds a step. The detail and the queue scroll apart.
+//! The pane fits its width (`layout`): every list beside the detail column
+//! while each list keeps its minimum, else one list beside it, else one part
+//! at a time. Below the full fit a Ship / Target / Craft switch picks the
+//! list. In the one-part layout a row pick shows the detail and the switch
+//! shows a list again, with the pick and the draft kept.
 //!
 //! Every item verb is in the detail panel. A row of your ship shows the verb that
 //! moves it to the Target; a row of the Target shows the verb that brings it
 //! aboard. The rule is by ownership (`verbs`): a partner the player does not
 //! own trades, Sell and Buy; everything else, an owned station, an own ship,
-//! any Storage and a wreck, moves stock by Give and Take. The move section
-//! heads with the verb, the Target and the balance the move acts against
-//! (the buyer's credits, or the room it fills). Under it: one amount row
-//! (field, "/ stock", meter, Max, the verb), the price a trade moves and
-//! Weight. Use for a consumable of your ship sits in the detail's verbs
-//! (`use_item`). The verb writes an [`InventoryActionCommand`];
+//! any Storage and a wreck, moves stock by Give and Take. The item detail
+//! is two boxes: the identity box (icon, name, holder, category tag, Weight
+//! each, Ref price, description), then the action box. The action box heads
+//! with the verb alone. Under it: one amount row (field, "/ stock", meter,
+//! Max, the verb), the price a trade moves and Weight; then Use for a
+//! consumable of your ship (`use_item`). The verb writes an [`InventoryActionCommand`];
 //! [`apply_inventory_action_commands`] moves the items, and for a trade the
 //! credits, by the
 //! [`plan_item_transfer`](nova_gameplay::prelude::plan_item_transfer),
@@ -44,32 +56,40 @@
 //! The pane writes no result or refusal line. A move shows in the rows and
 //! the balances. The verb is disabled while the move would be refused, and
 //! the figure that blocks it turns to the danger tone: the "/ stock" of the
-//! amount row, the Weight past the target's room, or the price a buyer
-//! cannot pay.
+//! amount row, the Weight past the target's room with the room beside it,
+//! or the price a buyer cannot pay with the buyer's balance beside it.
 //!
-//! A double click on a row picks it and moves the whole stack by its verb,
-//! or one unit with Shift held; it writes the same command the verb does.
-//! Jettison has no double click. `viewer_next` and `viewer_prev` step the
-//! pick through the shown rows, your ship's first.
+//! A click on an item row picks it. A double click also moves one of its
+//! item by the verb the pick offers (Buy, Sell, Give or Take), and a
+//! Shift+click the most that verb's check passes; each moves only while the
+//! verb would, as the verb's command. A row with no verb (a station read
+//! away) or with Jettison moves nothing on a click. The pick is one for the
+//! pane: an item row of either item list or a recipe row of the Craft list
+//! (`InventoryPickType`). Each list sorts by name only, either way.
+//! `viewer_next` and `viewer_prev` step the pick through the shown item
+//! rows, your ship's first.
 //!
 //! Docked with a wreck the player may loot, Take all writes a
 //! [`TakeAllCommand`]: [`apply_take_all_commands`] takes as much of every
 //! stack as the hold has room for, then as much of a dead station's
-//! storage, then the credits. Over the tables, the strip block strips the
-//! whole hull (see the `strip` module).
+//! storage, then the credits. Over the lists, the strip block strips the
+//! whole hull; while one list shows, it stands over the Target list only
+//! (see the `strip` module).
 //!
 //! # Module layout
 //!
 //! | Module | Concern |
 //! | --- | --- |
 //! | `verbs` | The verb rule by ownership and the Target select's order. |
-//! | `items` | The Items view: head, tables, detail panel and their sync. |
+//! | `items` | The body, the head, the item lists, the detail and their sync. |
+//! | `layout` | The fit to the width and the Ship / Target / Craft switch. |
 //! | `act` | The resolver and the handlers that apply a move. |
 //! | `strip` | The strip block, the strip action handler and the strip timer. |
 //! | `use_item` | The detail's Use verb for a consumable item. |
 
 mod act;
 mod items;
+mod layout;
 mod strip;
 mod use_item;
 mod verbs;
@@ -81,21 +101,22 @@ use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     GameItems, ItemCategoryType, ItemDesignId, ItemStorageType, ItemTradeType, ItemTransferType,
+    RecipeDesignId,
 };
 use nova_ship::prelude::ConsumableUseRequest;
 use nova_ui::{
     input_mode::prelude::{in_input_mode, InputMode},
-    prelude::TableSort,
     widget::DoubleClick,
 };
 
-pub(crate) use self::{act::*, items::*, strip::*, use_item::*, verbs::*};
+pub(crate) use self::{act::*, items::*, layout::*, strip::*, use_item::*, verbs::*};
 pub use self::{
     items::{
         INVENTORY_DETAIL, INVENTORY_DRAFT_CONFIRM, INVENTORY_DRAFT_PRICE, INVENTORY_FILTER_PREFIX,
         INVENTORY_PANE, INVENTORY_TAKE_ALL, INVENTORY_TAKE_CREDITS, INVENTORY_TARGET,
-        INVENTORY_TOTAL_WEIGHT, INVENTORY_VIEW_PREFIX,
+        INVENTORY_TOTAL_WEIGHT,
     },
+    layout::INVENTORY_LIST_PREFIX,
     strip::{
         HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON, INVENTORY_STRIP_PROGRESS,
     },
@@ -108,8 +129,9 @@ pub mod prelude {
         items::{
             category_color, INVENTORY_DETAIL, INVENTORY_DRAFT_CONFIRM, INVENTORY_DRAFT_PRICE,
             INVENTORY_FILTER_PREFIX, INVENTORY_PANE, INVENTORY_TAKE_ALL, INVENTORY_TAKE_CREDITS,
-            INVENTORY_TARGET, INVENTORY_TOTAL_WEIGHT, INVENTORY_VIEW_PREFIX,
+            INVENTORY_TARGET, INVENTORY_TOTAL_WEIGHT,
         },
+        layout::INVENTORY_LIST_PREFIX,
         strip::{
             HullStripCommand, INVENTORY_STRIP_BLOCK, INVENTORY_STRIP_BUTTON,
             INVENTORY_STRIP_PROGRESS,
@@ -151,10 +173,12 @@ impl Plugin for InventoryPanePlugin {
                 advance_hull_strip,
                 read_owned_stocks,
                 update_inventory_view,
+                fit_inventory_pane,
                 sync_inventory_draft,
                 update_inventory_use_button,
                 scroll_inventory_pane,
                 update_strip_block,
+                place_loot_row,
                 crate::ships::close_pane_popups(crate::pane::InterfacePaneType::Inventory),
             )
                 .chain()
@@ -192,47 +216,51 @@ pub(crate) enum InventoryStoreType {
     Ship(Entity),
 }
 
-/// What the Inventory pane shows: the category filter, the partner source,
-/// the picked row and the open draft.
+/// The one row of the three lists the detail shows.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum InventoryPickType {
+    /// An item row of Your ship or of the Target.
+    Item(InventorySideType, ItemDesignId),
+    /// A recipe row of Craft.
+    Recipe(RecipeDesignId),
+}
+
+/// What the Inventory pane shows: the category filter of every list, the
+/// partner source, the pick, the open draft and each list's name sort.
 ///
-/// Kept while the interface is closed, like the pane itself. A pick that no
-/// longer names a shown row, a source no longer listed, and a draft the pick
-/// no longer offers, are cleared by [`update_inventory_view`].
-#[derive(Resource, Clone, PartialEq, Debug)]
+/// Kept while the interface is closed, like the pane itself. An item pick
+/// that no longer names a shown row, a source no longer listed, and a draft
+/// the pick no longer offers, are cleared by [`update_inventory_view`]; a
+/// recipe pick no longer listed, or any recipe pick in a run that hides
+/// Craft, is cleared by `crate::craft`.
+#[derive(Resource, Clone, PartialEq, Debug, Default)]
 pub struct InventoryRuntime {
-    /// The one category the rows show; `None` shows every category.
+    /// The one category every list shows; `None` shows every category.
     pub(crate) filter: Option<ItemCategoryType>,
     /// The partner table's source; `None`, or a source no longer listed,
     /// takes the first. A verb on a row of the player's ship moves to it.
     pub(crate) source: Option<InventorySideType>,
-    /// The row the detail panel shows; `None` shows the hold summary. The
-    /// view opens with nothing picked and never picks a row by itself.
-    pub(crate) selected: Option<(InventorySideType, ItemDesignId)>,
-    /// The move the picked row offers, with its amount.
+    /// The row the detail shows; `None` shows the hold summary. The pane
+    /// opens with nothing picked and never picks a row by itself.
+    pub(crate) selected: Option<InventoryPickType>,
+    /// The move the picked item row offers, with its amount.
     pub(crate) draft: Option<InventoryDraft>,
-    /// The sort of Your ship's table.
-    pub(crate) own_sort: Option<TableSort>,
-    /// The sort of the partner table.
-    pub(crate) partner_sort: Option<TableSort>,
-    /// The row the last click landed on, for a double click.
+    /// Your ship's rows run from Z to A.
+    pub(crate) own_descending: bool,
+    /// The partner's rows run from Z to A.
+    pub(crate) partner_descending: bool,
+    /// The list the switch shows while one list fits; a row pick moves it
+    /// to the pick's list.
+    pub(crate) list: InventoryListType,
+    /// While one part fits: the detail shows in place of the list. A row
+    /// pick sets it; the switch clears it.
+    pub(crate) detail_shown: bool,
+    /// How the pane fits its last measured width.
+    pub(crate) layout: InventoryLayoutType,
+    /// The item row the last click landed on, for a double click.
     pub(crate) click: DoubleClick<(InventorySideType, ItemDesignId)>,
     /// The parts last built.
     pub(crate) view: ItemsView,
-}
-
-impl Default for InventoryRuntime {
-    fn default() -> Self {
-        Self {
-            filter: None,
-            source: None,
-            selected: None,
-            draft: None,
-            own_sort: Some(TableSort::ascending(0)),
-            partner_sort: Some(TableSort::ascending(0)),
-            click: DoubleClick::default(),
-            view: ItemsView::default(),
-        }
-    }
 }
 
 impl InventoryRuntime {
@@ -240,6 +268,30 @@ impl InventoryRuntime {
     /// partner table: its hold while docked there, else read only.
     pub fn show_station(&mut self, station: GeneratedBodyId) {
         self.source = Some(InventorySideType::Station(station));
+    }
+
+    /// Pick `pick`'s row: the switch moves to its list and, while one part
+    /// fits, the detail shows.
+    pub(crate) fn pick(&mut self, pick: InventoryPickType) {
+        self.list = InventoryListType::of(&pick);
+        self.detail_shown = true;
+        self.selected = Some(pick);
+    }
+
+    /// The picked recipe, while the pick is a Craft row.
+    pub fn picked_recipe(&self) -> Option<&RecipeDesignId> {
+        match &self.selected {
+            Some(InventoryPickType::Recipe(recipe)) => Some(recipe),
+            Some(InventoryPickType::Item(..)) | None => None,
+        }
+    }
+
+    /// The picked item row and its side, while the pick is one.
+    pub(crate) fn picked_item(&self) -> Option<(&InventorySideType, &ItemDesignId)> {
+        match &self.selected {
+            Some(InventoryPickType::Item(side, item)) => Some((side, item)),
+            Some(InventoryPickType::Recipe(_)) | None => None,
+        }
     }
 }
 
@@ -307,7 +359,7 @@ pub(crate) struct InventoryDraft {
 }
 
 /// A confirmed action on the player ship's inventory, written by the
-/// detail's verb and a double click, and applied by [`apply_inventory_action_commands`].
+/// detail's verb and applied by [`apply_inventory_action_commands`].
 #[derive(Message, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct InventoryActionCommand {
     /// What the draft or command does with its items.
@@ -319,14 +371,14 @@ pub(crate) struct InventoryActionCommand {
 }
 
 /// Take the docked partner's whole credit balance, written only by the
-/// partner table's Take credits verb and applied by
+/// loot row's Take credits verb and applied by
 /// [`apply_credit_take_commands`]. No item and no quantity: the balance moves
 /// whole on one click, unlike an item Take or Give.
 #[derive(Message, Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct CreditTakeCommand;
 
 /// Take everything the docked lootable partner holds, written only by the
-/// partner table's Take all verb and applied by
+/// loot row's Take all verb and applied by
 /// [`apply_take_all_commands`]: as much of each stack as fits, of the hold
 /// then of a dead station's storage, then the credits.
 #[derive(Message, Clone, Copy, PartialEq, Eq, Debug)]

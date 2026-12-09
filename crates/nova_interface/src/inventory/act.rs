@@ -432,13 +432,6 @@ impl InventoryShips<'_, '_> {
             .expect("InventoryShips::storage_mut takes a resolved station root");
         storage
     }
-
-    /// What the source of `draft` holds of its item, never less than one,
-    /// so the amount row's range is never empty.
-    pub(crate) fn draft_stock(&self, draft: &InventoryDraft) -> u32 {
-        self.pair()
-            .map_or(1, |pair| self.source_count(pair, draft).max(1))
-    }
 }
 
 /// Play one interface cue, if the sound bank has loaded.
@@ -468,8 +461,7 @@ pub(crate) fn on_inventory_draft_amount(
 }
 
 /// Send the open draft to [`apply_inventory_action_commands`]. With none
-/// open, as on the second click of a double click, or with Confirm disabled,
-/// nothing happens. The button widget drops a pointer or key press on a
+/// open, or with Confirm disabled, nothing happens. The button widget drops a pointer or key press on a
 /// disabled Confirm; this guard reads the gate, so it also drops an
 /// `Activate` triggered directly or in the frame the gate closed.
 pub(crate) fn confirm_inventory_draft(
@@ -1051,6 +1043,40 @@ impl InventoryShips<'_, '_> {
         }
     }
 
+    /// The most of `draft`'s item its action moves now: the largest
+    /// quantity, up to the source's stock, that [`Self::check_draft`]
+    /// passes; zero when none does. A row's Shift+click moves it.
+    ///
+    /// Every refusal but [`DraftBlockType::ZeroCredits`] bounds the quantity
+    /// from above, and a Sell is refused for paying nothing before any of
+    /// them, so the quantities that pass or pay nothing form one run from
+    /// one. A binary search finds the run's end in about log2(stock) checks,
+    /// and that end must pass.
+    pub(crate) fn most_quantity(&self, pair: InventoryPair, draft: &InventoryDraft) -> u32 {
+        let check = |quantity: u32| {
+            let draft = InventoryDraft {
+                quantity,
+                ..draft.clone()
+            };
+            self.check_draft(pair, &draft).block
+        };
+        // `low` is in the run (zero stands for none); `high + 1` is not.
+        let (mut low, mut high) = (0, self.source_count(pair, draft));
+        while low < high {
+            let mid = low + (high - low).div_ceil(2);
+            if matches!(check(mid), None | Some(DraftBlockType::ZeroCredits)) {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        if low > 0 && check(low).is_none() {
+            low
+        } else {
+            0
+        }
+    }
+
     /// Check `draft` against the live stock, room and credits by the plan
     /// rule its action runs, as [`apply_inventory_action_commands`] would.
     pub(crate) fn check_draft(&self, pair: InventoryPair, draft: &InventoryDraft) -> DraftCheck {
@@ -1156,9 +1182,16 @@ pub(crate) enum DraftBlockType {
     /// The target has `free_g` grams of room, less than the quantity's mass:
     /// the total weight is in the danger tone with the room beside it.
     Room { free_g: u32 },
-    /// The buyer cannot pay, the sale pays nothing, or the partner does not
-    /// deal in the item: the price is in the danger tone.
+    /// The partner does not trade or does not deal in the item, or the
+    /// seller's balance would overflow: the price is in the danger tone.
     Price,
+    /// The buyer holds `credits`, fewer than the price: the price is in the
+    /// danger tone with the buyer's balance beside it.
+    Credits { credits: u32 },
+    /// A Sell of too few of a lot priced item to earn a credit: the price is
+    /// in the danger tone, as for [`Self::Price`]. Unlike every other
+    /// refusal, a larger quantity may pass.
+    ZeroCredits,
     /// A partner no longer eligible, or a hold no longer docked, which the
     /// columns show.
     Other,
@@ -1181,10 +1214,10 @@ impl DraftBlockType {
             ItemTradeRefusalType::NoQuantity | ItemTradeRefusalType::ZeroQuantity => Self::Quantity,
             ItemTradeRefusalType::Short { .. } => Self::Stock,
             ItemTradeRefusalType::NoRoom { free_g } => Self::Room { free_g },
+            ItemTradeRefusalType::ZeroCredits => Self::ZeroCredits,
+            ItemTradeRefusalType::NoCredits { credits } => Self::Credits { credits },
             ItemTradeRefusalType::NotTrader
             | ItemTradeRefusalType::NotDealt
-            | ItemTradeRefusalType::ZeroCredits
-            | ItemTradeRefusalType::NoCredits { .. }
             | ItemTradeRefusalType::CreditOverflow => Self::Price,
         }
     }

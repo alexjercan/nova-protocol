@@ -159,8 +159,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull In progress, at the foot of the side column, holds the craft queue with repairs and rebuilds, each with Cancel. In flight the speed chip shows the first job; a notice says how each ends.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when the hold has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory: Craft lists recipes with icons, tiers, costs and Raw counts by source. Craft and Items show the craft queue with Cancel under the detail, in at most half the column.
-- Inventory Craft view: double-click a recipe to Craft it at the amount shown, only while Craft is enabled.
+- Inventory: the Craft list shows what each recipe makes now; hover reads inputs, time, tier and cost. Raw, as in Hull, counts by source under a Credits row of the whole cost; one queue sits below.
+- Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
+- Inventory: the Target head shows the shown hold's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
+- Inventory: an item or recipe detail is an identity box (icon, name, holder, category, Weight each) over an action box headed by its verb. A refused move shows the room or balance by the red figure.
+- Inventory: at a wreck, Take all and Take credits with its balance sit under the Strip block's Hold meter, else in a row over the lists.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's hold count, its hand-in rule, the Objectives head count and the Inventory result line.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
@@ -226,7 +229,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Research pane: your tree, a line per need, panned both ways; a Queue overlay in the tree's node style. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
 - A Map Open in Research row for an owned station opens Research. The Stations hub shows an owned station's own Craft tier.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
-- Inventory Items view: your ship and a Target table: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own, else Give and Take. No pick shows the hold.
+- Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
+- Inventory rows read icon, name and count; hover reads weight and prices. A narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the hold.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.

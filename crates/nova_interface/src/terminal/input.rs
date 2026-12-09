@@ -28,7 +28,6 @@ use nova_ui::{
 
 use super::{components::*, sound::*};
 use crate::{
-    craft::CraftRuntime,
     deals::DealsRuntime,
     hull::{HullRuntime, HullSubjectType, HullViewSubject, HullViewType},
     jobs::JobsRuntime,
@@ -51,7 +50,6 @@ pub(crate) struct InterfaceLevels<'w> {
     ship: Option<ResMut<'w, HullRuntime>>,
     jobs: Option<ResMut<'w, JobsRuntime>>,
     subject: Option<Res<'w, HullViewSubject>>,
-    craft: Option<ResMut<'w, CraftRuntime>>,
     deals: Option<ResMut<'w, DealsRuntime>>,
     production: Option<ResMut<'w, ProductionRuntime>>,
 }
@@ -63,8 +61,7 @@ impl InterfaceLevels<'_> {
     }
 
     /// Leave the innermost level the open pane has: a part in hand, the
-    /// Hull page's Catalogue view, a Jobs confirm, the hull Info, the
-    /// Inventory's Craft view, an armed
+    /// Hull page's Catalogue view, a Jobs confirm, the hull Info, an armed
     /// station buy or an armed slot buy. Returns whether one was left. Each level
     /// belongs to one pane, so a stale one on another pane does not eat the
     /// press.
@@ -99,7 +96,6 @@ impl InterfaceLevels<'_> {
                 false
             }
             InterfacePaneType::Jobs => self.jobs.as_mut().is_some_and(|jobs| jobs.clear_ask()),
-            InterfacePaneType::Inventory => self.craft.as_mut().is_some_and(|craft| craft.close()),
             InterfacePaneType::Stations => self
                 .deals
                 .as_mut()
@@ -109,6 +105,7 @@ impl InterfaceLevels<'_> {
                 .as_mut()
                 .is_some_and(|production| production.armed.take().is_some()),
             InterfacePaneType::Map
+            | InterfacePaneType::Inventory
             | InterfacePaneType::Ships
             | InterfacePaneType::Research
             | InterfacePaneType::Factions => false,

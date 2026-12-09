@@ -682,6 +682,7 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
     };
     let mut app = strip_app();
     app.insert_resource(InterfaceIcons::blank());
+    app.init_resource::<InventoryRuntime>();
     app.add_systems(Update, update_strip_block.after(advance_hull_strip));
     app.world_mut()
         .commands()

@@ -1,5 +1,5 @@
 //! craft_sandbox: start docked at a station that offers Craft, with
-//! materials and credits aboard, and run recipes from the Craft view of the Inventory tab.
+//! materials and credits aboard, and run recipes from the Craft list of the Inventory tab.
 //!
 //! The shipped waystation (`block_waystation`) stands in a void; Craft is
 //! one of its services, so the Station recipes its research opens (T1 core
@@ -14,24 +14,23 @@
 //!
 //! What to do:
 //!
-//! 1. press Tab, open the Inventory tab and click Craft in the Items / Craft
-//!    switch at the left of its head;
+//! 1. press Tab and open the Inventory tab: the Craft list stands beside
+//!    Your ship and the Target;
 //! 2. click a recipe row: the Craft panel shows the time, the cost, the
 //!    step chain, first step on top, and the Raw table: where each input
 //!    comes from in craft order, then the item asked for, last;
 //! 3. set the batches under the card, or Max for every batch the stocks and
 //!    the balance cover; click Craft: the inputs leave the hold and the chain
 //!    joins In progress, the crafts it needs first above it;
-//! 4. Esc or Items returns to the Items view;
-//! 5. close Tab: the queue runs only while you fly, front step first, and
+//! 4. close Tab: the queue runs only while you fly, front step first, and
 //!    the speed chip shows the front step as a diamond in a ring.
 //!
 //! A recipe the stocks cannot cover, the circuit here, reads `0 / 0` with
 //! an empty meter, and Max and Craft are disabled; its chain and Raw table
 //! show what one craft takes, the stone ore it lacks in the danger tone. A repair kit with only
 //! materials aboard queues its hull plates and panel first. Press D to
-//! undock: the head's chip reads SHIP, every recipe the player's research
-//! does not run on board leaves the list, and a queued Station step waits
+//! undock: every recipe the player's research does not run on board
+//! leaves the list, and a queued Station step waits
 //! and shows Dock. Cancel on a step the player asked for refunds what
 //! its chain holds, not the fee. The diagnostics layer (F3) is on at start:
 //! a panel line with the hold and the balance, and the queue.
@@ -41,17 +40,16 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk checks the staging, opens the Inventory tab, clicks Craft, checks
-//! the recipe rows, sets two batches of PDC rounds on the slider and makes
-//! them, checks the hull plate's Raw order, picks the repair kit and makes
-//! it, presses Esc back to the Items
-//! view, closes the interface until the whole chain is done, reopens the
-//! Craft view, double-clicks the circuit at `0 / 0` and checks that it only
+//! walk checks the staging, opens the Inventory tab, checks the recipe
+//! rows, sets two batches of PDC rounds on the slider and makes them,
+//! checks the hull plate's Raw order, picks the repair kit and makes it,
+//! closes the interface until the whole chain is done, reopens the
+//! Inventory tab, double-clicks the circuit at `0 / 0` and checks that it only
 //! picks it, forces Craft's gate Ready on the circuit and checks that a
 //! press and a double click in that frame start nothing, double-clicks the
 //! steel and checks one steel queued, undocks, checks that only the Ship
 //! recipes are listed and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
-//! shoots the Items view, then in Phosphor and Hardware the circuit at
+//! shoots the Inventory tab, then in Phosphor and Hardware the circuit at
 //! `0 / 0`, the hull plate card, the repair kit card with its Raw table, the
 //! queued chain and the undocked view.
 
@@ -228,9 +226,7 @@ mod smoke {
     };
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
-        nova_interface::{
-            craft::prelude::*, inventory::INVENTORY_VIEW_PREFIX, pane::InterfacePaneType,
-        },
+        nova_interface::{craft::prelude::*, inventory::InventoryRuntime, pane::InterfacePaneType},
     };
     use nova_ui::{
         prelude::{Amount, TableRow, ThemedText, TooltipPanel, VerbGate},
@@ -239,8 +235,8 @@ mod smoke {
 
     use super::*;
 
-    /// The Craft view's mount of the craft queue.
-    const CRAFT_PROGRESS: &str = "CraftProgressPanel";
+    /// The Inventory pane's mount of the craft queue.
+    const CRAFT_PROGRESS: &str = "InventoryProgressPanel";
 
     /// Seconds the walk gives the void to load and the dock to take.
     const LOAD_SECS: f32 = 120.0;
@@ -248,7 +244,7 @@ mod smoke {
     const BEAT_SECS: f32 = 60.0;
     /// Real seconds the 44 s chain may take under a software renderer.
     const CHAIN_SECS: f32 = 900.0;
-    /// Frames the Craft view gets to build its rows and card.
+    /// Frames the Craft list gets to build its rows and card.
     const SETTLE_FRAMES: u32 = 10;
 
     const PDC_RECIPE: &str = "base/pdc_round";
@@ -278,10 +274,6 @@ mod smoke {
 
     fn row(recipe: &str) -> String {
         craft_row_name(&RecipeDesignId::from(recipe))
-    }
-
-    fn switch(view: &str) -> String {
-        format!("{INVENTORY_VIEW_PREFIX}{view}")
     }
 
     fn player(world: &mut World) -> Entity {
@@ -323,7 +315,8 @@ mod smoke {
 
     fn picked(recipe: &'static str) -> Arc<Predicate> {
         when(move |world| {
-            world.resource::<CraftRuntime>().selected() == Some(&RecipeDesignId::from(recipe))
+            world.resource::<InventoryRuntime>().picked_recipe()
+                == Some(&RecipeDesignId::from(recipe))
         })
     }
 
@@ -387,9 +380,9 @@ mod smoke {
         )
     }
 
-    /// The entity named `name` under the node named `panel`. The Craft view
-    /// and the Items view mount the craft queue under the same names, so a
-    /// queue node is looked up in the panel on screen.
+    /// The entity named `name` under the node named `panel`: the Hull
+    /// catalogue mounts the craft queue under the same names, so a queue
+    /// node is looked up in the panel on screen.
     fn node_in(world: &World, panel: &str, name: &str) -> Option<Entity> {
         let root = world
             .try_query::<(Entity, &Name)>()?
@@ -569,8 +562,8 @@ mod smoke {
     }
 
     /// The drawn texts under the node named `name`, depth first: a tile's
-    /// hidden tooltip panel repeats its name, so the walk skips each
-    /// [`TooltipPanel`].
+    /// hidden tooltip panel and a dense row's hidden copy of its name repeat
+    /// the name, so the walk skips each [`TooltipPanel`] and hidden node.
     fn drawn_texts_under(world: &mut World, name: &str) -> Vec<String> {
         let root = world
             .query::<(Entity, &Name)>()
@@ -581,7 +574,9 @@ mod smoke {
         let mut texts = Vec::new();
         let mut stack = vec![root];
         while let Some(entity) = stack.pop() {
-            if world.get::<TooltipPanel>(entity).is_some() {
+            if world.get::<TooltipPanel>(entity).is_some()
+                || world.get::<Visibility>(entity) == Some(&Visibility::Hidden)
+            {
                 continue;
             }
             if let Some(text) = world.get::<Text>(entity) {
@@ -597,8 +592,9 @@ mod smoke {
         texts
     }
 
-    /// The Raw table's rows as drawn: the item's name, and whether a count
-    /// takes the danger tone.
+    /// The Raw table's item rows as drawn: the item's name, and whether a
+    /// count takes the danger tone. The Credits row, which heads them while
+    /// the station trades or a fee is due, is no item row.
     fn raw_rows(world: &mut World) -> Vec<(String, bool)> {
         let raw = world
             .query::<(Entity, &Name)>()
@@ -630,6 +626,7 @@ mod smoke {
                 }
                 (name.unwrap_or_default(), danger)
             })
+            .filter(|(name, _)| name != "Credits")
             .collect()
     }
 
@@ -719,21 +716,8 @@ mod smoke {
                 "craft_sandbox: {recipe} listed"
             );
         }
-        let chip = texts_under(world, CRAFT_SITE_CHIP);
-        assert_eq!(chip, ["STATION T2"], "craft_sandbox: the head's site chip");
-        let page = texts_under(world, CRAFT_PAGE);
-        let head = page
-            .iter()
-            .position(|text| text == "RECIPES")
-            .expect("craft_sandbox: the Recipes head");
-        assert!(
-            page.get(head + 1)
-                .is_none_or(|next| next.trim().parse::<u32>().is_err()),
-            "craft_sandbox: the Recipes head carries no count: {:?}",
-            &page[head..(head + 2).min(page.len())]
-        );
         info!(
-            "craft_sandbox: PASS the rows: {} recipes the station runs, {chip:?}, head RECIPES",
+            "craft_sandbox: PASS the rows: {} recipes the station runs",
             shown.len()
         );
     }
@@ -797,8 +781,8 @@ mod smoke {
         info!("craft_sandbox: PASS at 0 / 0 Raw shows one circuit, the stone ore short: {rows:?}");
     }
 
-    /// Undocked, the head's chip reads SHIP and only the Ship recipes the
-    /// player's research runs on board are listed.
+    /// Undocked, only the Ship recipes the player's research runs on board
+    /// are listed.
     fn assert_undocked_rows(world: &mut World) {
         let recipes = world.resource::<GameRecipes>().clone();
         let held = world.resource::<PlayerResearch>().held();
@@ -811,10 +795,8 @@ mod smoke {
             shown, ship,
             "craft_sandbox: undocked, the rows are the Ship recipes run on board"
         );
-        let chip = texts_under(world, CRAFT_SITE_CHIP);
-        assert_eq!(chip, ["SHIP"], "craft_sandbox: the undocked head's chip");
         info!(
-            "craft_sandbox: PASS undocked, {} Ship recipes listed and the head reads SHIP",
+            "craft_sandbox: PASS undocked, {} Ship recipes listed",
             shown.len()
         );
     }
@@ -1032,7 +1014,7 @@ mod smoke {
     /// it and queues nothing.
     fn assert_the_refused_double(world: &mut World) {
         assert_eq!(
-            world.resource::<CraftRuntime>().selected(),
+            world.resource::<InventoryRuntime>().picked_recipe(),
             Some(&RecipeDesignId::from(CIRCUIT_RECIPE)),
             "craft_sandbox: the double click picked the circuit"
         );
@@ -1081,7 +1063,7 @@ mod smoke {
             "craft_sandbox: a stale Ready Craft and a double click write no start"
         );
         assert_eq!(
-            world.resource::<CraftRuntime>().selected(),
+            world.resource::<InventoryRuntime>().picked_recipe(),
             Some(&RecipeDesignId::from(CIRCUIT_RECIPE)),
             "craft_sandbox: the circuit stays picked"
         );
@@ -1111,7 +1093,7 @@ mod smoke {
     /// Undocked, the steel step waits and shows Dock.
     fn assert_the_dock_chip(world: &mut World) {
         let step = node_in(world, CRAFT_PROGRESS, &craft_step_name(STEEL_STEP))
-            .expect("craft_sandbox: the steel step is drawn on the Craft view");
+            .expect("craft_sandbox: the steel step is drawn on the Inventory pane");
         let row = texts_of(world, step);
         assert!(
             row.contains(&"Dock".to_string()),
@@ -1154,26 +1136,16 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Inventory);
             })
-            .until(ui_node_present(switch("Craft")))
+            .until(ui_node_present(row(CIRCUIT_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
             .step("craft sandbox: settle the Inventory pane")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("craft sandbox: shoot the Items view")
+            .step("craft sandbox: shoot the Inventory pane")
             .on_enter(|world: &mut World| shoot(world, INVENTORY_SHOT))
             .until(shot_written(INVENTORY_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
-            .click_named(
-                "craft sandbox: open the Craft view",
-                &switch("Craft"),
-                when(|world| world.resource::<CraftRuntime>().is_open()),
-                BEAT_SECS,
-            )
-            .step("craft sandbox: the Craft view shows")
-            .until(ui_node_present(row(CIRCUIT_RECIPE)))
-            .deadline(BEAT_SECS)
             .add()
             .step("craft sandbox: settle the view")
             .until(frames(SETTLE_FRAMES))
@@ -1311,31 +1283,6 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "craft-queue")
-            .step("craft sandbox: Esc returns to the Items view")
-            .on_enter(press_key(KeyCode::Escape))
-            .until(when(|world| {
-                !world.resource::<CraftRuntime>().is_open()
-                    && *world.resource::<InterfacePaneType>() == InterfacePaneType::Inventory
-                    && station_void::interface_up(world.get_resource::<State<PauseStates>>())
-            }))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("craft sandbox: let Esc up")
-            .on_enter(release_key(KeyCode::Escape))
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("craft sandbox: the Esc left the Items view open")
-            .on_enter(|world: &mut World| {
-                assert!(
-                    station_void::interface_up(world.get_resource::<State<PauseStates>>())
-                        && *world.resource::<InterfacePaneType>() == InterfacePaneType::Inventory
-                        && !world.resource::<CraftRuntime>().is_open(),
-                    "craft_sandbox: Esc closes the Craft view, not the interface"
-                );
-                info!("craft_sandbox: PASS Esc returned to the Items view");
-            })
-            .until(frames(1))
-            .add()
             .step("craft sandbox: close the interface until the chain is done")
             .on_enter(|world: &mut World| {
                 world
@@ -1349,16 +1296,6 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Inventory);
             })
-            .until(ui_node_present(switch("Craft")))
-            .deadline(BEAT_SECS)
-            .add()
-            .click_named(
-                "craft sandbox: reopen the Craft view",
-                &switch("Craft"),
-                when(|world| world.resource::<CraftRuntime>().is_open()),
-                BEAT_SECS,
-            )
-            .step("craft sandbox: the Craft view is back")
             .until(ui_node_present(row(STEEL_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
@@ -1423,7 +1360,7 @@ mod smoke {
             }))
             .deadline(BEAT_SECS)
             .add()
-            .step("craft sandbox: settle the undocked Craft view")
+            .step("craft sandbox: settle the undocked Craft list")
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("craft sandbox: undocked, every Station recipe row is dim")

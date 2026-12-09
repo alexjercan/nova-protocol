@@ -78,15 +78,6 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
     assert_eq!(ids(&site(Some(CraftTierType::T2))), [rounds.clone()]);
     assert_eq!(ids(&site(Some(CraftTierType::T3))), [rounds.clone(), slug]);
     assert_eq!(ids(&site(None)), [rounds]);
-    let recipes = GameRecipes::new([ship_plate(), station_slug()]);
-    assert_eq!(
-        craft_categories(&recipes, &items, &site(Some(CraftTierType::T2))),
-        [ItemCategoryType::Repair]
-    );
-    assert_eq!(
-        craft_categories(&recipes, &items, &site(Some(CraftTierType::T3))),
-        [ItemCategoryType::Repair, ItemCategoryType::Ammo]
-    );
 }
 
 /// An undocked player ship with 4 iron ore, 2 stone ore and 100 cr.
@@ -146,6 +137,8 @@ fn craft_app() -> App {
     ]));
     app.insert_resource(test_spine_tree());
     app.init_resource::<CraftRuntime>();
+    app.init_resource::<InventoryRuntime>();
+    app.init_resource::<ButtonInput<KeyCode>>();
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
     app.add_message::<CraftStartCommand>();
     app.add_systems(
@@ -157,23 +150,34 @@ fn craft_app() -> App {
         )
             .chain(),
     );
-    app.world_mut().resource_mut::<CraftRuntime>().open();
     let root = app.world_mut().spawn(Node::default()).id();
     app.world_mut()
         .run_system_once_with(
             |parent: In<Entity>, mut commands: Commands, icons: Res<InterfaceIcons>| {
-                commands
-                    .entity(*parent)
-                    .with_children(|pane| craft_body(pane, &icons));
+                let _ = icons;
+                let heads = commands.spawn((Node::default(), ChildOf(*parent))).id();
+                let bodies = commands.spawn((Node::default(), ChildOf(*parent))).id();
+                spawn_craft_column(&mut commands, (heads, bodies));
+                commands.entity(*parent).with_children(|pane| {
+                    pane.spawn(Node::default()).with_children(|column| {
+                        spawn_craft_card(column);
+                        spawn_job_panel(
+                            column,
+                            (JobPanel, Name::new("InventoryProgressPanel")),
+                            JobHead,
+                            (JobRows, CraftViewport),
+                        );
+                    });
+                });
             },
             root,
         )
-        .expect("building the Craft view");
+        .expect("building the Craft list");
     app
 }
 
-/// The Recipes rows of the view as drawn: Makes and the Recipe cell's
-/// first input.
+/// The Craft rows as drawn: the name and the hover's first line, the first
+/// input.
 fn rows(world: &mut World) -> Vec<(String, String)> {
     let table = named(world, CRAFT_RECIPES);
     let mut rows = Vec::new();
@@ -183,7 +187,11 @@ fn rows(world: &mut World) -> Vec<(String, String)> {
             .is_some_and(|name| name.starts_with("CraftRow-"))
         {
             let texts = texts_of(world, child);
-            rows.push((texts[0].clone(), texts[1].clone()));
+            let hover = world
+                .get::<Tooltip>(child)
+                .expect("a Craft row has a hover");
+            let first = hover.0.lines().next().unwrap_or_default().to_string();
+            rows.push((texts[0].clone(), first));
         }
     }
     rows
@@ -194,6 +202,12 @@ fn texts_of(world: &mut World, root: Entity) -> Vec<String> {
     let mut texts = Vec::new();
     let mut stack = vec![root];
     while let Some(entity) = stack.pop() {
+        // A row's hover panel and the hidden copy that sizes its name.
+        if world.get::<Visibility>(entity) == Some(&Visibility::Hidden)
+            || world.get::<nova_ui::widget::TooltipPanel>(entity).is_some()
+        {
+            continue;
+        }
         if let Some(text) = world.get::<Text>(entity) {
             texts.push(text.0.clone());
         }
@@ -204,10 +218,11 @@ fn texts_of(world: &mut World, root: Entity) -> Vec<String> {
     texts
 }
 
-/// Undocked, the ship recipes' rows read their Recipe, no station recipe
-/// is listed, the head's chip reads SHIP, and the first row is picked.
+/// Undocked, the ship recipes' rows read their output and hover their
+/// inputs, no station recipe
+/// is listed, the head's chip reads SHIP, and no row is picked.
 #[test]
-fn undocked_only_ship_recipes_are_listed_and_the_first_row_is_picked() {
+fn undocked_only_ship_recipes_are_listed_and_no_row_is_picked() {
     let mut app = craft_app();
     spawn_player(app.world_mut());
     app.update();
@@ -217,16 +232,11 @@ fn undocked_only_ship_recipes_are_listed_and_the_first_row_is_picked() {
         rows(world),
         [
             ("Hull plate".to_string(), "Iron ore x2".to_string()),
-            ("PDC round x100".to_string(), "Iron ore x1".to_string()),
+            ("PDC round".to_string(), "Iron ore x1".to_string()),
             ("Panel".to_string(), "Hull plate x2".to_string()),
         ]
     );
-    let chip = named(world, CRAFT_SITE_CHIP);
-    assert_eq!(texts_of(world, chip), ["SHIP"]);
-    assert_eq!(
-        world.resource::<CraftRuntime>().selected(),
-        Some(&ship_plate().id),
-    );
+    assert_eq!(world.resource::<InventoryRuntime>().selected, None);
 }
 
 /// Whether the Recipes table lists `recipe`.
@@ -288,10 +298,9 @@ fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -
 }
 
 /// Docked at a T1 station with the plates and graphite for steel aboard,
-/// Steel is not listed, the head reads STATION T1, and a pick of it falls to
-/// the first listed row. The T2 band marker in the station's research
-/// changes neither. At the T2 advancement floor, Steel is listed with its T2
-/// chip, the head reads STATION T2, and Craft on it is ready.
+/// Steel is not listed, and a pick of it is cleared. The T2 band marker in
+/// the station's research changes neither. At the T2 advancement floor,
+/// Steel is listed at x1 with T2 in its hover, and Craft on it is ready.
 #[test]
 fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
     let mut app = craft_app();
@@ -307,16 +316,16 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
         ],
     ));
     let station = dock_at_craft_station(world, ship, CraftTierType::T1);
-    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(station_steel().id);
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(station_steel().id));
     app.update();
     app.update();
     let world = app.world_mut();
     assert!(!listed(world, &station_steel().id));
-    let chip = named(world, CRAFT_SITE_CHIP);
-    assert_eq!(texts_of(world, chip), ["STATION T1"]);
     assert_eq!(
-        world.resource::<CraftRuntime>().selected(),
-        Some(&ship_plate().id)
+        world.resource::<InventoryRuntime>().selected,
+        None,
+        "a pick of a recipe not listed is cleared, not moved"
     );
 
     app.world_mut()
@@ -326,25 +335,23 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
     app.update();
     let world = app.world_mut();
     assert!(!listed(world, &station_steel().id));
-    let chip = named(world, CRAFT_SITE_CHIP);
-    assert_eq!(texts_of(world, chip), ["STATION T1"]);
 
     app.world_mut()
         .entity_mut(station)
         .insert(StationAdvancement(CraftTierType::T2.floor()));
     app.update();
-    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(station_steel().id);
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(station_steel().id));
     app.update();
     app.update();
     let world = app.world_mut();
     let row = named(world, &craft_row_name(&station_steel().id));
+    assert_eq!(texts_of(world, row), ["Steel", "x1"]);
     assert_eq!(
-        texts_of(world, row),
-        ["Steel", "Iron plate x2", "Graphite x1", "12", "T2", "8"]
+        world.get::<Tooltip>(row).map(|hover| hover.0.as_str()),
+        Some("Iron plate x2\nGraphite x1\nTime  12 s\nTier  T2\nCost  8 cr")
     );
     assert_eq!(world.resource::<CraftRuntime>().max_batches, 1);
-    let chip = named(world, CRAFT_SITE_CHIP);
-    assert_eq!(texts_of(world, chip), ["STATION T2"]);
     let make = named(world, CRAFT_BUTTON);
     assert_eq!(world.get::<VerbGate>(make), Some(&VerbGate::Ready));
 }
@@ -429,7 +436,8 @@ fn one_craft_queues_the_craftable_prerequisites_first() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
     app.update();
-    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_panel().id);
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_panel().id));
     app.update();
     app.update();
     let raw = named(app.world_mut(), CRAFT_RAW);
@@ -528,7 +536,8 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
         400_000,
         [(ItemDesignId::from(ItemRoleType::IronOre), 8)],
     ));
-    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_kit().id);
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_kit().id));
     app.update();
     app.update();
     let raw = named(app.world_mut(), CRAFT_RAW);
@@ -696,7 +705,8 @@ fn the_batch_amount_sets_the_batches_craft_queues() {
     let mut app = craft_app();
     let ship = spawn_player(app.world_mut());
     app.update();
-    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_rounds().id);
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_rounds().id));
     app.update();
     app.update();
     let row = app
@@ -738,6 +748,77 @@ fn the_batch_amount_sets_the_batches_craft_queues() {
     assert_eq!(texts[..2], ["PDC round x100", "0"]);
 }
 
+/// A double click on a recipe row queues one batch and a Shift+click queues
+/// the most the hold covers. At x0 neither gesture writes a
+/// `CraftStartCommand`, and the queue and the hold stay.
+#[test]
+fn a_double_click_queues_one_batch_a_shift_click_the_most_and_x0_neither() {
+    #[derive(Resource, Default)]
+    struct Written(usize);
+    let mut app = craft_app();
+    app.init_resource::<Written>();
+    app.add_systems(
+        Update,
+        (|mut starts: MessageReader<CraftStartCommand>, mut written: ResMut<Written>| {
+            written.0 += starts.read().count();
+        })
+        .before(apply_craft_start_commands),
+    );
+    let ship = spawn_player(app.world_mut());
+    app.update();
+    let rounds = ship_rounds().id;
+    let double_click = |app: &mut App| {
+        let row = named(app.world_mut(), &craft_row_name(&rounds));
+        app.world_mut().trigger(Activate { entity: row });
+        app.world_mut().trigger(Activate { entity: row });
+        app.update();
+        app.update();
+    };
+    let shift_click = |app: &mut App| {
+        let row = named(app.world_mut(), &craft_row_name(&rounds));
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::ShiftLeft);
+        app.world_mut().trigger(Activate { entity: row });
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .release(KeyCode::ShiftLeft);
+        app.update();
+        app.update();
+    };
+
+    double_click(&mut app);
+    let world = app.world();
+    assert_eq!(
+        world.resource::<InventoryRuntime>().picked_recipe(),
+        Some(&rounds)
+    );
+    assert_eq!(world.resource::<Written>().0, 1);
+    let queued: Vec<u32> = steps(world, ship).iter().map(|step| step.1).collect();
+    assert_eq!(
+        queued,
+        [1],
+        "2 stone ore cover 2 batches; the double queues 1"
+    );
+
+    shift_click(&mut app);
+    let world = app.world();
+    assert_eq!(world.resource::<Written>().0, 2);
+    let queued: Vec<u32> = steps(world, ship).iter().map(|step| step.1).collect();
+    assert_eq!(queued, [1, 1], "the Shift+click queues the 1 batch left");
+    assert_eq!(world.resource::<CraftRuntime>().max_batches, 0);
+
+    let before = (
+        steps(app.world(), ship),
+        count(app.world(), ship, "IronOre"),
+    );
+    double_click(&mut app);
+    shift_click(&mut app);
+    let world = app.world();
+    assert_eq!(world.resource::<Written>().0, 2, "x0 writes no command");
+    assert_eq!((steps(world, ship), count(world, ship, "IronOre")), before);
+}
+
 /// Owner report 2026-11-27: a recipe the player cannot make read 1 / 1 with
 /// a full meter. With no ore aboard the picked recipe can make none: its
 /// amount row reads 0 / 0, a short row with an empty meter and Max
@@ -749,6 +830,9 @@ fn a_recipe_the_ship_can_make_none_of_reads_zero_of_zero_and_craft_is_disabled()
     app.world_mut()
         .entity_mut(ship)
         .insert(ShipInventory::new(&test_items(), 400_000, []));
+    app.update();
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_rounds().id));
     app.update();
     app.update();
     let row = app
@@ -872,7 +956,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         free_g: 10_000_000,
         trades: true,
     };
-    let card = card_view(&recipes, &hull_plate, &items, &site, 23);
+    let card = card_view(&recipes, &hull_plate, &items, &site, (23, true), "");
     let step = |input: &str, category, used, out: &str, out_category, made, secs| ChainStepView {
         ins: vec![(input.to_string(), category, used)],
         out: (out.to_string(), out_category, made),
@@ -955,7 +1039,9 @@ fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
 fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
     let items = test_items();
     let names = |recipes: &GameRecipes, recipe: &RecipeDesign, site: &CraftSite| -> Vec<String> {
-        let Some(RawView { rows, .. }) = card_view(recipes, recipe, &items, site, 1).raw else {
+        let Some(RawView { rows, .. }) =
+            card_view(recipes, recipe, &items, site, (1, true), "").raw
+        else {
             panic!("the hold covers one craft");
         };
         rows.into_iter().map(|row| row.name).collect()
@@ -999,7 +1085,8 @@ fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger
         400_000,
         [(ItemDesignId::from(ItemRoleType::IronOre), 1)],
     ));
-    app.world_mut().resource_mut::<CraftRuntime>().selected = Some(ship_hull_from_plate().id);
+    app.world_mut().resource_mut::<InventoryRuntime>().selected =
+        Some(InventoryPickType::Recipe(ship_hull_from_plate().id));
     app.update();
     app.update();
     assert_eq!(app.world().resource::<CraftRuntime>().batches(), 0);

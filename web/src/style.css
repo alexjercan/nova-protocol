@@ -2423,9 +2423,9 @@ a.wiki-index__card:hover .wiki-index__cardtitle {
         gap: 0.2rem;
     }
 }
-/* Crafting tree: the Craft view's recipe table and the chain one Make
+/* Crafting tree: the widget's recipe table and the chain one Craft
    queues. A row the ship cannot craft where it is stays, dim, with its tier
-   chip in amber, as the game draws it. */
+   chip in amber; the game's Craft list does not list it. */
 .widget__recipes,
 .widget__chain {
     display: grid;

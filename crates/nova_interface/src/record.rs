@@ -11,10 +11,10 @@ use nova_ui::prelude::TableSort;
 use nova_world_base::prelude::{
     InterfaceRecord, ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedHullPane,
     SavedInterfaceState, SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane,
-    SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType,
-    SavedPaneType, SavedProductionPane, SavedResearchPane, SavedShipJobFilterType,
-    SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType, SavedStationPickType,
-    SavedStationsPane, SavedTableSort,
+    SavedInventoryPickType, SavedInventorySideType, SavedInventoryStoreType, SavedJobsPane,
+    SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedResearchPane,
+    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
+    SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 
 use crate::{
@@ -22,8 +22,8 @@ use crate::{
     factions::{FactionsFilter, FactionsRuntime},
     hull::{HullRuntime, RESCUE_NO_STATION},
     inventory::{
-        InventoryActionType, InventoryDraft, InventoryRuntime, InventorySideType,
-        InventoryStoreType,
+        InventoryActionType, InventoryDraft, InventoryListType, InventoryPickType,
+        InventoryRuntime, InventorySideType, InventoryStoreType,
     },
     jobs::{JobsPickType, JobsRuntime},
     pane::{interface_shown, InterfacePaneType},
@@ -120,6 +120,24 @@ impl From<SavedInventorySideType<Entity>> for InventorySideType {
             SavedInventorySideType::Storage => Self::Storage,
             SavedInventorySideType::Hold(ship) => Self::Hold(ship),
             SavedInventorySideType::Station(id) => Self::Station(id),
+        }
+    }
+}
+
+impl From<&InventoryPickType> for SavedInventoryPickType<Entity> {
+    fn from(pick: &InventoryPickType) -> Self {
+        match pick {
+            InventoryPickType::Item(side, item) => Self::Item(side.into(), item.clone()),
+            InventoryPickType::Recipe(recipe) => Self::Recipe(recipe.clone()),
+        }
+    }
+}
+
+impl From<SavedInventoryPickType<Entity>> for InventoryPickType {
+    fn from(pick: SavedInventoryPickType<Entity>) -> Self {
+        match pick {
+            SavedInventoryPickType::Item(side, item) => Self::Item(side.into(), item),
+            SavedInventoryPickType::Recipe(recipe) => Self::Recipe(recipe),
         }
     }
 }
@@ -322,17 +340,14 @@ pub(crate) fn record_interface(
                 selected: inventory
                     .selected
                     .as_ref()
-                    .map(|(side, item)| (side.into(), item.clone())),
+                    .map(SavedInventoryPickType::from),
                 draft: inventory.draft.as_ref().map(SavedInventoryDraft::from),
-                own_sort: saved_sort(inventory.own_sort),
-                partner_sort: saved_sort(inventory.partner_sort),
+                own_descending: inventory.own_descending,
+                partner_descending: inventory.partner_descending,
             },
             craft: SavedCraftPane {
-                open: craft.open,
-                selected: craft.selected.clone(),
                 batches: craft.batches,
-                filter: craft.filter,
-                sort: saved_sort(craft.sort),
+                descending: craft.descending,
             },
             jobs: SavedJobsPane {
                 picked: jobs.picked.as_ref().map(SavedJobsPickType::from),
@@ -423,17 +438,18 @@ pub(crate) fn apply_resumed_interface(
     ship.rescue_refused = saved_ship.rescue_refused.then_some(RESCUE_NO_STATION);
     inventory.filter = saved_inventory.filter;
     inventory.source = saved_inventory.source.map(InventorySideType::from);
-    inventory.selected = saved_inventory
+    inventory.selected = saved_inventory.selected.map(InventoryPickType::from);
+    // The pane opens on the list that holds the pick, with the list shown.
+    inventory.list = inventory
         .selected
-        .map(|(side, item)| (side.into(), item));
+        .as_ref()
+        .map_or_else(InventoryListType::default, InventoryListType::of);
+    inventory.detail_shown = false;
     inventory.draft = saved_inventory.draft.map(InventoryDraft::from);
-    inventory.own_sort = live_sort(saved_inventory.own_sort);
-    inventory.partner_sort = live_sort(saved_inventory.partner_sort);
-    craft.open = saved_craft.open;
-    craft.selected = saved_craft.selected;
+    inventory.own_descending = saved_inventory.own_descending;
+    inventory.partner_descending = saved_inventory.partner_descending;
     craft.batches = saved_craft.batches;
-    craft.filter = saved_craft.filter;
-    craft.sort = live_sort(saved_craft.sort);
+    craft.descending = saved_craft.descending;
     jobs.picked = saved_jobs.picked.map(JobsPickType::from);
     jobs.confirm_drop = saved_jobs.confirm_drop;
     jobs.confirm_refresh = saved_jobs.confirm_refresh;

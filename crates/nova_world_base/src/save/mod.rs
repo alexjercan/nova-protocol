@@ -120,10 +120,10 @@ pub use fleet_orders::{
 pub use interface::{
     InterfaceRecord, ResumedInterface, SavedBodyPickType, SavedCraftPane, SavedFactionsPane,
     SavedHullPane, SavedInterface, SavedInterfaceState, SavedInventoryActionType,
-    SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType, SavedInventoryStoreType,
-    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedResearchPane,
-    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey, SavedSlotStateType,
-    SavedStationPickType, SavedStationsPane, SavedTableSort,
+    SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType, SavedInventorySideType,
+    SavedInventoryStoreType, SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane,
+    SavedResearchPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotKey,
+    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort,
 };
 pub(crate) use session::{restore_resumed_world, save_systems, snapshot_world};
 pub use session::{

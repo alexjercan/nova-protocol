@@ -720,6 +720,10 @@ mod smoke {
         )
     }
 
+    /// A Raw table's head words, its Credits row's words and each item
+    /// row's words.
+    type RawTable = (Vec<String>, Option<Vec<String>>, Vec<Vec<String>>);
+
     /// What the detail card shows in one Preparation state.
     #[derive(Clone)]
     struct Card {
@@ -730,8 +734,9 @@ mod smoke {
         gate: VerbGate,
     }
 
-    /// The Raw table under `area`: its head words, then each row's words.
-    fn raw_table(world: &World, area: Entity) -> Option<(Vec<String>, Vec<Vec<String>>)> {
+    /// The Raw table under `area`: its head words, the Credits row's words
+    /// while it shows, then each item row's words.
+    fn raw_table(world: &World, area: Entity) -> Option<RawTable> {
         let table = found(world, area, CRAFT_RAW)?;
         let (mut head, mut rows) = (Vec::new(), Vec::new());
         for &child in world.get::<Children>(table).expect("a built table") {
@@ -742,7 +747,11 @@ mod smoke {
                 head.extend(said);
             }
         }
-        Some((head, rows))
+        let credits = rows
+            .first()
+            .is_some_and(|row| row.first().is_some_and(|word| word == "Credits"))
+            .then(|| rows.remove(0));
+        Some((head, credits, rows))
     }
 
     /// The need tiles under `root` that wear the credit tag: the item and the
@@ -1283,14 +1292,17 @@ mod smoke {
             craft_state || state == "Buy",
             "hull_page_sandbox: {state} Raw table"
         );
-        if let (Some(payment), Some((head, rows))) = (&payment, &raw) {
-            let column = |word: &str| {
-                head.iter()
-                    .position(|each| each == word)
-                    .unwrap_or_else(|| {
-                        panic!("hull_page_sandbox: the Raw head has {word}: {head:?}")
-                    })
-            };
+        if let (Some(payment), Some((head, credits, rows))) = (&payment, &raw) {
+            // Place always draws Buy, so the Credits row heads the rows: the
+            // whole price Place pays, the recipe's credits and the buys.
+            assert_eq!(
+                credits,
+                &Some(vec![
+                    "Credits".to_string(),
+                    format!("{} cr", cr_digits(u64::from(payment.price_cr))),
+                ]),
+                "hull_page_sandbox: the Buy Raw Credits row"
+            );
             let mut items: Vec<ItemDesignId> = payment
                 .from_hold
                 .keys()
@@ -1314,26 +1326,19 @@ mod smoke {
                         count.to_string()
                     }
                 };
-                assert_eq!(row.len(), head.len(), "hull_page_sandbox: {head:?} {row:?}");
-                assert_eq!(
-                    [
-                        &row[column("Item")],
-                        &row[column("Need")],
-                        &row[column("Storage")],
-                        &row[column("Craft")],
-                        &row[column("Buy")],
-                        &row[column("Missing")],
-                    ],
-                    [
-                        &item_name(world, item),
-                        &cell(held + buys),
-                        &cell(held),
-                        &"-".to_string(),
-                        &cell(buys),
-                        &"-".to_string(),
-                    ],
-                    "hull_page_sandbox: the Buy Raw row"
-                );
+                // Each head's cell; no part row carries a price.
+                let expected: Vec<String> = head
+                    .iter()
+                    .map(|word| match word.as_str() {
+                        "Item" => item_name(world, item),
+                        "Need" => cell(held + buys),
+                        "Storage" => cell(held),
+                        "Buy" => cell(buys),
+                        "Ships" | "Craft" | "Missing" => "-".to_string(),
+                        other => panic!("hull_page_sandbox: a Raw head {other}"),
+                    })
+                    .collect();
+                assert_eq!(row, &expected, "hull_page_sandbox: the Buy Raw row");
             }
         }
         // The Craft head and the chain, outside the Raw table, whose head has
@@ -1514,7 +1519,8 @@ mod smoke {
                 );
                 let area =
                     named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
-                let (head, rows) = raw_table(world, area).expect("hull_page_sandbox: a Raw table");
+                let (head, _, rows) =
+                    raw_table(world, area).expect("hull_page_sandbox: a Raw table");
                 let missing = head
                     .iter()
                     .position(|word| word == "Missing")

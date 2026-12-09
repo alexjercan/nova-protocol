@@ -172,7 +172,9 @@ mod smoke {
 
     use nova_protocol::{
         nova_debug::harness::{AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
-        nova_interface::{inventory::INVENTORY_VIEW_PREFIX, pane::InterfacePaneType},
+        nova_interface::{
+            craft::CRAFT_RECIPES, inventory::INVENTORY_LIST_PREFIX, pane::InterfacePaneType,
+        },
     };
     use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID};
 
@@ -363,13 +365,14 @@ mod smoke {
         .step("scenario interface: settle the Inventory pane")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("scenario interface: no Craft switch")
+        .step("scenario interface: no Craft list")
         .on_enter(|world: &mut World| {
             assert!(
-                !named(world, &format!("{INVENTORY_VIEW_PREFIX}Craft")),
-                "scenario_interface_sandbox: a set without Craft has no Items / Craft switch"
+                !named(world, &format!("{INVENTORY_LIST_PREFIX}Craft"))
+                    && !named(world, CRAFT_RECIPES),
+                "scenario_interface_sandbox: a set without Craft has no Craft option or list"
             );
-            info!("scenario_interface_sandbox: PASS Inventory without Craft has no switch");
+            info!("scenario_interface_sandbox: PASS Inventory without Craft has no Craft list");
         })
         .until(frames(1))
         .add();

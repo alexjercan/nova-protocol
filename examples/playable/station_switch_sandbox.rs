@@ -19,7 +19,7 @@
 //!    holds it on its post. SHOP's guns are yours;
 //! 4. the Hull tab shows SHOP under a `Station` tag with Catalogue: parts
 //!    come from SHOP's hold and credits; a Thruster reads NO DRIVE. The
-//!    Inventory tab's Craft view runs recipes on SHOP;
+//!    Inventory tab's Craft list runs recipes on SHOP;
 //! 5. the Ships tab lists your tender as SHOP's worker: rename it with the
 //!    pen beside its name, and Switch on its row gives you the tender back, and
 //!    SHOP holds a fixed post where it stands.
@@ -33,7 +33,7 @@
 //! its name, types a name and presses Enter, checks the list row under the new name,
 //! clicks Switch on its detail and checks the control on SHOP and none on the tender, raises
 //! SHOP's guns, holds SHIFT and moves the mouse forward to push SHOP on its
-//! RCS and checks that it coasts once SHIFT lets go, opens the Catalogue and the Craft view, picks
+//! RCS and checks that it coasts once SHIFT lets go, opens the Catalogue and the Craft list, picks
 //! the tender on the Ships tab and checks that its detail names SHOP, the
 //! station it works for, renames the tender on its Ships row as it
 //! renamed SHOP, clicks Switch on the tender's Ships row and checks the
@@ -111,12 +111,14 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_events::prelude::GeneratedBodyId,
-        nova_gameplay::prelude::{OwnedShipMarker, StationAssignment, WorkerRunType},
+        nova_gameplay::prelude::{
+            CraftSiteType, GameRecipes, OwnedShipMarker, RecipeDesignId, StationAssignment,
+            WorkerRunType,
+        },
         nova_interface::{
-            craft::CRAFT_SITE_CHIP,
+            craft::CRAFT_RECIPES,
             deals::prelude::StationBuyCommand,
             hull::prelude::{HullRuntime, HullViewType, HULL_PART_FILTER_PREFIX, HULL_VIEW_PREFIX},
-            inventory::prelude::INVENTORY_VIEW_PREFIX,
             pane::InterfacePaneType,
             prelude::{HULL_RENAME, HULL_RENAME_FIELD},
             ships::prelude::{
@@ -601,27 +603,29 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 station_void::open_pane(world, InterfacePaneType::Inventory);
             })
-            .until(ui_node_present(format!("{INVENTORY_VIEW_PREFIX}Craft")))
+            .until(ui_node_present(CRAFT_RECIPES))
             .deadline(BEAT_SECS)
             .add()
-            .click_named(
-                "station switch sandbox: open the Craft view",
-                &format!("{INVENTORY_VIEW_PREFIX}Craft"),
-                ui_node_present(CRAFT_SITE_CHIP),
-                BEAT_SECS,
-            )
-            .step("station switch sandbox: settle the Craft view")
+            .step("station switch sandbox: settle the Craft list")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station switch sandbox: check the Craft view on SHOP")
+            .step("station switch sandbox: check the Craft list on SHOP")
             .on_enter(|world: &mut World| {
-                let chip = texts_under(world, CRAFT_SITE_CHIP);
+                // A Station recipe is listed only where a station crafts it.
+                let recipes = world.resource::<GameRecipes>().clone();
+                let station: Vec<String> = world
+                    .query::<&Name>()
+                    .iter(world)
+                    .filter_map(|name| name.as_str().strip_prefix("CraftRow-"))
+                    .map(RecipeDesignId::from)
+                    .filter(|id| matches!(recipes.design(id).site, CraftSiteType::Station { .. }))
+                    .map(|id| id.to_string())
+                    .collect();
                 assert!(
-                    chip.iter().any(|text| text.starts_with("STATION")),
-                    "station_switch_sandbox: the Craft view runs station recipes on SHOP: \
-                     {chip:?}"
+                    !station.is_empty(),
+                    "station_switch_sandbox: the Craft list runs station recipes on SHOP"
                 );
-                info!("station_switch_sandbox: PASS SHOP crafts as a station: {chip:?}");
+                info!("station_switch_sandbox: PASS SHOP crafts as a station: {station:?}");
             })
             .until(frames(1))
             .add();

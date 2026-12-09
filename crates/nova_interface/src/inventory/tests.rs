@@ -1,7 +1,7 @@
 //! Tests for the Inventory pane: the moves the action handlers apply, and
-//! live-tree tests of the Items view through window picking: the two tables
-//! and their filter, the verb rule by ownership, a double click, a refused
-//! verb and a station read away.
+//! live-tree tests of the pane through window picking: the item lists and
+//! their filter, the verb rule by ownership, a refused verb, a station read
+//! away and the narrow layouts.
 
 use std::{collections::VecDeque, time::Duration};
 
@@ -29,8 +29,8 @@ use crate::{
     icons::InterfaceIcons,
     pane::InterfacePaneType,
     pointer_rig::{
-        click_at, double_click_at, hear_ui_cues, pane_pointer_rig, settle, take_cues,
-        track_node_churn, PanePointerRig,
+        click_at, hear_ui_cues, pane_pointer_rig, settle, take_cues, track_node_churn,
+        PanePointerRig,
     },
 };
 
@@ -129,8 +129,7 @@ fn inventory_rig_with(before: impl FnOnce(&mut App)) -> (PanePointerRig, Entity)
     rig.app.insert_state(PauseStates::Interface);
     rig.app.insert_resource(InterfacePaneType::Inventory);
     // Real time in fixed 100 ms frames: a `click_at` is twelve frames, so two
-    // of them are never one double click, while `double_click_at` puts its
-    // two releases 200 ms apart, inside `DOUBLE_CLICK_SECS`.
+    // of them are never one double click, which would move an item.
     rig.app
         .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
             100,
@@ -1368,11 +1367,21 @@ fn click_named(rig: &mut PanePointerRig, name: &str) {
 }
 
 /// Every text under `root`, in tree order, each with its spans joined: a
+/// Whether `entity` draws nothing a player reads as the node's text: a
+/// hidden part, such as the copy that sizes a row's name, or a hover panel.
+fn shown_nowhere(world: &World, entity: Entity) -> bool {
+    world.get::<Visibility>(entity) == Some(&Visibility::Hidden)
+        || world.get::<nova_ui::widget::TooltipPanel>(entity).is_some()
+}
+
 /// figure and its unit read `40 kg`.
 fn texts_under(world: &mut World, root: Entity) -> Vec<String> {
     let mut texts = Vec::new();
     let mut stack = vec![root];
     while let Some(entity) = stack.pop() {
+        if shown_nowhere(world, entity) {
+            continue;
+        }
         if let Some(text) = world.get::<Text>(entity) {
             let mut line = text.0.clone();
             if let Some(children) = world.get::<Children>(entity) {
@@ -1436,13 +1445,25 @@ fn table_heads(world: &mut World, side: TableSideType) -> Vec<String> {
     texts_under(world, head)
 }
 
-/// Whether the partner table shows.
-fn partner_shown(world: &mut World) -> bool {
-    world
-        .query::<(&ItemsSection, &Node)>()
+/// The Target column's head texts.
+fn target_head(world: &mut World) -> Vec<String> {
+    let head = world
+        .query::<(Entity, &SectionHead)>()
         .iter(world)
-        .find(|(section, _)| section.0 == TableSideType::Partner)
-        .is_some_and(|(_, node)| node.display != Display::None)
+        .find(|(_, head)| head.0 == TableSideType::Partner)
+        .map(|(entity, _)| entity)
+        .expect("the pane has a Target column");
+    texts_under(world, head)
+}
+
+/// The hover of the row of `item` on `side`.
+fn row_hover(world: &mut World, side: &InventorySideType, item: &ItemDesignId) -> String {
+    let row = named(world, &row_name(side, item));
+    world
+        .get::<nova_ui::widget::Tooltip>(row)
+        .expect("an item row has a hover")
+        .0
+        .clone()
 }
 
 /// Every text of the detail panel.
@@ -1483,21 +1504,23 @@ fn choose_target(rig: &mut PanePointerRig, label: &str) {
     click_named(rig, &format!("Select Option {label}"));
 }
 
-/// Your ship's table and the partner's keep their columns under every
-/// filter; a filter changes the rows only, and undocked the partner table
-/// is out of the layout.
+/// A row reads its name and `xN`, its figures in its hover. One filter
+/// changes the rows of every list. Undocked, the Target column reads `No
+/// target.` only.
 #[test]
-fn a_filter_changes_the_rows_and_never_the_columns() {
+fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
     let (mut rig, player) = inventory_rig();
     let rations = ItemDesignId::from(ItemRoleType::Rations);
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
     load(&mut rig.app, player, &rations, 5);
     settle(&mut rig.app);
 
     let world = rig.app.world_mut();
-    assert!(!partner_shown(world), "undocked, no partner table");
+    assert_eq!(target_head(world), ["No target."]);
+    assert_eq!(table_heads(world, TableSideType::Own), ["Item ^"]);
     assert_eq!(
-        table_heads(world, TableSideType::Own),
-        ["Item ^", "Have", "Weight", "Value"]
+        table_rows(world, TableSideType::Own)[1],
+        ["Rations".to_string(), "x5".to_string()]
     );
     assert_eq!(
         table_rows(world, TableSideType::Own)
@@ -1510,22 +1533,20 @@ fn a_filter_changes_the_rows_and_never_the_columns() {
     dock_partner(rig.app.world_mut(), player, "Picket", 40);
     settle(&mut rig.app);
     let world = rig.app.world_mut();
-    assert!(partner_shown(world));
+    assert_eq!(table_heads(world, TableSideType::Partner), ["Item ^"]);
     assert_eq!(
-        table_heads(world, TableSideType::Partner),
-        ["Item ^", "Stock", "Price", "vs Ref"]
+        table_rows(world, TableSideType::Partner)[0],
+        ["Hull plate".to_string(), "x40".to_string()]
     );
-    assert_eq!(
-        table_rows(world, TableSideType::Partner)[0][..2],
-        ["Hull plate".to_string(), "40".to_string()]
-    );
+    let hover = row_hover(world, &InventorySideType::Partner, &plate);
+    let labels: Vec<&str> = hover
+        .lines()
+        .map(|line| line.split("  ").next().unwrap_or_default())
+        .collect();
+    assert_eq!(labels, ["Weight", "Price", "vs Ref"], "{hover}");
 
     click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
     let world = rig.app.world_mut();
-    assert_eq!(
-        table_heads(world, TableSideType::Own),
-        ["Item ^", "Have", "Weight", "Value"]
-    );
     assert_eq!(
         table_rows(world, TableSideType::Own)
             .iter()
@@ -1534,10 +1555,6 @@ fn a_filter_changes_the_rows_and_never_the_columns() {
         ["Rations"]
     );
     assert!(table_rows(world, TableSideType::Partner).is_empty());
-    assert_eq!(
-        table_heads(world, TableSideType::Partner),
-        ["Item ^", "Stock", "Price", "vs Ref"]
-    );
 }
 
 /// At a station the player does not own, the Target select lists its
@@ -1610,33 +1627,9 @@ fn an_owned_station_shows_give_and_take_and_never_sell_or_buy() {
     );
 }
 
-/// A double click on a row of the player's ship sells the whole stack to the
-/// market and moves its price in credits; the verb sells the amount row's
-/// count.
-#[test]
-fn a_double_click_sells_the_whole_stack_and_the_verb_sells_the_amount() {
-    use InventorySideType::Own;
-
-    let (mut rig, player) = inventory_rig();
-    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let station = dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
-    let bid = test_items().design(&plate).traded_price().bid_cr;
-    pick(&mut rig, Own, &plate);
-    click_named(&mut rig, "InventoryDraftConfirm");
-    let world = rig.app.world();
-    assert_eq!(plates(world, player), 11);
-    assert_eq!(world.get::<ShipCredits>(player).unwrap().0, 100 + bid);
-
-    let at = row_at(&mut rig, Own, &plate);
-    double_click_at(&mut rig, at);
-    let world = rig.app.world();
-    assert_eq!(plates(world, player), 0);
-    assert_eq!(plates(world, station), 13);
-    assert_eq!(world.get::<ShipCredits>(player).unwrap().0, 100 + 12 * bid);
-}
-
 /// The verb is disabled, and the figure that blocks it turns to the danger
-/// tone, while the move would be refused: a buy the balance cannot pay.
+/// tone, while the move would be refused: a buy the balance cannot pay,
+/// with the balance beside the price, since the move head names none.
 #[test]
 fn the_verb_is_disabled_while_the_move_would_be_refused() {
     use InventorySideType::Partner;
@@ -1663,6 +1656,14 @@ fn the_verb_is_disabled_while_the_move_would_be_refused() {
         world.get::<ThemedText>(price).map(|themed| themed.color),
         Some(UiColorType::Danger)
     );
+    let unit: Vec<String> = world
+        .get::<Children>(price)
+        .into_iter()
+        .flatten()
+        .filter_map(|child| world.get::<TextSpan>(*child))
+        .map(|span| span.0.clone())
+        .collect();
+    assert_eq!(unit, [" cr, balance 0"]);
 }
 
 /// A station the player owns and is not docked at closes the Target list
@@ -1701,7 +1702,7 @@ fn a_station_the_player_owns_away_is_a_read_only_source() {
     let world = rig.app.world_mut();
     assert_eq!(target_options(world), ["Waystation Market", "HOME"]);
     let rows = table_rows(world, TableSideType::Partner);
-    assert_eq!(rows[0][..2], ["Hull plate".to_string(), "7".to_string()]);
+    assert_eq!(rows[0], ["Hull plate".to_string(), "x7".to_string()]);
     pick(&mut rig, InventorySideType::Station(home), &plate);
     assert_eq!(verb(rig.app.world_mut()), None);
     pick(&mut rig, InventorySideType::Own, &plate);
@@ -1726,7 +1727,8 @@ fn an_own_ship_docked_beside_the_player_gives_and_takes() {
     );
     choose_target(&mut rig, "Mule-3");
     pick(&mut rig, Own, &plate);
-    assert!(detail_texts(rig.app.world_mut()).contains(&"Mule-3".to_string()));
+    // The move head names only its verb; the select names the Target.
+    assert!(!detail_texts(rig.app.world_mut()).contains(&"Mule-3".to_string()));
     assert_eq!(
         verb(rig.app.world_mut()).map(|(word, _)| word),
         Some("Give".to_string())
@@ -1837,7 +1839,7 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
     }
 }
 
-/// The hold summary's Categories table: per category in filter order, the
+/// The hold summary's category table: per category in filter order, the
 /// stacks, their mass and their value at the reference bid; a category with
 /// no stack reads zeros.
 #[test]
@@ -1879,18 +1881,25 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
 }
 
 /// Decision 35: the view opens with nothing picked and the detail shows the
-/// hold. A pick lasts until its row leaves the shown rows, here under a
-/// filter, and a click on the table area under the rows clears it; either
-/// way the hold summary comes back.
+/// hold: the ship's name over the category table, with no Hold tag, mass
+/// row or Categories head. A pick lasts until its row leaves the shown rows,
+/// here under a filter, and a click on the table area under the rows clears
+/// it; either way the hold summary comes back.
 #[test]
 fn the_detail_shows_the_hold_until_a_pick_and_again_once_its_row_leaves() {
     let (mut rig, _player) = inventory_rig();
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
     let summary = |world: &mut World| {
         let texts = detail_texts(world);
-        texts.iter().any(|text| text == "Category")
-            && texts.iter().any(|text| text == "Hold")
-            && !texts.iter().any(|text| text == "Hull plate")
+        texts.first().is_some_and(|text| text == "NOVA")
+            && texts.iter().any(|text| text == "Category")
+            && !texts.iter().any(|text| {
+                // A tag and a block head draw their words in capitals.
+                ["Hold", "Categories"]
+                    .iter()
+                    .any(|word| text.eq_ignore_ascii_case(word))
+                    || text == "Hull plate"
+            })
     };
     let world = rig.app.world_mut();
     assert_eq!(world.resource::<InventoryRuntime>().selected, None);
@@ -1926,4 +1935,135 @@ fn the_detail_shows_the_hold_until_a_pick_and_again_once_its_row_leaves() {
     let world = rig.app.world_mut();
     assert_eq!(world.resource::<InventoryRuntime>().selected, None);
     assert!(summary(world), "{:?}", detail_texts(world));
+}
+
+/// Narrow the pane's content to `width` logical px and settle the layout.
+fn narrow(rig: &mut PanePointerRig, width: f32) {
+    let root = rig.content_root;
+    rig.app
+        .world_mut()
+        .get_mut::<Node>(root)
+        .expect("the rig's content root is a node")
+        .width = px(width);
+    settle(&mut rig.app);
+}
+
+/// Whether the node marked `M` lays out.
+fn laid_out<M: Component>(world: &mut World) -> bool {
+    world
+        .query_filtered::<&Node, With<M>>()
+        .iter(world)
+        .all(|node| node.display != Display::None)
+}
+
+/// The switch options that read Selected.
+fn selected_lists(world: &mut World) -> Vec<String> {
+    world
+        .query_filtered::<&Name, With<nova_ui::prelude::Selected>>()
+        .iter(world)
+        .filter(|name| name.starts_with(INVENTORY_LIST_PREFIX))
+        .map(|name| name.to_string())
+        .collect()
+}
+
+/// In the one-part layout a row pick shows the detail alone, with no list
+/// option Selected. A press on the same list's option shows the list again
+/// with the pick and the draft kept.
+#[test]
+fn in_one_part_the_list_option_returns_from_the_detail_with_the_pick_and_draft_kept() {
+    let (mut rig, player) = inventory_rig();
+    let plate = ItemDesignId::from(ItemRoleType::HullPlate);
+    // A one-line description wider than the pane, as the base items have.
+    let items = GameItems::new(test_items().iter().cloned().map(|mut design| {
+        if design.id == plate {
+            design.about = "Hull plate for tests. ".repeat(12);
+        }
+        design
+    }));
+    rig.app.insert_resource(items);
+    dock_partner(rig.app.world_mut(), player, "Picket", 40);
+    narrow(&mut rig, 380.0);
+    let ship_option = format!("{INVENTORY_LIST_PREFIX}Ship");
+    {
+        let world = rig.app.world_mut();
+        assert_eq!(
+            world.resource::<InventoryRuntime>().layout,
+            InventoryLayoutType::OneColumn
+        );
+        assert!(laid_out::<InventoryListsPanel>(world));
+        assert!(!laid_out::<InventorySideColumn>(world));
+        assert_eq!(selected_lists(world), [ship_option.clone()]);
+    }
+
+    pick(&mut rig, InventorySideType::Own, &plate);
+    rig.app
+        .world_mut()
+        .resource_mut::<InventoryRuntime>()
+        .draft
+        .as_mut()
+        .expect("a pick of an own row opens a draft")
+        .quantity = 3;
+    settle(&mut rig.app);
+    {
+        let world = rig.app.world_mut();
+        assert!(!laid_out::<InventoryListsPanel>(world));
+        assert!(laid_out::<InventorySideColumn>(world));
+        assert!(laid_out::<InventorySwitchBar>(world), "the way back shows");
+        assert!(selected_lists(world).is_empty());
+        let side = world
+            .query_filtered::<&ComputedNode, With<InventorySideColumn>>()
+            .single(world)
+            .expect("one side column");
+        let side_w = side.size().x * side.inverse_scale_factor();
+        assert!(side_w <= 380.0, "the detail fits the pane: {side_w}");
+    }
+
+    click_named(&mut rig, &ship_option);
+    let world = rig.app.world_mut();
+    assert!(laid_out::<InventoryListsPanel>(world));
+    assert!(!laid_out::<InventorySideColumn>(world));
+    assert_eq!(selected_lists(world), [ship_option]);
+    let runtime = world.resource::<InventoryRuntime>();
+    assert_eq!(
+        runtime.selected,
+        Some(InventoryPickType::Item(InventorySideType::Own, plate))
+    );
+    assert_eq!(runtime.draft.as_ref().map(|draft| draft.quantity), Some(3));
+}
+
+/// A run that hides Craft offers no Craft option and lays out no Craft
+/// list, and a restored recipe pick is dropped on the first frame, so the
+/// Craft panel never shows for it.
+#[test]
+fn a_run_without_craft_drops_a_restored_recipe_pick_and_offers_no_craft_list() {
+    let recipe = RecipeDesignId::from("test/hull_plate");
+    let (mut rig, _player) = inventory_rig_with(|app| {
+        app.insert_resource(InterfaceFeatures::from_list(&[
+            InterfaceFeatureType::Inventory,
+        ]));
+        app.insert_resource(GameRecipes::new([]));
+        app.add_plugins(crate::craft::CraftViewPlugin);
+    });
+    {
+        let mut runtime = rig.app.world_mut().resource_mut::<InventoryRuntime>();
+        runtime.selected = Some(InventoryPickType::Recipe(recipe));
+        runtime.list = InventoryListType::Craft;
+    }
+    narrow(&mut rig, 600.0);
+    let world = rig.app.world_mut();
+    let runtime = world.resource::<InventoryRuntime>();
+    assert_eq!(runtime.selected, None);
+    assert_eq!(runtime.list, InventoryListType::Ship);
+    assert_eq!(runtime.layout, InventoryLayoutType::OneList);
+    assert!(world
+        .query::<&Name>()
+        .iter(world)
+        .all(|name| name.as_str() != format!("{INVENTORY_LIST_PREFIX}Craft")));
+    assert!(world
+        .query::<(&InventoryListColumn, &Node)>()
+        .iter(world)
+        .filter(|(column, _)| column.0 == InventoryListType::Craft)
+        .all(|(_, node)| node.display == Display::None));
+    assert!(!laid_out::<crate::craft::CraftCard>(world));
+    assert!(laid_out::<InventoryItemDetail>(world));
 }

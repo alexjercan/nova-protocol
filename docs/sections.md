@@ -268,7 +268,7 @@ the tier of an input's recipe, `recipe_floor_fault` a station ammo recipe
 below the lowest section that fires it, and `research_tree_faults` a
 research node whose threshold is below the floor of a recipe it opens or the
 advancement of a section it opens. The two-sided
-rules refuse the pack that last set either definition. The Craft view (`nova_interface/src/craft.rs`)
+rules refuse the pack that last set either definition. The Craft list (`nova_interface/src/craft.rs`)
 lists only the recipes that run where the ship is (`runs_here`). It queues a chain: `apply_craft_start_commands` plans it by `plan_craft`
 against the live stocks (the hold less what repair jobs hold back, the
 docked station's Storage, the hold of a docked station the player owns, own
@@ -539,8 +539,10 @@ exists), Sections (taken over taken plus live) and Hold (used over capacity,
 with the plan's mass or a held section's need). Part tiles show the job's
 `yielded` over `yielded` plus the plan of the live sections at their current
 health, recomputed each frame; `yielded` is what the strip recovered, not
-what the hold carries now. The
-Credits row's Take all writes `TakeAllCommand`: `plan_loot_take` plans
+what the hold carries now. Under the Hold meter, at the block's right edge,
+stand Take all and, under it, the wreck's balance and Take credits; where the
+block is hidden, the same verbs stand in a row over the lists. Take all
+writes `TakeAllCommand`: `plan_loot_take` plans
 what fits of every hold stack in id order, then of every stack in a dead
 station's `StationStorage` (`LootTake::taken_stored`, the player's own
 stored items; `None` for a ship or a living station), then the credits. A

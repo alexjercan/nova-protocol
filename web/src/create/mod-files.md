@@ -337,7 +337,7 @@ Large mods can use one scenario per file and list all of them in `content`.
 
 ### Recipes
 
-A `Recipe` is one row of the Craft view, see [Craft](../stations/#craft).
+A `Recipe` is one row of the Craft list, see [Craft](../stations/#craft).
 Every field is required. The base iron plate:
 
 ```ron
@@ -357,8 +357,8 @@ Recipe((
 | `inputs` | `(item, count)` pairs one batch takes, in the order the pane shows them |
 | `output` | the `(item, count)` one batch makes |
 | `duration_secs` | game seconds one batch runs |
-| `site` | `Ship(station_fee_cr: n)`: runs on board, anywhere and in flight too, with no fee, while no [node](#research-nodes) opens it or the player holds the node that does; else it runs as a `T1` `Station` recipe and pays `n` credits a batch. `Station(fee_cr: n)`: runs only docked at a living station that offers `Craft` and whose tier, from its `advancement`, is at least the recipe's `tier`, or whose `research` [nodes](#research-nodes) open the recipe, and pays it `n` credits a batch |
-| `tier` | `T1`, `T2` or `T3`: the recipe's band, which the Craft view shows as its tier chip. The node that opens a `Station` recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft view shows a recipe above the docked station's tier dim, with Craft disabled. A `Ship` recipe is `T1` |
+| `site` | `Ship(station_fee_cr: n)`: runs on board, anywhere and in flight too, with no fee, while no [node](#research-nodes) opens it or the player holds the node that does; else it runs as a `T1` `Station` recipe and pays `n` credits a batch. `Station(fee_cr: n)`: runs only docked at a living station that offers `Craft` and whose tier, from its `advancement`, is at least the recipe's `tier`, or whose `research` [nodes](#research-nodes) open the recipe (at a station the player owns, the player's research too), and pays it `n` credits a batch |
+| `tier` | `T1`, `T2` or `T3`: the recipe's band, which a Craft list row shows on hover. The node that opens a `Station` recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft list lists only the recipes that run where the ship is: a `Station` recipe above the docked station's tier is not listed unless research opens it there. A `Ship` recipe is `T1` |
 
 Lint, then load, refuse a recipe that:
 

@@ -3,12 +3,17 @@
 //!
 //! While the player ship is docked with a partner it may loot (neutralized,
 //! or a derelict carrying [`LootableShipMarker`]) that is not a living
-//! station, a compact block above the partner column shows the Strip button
-//! and four meters: the whole strip and its time, the running section, the
+//! station, a compact block over the lists shows the Strip button and four
+//! meters: the whole strip and its time, the running section, the
 //! sections taken and the hold with the mass still to come. Under them, one
 //! tile per part names what the strip recovered so far over what it plans to
-//! give. The plan of the sections still live is an estimate at their current
-//! health, so it changes as they take damage. A click raises a
+//! give, and at the right edge the loot verbs ([`place_loot_row`]): Take
+//! all over the wreck's balance and Take credits. While one list shows
+//! (`InventoryLayoutType::OneList` or `OneColumn`), the block stands over the Target list only: over the Ship
+//! or Craft list it left about two table rows at 1280x720 and UI scale
+//! 150 %. Every list shows it while all stand side by side. The plan of the
+//! sections still live is an estimate at their current health, so it
+//! changes as they take damage. A click raises a
 //! [`HullStripCommand`]; [`apply_hull_strip_commands`] plans it with
 //! [`plan_strip_press`], takes the partner's whole hold, a dead station's
 //! whole storage and its balance as Take all does, and starts a
@@ -67,7 +72,10 @@ use nova_ui::{
     widget::{ButtonCueType, ButtonSpec, ThemedBorder, ThemedFill, ThemedRadius, ThemedText},
 };
 
-use super::{loot_text, take_loot, InventoryShips};
+use super::{
+    loot_text, take_loot, InventoryLayoutType, InventoryListType, InventoryRuntime, InventoryShips,
+    LootRow,
+};
 use crate::{
     hull::design_section_code,
     icons::InterfaceIcons,
@@ -119,6 +127,11 @@ pub(crate) enum StripBlockFill {
 /// The running section's row, shown while a strip job exists.
 #[derive(Component)]
 pub(crate) struct StripStepRow;
+
+/// The strip block's last row, under the Hold meter: the part tiles, and
+/// the [`LootRow`] at the right edge while the block shows.
+#[derive(Component)]
+pub(crate) struct StripFoot;
 
 /// The part tiles, with what they last drew so they rebuild only on a change.
 #[derive(Component, Default)]
@@ -532,16 +545,31 @@ pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands) {
                 StripBlockField::Sections,
             );
             spawn_meter_row(block, "Hold", StripBlockFill::Hold, StripBlockField::Hold);
-            block.spawn((
-                StripYieldTiles::default(),
-                Node {
-                    flex_direction: FlexDirection::Row,
-                    flex_wrap: FlexWrap::Wrap,
-                    column_gap: Val::Px(metrics::GAP_L),
-                    row_gap: Val::Px(metrics::GAP_S),
-                    ..default()
-                },
-            ));
+            block
+                .spawn((
+                    StripFoot,
+                    Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::FlexStart,
+                        column_gap: Val::Px(metrics::GAP_L),
+                        ..default()
+                    },
+                ))
+                .with_children(|foot| {
+                    // The tiles take the width the loot verbs leave and wrap.
+                    foot.spawn((
+                        StripYieldTiles::default(),
+                        Node {
+                            flex_grow: 1.0,
+                            min_width: Val::Px(0.0),
+                            flex_direction: FlexDirection::Row,
+                            flex_wrap: FlexWrap::Wrap,
+                            column_gap: Val::Px(metrics::GAP_L),
+                            row_gap: Val::Px(metrics::GAP_S),
+                            ..default()
+                        },
+                    ));
+                });
         });
 }
 
@@ -607,8 +635,9 @@ fn spawn_meter_row(
 }
 
 /// Keep the strip block on the docked partner and the running job: shown only
-/// at a wreck, the Strip button while no strip runs, disabled while
-/// [`plan_strip_press`] refuses for room, at the player's own station or for
+/// at a wreck, and while one list shows only over the Target list; the Strip
+/// button while no strip runs, disabled while [`plan_strip_press`] refuses
+/// for room, at the player's own station or for
 /// a parked hull the player owns, the four meters, and the part tiles. A hold
 /// short of room for the take paints the Hold meter in Danger; the other two
 /// refusals tag the button through its [`VerbGate`]. A held strip reads `Held` on the Total
@@ -625,6 +654,7 @@ fn spawn_meter_row(
 pub(crate) fn update_strip_block(
     items: Option<Res<GameItems>>,
     icons: Res<InterfaceIcons>,
+    runtime: Res<InventoryRuntime>,
     site: StripSite,
     ships: InventoryShips,
     mut commands: Commands,
@@ -793,9 +823,11 @@ pub(crate) fn update_strip_block(
         }
     }
     let flex = |shown: bool| if shown { Display::Flex } else { Display::None };
+    let over_list =
+        runtime.layout == InventoryLayoutType::Lists || runtime.list == InventoryListType::Target;
     for (mut node, block) in &mut q_shown {
         let display = if block {
-            flex(partner.is_some())
+            flex(partner.is_some() && over_list)
         } else {
             flex(partner.is_some() && job.is_some())
         };
@@ -820,6 +852,60 @@ pub(crate) fn update_strip_block(
                 }
             });
         drawn.0.clone_from(&tiles);
+    }
+}
+
+/// Keep the [`LootRow`] where the strip block's display puts it: in the
+/// [`StripFoot`], under the Hold meter, as a reversed column while the block
+/// shows; else as a row in the lists panel under the block, so Take all and
+/// Take credits stay in reach where the block is hidden (a lootable living
+/// station, or the Ship or Craft list while one list shows). Runs after
+/// [`update_strip_block`], which sets that display.
+pub(crate) fn place_loot_row(
+    mut commands: Commands,
+    q_block: Query<(Entity, &Node, &ChildOf), With<StripBlock>>,
+    q_foot: Query<Entity, With<StripFoot>>,
+    q_children: Query<&Children>,
+    mut q_row: Query<(Entity, &ChildOf, &mut Node), (With<LootRow>, Without<StripBlock>)>,
+) {
+    let (Ok((block, block_node, panel)), Ok(foot), Ok((row, parent, mut node))) =
+        (q_block.single(), q_foot.single(), q_row.single_mut())
+    else {
+        return;
+    };
+    let in_block = block_node.display != Display::None;
+    let home = if in_block { foot } else { panel.parent() };
+    if parent.parent() != home {
+        if in_block {
+            commands.entity(foot).add_child(row);
+        } else {
+            let under_block = q_children
+                .get(home)
+                .ok()
+                .and_then(|children| children.iter().position(|child| child == block))
+                .map_or(0, |at| at + 1);
+            commands.entity(home).insert_children(under_block, &[row]);
+        }
+    }
+    // The row wraps over the lists at a narrow width. The column does not:
+    // it is two lines tall.
+    let (direction, align, wrap) = if in_block {
+        (
+            FlexDirection::ColumnReverse,
+            AlignItems::FlexEnd,
+            FlexWrap::NoWrap,
+        )
+    } else {
+        (FlexDirection::Row, AlignItems::Center, FlexWrap::Wrap)
+    };
+    if node.flex_direction != direction {
+        node.flex_direction = direction;
+    }
+    if node.align_items != align {
+        node.align_items = align;
+    }
+    if node.flex_wrap != wrap {
+        node.flex_wrap = wrap;
     }
 }
 

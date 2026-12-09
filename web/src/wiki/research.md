@@ -15,8 +15,8 @@ A start role can grant nodes: you hold each from the New Game on, as if you had 
 | What | At a station you do not own | At a station you own |
 | --- | --- | --- |
 | Sections it builds | The sections its nodes open. It rebuilds and adds only these. | The sections its nodes and your nodes open. |
-| Station recipes it crafts | Every station recipe at or below its tier, and each one its nodes open, for you in the [Craft view](../interface/#crafting). Also each ship recipe that a node opens, for its station fee, until your research opens it on board. | The same, and each recipe your nodes open, also in its own [Production](../interface/#production) slots. |
-| Its tier | From its advancement: T1 below 0.25, T2 from 0.25, T3 from 0.5. The Craft view chip reads it, as `STATION T2`. | The same: no research changes its tier. |
+| Station recipes it crafts | Every station recipe at or below its tier, and each one its nodes open, for you in the [Craft list](../interface/#crafting). Also each ship recipe that a node opens, for its station fee, until your research opens it on board. | The same, and each recipe your nodes open, also in its own [Production](../interface/#production) slots. |
+| Its tier | From its advancement: T1 below 0.25, T2 from 0.25, T3 from 0.5. | The same: no research changes its tier. |
 | Bonuses | Its nodes' bonuses, see [Bonuses](#bonuses). | Its nodes' and your nodes' bonuses. A node that both hold counts once, at your level. |
 
 Every station holds the root, **T1 core**. So every station builds a hull, a drive, a flight computer, a docking port and a cargo intake, and refines ore. Every generated station also holds the six T1 nodes below that it reaches at advancement 0, so it builds a PDC turret and a mining beam too.

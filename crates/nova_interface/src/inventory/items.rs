@@ -1,13 +1,17 @@
-//! The Inventory pane's Items view: the head with the Items and Craft
-//! switch and the category filter, Your ship's table and the Target table
-//! with its Target select, and the detail panel: the picked row with its
-//! move section, or with nothing picked the hold summary. Under the detail
-//! stands the craft queue's In progress panel, which the Craft view's systems
-//! fill and scroll.
+//! The Inventory pane's body and its item parts: the head with the category
+//! filter, Your ship's list and the Target list with its Target select, and
+//! the item detail: the picked row with its move section, or with nothing
+//! picked the hold summary. The Craft list, the Craft panel and the queue's
+//! In progress panel come from `crate::craft`; `layout` fits the parts to the
+//! window.
 //!
-//! The view opens with nothing picked. A click picks a row; the pick lasts
+//! A row is dense: icon, name, `xN`. Its hover shows the figures: Weight,
+//! Value and Ref bid on your ship, with what a docked market pays; Weight,
+//! Price and vs Ref at a market's Target, else Price `-` and Ref price.
+//!
+//! The pane opens with nothing picked. A click picks a row; the pick lasts
 //! until its row leaves the shown rows (sold, moved, filtered out) or a
-//! click lands on a table's area under its rows.
+//! click lands on a list's area under its rows.
 //!
 //! Each frame [`update_inventory_view`] reads the holds into view structs
 //! and rebuilds the head, a table or the detail only where its part
@@ -15,7 +19,7 @@
 //! and verb gate in place between rebuilds, so a typed amount or a slider
 //! drag is never dropped.
 //!
-//! Touch this module when changing what the Items view shows or how a row
+//! Touch this module when changing what the item lists show or how a row
 //! is picked.
 
 use bevy::{
@@ -31,23 +35,25 @@ use nova_ui::{
     prelude::*,
     screen::drive_wheel_scroll,
     theme::UiColorType,
-    widget::{TextFieldFocused, ThemedText},
+    widget::{DoubleClick, TextFieldFocused, ThemedText},
 };
 use nova_world_base::prelude::CivilizationField;
 
 use super::{
-    action_word, confirm_inventory_draft, offered_action, on_inventory_draft_amount,
-    partner_sources, spawn_inventory_use_button, spawn_strip_block, CreditTakeCommand,
-    DraftBlockType, InventoryActionCommand, InventoryActionType, InventoryDraft, InventoryPair,
-    InventoryRuntime, InventoryShips, InventorySideType, InventoryStoreType, PartnerTerms,
-    TakeAllCommand,
+    action_word, confirm_inventory_draft, head_slot, hover_text, offered_action,
+    on_inventory_draft_amount, partner_sources, spawn_column_head, spawn_inventory_use_button,
+    spawn_strip_block, CreditTakeCommand, DraftBlockType, InventoryActionCommand,
+    InventoryActionType, InventoryDraft, InventoryItemDetail, InventoryLayoutType,
+    InventoryListColumn, InventoryListType, InventoryListsPanel, InventoryPair, InventoryPickType,
+    InventoryRuntime, InventoryShips, InventorySideColumn, InventorySideType, InventorySplit,
+    InventorySwitchBar, PartnerTerms, SwitchView, TakeAllCommand,
 };
 use crate::{
     craft::{
-        craft_body, over_job_panel, side_column, spawn_job_panel, CraftRuntime, CraftViewport,
-        JobHead, JobPanel, JobRows,
+        over_job_panel, side_column, spawn_craft_card, spawn_craft_column, spawn_job_panel,
+        CraftViewport, JobHead, JobPanel, JobRows,
     },
-    icons::InterfaceIcons,
+    icons::{icon_node, InterfaceIcons},
     pane::{gated_verb, interface_shown, InterfacePaneType},
     ships::{mass_pair, mass_text},
     stations::StationsReads,
@@ -57,20 +63,17 @@ use crate::{
 
 /// The name of the Inventory pane's body.
 pub const INVENTORY_PANE: &str = "InventoryPane";
-/// The name of the Items view's detail panel.
+/// The name of the item detail panel.
 pub const INVENTORY_DETAIL: &str = "InventoryDetail";
-/// The name prefix of an Items and Craft switch option; `Items` or `Craft`
-/// follows.
-pub const INVENTORY_VIEW_PREFIX: &str = "InventoryView-";
 /// The name prefix of a category filter option; `All` or the category's
 /// word follows.
 pub const INVENTORY_FILTER_PREFIX: &str = "InventoryFilter-";
 /// The name of the Target select in the Target table's head; its options
 /// read `Select Option <label>`.
 pub const INVENTORY_TARGET: &str = "InventoryTarget";
-/// The name of the Target table's Take all verb.
+/// The name of the loot row's Take all verb.
 pub const INVENTORY_TAKE_ALL: &str = "InventoryTakeAll";
-/// The name of the Target table's Take credits verb.
+/// The name of the loot row's Take credits verb.
 pub const INVENTORY_TAKE_CREDITS: &str = "InventoryTakeCredits";
 /// The name of the draft's Weight figure.
 pub const INVENTORY_TOTAL_WEIGHT: &str = "InventoryTotalWeight";
@@ -82,7 +85,10 @@ const DRAFT: &str = "InventoryDraft";
 /// The name of the draft's verb at the end of the amount line.
 pub const INVENTORY_DRAFT_CONFIRM: &str = "InventoryDraftConfirm";
 
-/// The width of Your ship's hold meter in its head, in logical px.
+/// The size of the category icon that leads a detail head, in logical px.
+const DETAIL_ICON_PX: f32 = 16.0;
+
+/// The width of a hold meter in its list head, in logical px.
 const METER_W: f32 = 110.0;
 
 /// The categories the filter lists, in its order.
@@ -97,7 +103,7 @@ pub(crate) const FILTER_ORDER: [ItemCategoryType; 8] = [
     ItemCategoryType::Research,
 ];
 
-/// The hold summary's Categories table: one row per category of
+/// The hold summary's category table: one row per category of
 /// [`FILTER_ORDER`].
 const CATEGORY_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Category", ColumnWidthType::Share(1.0)),
@@ -106,33 +112,10 @@ const CATEGORY_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Value", ColumnWidthType::Px(84.0)).end(),
 ];
 
-/// Your ship's table: the same columns under every filter.
-const OWN_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Item", ColumnWidthType::Share(1.0)).sortable(),
-    TableColumn::new("Have", ColumnWidthType::Px(64.0))
-        .sortable()
-        .end(),
-    TableColumn::new("Weight", ColumnWidthType::Px(84.0))
-        .sortable()
-        .end(),
-    TableColumn::new("Value", ColumnWidthType::Px(84.0))
-        .sortable()
-        .end(),
-];
-
-/// The partner table: the same columns for every source.
-const PARTNER_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Item", ColumnWidthType::Share(1.0)).sortable(),
-    TableColumn::new("Stock", ColumnWidthType::Px(64.0))
-        .sortable()
-        .end(),
-    TableColumn::new("Price", ColumnWidthType::Px(84.0))
-        .sortable()
-        .end(),
-    TableColumn::new("vs Ref", ColumnWidthType::Px(72.0))
-        .sortable()
-        .end(),
-];
+/// An item list: one column, sorted by name. The figures are in each row's
+/// hover.
+const ITEM_COLUMNS: &[TableColumn] =
+    &[TableColumn::new("Item", ColumnWidthType::Share(1.0)).sortable()];
 
 /// The word a category reads in the filter and the detail's tag.
 pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
@@ -169,6 +152,8 @@ pub(crate) struct OwnedStock {
     pub(crate) id: nova_events::prelude::GeneratedBodyId,
     pub(crate) name: String,
     pub(crate) credits_cr: u32,
+    /// The hold's capacity in grams.
+    pub(crate) capacity_g: u32,
     pub(crate) stacks: Vec<(ItemDesignId, u32)>,
 }
 
@@ -203,6 +188,7 @@ pub(crate) fn read_owned_stocks(
             Some(OwnedStock {
                 name: station.name,
                 credits_cr: station.credits_cr,
+                capacity_g: station.hold.capacity_g(),
                 stacks: station
                     .hold
                     .stacks()
@@ -217,65 +203,39 @@ pub(crate) fn read_owned_stocks(
     }
 }
 
-/// The Items view's head as last built.
+/// The lists' head as last built.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HeadView {
     filter: Option<ItemCategoryType>,
-    /// Whether the run shows Craft, so the head holds the Items and Craft
-    /// switch.
-    craft: bool,
 }
 
-/// One figure cell of a table row.
-#[derive(Clone, Debug, PartialEq)]
-enum CellView {
-    /// A count.
-    Count(u32),
-    /// A mass in grams.
-    Mass(u64),
-    /// Credits.
-    Cr(u64),
-    /// A lot price: credits for `lot` items.
-    Price { cr: u32, lot: u32 },
-    /// Percent off the reference: dim at zero and under.
-    Delta(i32),
-    /// No figure.
-    Dash,
-}
-
-impl CellView {
-    /// The sort key of the cell.
-    fn key(&self) -> i64 {
-        match *self {
-            Self::Count(count) => i64::from(count),
-            Self::Mass(grams) => grams as i64,
-            Self::Cr(cr) => cr as i64,
-            Self::Price { cr, lot } => i64::from(cr) * 1000 / i64::from(lot.max(1)),
-            Self::Delta(delta) => i64::from(delta),
-            Self::Dash => i64::MIN,
-        }
-    }
-}
-
-/// One table row as drawn.
+/// One list row as drawn.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RowView {
     pub(crate) side: InventorySideType,
     pub(crate) item: ItemDesignId,
     name: String,
     category: ItemCategoryType,
-    cells: [CellView; 3],
+    count: u32,
+    /// The hover's lines.
+    hover: String,
 }
 
 /// One table's section as drawn.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SectionView {
     title: String,
-    /// Your ship's hold meter: fill, figure and unit.
+    /// The shown hold's meter: fill in thousandths, used mass figure, and
+    /// `/ <capacity> <unit>`.
     meter: Option<(u32, String, String)>,
     /// The Target select's places, with the shown one; empty for Your ship.
     sources: Vec<(InventorySideType, String)>,
     source_at: usize,
+    /// The shown source's balance: the docked partner's, an own ship's or a
+    /// station's read away. `None` for Your ship, whose balance the title row
+    /// shows, and for a Storage, which keeps the player's items and no
+    /// balance; the head then shows no figure.
+    credits: Option<u32>,
     /// The partner's civilization refuses the player.
     refused: bool,
     /// At a wreck the player may loot: the Take credits and Take all gates.
@@ -293,17 +253,12 @@ struct DraftShape {
     /// The verb: the section title and the word on the button that ends
     /// the amount line.
     word: &'static str,
-    /// The Target's label, beside the title; empty for a Jettison.
-    target: String,
-    /// The balance the move runs against, in the section head: its label,
-    /// figure and unit (the payer's credits, or the receiver's room).
-    balance: Option<(String, String, &'static str)>,
     /// For a trade: the price label.
     price: Option<&'static str>,
 }
 
 /// The stacks of one category in a hold: one row of the hold summary's
-/// Categories table.
+/// category table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct CategoryTally {
     pub(crate) category: ItemCategoryType,
@@ -352,8 +307,6 @@ pub(crate) struct HoldView {
     /// The hull's class, as the Ships table's Hull column reads it; empty
     /// for a hull with no style.
     class: String,
-    used_g: u64,
-    capacity_g: u64,
     categories: [CategoryTally; FILTER_ORDER.len()],
 }
 
@@ -371,15 +324,26 @@ pub(crate) enum DetailView {
 pub(crate) struct ItemDetailView {
     side: InventorySideType,
     item: ItemDesignId,
-    name: String,
-    category: ItemCategoryType,
-    about: String,
-    sub: String,
-    kv: Vec<(String, String, String)>,
+    identity: ItemIdentityView,
     draft: Option<DraftShape>,
 }
 
-/// The parts of the Items view as last built.
+/// The identity box at the top of an item's or a recipe output's detail:
+/// the category icon, the name, a dim secondary line and the category tag,
+/// then its key values and its description. The action box stands under
+/// it.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ItemIdentityView {
+    pub(crate) name: String,
+    /// The secondary line: the ship or the place that holds the item.
+    pub(crate) sub: String,
+    pub(crate) category: ItemCategoryType,
+    /// Label, figure and unit rows; an empty unit shows the figure alone.
+    pub(crate) kv: Vec<(String, String, String)>,
+    pub(crate) about: String,
+}
+
+/// The item parts of the pane as last built.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct ItemsView {
     /// The head the parts were built into: a body rebuilt in one frame
@@ -389,6 +353,8 @@ pub(crate) struct ItemsView {
     own: Option<SectionView>,
     partner: Option<Option<SectionView>>,
     detail: Option<DetailView>,
+    /// The list switch, built by `layout`.
+    pub(crate) switch: Option<SwitchView>,
 }
 
 /// Which table a section holds.
@@ -402,21 +368,21 @@ pub(crate) enum TableSideType {
 #[derive(Component)]
 pub(crate) struct InventoryPaneMarker;
 
-/// The Items view's page, hidden while the Craft view shows.
-#[derive(Component)]
-pub(crate) struct ItemsPage;
-
-/// The Items view's head.
+/// The lists' head: the category filter.
 #[derive(Component)]
 pub(crate) struct ItemsHead;
-
-/// A table section, hidden while it has nothing to show.
-#[derive(Component)]
-pub(crate) struct ItemsSection(pub(crate) TableSideType);
 
 /// A table section's head.
 #[derive(Component)]
 pub(crate) struct SectionHead(pub(crate) TableSideType);
+
+/// A wreck's loot verbs, shown while the Target view has loot: Take all and
+/// Take credits with the wreck's balance beside it.
+/// [`place_loot_row`](super::place_loot_row) puts it under the strip block's
+/// Hold meter while the block shows, else in a full-width row under the
+/// block.
+#[derive(Component)]
+pub(crate) struct LootRow;
 
 /// A table section's scrolling table.
 #[derive(Component)]
@@ -426,12 +392,12 @@ pub(crate) struct SectionScroll(pub(crate) TableSideType);
 #[derive(Component)]
 pub(crate) struct ItemsDetail;
 
-/// A table or detail viewport of the Items view, which
+/// An item list or detail viewport of the pane, which
 /// [`scroll_inventory_pane`] scrolls.
 #[derive(Component)]
 pub(crate) struct ItemsScroll;
 
-/// A table row: a click picks it, a double click moves its stack.
+/// A table row: a click picks it.
 #[derive(Component, Clone, Debug)]
 pub(crate) struct InventoryRow {
     pub(crate) side: InventorySideType,
@@ -455,54 +421,117 @@ pub(crate) enum DraftFigureType {
     Price,
 }
 
-/// Build the Inventory pane body: the Items view and the Craft view, one
-/// shown at a time.
+/// Build the Inventory pane body: the list switch's bar over the page split
+/// of the lists panel and the detail column. The lists panel holds the
+/// filter head, the strip block and one column per list; the detail column
+/// holds the item detail or the Craft panel over the one In progress panel.
+/// `fit_inventory_pane` shows and sizes them.
 pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
+    let _ = icons;
     body.spawn((
         InventoryPaneMarker,
         Name::new(INVENTORY_PANE),
+        // A zero minimum width: the fit measures the width the window gives,
+        // not the width the widest layout asks for.
         Node {
             flex_grow: 1.0,
+            min_width: px(0),
             min_height: px(0),
             flex_direction: FlexDirection::Column,
+            row_gap: px(metrics::GAP_L),
             ..default()
         },
     ))
     .with_children(|pane| {
-        pane.spawn((ItemsPage, page_split()))
-            .with_children(|split| {
-                split
-                    .spawn((
-                        Name::new("InventoryTablePanel"),
-                        page_panel(Val::Auto, Overflow::clip()),
-                    ))
-                    .with_children(|panel| {
-                        panel.spawn((
-                            ItemsHead,
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ));
-                        spawn_strip_block(panel);
-                        panel
-                            .spawn(Node {
-                                flex_grow: 1.0,
+        pane.spawn((
+            InventorySwitchBar,
+            Node {
+                display: Display::None,
+                flex_direction: FlexDirection::Row,
+                flex_shrink: 0.0,
+                ..default()
+            },
+        ));
+        pane.spawn((
+            InventorySplit,
+            Node {
+                min_width: px(0),
+                ..page_split()
+            },
+        ))
+        .with_children(|split| {
+            split
+                .spawn((
+                    InventoryListsPanel,
+                    Name::new("InventoryTablePanel"),
+                    page_panel(Val::Auto, Overflow::clip()),
+                ))
+                .with_children(|panel| {
+                    panel.spawn((
+                        ItemsHead,
+                        Node {
+                            flex_direction: FlexDirection::Column,
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ));
+                    spawn_strip_block(panel);
+                    // `place_loot_row` sets its parent and direction.
+                    panel.spawn((
+                        LootRow,
+                        Node {
+                            display: Display::None,
+                            flex_shrink: 0.0,
+                            flex_wrap: FlexWrap::Wrap,
+                            justify_content: JustifyContent::FlexEnd,
+                            align_items: AlignItems::Center,
+                            column_gap: px(metrics::GAP_S),
+                            row_gap: px(metrics::GAP_S),
+                            ..default()
+                        },
+                    ));
+                    // The heads share one row and the tables the row under
+                    // it, so the three tables start at one height however
+                    // a head wraps.
+                    panel
+                        .spawn(Node {
+                            flex_grow: 1.0,
+                            min_height: px(0),
+                            flex_direction: FlexDirection::Column,
+                            row_gap: px(metrics::GAP),
+                            ..default()
+                        })
+                        .with_children(|lists| {
+                            let row = || Node {
                                 min_height: px(0),
-                                flex_direction: FlexDirection::Row,
                                 column_gap: px(metrics::GAP_XL),
                                 ..default()
-                            })
-                            .with_children(|cols| {
-                                for side in [TableSideType::Own, TableSideType::Partner] {
-                                    spawn_section(cols, side);
-                                }
-                            });
-                    });
-                split.spawn(side_column()).with_children(|column| {
+                            };
+                            let heads = lists
+                                .spawn(Node {
+                                    flex_shrink: 0.0,
+                                    ..row()
+                                })
+                                .id();
+                            let bodies = lists
+                                .spawn(Node {
+                                    flex_grow: 1.0,
+                                    ..row()
+                                })
+                                .id();
+                            let commands = lists.commands_mut();
+                            for side in [TableSideType::Own, TableSideType::Partner] {
+                                spawn_section(commands, (heads, bodies), side);
+                            }
+                            spawn_craft_column(commands, (heads, bodies));
+                        });
+                });
+            split
+                .spawn((InventorySideColumn, side_column()))
+                .with_children(|column| {
                     column
                         .spawn((
+                            InventoryItemDetail,
                             ItemsDetail,
                             ItemsScroll,
                             Name::new(INVENTORY_DETAIL),
@@ -511,14 +540,19 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                             Hovered::default(),
                         ))
                         .entry::<Node>()
-                        // A zero basis keeps a tall detail from squeezing
-                        // the queue: the detail takes what the queue leaves,
-                        // at least half, and scrolls the rest.
+                        // The column sets the width: the preferred
+                        // width, narrower beside one list, the whole
+                        // pane alone. A zero basis keeps a tall detail
+                        // from squeezing the queue: the detail takes
+                        // what the queue leaves, at least half, and
+                        // scrolls the rest.
                         .and_modify(|mut node| {
+                            node.width = Val::Auto;
                             node.flex_grow = 1.0;
                             node.flex_basis = px(0);
                         })
                         .and_modify(over_job_panel);
+                    spawn_craft_card(column);
                     spawn_job_panel(
                         column,
                         (JobPanel, Name::new("InventoryProgressPanel")),
@@ -526,56 +560,61 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                         (JobRows, CraftViewport),
                     );
                 });
-            });
-        craft_body(pane, icons);
+        });
     });
 }
 
-/// One table section: its head and its scrolling table.
-fn spawn_section(cols: &mut ChildSpawnerCommands, side: TableSideType) {
-    cols.spawn((
-        ItemsSection(side),
-        Node {
-            flex_grow: 1.0,
-            flex_basis: px(0),
-            min_width: px(0),
-            min_height: px(0),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(metrics::GAP),
-            ..default()
-        },
-    ))
-    .with_children(|section| {
-        section.spawn((
-            SectionHead(side),
-            Node {
-                flex_direction: FlexDirection::Column,
-                flex_shrink: 0.0,
-                ..default()
-            },
-        ));
-        section
-            .spawn((
-                SectionScroll(side),
-                ItemsScroll,
-                Node {
-                    flex_grow: 1.0,
-                    min_height: px(0),
-                    flex_direction: FlexDirection::Column,
-                    overflow: Overflow::scroll_y(),
-                    ..default()
-                },
-                ScrollPosition::default(),
-                Hovered::default(),
-            ))
-            .observe(clear_pick_under_rows);
-    });
+/// One item list's column: its head in the heads row and its scrolling
+/// list in the tables row, both of `(heads, bodies)`.
+fn spawn_section(commands: &mut Commands, (heads, bodies): (Entity, Entity), side: TableSideType) {
+    let list = match side {
+        TableSideType::Own => InventoryListType::Ship,
+        TableSideType::Partner => InventoryListType::Target,
+    };
+    commands.spawn((
+        InventoryListColumn(list),
+        SectionHead(side),
+        list_column(),
+        ChildOf(heads),
+    ));
+    commands
+        .spawn((InventoryListColumn(list), list_column(), ChildOf(bodies)))
+        .with_children(|section| {
+            section
+                .spawn((
+                    SectionScroll(side),
+                    ItemsScroll,
+                    Node {
+                        flex_grow: 1.0,
+                        min_height: px(0),
+                        flex_direction: FlexDirection::Column,
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
+                    ScrollPosition::default(),
+                    Hovered::default(),
+                ))
+                .observe(clear_pick_under_rows);
+        });
+}
+
+/// A list's column: an equal share of the lists panel.
+pub(crate) fn list_column() -> Node {
+    Node {
+        flex_grow: 1.0,
+        flex_basis: px(0),
+        min_width: px(0),
+        min_height: px(0),
+        flex_direction: FlexDirection::Column,
+        row_gap: px(metrics::GAP),
+        ..default()
+    }
 }
 
 /// A primary click on a table's area under its rows clears the pick, so the
 /// detail shows the hold again. A click on a row or a head stops at that
 /// node.
-fn clear_pick_under_rows(
+pub(crate) fn clear_pick_under_rows(
     click: On<PointerClick>,
     mut runtime: ResMut<InventoryRuntime>,
     bank: Option<Res<SoundBank<UiSfx>>>,
@@ -591,85 +630,47 @@ fn clear_pick_under_rows(
     play_menu_select(&mut commands, bank.as_deref());
 }
 
-/// The Items and Craft switch, shared by both views' heads.
-pub(crate) fn spawn_view_switch(head: &mut ChildSpawnerCommands, craft: bool) {
-    head.spawn(segmented_container()).with_children(|seg| {
-        for (label, is_craft) in [("Items", false), ("Craft", true)] {
-            let mut option = seg.spawn((
-                Name::new(format!("{INVENTORY_VIEW_PREFIX}{label}")),
-                segmented_option_fit(label),
-                ButtonCueType::Owned,
-            ));
-            if is_craft == craft {
-                option.insert(Selected);
-            }
-            option.observe(
-                move |_activate: On<Activate>,
-                      mut runtime: ResMut<CraftRuntime>,
-                      bank: Option<Res<SoundBank<UiSfx>>>,
-                      mut commands: Commands| {
-                    if runtime.is_open() != is_craft {
-                        if is_craft {
-                            runtime.open();
-                        } else {
-                            runtime.close();
-                        }
-                        play_menu_select(&mut commands, bank.as_deref());
-                    }
-                },
-            );
-        }
-    });
-}
-
-/// A head row: the view switch, then the head's filters, [`metrics::GAP`]
-/// apart with a wider gap after the switch.
-pub(crate) fn head_row() -> Node {
-    Node {
+/// Spawn the lists' head: the category filter, which wraps in a narrow
+/// pane rather than clipping.
+fn spawn_head(head: &mut ChildSpawnerCommands, view: &HeadView) {
+    head.spawn(Node {
         flex_direction: FlexDirection::Row,
+        flex_wrap: FlexWrap::Wrap,
         align_items: AlignItems::Center,
-        column_gap: px(metrics::GAP_XL),
         min_height: px(metrics::CONTROL_H),
         flex_shrink: 0.0,
         ..default()
-    }
-}
-
-/// Spawn the Items view's head: the switch while the run shows Craft, and
-/// the category filter.
-fn spawn_head(head: &mut ChildSpawnerCommands, view: &HeadView) {
-    head.spawn(head_row()).with_children(|row| {
-        if view.craft {
-            spawn_view_switch(row, false);
-        }
-        row.spawn(segmented_container()).with_children(|seg| {
-            let options = std::iter::once((None, "All")).chain(
-                FILTER_ORDER
-                    .iter()
-                    .map(|category| (Some(*category), category_label(*category))),
-            );
-            for (category, label) in options {
-                let mut option = seg.spawn((
-                    Name::new(format!("{INVENTORY_FILTER_PREFIX}{label}")),
-                    segmented_option_fit(label),
-                    ButtonCueType::Owned,
-                ));
-                if category == view.filter {
-                    option.insert(Selected);
-                }
-                option.observe(
-                    move |_activate: On<Activate>,
-                          mut runtime: ResMut<InventoryRuntime>,
-                          bank: Option<Res<SoundBank<UiSfx>>>,
-                          mut commands: Commands| {
-                        if runtime.filter != category {
-                            runtime.filter = category;
-                            play_menu_select(&mut commands, bank.as_deref());
-                        }
-                    },
+    })
+    .with_children(|row| {
+        row.spawn(segmented_container_wrapping())
+            .with_children(|seg| {
+                let options = std::iter::once((None, "All")).chain(
+                    FILTER_ORDER
+                        .iter()
+                        .map(|category| (Some(*category), category_label(*category))),
                 );
-            }
-        });
+                for (category, label) in options {
+                    let mut option = seg.spawn((
+                        Name::new(format!("{INVENTORY_FILTER_PREFIX}{label}")),
+                        segmented_option_fit(label),
+                        ButtonCueType::Owned,
+                    ));
+                    if category == view.filter {
+                        option.insert(Selected);
+                    }
+                    option.observe(
+                        move |_activate: On<Activate>,
+                              mut runtime: ResMut<InventoryRuntime>,
+                              bank: Option<Res<SoundBank<UiSfx>>>,
+                              mut commands: Commands| {
+                            if runtime.filter != category {
+                                runtime.filter = category;
+                                play_menu_select(&mut commands, bank.as_deref());
+                            }
+                        },
+                    );
+                }
+            });
     });
 }
 
@@ -705,57 +706,54 @@ fn source_label(
     }
 }
 
-/// The stacks of a source, its owner's name and balance: the docked
-/// partner's, its storage's (under the partner's name), an own ship's, or
-/// a remote station's.
+/// The stacks of a source, its owner's balance and its capacity in grams:
+/// the docked partner's hold, its storage, an own ship's hold, or a remote
+/// station's hold.
 fn source_stacks(
     source: &InventorySideType,
     pair: InventoryPair,
     ships: &InventoryShips,
     stocks: &OwnedStocks,
-) -> Option<(String, Option<u32>, Vec<(ItemDesignId, u32)>)> {
+) -> Option<(Option<u32>, u32, Vec<(ItemDesignId, u32)>)> {
     match source {
         InventorySideType::Station(id) => {
             let stock = stocks.0.iter().find(|stock| stock.id == *id)?;
             Some((
-                stock.name.clone(),
                 Some(stock.credits_cr),
+                stock.capacity_g,
                 stock.stacks.clone(),
             ))
         }
-        InventorySideType::Hold(ship) => Some((
-            ships.name_or(*ship, "Ship"),
-            None,
-            ships.side_stacks(pair, source)?,
-        )),
-        InventorySideType::Partner | InventorySideType::Storage => {
-            let partner = pair.partner?;
-            let credits = (*source == InventorySideType::Partner).then(|| ships.ship(partner).3);
+        InventorySideType::Hold(ship) => {
+            let (_, hold, _, credits) = ships.ship(*ship);
             Some((
-                ships.name_or(partner, "Docked"),
-                credits,
+                Some(credits),
+                hold.capacity_g(),
                 ships.side_stacks(pair, source)?,
             ))
         }
+        InventorySideType::Partner => {
+            let partner = pair.partner?;
+            let (_, hold, _, credits) = ships.ship(partner);
+            Some((
+                Some(credits),
+                hold.capacity_g(),
+                ships.side_stacks(pair, source)?,
+            ))
+        }
+        InventorySideType::Storage => Some((
+            None,
+            ships.storage(pair)?.cap_g(),
+            ships.side_stacks(pair, source)?,
+        )),
         InventorySideType::Own => None,
     }
 }
 
-/// The rows of `stacks` under `filter`, in `sort` order.
-fn sorted_rows(mut rows: Vec<RowView>, sort: Option<TableSort>) -> Vec<RowView> {
-    let Some(sort) = sort else {
-        return rows;
-    };
-    let order = if sort.column == 0 {
-        sort.order(&rows.iter().map(|row| row.name.clone()).collect::<Vec<_>>())
-    } else {
-        sort.order(
-            &rows
-                .iter()
-                .map(|row| (row.cells[sort.column - 1].key(), row.name.clone()))
-                .collect::<Vec<_>>(),
-        )
-    };
+/// `rows` by name, in `sort`'s direction: the Item column is the one sortable
+/// column.
+fn sorted_rows(mut rows: Vec<RowView>, sort: TableSort) -> Vec<RowView> {
+    let order = sort.order(&rows.iter().map(|row| row.name.clone()).collect::<Vec<_>>());
     let mut taken: Vec<Option<RowView>> = rows.drain(..).map(Some).collect();
     order
         .into_iter()
@@ -775,38 +773,25 @@ pub(crate) fn update_inventory_view(
     ships: InventoryShips,
     stocks: Res<OwnedStocks>,
     mut runtime: ResMut<InventoryRuntime>,
-    craft: Res<CraftRuntime>,
     icons: Res<InterfaceIcons>,
-    (stances, clock, features, styles): (
+    (stances, clock, styles): (
         Option<Res<CivilizationStances>>,
         Option<Res<WorldClock>>,
-        Option<Res<InterfaceFeatures>>,
         Option<Res<GameStyles>>,
     ),
     q_style: Query<&ShipStyle>,
-    mut q_page: Query<&mut Node, With<ItemsPage>>,
-    mut q_sections: Query<(&ItemsSection, &mut Node), Without<ItemsPage>>,
     mut q_parts: ParamSet<(
         Query<Entity, With<ItemsHead>>,
         Query<(Entity, &SectionHead)>,
         Query<(Entity, &SectionScroll)>,
         Query<Entity, With<ItemsDetail>>,
+        Query<Entity, With<LootRow>>,
     )>,
 ) {
     let Ok(head) = q_parts.p0().single() else {
         runtime.view = ItemsView::default();
         return;
     };
-    let display = if craft.is_open() {
-        Display::None
-    } else {
-        Display::Flex
-    };
-    for mut node in &mut q_page {
-        if node.display != display {
-            node.display = display;
-        }
-    }
     if runtime.view.body != Some(head) {
         runtime.view = ItemsView {
             body: Some(head),
@@ -837,36 +822,67 @@ pub(crate) fn update_inventory_view(
         .or_else(|| sources.first().cloned());
     runtime.source.clone_from(&source);
 
-    // Your ship's rows.
+    // Your ship's rows. The hover holds the figures: the weight, the value
+    // at the reference bid, the reference bid, and what a docked market pays.
     let (_, own_hold, _, _) = ships.ship(pair.own);
+    let market = terms.as_ref().is_some_and(|terms| terms.trades);
+    let partner_name = pair.partner.map(|partner| ships.name_or(partner, "Docked"));
     let own_rows: Vec<RowView> = own_hold
         .stacks()
         .filter(|(item, _)| shown(item))
         .map(|(item, count)| {
             let design = items.design(item);
+            let reference = design.reference_price();
+            let mut hover = vec![
+                weight_fact(design.stack_mass_g(count)),
+                (
+                    "Value".to_string(),
+                    reference.map_or_else(
+                        || "-".to_string(),
+                        |price| format!("{} cr", cr_digits(price.sell_cr(count))),
+                    ),
+                ),
+            ];
+            if let Some(price) = reference {
+                hover.push(("Ref bid".to_string(), lot_price(price.bid_cr, price.lot)));
+            }
+            if let Some(name) = partner_name.as_ref().filter(|_| market) {
+                if let Some(quote) = ships
+                    .deals_in(pair, item)
+                    .then(|| ships.quote(pair, item))
+                    .flatten()
+                {
+                    hover.push((
+                        format!("{name} pays"),
+                        lot_price(quote.price.bid_cr, quote.price.lot),
+                    ));
+                }
+            }
             RowView {
                 side: InventorySideType::Own,
                 item: item.clone(),
                 name: design.name.clone(),
                 category: design.category,
-                cells: [
-                    CellView::Count(count),
-                    CellView::Mass(design.stack_mass_g(count)),
-                    design
-                        .reference_price()
-                        .map_or(CellView::Dash, |price| CellView::Cr(price.sell_cr(count))),
-                ],
+                count,
+                hover: hover_text(&hover),
             }
         })
         .collect();
-    let own_rows = sorted_rows(own_rows, runtime.own_sort);
+    let own_sort = TableSort {
+        column: 0,
+        descending: runtime.own_descending,
+    };
+    let own_rows = sorted_rows(own_rows, own_sort);
     let used = u64::from(own_hold.used_g(items));
     let capacity = u64::from(own_hold.capacity_g());
-    let (load, load_unit) = mass_pair(used, capacity);
 
     // The partner's rows, from the shown source.
     let partner = source.as_ref().and_then(|source| {
-        let (owner, credits, stacks) = source_stacks(source, pair, &ships, &stocks)?;
+        let (credits, capacity_g, stacks) = source_stacks(source, pair, &ships, &stocks)?;
+        let used_g: u64 = stacks
+            .iter()
+            .map(|(item, count)| items.design(item).stack_mass_g(*count))
+            .sum();
         let market = *source == InventorySideType::Partner
             && terms.as_ref().is_some_and(|terms| terms.trades);
         let rows: Vec<RowView> = stacks
@@ -874,52 +890,80 @@ pub(crate) fn update_inventory_view(
             .filter(|(item, _)| shown(item))
             .map(|(item, count)| {
                 let design = items.design(item);
-                let price = market
+                let quote = market
                     .then(|| ships.deals_in(pair, item))
                     .filter(|deals| *deals)
                     .and_then(|_| ships.quote(pair, item));
-                let (price, delta) = match price {
-                    Some(quote) => (
-                        CellView::Price {
-                            cr: quote.price.ask_cr,
-                            lot: quote.price.lot,
-                        },
-                        CellView::Delta(delta_percent(
-                            quote.price.ask_cr,
-                            design.traded_price().ask_cr,
-                        )),
-                    ),
-                    None => (CellView::Dash, CellView::Dash),
-                };
+                let mut hover = vec![weight_fact(design.stack_mass_g(*count))];
+                match quote {
+                    Some(quote) => {
+                        let delta = delta_percent(quote.price.ask_cr, design.traded_price().ask_cr);
+                        hover.push((
+                            "Price".to_string(),
+                            lot_price(quote.price.ask_cr, quote.price.lot),
+                        ));
+                        hover.push((
+                            "vs Ref".to_string(),
+                            if delta > 0 {
+                                format!("+{delta} %")
+                            } else {
+                                format!("{delta} %")
+                            },
+                        ));
+                    }
+                    None => {
+                        hover.push(("Price".to_string(), "-".to_string()));
+                        if let Some(price) = design.reference_price() {
+                            hover.push((
+                                "Ref price".to_string(),
+                                lot_price(price.ask_cr, price.lot),
+                            ));
+                        }
+                    }
+                }
                 RowView {
                     side: source.clone(),
                     item: item.clone(),
                     name: design.name.clone(),
                     category: design.category,
-                    cells: [CellView::Count(*count), price, delta],
+                    count: *count,
+                    hover: hover_text(&hover),
                 }
             })
             .collect();
-        Some((owner, credits, sorted_rows(rows, runtime.partner_sort)))
+        Some((
+            credits,
+            (used_g, u64::from(capacity_g)),
+            sorted_rows(
+                rows,
+                TableSort {
+                    column: 0,
+                    descending: runtime.partner_descending,
+                },
+            ),
+        ))
     });
 
-    // The pick lasts while its row shows; nothing picked shows the hold.
-    let picked = runtime.selected.clone().filter(|(side, item)| {
+    // An item pick lasts while its row shows; nothing picked shows the hold.
+    let shows = |side: &InventorySideType, item: &ItemDesignId| {
         own_rows
             .iter()
             .chain(partner.iter().flat_map(|(_, _, rows)| rows.iter()))
             .any(|row| row.side == *side && row.item == *item)
-    });
-    if runtime.selected != picked {
-        runtime.selected.clone_from(&picked);
+    };
+    if runtime
+        .picked_item()
+        .is_some_and(|(side, item)| !shows(side, item))
+    {
+        runtime.selected = None;
     }
+    let picked = runtime
+        .picked_item()
+        .map(|(side, item)| (side.clone(), item.clone()));
     settle_draft(runtime, &ships, pair, terms.as_ref(), has_intake);
 
     // Head.
-    let head_view = HeadView {
-        filter,
-        craft: InterfaceFeatures::shown(features.as_deref(), InterfaceFeatureType::Craft),
-    };
+    let head_view = HeadView { filter };
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
         commands
@@ -928,17 +972,24 @@ pub(crate) fn update_inventory_view(
         runtime.view.head = Some(head_view);
     }
 
+    // A hold's meter, as both list heads show it.
+    let hold_meter = |used: u64, capacity: u64| {
+        let (load, load_unit) = mass_pair(used, capacity);
+        (
+            u32::try_from(used * 1000 / capacity.max(1)).unwrap_or(1000),
+            load,
+            load_unit,
+        )
+    };
+
     // Your ship.
     let own_name = ships.name_or(pair.own, "Your ship");
     let own_view = SectionView {
         title: ships.own_label(pair),
-        meter: Some((
-            u32::try_from(used * 1000 / capacity.max(1)).unwrap_or(1000),
-            load,
-            load_unit,
-        )),
+        meter: Some(hold_meter(used, capacity)),
         sources: Vec::new(),
         source_at: 0,
+        credits: None,
         refused: false,
         loot: None,
         picked: picked
@@ -946,7 +997,7 @@ pub(crate) fn update_inventory_view(
             .filter(|(side, _)| *side == InventorySideType::Own)
             .map(|(_, item)| item.clone()),
         rows: own_rows,
-        sort: runtime.own_sort,
+        sort: Some(own_sort),
     };
     if runtime.view.own.as_ref() != Some(&own_view) {
         rebuild_section(
@@ -960,7 +1011,7 @@ pub(crate) fn update_inventory_view(
     }
 
     // The partner.
-    let partner_view = partner.map(|(_, credits, rows)| {
+    let partner_view = partner.map(|(credits, (used_g, capacity_g), rows)| {
         let source = source.clone().expect("a Target table has a source");
         let lootable = source == InventorySideType::Partner
             && terms.as_ref().is_some_and(|terms| terms.lootable);
@@ -1001,9 +1052,10 @@ pub(crate) fn update_inventory_view(
             .collect();
         SectionView {
             title: "Target".to_string(),
-            meter: None,
+            meter: Some(hold_meter(used_g, capacity_g)),
             source_at: sources.iter().position(|each| *each == source).unwrap_or(0),
             sources: labels,
+            credits,
             refused,
             loot,
             picked: picked
@@ -1011,21 +1063,12 @@ pub(crate) fn update_inventory_view(
                 .filter(|(side, _)| *side == source)
                 .map(|(_, item)| item.clone()),
             rows,
-            sort: runtime.partner_sort,
+            sort: Some(TableSort {
+                column: 0,
+                descending: runtime.partner_descending,
+            }),
         }
     });
-    for (section, mut node) in &mut q_sections {
-        if section.0 == TableSideType::Partner {
-            let display = if partner_view.is_some() {
-                Display::Flex
-            } else {
-                Display::None
-            };
-            if node.display != display {
-                node.display = display;
-            }
-        }
-    }
     if runtime.view.partner.as_ref() != Some(&partner_view) {
         match &partner_view {
             Some(view) => rebuild_section(
@@ -1035,7 +1078,18 @@ pub(crate) fn update_inventory_view(
                 view,
                 &icons,
             ),
-            None => clear_section(&mut commands, &mut q_parts, TableSideType::Partner),
+            None => {
+                clear_section(&mut commands, &mut q_parts, TableSideType::Partner);
+                if let Some((head, _)) = q_parts
+                    .p1()
+                    .iter()
+                    .find(|(_, part)| part.0 == TableSideType::Partner)
+                {
+                    commands
+                        .entity(head)
+                        .with_child(text("No target.", TextRole::Body));
+                }
+            }
         }
         runtime.view.partner = Some(partner_view);
     }
@@ -1061,8 +1115,6 @@ pub(crate) fn update_inventory_view(
                 .zip(styles.as_deref())
                 .and_then(|(id, styles)| styles.get_style(id))
                 .map_or_else(String::new, |style| style.name.clone()),
-            used_g: used,
-            capacity_g: capacity,
             categories: hold_tally(items, own_hold.stacks()),
         }),
     };
@@ -1079,7 +1131,7 @@ pub(crate) fn update_inventory_view(
                     );
                     commands
                         .entity(panel)
-                        .with_children(|panel| spawn_detail(panel, view, start));
+                        .with_children(|panel| spawn_detail(panel, view, start, &icons));
                 }
                 DetailView::Hold(view) => {
                     commands
@@ -1102,7 +1154,7 @@ fn settle_draft(
     terms: Option<&PartnerTerms>,
     has_intake: bool,
 ) {
-    let offered = runtime.selected.as_ref().and_then(|(side, item)| {
+    let offered = runtime.picked_item().and_then(|(side, item)| {
         offered_action(side, runtime.source.as_ref(), terms, has_intake)
             .map(|action| (action, item.clone()))
     });
@@ -1140,34 +1192,8 @@ fn detail_view(
     let design = items.design(item);
     let reference = design.reference_price();
     let own_row = *side == InventorySideType::Own;
-    let count = if own_row {
-        ships.ship(pair.own).1.count(item)
-    } else {
-        source_stacks(side, pair, ships, stocks)
-            .and_then(|(_, _, stacks)| {
-                stacks
-                    .into_iter()
-                    .find(|(each, _)| each == item)
-                    .map(|(_, count)| count)
-            })
-            .unwrap_or(0)
-    };
     let (each, each_unit) = mass_text(u64::from(design.mass_g));
-    let lot_unit = |lot: u32| {
-        if lot == 1 {
-            "cr".to_string()
-        } else {
-            format!("cr / {}", cr_digits(lot.into()))
-        }
-    };
-    let mut kv = vec![
-        (
-            if own_row { "Have" } else { "Stock" }.to_string(),
-            count.to_string(),
-            String::new(),
-        ),
-        ("Each".to_string(), each, each_unit.to_string()),
-    ];
+    let mut kv = vec![("Weight each".to_string(), each, each_unit.to_string())];
     // A craft-only item has no reference price and shows no price row.
     if let Some(reference) = reference {
         let ref_cr = if own_row {
@@ -1175,97 +1201,40 @@ fn detail_view(
         } else {
             reference.ask_cr
         };
-        kv.push((
-            "Ref price".to_string(),
-            cr_digits(ref_cr.into()),
-            lot_unit(reference.lot),
-        ));
-    }
-    let partner_name = pair.partner.map(|partner| ships.name_or(partner, "Docked"));
-    let trades = terms.is_some_and(|terms| terms.trades);
-    let market_row = own_row || *side == InventorySideType::Partner;
-    if trades && market_row && ships.deals_in(pair, item) {
-        if let (Some(quote), Some(name)) = (ships.quote(pair, item), partner_name.as_ref()) {
-            let (word, cr) = if own_row {
-                ("pays", quote.price.bid_cr)
-            } else {
-                ("asks", quote.price.ask_cr)
-            };
-            kv.push((
-                format!("{name} {word}"),
-                cr_digits(cr.into()),
-                lot_unit(quote.price.lot),
-            ));
-        }
+        let unit = if reference.lot == 1 {
+            "cr".to_string()
+        } else {
+            format!("cr / {}", cr_digits(reference.lot.into()))
+        };
+        kv.push(("Ref price".to_string(), cr_digits(ref_cr.into()), unit));
     }
     let sub = if own_row {
         own_name.to_string()
     } else {
         source_label(side, terms, pair, ships, stocks)
     };
-    let target = runtime
-        .source
-        .as_ref()
-        .map(|source| source_label(source, terms, pair, ships, stocks))
-        .unwrap_or_default();
     let draft = runtime
         .draft
         .as_ref()
         .filter(|draft| draft.item == *item)
-        .map(|draft| {
-            let room = |free_g: u32| {
-                let (value, unit) = mass_text(u64::from(free_g));
-                Some(("Room".to_string(), value, unit))
-            };
-            let own_free = || ships.ship(pair.own).1.free_g(items);
-            let balance = match draft.action {
-                InventoryActionType::Sell => pair.partner.map(|partner| {
-                    (
-                        partner_name.clone().unwrap_or_default(),
-                        cr_digits(u64::from(ships.ship(partner).3)),
-                        "cr",
-                    )
-                }),
-                InventoryActionType::Buy => Some((
-                    "You".to_string(),
-                    cr_digits(u64::from(ships.ship(pair.own).3)),
-                    "cr",
-                )),
-                InventoryActionType::Give => pair
-                    .partner
-                    .and_then(|partner| room(ships.ship(partner).1.free_g(items))),
-                InventoryActionType::Store(InventoryStoreType::Station) => ships
-                    .storage(pair)
-                    .and_then(|storage| room(storage.free_g(items))),
-                InventoryActionType::Store(InventoryStoreType::Ship(ship)) => {
-                    room(ships.ship(ship).1.free_g(items))
-                }
-                InventoryActionType::Take | InventoryActionType::Withdraw(_) => room(own_free()),
-                InventoryActionType::Jettison => None,
-            };
-            DraftShape {
-                action: draft.action,
-                word: action_word(draft.action),
-                target: if draft.action == InventoryActionType::Jettison {
-                    String::new()
-                } else {
-                    target.clone()
-                },
-                balance,
-                price: draft.action.trade().map(|trade| match trade {
-                    ItemTradeType::Sell => "You get",
-                    ItemTradeType::Buy => "You pay",
-                }),
-            }
+        .map(|draft| DraftShape {
+            action: draft.action,
+            word: action_word(draft.action),
+            price: draft.action.trade().map(|trade| match trade {
+                ItemTradeType::Sell => "You get",
+                ItemTradeType::Buy => "You pay",
+            }),
         });
     ItemDetailView {
         side: side.clone(),
         item: item.clone(),
-        name: design.name.clone(),
-        category: design.category,
-        about: design.about.clone(),
-        sub,
-        kv,
+        identity: ItemIdentityView {
+            name: design.name.clone(),
+            sub,
+            category: design.category,
+            kv,
+            about: design.about.clone(),
+        },
         draft,
     }
 }
@@ -1279,6 +1248,7 @@ fn clear_section(
         Query<(Entity, &SectionHead)>,
         Query<(Entity, &SectionScroll)>,
         Query<Entity, With<ItemsDetail>>,
+        Query<Entity, With<LootRow>>,
     )>,
     side: TableSideType,
 ) {
@@ -1297,6 +1267,15 @@ fn clear_section(
             .filter(|(_, part)| part.0 == side)
             .map(|(e, _)| e),
     );
+    if side == TableSideType::Partner {
+        for row in q_parts.p4().iter() {
+            commands
+                .entity(row)
+                .entry::<Node>()
+                .and_modify(|mut node| node.display = Display::None);
+            parts.push(row);
+        }
+    }
     for part in parts {
         commands.entity(part).despawn_children();
     }
@@ -1311,6 +1290,7 @@ fn rebuild_section(
         Query<(Entity, &SectionHead)>,
         Query<(Entity, &SectionScroll)>,
         Query<Entity, With<ItemsDetail>>,
+        Query<Entity, With<LootRow>>,
     )>,
     side: TableSideType,
     view: &SectionView,
@@ -1329,12 +1309,72 @@ fn rebuild_section(
         .map(|(e, _)| e);
     if let Some(head) = head {
         commands.entity(head).with_children(|head| match side {
-            TableSideType::Own => {
-                spawn_block_header(head, view.title.clone(), "", |slot| {
+            TableSideType::Own => spawn_column_head(head, view.title.clone(), |row| {
+                row.spawn(head_slot()).with_children(|slot| {
                     spawn_section_slot(slot, view);
                 });
-            }
+            }),
             TableSideType::Partner => spawn_target_head(head, view),
+        });
+    }
+    if let (Some((take_credits, take_all)), Some(balance), Ok(row)) =
+        (&view.loot, view.credits, q_parts.p4().single())
+    {
+        commands
+            .entity(row)
+            .entry::<Node>()
+            .and_modify(|mut node| node.display = Display::Flex);
+        // In a row: the balance, Take credits, Take all. In the strip block
+        // the row stands as a reversed column: Take all over the balance and
+        // Take credits.
+        commands.entity(row).with_children(|row| {
+            row.spawn(Node {
+                display: if *take_credits == VerbGate::Hidden {
+                    Display::None
+                } else {
+                    Display::Flex
+                },
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP_S),
+                ..default()
+            })
+            .with_children(|credits| {
+                credits.spawn(value_unit_toned(
+                    cr_digits(u64::from(balance)),
+                    "cr",
+                    UiColorType::TextSecondary,
+                ));
+                gated_verb(
+                    credits,
+                    INVENTORY_TAKE_CREDITS.to_string(),
+                    ButtonSpec::row("Take credits"),
+                    take_credits.clone(),
+                )
+                .observe(
+                    |activate: On<Activate>,
+                     q_gate: Query<&VerbGate>,
+                     mut actions: MessageWriter<CreditTakeCommand>| {
+                        if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
+                            actions.write(CreditTakeCommand);
+                        }
+                    },
+                );
+            });
+            gated_verb(
+                row,
+                INVENTORY_TAKE_ALL.to_string(),
+                ButtonSpec::row("Take all"),
+                take_all.clone(),
+            )
+            .observe(
+                |activate: On<Activate>,
+                 q_gate: Query<&VerbGate>,
+                 mut actions: MessageWriter<TakeAllCommand>| {
+                    if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
+                        actions.write(TakeAllCommand);
+                    }
+                },
+            );
         });
     }
     if let Some(scroll) = scroll {
@@ -1344,13 +1384,14 @@ fn rebuild_section(
     }
 }
 
-/// A section head's right slot: Your ship's hold meter, or the Target's
-/// refusal chip, and at a wreck Take credits and Take all.
+/// Your ship's head slot: the hold's meter at the right edge.
 fn spawn_section_slot(slot: &mut ChildSpawnerCommands, view: &SectionView) {
     if let Some((fill, value, unit)) = &view.meter {
         slot.spawn(Node {
-            width: px(METER_W),
-            flex_shrink: 0.0,
+            // The bar grows from nothing to its full width, so it gives way
+            // before the figure leaves the head's row.
+            flex_grow: 1.0,
+            max_width: px(METER_W),
             ..default()
         })
         .with_child(bar(*fill as f32 / 1000.0, UiColorType::Text));
@@ -1360,62 +1401,13 @@ fn spawn_section_slot(slot: &mut ChildSpawnerCommands, view: &SectionView) {
             UiColorType::TextSecondary,
         ));
     }
-    if view.refused {
-        slot.spawn(state_chip("Refused", StateChipType::Fault));
-    }
-    let Some((take_credits, take_all)) = &view.loot else {
-        return;
-    };
-    gated_verb(
-        slot,
-        INVENTORY_TAKE_CREDITS.to_string(),
-        ButtonSpec::row("Take credits"),
-        take_credits.clone(),
-    )
-    .observe(
-        |activate: On<Activate>,
-         q_gate: Query<&VerbGate>,
-         mut actions: MessageWriter<CreditTakeCommand>| {
-            if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
-                actions.write(CreditTakeCommand);
-            }
-        },
-    );
-    gated_verb(
-        slot,
-        INVENTORY_TAKE_ALL.to_string(),
-        ButtonSpec::row("Take all"),
-        take_all.clone(),
-    )
-    .observe(
-        |activate: On<Activate>,
-         q_gate: Query<&VerbGate>,
-         mut actions: MessageWriter<TakeAllCommand>| {
-            if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
-                actions.write(TakeAllCommand);
-            }
-        },
-    );
 }
 
 /// The Target table's head: the title, the Target select of every place
-/// the player can move to or read, then the right slot.
+/// the player can move to or read, then the right slot: the refusal chip,
+/// the shown source's balance and the shown hold's meter.
 fn spawn_target_head(head: &mut ChildSpawnerCommands, view: &SectionView) {
-    head.spawn(Node {
-        flex_direction: FlexDirection::Row,
-        align_items: AlignItems::Center,
-        column_gap: px(metrics::GAP),
-        min_height: px(metrics::ROW_H),
-        flex_shrink: 0.0,
-        ..default()
-    })
-    .with_children(|row| {
-        row.spawn((
-            BlockTitle,
-            text(view.title.clone(), TextRole::Heading),
-            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-            Pickable::IGNORE,
-        ));
+    spawn_column_head(head, view.title.clone(), |row| {
         let places: Vec<InventorySideType> = view
             .sources
             .iter()
@@ -1441,17 +1433,55 @@ fn spawn_target_head(head: &mut ChildSpawnerCommands, view: &SectionView) {
                 }
             },
         );
+        // The slot keeps its whole width: where it cannot stand beside the
+        // select, the head row wraps it to a line of its own, at the right
+        // edge. A meter squeezed beside the select read as a stub. Only a
+        // line too narrow for it puts the balance over the meter.
         row.spawn((
             BlockHead,
             Node {
                 flex_grow: 1.0,
+                flex_wrap: FlexWrap::Wrap,
                 justify_content: JustifyContent::FlexEnd,
                 align_items: AlignItems::Center,
                 column_gap: px(metrics::GAP_S),
+                row_gap: px(metrics::GAP_S),
                 ..default()
             },
         ))
-        .with_children(|slot| spawn_section_slot(slot, view));
+        .with_children(|slot| {
+            if view.refused {
+                slot.spawn(state_chip("Refused", StateChipType::Fault));
+            }
+            if let Some(credits) = view.credits {
+                slot.spawn(value_unit_toned(
+                    cr_digits(u64::from(credits)),
+                    "cr",
+                    UiColorType::TextSecondary,
+                ));
+            }
+            if let Some((fill, value, unit)) = &view.meter {
+                slot.spawn(Node {
+                    align_items: AlignItems::Center,
+                    column_gap: px(metrics::GAP_S),
+                    ..default()
+                })
+                .with_children(|meter| {
+                    meter
+                        .spawn(Node {
+                            width: px(METER_W),
+                            flex_shrink: 0.0,
+                            ..default()
+                        })
+                        .with_child(bar(*fill as f32 / 1000.0, UiColorType::Text));
+                    meter.spawn(value_unit_toned(
+                        value.clone(),
+                        unit,
+                        UiColorType::TextSecondary,
+                    ));
+                });
+            }
+        });
     });
 }
 
@@ -1460,29 +1490,41 @@ pub(crate) fn row_name(side: &InventorySideType, item: &ItemDesignId) -> String 
     format!("InventoryRow{side:?}{item}")
 }
 
-/// One section's table: the head, then the rows.
+/// A hover's weight fact for `grams`.
+fn weight_fact(grams: u64) -> (String, String) {
+    let (value, unit) = mass_text(grams);
+    ("Weight".to_string(), format!("{value} {unit}"))
+}
+
+/// A price per lot: `<cr> cr`, or `<cr> cr / <lot>` for a lot of more than
+/// one.
+fn lot_price(cr: u32, lot: u32) -> String {
+    if lot == 1 {
+        format!("{} cr", cr_digits(cr.into()))
+    } else {
+        format!("{} cr / {}", cr_digits(cr.into()), cr_digits(lot.into()))
+    }
+}
+
+/// One section's table: the head, then the dense rows.
 fn spawn_table(
     scroll: &mut ChildSpawnerCommands,
     side: TableSideType,
     view: &SectionView,
     icons: &InterfaceIcons,
 ) {
-    let columns = match side {
-        TableSideType::Own => OWN_COLUMNS,
-        TableSideType::Partner => PARTNER_COLUMNS,
-    };
     scroll
         .spawn((
             Name::new(match side {
                 TableSideType::Own => "InventoryOwnTable",
                 TableSideType::Partner => "InventoryPartnerTable",
             }),
-            data_table(columns, view.sort),
+            data_table(ITEM_COLUMNS, view.sort),
         ))
         .observe(
             move |change: On<TableSortChanged>, mut runtime: ResMut<InventoryRuntime>| match side {
-                TableSideType::Own => runtime.own_sort = Some(change.sort),
-                TableSideType::Partner => runtime.partner_sort = Some(change.sort),
+                TableSideType::Own => runtime.own_descending = change.sort.descending,
+                TableSideType::Partner => runtime.partner_descending = change.sort.descending,
             },
         )
         .with_children(|table| {
@@ -1494,6 +1536,7 @@ fn spawn_table(
                         item: row.item.clone(),
                     },
                     table_row(),
+                    Tooltip(row.hover.clone()),
                     ButtonCueType::Owned,
                 ));
                 if view.picked.as_ref() == Some(&row.item) {
@@ -1501,62 +1544,67 @@ fn spawn_table(
                 }
                 entity.observe(on_inventory_row);
                 entity.with_children(|cells| {
-                    cells.spawn(table_cell(&columns[0])).with_children(|cell| {
-                        cell.spawn(cell_icon(
-                            icons.category(row.category),
-                            category_color(row.category),
-                        ));
-                        cell.spawn(cell_text(row.name.clone(), CellInkType::Body));
-                    });
-                    for (column, value) in columns[1..].iter().zip(&row.cells) {
-                        cells
-                            .spawn(table_cell(column))
-                            .with_children(|cell| spawn_cell(cell, value));
-                    }
+                    cells
+                        .spawn(table_cell(&ITEM_COLUMNS[0]))
+                        .with_children(|cell| {
+                            spawn_dense_cell(
+                                cell,
+                                icons.category(row.category),
+                                category_color(row.category),
+                                &row.name,
+                                row.count,
+                            );
+                        });
                 });
             }
         });
 }
 
-/// One figure cell.
-fn spawn_cell(cell: &mut ChildSpawnerCommands, value: &CellView) {
-    let figure = |value: String, unit: &str| {
-        (
-            value_unit_toned(value, unit, UiColorType::TextBody),
-            CellInkType::Body,
-        )
-    };
-    match value {
-        CellView::Count(count) => {
-            cell.spawn(cell_text(cr_digits(u64::from(*count)), CellInkType::Body));
-        }
-        CellView::Mass(grams) => {
-            let (value, unit) = mass_text(*grams);
-            cell.spawn(figure(value, unit));
-        }
-        CellView::Cr(cr) => {
-            cell.spawn(figure(cr_digits(*cr), "cr"));
-        }
-        CellView::Price { cr, lot } => {
-            let unit = if *lot == 1 {
-                "cr".to_string()
-            } else {
-                format!("cr / {}", cr_digits(u64::from(*lot)))
-            };
-            cell.spawn(figure(cr_digits(u64::from(*cr)), &unit));
-        }
-        CellView::Delta(delta) => {
-            let (word, ink) = match *delta {
-                0 => ("0%".to_string(), CellInkType::Dim),
-                delta if delta < 0 => (format!("{delta}%"), CellInkType::Dim),
-                delta => (format!("+{delta}%"), CellInkType::Body),
-            };
-            cell.spawn(cell_text(word, ink));
-        }
-        CellView::Dash => {
-            cell.spawn(cell_text("-", CellInkType::Dim));
-        }
-    }
+/// A dense row's cell: the icon, the name, then `xN` after the name; `x0`
+/// reads dim. In a narrow column the name gives way to `xN` and ends in
+/// `...`. A hidden copy of the whole name sizes the name's clip, so the clip
+/// grows back to the whole name when the column widens.
+pub(crate) fn spawn_dense_cell(
+    cell: &mut ChildSpawnerCommands,
+    icon: Handle<Image>,
+    color: UiColorType,
+    name: &str,
+    count: u32,
+) {
+    cell.spawn(cell_icon(icon, color));
+    cell.spawn((
+        Node {
+            flex_shrink: 1.0,
+            min_width: px(0),
+            overflow: Overflow::clip(),
+            ..default()
+        },
+        Pickable::IGNORE,
+    ))
+    .with_children(|clip| {
+        clip.spawn((
+            cell_text(name.to_string(), CellInkType::Body),
+            Visibility::Hidden,
+        ));
+        clip.spawn((
+            cell_text(name.to_string(), CellInkType::Body),
+            EllipsisText(name.to_string()),
+        ))
+        .entry::<Node>()
+        .and_modify(|mut node| {
+            node.position_type = PositionType::Absolute;
+            node.left = px(0);
+            node.top = px(0);
+        });
+    });
+    cell.spawn(cell_text(
+        format!("x{}", cr_digits(count.into())),
+        if count == 0 {
+            CellInkType::Dim
+        } else {
+            CellInkType::Body
+        },
+    ));
 }
 
 /// The amount row's [`Amount`] for a draft of `quantity` from a source
@@ -1578,11 +1626,53 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
     }
 }
 
-/// Spawn the detail of `view` into the panel, its amount row at `start`.
-fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
-    panel
-        .spawn(detail_head(&view.name, &view.sub))
-        .with_children(|head| {
+/// Spawn the detail of `view` into the panel: the identity box, then the
+/// action box with the move section, its amount row at `start`, and on
+/// the player's own row the Use verb.
+fn spawn_detail(
+    panel: &mut ChildSpawnerCommands,
+    view: &ItemDetailView,
+    start: Amount,
+    icons: &InterfaceIcons,
+) {
+    spawn_item_identity(panel, &view.identity, icons);
+    let own_row = view.side == InventorySideType::Own;
+    if view.draft.is_none() && !own_row {
+        return;
+    }
+    panel.spawn(block()).with_children(|block| {
+        if let Some(draft) = &view.draft {
+            spawn_draft(block, draft, start);
+        }
+        if own_row {
+            block.spawn(detail_verbs()).with_children(|verbs| {
+                spawn_inventory_use_button(verbs);
+            });
+        }
+    });
+}
+
+/// Spawn the identity box of `view` into the panel: the head (the category
+/// icon, the name, the secondary line and the category tag at the right),
+/// the key values, then the description. The Inventory item detail and the
+/// Craft card share it.
+pub(crate) fn spawn_item_identity(
+    panel: &mut ChildSpawnerCommands,
+    view: &ItemIdentityView,
+    icons: &InterfaceIcons,
+) {
+    panel.spawn(block()).with_children(|block| {
+        let mut head = block.spawn(detail_head(&view.name, &view.sub));
+        let icon = head
+            .commands()
+            .spawn(icon_node(
+                icons.category(view.category),
+                category_color(view.category),
+                DETAIL_ICON_PX,
+            ))
+            .id();
+        head.insert_children(0, &[icon]);
+        head.with_children(|head| {
             head.spawn(tag(
                 category_label(view.category),
                 category_color(view.category),
@@ -1590,73 +1680,40 @@ fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: 
             .entry::<Node>()
             .and_modify(|mut node| node.margin.left = Val::Auto);
         });
-    panel
-        .spawn(Node {
-            flex_direction: FlexDirection::Column,
-            flex_shrink: 0.0,
-            ..default()
-        })
-        .with_children(|kv| {
-            for (label, value, unit) in &view.kv {
-                if unit.is_empty() {
-                    spawn_kv(kv, label, text(value.clone(), TextRole::Value));
-                } else {
-                    spawn_kv(kv, label, value_unit(value.clone(), unit));
-                }
-            }
-        });
-    if !view.about.is_empty() {
-        panel.spawn((
-            text(view.about.clone(), TextRole::Label),
-            TextLayout::new(Justify::Left, LineBreak::WordBoundary),
-            Node {
+        block
+            .spawn(Node {
+                flex_direction: FlexDirection::Column,
                 flex_shrink: 0.0,
                 ..default()
-            },
-        ));
-    }
-    if let Some(draft) = &view.draft {
-        panel
-            .spawn(block())
-            .with_children(|block| spawn_draft(block, draft, start));
-    }
-    if view.side == InventorySideType::Own {
-        panel.spawn(detail_verbs()).with_children(|verbs| {
-            spawn_inventory_use_button(verbs);
-        });
-    }
+            })
+            .with_children(|kv| {
+                for (label, value, unit) in &view.kv {
+                    if unit.is_empty() {
+                        spawn_kv(kv, label, text(value.clone(), TextRole::Value));
+                    } else {
+                        spawn_kv(kv, label, value_unit(value.clone(), unit));
+                    }
+                }
+            });
+        if !view.about.is_empty() {
+            block.spawn((
+                text(view.about.clone(), TextRole::Label),
+                TextLayout::new(Justify::Left, LineBreak::WordBoundary),
+                Node {
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+        }
+    });
 }
 
-/// Spawn the hold summary into the panel: the ship's name and hull class
-/// with the Hold tag, Hold, Items and Value, the hold bar at the panel's
-/// width, then the Categories table with each zero dim.
+/// Spawn the hold summary into the panel: the ship's name and hull class,
+/// then the category table with each zero dim. The list heads carry the
+/// hold meters, so the summary repeats no hold total.
 fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &InterfaceIcons) {
-    panel
-        .spawn(detail_head(&view.name, &view.class))
-        .with_children(|head| {
-            head.spawn(tag("Hold", UiColorType::TextSecondary))
-                .entry::<Node>()
-                .and_modify(|mut node| node.margin.left = Val::Auto);
-        });
-    let (load, load_unit) = mass_pair(view.used_g, view.capacity_g);
-    let stacks: usize = view.categories.iter().map(|row| row.items).sum();
-    let value: u64 = view.categories.iter().map(|row| row.value_cr).sum();
-    panel.spawn(stat_row()).with_children(|stats| {
-        stats.spawn(stat("Hold", load, &load_unit, false));
-        stats.spawn(stat("Items", cr_digits(stacks as u64), "", false));
-        stats.spawn(stat("Value", cr_digits(value), "cr", false));
-    });
-    let fill = if view.capacity_g == 0 {
-        0.0
-    } else {
-        view.used_g as f32 / view.capacity_g as f32
-    };
-    panel.spawn(bar(fill, UiColorType::Text));
+    panel.spawn(detail_head(&view.name, &view.class));
     panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header(
-            "Categories",
-            view.categories.len().to_string(),
-        ));
         block
             .spawn(data_table(CATEGORY_COLUMNS, None))
             .with_children(|table| {
@@ -1703,16 +1760,12 @@ fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &Interfa
     });
 }
 
-/// The move section: the head names the verb and the Target, with the
-/// balance the move runs against at its right; the amount line ends in the
-/// verb; under it, what a trade pays or earns and the Weight.
+/// The move section: the head names only the verb; the amount line ends in
+/// the verb; under it, what a trade pays or earns and the Weight of the
+/// amount. A refusal by room or by credits adds the limit to the figure it
+/// tones ([`sync_inventory_draft`]).
 fn spawn_draft(block: &mut ChildSpawnerCommands, draft: &DraftShape, start: Amount) {
-    spawn_block_header(block, draft.word, draft.target.clone(), |slot| {
-        if let Some((label, value, unit)) = &draft.balance {
-            slot.spawn(dim_line(label.clone()));
-            slot.spawn(value_unit(value.clone(), unit));
-        }
-    });
+    block.spawn(block_header(draft.word, ""));
     block
         .spawn(Node {
             flex_direction: FlexDirection::Row,
@@ -1820,20 +1873,33 @@ pub(crate) fn sync_inventory_draft(
         .design(&draft.item)
         .stack_mass_g(draft.quantity);
     for (figure, mut text, children, mut themed) in &mut q_figure {
+        // The move head names no balance, so a refusal by room or by
+        // credits shows its limit after the figure it tones.
         let (value, unit, danger) = match figure {
             DraftFigureType::Weight => {
                 let (value, unit) = mass_text(grams);
-                (
-                    value,
-                    unit.to_string(),
-                    matches!(check.block, Some(DraftBlockType::Room { .. })),
-                )
+                match check.block {
+                    Some(DraftBlockType::Room { free_g }) => {
+                        let (room, room_unit) = mass_text(u64::from(free_g));
+                        (value, format!("{unit}, room {room} {room_unit}"), true)
+                    }
+                    _ => (value, unit.to_string(), false),
+                }
             }
-            DraftFigureType::Price => (
-                check.price_cr.map_or_else(|| "-".to_string(), cr_digits),
-                "cr".to_string(),
-                check.block == Some(DraftBlockType::Price),
-            ),
+            DraftFigureType::Price => {
+                let value = check.price_cr.map_or_else(|| "-".to_string(), cr_digits);
+                match check.block {
+                    Some(DraftBlockType::Credits { credits }) => (
+                        value,
+                        format!("cr, balance {}", cr_digits(u64::from(credits))),
+                        true,
+                    ),
+                    Some(DraftBlockType::Price | DraftBlockType::ZeroCredits) => {
+                        (value, "cr".to_string(), true)
+                    }
+                    _ => (value, "cr".to_string(), false),
+                }
+            }
         };
         if text.0 != value {
             text.0 = value;
@@ -1865,19 +1931,21 @@ pub(crate) fn sync_inventory_draft(
     }
 }
 
-/// Pick the clicked row; the second click of a double click moves its whole
-/// stack, or one with Shift held, by the verb the row offers.
+/// Pick the clicked row. A double click also moves one of its item by the
+/// verb the pick offers, and a Shift+click the most
+/// ([`InventoryShips::most_quantity`]), each only while the detail's verb
+/// would pass the same check; the command applies as the verb's does. No
+/// verb (a station read away), or Jettison, moves nothing on a click.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the row, its ships, the pane state, the click clock and Shift, the cue and the command"
+    reason = "one observer: the row, the clock, the keys, the pane and the command it writes"
 )]
 fn on_inventory_row(
     activate: On<Activate>,
     q_row: Query<&InventoryRow>,
     ships: InventoryShips,
-    time: Res<Time<Real>>,
-    keys: Res<ButtonInput<KeyCode>>,
     mut runtime: ResMut<InventoryRuntime>,
+    (time, keys): (Res<Time<Real>>, Res<ButtonInput<KeyCode>>),
     mut actions: MessageWriter<InventoryActionCommand>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
@@ -1885,28 +1953,58 @@ fn on_inventory_row(
     let Ok(row) = q_row.get(activate.entity) else {
         return;
     };
-    let double = runtime
-        .click
-        .press((row.side.clone(), row.item.clone()), time.elapsed_secs());
+    let most = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    // A Shift+click is no half of a double click.
+    let double = if most {
+        runtime.click = DoubleClick::default();
+        false
+    } else {
+        runtime
+            .click
+            .press((row.side.clone(), row.item.clone()), time.elapsed_secs())
+    };
     if pick_row(&mut runtime, &ships, row) {
         play_menu_select(&mut commands, bank.as_deref());
     }
-    if double {
-        let one = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
-        if let Some(command) = quick_inventory_action(&mut runtime, &ships, &row.item, one) {
-            actions.write(command);
-        }
+    if !(most || double) {
+        return;
+    }
+    let Some(pair) = ships.pair() else {
+        return;
+    };
+    let Some(draft) = runtime
+        .draft
+        .clone()
+        .filter(|draft| draft.item == row.item && draft.action != InventoryActionType::Jettison)
+    else {
+        return;
+    };
+    let quantity = if most {
+        ships.most_quantity(pair, &draft)
+    } else {
+        1
+    };
+    let quick = InventoryDraft { quantity, ..draft };
+    if ships.check_draft(pair, &quick).block.is_none() {
+        actions.write(InventoryActionCommand {
+            action: quick.action,
+            item: quick.item,
+            quantity: quick.quantity,
+        });
     }
 }
 
-/// Pick `row` and open the draft it offers toward the shown source; returns
-/// whether the pick changed.
+/// Pick `row`, show its detail, and open the draft it offers toward the
+/// shown source; returns whether the pick or the shown part changed. The
+/// same pick keeps its draft.
 fn pick_row(runtime: &mut InventoryRuntime, ships: &InventoryShips, row: &InventoryRow) -> bool {
-    let picked = Some((row.side.clone(), row.item.clone()));
-    if runtime.selected == picked {
-        return false;
+    let picked = InventoryPickType::Item(row.side.clone(), row.item.clone());
+    if runtime.selected.as_ref() == Some(&picked) {
+        let hidden = !runtime.detail_shown;
+        runtime.detail_shown = true;
+        return hidden && runtime.layout == InventoryLayoutType::OneColumn;
     }
-    runtime.selected = picked;
+    runtime.pick(picked);
     if let Some(pair) = ships.pair() {
         let terms = ships.partner_terms(pair);
         let has_intake = ships.intake(pair.own).is_some();
@@ -1915,45 +2013,17 @@ fn pick_row(runtime: &mut InventoryRuntime, ships: &InventoryShips, row: &Invent
     true
 }
 
-/// The command a double click on the row of `item` sends: the draft's verb
-/// at the whole source stack, or at one with `one` (Shift held). It is the
-/// same [`InventoryActionCommand`] the verb writes, so it refuses exactly as
-/// the verb would. `None` while the row offers nothing, and for Jettison:
-/// dumping cargo is not a transaction.
-fn quick_inventory_action(
-    runtime: &mut InventoryRuntime,
-    ships: &InventoryShips,
-    item: &ItemDesignId,
-    one: bool,
-) -> Option<InventoryActionCommand> {
-    let draft = runtime
-        .draft
-        .as_mut()
-        .filter(|draft| draft.item == *item && draft.action != InventoryActionType::Jettison)?;
-    let quantity = if one { 1 } else { ships.draft_stock(draft) };
-    draft.quantity = quantity;
-    Some(InventoryActionCommand {
-        action: draft.action,
-        item: draft.item.clone(),
-        quantity,
-    })
-}
-
-/// The pane's keys while it owns the interface and the Items view shows:
-/// `viewer_next` and `viewer_prev` step the pick through the shown rows,
+/// The pane's keys while it owns the interface: `viewer_next` and `viewer_prev` step the pick through the shown rows,
 /// Your ship's first, as a click would. The plugin runs it in
 /// `InputMode::Normal` only, so the amount field types the key instead.
 pub(crate) fn inventory_keys(
     input: NovaOsAppInput,
     ships: InventoryShips,
     mut runtime: ResMut<InventoryRuntime>,
-    craft: Option<Res<CraftRuntime>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
 ) {
-    if !input.app_is_active(InterfacePaneType::Inventory)
-        || craft.is_some_and(|craft| craft.is_open())
-    {
+    if !input.app_is_active(InterfacePaneType::Inventory) {
         return;
     }
     let forward = input.just_pressed("viewer_next");
@@ -1969,7 +2039,7 @@ pub(crate) fn inventory_keys(
             item: row.item.clone(),
         })
         .collect();
-    let current = runtime.selected.as_ref().and_then(|(side, item)| {
+    let current = runtime.picked_item().and_then(|(side, item)| {
         rows.iter()
             .position(|row| row.side == *side && row.item == *item)
     });

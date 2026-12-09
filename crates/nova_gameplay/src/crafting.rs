@@ -725,6 +725,10 @@ pub struct CraftTake {
     pub made: u32,
     /// Units bought from the docked market.
     pub bought: u32,
+    /// What the bought units pay: [`ItemPrice::buy_cr`] of `bought` at the
+    /// docked market's quote, the one price a craft charges for them. 0 with
+    /// none bought.
+    pub bought_cr: u64,
     /// Units nothing covers. Zero in a plan [`plan_craft`] passes;
     /// [`plan_craft_short`] counts them.
     pub short: u32,
@@ -890,6 +894,7 @@ impl CraftPlanner<'_> {
             from: vec![0; columns],
             made: 0,
             bought: 0,
+            bought_cr: 0,
             short: 0,
         });
         for (sum, taken) in take.from.iter_mut().zip(&from) {
@@ -1055,7 +1060,7 @@ pub fn plan_craft(
     Ok(plan)
 }
 
-/// Plan a craft that [`plan_craft`] refuses, so the Craft view can show what
+/// Plan a craft that [`plan_craft`] refuses, so the Craft panel can show what
 /// it takes: an input that nothing covers counts in [`CraftTake::short`]
 /// instead of refusing, and the balances are not checked. A sub-craft that
 /// falls short gives way to a market that covers its item. Refuses only
@@ -1179,12 +1184,10 @@ fn plan_chain(
     if steps.iter().any(|step| step.batches > CRAFT_BATCHES_MAX) {
         return Err(CraftRefusalType::BadBatches);
     }
-    let buy_cr: u64 = planner
-        .takes
-        .values()
-        .filter(|take| take.bought > 0)
-        .map(|take| stocks.market[&take.item].price.buy_cr(take.bought))
-        .sum();
+    for take in planner.takes.values_mut().filter(|take| take.bought > 0) {
+        take.bought_cr = stocks.market[&take.item].price.buy_cr(take.bought);
+    }
+    let buy_cr: u64 = planner.takes.values().map(|take| take.bought_cr).sum();
     let secs = steps
         .iter()
         .map(|step| recipes.design(&step.recipe).duration_secs * step.batches as f32)

@@ -25,14 +25,17 @@
 //!    Unavailable with every part covered has a price that cannot be paid:
 //!    Place, tagged `PRICE`. A Craft refused for a full hold is tagged
 //!    `HOLD`, for fees the station balance cannot take `PRICE`. Under
-//!    Craft, the Total time and Cost (fees and purchases, red past the
-//!    balance) of what it queues, while its plan has them;
+//!    Craft, the Total time and Cost (fees and purchases, red while Craft is
+//!    refused, `-` while a unit is short) of what it queues, while its plan
+//!    has them;
 //! 4. the section's recipe card, with no side labels: each recipe part as
 //!    `xN`, in the danger tone while the hold and the station's stock
 //!    together fall short, and Place's price. While Place buys parts, each
 //!    tile it buys from carries the credit mark and the count bought;
 //! 5. for Buy, the Raw table of the recipe parts: what the hold gives under
-//!    Storage and what Place buys under Buy. Where the slot holds Craft,
+//!    Storage, what Place buys under Buy, headed by the Credits row of the
+//!    whole Place price: the recipe's credits and each bought part at its
+//!    reference price. Where the slot holds Craft,
 //!    Craft: the step chain and the Raw table of the missing parts' plan
 //!    alone ([`PartsBuild::rows`]). Nothing the hold has, Place buys or the
 //!    queue owes is in them. While no valid plan exists, they show what the
@@ -42,21 +45,22 @@
 //! The preview turns on its own until the player drags it with the right
 //! button over it; the part's sockets draw on it.
 //!
-//! The In progress panel is the Craft view's ([`spawn_job_panel`]): the
+//! The In progress panel is the Inventory pane's ([`spawn_job_panel`]): the
 //! player ship's whole craft queue with its bar, Done in and Cancel, at most
 //! half the column, its rows scrolling, shown only while the queue holds a
 //! step. Craft queues the section's parts as items; the section itself is
 //! never queued, only Place makes it.
 //!
 //! What counts and what pays: Place pays from the controlled hull's hold,
-//! then buys the rest from the station's stock at its ask
-//! ([`plan_recipe_payment`]), and checks its price against the balance. A
-//! part in the station's Storage or an own docked ship does not count for
-//! Place. Craft takes inputs from the hold less what repairs hold back,
-//! Storage, an owned station's hold and own docked ships, then the market,
-//! and checks the balance against its own fees and buys only; nothing checks
-//! Craft and Place together. Queued output is the queue's estimate and only
-//! keeps a part from being queued twice.
+//! then buys the rest from the station's stock at each part's reference
+//! ask, not the station's quote ([`plan_recipe_payment`]), and checks its
+//! price against the balance. A part in the station's Storage or an own
+//! docked ship does not count for Place. Craft takes inputs from the hold
+//! less what repairs hold back, Storage, an owned station's hold and own
+//! docked ships, then the market, and checks the balance against its own
+//! fees and buys only; nothing checks Craft and Place together. Queued
+//! output is the queue's estimate and only keeps a part from being queued
+//! twice.
 //!
 //! Craft writes a [`CraftStartCommand`] for the missing parts
 //! ([`section_parts_build`]); it never builds the section. Place puts the
@@ -98,7 +102,7 @@ use super::{
 };
 use crate::{
     craft::{
-        cost_unit, over_job_panel, parts_build, place_raw, player_site, queue_pending_g,
+        cost_value, over_job_panel, parts_build, place_raw, player_site, queue_pending_g,
         queue_view, section_parts_build, side_column, side_panel, spawn_job_head, spawn_job_panel,
         spawn_steps, spawn_steps_and_raw, CraftAskType, CraftSite, CraftStartCommand, PartsPlanKey,
         PartsRefusalType, PartsRowsView, PlayerCraftQuery, QueueView, RawView,
@@ -523,11 +527,9 @@ pub(crate) struct BuildView {
     /// the station's stock and the queue miss; `None` while none is missing.
     missing: Option<PartsRowsView>,
     /// Why Craft is refused; `None` while it is ready or nothing is
-    /// missing.
+    /// missing. The Cost is red while it is `Some`.
     refusal: Option<PartsRefusalType>,
     gate: VerbGate,
-    /// The ship's balance, which the Cost turns red past.
-    own_cr: u32,
 }
 
 /// Marks the detail panel's preview, which shows [`HullPartPreview`]'s image.
@@ -695,7 +697,7 @@ fn spawn_preparation_legend(panel: &mut ChildSpawnerCommands) {
 /// picked part, its price or Preparation or its Craft block changes, and
 /// the In progress rows when the queue changes; the panel hides while the
 /// queue is empty. With no valid pick the first shown row is picked. Runs
-/// only once the recipe catalog lands with the mod merge, as the Craft view
+/// only once the recipe catalog lands with the mod merge, as the Craft list
 /// does: the item and section catalogs stand as empty defaults from the ship
 /// plugin's build until the merge replaces them, and the recipe catalog has
 /// no default. Each catalog is a plain `Res`, so a run without one fails
@@ -825,7 +827,7 @@ pub(crate) fn update_hull_catalogue(
         drawn.0.clone_from(&detail);
     }
 
-    // The Craft view's In progress, read the same way: the whole queue.
+    // The Inventory pane's In progress, read the same way: the whole queue.
     let jobs = queue
         .map(|queue| queue_view(queue, &recipes, items, &craft))
         .filter(|jobs| !jobs.steps.is_empty());
@@ -896,7 +898,6 @@ fn build_view(
         missing: parts.rows(recipes, items, site),
         refusal,
         gate,
-        own_cr: ships.ship(site.ship).3,
     })
 }
 
@@ -1140,7 +1141,7 @@ fn spawn_part_detail(
         });
         if let Some(build) = &detail.build {
             if let Some(missing) = &build.missing {
-                spawn_craft_totals(slot, missing, build.own_cr);
+                spawn_craft_totals(slot, missing, build.refusal.is_none());
             }
         }
     });
@@ -1186,7 +1187,7 @@ fn spawn_place(verbs: &mut ChildSpawnerCommands, row: &PartRow) {
     );
 }
 
-/// Spawn Craft, the Craft view's button, under `gate`, which writes a
+/// Spawn Craft, the Craft panel's button, under `gate`, which writes a
 /// [`CraftStartCommand`] for the parts of `prototype`.
 fn spawn_craft(verbs: &mut ChildSpawnerCommands, gate: VerbGate, prototype: &str) {
     let prototype = prototype.to_string();
@@ -1220,10 +1221,11 @@ fn spawn_craft(verbs: &mut ChildSpawnerCommands, gate: VerbGate, prototype: &str
     );
 }
 
-/// Spawn the Total time and Cost of the plan of `missing`, if it has totals,
-/// the Cost red past the balance `own_cr`.
-fn spawn_craft_totals(slot: &mut ChildSpawnerCommands, missing: &PartsRowsView, own_cr: u32) {
-    let Some((secs, fee_cr, buy_cr)) = missing.totals else {
+/// Spawn the Total time and Cost of the plan of `missing`, if it has totals:
+/// the Cost red while Craft is refused (`actionable` false), `-` while a
+/// unit is short.
+fn spawn_craft_totals(slot: &mut ChildSpawnerCommands, missing: &PartsRowsView, actionable: bool) {
+    let Some((secs, cost)) = missing.totals else {
         return;
     };
     spawn_kv(
@@ -1231,17 +1233,7 @@ fn spawn_craft_totals(slot: &mut ChildSpawnerCommands, missing: &PartsRowsView, 
         "Total time",
         text(duration_text(secs), TextRole::Value),
     );
-    let cost = fee_cr + buy_cr;
-    let tone = if u64::from(own_cr) < cost {
-        UiColorType::Danger
-    } else {
-        UiColorType::Text
-    };
-    spawn_kv(
-        slot,
-        "Cost",
-        value_unit_toned(cr_digits(cost), &cost_unit(fee_cr, buy_cr), tone),
-    );
+    spawn_kv(slot, "Cost", cost_value(cost, actionable));
 }
 
 /// Spawn the recipe area of `detail`: the section's recipe card, with the

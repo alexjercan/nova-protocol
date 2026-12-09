@@ -184,8 +184,8 @@ leaves out is gone: no tab, no <kbd>M</kbd> stop, no link or hint to it.
 |---|---|
 | `Map` | The Map tab, Local view. |
 | `Hull` | The Hull tab: repair, rebind, and rebuild of a lost section in its own slot. |
-| `Inventory` | The Inventory tab, Items view. |
-| `Craft` | The Inventory tab's Craft view. |
+| `Inventory` | The Inventory tab: the ship and Target lists and the item detail. |
+| `Craft` | The Inventory tab's Craft list and Craft panel. |
 
 The other parts read sectors, stations, jobs or civilizations, which only a
 generated world has, so only a generated world shows them: the Map's Sectors

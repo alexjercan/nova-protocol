@@ -70,11 +70,11 @@ use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, HullRenameCommand,
     HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, RegisteredScenarios, ResearchCommand,
     ResumedInterface, SavedCraftPane, SavedFactionsPane, SavedHullPane, SavedInterfaceState,
-    SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
-    SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedResearchPane,
-    SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotStateType,
-    SavedStationPickType, SavedStationsPane, SavedTableSort, StationLedgers, WorldSaveSession,
-    WorldSaveStatus,
+    SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventoryPickType,
+    SavedInventorySideType, SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane,
+    SavedResearchPane, SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane,
+    SavedSlotStateType, SavedStationPickType, SavedStationsPane, SavedTableSort, StationLedgers,
+    WorldSaveSession, WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -397,8 +397,8 @@ fn start_live_play(app: &mut App) {
 /// Leave the interface as a player would before closing it, with every pane
 /// off its default: the Jobs tab with the first held job picked; the Map's
 /// Sectors layer at 1; the Hull pane's Catalogue on Weapons with its SOS tag;
-/// the Inventory filtered on repair parts with a hull plate draft and the
-/// Craft view open on the first recipe; Ships, Production and Factions
+/// the Inventory filtered on repair parts with a hull plate picked and
+/// drafted and the Craft panel at 2 batches; Ships, Production and Factions
 /// filtered and sorted, with the own ship and the first met civilization
 /// picked. Put in through the Load's hand-over, the one door that takes the
 /// whole record into the panes.
@@ -413,14 +413,6 @@ fn stage_interface(app: &mut App) {
         .id
         .clone();
     let plate: ItemDesignId = nova_gameplay::prelude::ItemRoleType::HullPlate.id().into();
-    let recipe = app
-        .world()
-        .resource::<GameRecipes>()
-        .iter()
-        .next()
-        .expect("the base catalog holds a recipe")
-        .id
-        .clone();
     let met = app
         .world()
         .resource::<CivilizationStances>()
@@ -444,21 +436,21 @@ fn stage_interface(app: &mut App) {
             inventory: SavedInventoryPane {
                 filter: Some(nova_gameplay::prelude::ItemCategoryType::Repair),
                 source: Some(SavedInventorySideType::Partner),
-                selected: Some((SavedInventorySideType::Own, plate.clone())),
+                selected: Some(SavedInventoryPickType::Item(
+                    SavedInventorySideType::Own,
+                    plate.clone(),
+                )),
                 draft: Some(SavedInventoryDraft {
                     action: SavedInventoryActionType::Jettison,
                     item: plate,
                     quantity: 1,
                 }),
-                own_sort: sort(1),
-                partner_sort: sort(2),
+                own_descending: true,
+                partner_descending: false,
             },
             craft: SavedCraftPane {
-                open: true,
-                selected: Some(recipe),
                 batches: 2,
-                filter: None,
-                sort: sort(0),
+                descending: true,
             },
             jobs: SavedJobsPane {
                 picked: Some(SavedJobsPickType::Job(job)),

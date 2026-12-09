@@ -45,7 +45,7 @@ fn selected_consumable<'a>(
     runtime: &'a InventoryRuntime,
     consumables: &GameConsumables,
 ) -> Option<&'a ItemDesignId> {
-    let (side, item) = runtime.selected.as_ref()?;
+    let (side, item) = runtime.picked_item()?;
     (*side == InventorySideType::Own && consumables.get(item).is_some()).then_some(item)
 }
 
