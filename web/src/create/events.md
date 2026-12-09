@@ -49,7 +49,7 @@ The whole vocabulary at a glance:
 | [`OnShipOrderCanceled`](#onshipordercanceled) | `order`, `kind`, `id`, `type_name` | an unfinished order is cleared or replaced |
 | [`OnShipOrderFailed`](#onshiporderfailed) | `order`, `kind`, `id`, `type_name` | an order can no longer be flown |
 | [`OnMined`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | a mining pulse frees ore from a rock |
-| [`OnPickedUp`](#hold-events) | `id`, `type_name`, `canister`, `item`, `count` | a cargo intake takes whole items of a canister stack into the hold |
+| [`OnPickedUp`](#hold-events) | `id`, `type_name`, `canister`, `item`, `count` | a cargo intake takes whole items of a canister stack into the cargo |
 | [`OnJettisoned`](#hold-events) | `id`, `type_name`, `canister`, `item`, `count` | a cargo intake drops a stack out as a canister |
 | [`OnTraded`](#hold-events) | `id`, `other_id`, `other_type_name`, `trade`, `item`, `count`, `price_cr` | the player buys or sells a stack across a dock |
 | [`OnCreditsChanged`](#hold-events) | `id`, `type_name`, `previous_cr`, `current_cr`, `delta_cr`, `cause` | a ship's credits move |
@@ -890,7 +890,7 @@ To react to a dock with anything, omit `id` and keep `other_id`.
 
 ## Hold events
 
-Fifteen edges report what a ship's hold and purse do. Each fires ONCE per
+Fifteen edges report what a ship's cargo and purse do. Each fires ONCE per
 occurrence from the system that did the work, never from a poll of the
 inventory, so a handler counts occurrences, not frames.
 
@@ -902,11 +902,11 @@ inventory, so a handler counts occurrences, not frames.
 | `OnTraded` | the ship traded WITH | the player's ship | `trade` (`Buy` or `Sell`, from the player's side), `item`, `count`, `price_cr` |
 | `OnCreditsChanged` | the ship whose purse moved | none | `previous_cr`, `current_cr`, `delta_cr` (signed), `cause` (`Trade`, `Take`, `Rebuild`, `Add`, `EscortHire`, `StationBuy`, `JobReward`, `GoalReward`, `Ceasefire`, `Craft`, `Rescue`, `Scenario` or `Cheat`) |
 | `OnRepaired` | the repaired ship | none | `section` (the Hull pane code, `CTL-1`), `item`, `count` (plates the job fitted; one event when the job ends, stops or is cancelled with at least one plate fitted) |
-| `OnRebuilt` | the rebuilt ship | none | `section` (the code the lost section had, `PDC-1`), `parts` (every recipe part, item id to count; for an SOS rescue, only those taken from the hold), `price_cr` (work plus bought parts; for an SOS rescue, the section's share of the charge after the fee) |
+| `OnRebuilt` | the rebuilt ship | none | `section` (the code the lost section had, `PDC-1`), `parts` (every recipe part, item id to count; for an SOS rescue, only those taken from the cargo), `price_cr` (work plus bought parts; for an SOS rescue, the section's share of the charge after the fee) |
 | `OnAdded` | the refitted ship | none | `section` (the new section's Hull pane code, `PDC-3`), `part` (its section prototype id), `at` and `point` (the code and socket id it mounts on), `parts` (every part of its recipe), `price_cr` (work plus bought parts) |
 | `OnEscortHired` | the ship that hired | none | `escort` (the worker's generated id), `hull` (its name), `price_cr` (one shift's job fee) |
 | `OnStationBought` | the ship that bought | none | `station` (the station's id, `sector_0_n1_0_cluster_0_n1_0_station_0`), `price_cr` (its sections, hold and credits at ask, times 2) |
-| `OnStripped` | the ship that stripped | none | `hull` (the wreck's id, or the ship's own id for a delete), `section` (the stripped section's code on that hull, `PDC-1`; a strip's last is the port the player docked through), `parts` (every part the strip put in the hold, item id to count) |
+| `OnStripped` | the ship that stripped | none | `hull` (the wreck's id, or the ship's own id for a delete), `section` (the stripped section's code on that hull, `PDC-1`; a strip's last is the port the player docked through), `parts` (every part the strip put in the cargo, item id to count) |
 | `OnStored` | the station whose storage took the stack | the player's ship | `item`, `count` |
 | `OnWithdrawn` | the station whose storage gave the stack, a dead one looted by Take all or Strip included | the player's ship | `item`, `count` |
 
@@ -916,13 +916,13 @@ inventory, so a handler counts occurrences, not frames.
 The pair events follow the docking rule: the PASSIVE party is `id` and the
 ship that acted is `other_id`. A rock is mined, a tender is traded with, a
 station is stored at. The
-single-ship events name the ship the hold or purse belongs to.
+single-ship events name the ship the cargo or purse belongs to.
 
 `OnMined` fires per paying pulse: a pulse that flips no corner is silent, and
-`count` is the corners it did flip, which is the ore that lands in the hold
+`count` is the corners it did flip, which is the ore that lands in the cargo
 only if the intake catches the chips. `OnPickedUp` and `OnJettisoned` fire
 once per STACK: a canister holding two item kinds raises two events with the
-same `canister`. A hold with room for only part of a canister takes whole
+same `canister`. A ship with room for only part of a canister takes whole
 items and raises `OnPickedUp` with the `count` it took; the rest is picked up
 later under the same `canister`.
 
@@ -949,12 +949,12 @@ or `credits set` command raises one with `cause: Cheat`. A move that
 leaves the purse unchanged raises nothing. `OnStored` and `OnWithdrawn` fire
 once per confirmed move and move no credits, so they raise no
 `OnCreditsChanged`. A [`GiveItems`](../actions/#giveitems) or
-[`TakeItems`](../actions/#takeitems) action changes a hold and raises none
+[`TakeItems`](../actions/#takeitems) action changes a ship's or station's cargo and raises none
 of these events.
 
 Trades, stores, withdraws, repairs, rebuilds, adds, escort hires and station buys come from the interface panes, which run while the world
 is paused: their events arrive on the first simulation tick after the pane
-closes. Intake and mining events arrive the frame the hold changes.
+closes. Intake and mining events arrive the frame the cargo changes.
 
 A prospecting berth that wants one of each:
 
@@ -1063,16 +1063,16 @@ A refused accept fires nothing.
 Fires when a held job's work is finished: the job stays held and waits for
 its hand-in at the posting station. An event job fires once. A `Recover` or
 a `Procure` fires each time its stack comes aboard: the stack leaving the
-hold makes the job not done again.
+cargo makes the job not done again.
 
 | kind | done when |
 |---|---|
-| `Recover` | the hold carries the asked units the player took off the wreck, docked with it or not |
+| `Recover` | cargo has the asked units the player took off the wreck, docked with it or not |
 | `Escort` | the hauler reaches its mark |
 | `Distress` | the player docks with the caller |
 | `Neutralize` | the hull is neutralized or destroyed |
 | `Supply` | the player docks with the caller with the whole stack aboard, and the dock takes it |
-| `Procure` | the hold carries the asked units |
+| `Procure` | cargo has the asked units |
 
 ## OnJobHandedIn
 

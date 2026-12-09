@@ -6,7 +6,7 @@
 //! BALANCE AND THE RESEARCH ARE DISCLOSED FIXTURE STATE: two iron plate, one
 //! graphite, 100 cr, and Point Defence (`base/pdc_ammo`), the node that opens
 //! PDC rounds on board. The walk makes one batch of the base `base/pdc_round` recipe
-//! through the Craft view's command, lets the flight clock run it, then asks
+//! through the Craft panel's command, lets the flight clock run it, then asks
 //! for the base `base/steel` Station recipe, pushes a Station step onto
 //! the undocked ship's queue and finally cancels it.
 //!

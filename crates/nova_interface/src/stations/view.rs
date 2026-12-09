@@ -187,7 +187,8 @@ pub(crate) struct OwnedRead<'a> {
     pub(crate) levels: BTreeMap<ResearchNodeDesignId, u32>,
 }
 
-/// A standing's word and tone, as the Map's Standing block tones it.
+/// A stance's word and tone, as the Map's station marks and its Local
+/// Relation row tone it.
 pub(crate) const fn stance_tag(stance: StanceType) -> (&'static str, UiColorType) {
     match stance {
         StanceType::Ally => ("Ally", UiColorType::Info),
@@ -263,14 +264,6 @@ impl StationsReads<'_, '_> {
         self.player_research
             .as_deref()
             .map_or_else(|| own.0.clone(), |player| player.at_station(own))
-    }
-
-    /// The player's nodes held, done or granted, of the tree's nodes; none
-    /// before the tree loads or in a rig with no station ledger.
-    pub(crate) fn research_done(&self) -> Option<(usize, usize)> {
-        let tree = self.research.as_deref()?;
-        let player = self.player_research.as_deref()?;
-        Some((player.held().len(), tree.iter().count()))
     }
 
     /// The docked station: its entity, and its id when the player owns it.

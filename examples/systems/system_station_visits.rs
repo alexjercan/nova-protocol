@@ -245,7 +245,7 @@ mod walk {
         listed: Vec<(JobId, String, usize)>,
         /// The Available rows the walk still has to pick and read.
         to_read: Vec<usize>,
-        /// The row picked for reading and the frames its detail has stood.
+        /// The row picked for reading and the frames it has stood picked.
         reading: Option<(usize, u32)>,
         /// What each read row showed: whether its paid Drop
         /// ([`JOB_REFRESH_PREFIX`]) stands and whether its Accept is enabled.
