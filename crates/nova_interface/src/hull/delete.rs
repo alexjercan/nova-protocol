@@ -11,8 +11,9 @@
 //! hides Remove away from a dock that refits and disables it for every other
 //! cause, which only Remove's tooltip names. A refusal still carries the
 //! parts the strip rule gives back ([`StripTarget::parts`]), so the panel
-//! draws them. For a split the Hull view outlines the sections that would
-//! lose the dock ([`SectionDeleteRefusal::severed`]) in the Danger colour.
+//! draws them. For a split while docked the Hull view outlines the sections
+//! that would lose the dock ([`SectionDeleteRefusal::severed`]) in the Danger
+//! colour; a station refitting itself holds by no dock and outlines none.
 //!
 //! The `hull_delete` key and the enabled button raise a
 //! [`SectionDeleteCommand`]; a refused key does nothing.
@@ -89,7 +90,8 @@ pub(crate) struct SectionDeleteRefusal {
     /// as an allowed delete would.
     pub(crate) parts: BTreeMap<ItemDesignId, u32>,
     /// The live sections that would lose the dock (those not in the piece
-    /// holding the docked port); empty unless the reason is a split.
+    /// holding the docked port); empty unless the reason is a split while
+    /// docked.
     pub(crate) severed: Vec<Entity>,
 }
 
@@ -260,13 +262,15 @@ pub(crate) fn build_fault_tag(fault: &RefitBuildFaultType) -> &'static str {
 
 /// The live sections that would float off the dock once `live[index]` came
 /// off and the ship fell into `pieces` (indices into the after-list): every
-/// piece but the one holding the docked port.
+/// piece but the one holding the docked port. None at the hull's own site,
+/// which holds by no dock, so no piece stays anchored.
 ///
 /// # Panics
 ///
 /// On fewer than two pieces, a piece index outside the live list, a section
-/// in two pieces, or a port in no piece: the graph rule and the dock
-/// disagree, which is a rule bug, not a runtime condition.
+/// in two pieces, a port in no piece, or no port away from the hull's own
+/// site: the graph rule and the dock disagree, which is a rule bug, not a
+/// runtime condition.
 fn severed_sections(
     resolved: &ResolvedSite<'_>,
     index: usize,
@@ -277,9 +281,6 @@ fn severed_sections(
         "delete: a split fault names {} piece(s)",
         pieces.len()
     );
-    let port = resolved
-        .port
-        .expect("delete: a split is planned only while docked");
     let live_index = |after: usize| if after < index { after } else { after + 1 };
     let mut seen = vec![false; resolved.live.len()];
     let mut kept = None;
@@ -297,11 +298,18 @@ fn severed_sections(
                 "delete: live section {} is in two pieces",
                 section.id
             );
-            if section.entity == port {
+            if Some(section.entity) == resolved.port {
                 kept = Some(piece_index);
             }
         }
     }
+    let Some(port) = resolved.port else {
+        assert!(
+            resolved.own_site(),
+            "delete: a split is planned with no docked port away from the hull's own site"
+        );
+        return Vec::new();
+    };
     let kept = kept
         .unwrap_or_else(|| panic!("delete: the port {port:?} the dock holds by is in no piece"));
     pieces
@@ -1048,6 +1056,34 @@ mod tests {
                     == 0
             );
         }
+    }
+
+    /// An owned station refitting itself holds by no dock, so a split leaves
+    /// no piece to keep: Remove is disabled as a split and no section is
+    /// outlined as severed.
+    #[test]
+    fn a_split_of_an_owned_station_refitting_itself_is_refused_with_nothing_severed() {
+        let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
+        let world = app.world_mut();
+        world
+            .entity_mut(ship.player)
+            .remove::<DockedShip>()
+            .insert((
+                StationMarker,
+                OwnedStationMarker,
+                StationServices(vec![StationServiceType::Refit]),
+                StationBuilds(Vec::new()),
+                StationAdvancement(0.0),
+            ));
+        let refusal = refusal(&mut app, ship.hull);
+        assert_eq!(
+            (refusal.gate, refusal.reason.as_str()),
+            (VerbGate::Disabled, "Splits ship")
+        );
+        assert!(severed(&app).is_empty());
+        delete(&mut app, ship.hull);
+        assert!(app.world().resource::<Removed>().0.is_empty());
+        assert!(reports(&app, ship.player).is_empty());
     }
 
     /// One one-cell section of a lost-removal ship, with 100 health.

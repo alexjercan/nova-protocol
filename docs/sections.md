@@ -478,7 +478,8 @@ dock. A `SectionDeleteRefusal` holds the Delete's `VerbGate` from
 `StripTarget::parts` call at the same health share as an allowed delete and,
 for a split, the sections that would lose the dock: every piece of
 `RefitBuildFaultType::Disconnected { pieces }` but the one holding the docked
-port. For a live section, away from a Refit dock the gate is `Hidden` and the
+port, or none at a station refitting itself, which holds by no dock. For a
+live section, away from a Refit dock the gate is `Hidden` and the
 Remove block hides with it; a lost section's Remove has its own gate below.
 Otherwise the block has no head and ends in **Remove**, a Danger control, on
 its own row. A recipe card above it (`hull::panel`) takes the
