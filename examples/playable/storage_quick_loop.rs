@@ -1,5 +1,5 @@
 //! storage_quick_loop: start docked at a station with your own second ship
-//! beside you, and move stacks by double click in the Inventory pane.
+//! beside you, and move stacks by row, amount and verb in the Inventory pane.
 //!
 //! Three hulls, at rest, start docked as one assembly:
 //!
@@ -20,20 +20,21 @@
 //!
 //! The Inventory pane opens once both docks hold. What to try:
 //!
-//! 1. pick **Hauler** in the Target select and double-click its Hull plate:
-//!    the whole stack comes into your hold;
-//! 2. pick **Depot Storage** and double-click Hull plate in your column: the
-//!    whole stack goes into the Depot's storage by Give;
-//! 3. Shift+double-click it in the Storage table: one comes back by Take;
-//! 4. pick **Depot Market** and double-click Rations there: you buy the
-//!    stack; a double click on your own row sells yours;
-//! 5. a move that does not fit is refused whole, with the deny cue.
+//! 1. pick **Hauler** in the Target select and click its Hull plate, then
+//!    Max and the verb: the whole stack comes into your hold;
+//! 2. pick **Depot Storage**, click Hull plate in your list, then Max and
+//!    the verb: the whole stack goes into the Depot's storage;
+//! 3. click it in the Storage list and press the verb at 1: one comes back;
+//! 4. pick **Depot Market** and click Rations there: the verb buys the
+//!    amount; a row of your own sells it;
+//! 5. a move that does not fit disables the verb, its blocking figure in the
+//!    danger tone.
 //!
 //! The diagnostics layer (F3) is on at start: a line from your ship to each
 //! own ship whose hold is offered as storage, labelled with its name and its
 //! hold's load, and a panel line with the last quick action, the item, the
-//! quantity moved and the credit change. The double-click gestures are
-//! hinted while the interface is up, `TAB` otherwise. Detail (`Shift+F3`)
+//! quantity moved and the credit change. The pick and the verb are hinted
+//! while the interface is up, `TAB` otherwise. Detail (`Shift+F3`)
 //! lists each hold's load and item count.
 //!
 //! ```text
@@ -42,8 +43,9 @@
 //!
 //! Nothing closes the pane and no deadline ends the run unless
 //! `NOVA_AUTOPILOT=1` is set. Then a smoke walk withdraws the
-//! Hauler's plates, stores them at the Depot, takes one back with Shift,
-//! checking both holds and the storage after each, and closes the pane.
+//! Hauler's plates with Max, stores them at the Depot with Max, takes one
+//! back at an amount of 1, checking both holds and the storage after each,
+//! and closes the pane.
 //! `NOVA_CAPTURE=1` shoots one frame per move and one of the flight view
 //! with the overlay.
 
@@ -55,14 +57,17 @@ use bevy::{prelude::*, ui_widgets::Activate};
 use clap::Parser;
 use diagnostics::{palette, DiagnosticsGizmos, DiagnosticsPanel, DiagnosticsSystems};
 use docking_pair::{spar, tender};
-use nova_protocol::{nova_debug::diagnostics, nova_interface::pane::InterfacePaneType, prelude::*};
-use nova_ui::prelude::DoubleClick;
+use nova_protocol::{
+    nova_debug::diagnostics,
+    nova_interface::{inventory::INVENTORY_DRAFT_CONFIRM, pane::InterfacePaneType},
+    prelude::*,
+};
 
 #[derive(Parser)]
 #[command(name = "storage_quick_loop")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Start docked at a station beside your own ship and move stacks by double click",
+    about = "Start docked at a station beside your own ship and move stacks by row, amount and verb",
     long_about = None
 )]
 struct Cli;
@@ -417,13 +422,13 @@ impl Snapshot {
     }
 }
 
-/// The overlay's own double-click watch, the last quick move it resolved and
-/// the snapshot it diffs against. A copy of the pane's detection on the same
-/// helper and threshold, so the panel reads what the gesture was.
+/// The overlay's watch: the row last clicked, a confirmed move of it not
+/// yet resolved, the last move it resolved and the snapshot it diffs
+/// against.
 #[derive(Resource, Default)]
 struct QuickMoveLog {
-    click: DoubleClick<String>,
-    pending: Option<(String, String)>,
+    row: Option<String>,
+    pending: Option<String>,
     last: Option<String>,
     before: Snapshot,
 }
@@ -445,27 +450,15 @@ fn row_parts(name: &str) -> Option<(&'static str, &str)> {
     Some(("an own hold", item))
 }
 
-/// Note a double click, or a Shift+double click, on an Inventory row.
-fn watch_row_clicks(
-    activate: On<Activate>,
-    q_name: Query<&Name>,
-    time: Res<Time<Real>>,
-    keys: Res<ButtonInput<KeyCode>>,
-    mut log: ResMut<QuickMoveLog>,
-) {
+/// Note the row a click picks, and a press of the detail's verb on it.
+fn watch_row_clicks(activate: On<Activate>, q_name: Query<&Name>, mut log: ResMut<QuickMoveLog>) {
     let Ok(name) = q_name.get(activate.entity) else {
         return;
     };
-    if row_parts(name.as_str()).is_none() {
-        return;
-    }
-    if log.click.press(name.to_string(), time.elapsed_secs()) {
-        let gesture = if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {
-            "Shift+double-click"
-        } else {
-            "double-click"
-        };
-        log.pending = Some((gesture.to_string(), name.to_string()));
+    if row_parts(name.as_str()).is_some() {
+        log.row = Some(name.to_string());
+    } else if name.as_str() == INVENTORY_DRAFT_CONFIRM {
+        log.pending = log.row.clone();
     }
 }
 
@@ -490,7 +483,7 @@ fn resolve_the_quick_move(
     items: Res<GameItems>,
     q_player: Query<(&ShipInventory, &ShipCredits), With<PlayerSpaceshipMarker>>,
 ) {
-    let Some((gesture, row)) = log.pending.take() else {
+    let Some(row) = log.pending.take() else {
         return;
     };
     let (Some(now), Some((side, item))) = (player_snapshot(&q_player), row_parts(&row)) else {
@@ -501,9 +494,9 @@ fn resolve_the_quick_move(
     let credits = i64::from(now.credits) - i64::from(log.before.credits);
     let label = &items.design(&item).name;
     log.last = Some(if moved == 0 && credits == 0 {
-        format!("{gesture} {label} in {side}: refused, nothing moved")
+        format!("{label} in {side}: refused, nothing moved")
     } else {
-        format!("{gesture} {label} in {side}: moved {moved}, credits {credits:+} cr")
+        format!("{label} in {side}: moved {moved}, credits {credits:+} cr")
     });
 }
 
@@ -562,8 +555,8 @@ fn draw_the_holds(
         return;
     };
     if pause.is_some_and(|pause| *pause.get() == PauseStates::Interface) {
-        panel.hint("double-click", "move the stack");
-        panel.hint("Shift+double-click", "move one");
+        panel.hint("click a row", "pick it");
+        panel.hint("amount, verb", "move it");
     } else {
         panel.hint("TAB", "Inventory");
     }
@@ -633,26 +626,6 @@ mod smoke {
         find_ship(world, id).unwrap_or_else(|| panic!("storage_quick_loop: no ship {id}"))
     }
 
-    /// Real seconds since the pick, to let its double-click window close.
-    ///
-    /// The window counts `Time<Real>`, and the open pane holds the app clock
-    /// that `elapsed` reads, so an `elapsed` wait never ends under the pane.
-    #[derive(Resource)]
-    struct PickedAt(f32);
-
-    fn mark_the_pick(world: &mut World) {
-        let now = world.resource::<Time<Real>>().elapsed_secs();
-        world.insert_resource(PickedAt(now));
-    }
-
-    fn real_secs_since_the_pick(secs: f32) -> Arc<nova_protocol::nova_debug::harness::Predicate> {
-        Arc::new(move |world: &World| {
-            world.get_resource::<PickedAt>().is_some_and(|picked| {
-                world.resource::<Time<Real>>().elapsed_secs() - picked.0 >= secs
-            })
-        })
-    }
-
     /// Hull plates in a hold.
     fn plates(world: &mut World, id: &str) -> u32 {
         let root = ship(world, id);
@@ -718,26 +691,52 @@ mod smoke {
             .add()
     }
 
-    /// `AutopilotPlugin::double_click_named` on the Hauler's row, whose name
-    /// holds an entity the script cannot know up front.
-    fn double_click_hauler_row(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+    /// `AutopilotPlugin::click_named` on the Hauler's row, whose name holds
+    /// an entity the script cannot know up front.
+    fn pick_hauler_row(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         script
-            .step("own ship: double-click the Hauler's Hull plate")
+            .step("own ship: pick the Hauler's Hull plate")
             .on_enter(|world: &mut World| {
                 let row = hauler_row(world);
                 click_named(row)(world);
             })
-            .each(|world: &mut World, _, frame| match frame {
-                1 | 3 => release_mouse(MouseButton::Left)(world),
-                2 => {
-                    let row = hauler_row(world);
-                    click_named(row)(world);
+            .each(|world: &mut World, _, frame| {
+                if frame == 1 {
+                    release_mouse(MouseButton::Left)(world);
                 }
-                _ => {}
             })
-            .until(and(frames(4), pointer_released()))
+            .until(and(frames(2), pointer_released()))
             .deadline(STEP_DEADLINE)
             .add()
+    }
+
+    /// Press Max when `max`, then the detail's verb.
+    fn confirm(
+        script: AutopilotPlugin<GameStates>,
+        stage: &str,
+        max: bool,
+    ) -> AutopilotPlugin<GameStates> {
+        let script = script
+            .step(format!("{stage}: the verb shows"))
+            .until(ui_node_present(INVENTORY_DRAFT_CONFIRM))
+            .deadline(STEP_DEADLINE)
+            .add();
+        let script = if max {
+            script.click_named(
+                &format!("{stage}: Max"),
+                "InventoryDraftMax",
+                pointer_released(),
+                STEP_DEADLINE,
+            )
+        } else {
+            script
+        };
+        script.click_named(
+            &format!("{stage}: the verb"),
+            INVENTORY_DRAFT_CONFIRM,
+            pointer_released(),
+            STEP_DEADLINE,
+        )
     }
 
     /// Wait for the move, check the plates, and shoot `shot`.
@@ -783,9 +782,11 @@ mod smoke {
             .until(frames(5))
             .add();
 
-        // 1. The Hauler as the Target: its row takes its whole stack.
+        // 1. The Hauler as the Target: its row, Max and the verb take its
+        // whole stack.
         let script = choose_target(script, HAULER_NAME);
-        let script = double_click_hauler_row(script);
+        let script = pick_hauler_row(script);
+        let script = confirm(script, "withdraw the Hauler's stack", true);
         let script = result(
             script,
             "withdraw the Hauler's stack",
@@ -793,25 +794,15 @@ mod smoke {
             WITHDRAW_OWN_SHOT,
         );
 
-        // 2. The Depot's Storage as the Target: the own row gives, and the
-        // double click stores the stack.
-        let script = choose_target(script, &format!("{DEPOT_NAME} Storage"))
-            .click_named(
-                "station: pick Hull plate",
-                "InventoryRowOwnHullPlate",
-                ui_node_present("InventoryDraftConfirm"),
-                STEP_DEADLINE,
-            )
-            .step("let the pick's double-click window pass")
-            .on_enter(mark_the_pick)
-            .until(real_secs_since_the_pick(1.0))
-            .deadline(STEP_DEADLINE)
-            .add()
-            .double_click_named(
-                "station: double-click your Hull plate",
-                "InventoryRowOwnHullPlate",
-                STEP_DEADLINE,
-            );
+        // 2. The Depot's Storage as the Target: the own row, Max and the
+        // verb store the stack.
+        let script = choose_target(script, &format!("{DEPOT_NAME} Storage")).click_named(
+            "station: pick Hull plate",
+            "InventoryRowOwnHullPlate",
+            pointer_released(),
+            STEP_DEADLINE,
+        );
+        let script = confirm(script, "store the stack at the Depot", true);
         let script = result(
             script,
             "store the stack at the Depot",
@@ -819,22 +810,15 @@ mod smoke {
             STORE_SHOT,
         );
 
-        // 3. Shift moves one unit.
-        let script = script
-            .step("hold Shift")
-            .on_enter(press_key(KeyCode::ShiftLeft))
-            .until(frames(1))
-            .add()
-            .double_click_named(
-                "station: Shift+double-click the stored Hull plate",
-                "InventoryRowStorageHullPlate",
-                STEP_DEADLINE,
-            );
-        let script = result(script, "withdraw one", (1, 9, 0), WITHDRAW_ONE_SHOT)
-            .step("let Shift up")
-            .on_enter(release_key(KeyCode::ShiftLeft))
-            .until(frames(1))
-            .add();
+        // 3. The stored row at its first amount of 1 moves one unit.
+        let script = script.click_named(
+            "station: pick the stored Hull plate",
+            "InventoryRowStorageHullPlate",
+            pointer_released(),
+            STEP_DEADLINE,
+        );
+        let script = confirm(script, "withdraw one", false);
+        let script = result(script, "withdraw one", (1, 9, 0), WITHDRAW_ONE_SHOT);
 
         // 4. Close the pane: the flight view shows the line to the Hauler.
         script
