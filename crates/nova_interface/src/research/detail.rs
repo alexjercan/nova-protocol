@@ -135,7 +135,7 @@ fn spawn_player(
         block.spawn(block_header("Packs", ""));
         block.spawn(if view.controlled {
             text_toned(
-                "Each unit pays from the controlled hull's hold.",
+                "Each unit pays from the controlled hull's cargo.",
                 TextRole::Label,
                 UiColorType::TextMuted,
             )

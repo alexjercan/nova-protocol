@@ -395,7 +395,7 @@ impl StationsReads<'_, '_> {
                         ),
                     ],
                     vec![
-                        ("hold ".to_string(), UiColorType::TextSecondary),
+                        ("cargo ".to_string(), UiColorType::TextSecondary),
                         (format!("{fill}%"), UiColorType::TextBody),
                     ],
                     vec![

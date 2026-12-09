@@ -439,7 +439,7 @@ impl fmt::Display for StationLayoutConstraintType {
             ),
             Self::StockOverHold { stock_g, hold_g } => write!(
                 f,
-                "the station stock of {stock_g} g exceeds its {hold_g} g hold"
+                "the station stock of {stock_g} g exceeds its {hold_g} g cargo capacity"
             ),
         }
     }

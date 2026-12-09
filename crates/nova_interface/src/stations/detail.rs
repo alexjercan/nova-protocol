@@ -173,7 +173,7 @@ fn spawn_owned(
             false,
         ));
         stats.spawn(stat(
-            "Hold",
+            "Cargo",
             tonnes(used),
             &format!("/ {} t", tonnes(capacity)),
             false,
@@ -531,7 +531,7 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
     });
 }
 
-/// Inventory: the hold fill and the heaviest stacks.
+/// Inventory: the cargo fill and the heaviest stacks.
 fn spawn_inventory(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &InterfaceIcons) {
     let (used, capacity) = view.hold_g;
     let fill = if capacity == 0 {

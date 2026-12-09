@@ -4,7 +4,7 @@
 //! The page splits into the list panel and the detail of its picked row.
 //! The list holds the docked station first, owned or not, with a `Docked`
 //! tag, then every other owned station with an `Owned` tag: its ships, its
-//! hold fill and its balance, red while it is short of a fee it owes. Under
+//! cargo fill and its balance, red while it is short of a fee it owes. Under
 //! the list, Totals sum the owned stations. A click picks a row
 //! ([`StationsRuntime::picked`]); a row no longer listed hands the pick to
 //! the first.
@@ -17,7 +17,7 @@
 //!   Beside it, Switch, while the station lives and is together with the
 //!   hull the player controls: the control moves to it
 //!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)) and the ship
-//!   left parks in place at it. Under them, its Credits, Hold, Ships,
+//!   left parks in place at it. Under them, its Credits, Cargo, Ships,
 //!   Production running and its own Craft tier, from its advancement; the
 //!   Production figure's tooltip names each research bonus that changes a
 //!   slot's batch time.
@@ -32,7 +32,7 @@
 //!   ([`StationLedgerCommand::BuySlot`]), from anywhere, with no limit on
 //!   the count; it disables while the player is short and hides once the
 //!   price does not fit in a `u32` of credits.
-//! - Inventory: the hold fill and the heaviest stacks; Show in Inventory
+//! - Inventory: the cargo fill and the heaviest stacks; Show in Inventory
 //!   opens the Inventory pane while docked there.
 //! - Ships: each of its workers with its state and fee per run; Show in
 //!   Ships opens the Ships pane with the station picked.

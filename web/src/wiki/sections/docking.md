@@ -68,7 +68,7 @@ A ship holds one dock at a time. A station holds one ship per docking port: you 
 
 Two refusals name a station. The HUD posts each once, when your travel lock settles on the station, not when you press the key: `<NAME> REFUSES DOCKING` for a living station on the Enemy side or hostile to you, and `<NAME> DOCK OCCUPIED` for a station with every live port held, even one you own.
 
-No station refuses a dock for what you carry. A lawful station lets you dock with contraband in your hold; only its [market](../../interface/#buy-and-sell) refuses the item.
+No station refuses a dock for what you carry. A lawful station lets you dock with contraband in your cargo; only its [market](../../interface/#buy-and-sell) refuses the item.
 
 A press of the DOCK key that does nothing posts why, once per press, in the HUD notice. `DOCK: NO LOCK` means you have no travel lock. `DOCK: NO FREE PORT` means the two hulls have no pair of free live ports, which is also what a ship that already holds its one dock gives. Otherwise the game reads the nearest port pair and names the first check it fails: `DOCK: TOO FAR` for the gap, `DOCK: NOT FACING` for the facing, `DOCK: TOO FAST` for relative speed or relative spin. A press stays silent for a target that refuses you, so a ship that refuses you only keeps the chip dark, and a station has said so at the lock. It also stays silent with DOCK withheld, and on a lock that is no ship or station, such as an asteroid or a planet.
 

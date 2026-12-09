@@ -78,7 +78,7 @@ pub(crate) struct SlotRow {
     pub(crate) recipe: Option<SlotRecipe>,
     pub(crate) state: SlotStateType,
     /// A Blocked slot's cause: the first input the hold is short of, or
-    /// `Hold full`.
+    /// `Cargo full`.
     pub(crate) missing: Option<String>,
 }
 
@@ -96,7 +96,7 @@ pub(crate) struct SlotRun {
 
 /// The word a Blocked slot's Missing cell reads when every input is on
 /// hand and the output has no room.
-pub(crate) const HOLD_FULL: &str = "Hold full";
+pub(crate) const HOLD_FULL: &str = "Cargo full";
 
 /// The table's add-slot row of one owned station: the slot it buys next at
 /// the price [`StationLedgerCommand::BuySlot`] charges, and whether the

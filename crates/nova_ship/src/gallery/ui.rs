@@ -626,7 +626,7 @@ fn recipe_row_text(item: &GalleryRecipeItem) -> RecipeRowText {
     };
     let mut lines = vec![format!("Required {}", item.count)];
     if supply.held() > 0 {
-        lines.push(format!("From the hold {}", supply.held()));
+        lines.push(format!("From cargo {}", supply.held()));
     }
     if supply.bought() > 0 {
         lines.push(format!(
@@ -1155,7 +1155,7 @@ mod tests {
             RecipeRowText {
                 quantity: "2/2".to_string(),
                 price: None,
-                tooltip: Some("Required 2\nFrom the hold 2".to_string()),
+                tooltip: Some("Required 2\nFrom cargo 2".to_string()),
             }
         );
         assert_eq!(
@@ -1163,7 +1163,7 @@ mod tests {
             RecipeRowText {
                 quantity: "3/3".to_string(),
                 price: Some("40 cr".to_string()),
-                tooltip: Some("Required 3\nFrom the hold 1\nBought 2 at 20 cr, 40 cr".to_string()),
+                tooltip: Some("Required 3\nFrom cargo 1\nBought 2 at 20 cr, 40 cr".to_string()),
             }
         );
         assert_eq!(

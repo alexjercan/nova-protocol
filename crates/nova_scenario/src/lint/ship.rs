@@ -173,7 +173,7 @@ pub(super) fn check_stock(
         issues.push(LintIssue::error(
             source,
             format!(
-                "{what} '{owner_id}': inventory stock of {} exceeds its {} hold",
+                "{what} '{owner_id}': inventory stock of {} exceeds its {} cargo capacity",
                 kg_text(stock_g),
                 kg_text(u64::from(capacity_g)),
             ),

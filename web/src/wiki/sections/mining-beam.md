@@ -17,7 +17,7 @@
     </div>
 </figure>
 
-A mining beam is a **one-cell emitter** behind two sliding doors. Point it at a rock and hold its key: the doors part, the tip runs out, and once a second the beam cuts the rock where it hits. No travel lock is needed. The ore it cuts free leaves the rock as canisters, and a [cargo intake](../cargo-intake/) takes them into your hold.
+A mining beam is a **one-cell emitter** behind two sliding doors. Point it at a rock and hold its key: the doors part, the tip runs out, and once a second the beam cuts the rock where it hits. No travel lock is needed. The ore it cuts free leaves the rock as canisters, and a [cargo intake](../cargo-intake/) takes them into your cargo.
 
 The beam does not aim. It runs straight out of the emitter's face, so the **ship** aims it, the way a railgun is aimed. If the ray meets more than one rock, it reaches the nearest one first.
 
@@ -102,7 +102,7 @@ The ore leaves the rock once the cut is drawn, packed into canisters of up to 1,
     </div>
 </figure>
 
-Every rock in the New Game world holds ore. Ore sells only to a docked ship that trades - see [Buy and sell](../../interface/#buy-and-sell) - and the New Game world has no such ship yet, so for now mined ore stays in your hold.
+Every rock in the New Game world holds ore. Ore sells only to a docked ship that trades - see [Buy and sell](../../interface/#buy-and-sell) - and the New Game world has no such ship yet, so for now mined ore stays in your cargo.
 
 ## Variants
 

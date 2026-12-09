@@ -18,8 +18,8 @@
 //! the player's balance is short of the price, and a station whose next
 //! price does not fit in a `u32` of credits has none. The `+` rows stay
 //! last under every sort and State filter. A Running slot fills its bar and counts down its
-//! batch; a Blocked slot names in red the first input its station's hold is
-//! short of, or a full hold; an Empty slot reads Idle. The section head holds
+//! batch; a Blocked slot names in red the first input its station's cargo is
+//! short of, or full cargo; an Empty slot reads Idle. The section head holds
 //! the Station select and the State filter. One row is picked at a time
 //! ([`ProductionRuntime::picked`]); a row no longer shown hands the pick to
 //! the first.
