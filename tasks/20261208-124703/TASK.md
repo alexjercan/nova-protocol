@@ -52,6 +52,13 @@ requirements); `crates/nova_authoring/src/base_content/start_roles.rs`
 by scenario event filters. If approved, change display labels only; preserve
 `JobType` variants, event kind strings, authored IDs, eligibility and rewards.
 
+## Accepted interaction proof
+
+The owner accepted `/tmp/claude-1000/n517/report/index.html`. The isolated
+fixture verified different Map destinations for the job sector and hand-in
+station, plus a disabled Accept refusal hover. Local commit `11fddb55b`
+contains the UI change. The job-type naming decision remains open.
+
 ## Done when
 
 - All three tables work without a detail panel. Disabled Accept has a reason;

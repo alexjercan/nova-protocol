@@ -1,6 +1,6 @@
 # Simplify Map Local and Sectors UI
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 0
 - TAGS: v0.19.0
 
@@ -36,3 +36,12 @@
 - Local/Sectors switching does not move adjacent hints. Visited sparse, asteroid and planet sectors are distinct, with station relation colors above them and no separate dead-station class.
 - Sectors has an empty detail panel without selection. JOB markers select their sector and show only assigned jobs; selecting a station uses Local station details.
 - Verify both views with inspected 1920x1080 scale-1 captures through the isolated X runner, never DISPLAY=:0. Check active bindings, selection and filtering as well as appearance.
+
+## Acceptance
+
+The owner accepted the isolated report at `/tmp/claude-1000/map-proof/index.html`.
+The report covers the empty detail panel, assigned-job sector picks, visited
+classes, station colors, and active input hints. The later approved Sectors
+station detail omits Relation; Local retains it. Distance is to the station
+in Local and to the sector center in Sectors. Local commits `0fb56d272` and
+`11fddb55b` contain the implementation. Archived news media were not rerun.
