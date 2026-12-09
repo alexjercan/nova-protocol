@@ -32,7 +32,7 @@
 //! | - | - | - |
 //! | 1 | `outcome: a hire takes a worker into the fleet for one shift's fee` | the hired worker stands in the fleet on the Player side under a `HireContract` for its job fee, ending one shift after the hire; it keeps its assignment to HOME and is not the player's own ship; the player paid the fee and HOME's balance did not move; HOME offers it no more |
 //! | 2 | `outcome: a hire renews each shift while the leader can pay` | the shift's end pays one more fee from the player and moves the end on by a shift; HOME's balance did not move |
-//! | 3 | `outcome: an unpaid hire ends and the worker goes back on offer` | with the player's balance under the fee, the shift's end takes the worker out of the fleet with no further fee; it keeps its assignment to HOME and HOME offers it again |
+//! | 3 | `outcome: an unpaid hire ends and the worker goes back on offer` | with the player's balance under the fee, the shift's end takes the worker out of the fleet with no further fee and posts one `HIRE ENDED: CANNOT PAY` notice (a paid renewal posts none); it keeps its assignment to HOME and HOME offers it again |
 //! | 4 | `outcome: a bought station hands its workers over` | after a station buy with one worker hired again, HOME's books open with the worker it kept on them; that worker flies the Player side and left its civilization's market; the hired one is the player's own ship in the fleet, with no contract, assignment or market; HOME offers no worker |
 //!
 //! ONE SUBJECT: how a station's workers change hands. The frozen handover
@@ -119,6 +119,10 @@ fn main() -> bevy::app::AppExit {
     #[cfg(feature = "debug")]
     {
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
+        app.add_systems(
+            Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
         app.add_plugins(workers_script());
     }
 
@@ -134,6 +138,27 @@ fn range_plugin(app: &mut App) {
         advance_world_clock.run_if(in_state(GameStates::Playing)),
     );
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
+    #[cfg(feature = "debug")]
+    {
+        app.init_resource::<HireNotices>();
+        app.add_systems(PostUpdate, count_hire_notices);
+    }
+}
+
+/// Every `HudNotice` line posted that says a hire ended unpaid. The notice
+/// column fades a line, so only the posts prove how many times it spoke.
+#[cfg(feature = "debug")]
+#[derive(Resource, Default)]
+struct HireNotices(Vec<String>);
+
+#[cfg(feature = "debug")]
+fn count_hire_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<HireNotices>) {
+    seen.0.extend(
+        posted
+            .read()
+            .filter(|notice| notice.text.contains("HIRE ENDED"))
+            .map(|notice| notice.text.clone()),
+    );
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
@@ -451,6 +476,10 @@ fn assert_the_renewal(world: &mut World) {
         (before.player_cr - fee, before.home_cr),
         "station workers: [player, HOME] after the renewal: one more fee, paid to no one"
     );
+    assert!(
+        world.resource::<HireNotices>().0.is_empty(),
+        "station workers: a paid renewal posts no notice"
+    );
     nova_probe::probe_marker(
         world,
         "outcome: a hire renews each shift while the leader can pay",
@@ -479,6 +508,16 @@ fn assert_the_release(world: &mut World) {
         (player_cr, home_cr),
         (before.player_cr, before.home_cr),
         "station workers: [player, HOME]: the end of a hire pays nothing"
+    );
+    let fee = shift_fee(world, HIRED_ID);
+    let name = world
+        .get::<Name>(root)
+        .expect("station workers: the worker has a name")
+        .to_string();
+    assert_eq!(
+        world.resource::<HireNotices>().0,
+        [format!("{name} HIRE ENDED: CANNOT PAY {}", cr_text(fee)).to_uppercase()],
+        "station workers: the unpaid end posts one notice"
     );
     let offered = on_offer(world);
     assert!(

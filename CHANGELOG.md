@@ -53,7 +53,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Switch onto the station your ship is docked at leaves that ship as the station's Idle worker, assignable in the Ships pane. It keeps its hold and credits until you give it a job.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
-- A station's free workers are on offer: Hire one for a shift's job fee; each shift renews while you can pay; Hire asks once inline. Before, separate escorts coasted beside it at 3/2 the hull price.
+- A station's free workers are on offer: Hire one for a shift's fee; it renews while you can pay, else ends with a HUD notice; Hire asks once. Before, escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance puts the worker on Idle with one HUD notice.
 - An owned station's production slots craft station recipes from its hold free; buy more, each dearer. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
 - Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.

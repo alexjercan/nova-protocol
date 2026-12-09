@@ -809,21 +809,22 @@ market and carries its `HireContract`: the fee, the shift length
 `run_hire_shifts` (`nova_world_base/src/hire_shifts.rs`) runs the
 shifts: a hire renews by itself. At a shift's end, when the leader's balance
 covers the fee, it pays the next shift (cause `EscortHire`, one more
-`OnEscortHired`); otherwise, and at once on a Dismiss, the worker leaves the
-fleet and flies its run again. The Dismiss button on the
+`OnEscortHired`); otherwise the worker leaves the fleet and flies its run
+again, with one HUD notice, `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`.
+Nothing saves the shortage. A Dismiss ends a hire the same way at once,
+with no notice. The Dismiss button on the
 escort's Ships pane detail writes `HireDismissCommand`, from anywhere. The
 world save keeps the contract on the escort's `FleetEscort`.
 A fleet escort also takes a `FleetOrderCommand`
 (`nova_world_base/src/fleet_orders.rs`) from its Ships pane detail: Hold puts
-a `ShipOrderDirective::Hold` helm order under `FLEET_HOLD_KEY`, Dock a
-`ShipOrderDirective::Dock` at a live owned station under `FLEET_DOCK_KEY`,
-and Follow cancels the fleet order and releases a held dock. Follow flight
+a `ShipOrderDirective::Hold` helm order under `FLEET_HOLD_KEY`, and Follow
+cancels the fleet order; either releases a held dock. Follow flight
 pauses while a helm order holds the escort. A script's helm order is never
 overridden. A fleet order comes off when it fails, when its station is gone
 or leaves the active window, and when a hire ends. The world save keeps
 each escort's order in `SavedPlayer::fleet_orders`
 (`nova_world_base/src/save/fleet_orders.rs`): the order, its latches, its
-autopilot leg and a Dock's dock at its station, and a Load puts them back as
+autopilot leg, and a Load puts them back as
 they stood. `StationLedgerCommand::Assign` homes a live fleet ship of the player's
 own (`AssignableShips`; a hire stays in the fleet) on an owned station's
 books, free, on the run it names: the run starts at the home gate and pays

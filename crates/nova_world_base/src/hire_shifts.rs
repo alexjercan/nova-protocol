@@ -4,30 +4,34 @@
 //! ends at [`HireContract::ends_at`] on the play clock. When it ends and
 //! the leader's balance covers the fee, [`run_hire_shifts`] pays the next
 //! shift from the leader's balance, to no one, and the hire goes on.
-//! Otherwise, and at once on a Dismiss, the worker leaves the fleet: it
-//! loses [`PlayerFleetMarker`], its follow order, its contract and a fleet
-//! Hold order, and keeps its [`StationAssignment`], so `drive_worker_runs`
-//! flies its run again while its station stands live. Its civilization
-//! sets its side again (`sync_civilization_sides`), and the streaming layer
-//! adopts it into the cell it stands in.
+//! A shift the balance cannot pay ends the hire with one HUD notice, `SHOP
+//! HAULER HIRE ENDED: CANNOT PAY 266 CR`; nothing saves it, so a Load posts
+//! none. When a hire ends, unpaid or at once on a Dismiss, the worker leaves
+//! the fleet: it loses [`PlayerFleetMarker`], its follow order, its contract
+//! and a fleet Hold order, and keeps its [`StationAssignment`], so
+//! `drive_worker_runs` flies its run again while its station stands live. Its
+//! civilization sets its side again (`sync_civilization_sides`), and the
+//! streaming layer adopts it into the cell it stands in.
 //!
 //! [`StationAssignment`]: nova_gameplay::prelude::StationAssignment
 
 use bevy::{ecs::entity::EntityHashSet, prelude::*};
 use nova_events::prelude::{CreditChangeCauseType, EntityId};
 use nova_gameplay::prelude::{
-    HireContract, HireDismissCommand, PlayerFleetMarker, ShipCredits, ShipInventoryReport,
+    cr_text, HireContract, HireDismissCommand, PlayerFleetMarker, ShipCredits, ShipInventoryReport,
     ShipInventoryReports, WorldClock,
 };
+use nova_hud::prelude::HudNotice;
 use nova_ship::prelude::{cancel_ship_order, AIFollow, ShipHelmOrder};
 
 use crate::fleet_orders::FLEET_HOLD_KEY;
 
 /// Apply each [`HireDismissCommand`], then renew each shift that is over
-/// or end it when the leader cannot pay. A Dismiss of a ship that is no
-/// hired escort changes nothing.
+/// or end it with one [`HudNotice`] when the leader cannot pay. A Dismiss of
+/// a ship that is no hired escort changes nothing.
 pub(crate) fn run_hire_shifts(
     mut dismissals: MessageReader<HireDismissCommand>,
+    mut notices: MessageWriter<HudNotice>,
     mut commands: Commands,
     clock: Res<WorldClock>,
     mut escorts: Query<
@@ -56,6 +60,10 @@ pub(crate) fn run_hire_shifts(
         };
         let Some(after) = credits.0.checked_sub(contract.fee_cr) else {
             release(&mut commands, escort, id, "ends its shift unpaid");
+            notices.write(HudNotice::new(
+                format!("{name} HIRE ENDED: CANNOT PAY {}", cr_text(contract.fee_cr))
+                    .to_uppercase(),
+            ));
             continue;
         };
         reports.change_credits(&mut credits, after, CreditChangeCauseType::EscortHire);
@@ -101,8 +109,24 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<WorldClock>();
         app.add_message::<HireDismissCommand>();
+        app.add_message::<HudNotice>();
+        app.init_resource::<Notices>();
         app.add_systems(Update, run_hire_shifts);
+        app.add_systems(PostUpdate, collect_notices);
         app
+    }
+
+    /// Every HUD notice line posted so far.
+    #[derive(Resource, Default)]
+    struct Notices(Vec<String>);
+
+    fn collect_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<Notices>) {
+        seen.0
+            .extend(posted.read().map(|notice| notice.text.clone()));
+    }
+
+    fn notices(app: &App) -> Vec<String> {
+        app.world().resource::<Notices>().0.clone()
     }
 
     fn at(app: &mut App, now: f64) {
@@ -146,8 +170,8 @@ mod tests {
     }
 
     /// Each shift that ends pays the next from the leader's balance, once,
-    /// and the hire goes on; the first shift the balance cannot pay ends the
-    /// hire.
+    /// and the hire goes on with no notice; the first shift the balance
+    /// cannot pay ends the hire with one notice.
     #[test]
     fn a_hire_pays_each_next_shift_until_the_leader_runs_short() {
         let mut app = app();
@@ -182,9 +206,13 @@ mod tests {
         at(&mut app, 2.0 * SHIFT);
         assert_eq!((credits(&app), shifts(&app)), (20, 2));
         assert!(hired(&app, escort));
+        assert!(notices(&app).is_empty(), "a paid shift posts nothing");
         at(&mut app, 3.0 * SHIFT);
         assert_eq!(credits(&app), 20, "a short balance pays nothing");
         assert!(!hired(&app, escort), "a short balance ends the hire");
+        assert_eq!(notices(&app), ["WORKER HIRE ENDED: CANNOT PAY 40 CR"]);
+        at(&mut app, 4.0 * SHIFT);
+        assert_eq!(notices(&app).len(), 1, "an ended hire posts once");
     }
 
     /// A Dismiss ends a hire at once, and its paid shift is not paid back.
@@ -207,6 +235,7 @@ mod tests {
             1_000 - FEE,
             "only the kept hire paid a next shift"
         );
+        assert!(notices(&app).is_empty(), "a Dismiss posts no notice");
     }
 
     /// A hire that ends drops its fleet Hold with the fleet marker, so the
