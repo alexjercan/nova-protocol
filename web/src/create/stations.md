@@ -172,13 +172,12 @@ whose tier, from its `advancement`, is at least the recipe's `tier`, or whose
 while a node of the player's research opens the recipe; the buys still
 cost. A
 station you own crafts the same way, with no fee: the player's research
-adds no `Station` recipe to its Craft view. Its Production slots also make
+adds no `Station` recipe to its Craft list. Its Production slots also make
 each `Station` recipe that a node of the player's research opens. No
 research moves its tier. A `Ship` recipe is `T1` and may take `Raw` items: the base ore
 recipes are `Ship` recipes that no node opens, so every ship refines ore with
 no fee. The Craft
-view lists only the recipes that run there, and its head chip reads `STATION
-T1` to `STATION T3`, the docked station's tier, or `SHIP`. A station recipe above the station's tier, or any station recipe
+list shows only the recipes that run there. A station recipe above the station's tier, or any station recipe
 undocked, is not listed. The Production slot select lists the recipes above
 the station's tier the same way, after the live ones, and they cannot be
 picked.

@@ -98,10 +98,10 @@ required-features = ["debug"]
 name = "trade_loop"
 path = "examples/playable/trade_loop.rs"
 
-# Quick moves in the Inventory pane by hand: start docked at a trading,
-# storing depot with your own second ship on its far port, and move stacks by
-# double click. The overlay reads each hold and the last quick move. Nothing
-# ends it; under NOVA_AUTOPILOT a smoke walk withdraws, stores and shoots.
+# Inventory transfers by hand: start docked at a trading, storing depot with
+# your own second ship on its far port, and move stacks by row, amount and
+# verb. The overlay reads each hold and the last move. Nothing ends it; under
+# NOVA_AUTOPILOT a smoke walk withdraws, stores and shoots.
 [[example]]
 name = "storage_quick_loop"
 path = "examples/playable/storage_quick_loop.rs"
@@ -315,10 +315,11 @@ name = "factions_sandbox"
 path = "examples/playable/factions_sandbox.rs"
 required-features = ["debug"]
 
-# The Inventory tab by hand: Items and Craft at SHOP, a trader you do not
-# own, then Give and Take docked at HOME, a station you own. Nothing ends it;
-# under NOVA_AUTOPILOT a smoke walk checks the verbs by ownership, a filter
-# and the Craft view and shoots each view in both themes.
+# The Inventory tab by hand: Your ship, Target and Craft lists at SHOP, a
+# trader you do not own, then Give and Take docked at HOME, a station you own.
+# Nothing ends it; under NOVA_AUTOPILOT a smoke walk checks the verbs by
+# ownership, a filter, the Craft list and the queue, and shoots each step in
+# both themes.
 [[example]]
 name = "inventory_sandbox"
 path = "examples/playable/inventory_sandbox.rs"

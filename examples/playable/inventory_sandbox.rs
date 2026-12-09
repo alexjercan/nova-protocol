@@ -13,11 +13,11 @@
 //!    side by side, each row an icon, a name and `xN`, its figures in its
 //!    hover. The Target select in the Target's head picks SHOP Market, SHOP
 //!    Storage or HOME. A filter changes the rows of every list. With nothing
-//!    picked, the detail shows the hold: Hold, Items, Value and one row per
-//!    category;
-//! 2. pick a row: the detail shows the item and its price, then the move
-//!    section: the verb, the Target and the balance it moves against, the
-//!    amount row ending in the verb, the price and the Weight. At SHOP
+//!    picked, the detail shows your ship's name and hull class over one row
+//!    per category with its items, weight and value;
+//! 2. pick a row: the detail shows the item's identity box, then the action
+//!    box headed by the verb: the amount row ending in the verb, the price
+//!    and the Weight. At SHOP
 //!    Market an own row sells and a Market row buys; at SHOP Storage they
 //!    Give and Take. HOME reads only: its rows offer nothing. A click on a
 //!    list's area under its rows clears the pick;
@@ -72,7 +72,7 @@ use ships_stations_void::{staged, Staging, HOME_ID};
 #[command(name = "inventory_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "The Inventory tab by hand: items and Craft at a trader, Give and Take at your own station",
+    about = "The Inventory tab by hand: Your ship, Target and Craft lists at a trader, Give and Take at your own station",
     long_about = None
 )]
 struct Cli;
@@ -115,7 +115,7 @@ fn main() -> bevy::app::AppExit {
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(
             nova_protocol::nova_debug::diagnostics::DiagnosticsHintPlugin::new(
-                "Tab, then Inventory: Items and Craft at SHOP; dock at HOME for Give and Take.",
+                "Tab, then Inventory: Your ship, Target and Craft at SHOP; dock at HOME for Give and Take.",
             ),
         );
     } else {
@@ -197,7 +197,7 @@ mod smoke {
     /// Frames a theme switch gets to repaint.
     const THEME_FRAMES: u32 = 30;
     /// The craft queue's one mount, at the foot of the detail column.
-    const ITEMS_PROGRESS: &str = "InventoryProgressPanel";
+    const QUEUE_PANEL: &str = "InventoryProgressPanel";
     /// A row of the hold that no Craft takes.
     const OWN_ROUNDS: &str = "InventoryRowOwnPdcRound";
     /// The draft's verb button.
@@ -702,7 +702,7 @@ mod smoke {
                         "inventory_sandbox: {kept} in the Craft panel: {card:?}"
                     );
                 }
-                assert_cancel_whole(world, ITEMS_PROGRESS, 1);
+                assert_cancel_whole(world, QUEUE_PANEL, 1);
                 info!("inventory_sandbox: PASS one Hull plate reads its two-step chain and Raw");
             })
             .until(frames(1))
@@ -799,7 +799,7 @@ mod smoke {
                     (2, "Iron plate"),
                     (3, "Hull plate"),
                 ] {
-                    let row = node_in(world, ITEMS_PROGRESS, &craft_step_name(index))
+                    let row = node_in(world, QUEUE_PANEL, &craft_step_name(index))
                         .unwrap_or_else(|| panic!("inventory_sandbox: step {index} is drawn"));
                     let job = texts_of(world, row);
                     assert!(
@@ -807,7 +807,7 @@ mod smoke {
                         "inventory_sandbox: In progress step {index} is {name}: {job:?}"
                     );
                 }
-                assert_cancel_whole(world, ITEMS_PROGRESS, 3);
+                assert_cancel_whole(world, QUEUE_PANEL, 3);
                 let rows = names_with(world, "CraftRow-");
                 assert!(
                     rows.len() > 3,
@@ -823,7 +823,7 @@ mod smoke {
                         "inventory_sandbox: {recipe} listed"
                     );
                 }
-                let progress = texts_under(world, ITEMS_PROGRESS);
+                let progress = texts_under(world, QUEUE_PANEL);
                 assert!(
                     progress.first().is_some_and(|head| head == "IN PROGRESS")
                         && progress.get(1).is_some_and(String::is_empty),
@@ -837,7 +837,7 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "inventory-craft");
-        let script = items_queue(script)
+        let script = detail_queue(script)
             .step("inventory sandbox: close the interface and undock")
             .on_enter(|world: &mut World| {
                 world
@@ -964,7 +964,7 @@ mod smoke {
         shots(script, "inventory-owned")
     }
 
-    /// Whether the Items detail reads `text`.
+    /// Whether the item detail reads `text`.
     fn detail_names(world: &World, text: &str) -> bool {
         let Some(mut names) = world.try_query::<(Entity, &Name)>() else {
             return false;
@@ -1043,21 +1043,21 @@ mod smoke {
         assert_eq!(queue_ids(world), ids, "inventory_sandbox: the one queue");
         for id in 0..4 {
             assert_eq!(
-                node_in(world, ITEMS_PROGRESS, &craft_step_name(id)).is_some(),
+                node_in(world, QUEUE_PANEL, &craft_step_name(id)).is_some(),
                 ids.contains(&id),
-                "inventory_sandbox: step {id} in {ITEMS_PROGRESS}"
+                "inventory_sandbox: step {id} in {QUEUE_PANEL}"
             );
         }
-        let items = texts_under(world, ITEMS_PROGRESS);
+        let items = texts_under(world, QUEUE_PANEL);
         info!("inventory_sandbox: PASS the queue panel holds steps {ids:?} and reads {items:?}");
     }
 
-    /// The Items column: the detail over the queue panel, which takes at most
+    /// The detail column: the detail over the queue panel, which takes at most
     /// half and ends inside the column.
-    fn assert_the_items_column(world: &mut World) {
-        assert_eq!(display_of(world, ITEMS_PROGRESS), Display::Flex);
+    fn assert_the_detail_column(world: &mut World) {
+        assert_eq!(display_of(world, QUEUE_PANEL), Display::Flex);
         let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
-        let queue = node(world, ITEMS_PROGRESS).expect("inventory_sandbox: the queue");
+        let queue = node(world, QUEUE_PANEL).expect("inventory_sandbox: the queue");
         let column = world
             .get::<ChildOf>(detail)
             .map(ChildOf::parent)
@@ -1090,17 +1090,17 @@ mod smoke {
         );
     }
 
-    /// The Items queue shows whole: its rows viewport holds every row, and
+    /// The queue shows whole: its rows viewport holds every row, and
     /// the rows `steps` with the Cancel of each of `tops` lie inside it, the
     /// panel and the column. Reads the detail's and the queue's heights out.
     fn assert_the_queue_whole(world: &mut World, steps: &[u32], tops: &[u32]) {
         let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
-        let queue = node(world, ITEMS_PROGRESS).expect("inventory_sandbox: the queue");
+        let queue = node(world, QUEUE_PANEL).expect("inventory_sandbox: the queue");
         let column = world
             .get::<ChildOf>(detail)
             .map(ChildOf::parent)
             .expect("inventory_sandbox: the detail sits in its column");
-        let rows = queue_rows(world, ITEMS_PROGRESS);
+        let rows = queue_rows(world, QUEUE_PANEL);
         let content = |world: &World, entity: Entity| {
             let node = world.get::<ComputedNode>(entity).expect("a laid-out node");
             node.content_size().y * node.inverse_scale_factor()
@@ -1124,7 +1124,7 @@ mod smoke {
             .map(|id| craft_step_name(*id))
             .chain(tops.iter().map(|id| craft_cancel_name(*id)));
         for name in names {
-            let entity = node_in(world, ITEMS_PROGRESS, &name)
+            let entity = node_in(world, QUEUE_PANEL, &name)
                 .unwrap_or_else(|| panic!("inventory_sandbox: {name} is drawn"));
             let own = box_of(world, entity);
             assert!(
@@ -1143,23 +1143,23 @@ mod smoke {
         );
     }
 
-    /// `ui_node_rect` resolves the Cancel of `step` to the Items panel's
+    /// `ui_node_rect` resolves the Cancel of `step` to the queue panel's
     /// copy, so the click that follows lands there.
     fn assert_the_aim(world: &mut World, step: u32) {
         let name = craft_cancel_name(step);
         let aim = ui_node_rect(world, &name)
             .unwrap_or_else(|| panic!("inventory_sandbox: {name} is laid out"));
-        let panel = node(world, ITEMS_PROGRESS).expect("inventory_sandbox: the queue");
-        let own = node_in(world, ITEMS_PROGRESS, &name)
-            .unwrap_or_else(|| panic!("inventory_sandbox: {name} in {ITEMS_PROGRESS}"));
+        let panel = node(world, QUEUE_PANEL).expect("inventory_sandbox: the queue");
+        let own = node_in(world, QUEUE_PANEL, &name)
+            .unwrap_or_else(|| panic!("inventory_sandbox: {name} in {QUEUE_PANEL}"));
         let (panel, own) = (box_of(world, panel), box_of(world, own));
         assert!(
             panel.contains(aim.center()) && own.contains(aim.center()),
-            "inventory_sandbox: {name} aims inside the Items panel: aim {aim:?}, panel \
+            "inventory_sandbox: {name} aims inside the queue panel: aim {aim:?}, panel \
              {panel:?}, verb {own:?}"
         );
-        assert_cancel_whole(world, ITEMS_PROGRESS, step);
-        info!("inventory_sandbox: PASS {name} in the Items panel is whole at {own:?}");
+        assert_cancel_whole(world, QUEUE_PANEL, step);
+        info!("inventory_sandbox: PASS {name} in the queue panel is whole at {own:?}");
     }
 
     /// Wheel over the queue rows (`over_queue`) or over the detail: if that
@@ -1170,7 +1170,7 @@ mod smoke {
     ) -> AutopilotPlugin<GameStates> {
         let what = if over_queue { "queue" } else { "detail" };
         let pair = move |world: &mut World| {
-            let queue = queue_rows(world, ITEMS_PROGRESS);
+            let queue = queue_rows(world, QUEUE_PANEL);
             let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
             if over_queue {
                 (queue, detail)
@@ -1190,7 +1190,7 @@ mod smoke {
             (node.content_size().y - node.size().y) * node.inverse_scale_factor()
         };
         script
-            .step(format!("inventory sandbox: aim at the Items {what}"))
+            .step(format!("inventory sandbox: aim at the {what}"))
             .on_enter(move |world: &mut World| {
                 let (over, _) = pair(world);
                 let centre = box_of(world, over).center();
@@ -1198,7 +1198,7 @@ mod smoke {
             })
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step(format!("inventory sandbox: wheel over the Items {what}"))
+            .step(format!("inventory sandbox: wheel over the {what}"))
             .on_enter(move |world: &mut World| {
                 let (over, other) = pair(world);
                 let before = Wheeled(offset(world, over), offset(world, other));
@@ -1216,7 +1216,7 @@ mod smoke {
                 let spare = overflow(world, over);
                 if spare <= 0.5 {
                     info!(
-                        "inventory_sandbox: SKIP wheel over the Items {what}: it does not \
+                        "inventory_sandbox: SKIP wheel over the {what}: it does not \
                          overflow (content minus viewport {spare} px)"
                     );
                     return;
@@ -1228,7 +1228,7 @@ mod smoke {
                      {now:?}"
                 );
                 info!(
-                    "inventory_sandbox: PASS wheel over the Items {what} scrolls it alone: \
+                    "inventory_sandbox: PASS wheel over the {what} scrolls it alone: \
                      {before:?} to {now:?}, overflow {spare} px"
                 );
             })
@@ -1240,7 +1240,7 @@ mod smoke {
     /// under the detail holds every step, its Cancel cancels in the one
     /// queue, the detail and the queue scroll apart, and with an empty queue
     /// the detail fills the column.
-    fn items_queue(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+    fn detail_queue(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let script = script
             .click_named(
                 "inventory sandbox: pick the hold's rounds over the queue",
@@ -1248,15 +1248,15 @@ mod smoke {
                 when(|world| detail_names(world, "PDC round")),
                 BEAT_SECS,
             )
-            .step("inventory sandbox: settle the Items queue")
+            .step("inventory sandbox: settle the queue")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("inventory sandbox: check the Items queue")
+            .step("inventory sandbox: check the queue")
             .on_enter(|world: &mut World| {
                 assert_one_queue(world, &[0, 1, 2, 3]);
-                assert_the_items_column(world);
+                assert_the_detail_column(world);
                 assert_the_queue_whole(world, &[0, 1, 2, 3], &[1, 3]);
-                assert_cancel_whole(world, ITEMS_PROGRESS, 1);
+                assert_cancel_whole(world, QUEUE_PANEL, 1);
             })
             .until(frames(1))
             .add();
@@ -1283,7 +1283,7 @@ mod smoke {
             .step("inventory sandbox: check the Cancel")
             .on_enter(|world: &mut World| {
                 assert_one_queue(world, &[0, 1]);
-                assert_the_items_column(world);
+                assert_the_detail_column(world);
                 assert_the_queue_whole(world, &[0, 1], &[1]);
                 let player = player(world);
                 let (before, ore) = (
@@ -1294,7 +1294,7 @@ mod smoke {
                     ore > before,
                     "inventory_sandbox: Cancel refunds the ore: {before} to {ore}"
                 );
-                info!("inventory_sandbox: PASS Cancel on Items refunds ore {before} to {ore}");
+                info!("inventory_sandbox: PASS Cancel in the queue refunds ore {before} to {ore}");
             })
             .until(frames(1))
             .add();
@@ -1315,8 +1315,8 @@ mod smoke {
             .step("inventory sandbox: the empty queue hides its panel")
             .on_enter(|world: &mut World| {
                 assert!(queue_ids(world).is_empty());
-                assert_eq!(display_of(world, ITEMS_PROGRESS), Display::None);
-                assert_eq!(ui_node_rect(world, ITEMS_PROGRESS), None);
+                assert_eq!(display_of(world, QUEUE_PANEL), Display::None);
+                assert_eq!(ui_node_rect(world, QUEUE_PANEL), None);
                 let detail = node(world, INVENTORY_DETAIL).expect("inventory_sandbox: the detail");
                 let column = world
                     .get::<ChildOf>(detail)

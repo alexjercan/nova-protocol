@@ -85,8 +85,8 @@ impl InterfaceFeatureType {
         }
     }
 
-    /// The tab a view sits in: Sectors in Map, Refit in Hull, Craft in
-    /// Inventory. `None` for a tab.
+    /// The tab a feature sits in: the Sectors view in Map, the Refit view in
+    /// Hull, the Craft list in Inventory. `None` for a tab.
     pub fn tab(self) -> Option<Self> {
         match self {
             Self::Sectors => Some(Self::Map),

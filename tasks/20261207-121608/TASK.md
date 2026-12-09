@@ -1,16 +1,70 @@
 # Unify Inventory and Crafting in one Inventory view
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: v0.19.0
 
-Design approved 2026-12-07. Implementation not started.
+The unified view and follow-up slices are implemented. Final acceptance is open.
+
+## Next: acceptance audit
+
+- Start at `c98573e3d` (unified view) and `d4518d0db` (Strip Cargo). Review
+  the current build against the final decisions, not the original mock alone.
+  The later quick moves are double-click for one and Shift+click for maximum;
+  Hull retains its queue view; narrow Inventory can show one list at a time.
+- Reuse the accepted isolated proofs for transfers, Strip Cargo and RAW quotes.
+  Check remaining differences against the current view, especially narrow
+  layout, obsolete paths, docs and changelog. Verify only uncovered behavior.
+- Expanded tooltip design is tracked separately in `20261209-233600`.
+  Do not block this task on choosing a shared tooltip implementation.
+
+### Later decisions over the mock
+
+These replace the older bullets below where they conflict.
+
+- Inventory and target rows: a double-click moves 1 by the detail's verb and
+  a Shift+click moves the most that verb allows. A refused verb, no verb or
+  Jettison only picks. This replaces the mock's pick-only double-click.
+- Craft rows: double-click queues 1 batch; Shift+click queues the most.
+- Hull keeps its own In progress queue view; Inventory mounts one queue.
+- A narrow window shows one list behind a `Ship` / `Target` / `Craft`
+  switch; narrower still, one part (list or detail) at a time.
+- The 2026-12-08 feedback replaces the mock's no-pick hold summary, the
+  Craft head's site chip, the detail and move layout and the queue header.
+- The changelog follows the `AGENTS.md` changelog policy: one entry per
+  released change, not one entry for the task.
+
+### Checked proof (2026-12-09 audit)
+
+Proof lives under `/tmp/claude-1000/` and is not durable. No proof was rerun.
+
+- Row gestures: `nova-target-meter/report.html` (section `#487-#490`),
+  `quick-100.txt` and `quick-150.txt`. Isolated Xvfb 1920x1080 at UI scale
+  100 % and 150 %; 14 asserted world snapshots PASS in each, the two files
+  identical. Covers Sell 1 and most, Buy 1 and room-bound most, Give and
+  Take 1 and most at Storage, no room, a stale partner balance, a read-only
+  station away, and Craft double-click and Shift+click. Limits: run on the
+  2026-12-08 working tree before `c98573e3d`; `on_inventory_row` has no
+  change since `c98573e3d`. Not covered: an own ship or a docked owned
+  station as partner, wreck Take, and the Jettison exclusion.
+- Strip Cargo: `strip-cargo-600/index.html`. 398 PASS, 0 FAIL, wreck
+  fixture, 1920x1080 and 1280x720 at 150 %, phosphor and hardware.
+- Wreck loot block: `inv-582/index.html`. 239 PASS, wreck and void
+  fixtures, 1920x1080 and 1280x720 at 150 %.
+- RAW quotes: `inv-579/index.html` (Raw Credits row, wide and narrow) and
+  `inv-572/index.html`; detail boxes and shared RAW: `inv-511/index.html`.
+  Limit: `inv-579` records that at 1280x720 and 150 % a queued step leaves
+  no view of Cost or Raw until the detail scrolls. The later Cost and fee
+  rules (`6e628888f` to `02030a713`) have unit proof in
+  `crates/nova_interface/src/craft/tests.rs`, not frames.
+- Narrow layout: unit tests in `inventory/layout.rs` and
+  `inventory/tests.rs` plus the narrow runs above.
 
 Mock: [inventory-craft-mock.html](inventory-craft-mock.html). Open it from this
 checkout: it loads Iosevka from `../../assets/fonts`. Proof frames and the
 interaction run are in [proof/](proof/).
 
-## 2026-12-08 Inventory feedback (queued)
+## 2026-12-08 Inventory feedback (delivery reference)
 
 Screenshots supplied by the owner: [122058](feedback/20261208_122058.png)
 and [122423](feedback/20261208_122423.png). This follow-up supersedes older
@@ -68,7 +122,8 @@ copy questions up front; do not start implementation in this tracking step.
   - craft item: recipe, RAW table, the existing details and Craft.
 - Craft row: double-click queues one; Shift+click queues the most.
 - Inventory and target rows: double-click does not move items. The existing
-  action confirmation (amount row plus verb) stays.
+  action confirmation (amount row plus verb) stays. Replaced: see `Later
+  decisions over the mock`.
 - The shared crafting queue stays a meaningful part of the design.
 - Show the no-target state.
 - Match the real game: chrome, density, type, palette, spacing, layout, icons.
@@ -95,6 +150,8 @@ copy questions up front; do not start implementation in this tracking step.
   - Behavior and all other layout stay as in the mock.
 
 ## Agent findings
+
+Historical: these describe the code before `c98573e3d`.
 
 - Today the pane has two views behind a switch: Items
   (`crates/nova_interface/src/inventory/mod.rs:1`) and Craft
@@ -133,7 +190,8 @@ copy questions up front; do not start implementation in this tracking step.
   lists. Craft rows filter by output category.
 - Column heads: `YOUR SHIP` with the hold meter; `TARGET` with the source
   select (plus `READ ONLY` tag or the partner balance); `CRAFT` with the site
-  chip (`SHIP` or `STATION T<n>`).
+  chip (`SHIP` or `STATION T<n>`). The 2026-12-08 feedback removes the site
+  chip.
 - Hover cards:
   - own: Weight, Value at the reference bid, Ref bid, and the partner's pay
     while docked at a market;
@@ -152,16 +210,16 @@ copy questions up front; do not start implementation in this tracking step.
 - A refused craft gesture (`x0`) flashes the row in the danger tone and
   queues nothing.
 - Inventory or target double-click: picks the row only. The whole-stack move
-  and the Shift single-unit move are deleted.
+  and the Shift single-unit move are deleted. Replaced: a double-click moves
+  1 and a Shift+click moves the most (see `Later decisions over the mock`).
 - Craft Shift+click queues the most at once, with no confirmation; Cancel
   returns what the chain holds.
 - `xN` stands inline after the name. Lists sort by name only.
 - A click on a picked row keeps it; a click under the rows clears the pick.
 
-## Unresolved
+## Original mock questions
 
-The approved mock does not answer these. Each needs an owner decision before
-the affected step.
+Historical context only. Use the current acceptance audit above for closure.
 
 1. Hover card mechanism: extend `nova_ui` `Tooltip` to key-value rows, or
    format the same facts as multi-line text. The approved look is the
@@ -178,13 +236,13 @@ the affected step.
 - Delete: the Items/Craft switch (`spawn_view_switch`,
   `INVENTORY_VIEW_PREFIX`), the Craft page (`CRAFT_PAGE`) and its separate
   head and filter (`CRAFT_FILTER_PREFIX`), the second In progress mount, the
-  inventory double-click move and its tests, and docs for the two views.
+  inventory whole-stack double-click move and its tests, and docs for the two
+  views.
 - Blast radius: `crates/nova_interface/src/{inventory,craft}`, `nova_ui`
-  tooltip (Unresolved 1), interface tests that use the removed names,
+  tooltip presentation, interface tests that use the removed names,
   `nova-bench` flows that switch to Craft, `web/src/wiki/interface.md` and
   related wiki pages, `CHANGELOG.md`.
-- Sequence: resolve Unresolved 1-3; change the pane interface; let compiler errors drive
-  the callers; delete the replaced paths; update docs and the changelog.
+- Verify the final view, replaced paths, docs and changelog as described in the acceptance audit.
 
 ## Verification
 
@@ -197,18 +255,21 @@ the affected step.
   verb per scenario, double-click with no move, craft double-click (+1),
   Shift+click (max), refusal at `x0`, the shared queue advancing, the
   no-target state and the filter across all lists. Frames: `proof/*.png`.
-- Implementation proof (planned): asserted ECS examples for row gestures
-  (craft double-click queues one, Shift+click queues the most, inventory
-  double-click writes no `InventoryActionCommand`). Update a `nova-bench`
-  flow for queue and move. Inspect rendered frames against the mock.
+- Implementation proof: the craft gesture test
+  `a_double_click_queues_one_batch_a_shift_click_the_most_and_x0_neither`
+  (`crates/nova_interface/src/craft/tests.rs`) and the isolated proofs in
+  `Checked proof`. Inventory row gestures have no permanent test; the
+  isolated `nova-target-meter` run is their proof.
 
 ## Done when
 
-- The Unresolved items have owner decisions recorded here.
-- The game shows one Inventory view that matches the approved mock at
-  1920x1080, with no Items/Craft switch, and follows the copy rules.
-- The replaced paths, tests and docs are deleted. The changelog has one
-  entry.
+- Final differences from the original mock are accounted for against later
+  decisions (see `Later decisions over the mock`).
+- The game shows one Inventory view that matches the approved mock as
+  changed by those decisions at 1920x1080, with no Items/Craft switch, and
+  follows the copy rules.
+- The replaced paths, tests and docs are deleted. The changelog follows the
+  `AGENTS.md` changelog policy.
 
 ## Mock limitations
 
