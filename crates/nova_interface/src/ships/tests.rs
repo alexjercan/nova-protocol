@@ -247,7 +247,7 @@ fn a_station_ship_s_job_lists_mine_trade_patrol_idle_and_a_run_its_station_canno
 }
 
 #[test]
-fn a_miner_s_ore_select_lists_nearest_then_its_ores_by_item_name_each_in_its_own_tone() {
+fn a_miner_s_ore_list_lists_nearest_then_its_ores_by_item_name_each_in_its_own_tone() {
     let ore = |id: ItemRoleType| ItemDesignId::from(id);
     let iron = MineOreType::Ore(ore(ItemRoleType::IronOre));
     let ores = vec![
@@ -310,5 +310,120 @@ fn a_miner_s_ore_select_lists_nearest_then_its_ores_by_item_name_each_in_its_own
         distinct.len(),
         tones.len(),
         "each ore its own tone: {tones:?}"
+    );
+}
+
+/// A press on an open Ore row other than the kept ore raises its Ore. The
+/// kept ore's row is lit and an off row, out of reach, is dim with a hover;
+/// a press on either raises nothing.
+#[test]
+fn an_ore_row_press_raises_its_ore_and_the_lit_and_off_rows_raise_nothing() {
+    use nova_ui::prelude::{Selected, Tooltip};
+    use nova_world_base::prelude::StationLedgerCommand;
+
+    use super::detail::spawn_ore_list;
+    use crate::icons::InterfaceIcons;
+
+    let ore = |id: ItemRoleType| ItemDesignId::from(id);
+    let station = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "home", 0);
+    let worker = GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "home_worker", 0);
+    let entry = |id: ItemRoleType, name: &str, open: bool| {
+        (ore(id), name.to_string(), ItemCategoryType::Raw, open)
+    };
+    // The kept iron lost its last rock; carbon is still in reach.
+    let lost = ore_choice(
+        true,
+        vec![
+            entry(ItemRoleType::CarbonOre, "Carbon ore", true),
+            entry(ItemRoleType::IronOre, "Iron ore", false),
+        ],
+        &MineOreType::Ore(ore(ItemRoleType::IronOre)),
+    );
+    // Carbon is kept and in reach.
+    let kept = ore_choice(
+        true,
+        vec![entry(ItemRoleType::CarbonOre, "Carbon ore", true)],
+        &MineOreType::Ore(ore(ItemRoleType::CarbonOre)),
+    );
+    let mut app = App::new();
+    app.add_message::<StationLedgerCommand>();
+    let mut rows = |choice: &OreChoice| {
+        let panel = app.world_mut().spawn(Node::default()).id();
+        app.world_mut()
+            .commands()
+            .entity(panel)
+            .with_children(|panel| {
+                spawn_ore_list(panel, &station, &worker, choice, &InterfaceIcons::blank());
+            });
+        app.world_mut().flush();
+        let world = app.world_mut();
+        let mut named = world.query::<(Entity, &Name)>();
+        let under_panel = |mut entity: Entity| loop {
+            match world.get::<ChildOf>(entity) {
+                Some(parent) if parent.parent() == panel => break true,
+                Some(parent) => entity = parent.parent(),
+                None => break false,
+            }
+        };
+        named
+            .iter(world)
+            .filter(|(entity, name)| name.starts_with(SHIPS_ORE_PREFIX) && under_panel(*entity))
+            .map(|(entity, name)| (name.to_string(), entity))
+            .collect::<Vec<(String, Entity)>>()
+    };
+    let lost_rows = rows(&lost);
+    let kept_rows = rows(&kept);
+    let row = |rows: &[(String, Entity)], key: &str| {
+        rows.iter()
+            .find(|(name, _)| *name == format!("{SHIPS_ORE_PREFIX}{key}"))
+            .map(|(_, entity)| *entity)
+            .unwrap_or_else(|| panic!("no Ore row {key}"))
+    };
+    let iron = ore(ItemRoleType::IronOre).to_string();
+    let carbon = ore(ItemRoleType::CarbonOre).to_string();
+    let (lost_nearest, lost_carbon, lost_iron) = (
+        row(&lost_rows, "Nearest"),
+        row(&lost_rows, &carbon),
+        row(&lost_rows, &iron),
+    );
+    let (kept_nearest, kept_carbon) = (row(&kept_rows, "Nearest"), row(&kept_rows, &carbon));
+    let world = app.world();
+    let lit = |entity: Entity| world.get::<Selected>(entity).is_some();
+    let hover = |entity: Entity| world.get::<Tooltip>(entity).map(|tip| tip.0.clone());
+    assert!(lit(lost_iron) && lit(kept_carbon), "the kept ore is lit");
+    assert!(!lit(lost_nearest) && !lit(lost_carbon) && !lit(kept_nearest));
+    assert_eq!(hover(lost_nearest), None);
+    assert_eq!(hover(lost_iron).as_deref(), Some("No rock in reach"));
+    assert_eq!(hover(kept_carbon), None, "a lit row in reach is not off");
+
+    for entity in [
+        lost_nearest,
+        lost_carbon,
+        lost_iron,
+        kept_nearest,
+        kept_carbon,
+    ] {
+        app.world_mut().trigger(Activate { entity });
+    }
+
+    let sent: Vec<StationLedgerCommand> = app
+        .world()
+        .resource::<Messages<StationLedgerCommand>>()
+        .iter_current_update_messages()
+        .cloned()
+        .collect();
+    let picked = |ore: MineOreType| StationLedgerCommand::Ore {
+        station: station.clone(),
+        worker: worker.clone(),
+        ore,
+    };
+    assert_eq!(
+        sent,
+        [
+            picked(MineOreType::Nearest),
+            picked(MineOreType::Ore(ore(ItemRoleType::CarbonOre))),
+            picked(MineOreType::Nearest),
+        ],
+        "only the open rows other than the kept ore raise"
     );
 }

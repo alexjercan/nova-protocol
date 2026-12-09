@@ -2194,13 +2194,9 @@ mod tests {
         );
         {
             let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
-            ledgers.open(
-                home_id.clone(),
-                StationLedger::open(
-                    0.0,
-                    BTreeMap::from([(rations.clone(), 10), (iron.clone(), 5)]),
-                ),
-            );
+            let mut ledger = StationLedger::open(0.0);
+            ledger.keep = BTreeMap::from([(rations.clone(), 10), (iron.clone(), 5)]);
+            ledgers.open(home_id.clone(), ledger);
             assert!(ledgers.enlist(&home_id, trader_id.clone()));
         }
         let trader = app
@@ -2384,7 +2380,7 @@ mod tests {
         app.world_mut().entity_mut(home).insert(OwnedStationMarker);
         {
             let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
-            ledgers.open(home_id.clone(), StationLedger::open(0.0, BTreeMap::new()));
+            ledgers.open(home_id.clone(), StationLedger::open(0.0));
             assert!(ledgers.enlist(&home_id, worker_id.clone()));
         }
         let worker = app
@@ -2494,7 +2490,7 @@ mod tests {
 
         app.world_mut()
             .resource_mut::<StationLedgers>()
-            .open(home_id.clone(), StationLedger::open(0.0, BTreeMap::new()));
+            .open(home_id.clone(), StationLedger::open(0.0));
         clock_at(&mut app, 1.0);
         assert!(
             app.world().get::<StationAssignment>(worker).is_none(),
@@ -2658,10 +2654,7 @@ mod tests {
             .insert(OwnedStationMarker);
         {
             let mut ledgers = rig.app.world_mut().resource_mut::<StationLedgers>();
-            ledgers.open(
-                station_id.clone(),
-                StationLedger::open(0.0, BTreeMap::new()),
-            );
+            ledgers.open(station_id.clone(), StationLedger::open(0.0));
             assert!(ledgers.enlist(&station_id, miner_id.clone()));
             ledgers
                 .get_mut(&station_id)
@@ -2726,7 +2719,7 @@ mod tests {
         app.world_mut().entity_mut(home).insert(OwnedStationMarker);
         {
             let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
-            ledgers.open(home_id.clone(), StationLedger::open(0.0, BTreeMap::new()));
+            ledgers.open(home_id.clone(), StationLedger::open(0.0));
             assert!(ledgers.enlist(&home_id, worker_id.clone()));
         }
         let worker = app

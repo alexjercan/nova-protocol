@@ -89,11 +89,12 @@ pub mod prelude {
     pub use super::{
         detail::{
             SHIPS_DISMISS, SHIPS_HIRE, SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM, SHIPS_INFO,
-            SHIPS_ORDER_PREFIX, SHIPS_ORE, SHIPS_STATION, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
+            SHIPS_ORDER_PREFIX, SHIPS_ORE_PREFIX, SHIPS_STATION, SHIPS_SWITCH,
+            SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
         targets::{
-            SHIPS_TARGET_ADD, SHIPS_TARGET_ADD_ROW_PREFIX, SHIPS_TARGET_PREFIX,
+            KEEP_ADD_COUNT, SHIPS_TARGETS, SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX,
             SHIPS_TARGET_REMOVE_PREFIX,
         },
         view::{ShipJobFilterType, ShipKeyType},
@@ -222,8 +223,7 @@ pub(crate) struct ShipsTableScroll;
 #[derive(Component)]
 pub(crate) struct ShipsDetail;
 
-/// A scrolling viewport of the pane: the table, the detail, or a trader's
-/// Add item list in the detail.
+/// A scrolling viewport of the pane: the table or the detail.
 #[derive(Component)]
 pub(crate) struct ShipsScroll;
 
@@ -291,7 +291,7 @@ pub(crate) fn update_ships_view(
         Res<InterfacePaneType>,
         Res<InterfaceIcons>,
     ),
-    (q_typing, q_rename): (TypingTarget, RenameEdits),
+    (q_typing, q_rename, q_popups): (TypingTarget, RenameEdits, Query<(), With<PopupRoot>>),
     mut settle: MessageWriter<StationLedgerCommand>,
     mut q_parts: ParamSet<(
         Query<Entity, With<ShipsHead>>,
@@ -375,10 +375,13 @@ pub(crate) fn update_ships_view(
     }
     // A rebuild would drop what the player is typing into a Target field,
     // and a name typed into the shown ship's Name field and the press on its
-    // Rename.
+    // Rename. An open option list, such as Add item's, names the detail
+    // entity its pick goes to, so a rebuild under it would lose the pick.
     let same_ship = runtime.view.detail.as_ref().map(|shown| &shown.row.key)
         == detail.as_ref().map(|next| &next.row.key);
-    let typing = !q_typing.is_empty() || (same_ship && editing(&q_rename, RenamePlaceType::Ships));
+    let typing = !q_typing.is_empty()
+        || !q_popups.is_empty()
+        || (same_ship && editing(&q_rename, RenamePlaceType::Ships));
     if runtime.view.detail != detail && !typing {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
@@ -737,36 +740,19 @@ fn on_ships_row(
     }
 }
 
-/// Wheel-scroll the viewport under the pointer: the table, the detail, or
-/// a trader's Add item list. The list stands inside the detail. A list that
-/// overflows takes the wheel over it, even at its end, so the detail around
-/// it stays put; a list that fits passes the wheel to the detail, so it is
-/// no dead spot in a detail that still scrolls.
+/// Wheel-scroll the viewport under the pointer: the table or the detail.
 pub(crate) fn scroll_ships_pane(
     mut wheel: MessageReader<MouseWheel>,
-    mut q_panel: Query<
-        (
-            &mut ScrollPosition,
-            Option<&ComputedNode>,
-            &Hovered,
-            Has<ShipsDetail>,
-        ),
-        With<ShipsScroll>,
-    >,
+    mut q_panel: Query<(&mut ScrollPosition, Option<&ComputedNode>, &Hovered), With<ShipsScroll>>,
 ) {
     let dy: f32 = wheel.read().map(|ev| wheel_delta(ev).y).sum();
     if dy == 0.0 {
         return;
     }
-    // The detail is hovered too while the pointer is over the list in it.
-    let inner = q_panel
-        .iter()
-        .any(|(_, node, hovered, detail)| hovered.get() && !detail && max_scroll_y(node) > 0.0);
-    for (mut scroll, node, hovered, detail) in &mut q_panel {
-        if !hovered.get() || (inner && detail) {
-            continue;
+    for (mut scroll, node, hovered) in &mut q_panel {
+        if hovered.get() {
+            scroll.0.y = (scroll.0.y - dy).clamp(0.0, max_scroll_y(node));
         }
-        scroll.0.y = (scroll.0.y - dy).clamp(0.0, max_scroll_y(node));
     }
 }
 

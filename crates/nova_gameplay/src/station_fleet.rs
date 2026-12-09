@@ -161,7 +161,7 @@ pub enum WorkerRunType {
 
 /// The ore a [`WorkerRunType::Mine`] worker cuts. A station the player owns
 /// keeps it on its books per ship: Mine on the Ships pane starts on
-/// [`Self::Nearest`], and a miner's Ore select changes it.
+/// [`Self::Nearest`], and a miner's Ore list changes it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum MineOreType {

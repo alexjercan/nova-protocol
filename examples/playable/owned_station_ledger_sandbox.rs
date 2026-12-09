@@ -274,16 +274,12 @@ fn land_the_fixture(world: &mut World) {
     ));
     let now = world.resource::<WorldClock>().play_seconds;
     let mut ledgers = world.resource_mut::<StationLedgers>();
-    ledgers.open(
-        home_id.clone(),
-        StationLedger::open(
-            now,
-            BTreeMap::from([
-                (ItemDesignId::from(TRADE_ITEM), HOME_KEEPS),
-                (ItemDesignId::from(KEPT_ITEM), KEPT_COUNT),
-            ]),
-        ),
-    );
+    let mut ledger = StationLedger::open(now);
+    ledger.keep = BTreeMap::from([
+        (ItemDesignId::from(TRADE_ITEM), HOME_KEEPS),
+        (ItemDesignId::from(KEPT_ITEM), KEPT_COUNT),
+    ]);
+    ledgers.open(home_id.clone(), ledger);
     ledgers.enlist(&home_id, body_id(TRADER_ID));
     world.resource_mut::<Staging>().landed = true;
     info!("owned_station_ledger_sandbox: HOME is yours and its books are open");

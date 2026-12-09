@@ -162,7 +162,7 @@ fn a_frozen_miner_pays_one_fee_per_run_and_brings_each_load_home() {
         tree: &NO_TREE,
         table: &table,
     };
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(0.0);
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
     let mut station = hold(1_000_000, &[]);
     let mut credits = 1_000;
@@ -201,7 +201,7 @@ fn a_frozen_miner_whose_balance_runs_short_goes_idle_and_is_reported_once() {
         tree: &NO_TREE,
         table: &table,
     };
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(0.0);
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
     ledger.workers.insert(worker_id(1), record(miner_run(10)));
     let mut station = hold(1_000_000, &[]);
@@ -250,7 +250,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         tree: &NO_TREE,
         table: &table,
     };
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(0.0);
     ledger.slots[0].make = Some(rounds_recipe().id);
     let mut station = hold(1_000_000, &[(iron(), 3), (stone(), 3)]);
     let mut credits = 0;
@@ -331,7 +331,7 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
         tree: &NO_TREE,
         table: &table,
     };
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(0.0);
     ledger.slots.push(ProductionSlot::default());
     ledger.slots[0].make = Some(rounds_recipe().id);
     ledger.slots[1].make = Some(stone_rounds.id.clone());
@@ -381,7 +381,7 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
 #[test]
 fn a_station_buys_slots_at_rising_prices_past_the_list_until_the_price_leaves_u32() {
     let rule = rule();
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(0.0);
     assert_eq!(ledger.slots, vec![ProductionSlot::default()]);
 
     let mut balance = 9_999;
@@ -410,7 +410,7 @@ fn a_station_buys_slots_at_rising_prices_past_the_list_until_the_price_leaves_u3
         ..rule
     };
     let mut balance = u32::MAX;
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(0.0);
     ledger.slots = vec![ProductionSlot::default(); 3];
     assert_eq!(top.next_slot_price_cr(ledger.slots.len()), None);
     assert!(
@@ -431,7 +431,7 @@ fn a_live_settle_starts_no_run_and_settles_to_the_exact_play_second() {
         tree: &NO_TREE,
         table: &table,
     };
-    let mut ledger = StationLedger::open(10.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(10.0);
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
     let mut station = hold(1_000_000, &[]);
     let mut credits = 1_000;
@@ -532,7 +532,7 @@ fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
         table: &table,
     };
     let open = || {
-        let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+        let mut ledger = StationLedger::open(0.0);
         ledger.slots[0].make = Some(quick_rounds_recipe().id);
         (ledger, hold(100_000_000, &[(iron(), 200), (stone(), 200)]))
     };
@@ -586,7 +586,7 @@ fn a_settle_with_a_clock_that_ran_backwards_panics() {
     let items = test_items();
     let recipes = GameRecipes::default();
     let table = table();
-    let mut ledger = StationLedger::open(100.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(100.0);
     settle_ledger(
         &mut ledger,
         &mut hold(1_000, &[]),
@@ -619,7 +619,8 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
     };
     // The station keeps 5 iron and 10 rations; it holds 25 iron and none.
     let rations: ItemDesignId = ItemRoleType::Rations.into();
-    let mut ledger = StationLedger::open(0.0, BTreeMap::from([(iron(), 5), (rations.clone(), 10)]));
+    let mut ledger = StationLedger::open(0.0);
+    ledger.keep = BTreeMap::from([(iron(), 5), (rations.clone(), 10)]);
     ledger.markets.insert(
         market_id(),
         MarketMemory {
@@ -682,7 +683,8 @@ fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
     // The list holds iron at 5 only. The station holds 25 iron and 30
     // stone; the market keeps both and holds 20 rations.
     let rations: ItemDesignId = ItemRoleType::Rations.into();
-    let mut ledger = StationLedger::open(0.0, BTreeMap::from([(iron(), 5)]));
+    let mut ledger = StationLedger::open(0.0);
+    ledger.keep = BTreeMap::from([(iron(), 5)]);
     ledger.markets.insert(
         market_id(),
         MarketMemory {
@@ -747,7 +749,7 @@ fn a_run_in_flight_at_the_thaw_yields_at_once() {
         tree: &NO_TREE,
         table: &table,
     };
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(0.0);
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
     let mut station = hold(1_000_000, &[]);
     let mut credits = 1_000;
@@ -802,10 +804,9 @@ fn station_id() -> GeneratedBodyId {
     GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "station", 0)
 }
 
-/// A live station the player owns opens its books with its market's target
-/// and each other item it holds at zero as its target list; a transfer
-/// moves the player's credits into its balance and back; KEEP, Ignore, MAKE
-/// change its books; a bad command changes nothing.
+/// A live station the player owns opens its books with an empty target list;
+/// a transfer moves the player's credits into its balance and back; KEEP,
+/// Ignore, MAKE change its books; a bad command changes nothing.
 #[test]
 fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere() {
     let mut app = ledger_app(0.0);
@@ -837,7 +838,8 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
     let books = app.world().resource::<StationLedgers>().get(&station_id());
     assert_eq!(
         books.map(|ledger| ledger.keep.clone()),
-        Some(BTreeMap::from([(iron(), 7), (stone(), 0)]))
+        Some(BTreeMap::new()),
+        "a bought station's target list starts empty"
     );
     assert!(app
         .world_mut()
@@ -925,7 +927,7 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
 fn a_destroyed_station_closes_its_books_and_a_destroyed_worker_leaves_them() {
     let mut app = ledger_app(0.0);
     let mut ledgers = StationLedgers::default();
-    ledgers.open(station_id(), StationLedger::open(0.0, BTreeMap::new()));
+    ledgers.open(station_id(), StationLedger::open(0.0));
     ledgers.enlist(&station_id(), worker_id(0));
     ledgers.enlist(&station_id(), worker_id(1));
     app.insert_resource(ledgers);
@@ -1502,10 +1504,7 @@ fn job_idle_on_a_frozen_worker_yields_its_run_and_pays_no_fee_after() {
     ));
     {
         let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
-        ledgers.open(
-            frozen_station.clone(),
-            StationLedger::open(0.0, BTreeMap::new()),
-        );
+        ledgers.open(frozen_station.clone(), StationLedger::open(0.0));
         ledgers
             .get_mut(&frozen_station)
             .unwrap()
@@ -1751,10 +1750,7 @@ fn move_of_a_frozen_worker_yields_its_run_home_and_moves_it_on_the_books() {
     app.update();
     {
         let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
-        ledgers.open(
-            frozen_station.clone(),
-            StationLedger::open(0.0, BTreeMap::new()),
-        );
+        ledgers.open(frozen_station.clone(), StationLedger::open(0.0));
         ledgers
             .get_mut(&frozen_station)
             .unwrap()
@@ -1825,10 +1821,7 @@ fn release_takes_a_live_worker_into_the_fleet_on_its_free_side() {
     app.update();
     {
         let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
-        ledgers.open(
-            frozen_station.clone(),
-            StationLedger::open(0.0, BTreeMap::new()),
-        );
+        ledgers.open(frozen_station.clone(), StationLedger::open(0.0));
         ledgers.enlist(&frozen_station, worker_id(2));
     }
     let release = |station: GeneratedBodyId, worker: u32| StationLedgerCommand::Release {

@@ -322,13 +322,9 @@ fn land_the_fixture(world: &mut World) {
     ));
     let now = world.resource::<WorldClock>().play_seconds;
     let mut ledgers = world.resource_mut::<StationLedgers>();
-    ledgers.open(
-        home_id.clone(),
-        StationLedger::open(
-            now,
-            BTreeMap::from([(ItemDesignId::from(TRADE_ITEM), HOME_KEEPS)]),
-        ),
-    );
+    let mut ledger = StationLedger::open(now);
+    ledger.keep = BTreeMap::from([(ItemDesignId::from(TRADE_ITEM), HOME_KEEPS)]);
+    ledgers.open(home_id.clone(), ledger);
     assert!(
         ledgers.enlist(&home_id, body_id(TRADER_ID)),
         "station ledger fee: the books are open"

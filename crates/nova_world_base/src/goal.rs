@@ -598,10 +598,7 @@ mod tests {
         let booked = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_ship", 0);
         let unbooked = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_ship", 0);
         let mut ledgers = StationLedgers::default();
-        ledgers.open(
-            owned_station.clone(),
-            StationLedger::open(0.0, BTreeMap::new()),
-        );
+        ledgers.open(owned_station.clone(), StationLedger::open(0.0));
         ledgers.enlist(&owned_station, booked.clone());
 
         let mut app = App::new();

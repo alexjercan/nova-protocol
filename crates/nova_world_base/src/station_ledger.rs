@@ -51,8 +51,7 @@
 //! it changes nothing.
 //!
 //! A ledger opens when a station turns owned ([`open_owned_ledgers`]) with
-//! one empty production slot and a target list of the station's market
-//! targets plus each other item it holds at zero, and
+//! one empty production slot and an empty target list, and
 //! closes when the station is destroyed. The station hands its workers over
 //! as it opens: each worker assigned to it, live or frozen, joins the books
 //! ([`StationLedgers::enlist`]), and a worker the player
@@ -216,13 +215,13 @@ pub struct StationLedger {
 
 impl StationLedger {
     /// A ledger opened at `now` with no worker, one empty production slot
-    /// and `keep` as its target list.
-    pub fn open(now: f64, keep: BTreeMap<ItemDesignId, u32>) -> Self {
+    /// and an empty target list.
+    pub fn open(now: f64) -> Self {
         Self {
             settled_at: now,
             workers: BTreeMap::new(),
             slots: vec![ProductionSlot::default()],
-            keep,
+            keep: BTreeMap::new(),
             markets: BTreeMap::new(),
         }
     }
@@ -1332,12 +1331,11 @@ type OwnedStations<'w, 's> = Query<
 >;
 
 /// Open a ledger for each station that turned owned and has none: no MAKE
-/// recipe, its market's targets plus each other item it holds at zero as its
-/// target list, and its workers handed over. Every live or frozen ship assigned
-/// to the station joins the books. A fleet escort the player hired from it ends
-/// its hire and stays in the fleet as the player's own ship, off the station's
-/// roster. A station whose books are open already, as a fixture opens them,
-/// hands nothing over again.
+/// recipe, an empty target list, and its workers handed over. Every live or
+/// frozen ship assigned to the station joins the books. A fleet escort the
+/// player hired from it ends its hire and stays in the fleet as the player's
+/// own ship, off the station's roster. A station whose books are open
+/// already, as a fixture or a Load opens them, hands nothing over again.
 ///
 /// # Panics
 ///
@@ -1351,10 +1349,7 @@ pub(crate) fn open_owned_ledgers(
     mut commands: Commands,
     clock: Res<WorldClock>,
     mut ledgers: ResMut<StationLedgers>,
-    stations: Query<
-        (&GeneratedBodyId, Option<&TraderMarket>, &ShipInventory),
-        (Added<OwnedStationMarker>, With<StationMarker>),
-    >,
+    stations: Query<&GeneratedBodyId, (Added<OwnedStationMarker>, With<StationMarker>)>,
     workers: Query<
         (
             Entity,
@@ -1366,17 +1361,8 @@ pub(crate) fn open_owned_ledgers(
     >,
     frozen: Option<Res<FrozenSectors>>,
 ) {
-    for (id, market, hold) in &stations {
-        // The list starts as what the station traded by: its market's
-        // targets, and each other item it holds at zero, so the buy changes
-        // no trade.
-        let mut keep = market
-            .map(|market| market.target.clone())
-            .unwrap_or_default();
-        for (item, _) in hold.stacks() {
-            keep.entry(item.clone()).or_insert(0);
-        }
-        let opened = ledgers.open(id.clone(), StationLedger::open(clock.play_seconds, keep));
+    for id in &stations {
+        let opened = ledgers.open(id.clone(), StationLedger::open(clock.play_seconds));
         if !opened {
             continue;
         }

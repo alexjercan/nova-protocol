@@ -377,8 +377,6 @@ pub fn apply_hull_renames(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use nova_events::prelude::SectorCoord;
     use nova_gameplay::prelude::{
         HireContract, PlayerFleetMarker, PlayerSpaceshipMarker, StationAssignment, WorkerRunType,
@@ -522,7 +520,7 @@ mod tests {
         };
         app.insert_resource(frozen_cell(&station, 0, &[(own.clone(), assignment)]));
         let mut ledgers = StationLedgers::default();
-        ledgers.open(station.clone(), StationLedger::open(0.0, BTreeMap::new()));
+        ledgers.open(station.clone(), StationLedger::open(0.0));
         ledgers.enlist(&station, own.clone());
         app.insert_resource(ledgers);
 

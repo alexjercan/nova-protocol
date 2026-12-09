@@ -19,9 +19,10 @@
 //!   [`OUT_OF_SECTOR`] while it is frozen with its sector and
 //!   [`FLEET_FULL`](super::FLEET_FULL) while the fleet is full. While the
 //!   player owns two stations or more, Station moves it to another
-//!   ([`StationLedgerCommand::Move`]). A miner's Ore, Nearest or an ore a
-//!   rock in reach of its station yields, changes the target; a trader's
-//!   Trade targets (`targets`) follow.
+//!   ([`StationLedgerCommand::Move`]). A miner's Ore list, Nearest then each
+//!   ore a rock in reach of its station yields, changes the target; a kept
+//!   ore with no rock in reach shows off. A trader's Trade targets
+//!   (`targets`) follow.
 //! - A ship in the fleet: a station job homes it on that run at the nearest
 //!   owned station ([`StationLedgerCommand::Assign`]), off with the hover
 //!   [`NEEDS_STATION`] while the player owns none. Order, Follow or Hold,
@@ -34,7 +35,11 @@
 //!   asks once: a confirm and a cancel take its place, and the confirm raises
 //!   [`WorkerDealCommand`], whose handler plans the deal again.
 
-use bevy::{prelude::*, ui_widgets::Activate};
+use bevy::{
+    picking::hover::Hovered,
+    prelude::*,
+    ui_widgets::{Activate, Button},
+};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::{SoundBank, UiSfx};
@@ -74,8 +79,13 @@ pub const SHIPS_SWITCH: &str = "ShipsSwitch";
 pub const SHIPS_INFO: &str = "ShipsInfo";
 /// The name prefix of a ship's Job option; its word follows.
 pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
-/// The name of a miner's Ore select.
-pub const SHIPS_ORE: &str = "ShipsOre";
+/// The name prefix of a row of a miner's Ore list; `Nearest` or the ore's
+/// item id follows.
+pub const SHIPS_ORE_PREFIX: &str = "ShipsOre-";
+/// The note of the Ore list's Nearest row.
+const NEAREST_NOTE: &str = "Nearest rock of any ore";
+/// The note and hover of an Ore list row with no rock in reach.
+const NO_ROCK: &str = "No rock in reach";
 
 /// The hull a row's title renames: a ship of the player's own, never a hire
 /// or an offer.
@@ -445,7 +455,7 @@ fn spawn_station_select(
 }
 
 /// A station ship: its Job, Station while the player owns two
-/// stations or more, Ore on Mine, and a trader's Trade targets.
+/// stations or more, a miner's Ore list, and a trader's Trade targets.
 fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &InterfaceIcons) {
     let ShipRowKindType::Worker {
         station,
@@ -504,65 +514,89 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
                 spawn_station_select(line, station, worker, stations);
             });
         }
-        if let Some(ores) = ores {
-            block.spawn(start_row()).with_children(|line| {
-                spawn_ore_select(line, station, worker, ores, icons);
-            });
-        }
     });
+    if let Some(ores) = ores {
+        spawn_ore_list(panel, station, worker, ores, icons);
+    }
     if let Some(targets) = targets {
         spawn_targets(panel, targets, icons);
     }
 }
 
-/// Ore: a station miner's Ore select, Nearest and each ore in reach of its
-/// station with its item glyph in the ore's own tone, the ore its books
-/// keep picked; another pick with a rock in reach raises its
+/// Ore: a station miner's Ore list, one row per option of `ores`: Nearest
+/// first, then each ore with its item glyph in the ore's own tone. The row
+/// of the ore its books keep is lit and sends nothing; a kept ore with no
+/// rock in reach is off, dim, and sends nothing; any other row raises its
 /// [`StationLedgerCommand::Ore`].
-fn spawn_ore_select(
-    line: &mut ChildSpawnerCommands,
+pub(super) fn spawn_ore_list(
+    panel: &mut ChildSpawnerCommands,
     station: &GeneratedBodyId,
     worker: &GeneratedBodyId,
     ores: &OreChoice,
     icons: &InterfaceIcons,
 ) {
-    spawn_row_label(line, "Ore");
-    let options = ores
-        .options
-        .iter()
-        .map(|option| {
-            let icon = option.icon.map(|(category, tone)| SelectIcon {
-                image: icons.category(category),
-                tone,
+    panel.spawn(block()).with_children(|block| {
+        block.spawn(block_header("Ore", ""));
+        block
+            .spawn(Node {
+                flex_direction: FlexDirection::Column,
+                ..default()
+            })
+            .with_children(|list| {
+                for (index, option) in ores.options.iter().enumerate() {
+                    let key = match &option.ore {
+                        MineOreType::Nearest => "Nearest".to_string(),
+                        MineOreType::Ore(id) => id.to_string(),
+                    };
+                    let ink = if option.open {
+                        UiColorType::Text
+                    } else {
+                        UiColorType::TextMuted
+                    };
+                    let mut row =
+                        list.spawn((Name::new(format!("{SHIPS_ORE_PREFIX}{key}")), list_row()));
+                    if index == ores.chosen {
+                        row.insert(Selected);
+                    }
+                    if !option.open {
+                        row.insert(Tooltip(NO_ROCK.to_string()));
+                    } else if index != ores.chosen {
+                        row.insert((Button, Hovered::default(), ButtonCueType::Owned))
+                            .observe(raise_clicked(StationLedgerCommand::Ore {
+                                station: station.clone(),
+                                worker: worker.clone(),
+                                ore: option.ore.clone(),
+                            }));
+                    }
+                    row.with_children(|cells| {
+                        if let Some((category, tone)) = option.icon {
+                            let tone = if option.open { tone } else { ink };
+                            cells.spawn(cell_icon(icons.category(category), tone));
+                        }
+                        cells.spawn((
+                            text_toned(option.label.clone(), TextRole::Body, ink),
+                            Node {
+                                flex_grow: 1.0,
+                                ..default()
+                            },
+                            Pickable::IGNORE,
+                        ));
+                        let note = match (&option.ore, option.open) {
+                            (_, false) => NO_ROCK,
+                            (MineOreType::Nearest, true) => NEAREST_NOTE,
+                            (MineOreType::Ore(_), true) => "",
+                        };
+                        if !note.is_empty() {
+                            cells.spawn((
+                                text(note, TextRole::Label),
+                                TextLayout::new(Justify::Right, LineBreak::NoWrap),
+                                Pickable::IGNORE,
+                            ));
+                        }
+                    });
+                }
             });
-            (option.label.clone(), icon)
-        })
-        .collect();
-    let picks: Vec<Option<MineOreType>> = ores
-        .options
-        .iter()
-        .map(|option| option.open.then(|| option.ore.clone()))
-        .collect();
-    let (station, worker, chosen) = (station.clone(), worker.clone(), ores.chosen);
-    line.spawn((
-        Name::new(SHIPS_ORE),
-        select_icons(options, ores.chosen, MENU_POPUP_Z),
-    ))
-    .observe(
-        move |change: On<SelectChanged>, mut writer: MessageWriter<StationLedgerCommand>| {
-            if change.chosen == chosen {
-                return;
-            }
-            let Some(Some(ore)) = picks.get(change.chosen) else {
-                return;
-            };
-            writer.write(StationLedgerCommand::Ore {
-                station: station.clone(),
-                worker: worker.clone(),
-                ore: ore.clone(),
-            });
-        },
-    );
+    });
 }
 
 /// Hire of the hired escort `escort`: Dismiss.

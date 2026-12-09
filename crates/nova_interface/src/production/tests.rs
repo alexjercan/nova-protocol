@@ -55,7 +55,7 @@ fn hold(capacity_g: u32, stacks: &[(ItemDesignId, u32)]) -> ShipInventory {
 
 /// Books whose slots run `makes` in order, settled at 0 s.
 fn ledger(makes: &[Option<&RecipeDesign>]) -> StationLedger {
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+    let mut ledger = StationLedger::open(0.0);
     ledger.slots = makes
         .iter()
         .map(|make| ProductionSlot {

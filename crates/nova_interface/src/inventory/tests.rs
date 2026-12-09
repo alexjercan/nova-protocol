@@ -1670,8 +1670,6 @@ fn the_verb_is_disabled_while_the_move_would_be_refused() {
 /// and reads only: its rows show, and they offer no verb.
 #[test]
 fn a_station_the_player_owns_away_is_a_read_only_source() {
-    use std::collections::BTreeMap;
-
     use nova_events::prelude::{GeneratedBodyId, SectorCoord};
     use nova_world_base::prelude::{StationLedger, StationLedgers};
 
@@ -1679,7 +1677,7 @@ fn a_station_the_player_owns_away_is_a_read_only_source() {
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
     let home = GeneratedBodyId::new(SectorCoord::ORIGIN, "home", 0);
     let mut ledgers = StationLedgers::default();
-    ledgers.open(home.clone(), StationLedger::open(0.0, BTreeMap::new()));
+    ledgers.open(home.clone(), StationLedger::open(0.0));
     rig.app.insert_resource(ledgers);
     rig.app.world_mut().spawn((
         SpaceshipRootMarker,

@@ -1,4 +1,4 @@
-//! miner_ore_sandbox: a miner's Ore select by hand, docked at SHOP with
+//! miner_ore_sandbox: a miner's Ore list by hand, docked at SHOP with
 //! HOME, a station you own 4 km off, and rocks of three ores near HOME.
 //!
 //! The void is `shared/ships_stations_void.rs`'s base cast, whose module doc
@@ -13,15 +13,16 @@
 //! What to try:
 //!
 //! 1. `Tab`, then the Ships tab: pick the Home Lighter. Its Job is Patrol and
-//!    no Ore row shows. Pick Mine: the Ore row shows under Job on Nearest,
+//!    no Ore list shows. Pick Mine: the Ore list shows under Job on Nearest,
 //!    and the Lighter cuts at the carbon rock, the nearest;
-//! 2. open Ore: Nearest, then Carbon ore, Iron ore and Water ice, each with
-//!    the Raw glyph in its own tone. Pick Iron ore: the Lighter cuts at the
-//!    nearer metal rock. Click the lit Mine: nothing changes;
-//! 3. pick Job Idle: no Ore row shows. Pick Mine again: Ore is back on
+//! 2. read Ore, a list of rows: Nearest, then Carbon ore, Iron ore and Water
+//!    ice, each ore with the Raw glyph in its own tone, the kept ore lit. Click
+//!    Iron ore: the Lighter cuts at the nearer metal rock. Click the lit Iron
+//!    ore row, then the lit Mine: nothing changes;
+//! 3. pick Job Idle: no Ore list shows. Pick Mine again: Ore is back on
 //!    Nearest and the Lighter cuts at the carbon rock. Pick Iron ore again;
 //! 4. shoot the nearer metal rock to pieces: the Lighter takes the far one.
-//!    Shoot that too: its Job turns Idle and no Ore row shows. It never
+//!    Shoot that too: its Job turns Idle and no Ore list shows. It never
 //!    takes the carbon or the ice rock;
 //! 5. pick Mine: it starts on Nearest and cuts at the carbon rock.
 //!
@@ -30,17 +31,19 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk picks the Home Lighter and finds no Ore row on Patrol; clicks Job
+//! walk picks the Home Lighter and finds no Ore list on Patrol; clicks Job
 //! Mine and asserts one Nearest order, the run at the carbon rock and the Ore
-//! row; reads the Ore select's options, icons and tones; opens it by a click
-//! in each theme; clicks Iron ore and asserts the run cuts at the nearer metal
-//! rock; clicks the lit Mine and asserts the click lands, raises no order and
-//! keeps Iron ore and the run; clicks Job Idle and asserts the books keep Iron
-//! ore with no Ore row, then Job Mine and asserts the one click raises a
+//! list; reads the Ore list's rows in order, their icons, tones and buttons
+//! and the one lit row; clicks the lit Nearest row and asserts no order and
+//! the books and run unchanged; clicks Iron ore and asserts one Iron order,
+//! the lit row on Iron ore and the run at the nearer metal rock; clicks the
+//! lit Mine and asserts the click lands, raises no order and keeps Iron ore
+//! and the run; clicks Job Idle and asserts the books keep Iron
+//! ore with no Ore list, then Job Mine and asserts the one click raises a
 //! Nearest order and the run cuts at the carbon rock; picks Iron ore again;
 //! closes the interface, removes the nearer metal rock and asserts the run
 //! moves to the far one; removes that, asserts the run turns Idle, and opens
-//! the pane again to assert no Ore row with Mine on; clicks Mine and asserts a
+//! the pane again to assert no Ore list with Mine on; clicks Mine and asserts a
 //! Nearest order, the run at the carbon rock and no `Choose ore` text in the
 //! UI. With `NOVA_CAPTURE=1` it shoots `mineore-open`, `mineore-picked`,
 //! `mineore-lit`, `mineore-idle`, `mineore-mine`, `mineore-again`,
@@ -68,7 +71,7 @@ use ships_stations_void::{body_id, staged, Staging, VoidExtras};
 #[command(name = "miner_ore_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "A miner's Ore select by hand: a station you own with rocks of three ores near it",
+    about = "A miner's Ore list by hand: a station you own with rocks of three ores near it",
     long_about = None
 )]
 struct Cli;
@@ -195,13 +198,13 @@ mod smoke {
         nova_interface::{
             pane::InterfacePaneType,
             ships::prelude::{
-                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_ORE, SHIPS_ROW_PREFIX,
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_ORE_PREFIX, SHIPS_ROW_PREFIX,
                 SHIPS_WORKER_JOB_PREFIX,
             },
         },
     };
     use nova_ui::{
-        prelude::{Select, SelectIcons, Selected, Tooltip},
+        prelude::{Selected, ThemedImageTint, Tooltip},
         theme::{ActiveUiTheme, SelectedUiTheme, UiColorType},
     };
     use ships_stations_void::{HOME_ID, HOME_WORKER_IDS};
@@ -309,7 +312,7 @@ mod smoke {
 
     /// One click on Job Mine put the Lighter on Nearest: one Nearest order
     /// and no other, the books on Nearest, the run at the carbon rock, Mine
-    /// lit and the Ore row on Nearest.
+    /// lit and the Ore list on Nearest.
     fn assert_mine_on_nearest(world: &mut World, from: &str, in_reach: &[&str]) {
         let heard = world.resource::<Heard>();
         let mine = format!("{SHIPS_WORKER_JOB_PREFIX}Mine");
@@ -331,15 +334,15 @@ mod smoke {
             lighter_ore(world)
         );
         assert!(
-            lit(world, "Mine") && !lit(world, "Idle") && up(world, SHIPS_ORE),
-            "miner_ore_sandbox: Mine is lit and the Ore row shows after Mine from {from}"
+            lit(world, "Mine") && !lit(world, "Idle") && ore_list_up(world),
+            "miner_ore_sandbox: Mine is lit and the Ore list shows after Mine from {from}"
         );
-        assert_ore_select(world, in_reach, 0);
+        assert_ore_list(world, in_reach, "Nearest");
         assert_no_choose_ore(world);
         let row = texts_under(world, &format!("{SHIPS_ROW_PREFIX}Home Lighter"));
         info!(
             "miner_ore_sandbox: PASS one click on Mine from {from}: a Nearest order, the books on \
-             Nearest, the run at the carbon rock, the Ore row, no Choose ore; row {row:?}"
+             Nearest, the run at the carbon rock, the Ore list, no Choose ore; row {row:?}"
         );
     }
 
@@ -378,11 +381,6 @@ mod smoke {
             .map(|(entity, _)| entity)
     }
 
-    /// A node named `name` is up.
-    fn up(world: &mut World, name: &str) -> bool {
-        ui_entity(world, name).is_some()
-    }
-
     /// The Job option `job` is lit.
     fn lit(world: &mut World, job: &str) -> bool {
         let option = format!("{SHIPS_WORKER_JOB_PREFIX}{job}");
@@ -417,36 +415,128 @@ mod smoke {
             .expect("the item is in the catalogue")
     }
 
-    /// The name of the open Ore list's row `label`.
-    fn option(label: &str) -> String {
-        format!("Select Option {label}")
+    /// The name of the Ore list's row for `key`: `Nearest` or an item id.
+    fn ore_row(key: &str) -> String {
+        format!("{SHIPS_ORE_PREFIX}{key}")
     }
 
-    /// The Ore select lists Nearest, then the ores `in_reach` by item name,
-    /// each with an icon, Nearest without one, and picks `chosen`.
-    fn assert_ore_select(world: &mut World, in_reach: &[&str], chosen: usize) {
-        let ore = ui_entity(world, SHIPS_ORE).expect("the Ore select is up");
-        let mut want: Vec<String> = in_reach.iter().map(|id| item_name(world, id)).collect();
-        want.sort();
-        want.insert(0, "Nearest".to_string());
-        let select = world.get::<Select>(ore).expect("Ore is a select");
+    /// The Ore list's rows in tree order, as (key, node). Empty when no Ore
+    /// list is up.
+    fn ore_rows(world: &mut World) -> Vec<(String, Entity)> {
+        let mut named = world.query::<(Entity, &Name)>();
+        let Some(first) = named
+            .iter(world)
+            .find(|(_, name)| name.starts_with(SHIPS_ORE_PREFIX))
+            .map(|(entity, _)| entity)
+        else {
+            return Vec::new();
+        };
+        let list = world
+            .get::<ChildOf>(first)
+            .expect("an Ore row sits in the Ore list")
+            .parent();
+        let Some(children) = world.get::<Children>(list) else {
+            return Vec::new();
+        };
+        children
+            .iter()
+            .filter_map(|child| {
+                let name = world.get::<Name>(child)?;
+                Some((name.strip_prefix(SHIPS_ORE_PREFIX)?.to_string(), child))
+            })
+            .collect()
+    }
+
+    /// An Ore list is up.
+    fn ore_list_up(world: &mut World) -> bool {
+        !ore_rows(world).is_empty()
+    }
+
+    /// The tone of the item glyph under the Ore row `row`, if it has one.
+    fn icon_tone(world: &World, row: Entity) -> Option<UiColorType> {
+        let mut stack = vec![row];
+        while let Some(entity) = stack.pop() {
+            if world.get::<ImageNode>(entity).is_some() {
+                if let Some(tint) = world.get::<ThemedImageTint>(entity) {
+                    return Some(tint.color);
+                }
+            }
+            if let Some(children) = world.get::<Children>(entity) {
+                stack.extend(children.iter());
+            }
+        }
+        None
+    }
+
+    /// The Ore list holds Nearest, then the ores `in_reach` by item name, in
+    /// that order; each ore shows its glyph in its own tone, Nearest none; the
+    /// one lit row is `kept`, with no button; every other row is a button and
+    /// none is off.
+    fn assert_ore_list(world: &mut World, in_reach: &[&str], kept: &str) {
+        let mut ores: Vec<(String, &str)> = in_reach
+            .iter()
+            .map(|id| (item_name(world, id), *id))
+            .collect();
+        ores.sort();
+        let mut want_keys = vec!["Nearest".to_string()];
+        want_keys.extend(ores.iter().map(|(_, id)| id.to_string()));
+        let mut want_labels = vec!["Nearest".to_string()];
+        want_labels.extend(ores.iter().map(|(name, _)| name.clone()));
+        let rows = ore_rows(world);
+        let keys: Vec<String> = rows.iter().map(|(key, _)| key.clone()).collect();
         assert_eq!(
-            select.options, want,
-            "miner_ore_sandbox: Ore lists Nearest, then each ore in reach by name"
+            keys, want_keys,
+            "miner_ore_sandbox: the Ore list holds Nearest, then each ore in reach by name"
         );
+        let labels: Vec<String> = rows
+            .iter()
+            .map(|(key, _)| {
+                texts_under(world, &ore_row(key))
+                    .into_iter()
+                    .next()
+                    .unwrap_or_default()
+            })
+            .collect();
         assert_eq!(
-            select.chosen, chosen,
-            "miner_ore_sandbox: Ore picks the run's ore"
+            labels, want_labels,
+            "miner_ore_sandbox: each Ore row is labelled with its ore's item name"
         );
-        let icons = world.get::<SelectIcons>(ore).expect("Ore shows item icons");
-        let iconed: Vec<bool> = icons.0.iter().map(Option::is_some).collect();
-        let mut icons_wanted = vec![true; want.len()];
-        icons_wanted[0] = false;
+        let lit_keys: Vec<&str> = rows
+            .iter()
+            .filter(|(_, row)| world.entity(*row).contains::<Selected>())
+            .map(|(key, _)| key.as_str())
+            .collect();
         assert_eq!(
-            iconed, icons_wanted,
-            "miner_ore_sandbox: each ore shows its item icon, Nearest none"
+            lit_keys,
+            [kept],
+            "miner_ore_sandbox: the one lit Ore row is the kept ore"
         );
-        let tones: Vec<UiColorType> = icons.0.iter().flatten().map(|icon| icon.tone).collect();
+        for (key, row) in &rows {
+            let entity = world.entity(*row);
+            assert_eq!(
+                entity.contains::<bevy::ui_widgets::Button>(),
+                key != kept,
+                "miner_ore_sandbox: Ore row {key} is a button unless it is the lit one"
+            );
+            assert!(
+                !entity.contains::<Tooltip>(),
+                "miner_ore_sandbox: Ore row {key} is in reach, so it is not off"
+            );
+        }
+        let nearest_texts = texts_under(world, &ore_row("Nearest"));
+        assert!(
+            nearest_texts
+                .iter()
+                .any(|text| text == "Nearest rock of any ore"),
+            "miner_ore_sandbox: Nearest notes its rule, {nearest_texts:?}"
+        );
+        let tones: Vec<Option<UiColorType>> =
+            rows.iter().map(|(_, row)| icon_tone(world, *row)).collect();
+        assert!(
+            tones[0].is_none() && tones[1..].iter().all(Option::is_some),
+            "miner_ore_sandbox: each ore shows its glyph, Nearest none, {tones:?}"
+        );
+        let tones: Vec<UiColorType> = tones.into_iter().flatten().collect();
         let distinct: std::collections::BTreeSet<&str> =
             tones.iter().map(|tone| tone.name()).collect();
         assert_eq!(
@@ -455,74 +545,56 @@ mod smoke {
             "miner_ore_sandbox: each ore shows its own tone, {tones:?}"
         );
         info!(
-            "miner_ore_sandbox: PASS Ore lists Nearest, then {:?} in tones {:?}, on {}",
-            &want[1..],
-            tones,
-            want[chosen]
+            "miner_ore_sandbox: PASS the Ore list holds Nearest, then {:?} in tones {:?}, lit on {kept}",
+            &want_keys[1..],
+            tones
         );
     }
 
-    /// Open the Ore list by a click and shoot it in each of [`THEMES`] as
-    /// `mineore-open-{theme}.png`. A click on Nearest, already picked,
-    /// closes it again with no new job.
-    fn shoot_open(mut script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        for (theme, tag) in THEMES {
-            let shot = format!("mineore-open-{tag}.png");
-            let wait = shot.clone();
-            script = script
-                .step(format!("miner ore sandbox: switch to {tag}"))
-                .on_enter(move |world: &mut World| {
-                    world.resource_mut::<SelectedUiTheme>().0 = theme.to_string();
-                })
-                .until(when(move |world| {
-                    world.resource::<ActiveUiTheme>().id() == theme
-                }))
-                .deadline(BEAT_SECS)
-                .add()
-                .step(format!("miner ore sandbox: settle {tag}"))
-                .until(frames(SETTLE_FRAMES))
-                .add()
-                .click_named(
-                    &format!("miner ore sandbox: open Ore in {tag}"),
-                    SHIPS_ORE,
-                    ui_node_present(option("Nearest")),
-                    BEAT_SECS,
-                )
-                .step(format!("miner ore sandbox: settle the open list in {tag}"))
-                .until(frames(SETTLE_FRAMES))
-                .add()
-                .step(format!("miner ore sandbox: shoot {shot}"))
-                .on_enter(move |world: &mut World| shoot(world, &shot))
-                .until(shot_written(&wait))
-                .deadline(SHOT_DEADLINE_SECS)
-                .add()
-                .click_named(
-                    &format!("miner ore sandbox: close Ore in {tag}"),
-                    &option("Nearest"),
-                    when(|world| {
-                        let row = option("Nearest");
-                        world.try_query::<&Name>().is_some_and(|mut names| {
-                            !names.iter(world).any(|name| name.as_str() == row)
-                        })
-                    }),
-                    BEAT_SECS,
-                )
-                .step(format!("miner ore sandbox: Nearest holds in {tag}"))
-                .on_enter(|world: &mut World| {
-                    assert!(
-                        mines(world, CARBON_ROCK, &MineOreType::Nearest),
-                        "miner_ore_sandbox: a click on the picked Nearest gives no new job"
-                    );
-                })
-                .until(frames(1))
-                .add();
-        }
-        script
-            .step("miner ore sandbox: open list back to the default theme")
-            .on_enter(|world: &mut World| {
-                *world.resource_mut::<SelectedUiTheme>() = SelectedUiTheme::default();
-            })
+    /// Click the lit Nearest row of the carbon miner: no button answers, no
+    /// order is raised and the books and the run stay on Nearest at the
+    /// carbon rock.
+    fn lit_nearest_round(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        forget(script)
+            .click_named(
+                "miner ore sandbox: click the lit Nearest row",
+                &ore_row("Nearest"),
+                pointer_released(),
+                BEAT_SECS,
+            )
+            .step("miner ore sandbox: settle the lit Nearest row")
             .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("miner ore sandbox: check the lit Nearest row")
+            .on_enter(|world: &mut World| {
+                let heard = world.resource::<Heard>();
+                assert_eq!(
+                    heard.orders,
+                    [],
+                    "miner_ore_sandbox: the lit Nearest row raises no order"
+                );
+                assert!(
+                    !heard
+                        .activated
+                        .iter()
+                        .any(|name| name.starts_with(SHIPS_ORE_PREFIX)),
+                    "miner_ore_sandbox: the lit Nearest row activates nothing, {:?}",
+                    heard.activated
+                );
+                assert!(
+                    mines(world, CARBON_ROCK, &MineOreType::Nearest),
+                    "miner_ore_sandbox: the lit Nearest row keeps Nearest and the run, run {:?}, \
+                     books {:?}",
+                    lighter_run(world),
+                    lighter_ore(world)
+                );
+                assert_ore_list(world, &ORES, "Nearest");
+                info!(
+                    "miner_ore_sandbox: PASS a click on the lit Nearest row raises no order and \
+                     keeps Nearest at the carbon rock"
+                );
+            })
+            .until(frames(1))
             .add()
     }
 
@@ -583,23 +655,19 @@ mod smoke {
         station_void::open_pane(world, InterfacePaneType::Ships);
     }
 
-    /// Open Ore and click Iron ore: the books keep Iron ore and the run cuts
-    /// at the nearer metal rock. Shot as `{shot}`.
+    /// Click Iron ore's row: one Iron order, the books keep Iron ore, the lit
+    /// row moves to it and the run cuts at the nearer metal rock. Shot as
+    /// `{shot}`.
     fn pick_iron(
         script: AutopilotPlugin<GameStates>,
         when_picked: &'static str,
         shot: &'static str,
     ) -> AutopilotPlugin<GameStates> {
-        let iron_row = option("Iron ore");
+        let iron_row = ore_row("IronOre");
+        let clicked = iron_row.clone();
         let script = forget(script)
             .click_named(
-                &format!("miner ore sandbox: open Ore {when_picked}"),
-                SHIPS_ORE,
-                ui_node_present(iron_row.clone()),
-                BEAT_SECS,
-            )
-            .click_named(
-                &format!("miner ore sandbox: pick Iron ore {when_picked}"),
+                &format!("miner ore sandbox: click Iron ore {when_picked}"),
                 &iron_row,
                 when(|world| mines(world, IRON_NEAR, &iron())),
                 BEAT_SECS,
@@ -610,11 +678,16 @@ mod smoke {
             .step(format!("miner ore sandbox: check Iron ore {when_picked}"))
             .on_enter(move |world: &mut World| {
                 assert_eq!(
+                    world.resource::<Heard>().activated,
+                    [clicked.clone()],
+                    "miner_ore_sandbox: one click, on Iron ore's row"
+                );
+                assert_eq!(
                     world.resource::<Heard>().orders,
                     [ore_order(iron())],
                     "miner_ore_sandbox: the Iron ore pick raises one order"
                 );
-                assert_ore_select(world, &ORES, 2);
+                assert_ore_list(world, &ORES, "IronOre");
                 info!(
                     "miner_ore_sandbox: PASS Iron ore {when_picked}: the books on Iron ore, the \
                      run at the nearer metal rock, past the carbon one"
@@ -661,7 +734,7 @@ mod smoke {
                     lighter_ore(world)
                 );
                 assert!(lit(world, "Mine"), "miner_ore_sandbox: Mine stays lit");
-                assert_ore_select(world, &ORES, 2);
+                assert_ore_list(world, &ORES, "IronOre");
                 info!(
                     "miner_ore_sandbox: PASS a click on the lit Mine raises no order and keeps \
                      Iron ore at the nearer metal rock"
@@ -673,7 +746,7 @@ mod smoke {
     }
 
     /// Job Idle on the Iron ore miner, then Job Mine again: Idle shows no
-    /// Ore row with Iron ore on the books, and one click on Mine goes back to
+    /// Ore list with Iron ore on the books, and one click on Mine goes back to
     /// Nearest, each state shot as `mineore-idle` and `mineore-mine`.
     fn idle_mine_round(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let (idle, mine) = (
@@ -698,8 +771,8 @@ mod smoke {
                     "miner_ore_sandbox: the books keep Iron ore on Idle"
                 );
                 assert!(
-                    lit(world, "Idle") && !up(world, SHIPS_ORE),
-                    "miner_ore_sandbox: no Ore row shows on Idle"
+                    lit(world, "Idle") && !ore_list_up(world),
+                    "miner_ore_sandbox: no Ore list shows on Idle"
                 );
                 assert!(
                     staged(world, IRON_NEAR).is_some(),
@@ -707,7 +780,7 @@ mod smoke {
                 );
                 let row = texts_under(world, &format!("{SHIPS_ROW_PREFIX}Home Lighter"));
                 info!(
-                    "miner_ore_sandbox: PASS Idle keeps Iron ore on the books with no Ore row; \
+                    "miner_ore_sandbox: PASS Idle keeps Iron ore on the books with no Ore list; \
                      row {row:?}"
                 );
             })
@@ -757,7 +830,7 @@ mod smoke {
             .step("miner ore sandbox: settle the Lighter")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("miner ore sandbox: no Ore row on Patrol")
+            .step("miner ore sandbox: no Ore list on Patrol")
             .on_enter(|world: &mut World| {
                 assert_eq!(
                     lighter_run(world),
@@ -765,10 +838,10 @@ mod smoke {
                     "miner_ore_sandbox: the Home Lighter starts on Patrol"
                 );
                 assert!(
-                    !up(world, SHIPS_ORE),
-                    "miner_ore_sandbox: no Ore row shows off Mine"
+                    !ore_list_up(world),
+                    "miner_ore_sandbox: no Ore list shows off Mine"
                 );
-                info!("miner_ore_sandbox: PASS no Ore row shows on Patrol");
+                info!("miner_ore_sandbox: PASS no Ore list shows on Patrol");
             })
             .until(frames(1))
             .add();
@@ -779,8 +852,8 @@ mod smoke {
                 when(|world| mines(world, CARBON_ROCK, &MineOreType::Nearest)),
                 BEAT_SECS,
             )
-            .step("miner ore sandbox: the Ore row shows")
-            .until(ui_node_present(SHIPS_ORE))
+            .step("miner ore sandbox: the Ore list shows")
+            .until(ui_node_present(ore_row("Nearest")))
             .deadline(BEAT_SECS)
             .add()
             .step("miner ore sandbox: settle Mine")
@@ -790,7 +863,8 @@ mod smoke {
             .on_enter(|world: &mut World| assert_mine_on_nearest(world, "Patrol", &ORES))
             .until(frames(1))
             .add();
-        let script = pick_iron(shoot_open(script), "first", "mineore-picked");
+        let script = lit_nearest_round(shoot_in_themes(script, "mineore-open"));
+        let script = pick_iron(script, "first", "mineore-picked");
         let script = idle_mine_round(lit_mine_round(script));
         let script = pick_iron(script, "again", "mineore-again");
         let script = script
@@ -869,8 +943,8 @@ mod smoke {
                     "miner_ore_sandbox: Mine is on while a rock of any ore is in reach"
                 );
                 assert!(
-                    lit(world, "Idle") && !up(world, SHIPS_ORE),
-                    "miner_ore_sandbox: no Ore row shows on Idle"
+                    lit(world, "Idle") && !ore_list_up(world),
+                    "miner_ore_sandbox: no Ore list shows on Idle"
                 );
                 assert_eq!(
                     (lighter_run(world), lighter_ore(world)),
@@ -879,7 +953,7 @@ mod smoke {
                 );
                 assert_no_choose_ore(world);
                 info!(
-                    "miner_ore_sandbox: PASS no metal rock left: the Job is Idle with no Ore row \
+                    "miner_ore_sandbox: PASS no metal rock left: the Job is Idle with no Ore list \
                      and Mine is on"
                 );
             })

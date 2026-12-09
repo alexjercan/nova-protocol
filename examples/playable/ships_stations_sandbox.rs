@@ -19,7 +19,9 @@
 //!    Shop Guard, a hire: Fleet only, Order and Dismiss. HOME's Hauler: Trade
 //!    lit; Fleet takes it into the fleet, Station moves it to OUTPOST. Then
 //!    HOME's Trade targets: type a Target, remove an item with the mark at its
-//!    row's end so HOME's traders never trade it, or Add item to put one back;
+//!    row's end so HOME's traders never trade it, or press + Add item under
+//!    the rows: a popup lists the items to add, a pick keeps one at 10 and
+//!    closes the popup, Escape or a press outside closes it with no change;
 //!    Next run reads what its next run sells or buys. The Home Lighter's Job:
 //!    Idle sends it home to wait. Patrol stays on though it was HOME's only
 //!    patrol: a patrol flies a loop round its station. Mine is off: no rock
@@ -55,10 +57,11 @@
 //! the Ships table under All and under For hire and HOME's Credits picker in
 //! both themes (`ships-polish-all-<theme>.png`,
 //! `ships-polish-forhire-<theme>.png`, `stations-polish-credits-<theme>.png`)
-//! and `ships-idle-game.png` with `NOVA_CAPTURE=1`, puts Salvaged parts back
-//! with Add item, puts the Home Lighter back on Patrol and Moves it to
-//! OUTPOST. Then it walks Job by clicks: the Home Hauler to Fleet, Idle at
-//! HOME, onto Trade, and shoots each in both themes
+//! and `ships-idle-game.png` with `NOVA_CAPTURE=1`, opens Add item and closes
+//! it with Escape (no change), puts Salvaged parts back with a pick (kept at
+//! 10), puts the Home Lighter back on Patrol and Moves it to OUTPOST. Then it
+//! walks Job by clicks: the Home Hauler to Fleet, Idle at HOME, onto Trade, and
+//! shoots each in both themes
 //! (`ships-assign-follow-<theme>.png`, `ships-assign-home-<theme>.png`,
 //! `ships-assign-job-<theme>.png`). Last it hires the Shop Hauler, checks
 //! that its Job offers Fleet only (`ships-assign-hire-<theme>.png`),
@@ -156,20 +159,19 @@ fn draw_the_books(world: &mut World) {
 }
 
 mod smoke {
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     use avian3d::prelude::{AngularVelocity, LinearVelocity, Position};
-    use bevy::ui_widgets::Activate;
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
             deals::prelude::STATION_BUY_BUTTON,
             pane::InterfacePaneType,
             ships::prelude::{
-                ShipJobFilterType, ShipKeyType, ShipsRuntime, SHIPS_DISMISS, SHIPS_HIRE,
-                SHIPS_ORDER_PREFIX, SHIPS_ROW_PREFIX, SHIPS_STATION, SHIPS_SWITCH,
-                SHIPS_TARGET_ADD, SHIPS_TARGET_ADD_ROW_PREFIX, SHIPS_TARGET_PREFIX,
-                SHIPS_TARGET_REMOVE_PREFIX, SHIPS_WORKER_JOB_PREFIX,
+                ShipJobFilterType, ShipKeyType, ShipsRuntime, KEEP_ADD_COUNT, SHIPS_DISMISS,
+                SHIPS_HIRE, SHIPS_ORDER_PREFIX, SHIPS_ROW_PREFIX, SHIPS_STATION, SHIPS_SWITCH,
+                SHIPS_TARGET_ADD, SHIPS_TARGET_PREFIX, SHIPS_TARGET_REMOVE_PREFIX,
+                SHIPS_WORKER_JOB_PREFIX,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_CREDITS, STATIONS_ROW_PREFIX,
@@ -383,6 +385,8 @@ mod smoke {
     /// row's remove mark, shoot the trader's detail without it in both
     /// themes, then Add item puts it back.
     fn remove_and_add_back(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let pick = format!("List Pick {REMOVED_ITEM}");
+        let before = Arc::new(Mutex::new(Vec::<(String, u32)>::new()));
         let remove = format!("{SHIPS_TARGET_REMOVE_PREFIX}{REMOVED_ITEM}");
         let mut script = script.click_named(
             "ships stations sandbox: Remove Salvaged parts from HOME's targets",
@@ -402,15 +406,12 @@ mod smoke {
                     "ships_stations_sandbox: a removed item has no Trade targets row: {targets:?}"
                 );
                 assert!(
-                    up(
-                        world,
-                        &format!("{SHIPS_TARGET_ADD_ROW_PREFIX}{REMOVED_ITEM}")
-                    ),
-                    "ships_stations_sandbox: Add item lists the removed item"
+                    up(world, SHIPS_TARGET_ADD),
+                    "ships_stations_sandbox: the Trade targets table keeps its Add item button"
                 );
                 info!(
                     "ships_stations_sandbox: PASS Remove takes Salvaged parts off HOME's \
-                     target list and Add item lists it"
+                     target list"
                 );
             })
             .until(frames(1))
@@ -444,32 +445,126 @@ mod smoke {
             })
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("ships stations sandbox: Add Salvaged parts back")
-            .on_enter(|world: &mut World| {
-                let row = ui_entity(
-                    world,
-                    &format!("{SHIPS_TARGET_ADD_ROW_PREFIX}{REMOVED_ITEM}"),
-                )
-                .expect("Add item lists the removed item");
-                world.trigger(Activate { entity: row });
+            .step("ships stations sandbox: snapshot HOME's targets")
+            .on_enter({
+                let before = before.clone();
+                move |world: &mut World| *before.lock().unwrap() = keep_snapshot(world)
             })
-            .until(when(listed))
+            .until(frames(1))
+            .add()
+            .click_named(
+                "ships stations sandbox: open Add item",
+                SHIPS_TARGET_ADD,
+                ui_node_present(pick.clone()),
+                BEAT_SECS,
+            )
+            .step("ships stations sandbox: Escape closes Add item")
+            .on_enter(press_key(KeyCode::Escape))
+            .until({
+                let pick = pick.clone();
+                when(move |world| !has_node(world, &pick))
+            })
             .deadline(BEAT_SECS)
             .add()
+            .step("ships stations sandbox: let Escape go")
+            .on_enter(release_key(KeyCode::Escape))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: check Escape sent nothing")
+            .on_enter({
+                let before = before.clone();
+                move |world: &mut World| {
+                    assert!(
+                        !listed(world),
+                        "ships_stations_sandbox: Escape on Add item keeps Salvaged parts off the list"
+                    );
+                    assert_eq!(
+                        keep_snapshot(world),
+                        *before.lock().unwrap(),
+                        "ships_stations_sandbox: Escape on Add item leaves HOME's targets as they were"
+                    );
+                    let targets = rows_named(world, SHIPS_TARGET_PREFIX);
+                    assert!(
+                        !targets.iter().any(|target| target == REMOVED_ITEM),
+                        "ships_stations_sandbox: Escape on Add item adds no Target row: {targets:?}"
+                    );
+                    info!(
+                        "ships_stations_sandbox: PASS Escape closes the Add item popup and sends \
+                         no Keep"
+                    );
+                }
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "ships stations sandbox: open Add item again",
+                SHIPS_TARGET_ADD,
+                ui_node_present(pick.clone()),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ships stations sandbox: pick Salvaged parts",
+                &pick,
+                when(listed),
+                BEAT_SECS,
+            )
             .step("ships stations sandbox: settle Add item")
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("ships stations sandbox: check the row is back")
-            .on_enter(|world: &mut World| {
-                let targets = rows_named(world, SHIPS_TARGET_PREFIX);
-                assert!(
-                    targets.iter().any(|target| target == REMOVED_ITEM),
-                    "ships_stations_sandbox: Add item puts the row back: {targets:?}"
-                );
-                info!("ships_stations_sandbox: PASS Add item puts Salvaged parts back on the list");
+            .on_enter({
+                let pick = pick.clone();
+                move |world: &mut World| {
+                    assert_eq!(
+                        books(world, HOME_ID)
+                            .and_then(|books| books.keep.get(&ItemDesignId::from(REMOVED_ITEM)))
+                            .copied(),
+                        Some(KEEP_ADD_COUNT),
+                        "ships_stations_sandbox: the pick keeps Salvaged parts at {KEEP_ADD_COUNT}"
+                    );
+                    let mut expected = before.lock().unwrap().clone();
+                    expected.push((REMOVED_ITEM.to_string(), KEEP_ADD_COUNT));
+                    expected.sort();
+                    assert_eq!(
+                        keep_snapshot(world),
+                        expected,
+                        "ships_stations_sandbox: the pick changes only Salvaged parts"
+                    );
+                    assert!(
+                        !has_node(world, &pick),
+                        "ships_stations_sandbox: the pick closes the popup"
+                    );
+                    let targets = rows_named(world, SHIPS_TARGET_PREFIX);
+                    assert!(
+                        targets.iter().any(|target| target == REMOVED_ITEM),
+                        "ships_stations_sandbox: Add item puts the row back: {targets:?}"
+                    );
+                    info!(
+                        "ships_stations_sandbox: PASS Add item pick keeps Salvaged parts at \
+                         {KEEP_ADD_COUNT}, closes the popup and puts the row back"
+                    );
+                }
             })
             .until(frames(1))
             .add()
+    }
+
+    /// HOME's Trade targets on the books, as sorted (item, count) pairs.
+    fn keep_snapshot(world: &World) -> Vec<(String, u32)> {
+        books(world, HOME_ID).map_or_else(Vec::new, |books| {
+            books
+                .keep
+                .iter()
+                .map(|(item, count)| (item.to_string(), *count))
+                .collect()
+        })
+    }
+
+    /// A node named `name` exists, laid out or not.
+    fn has_node(world: &World, name: &str) -> bool {
+        world
+            .try_query::<&Name>()
+            .is_some_and(|mut names| names.iter(world).any(|each| each.as_str() == name))
     }
 
     /// The node named `name`.

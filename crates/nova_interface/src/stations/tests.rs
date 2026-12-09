@@ -41,7 +41,7 @@ fn stations_app() -> App {
     app.init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
     app.add_systems(Update, read_stations);
     let mut ledgers = StationLedgers::default();
-    ledgers.open(body("home"), StationLedger::open(0.0, Default::default()));
+    ledgers.open(body("home"), StationLedger::open(0.0));
     app.insert_resource(ledgers);
     let mut chart = Chart::default();
     chart.find_station(&body("zulu"), false, false, Some(civilization()), 10.0);

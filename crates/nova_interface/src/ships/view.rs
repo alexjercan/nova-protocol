@@ -148,7 +148,7 @@ pub(crate) fn job_choices(
     ]
 }
 
-/// One option of a station miner's Ore select.
+/// One option of a station miner's Ore list.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct OreOption {
     /// `Nearest`, or the ore's item name.
@@ -164,7 +164,7 @@ pub(crate) struct OreOption {
 }
 
 /// The tone the icon of item `id` of `category` takes where one ore stands
-/// beside another, as on a miner's Ore select. Every ore shares the Raw
+/// beside another, as on a miner's Ore list. Every ore shares the Raw
 /// category glyph and no item carries art of its own, so each rock ore
 /// takes the theme colour nearest the look of the rock that yields it
 /// (`asteroid_kind_look`): stone the warm amber, metal the bright text, ice
@@ -183,7 +183,7 @@ pub(crate) fn ore_color(id: &ItemDesignId, category: ItemCategoryType) -> UiColo
     }
 }
 
-/// The Ore select of a station miner: its options and the one it cuts.
+/// The Ore list of a station miner: its options and the one it cuts.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct OreChoice {
     pub(crate) options: Vec<OreOption>,
@@ -191,7 +191,7 @@ pub(crate) struct OreChoice {
     pub(crate) chosen: usize,
 }
 
-/// An ore of the Ore select: its id, item name and category, and whether a
+/// An ore of the Ore list: its id, item name and category, and whether a
 /// rock of it stands in reach.
 pub(crate) type OreEntry = (ItemDesignId, String, ItemCategoryType, bool);
 
@@ -737,19 +737,6 @@ impl ShipsReads<'_, '_> {
             .map_or(0, |(_, station)| station.ship().credits())
     }
 
-    /// The run of the worker `id`, live or frozen.
-    fn worker_run(&self, id: &GeneratedBodyId) -> Option<WorkerRunType> {
-        if let Some((_, _, assignment)) = self.workers.iter().find(|(_, worker, _)| *worker == id) {
-            return Some(assignment.run.clone());
-        }
-        self.sectors
-            .as_deref()?
-            .ship(&id.to_string())?
-            .1
-            .assignment()
-            .map(|assignment| assignment.run.clone())
-    }
-
     /// The ids of the owned stations, in id order.
     pub(crate) fn ledger_ids(&self) -> Vec<GeneratedBodyId> {
         self.ledgers()
@@ -937,7 +924,7 @@ impl ShipsReads<'_, '_> {
                     .map(|fee| (u64::from(fee), credits < fee));
                 row.station = Some(station.clone());
                 let targets = (row.job == ShipJobType::Trade)
-                    .then(|| self.targets(station_id, &station.name, ledger))
+                    .then(|| self.targets(station_id, ledger))
                     .flatten();
                 let jobs = self.job_options(station_id);
                 let ores = (row.job == ShipJobType::Mine)
@@ -981,7 +968,7 @@ impl ShipsReads<'_, '_> {
     /// The Ore choice of a worker of the owned station `station` that keeps
     /// `current`: each ore a rock in reach of the station yields
     /// ([`StationSites::mine_ores`]), and the kept ore while no rock in reach
-    /// yields it, so the select never shows another ore than the books keep.
+    /// yields it, so the list never shows another ore than the books keep.
     /// `None` while the item catalog is not on hand.
     fn ore_options(&self, station: &GeneratedBodyId, current: &MineOreType) -> Option<OreChoice> {
         let items = self.items.as_deref()?;
@@ -1066,15 +1053,10 @@ impl ShipsReads<'_, '_> {
         }
     }
 
-    /// The Trade targets of the owned station `id` named `name`: its hold,
-    /// live or frozen, against its target list. `None` while its hold or
-    /// the item catalogue is not on hand.
-    fn targets(
-        &self,
-        id: &GeneratedBodyId,
-        name: &str,
-        ledger: &StationLedger,
-    ) -> Option<TargetsView> {
+    /// The Trade targets of the owned station `id`: its hold, live or
+    /// frozen, against its target list. `None` while its hold or the item
+    /// catalogue is not on hand.
+    fn targets(&self, id: &GeneratedBodyId, ledger: &StationLedger) -> Option<TargetsView> {
         let items = self.items.as_deref()?;
         let hold = match self.live_station(id) {
             Some(station) => self.station_holds.get(station).ok()?,
@@ -1086,17 +1068,7 @@ impl ShipsReads<'_, '_> {
                 .ship()
                 .inventory(),
         };
-        let traders = ledger
-            .workers
-            .keys()
-            .filter(|worker| matches!(self.worker_run(worker), Some(WorkerRunType::Trade)))
-            .count();
-        Some(targets_view(
-            (id.clone(), name.to_string(), traders),
-            hold,
-            &ledger.keep,
-            items,
-        ))
+        Some(targets_view(id.clone(), hold, &ledger.keep, items))
     }
 
     /// A live worker's row: its state from its dock and its helm order.

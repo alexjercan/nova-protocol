@@ -6424,7 +6424,8 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
     };
     let books = |item: ItemDesignId, settled_at: f64| {
         let mut ledgers = StationLedgers::default();
-        let mut ledger = StationLedger::open(settled_at, BTreeMap::from([(item, 3)]));
+        let mut ledger = StationLedger::open(settled_at);
+        ledger.keep = BTreeMap::from([(item, 3)]);
         ledger.slots[0].make = Some(FIXTURE_RECIPE.into());
         ledgers.open(station_id.clone(), ledger);
         ledgers
@@ -6599,7 +6600,7 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
     // Its books keep `ore` for the worker.
     let books = |ore: ItemDesignId| {
         let mut ledgers = StationLedgers::default();
-        let mut ledger = StationLedger::open(0.0, BTreeMap::new());
+        let mut ledger = StationLedger::open(0.0);
         ledger.workers.insert(
             miner_id.parse().expect("a generated id"),
             WorkerRecord {
@@ -8396,7 +8397,7 @@ fn open_home_books(world: &mut World) -> String {
     let id = GeneratedBodyId::new(SectorCoord::ORIGIN, "home", 0);
     world
         .resource_mut::<crate::StationLedgers>()
-        .open(id.clone(), crate::StationLedger::open(0.0, BTreeMap::new()));
+        .open(id.clone(), crate::StationLedger::open(0.0));
     id.to_string()
 }
 

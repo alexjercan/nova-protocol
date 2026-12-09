@@ -469,7 +469,7 @@ impl StationsReads<'_, '_> {
         let ledger = match self.ledgers.as_deref().and_then(|ledgers| ledgers.get(id)) {
             Some(ledger) => ledger,
             None => {
-                unopened = StationLedger::open(0.0, Default::default());
+                unopened = StationLedger::open(0.0);
                 &unopened
             }
         };
