@@ -5,8 +5,8 @@
 //! row. The table lists one row per met civilization
 //! ([`CivilizationStances::met`]: one that ever held a stance record, or the
 //! keeper of a living station the player found; met stays met) under the
-//! columns Name, Standing, Clears, Offences, Merits, Stations, Adv and
-//! Ceasefire. The Standing filter in the section head changes rows only. One
+//! columns Name, Relation, Clears, Offences, Merits, Stations, Adv and
+//! Ceasefire. The Relation filter in the section head changes rows only. One
 //! row is picked at a time ([`FactionsRuntime::picked`]); a row no longer
 //! shown hands the pick to the first.
 //!
@@ -74,13 +74,13 @@ pub const FACTIONS_DETAIL: &str = "FactionsDetail";
 /// The name prefix of a table row; the civilization's name follows.
 pub const FACTIONS_ROW_PREFIX: &str = "FactionsRow-";
 
-/// The name prefix of a Standing filter option; its word follows.
+/// The name prefix of a Relation filter option; its word follows.
 pub const FACTIONS_STANDING_PREFIX: &str = "FactionsStanding-";
 
 /// The Factions table's columns.
 pub(crate) const FACTION_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Name", ColumnWidthType::Share(1.0)).sortable(),
-    TableColumn::new("Standing", ColumnWidthType::Px(170.0)).sortable(),
+    TableColumn::new("Relation", ColumnWidthType::Px(170.0)).sortable(),
     TableColumn::new("Clears", ColumnWidthType::Px(110.0)).end(),
     TableColumn::new("Offences", ColumnWidthType::Px(90.0)).end(),
     TableColumn::new("Merits", ColumnWidthType::Px(90.0)).end(),
@@ -96,7 +96,7 @@ pub(crate) const FACTION_COLUMNS: &[TableColumn] = &[
 pub struct FactionsRuntime {
     /// The picked row. `None`, or a row no longer shown, picks the first.
     pub picked: Option<CivilizationId>,
-    /// The Standing filter.
+    /// The Relation filter.
     pub(crate) filter: FactionsFilter,
     /// The table's sort.
     pub(crate) sort: Option<TableSort>,
@@ -326,9 +326,9 @@ pub(crate) fn update_factions_view(
     }
 }
 
-/// Fill the head's slot: the Standing filter.
+/// Fill the head's slot: the Relation filter.
 fn spawn_head_slot(slot: &mut ChildSpawnerCommands, filter: FactionsFilter) {
-    slot.spawn(head_label("Standing"));
+    slot.spawn(head_label("Relation"));
     slot.spawn(segmented_container()).with_children(|seg| {
         for (stance, label) in FactionsFilter::OPTIONS {
             let mut option = seg.spawn((

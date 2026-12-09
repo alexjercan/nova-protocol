@@ -245,7 +245,7 @@ fn clears_reads_never_for_a_seeded_enemy_and_the_decay_for_a_made_one() {
     assert_eq!(row_of(&rows, enemy).clears, ClearsType::Never);
 }
 
-/// The Standing filter changes rows only: every row it shows is the same
+/// The Relation filter changes rows only: every row it shows is the same
 /// row the table shows under All.
 #[test]
 fn the_standing_filter_only_filters_rows() {

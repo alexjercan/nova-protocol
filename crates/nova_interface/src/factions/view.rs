@@ -104,7 +104,7 @@ pub(crate) struct FactionDetail {
     pub(crate) neighbours: Vec<NeighbourRow>,
 }
 
-/// The Standing filter: every row, or one table stance.
+/// The Relation filter: every row, or one table stance.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct FactionsFilter(pub(crate) Option<StanceType>);
 

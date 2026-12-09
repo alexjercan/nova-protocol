@@ -23,9 +23,9 @@
 //!
 //! What to try:
 //!
-//! 1. `Tab`, then the Factions tab: K, W, P and B, each with its Standing,
+//! 1. `Tab`, then the Factions tab: K, W, P and B, each with its Relation,
 //!    Clears, Offences, Merits, Stations, Adv and, for W and B, the
-//!    Ceasefire price. The Standing filter narrows the rows;
+//!    Ceasefire price. The Relation filter narrows the rows;
 //! 2. pick W: the head reads its name and `Adv n %` only. Neighbours lists
 //!    K with its standing and the neighbours you never met muted. Ceasefire
 //!    names SHOP with `here`, and the button is live: press it, W turns

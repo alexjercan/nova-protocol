@@ -423,7 +423,7 @@ A change of the head drops only the time toward the old head's next unit, never 
 
 The **Factions** pane lists every civilization you have met: each one with a stance record, and the keeper of each living station you charted. A neighbour you never met is not listed. Each row is one civilization: its **Name**, its **Standing** tag, **Clears**, **Offences** and **Merits** toward the next step, its charted **Stations**, its seeded **Adv** and, for an Enemy, the **Ceasefire** price. The head's **Standing** filter (All, Ally, Neutral, Enemy) narrows the rows; the columns stay.
 
-| Standing | Clears |
+| Relation | Clears |
 | --- | --- |
 | `Ally`, `Neutral` | `-`. |
 | `Neutral` `Hostile` | The time left of a provocation. Its ships and stations act Enemy until then. It has no Ceasefire: it clears on its own. |
