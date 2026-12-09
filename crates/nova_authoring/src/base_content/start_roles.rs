@@ -97,7 +97,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "scavenger",
             "Scavenger",
             RoleIconType::Claw,
-            "A salvage hauler with the largest start hold, a cargo intake, a bow mining \
+            "A salvage hauler with the largest start cargo space, a cargo intake, a bow mining \
              beam and one point-defense mount. Pick wrecks clean and sell what you take.",
             SALVAGE_HAULER_SHIP_ID,
             1_500,
@@ -118,7 +118,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "transport",
             "Transport",
             RoleIconType::Container,
-            "A light freighter with a box hold, two drive pods and no weapons. Buy cargo at \
+            "A light freighter with a boxy cargo space, two drive pods and no weapons. Buy cargo at \
              one station and sell it at another.",
             LIGHT_FREIGHTER_SHIP_ID,
             2_200,
@@ -188,7 +188,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "Pirate",
             RoleIconType::Blades,
             "A raider with two point-defense mounts. Attack cargo ships and take their \
-             holds.",
+             cargo.",
             RAIDER_SHIP_ID,
             1_800,
             &[
@@ -202,7 +202,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             charter("An outlaw's name", RoleGoalType::Outlaw { hulls: 3 }),
             &[],
             &[],
-            "Past the patrol routes, a full hold is a target. Raiders live on what they take.",
+            "Past the patrol routes, a ship full of cargo is a target. Raiders live on what they take.",
         ),
     ]
 }

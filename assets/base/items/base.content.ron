@@ -338,7 +338,7 @@
     Item((
         id: "ResearchPack",
         name: "Research pack",
-        about: "Plate, ceramic and silicon packed for a station\'s research. Crafted, never traded.",
+        about: "Basic research pack",
         category: Research,
         mass_g: 40000,
         market: CraftOnly,
@@ -346,7 +346,7 @@
     Item((
         id: "AdvancedResearchPack",
         name: "Advanced research pack",
-        about: "Steel, circuit and panel packed for a station\'s research. Crafted at a T2 station, never traded.",
+        about: "Advanced research pack",
         category: Research,
         mass_g: 70000,
         market: CraftOnly,
@@ -354,7 +354,7 @@
     Item((
         id: "ExpertResearchPack",
         name: "Expert research pack",
-        about: "Composite, circuit and capacitor packed for a station\'s research. Crafted at a T3 station, never traded.",
+        about: "Expert research pack",
         category: Research,
         mass_g: 90000,
         market: CraftOnly,

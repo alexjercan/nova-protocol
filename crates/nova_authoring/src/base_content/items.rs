@@ -386,22 +386,19 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
             (
                 RESEARCH_PACK,
                 "Research pack",
-                "Plate, ceramic and silicon packed for a station's research. Crafted, never \
-                 traded.",
+                "Basic research pack",
                 40_000,
             ),
             (
                 ADVANCED_RESEARCH_PACK,
                 "Advanced research pack",
-                "Steel, circuit and panel packed for a station's research. Crafted at a T2 \
-                 station, never traded.",
+                "Advanced research pack",
                 70_000,
             ),
             (
                 EXPERT_RESEARCH_PACK,
                 "Expert research pack",
-                "Composite, circuit and capacitor packed for a station's research. Crafted at a \
-                 T3 station, never traded.",
+                "Expert research pack",
                 90_000,
             ),
         ]
