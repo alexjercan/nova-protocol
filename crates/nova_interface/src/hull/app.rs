@@ -237,7 +237,7 @@ pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                     overlay(OverlayCornerType::BottomRight),
                 ))
                 .with_children(|corner| {
-                    spawn_pane_hints(corner, SHIP_KEY_HINTS, SHIP_POINTER_HINTS);
+                    spawn_pane_hints(corner, SHIP_KEY_HINTS, &[], SHIP_POINTER_HINTS);
                     corner
                         .spawn((button(ButtonSpec::control("Fit")), Name::new("HullFit")))
                         .observe(on_hull_fit_button);

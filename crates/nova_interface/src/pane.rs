@@ -1278,7 +1278,16 @@ pub(crate) struct PaneInputHint {
     /// bound keys; `None` names the bound keys only.
     raw_key: Option<&'static str>,
     when: HintWhenType,
+    /// It shares a [`PaneHintSlot`] with the hints it swaps with: it hides
+    /// by `Visibility` and keeps its room, so the slot holds its width.
+    slotted: bool,
 }
+
+/// One place in a view hint row that hints taking turns share, as wide as
+/// the widest of them, so a swap moves no other hint. It leaves the row
+/// while none of its `when`s holds.
+#[derive(Component)]
+pub(crate) struct PaneHintSlot(Vec<HintWhenType>);
 
 /// When a view hint shows: only while its key or gesture does something,
 /// so the hint row is one short line of what applies now.
@@ -1321,8 +1330,8 @@ pub(crate) type PaneKeyHint = (
 );
 
 /// The keys the Map view's hint overlay names. Every name must be
-/// registered. The turn, tilt, selection-step, layer and Reframe keys stay
-/// bound but unlisted: the overlay's buttons carry the layer and Reframe keys.
+/// registered. The selection-step and layer keys stay bound but unlisted:
+/// the layer stepper's buttons carry the layer keys.
 const MAP_KEY_HINTS: &[PaneKeyHint] = &[
     (
         "Move",
@@ -1335,7 +1344,25 @@ const MAP_KEY_HINTS: &[PaneKeyHint] = &[
         None,
         HintWhenType::Always,
     ),
+    (
+        "Turn",
+        &["viewer_orbit_left", "viewer_orbit_right"],
+        None,
+        HintWhenType::Always,
+    ),
+    (
+        "Tilt",
+        &["viewer_orbit_up", "viewer_orbit_down"],
+        None,
+        HintWhenType::Always,
+    ),
+    ("Reframe", &["viewer_reframe"], None, HintWhenType::Always),
     ("Go to", &["map_goto"], None, HintWhenType::Always),
+];
+
+/// The Map's view switch hint: `Sectors` in the Local view and `Local` in
+/// the Sectors view, in one [`PaneHintSlot`] after [`MAP_KEY_HINTS`].
+const MAP_VIEW_HINTS: &[PaneKeyHint] = &[
     ("Sectors", &["map_chart"], None, HintWhenType::MapContacts),
     ("Local", &["map_chart"], None, HintWhenType::MapChart),
 ];
@@ -1440,8 +1467,12 @@ pub(crate) fn show_pane_input_hints(
     ship: Option<Res<HullRuntime>>,
     map: Option<Res<MapRuntime>>,
     (features, edge): (Option<Res<InterfaceFeatures>>, Option<Res<ChartSectorEdge>>),
-    mut q_key: Query<(&PaneInputHint, &mut Node), Without<PanePointerHint>>,
+    mut q_key: Query<(&PaneInputHint, &mut Node, &mut Visibility), Without<PanePointerHint>>,
     mut q_pointer: Query<(&PanePointerHint, &mut Node), Without<PaneInputHint>>,
+    mut q_slot: Query<
+        (&PaneHintSlot, &mut Node),
+        (Without<PaneInputHint>, Without<PanePointerHint>),
+    >,
 ) {
     let placing = held.is_some_and(|held| held.0.is_some());
     let ship = ship.as_deref();
@@ -1462,9 +1493,27 @@ pub(crate) fn show_pane_input_hints(
         HintWhenType::MapContacts => contacts,
         HintWhenType::MapChart => chart,
     };
+    for (slot, mut node) in &mut q_slot {
+        let display = if slot.0.iter().any(|when| shown(*when)) {
+            Display::Grid
+        } else {
+            Display::None
+        };
+        if node.display != display {
+            node.display = display;
+        }
+    }
+    for (hint, _, mut visibility) in q_key.iter_mut().filter(|(hint, ..)| hint.slotted) {
+        visibility.set_if_neq(if shown(hint.when) {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+    }
     let nodes = q_key
         .iter_mut()
-        .map(|(hint, node)| (hint.when, node))
+        .filter(|(hint, ..)| !hint.slotted)
+        .map(|(hint, node, _)| (hint.when, node))
         .chain(q_pointer.iter_mut().map(|(hint, node)| (hint.0, node)));
     for (when, mut node) in nodes {
         let display = if shown(when) {
@@ -1479,11 +1528,13 @@ pub(crate) fn show_pane_input_hints(
 }
 
 /// Spawn a row over a 3D view: one hint per entry of `keys`, then the
+/// `swap` hints in one [`PaneHintSlot`] when there are any, then the
 /// `pointers` gestures. A hint that waits for its state starts hidden
 /// ([`show_pane_input_hints`]). The row lets clicks through to the view.
 pub(crate) fn spawn_pane_hints(
     parent: &mut ChildSpawnerCommands,
     keys: &'static [PaneKeyHint],
+    swap: &'static [PaneKeyHint],
     pointers: &'static [(&'static str, HintWhenType)],
 ) {
     let display = |when| {
@@ -1492,6 +1543,13 @@ pub(crate) fn spawn_pane_hints(
         } else {
             Display::None
         }
+    };
+    let hint = |(verb, actions, raw_key, when): PaneKeyHint, slotted| PaneInputHint {
+        verb,
+        actions,
+        raw_key,
+        when,
+        slotted,
     };
     parent
         .spawn((
@@ -1503,21 +1561,43 @@ pub(crate) fn spawn_pane_hints(
             Pickable::IGNORE,
         ))
         .with_children(|row| {
-            for &(verb, actions, raw_key, when) in keys {
+            for &key in keys {
                 row.spawn((
-                    PaneInputHint {
-                        verb,
-                        actions,
-                        raw_key,
-                        when,
-                    },
+                    hint(key, false),
                     text("", TextRole::Body),
                     Node {
-                        display: display(when),
+                        display: display(key.3),
                         ..default()
                     },
                     Pickable::IGNORE,
                 ));
+            }
+            if !swap.is_empty() {
+                // Every swap hint stands in the slot's one grid cell, so
+                // the cell is as wide as the widest.
+                row.spawn((
+                    PaneHintSlot(swap.iter().map(|key| key.3).collect()),
+                    Node {
+                        display: Display::None,
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                ))
+                .with_children(|slot| {
+                    for &key in swap {
+                        slot.spawn((
+                            hint(key, true),
+                            text("", TextRole::Body),
+                            Node {
+                                grid_row: GridPlacement::start(1),
+                                grid_column: GridPlacement::start(1),
+                                ..default()
+                            },
+                            Visibility::Hidden,
+                            Pickable::IGNORE,
+                        ));
+                    }
+                });
             }
             for &(pointer, when) in pointers {
                 row.spawn((
@@ -1547,7 +1627,7 @@ fn map_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             ))
             .with_children(|view| {
                 spawn_map_overlays(view, |hints| {
-                    spawn_pane_hints(hints, MAP_KEY_HINTS, MAP_POINTER_HINTS);
+                    spawn_pane_hints(hints, MAP_KEY_HINTS, MAP_VIEW_HINTS, MAP_POINTER_HINTS);
                 });
             })
             .observe(on_map_viewport_click);
