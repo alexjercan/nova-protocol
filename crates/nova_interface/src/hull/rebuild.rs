@@ -15,11 +15,14 @@
 //! relies on, never the station's stock; a part they leave short reads red
 //! with its missing count, and no Craft block shows. Rebuild is ready when
 //! the station can rebuild now,
-//! and when only parts are short and the craft of the shortage plans; a
-//! refused plan or a short balance disables it, and the card shows the red
-//! part. A section with nothing to mount on tags it `NO MOUNT`; a part the
-//! station does not build, or a section with a job, hides it. A click raises
-//! a Rebuild [`SectionRecoveryCommand`], which `super::recovery` applies.
+//! and when only parts are short and the craft of the shortage plans, as the
+//! press then starts a job that waits for the parts and the price. Any other
+//! refusal of [`RebuildSite`]'s plan disables it and names the cause in its
+//! tooltip ([`rebuild_refusal`]): a short balance as `Not enough credits`
+//! with what the ship has and needs, a section with nothing to mount on as
+//! `No mount`, a craft that cannot plan as its own cause. A part the station
+//! does not build, or a section with a job, hides it. A click raises a
+//! Rebuild [`SectionRecoveryCommand`], which `super::recovery` applies.
 //!
 //! Touch this module when changing what the Rebuild block shows or what
 //! Rebuild takes.
@@ -43,7 +46,7 @@ use super::{
     sections::{HullSubjectType, HullViewSubject, ShipSectionCodes},
 };
 use crate::{
-    craft::PartsRowsView,
+    craft::{PartsRefusalType, PartsRowsView},
     icons::{InterfaceIcons, SectionIconType},
     inventory::category_color,
     pane::gated_verb,
@@ -72,6 +75,8 @@ pub(crate) struct RebuildCardView {
 /// A live section of the player ship, placed in ship-root space.
 pub(crate) struct LiveSection {
     pub(crate) entity: Entity,
+    /// Rebuild's tooltip: the cause of a disabled gate, else empty.
+    reason: String,
     pub(crate) id: String,
     pub(crate) position: Vec3,
     pub(crate) rotation: Quat,
@@ -380,16 +385,55 @@ impl ResolvedSite<'_> {
     }
 }
 
-/// Rebuild's gate for a refused rebuild other than short parts: disabled
-/// while the balance is short, tagged `NO MOUNT` with nothing to mount on,
-/// hidden where the station does not rebuild it.
-pub(crate) fn rebuild_refusal_gate(refusal: &SectionRebuildRefusalType) -> VerbGate {
-    match refusal {
-        SectionRebuildRefusalType::Payment(_) => VerbGate::Disabled,
-        SectionRebuildRefusalType::Unanchored => VerbGate::Tagged("NO MOUNT"),
+/// Rebuild's gate and tooltip for `refusal`: hidden where the station does
+/// not rebuild the section, else disabled with its cause. Parts short that
+/// the craft here covers are not a refusal of the press: the card asks the
+/// craft plan first.
+pub(crate) fn rebuild_refusal(
+    refusal: &SectionRebuildRefusalType,
+    items: &GameItems,
+) -> (VerbGate, String) {
+    let reason = match refusal {
         SectionRebuildRefusalType::NoRebuildService
         | SectionRebuildRefusalType::NotBuilt
-        | SectionRebuildRefusalType::SectionNotLost => VerbGate::Hidden,
+        | SectionRebuildRefusalType::SectionNotLost => return (VerbGate::Hidden, String::new()),
+        SectionRebuildRefusalType::Unanchored => "No mount".to_string(),
+        SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::MissingParts {
+            item, ..
+        }) => format!("Short: {}", items.design(item).name),
+        SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::InsufficientCredits {
+            need,
+            have,
+        }) => credits_reason(u64::from(*have), *need),
+        SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::CreditOverflow) => {
+            STATION_CREDITS_FULL.to_string()
+        }
+    };
+    (VerbGate::Disabled, reason)
+}
+
+/// Rebuild's tooltip when the craft of its short parts cannot plan. Empty for
+/// a batch count the planner refuses, which has no word: the Catalogue's
+/// Craft only logs it too.
+fn parts_refusal_reason(refusal: &PartsRefusalType, items: &GameItems) -> String {
+    match refusal {
+        PartsRefusalType::Uncraftable { item, .. } => {
+            format!("No craft: {}", items.design(item).name)
+        }
+        PartsRefusalType::Planner(CraftRefusalType::ShortInput { item, .. }) => {
+            format!("Short: {}", items.design(item).name)
+        }
+        PartsRefusalType::Planner(CraftRefusalType::ShortCredits { need, have }) => {
+            credits_reason(u64::from(*have), *need)
+        }
+        PartsRefusalType::Planner(CraftRefusalType::NotAtCraftStation) => NO_CRAFT_HERE.to_string(),
+        PartsRefusalType::Planner(CraftRefusalType::CreditOverflow) => {
+            STATION_CREDITS_FULL.to_string()
+        }
+        PartsRefusalType::Planner(CraftRefusalType::BadBatches) => String::new(),
+        PartsRefusalType::HoldFull { need_g, capacity_g } => {
+            format!("Cargo: {} / {}", kg_text(*capacity_g), kg_text(*need_g))
+        }
     }
 }
 
@@ -454,6 +498,21 @@ pub(crate) fn update_hull_rebuild_card(
         if shown.0 == view {
             continue;
         }
+/// The tooltip of a craft that runs nowhere the ship is.
+const NO_CRAFT_HERE: &str = "No craft here";
+
+/// The tooltip of a payment the station's balance cannot hold.
+const STATION_CREDITS_FULL: &str = "Station credits full";
+
+/// The tooltip of a balance of `have` credits short of `need`.
+fn credits_reason(have: u64, need: u64) -> String {
+    format!(
+        "Not enough credits: have {}, need {}",
+        cr_text(have),
+        cr_text(need)
+    )
+}
+
         commands.entity(entity).despawn_children();
         if let Some(view) = &view {
             commands
@@ -518,11 +577,13 @@ fn rebuild_card_view(
         )) => cr_text(*need),
         Err(_) => "-".to_string(),
     };
-    let gate = match &planned {
-        _ if busy => VerbGate::Hidden,
-        Ok(_) => VerbGate::Ready,
-        // Only parts are short: Rebuild starts a job when the craft of the
-        // shortage plans, as the press plans it.
+    let (gate, reason) = match &planned {
+        _ if busy => (VerbGate::Hidden, String::new()),
+        Ok(_) => (VerbGate::Ready, String::new()),
+        // Parts come first in the payment check, so a short balance can hide
+        // behind them. Rebuild still starts a job when the craft of the
+        // shortage plans, as the press plans it, and the job waits for the
+        // parts and the price.
         Err(SectionRebuildRefusalType::Payment(RecipePaymentRefusalType::MissingParts {
             ..
         })) => {
@@ -533,11 +594,12 @@ fn rebuild_card_view(
                 .as_ref()
                 .map(|planner| planner.rebuild_parts_plan(&job, &stock))
             {
-                Some(Ok(_)) => VerbGate::Ready,
-                Some(Err(_)) | None => VerbGate::Disabled,
+                Some(Ok(_)) => (VerbGate::Ready, String::new()),
+                Some(Err(refusal)) => (VerbGate::Disabled, parts_refusal_reason(&refusal, items)),
+                None => (VerbGate::Disabled, NO_CRAFT_HERE.to_string()),
             }
         }
-        Err(refusal) => rebuild_refusal_gate(refusal),
+        Err(refusal) => rebuild_refusal(refusal, items),
     };
     let stock = partner_stock.filter(|_| plan_parts);
     let (cover, craft_rows) = card_craft(
@@ -641,3 +703,5 @@ fn spawn_rebuild_card(
         spawn_card_craft(block, rows, icons);
     }
 }
+        reason,
+        .insert(Tooltip(view.reason.clone()))

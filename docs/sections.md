@@ -153,9 +153,14 @@ in the queue feed the hold. The others wait. The press, the Rebuild card and
 this executor plan and pay through one resolver, `RebuildSite`; the Hull pane
 applies presses before it and lost-section Removes after it.
 
-Short credits, or a short part the craft cannot plan, disable Rebuild: a short part tile is yellow or
-red, a short price red. No live mate tags it `NO MOUNT`, and a part the
-station does not build has no Rebuild (`rebuild_refusal_gate`). While the
+Any refusal of `RebuildSite`'s plan but short parts disables Rebuild with
+its cause in the tooltip (`rebuild_refusal`): short credits as `Not enough
+credits` with have and need, no live mate as `No mount`. Short parts keep
+Rebuild ready when their craft plans, as the press starts a job; a craft that
+cannot plan disables it with its own cause. The planner checks parts before
+credits, so the job also waits for the price. The price over the arrow keeps
+its accent ink when short; a short part tile is yellow or red. A part the
+station does not build has no Rebuild. While the
 section's Rebuild job is pending, the card hides Rebuild and its Craft and Raw
 blocks, and each part counts only the job's claim: its held units and the
 queued output it relies on (`CardPlanner::job_queued`), never the station's
