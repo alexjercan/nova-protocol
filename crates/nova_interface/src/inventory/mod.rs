@@ -15,9 +15,9 @@
 //! docked at, read live or frozen ([`OwnedStocks`]). A station read away is
 //! read only. The Target head shows the shown source's balance where it has
 //! one. At a wreck the player may loot, with the docked partner shown, Take
-//! all and Take credits with the wreck's balance stand under the strip
-//! block's Hold meter, or in a full-width row over the lists where the block
-//! is hidden. With no source the Target list reads `No target.` only. The
+//! all stands beside the strip block's Cargo meter and Take credits beside
+//! the wreck's balance, or both in a full-width row over the lists where the
+//! block is hidden. With no source the Target list reads `No target.` only. The
 //! three heads share one row and the three tables the row under it, so the
 //! tables start level however a head wraps.
 //!

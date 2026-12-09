@@ -163,7 +163,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown hold's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
 - Inventory: an item or recipe detail is an identity box (icon, name, holder, category, Weight each) over an action box headed by its verb. A refused move shows the room or balance by the red figure.
-- Inventory: at a wreck, Take all and Take credits with its balance sit under the Strip block's Hold meter, else in a row over the lists.
+- Inventory: the Strip block aligns Strip, Take all and Take credits in a left column beside Total, Cargo and Credits; bars share one width. Where it is hidden, the verbs sit in a row over the lists.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's hold count, its hand-in rule, the Objectives head count and the Inventory result line.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.

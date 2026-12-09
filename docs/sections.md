@@ -535,13 +535,17 @@ Docked with a hull the player may loot (neutralized, or a derelict with
 strip block over the partner column (`nova_interface/src/inventory/strip/`):
 the Strip button that raises `HullStripCommand` and four meters: Total (the
 job's `progress`, the time), Step (the running section, shown while a job
-exists), Sections (taken over taken plus live) and Hold (used over capacity,
-with the plan's mass or a held section's need). Part tiles show the job's
+exists), Sections (taken over taken plus live) and Cargo (used over capacity,
+with the plan's mass or a held section's need). Part tiles under the Sections
+bar show the job's
 `yielded` over `yielded` plus the plan of the live sections at their current
 health, recomputed each frame; `yielded` is what the strip recovered, not
-what the hold carries now. Under the Hold meter, at the block's right edge,
-stand Take all and, under it, the wreck's balance and Take credits; where the
-block is hidden, the same verbs stand in a row over the lists. Take all
+what the hold carries now. The block is a grid of action, label, bar and
+figure tracks; every bar shares one track, so the bars are one width. Take
+all stands in the action column of the Cargo row, and Take credits in a
+Credits row with the wreck's balance as its figure (`place_loot_row` moves
+each `LootPart` into its `StripLootSlot`); where the block is hidden, the same
+verbs stand in a row over the lists. Take all
 writes `TakeAllCommand`: `plan_loot_take` plans
 what fits of every hold stack in id order, then of every stack in a dead
 station's `StationStorage` (`LootTake::taken_stored`, the player's own

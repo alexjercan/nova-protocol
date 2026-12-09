@@ -376,13 +376,26 @@ pub(crate) struct ItemsHead;
 #[derive(Component)]
 pub(crate) struct SectionHead(pub(crate) TableSideType);
 
-/// A wreck's loot verbs, shown while the Target view has loot: Take all and
-/// Take credits with the wreck's balance beside it.
-/// [`place_loot_row`](super::place_loot_row) puts it under the strip block's
-/// Hold meter while the block shows, else in a full-width row under the
-/// block.
+/// The row under the strip block that holds a wreck's [`LootPart`]s while
+/// the block is hidden: the balance, Take credits and Take all, in that
+/// order. [`place_loot_row`](super::place_loot_row) shows it.
 #[derive(Component)]
 pub(crate) struct LootRow;
+
+/// One of a wreck's loot verbs and its balance, spawned while the Target
+/// view has loot. [`place_loot_row`](super::place_loot_row) puts each in its
+/// strip block cell while the block shows, else in the [`LootRow`].
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct LootPart(pub(crate) LootPartType);
+
+/// A [`LootPart`]'s kind, in its [`LootRow`] order.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub(crate) enum LootPartType {
+    /// The wreck's balance, hidden with Take credits.
+    Balance,
+    TakeCredits,
+    TakeAll,
+}
 
 /// A table section's scrolling table.
 #[derive(Component)]
@@ -476,7 +489,7 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                         },
                     ));
                     spawn_strip_block(panel);
-                    // `place_loot_row` sets its parent and direction.
+                    // `place_loot_row` fills and shows it.
                     panel.spawn((
                         LootRow,
                         Node {
@@ -786,6 +799,7 @@ pub(crate) fn update_inventory_view(
         Query<(Entity, &SectionScroll)>,
         Query<Entity, With<ItemsDetail>>,
         Query<Entity, With<LootRow>>,
+        Query<Entity, With<LootPart>>,
     )>,
 ) {
     let Ok(head) = q_parts.p0().single() else {
@@ -1249,6 +1263,7 @@ fn clear_section(
         Query<(Entity, &SectionScroll)>,
         Query<Entity, With<ItemsDetail>>,
         Query<Entity, With<LootRow>>,
+        Query<Entity, With<LootPart>>,
     )>,
     side: TableSideType,
 ) {
@@ -1267,17 +1282,14 @@ fn clear_section(
             .filter(|(_, part)| part.0 == side)
             .map(|(e, _)| e),
     );
-    if side == TableSideType::Partner {
-        for row in q_parts.p4().iter() {
-            commands
-                .entity(row)
-                .entry::<Node>()
-                .and_modify(|mut node| node.display = Display::None);
-            parts.push(row);
-        }
-    }
     for part in parts {
         commands.entity(part).despawn_children();
+    }
+    // The loot parts may stand in the strip block's cells.
+    if side == TableSideType::Partner {
+        for part in q_parts.p5().iter() {
+            commands.entity(part).despawn();
+        }
     }
 }
 
@@ -1291,6 +1303,7 @@ fn rebuild_section(
         Query<(Entity, &SectionScroll)>,
         Query<Entity, With<ItemsDetail>>,
         Query<Entity, With<LootRow>>,
+        Query<Entity, With<LootPart>>,
     )>,
     side: TableSideType,
     view: &SectionView,
@@ -1320,52 +1333,46 @@ fn rebuild_section(
     if let (Some((take_credits, take_all)), Some(balance), Ok(row)) =
         (&view.loot, view.credits, q_parts.p4().single())
     {
-        commands
-            .entity(row)
-            .entry::<Node>()
-            .and_modify(|mut node| node.display = Display::Flex);
-        // In a row: the balance, Take credits, Take all. In the strip block
-        // the row stands as a reversed column: Take all over the balance and
-        // Take credits.
         commands.entity(row).with_children(|row| {
-            row.spawn(Node {
-                display: if *take_credits == VerbGate::Hidden {
-                    Display::None
-                } else {
-                    Display::Flex
+            row.spawn((
+                LootPart(LootPartType::Balance),
+                Node {
+                    display: if *take_credits == VerbGate::Hidden {
+                        Display::None
+                    } else {
+                        Display::Flex
+                    },
+                    ..default()
                 },
-                align_items: AlignItems::Center,
-                column_gap: px(metrics::GAP_S),
-                ..default()
-            })
-            .with_children(|credits| {
-                credits.spawn(value_unit_toned(
+                value_unit_toned(
                     cr_digits(u64::from(balance)),
                     "cr",
                     UiColorType::TextSecondary,
-                ));
-                gated_verb(
-                    credits,
-                    INVENTORY_TAKE_CREDITS.to_string(),
-                    ButtonSpec::row("Take credits"),
-                    take_credits.clone(),
-                )
-                .observe(
-                    |activate: On<Activate>,
-                     q_gate: Query<&VerbGate>,
-                     mut actions: MessageWriter<CreditTakeCommand>| {
-                        if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
-                            actions.write(CreditTakeCommand);
-                        }
-                    },
-                );
-            });
+                ),
+            ));
+            gated_verb(
+                row,
+                INVENTORY_TAKE_CREDITS.to_string(),
+                ButtonSpec::row("Take credits"),
+                take_credits.clone(),
+            )
+            .insert(LootPart(LootPartType::TakeCredits))
+            .observe(
+                |activate: On<Activate>,
+                 q_gate: Query<&VerbGate>,
+                 mut actions: MessageWriter<CreditTakeCommand>| {
+                    if q_gate.get(activate.entity) == Ok(&VerbGate::Ready) {
+                        actions.write(CreditTakeCommand);
+                    }
+                },
+            );
             gated_verb(
                 row,
                 INVENTORY_TAKE_ALL.to_string(),
                 ButtonSpec::row("Take all"),
                 take_all.clone(),
             )
+            .insert(LootPart(LootPartType::TakeAll))
             .observe(
                 |activate: On<Activate>,
                  q_gate: Query<&VerbGate>,

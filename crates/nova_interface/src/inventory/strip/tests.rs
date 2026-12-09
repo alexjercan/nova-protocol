@@ -678,7 +678,13 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
         let mut q = app
             .world_mut()
             .query_filtered::<&Node, With<StripStepRow>>();
-        q.single(app.world()).expect("one step row").display != Display::None
+        let shown: Vec<bool> = q
+            .iter(app.world())
+            .map(|node| node.display != Display::None)
+            .collect();
+        assert_eq!(shown.len(), 4, "the step row's four cells");
+        assert!(shown.iter().all(|each| *each == shown[0]), "{shown:?}");
+        shown[0]
     };
     let mut app = strip_app();
     app.insert_resource(InterfaceIcons::blank());
@@ -730,17 +736,17 @@ fn the_strip_block_counts_sections_and_parts_and_names_a_held_strip() {
     app.update();
     assert_eq!(
         block_text(&mut app, StripBlockField::Time),
-        ("Hold full".to_string(), UiColorType::Danger)
+        ("Cargo full".to_string(), UiColorType::Danger)
     );
-    let (hold_text, hold_color) = block_text(&mut app, StripBlockField::Hold);
-    assert!(hold_text.contains("  +"), "{hold_text}");
-    assert_eq!(hold_color, UiColorType::Danger);
+    let (cargo_text, cargo_color) = block_text(&mut app, StripBlockField::Cargo);
+    assert!(cargo_text.contains("  +"), "{cargo_text}");
+    assert_eq!(cargo_color, UiColorType::Danger);
     let mut q = app.world_mut().query::<(&StripBlockFill, &ThemedFill)>();
-    let hold_fill = q
+    let cargo_fill = q
         .iter(app.world())
-        .find(|(fill, _)| **fill == StripBlockFill::Hold)
+        .find(|(fill, _)| **fill == StripBlockFill::Cargo)
         .map(|(_, themed)| themed.color);
-    assert_eq!(hold_fill, Some(UiColorType::Danger));
+    assert_eq!(cargo_fill, Some(UiColorType::Danger));
 }
 
 /// A strip demolishes the station and every hull parked there with it, so it

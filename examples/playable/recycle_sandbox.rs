@@ -22,8 +22,9 @@
 //!    free;
 //! 4. on another run, undock part-way (the docking key): the strip stops and
 //!    what it took stays taken; dock again and Strip takes the rest;
-//! 5. Take all in the wreck's Credits row takes every stack that fits and the
-//!    credits; what stayed stays listed. Take credits takes the credits.
+//! 5. Take all, beside the strip block's Cargo meter, takes every stack that
+//!    fits and the credits; what stayed stays listed. Take credits, under it
+//!    on the Credits row with the wreck's balance, takes the credits.
 //!
 //! ```text
 //! nix develop --command cargo run --example recycle_sandbox --features debug
@@ -39,12 +40,12 @@
 //!
 //! Strip first takes the wreck's whole hold and credits, as Take all does.
 //! When your hold has no room for all of it, Strip is disabled, moves
-//! nothing, and the Hold meter turns red.
+//! nothing, and the Cargo meter turns red.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the dock and opens the
 //! Inventory pane. It fills the player's hold so the wreck's loot cannot
 //! fit, asserts Strip is disabled and a strip command moves nothing, and
-//! shoots the red Hold meter (`recycle-sandbox-no-room.png`). It empties the
+//! shoots the red Cargo meter (`recycle-sandbox-no-room.png`). It empties the
 //! ballast, presses Strip, asserts the loot is in the hold and the wreck's
 //! hold and credits are empty, and shoots the pane
 //! (`recycle-sandbox-taken.png`). Then it shuts the interface, waits for a
@@ -525,7 +526,7 @@ mod smoke {
     const SETTLE_FRAMES: u32 = 10;
     /// The frame the walk shoots.
     const SHOT: &str = "recycle-sandbox.png";
-    /// The disabled Strip and the red Hold meter, with the hold too full.
+    /// The disabled Strip and the red Cargo meter, with the hold too full.
     const NO_ROOM_SHOT: &str = "recycle-sandbox-no-room.png";
     /// The pane right after Strip took the loot.
     const TAKEN_SHOT: &str = "recycle-sandbox-taken.png";
@@ -626,9 +627,9 @@ mod smoke {
             .map(|(_, disabled, gate)| (disabled, gate.clone()))
     }
 
-    /// Whether the strip block's Hold meter text, used over capacity with
+    /// Whether the strip block's Cargo meter text, used over capacity with
     /// the mass to come, is in the danger tone.
-    fn hold_meter_red(world: &World) -> bool {
+    fn cargo_meter_red(world: &World) -> bool {
         world
             .try_query::<(&Text, &nova_ui::widget::ThemedText)>()
             .is_some_and(|mut texts| {
@@ -640,7 +641,7 @@ mod smoke {
             })
     }
 
-    /// With no room: the button is disabled with no tag, the Hold meter
+    /// With no room: the button is disabled with no tag, the Cargo meter
     /// is red, and a strip command moves nothing at all and starts no strip.
     fn assert_nothing_moved(world: &mut World) {
         let player = player(world);
@@ -652,11 +653,11 @@ mod smoke {
         assert_eq!(
             gate,
             nova_ui::prelude::VerbGate::Disabled,
-            "recycle sandbox: the red Hold meter shows no room, so Strip carries no tag"
+            "recycle sandbox: the red Cargo meter shows no room, so Strip carries no tag"
         );
         assert!(
-            hold_meter_red(world),
-            "recycle sandbox: the Hold meter is red"
+            cargo_meter_red(world),
+            "recycle sandbox: the Cargo meter is red"
         );
         assert!(job(world).is_none(), "recycle sandbox: no strip started");
         assert_eq!(
@@ -671,7 +672,7 @@ mod smoke {
             "recycle sandbox: the wreck kept its loot"
         );
         assert_eq!(credits(world, wreck), loot_cr);
-        info!("recycle sandbox: PASS no room: Strip disabled, Hold meter red, nothing moved");
+        info!("recycle sandbox: PASS no room: Strip disabled, Cargo meter red, nothing moved");
     }
 
     /// After Strip: the loot is in the hold, the wreck's hold and balance
@@ -810,12 +811,12 @@ mod smoke {
         .step("recycle sandbox: fill the hold past the loot")
         .on_enter(stuff_the_hold)
         .until(when(|world| {
-            strip_button(world).is_some_and(|(disabled, _)| disabled) && hold_meter_red(world)
+            strip_button(world).is_some_and(|(disabled, _)| disabled) && cargo_meter_red(world)
         }))
         .diagnose(|world| format!("strip button {:?}", strip_button(world)))
         .deadline(BEAT_SECS)
         .add()
-        .step("recycle sandbox: settle the red Hold meter")
+        .step("recycle sandbox: settle the red Cargo meter")
         .until(frames(SETTLE_FRAMES))
         .add()
         .step("recycle sandbox: shoot the disabled Strip")
