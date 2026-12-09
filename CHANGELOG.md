@@ -61,7 +61,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, and Dismiss for a hired escort. A save keeps each Hold.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 - Player Craft uses the station's own recipes, even at an owned station. Owned Production still uses your research grants; crafting fees are unchanged.
-- Research is yours: one saved queue runs anywhere on the play clock, paid in packs from the controlled hull's hold; done nodes give every owned station sections, recipes, bonuses, never tier.
+- Research is yours: one saved queue runs anywhere on the play clock, paid in packs from the controlled hull's cargo; done nodes give owned stations sections, Production recipes, bonuses, never tier.
 - III+ research repeats: each level takes 5 more units, so more packs and time. A save keeps your levels, and the pane shows them. A generated station holds one level.
 - Research Speed I, II and III+ cut your research unit time, to no less than 50%. Craft Speed I, II and III+ cut Production batch time, to no less than 40%.
 - Ammo time I, II and III+ cut ammo craft time, never reload, to no less than 40%. Storage I and II add 25% storage each; Storage III+ adds 5% a level.
@@ -69,7 +69,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ship recipe a node opens runs free on board only while you hold that node; else a docked station crafts it for 2 cr a batch. Frames, panels, PDC rounds and repair kits are gated so.
 - A station recipe your research opens, such as steel, takes no fee at a station that crafts it. What Craft buys from the market still costs credits.
 - New T1 nodes: Point Defence, Structural parts, Gear parts, Electronics, Mining Beam, Hull Repair. PDC and mining beam mounts leave T1 core. Industrial holds Mining Beam, Bounty Hunter Point Defence.
-- Steel (T1), Armor plate, Carbon fibre and Composite open their recipes at every station you own; T2 metallurgy and T3 composites open the research packs. Armor plate needs T2 metallurgy.
+- Steel (T1), Armor plate, Carbon fibre and Composite open their recipes in Production at every station you own; T2 metallurgy and T3 composites the packs. Armor plate needs T2 metallurgy.
 - Torpedo bays is T2 research and opens torpedoes; Torpedo Bays II, T3, opens the Dart bay. Generated ships mount torpedo bays only from advancement 0.25, T2.
 - Twin PDC Turret (Pierce) opens once you hold both Pierce PDC and Twin PDC, done in either order. PDC Turret (Pierce) still needs Pierce PDC only.
 - Military starts with its Serpent torpedo bay. A new bay needs a station with Torpedo bays research: one that holds it, or one you own once you hold it.

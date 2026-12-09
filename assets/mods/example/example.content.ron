@@ -272,7 +272,8 @@
     // `units` above 0 of `unit_secs` game seconds each, the research `packs`
     // one unit spends (none above its tier), at least one effect
     // (`UnlockSection`, `UnlockRecipe` of a Station recipe above T1, which
-    // every station the player owns then crafts, `ResearchTier`, which marks
+    // every station the player owns then makes in Production,
+    // `ResearchTier`, which marks
     // the first node of a band, `Bonus`) and
     // its `generation`: `Always(threshold: ..)` joins every generated
     // station at that advancement, `Drawn(threshold: ..)` joins a seeded

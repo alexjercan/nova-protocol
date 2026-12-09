@@ -315,13 +315,14 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
             repeats: false,
             draw: Drawn(0.20),
         },
-        // Steel is T1 research that opens a T2 recipe at every station the
-        // player owns, T1 stations too, so T2 metallurgy, which needs it,
-        // needs no T2 station.
+        // Steel is T1 research that opens a T2 recipe in the Production of
+        // every station the player owns, T1 stations too, so T2 metallurgy,
+        // which needs it, needs no T2 station. The player's Craft list does
+        // not gain it: a station crafts there by its own tier and research.
         Node {
             id: "base/steel_smelting",
             name: "Steel",
-            about: "Steel crafted at every station you own, below T2 too.",
+            about: "Steel made in Production at every station you own, below T2 too.",
             tier: T1,
             needs: &[T1_CORE],
             units: 15,
@@ -334,8 +335,8 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/t2_metallurgy",
             name: "T2 metallurgy",
-            about: "The first T2 research. Advanced research packs crafted at every station \
-                    you own, below T2 too.",
+            about: "The first T2 research. Advanced research packs made in Production at every \
+                    station you own, below T2 too.",
             tier: T2,
             needs: &["base/steel_smelting", "base/electronics"],
             units: 40,
@@ -350,7 +351,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/armor_plating",
             name: "Armor plate",
-            about: "Armor plate crafted at every station you own, below T2 too.",
+            about: "Armor plate made in Production at every station you own, below T2 too.",
             tier: T2,
             needs: &["base/t2_metallurgy"],
             units: 15,
@@ -393,8 +394,8 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/torpedo_bays",
             name: "Torpedo bays",
-            about: "The Serpent and Lance torpedo bays, and torpedoes at every station you \
-                    own, below T2 too.",
+            about: "The Serpent and Lance torpedo bays, and torpedoes made in Production at \
+                    every station you own, below T2 too.",
             tier: T2,
             needs: &["base/t2_metallurgy"],
             units: 20,
@@ -408,13 +409,13 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
             repeats: false,
             draw: Always(0.25),
         },
-        // Carbon fibre and Composite open T3 recipes from the T2 band, at
-        // every station the player owns; T3 composites needs them, so they
-        // are Always at the T3 floor.
+        // Carbon fibre and Composite open T3 recipes from the T2 band, in the
+        // Production of every station the player owns; T3 composites needs
+        // them, so they are Always at the T3 floor.
         Node {
             id: "base/carbon_fibre_making",
             name: "Carbon fibre",
-            about: "Carbon fibre crafted at every station you own, below T3 too.",
+            about: "Carbon fibre made in Production at every station you own, below T3 too.",
             tier: T2,
             needs: &["base/t2_metallurgy"],
             units: 15,
@@ -427,7 +428,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/composite_making",
             name: "Composite",
-            about: "Composite crafted at every station you own, below T3 too.",
+            about: "Composite made in Production at every station you own, below T3 too.",
             tier: T2,
             needs: &["base/carbon_fibre_making"],
             units: 20,
@@ -541,8 +542,8 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/t3_composites",
             name: "T3 composites",
-            about: "The first T3 research. Expert research packs crafted at every station you \
-                    own, below T3 too.",
+            about: "The first T3 research. Expert research packs made in Production at every \
+                    station you own, below T3 too.",
             tier: T3,
             needs: &["base/composite_making"],
             units: 40,

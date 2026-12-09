@@ -282,7 +282,7 @@
     ResearchNode((
         id: "base/steel_smelting",
         name: "Steel",
-        about: "Steel crafted at every station you own, below T2 too.",
+        about: "Steel made in Production at every station you own, below T2 too.",
         tier: T1,
         needs: [
             "base/t1_core",
@@ -303,7 +303,7 @@
     ResearchNode((
         id: "base/t2_metallurgy",
         name: "T2 metallurgy",
-        about: "The first T2 research. Advanced research packs crafted at every station you own, below T2 too.",
+        about: "The first T2 research. Advanced research packs made in Production at every station you own, below T2 too.",
         tier: T2,
         needs: [
             "base/steel_smelting",
@@ -326,7 +326,7 @@
     ResearchNode((
         id: "base/armor_plating",
         name: "Armor plate",
-        about: "Armor plate crafted at every station you own, below T2 too.",
+        about: "Armor plate made in Production at every station you own, below T2 too.",
         tier: T2,
         needs: [
             "base/t2_metallurgy",
@@ -396,7 +396,7 @@
     ResearchNode((
         id: "base/torpedo_bays",
         name: "Torpedo bays",
-        about: "The Serpent and Lance torpedo bays, and torpedoes at every station you own, below T2 too.",
+        about: "The Serpent and Lance torpedo bays, and torpedoes made in Production at every station you own, below T2 too.",
         tier: T2,
         needs: [
             "base/t2_metallurgy",
@@ -420,7 +420,7 @@
     ResearchNode((
         id: "base/carbon_fibre_making",
         name: "Carbon fibre",
-        about: "Carbon fibre crafted at every station you own, below T3 too.",
+        about: "Carbon fibre made in Production at every station you own, below T3 too.",
         tier: T2,
         needs: [
             "base/t2_metallurgy",
@@ -442,7 +442,7 @@
     ResearchNode((
         id: "base/composite_making",
         name: "Composite",
-        about: "Composite crafted at every station you own, below T3 too.",
+        about: "Composite made in Production at every station you own, below T3 too.",
         tier: T2,
         needs: [
             "base/carbon_fibre_making",
@@ -633,7 +633,7 @@
     ResearchNode((
         id: "base/t3_composites",
         name: "T3 composites",
-        about: "The first T3 research. Expert research packs crafted at every station you own, below T3 too.",
+        about: "The first T3 research. Expert research packs made in Production at every station you own, below T3 too.",
         tier: T3,
         needs: [
             "base/composite_making",
