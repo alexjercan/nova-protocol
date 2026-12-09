@@ -53,7 +53,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Switch onto the station your ship is docked at leaves that ship as the station's Idle worker, assignable in the Ships pane. It keeps its hold and credits until you give it a job.
 - Living stations keep miners, traders and patrols. A miner flies to a nearby rock, cuts ore into its hold and brings it home to the station's hold; you can watch it work.
 - A station's trader loads the surplus a market within 100 km buys, sells it there and brings the credits home. A patrol flies its loop for an hour of play, then docks home.
-- A station's free workers are on offer: Hire one for a shift's job fee, with Repeat. Before, separate escorts coasted beside it at 3/2 the hull price.
+- A station's free workers are on offer: Hire one for a shift's job fee, with Repeat; Hire asks once inline. Before, separate escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance holds the worker docked.
 - An owned station's production slots craft station recipes from its hold free; buy more, each dearer. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
 - Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
@@ -222,7 +222,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
 - The Load preview's chart marks stations and one unlabelled job mark per sector, like Map Sectors. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
-- Ships pane: one table of every ship you own or hire, with Station, Job and State filters. Docked, the station's ships for hire end the list; the detail holds the verbs.
+- Ships pane: one table of every ship you own or hire, the one you fly once as PLAYER, with Station, Job and State selects. Docked, the station's ships for hire end the list. Info shows a ship's hull.
 - Ships pane: Assignment homes a ship you own or hire at an owned station or sets Follow; homed, it takes a Job. A trader sets its station's Trade targets; a removed item is never traded.
 - **(breaking)** Ships pane: Mine starts on Nearest; a miner's Ore picks Nearest or one ore in reach, each in its own colour. A picked ore is the only one cut, and none left idles it. Saves keep Ore.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.

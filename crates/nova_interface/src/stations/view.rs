@@ -17,7 +17,7 @@ use nova_world_base::prelude::{standing, StationLedger, StationLedgers};
 use crate::{
     deals::{station_gate, StationDock, StationSale},
     production::{slot_rows, SlotRow, StationSlots},
-    ships::{ShipJobType, ShipRow, ShipRowKindType, ShipsReads},
+    ships::{ShipRow, ShipRowKindType, ShipsReads, PLAYER_STATE},
 };
 
 /// What a list row stands for.
@@ -314,9 +314,10 @@ impl StationsReads<'_, '_> {
             .collect()
     }
 
-    /// Whether a ship row's ship is out on its work.
+    /// Whether a ship row's ship is out on its work: the ship the player
+    /// controls flies no run.
     fn at_work(row: &ShipRow) -> bool {
-        !matches!(row.state, "Docked" | "Waiting" | "Gone")
+        !matches!(row.state, "Docked" | "Waiting" | "Gone" | PLAYER_STATE)
     }
 
     /// Whether a station's balance is short of a fee its books owe.
@@ -588,7 +589,12 @@ impl StationsReads<'_, '_> {
         let yours = ships
             .iter()
             .filter(|row| {
-                row.job == ShipJobType::Fleet && row.place == name && row.range.is_empty()
+                matches!(
+                    row.kind,
+                    ShipRowKindType::Fleet { .. } | ShipRowKindType::Parked { .. }
+                ) && !row.controlled()
+                    && row.place == name
+                    && row.range.is_empty()
             })
             .count();
         Some(DockedView {

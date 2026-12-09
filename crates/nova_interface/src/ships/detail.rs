@@ -1,33 +1,41 @@
-//! The Ships pane's detail panel: the picked row's head, its figures and
-//! every verb the row has.
+//! The Ships pane's detail panel: the picked row's head, its name and
+//! state, then every verb the row has. The table holds the row's figures, so
+//! the detail repeats none of them.
 //!
+//! - Every row: Info, which shows the ship's hull in the Hull pane: the
+//!   controlled ship's to edit, any other live ship's read-only (`hull_info`),
+//!   off with the hover `Out of sector` for a ship frozen with its sector.
+//!   Switch ([`ShipSwitchCommand`]) stands at the row's end while the player
+//!   may move to the hull: a fleet ship, hired or owned, an owned hull parked
+//!   at a station, or a station's ship, together with the controlled hull.
 //! - Every ship the player owns or hires, on a station's books or in the
-//!   fleet: Assignment first, `Follow` and each owned station by name, its
-//!   home picked. Picking another home Releases a station ship into the
-//!   fleet, Moves it to another station ([`StationLedgerCommand::Release`],
+//!   fleet: Assignment, `Follow` and each owned station by name, its home
+//!   picked. Picking another home Releases a station ship into the fleet,
+//!   Moves it to another station ([`StationLedgerCommand::Release`],
 //!   [`StationLedgerCommand::Move`]) or Assigns a fleet ship to a station
 //!   ([`StationLedgerCommand::Assign`]); Follow is off while a station ship
 //!   is frozen with its sector or the fleet is full.
 //! - A ship on Follow: Hold and the Dock at list under its Assignment
 //!   ([`FleetOrderCommand`]); Follow again ends a Hold or a Dock. It shows no
 //!   Job.
-//! - A ship homed at a station: Hull, Where, Cargo; its Job, Mine, Trade,
-//!   Patrol or Idle ([`StationLedgerCommand::Job`]), a run its station
-//!   cannot fly off, with the fee per run and its Repeat
-//!   ([`StationLedgerCommand::Repeat`]); Mine starts on the nearest rock of
-//!   any ore ([`StationLedgerCommand::Ore`]); a miner's Ore under Job,
-//!   Nearest or an ore a rock in reach of its station yields, changes the
-//!   target; a trader's Trade targets (`targets`).
+//! - A ship homed at a station: its Job, Mine, Trade, Patrol or Idle
+//!   ([`StationLedgerCommand::Job`]), a run its station cannot fly off, with
+//!   its Repeat ([`StationLedgerCommand::Repeat`]); Mine starts on the
+//!   nearest rock of any ore ([`StationLedgerCommand::Ore`]); a miner's Ore
+//!   under Job, Nearest or an ore a rock in reach of its station yields,
+//!   changes the target; a trader's Trade targets (`targets`).
 //! - A hired ship, in the fleet or homed: From, Shift left, Next shift; Hire
 //!   with Repeat and Dismiss ([`HireContractCommand`] in the fleet,
 //!   [`StationLedgerCommand::Hire`] homed).
-//! - A fleet ship, hired or owned, an owned hull parked at a station, or a
-//!   station's ship, while together with the hull the player controls:
-//!   Switch ([`ShipSwitchCommand`]).
-//! - A worker for hire: Hire with the fee per shift, the shift length and
-//!   Repeat ([`WorkerDealCommand`]), and Info.
+//! - A worker for hire: Hire with the shift and its fee, and Repeat. Hire
+//!   asks once: a confirm and a cancel take its place, and the confirm raises
+//!   [`WorkerDealCommand`], whose handler plans the deal again.
 
-use bevy::{picking::hover::Hovered, prelude::*, ui_widgets::Button};
+use bevy::{
+    picking::hover::Hovered,
+    prelude::*,
+    ui_widgets::{Activate, Button},
+};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::{SoundBank, UiSfx};
@@ -37,15 +45,16 @@ use nova_world_base::prelude::{
 };
 
 use super::{
-    assignment_command, mass_pair, observe_repeat, raise, raise_clicked, spawn_hull_info_button,
+    assignment_command, observe_repeat, raise, raise_clicked, spawn_hull_info_button,
     targets::spawn_targets, AssignmentCommandType, HireRead, HomeOption, OreChoice, ShipHomeType,
-    ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, HULL_SHORT,
+    ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime,
 };
 use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
+    hull::HullSubjectType,
     icons::InterfaceIcons,
     pane::gated_verb,
-    rename::{editing, rename_title, RenameEdits, RenamePlaceType},
+    rename::{rename_title, RenamePlaceType},
 };
 
 /// The name prefix of an Assignment option; its label follows: `Follow`
@@ -65,9 +74,13 @@ pub const SHIPS_DISMISS: &str = "ShipsDismiss";
 pub const SHIPS_HIRE_REPEAT: &str = "ShipsHireRepeat";
 /// The name of an offer's Hire.
 pub const SHIPS_HIRE: &str = "ShipsHire";
-/// The name of the head's Switch.
+/// The name of the confirm that stands in Hire's place while it asks.
+pub const SHIPS_HIRE_CONFIRM: &str = "ShipsHireConfirm";
+/// The name of the cancel beside the confirm while Hire asks.
+pub const SHIPS_HIRE_CANCEL: &str = "ShipsHireCancel";
+/// The name of the Info row's Switch.
 pub const SHIPS_SWITCH: &str = "ShipsSwitch";
-/// The name of an offer's Info.
+/// The name of the Info row's Info.
 pub const SHIPS_INFO: &str = "ShipsInfo";
 /// The name prefix of a station ship's Job option; its word follows.
 pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
@@ -89,9 +102,9 @@ fn rename_target(kind: &ShipRowKindType) -> Option<HullRenameTargetType> {
     }
 }
 
-/// The head's Switch to the row's live root `hull`, after its state, while
-/// the rule allows it: none while it is hidden.
-fn spawn_hull_verbs(status: &mut ChildSpawnerCommands, hull: Option<Entity>, switch: &VerbGate) {
+/// Switch to the row's live root `hull`, while the rule allows it: none while
+/// it is hidden.
+fn spawn_switch(status: &mut ChildSpawnerCommands, hull: Option<Entity>, switch: &VerbGate) {
     let Some(target) = hull else {
         return;
     };
@@ -115,16 +128,15 @@ const DOCK_LABEL: &str = "Dock at";
 pub(crate) struct DetailView {
     pub(crate) row: ShipRow,
     pub(crate) hire_repeat: bool,
+    pub(crate) hire_confirm: bool,
 }
 
-/// The detail's head: three tracks on one line. The name takes the first,
-/// the station the second, each half of what the status and Switch in the
-/// third leave, so the station stands at the same place whatever the name's
-/// length. A long name or station ends in an ellipsis.
+/// The detail's head: the name, then the status at the end. A long name ends
+/// in an ellipsis.
 fn head_tracks() -> Node {
     Node {
         display: Display::Grid,
-        grid_template_columns: vec![RepeatedGridTrack::flex(2, 1.0), RepeatedGridTrack::auto(1)],
+        grid_template_columns: vec![RepeatedGridTrack::flex(1, 1.0), RepeatedGridTrack::auto(1)],
         align_items: AlignItems::Center,
         column_gap: px(metrics::GAP),
         min_height: px(metrics::CONTROL_H),
@@ -133,79 +145,63 @@ fn head_tracks() -> Node {
     }
 }
 
-/// The head's title cell: it takes the station's track as well while its
-/// rename field edits.
-#[derive(Component)]
-pub(crate) struct ShipsHeadTitle;
-
-/// The head's station cell: hidden while the title's rename field edits, so
-/// the field has the name and station tracks.
-#[derive(Component)]
-pub(crate) struct ShipsHeadStation;
-
-/// Give a Ships title that edits the name and station tracks, and show the
-/// station again once the edit ends: Enter, Escape or a press elsewhere. An
-/// Enter on a name that breaks the rule keeps the edit, and the span with it.
-/// The status track stays.
-pub(crate) fn span_ships_rename_title(
-    edits: RenameEdits,
-    mut q_title: Query<&mut Node, (With<ShipsHeadTitle>, Without<ShipsHeadStation>)>,
-    mut q_station: Query<&mut Node, (With<ShipsHeadStation>, Without<ShipsHeadTitle>)>,
-) {
-    let (column, display) = if editing(&edits, RenamePlaceType::Ships) {
-        (GridPlacement::span(2), Display::None)
-    } else {
-        (GridPlacement::default(), Display::Flex)
-    };
-    for mut node in &mut q_title {
-        if node.grid_column != column {
-            node.grid_column = column;
-        }
-    }
-    for mut node in &mut q_station {
-        if node.display != display {
-            node.display = display;
-        }
-    }
-}
-
-/// A head track's cell, which cuts its one-line text to fit. With `hint`,
-/// a hover shows it, and the cell lets presses through.
-fn head_cell(hint: Option<&'static str>) -> impl Bundle {
+/// The head's name cell, which cuts its one-line text to fit.
+fn head_cell() -> impl Bundle {
     (
         Node {
             min_width: px(0),
             overflow: Overflow::clip(),
             ..default()
         },
-        match hint {
-            Some(hint) => (
-                Tooltip(hint.to_string()),
-                Pickable {
-                    should_block_lower: false,
-                    is_hoverable: true,
-                },
-            ),
-            None => (Tooltip::default(), Pickable::IGNORE),
-        },
+        Pickable::IGNORE,
     )
 }
 
-/// What the head's station is to the row, for its hover hint: a station
-/// ship's home on the books, the station a parked hull is at, or the station
-/// that offers a worker. `None` with no station: a fleet ship follows the
-/// player and has none.
-fn station_hint(row: &ShipRow) -> Option<&'static str> {
-    let station = row.station.as_ref()?;
-    let owned = station.owned.is_some();
-    Some(match &row.kind {
-        ShipRowKindType::Worker { .. } => "Home station, assigned on its books",
-        ShipRowKindType::Parked { .. } if owned => "Parked at your station",
-        ShipRowKindType::Parked { .. } => "Parked at a station you do not own",
-        ShipRowKindType::Hire { .. } => "Offered by this station",
-        ShipRowKindType::Fleet { .. } if owned => "Your station",
-        ShipRowKindType::Fleet { .. } => "A station you do not own",
-    })
+/// The hover of an Info that has no live hull to show.
+const INFO_OUT_OF_SECTOR: &str = "Out of sector";
+
+/// The Info row: Info, then Switch at its end.
+fn spawn_info_row(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
+    let switch = match &row.kind {
+        ShipRowKindType::Worker { switch, .. }
+        | ShipRowKindType::Fleet { switch, .. }
+        | ShipRowKindType::Parked { switch, .. } => switch.clone(),
+        ShipRowKindType::Hire { .. } => VerbGate::Hidden,
+    };
+    panel.spawn(start_row()).with_children(|line| {
+        match row.live_hull() {
+            Some(_) if row.controlled() => {
+                spawn_hull_info_button(
+                    line,
+                    SHIPS_INFO.to_string(),
+                    HullSubjectType::Player,
+                    String::new(),
+                );
+            }
+            Some(hull) => {
+                spawn_hull_info_button(
+                    line,
+                    SHIPS_INFO.to_string(),
+                    HullSubjectType::Info(hull),
+                    format!("{} {}", row.name, dash(&row.hull.full())),
+                );
+            }
+            None => {
+                gated_verb(
+                    line,
+                    SHIPS_INFO.to_string(),
+                    ButtonSpec::control("Info"),
+                    VerbGate::Disabled,
+                )
+                .insert(Tooltip(INFO_OUT_OF_SECTOR.to_string()));
+            }
+        }
+        line.spawn(Node {
+            flex_grow: 1.0,
+            ..default()
+        });
+        spawn_switch(line, row.live_hull(), &switch);
+    });
 }
 
 /// Spawn the detail of `view` into the panel.
@@ -218,32 +214,16 @@ pub(crate) fn spawn_detail(
     panel.spawn(head_tracks()).with_children(|head| {
         match rename_target(&row.kind) {
             Some(target) => {
-                head.spawn((
-                    ShipsHeadTitle,
-                    rename_title(target, &row.name, RenamePlaceType::Ships),
-                ));
+                head.spawn(rename_title(target, &row.name, RenamePlaceType::Ships));
             }
             None => {
-                head.spawn(head_cell(None)).with_child((
+                head.spawn(head_cell()).with_child((
                     DetailName,
                     text_toned(row.name.clone(), TextRole::Title, UiColorType::Text),
                     TextLayout::new(Justify::Left, LineBreak::NoWrap),
                     EllipsisText(row.name.clone()),
                 ));
             }
-        }
-        let mut station = head.spawn((ShipsHeadStation, head_cell(station_hint(row))));
-        if let Some(tag) = &row.station {
-            let tone = if tag.owned.is_some() {
-                UiColorType::Nav
-            } else {
-                UiColorType::TextSecondary
-            };
-            station.with_child((
-                text_toned(tag.name.clone(), TextRole::Body, tone),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                EllipsisText(tag.name.clone()),
-            ));
         }
         head.spawn(Node {
             flex_direction: FlexDirection::Row,
@@ -252,34 +232,14 @@ pub(crate) fn spawn_detail(
             justify_self: JustifySelf::End,
             ..default()
         })
-        .with_children(|status| match &row.kind {
-            ShipRowKindType::Worker {
-                hire, hull, switch, ..
-            } => {
-                if hire.is_some() {
-                    status.spawn(tag("Hired", UiColorType::Accent));
-                }
-                status.spawn(state_chip(row.state, row.chip));
-                spawn_hull_verbs(status, *hull, switch);
+        .with_children(|status| {
+            if row.hired {
+                status.spawn(tag("Hired", UiColorType::Accent));
             }
-            ShipRowKindType::Fleet {
-                hire, ship, switch, ..
-            } => {
-                if hire.is_some() {
-                    status.spawn(tag("Hired", UiColorType::Accent));
-                }
-                status.spawn(state_chip(row.state, row.chip));
-                spawn_hull_verbs(status, Some(*ship), switch);
-            }
-            ShipRowKindType::Parked { hull, switch, .. } => {
-                status.spawn(state_chip(row.state, row.chip));
-                spawn_hull_verbs(status, *hull, switch);
-            }
-            ShipRowKindType::Hire { .. } => {
-                status.spawn(tag(row.job.word(), UiColorType::Accent));
-            }
+            status.spawn(state_chip(row.state, row.chip));
         });
     });
+    spawn_info_row(panel, row);
     match &row.kind {
         ShipRowKindType::Worker { .. } => {
             spawn_worker(panel, row, icons);
@@ -292,14 +252,11 @@ pub(crate) fn spawn_detail(
             homes,
             ..
         } => {
-            panel.spawn(kv_list()).with_children(|kv| match hire {
-                Some(hire) => spawn_hire_kv(kv, hire),
-                None => {
-                    spawn_hull_kv(kv, row);
-                    spawn_where_kv(kv, row);
-                    spawn_condition_kv(kv, row);
-                }
-            });
+            if let Some(hire) = hire {
+                panel
+                    .spawn(kv_list())
+                    .with_children(|kv| spawn_hire_kv(kv, hire));
+            }
             spawn_assignment(
                 panel,
                 &row.kind,
@@ -311,36 +268,26 @@ pub(crate) fn spawn_detail(
                 spawn_hire_terms(panel, HireTermsType::Escort(*ship), hire.repeat);
             }
         }
-        ShipRowKindType::Parked { .. } => {
-            panel.spawn(kv_list()).with_children(|kv| {
-                spawn_hull_kv(kv, row);
-                spawn_where_kv(kv, row);
-                spawn_cargo_kv(kv, row);
-            });
-        }
+        ShipRowKindType::Parked { .. } => {}
         ShipRowKindType::Hire {
             worker,
             fee_cr,
             shift,
-            run,
             hire,
             short,
+            ..
         } => {
-            panel.spawn(kv_list()).with_children(|kv| {
-                spawn_hull_kv(kv, row);
-                spawn_capacity_kv(kv, row);
-                spawn_kv(kv, "Job", text(run.word(), TextRole::Value));
-                spawn_condition_kv(kv, row);
-            });
             spawn_offer_hire(
                 panel,
-                row,
-                *worker,
-                *fee_cr,
-                shift,
-                hire,
-                *short,
+                OfferHire {
+                    worker: *worker,
+                    fee_cr: *fee_cr,
+                    shift,
+                    gate: hire,
+                    short: *short,
+                },
                 view.hire_repeat,
+                view.hire_confirm,
             );
         }
     }
@@ -373,67 +320,6 @@ fn kv_list() -> Node {
         flex_shrink: 0.0,
         ..default()
     }
-}
-
-/// Hull: the hull's class and length, `Civilian, 38 m`.
-fn spawn_hull_kv(kv: &mut ChildSpawnerCommands, row: &ShipRow) {
-    spawn_kv(kv, "Hull", text(dash(&row.hull.full()), TextRole::Value));
-}
-
-/// Where: the place and how far from it, or, at the place, how far it is
-/// from you.
-fn spawn_where_kv(kv: &mut ChildSpawnerCommands, row: &ShipRow) {
-    let range = if row.range.is_empty() {
-        &row.from_you
-    } else {
-        &row.range
-    };
-    if range.is_empty() {
-        spawn_kv(kv, "Where", text(dash(&row.place), TextRole::Value));
-    } else {
-        spawn_kv(kv, "Where", value_unit(row.place.clone(), range));
-    }
-}
-
-/// Cargo: the hold used over its capacity.
-fn spawn_cargo_kv(kv: &mut ChildSpawnerCommands, row: &ShipRow) {
-    let (used, of) = mass_pair(row.cargo_g, row.capacity_g);
-    spawn_kv(kv, "Cargo", value_unit(used, &of));
-}
-
-/// Cargo of an offer: the hold it comes with.
-fn spawn_capacity_kv(kv: &mut ChildSpawnerCommands, row: &ShipRow) {
-    let (value, unit) = super::mass_text(row.capacity_g);
-    spawn_kv(kv, "Cargo", value_unit(value, unit));
-}
-
-/// Hull %: the hull's health, red under [`HULL_SHORT`].
-fn spawn_condition_kv(kv: &mut ChildSpawnerCommands, row: &ShipRow) {
-    let Some(condition) = row.condition else {
-        return;
-    };
-    let tone = if condition < HULL_SHORT {
-        UiColorType::Danger
-    } else {
-        UiColorType::Text
-    };
-    spawn_kv(
-        kv,
-        "Hull %",
-        text_toned(format!("{:.0}%", condition * 100.0), TextRole::Value, tone),
-    );
-}
-
-/// A figure and its unit in a block head's slot, after its label: `Fee
-/// 152 cr`.
-fn spawn_head_figure(slot: &mut ChildSpawnerCommands, label: &str, value: u64, short: bool) {
-    slot.spawn(head_label(label));
-    let tone = if short {
-        UiColorType::Danger
-    } else {
-        UiColorType::Text
-    };
-    slot.spawn(value_unit_toned(cr_digits(value), "cr", tone));
 }
 
 /// A row of controls at the block's start.
@@ -471,14 +357,12 @@ fn spawn_check<'a>(
     row.commands_mut().entity(check)
 }
 
-/// A station ship: Hull, Where, Cargo, a hire's terms; its Assignment;
-/// its Job with the fee and Repeat, and Ore on Mine; a hire's Repeat and
-/// Dismiss; a trader's Trade targets.
+/// A station ship: a hire's terms; its Assignment; its Job with Repeat, and
+/// Ore on Mine; a hire's Repeat and Dismiss; a trader's Trade targets.
 fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &InterfaceIcons) {
     let ShipRowKindType::Worker {
         station,
         worker,
-        fee_cr,
         repeat,
         hire,
         homes,
@@ -490,15 +374,11 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     else {
         return;
     };
-    panel.spawn(kv_list()).with_children(|kv| {
-        spawn_hull_kv(kv, row);
-        spawn_where_kv(kv, row);
-        spawn_cargo_kv(kv, row);
-        spawn_condition_kv(kv, row);
-        if let Some(hire) = hire {
-            spawn_hire_kv(kv, hire);
-        }
-    });
+    if let Some(hire) = hire {
+        panel
+            .spawn(kv_list())
+            .with_children(|kv| spawn_hire_kv(kv, hire));
+    }
     spawn_assignment(
         panel,
         &row.kind,
@@ -507,12 +387,7 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
         None,
     );
     panel.spawn(block()).with_children(|block| {
-        let short = row.fee.is_some_and(|(_, short)| short);
-        spawn_block_header(block, "Job", "", |slot| {
-            if let (Some(fee), false) = (fee_cr, row.job == ShipJobType::Idle) {
-                spawn_head_figure(slot, "Fee per run", u64::from(*fee), short);
-            }
-        });
+        block.spawn(block_header("Job", ""));
         block.spawn(start_row()).with_children(|line| {
             line.spawn(segmented_container()).with_children(|seg| {
                 for (job, run) in jobs {
@@ -785,38 +660,49 @@ fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, terms: HireTermsType, repe
     });
 }
 
-/// Hire of a worker on offer: the fee per shift, the shift, Info, Repeat
-/// and Hire.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one block reading the row, the worker, the fee, the shift, the gate, the balance and Repeat"
-)]
-fn spawn_offer_hire(
-    panel: &mut ChildSpawnerCommands,
-    row: &ShipRow,
+/// The offer a Hire block hires: the worker, its shift fee and length, the
+/// deal's gate, and whether the balance is short of the fee.
+struct OfferHire<'a> {
     worker: Entity,
     fee_cr: u32,
-    shift: &str,
-    gate: &VerbGate,
+    shift: &'a str,
+    gate: &'a VerbGate,
     short: bool,
+}
+
+/// The hover of an offer's Hire: what the hire does.
+const HIRE_HINT: &str =
+    "Joins your fleet and follows you. Repeat renews each shift while you can pay.";
+
+/// Hire of a worker on offer: the shift and its fee, red while the balance
+/// is short; Repeat; and Hire, which asks: the confirm raises the deal with
+/// Repeat as it stands, the cancel puts Hire back.
+fn spawn_offer_hire(
+    panel: &mut ChildSpawnerCommands,
+    offer: OfferHire,
     repeat: bool,
+    confirm: bool,
 ) {
+    let OfferHire {
+        worker,
+        fee_cr,
+        shift,
+        gate,
+        short,
+    } = offer;
     panel.spawn(block()).with_children(|block| {
         spawn_block_header(block, "Hire", "", |slot| {
-            spawn_head_figure(slot, "Per shift", u64::from(fee_cr), short);
-        });
-        block.spawn(kv_list()).with_children(|kv| {
-            spawn_kv(kv, "Shift", text(shift.to_string(), TextRole::Value));
+            slot.spawn(head_label(&format!("{shift} shift")));
+            let tone = if short {
+                UiColorType::Danger
+            } else {
+                UiColorType::Text
+            };
+            slot.spawn(value_unit_toned(cr_digits(u64::from(fee_cr)), "cr", tone));
         });
         block.spawn(start_row()).with_children(|line| {
-            spawn_hull_info_button(
-                line,
-                SHIPS_INFO.to_string(),
-                worker,
-                format!("{} {}", row.name, dash(&row.hull.full())),
-            );
             spawn_check(line, SHIPS_HIRE_REPEAT, repeat, true).observe(
-                |_activate: On<bevy::ui_widgets::Activate>,
+                |_activate: On<Activate>,
                  mut runtime: ResMut<ShipsRuntime>,
                  bank: Option<Res<SoundBank<UiSfx>>>,
                  mut commands: Commands| {
@@ -828,20 +714,50 @@ fn spawn_offer_hire(
                 flex_grow: 1.0,
                 ..default()
             });
-            gated_verb(
-                line,
-                SHIPS_HIRE.to_string(),
-                ButtonSpec::control("Hire").primary(),
+            if !confirm {
+                gated_verb(
+                    line,
+                    SHIPS_HIRE.to_string(),
+                    ButtonSpec::control("Hire").primary(),
+                    gate.clone(),
+                )
+                .insert(Tooltip(HIRE_HINT.to_string()))
+                .observe(
+                    |_activate: On<Activate>,
+                     mut runtime: ResMut<ShipsRuntime>,
+                     bank: Option<Res<SoundBank<UiSfx>>>,
+                     mut commands: Commands| {
+                        runtime.hire_confirm = true;
+                        play_menu_select(&mut commands, bank.as_deref());
+                    },
+                );
+                return;
+            }
+            line.spawn((
+                Name::new(SHIPS_HIRE_CONFIRM),
+                icon_button(IconButtonType::Confirm, CHECK_GLYPH, "Hire"),
+                ButtonCueType::Owned,
                 gate.clone(),
-            )
+            ))
             .observe(
-                move |_activate: On<bevy::ui_widgets::Activate>,
-                      runtime: Res<ShipsRuntime>,
+                move |_activate: On<Activate>,
+                      mut runtime: ResMut<ShipsRuntime>,
                       mut writer: MessageWriter<WorkerDealCommand>| {
+                    runtime.hire_confirm = false;
                     writer.write(WorkerDealCommand {
                         worker,
                         repeat: runtime.hire_repeat,
                     });
+                },
+            );
+            line.spawn((
+                Name::new(SHIPS_HIRE_CANCEL),
+                icon_button(IconButtonType::Dismiss, CLOSE_GLYPH, "Cancel"),
+                ButtonCueType::Back,
+            ))
+            .observe(
+                |_activate: On<Activate>, mut runtime: ResMut<ShipsRuntime>| {
+                    runtime.hire_confirm = false;
                 },
             );
         });

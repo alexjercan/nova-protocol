@@ -46,7 +46,8 @@ pub enum HullSubjectType {
     /// The hull the player controls, ship or station, with every edit.
     #[default]
     Player,
-    /// A hull for hire the Ships pane's Info shows read-only. Info sets it
+    /// Another live hull, the player's own, a hire or an offer, that the
+    /// Ships pane's Info shows read-only, control staying put. Info sets it
     /// and the Ships pane's `end_hull_info` ends it when the
     /// Hull pane closes. The view turns, zooms and selects as usual, and
     /// every edit is off: no Catalogue, no part in hand, no Delete, Rebind

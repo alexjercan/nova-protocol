@@ -239,7 +239,6 @@ fn worker_kind(homes: Vec<HomeOption>) -> ShipRowKindType {
     ShipRowKindType::Worker {
         station: owned(0),
         worker: owned(9),
-        fee_cr: None,
         repeat: true,
         hire: None,
         homes,

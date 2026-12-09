@@ -3,8 +3,11 @@
 //!
 //! The page splits into the table panel and the detail panel of the picked
 //! row. The table lists, under the same columns for every filter (Ship,
-//! Hull, Station, Job, State, Where, Cargo, Hull %, Fee, Repeat):
+//! Station, Job, State, Where, Cargo, Hull %, Fee, Repeat):
 //!
+//! - the ship the player controls, once, its State `PLAYER`: a ship on an
+//!   owned station's books keeps its worker row and verbs, any other gets
+//!   its own row first. A controlled station is no ship and has no row;
 //! - each ship on an owned station's books, live or frozen with its sector;
 //! - each ship in the player's fleet, own or hired;
 //! - each owned hull parked at a station, under that station;
@@ -12,16 +15,25 @@
 //!   muted at the end. Their Job reads For hire and their Fee one shift's
 //!   fee.
 //!
+//! Station and Job read as tags: an owned station in the nav tone, another
+//! station dim, `Fleet` for a fleet ship and `None` for a ship with no
+//! station; a job, `For hire` for an offer, and `None` for the controlled
+//! ship off the books or a parked hull. A hire's name carries a `Hired` tag.
+//! Cargo reads the load over the capacity in kilograms; Hull % a bar and
+//! its percent; Fee credits per run of a station job or per shift of a hire
+//! or an offer, which the Fee head's hover says.
+//!
 //! A filter only picks which rows show: a row reads the same under every
-//! filter. The section head holds the Station select, the Job filter and
-//! the State select. One row is picked at a time ([`ShipsRuntime::picked`]);
-//! a row no longer shown hands the pick to the first. Every verb is in the detail
-//! panel (`detail`): Assignment first for every ship the player owns or
-//! hires, Follow or an owned station, with Hold and Dock at under it on
-//! Follow; Job and Repeat for a ship homed at a station, with a trader's
-//! Trade targets (`targets`); Repeat and Dismiss for a hired one; Switch,
-//! in the detail's head, for a fleet or owned ship docked to the player's or
-//! at the player's station; and Hire for an offer, with Info (`hull_info`).
+//! filter. The section head holds the Station, Job and State selects. One
+//! row is picked at a time ([`ShipsRuntime::picked`]); a row no longer shown
+//! hands the pick to the first. Every verb is in the detail panel
+//! (`detail`), under a head of the ship's name and state: Info, and Switch
+//! for a fleet or owned ship docked to the player's or at the player's
+//! station, first; then Assignment for every ship the player owns or hires,
+//! Follow or an owned station, with Hold and Dock at under it on Follow; Job
+//! and Repeat for a ship homed at a station, with a trader's Trade targets
+//! (`targets`); Repeat and Dismiss for a hired one; and Hire for an offer,
+//! which asks once inline before it pays.
 //!
 //! Each frame [`update_ships_view`] reads the world into rows and rebuilds
 //! the head, the table or the detail only where its part changed.
@@ -33,7 +45,7 @@
 //! | `view` | The rows, read live or frozen, the filter and the pick. |
 //! | `detail` | The picked row's detail panel and its verbs. |
 //! | `targets` | A trader's Trade targets: its station's target list. |
-//! | `hull_info` | An offer's Info: the hull in the Hull pane's view, read-only. |
+//! | `hull_info` | Info: a ship's hull in the Hull pane's view, read-only. |
 
 mod detail;
 mod hull_info;
@@ -81,9 +93,9 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            SHIPS_DISMISS, SHIPS_DOCK, SHIPS_HIRE, SHIPS_HIRE_REPEAT, SHIPS_HIRE_TERMS_REPEAT,
-            SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_INFO, SHIPS_ORE, SHIPS_REPEAT, SHIPS_SWITCH,
-            SHIPS_WORKER_JOB_PREFIX,
+            SHIPS_DISMISS, SHIPS_DOCK, SHIPS_HIRE, SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM,
+            SHIPS_HIRE_REPEAT, SHIPS_HIRE_TERMS_REPEAT, SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_INFO,
+            SHIPS_ORE, SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
         targets::{
@@ -91,7 +103,7 @@ pub mod prelude {
             SHIPS_TARGET_REMOVE_PREFIX,
         },
         view::{ShipJobFilterType, ShipKeyType},
-        ShipsRuntime, SHIPS_DETAIL, SHIPS_JOB_PREFIX, SHIPS_PANE, SHIPS_ROW_PREFIX,
+        ShipsRuntime, SHIPS_DETAIL, SHIPS_JOB_FILTER, SHIPS_PANE, SHIPS_ROW_PREFIX,
         SHIPS_ROW_REPEAT_PREFIX, SHIPS_STATE_FILTER, SHIPS_STATION_FILTER, SHIPS_TABLE,
     };
 }
@@ -111,8 +123,8 @@ pub const SHIPS_ROW_PREFIX: &str = "ShipsRow-";
 /// The name prefix of a table row's Repeat box; the ship's name follows.
 pub const SHIPS_ROW_REPEAT_PREFIX: &str = "ShipsRowRepeat-";
 
-/// The name prefix of a Job filter option; its label follows.
-pub const SHIPS_JOB_PREFIX: &str = "ShipsJob-";
+/// The name of the Job filter select.
+pub const SHIPS_JOB_FILTER: &str = "ShipsJobFilter";
 
 /// The name of the Station filter select.
 pub const SHIPS_STATION_FILTER: &str = "ShipsStationFilter";
@@ -123,18 +135,18 @@ pub const SHIPS_STATE_FILTER: &str = "ShipsStateFilter";
 /// The Ships table's columns, the same under every filter.
 pub(crate) const SHIP_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Ship", ColumnWidthType::Share(15.0)).sortable(),
-    TableColumn::new("Hull", ColumnWidthType::Share(9.0)).sortable(),
-    TableColumn::new("Station", ColumnWidthType::Share(10.0)).sortable(),
-    TableColumn::new("Job", ColumnWidthType::Share(8.0)).sortable(),
-    TableColumn::new("State", ColumnWidthType::Share(12.0)).sortable(),
+    TableColumn::new("Station", ColumnWidthType::Share(12.0)).sortable(),
+    TableColumn::new("Job", ColumnWidthType::Share(9.0)).sortable(),
+    TableColumn::new("State", ColumnWidthType::Share(11.0)).sortable(),
     TableColumn::new("Where", ColumnWidthType::Share(13.0)).sortable(),
-    TableColumn::new("Cargo", ColumnWidthType::Share(9.0))
+    TableColumn::new("Cargo", ColumnWidthType::Share(12.0))
         .end()
         .sortable(),
-    TableColumn::new("Hull %", ColumnWidthType::Share(9.0)).sortable(),
+    TableColumn::new("Hull %", ColumnWidthType::Share(12.0)).sortable(),
     TableColumn::new("Fee", ColumnWidthType::Share(8.0))
         .end()
-        .sortable(),
+        .sortable()
+        .hint("Per run for a station job, per shift for a hire or an offer"),
     TableColumn::new("Repeat", ColumnWidthType::Share(7.0)),
 ];
 
@@ -152,6 +164,9 @@ pub struct ShipsRuntime {
     pub(crate) sort: Option<TableSort>,
     /// The Repeat box of an offer's Hire, read when Hire raises the deal.
     pub(crate) hire_repeat: bool,
+    /// The picked offer's Hire asks: its confirm and cancel stand in its
+    /// place.
+    pub(crate) hire_confirm: bool,
     /// The parts last built.
     pub(crate) view: ShipsView,
 }
@@ -163,6 +178,7 @@ impl Default for ShipsRuntime {
             filter: ShipFilter::default(),
             sort: Some(TableSort::ascending(0)),
             hire_repeat: false,
+            hire_confirm: false,
             view: ShipsView::default(),
         }
     }
@@ -341,6 +357,7 @@ pub(crate) fn update_ships_view(
     let detail_key = runtime.view.detail.as_ref().map(|detail| &detail.row.key);
     if detail_key.is_some() && picked.as_ref() != detail_key {
         runtime.hire_repeat = false;
+        runtime.hire_confirm = false;
     }
     runtime.picked.clone_from(&picked);
     let shown: Vec<ShipRow> = shown.into_iter().cloned().collect();
@@ -350,6 +367,7 @@ pub(crate) fn update_ships_view(
     let detail = picked_row.map(|row| DetailView {
         row: row.clone(),
         hire_repeat: runtime.hire_repeat,
+        hire_confirm: runtime.hire_confirm,
     });
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
@@ -430,8 +448,8 @@ fn head_view(
     }
 }
 
-/// Fill the head's slot: the Station select, the Job filter, the State
-/// select.
+/// Fill the head's slot: the Station, Job and State selects. Job lists For
+/// hire only while the docked station offers a worker.
 fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
     slot.spawn(head_label("Station"));
     let stations: Vec<Option<GeneratedBodyId>> =
@@ -452,32 +470,27 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
         },
     );
     slot.spawn(head_label("Job"));
-    slot.spawn(segmented_container()).with_children(|seg| {
-        for (job, label) in ShipJobFilterType::ALL {
-            if job == ShipJobFilterType::ForHire && !view.for_hire {
-                continue;
+    let jobs: Vec<(ShipJobFilterType, &str)> = ShipJobFilterType::ALL
+        .into_iter()
+        .filter(|(job, _)| *job != ShipJobFilterType::ForHire || view.for_hire)
+        .collect();
+    let job_at = jobs
+        .iter()
+        .position(|(job, _)| *job == view.job)
+        .unwrap_or(0);
+    let labels = jobs.iter().map(|(_, label)| (*label).to_string()).collect();
+    let jobs: Vec<ShipJobFilterType> = jobs.into_iter().map(|(job, _)| job).collect();
+    slot.spawn((
+        Name::new(SHIPS_JOB_FILTER),
+        select_row(labels, job_at, MENU_POPUP_Z),
+    ))
+    .observe(
+        move |change: On<SelectChanged>, mut runtime: ResMut<ShipsRuntime>| {
+            if let Some(job) = jobs.get(change.chosen) {
+                runtime.filter.job = *job;
             }
-            let mut option = seg.spawn((
-                Name::new(format!("{SHIPS_JOB_PREFIX}{label}")),
-                segmented_option_fit(label),
-                ButtonCueType::Owned,
-            ));
-            if job == view.job {
-                option.insert(Selected);
-            }
-            option.observe(
-                move |_activate: On<Activate>,
-                      mut runtime: ResMut<ShipsRuntime>,
-                      bank: Option<Res<SoundBank<UiSfx>>>,
-                      mut commands: Commands| {
-                    if runtime.filter.job != job {
-                        runtime.filter.job = job;
-                        play_menu_select(&mut commands, bank.as_deref());
-                    }
-                },
-            );
-        }
-    });
+        },
+    );
     slot.spawn(head_label("State"));
     let states: Vec<Option<String>> = view
         .states
@@ -547,42 +560,24 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
         let cols = SHIP_COLUMNS;
         cells.spawn(table_cell(&cols[0])).with_children(|cell| {
             cell.spawn(cell_text(row.name.clone(), CellInkType::Body));
+            if row.hired {
+                cell.spawn(tag("Hired", tag_tone(UiColorType::Accent)));
+            }
             if row.allies_only() {
                 cell.spawn(tag("Allies", tag_tone(UiColorType::Accent)));
             }
         });
-        cells
-            .spawn(table_cell(&cols[1]))
-            .with_child(cell_text(dash(&row.hull.class), CellInkType::Body));
-        cells
-            .spawn(table_cell(&cols[2]))
-            .with_children(|cell| match &row.station {
-                Some(station) => {
-                    let tone = if station.owned.is_some() {
-                        UiColorType::Nav
-                    } else {
-                        UiColorType::TextSecondary
-                    };
-                    cell.spawn(tag(&station.name, tag_tone(tone)));
-                }
-                None => {
-                    cell.spawn(muted_text("None"));
-                }
-            });
-        cells.spawn(table_cell(&cols[3])).with_children(|cell| {
-            if row.job.is_offer() {
-                cell.spawn(tag(row.job.word(), tag_tone(UiColorType::Accent)));
-            } else {
-                cell.spawn(cell_text(row.job.word(), CellInkType::Body));
-                if row.hired {
-                    cell.spawn(tag("Hired", tag_tone(UiColorType::Accent)));
-                }
-            }
+        cells.spawn(table_cell(&cols[1])).with_children(|cell| {
+            let (word, tone) = station_tag(row);
+            cell.spawn(tag(&word, tag_tone(tone)));
+        });
+        cells.spawn(table_cell(&cols[2])).with_children(|cell| {
+            cell.spawn(tag(row.job.word(), tag_tone(job_tone(row.job))));
         });
         cells
-            .spawn(table_cell(&cols[4]))
+            .spawn(table_cell(&cols[3]))
             .with_child(state_chip(row.state, row.chip));
-        cells.spawn(table_cell(&cols[5])).with_children(|cell| {
+        cells.spawn(table_cell(&cols[4])).with_children(|cell| {
             if row.range.is_empty() {
                 cell.spawn(cell_text(dash(&row.place), CellInkType::Body));
             } else {
@@ -592,15 +587,22 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
                 ));
             }
         });
-        cells.spawn(table_cell(&cols[6])).with_children(|cell| {
-            let (value, unit) = mass_text(row.cargo_g);
-            cell.spawn((
-                value_unit_toned(value, unit, UiColorType::TextBody),
-                CellInkType::Body,
-            ));
+        cells.spawn(table_cell(&cols[5])).with_children(|cell| {
+            if row.capacity_g == 0 {
+                cell.spawn(muted_text("-"));
+            } else {
+                cell.spawn((
+                    value_unit_toned(
+                        cargo_text(row.cargo_g, row.capacity_g),
+                        "kg",
+                        UiColorType::TextBody,
+                    ),
+                    CellInkType::Body,
+                ));
+            }
         });
         cells
-            .spawn(table_cell(&cols[7]))
+            .spawn(table_cell(&cols[6]))
             .with_children(|cell| match row.condition {
                 Some(condition) => {
                     let tone = if muted {
@@ -610,14 +612,14 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
                     } else {
                         UiColorType::Text
                     };
-                    cell.spawn(bar(condition, tone));
+                    spawn_condition(cell, condition, tone);
                 }
                 None => {
                     cell.spawn(muted_text("-"));
                 }
             });
         cells
-            .spawn(table_cell(&cols[8]))
+            .spawn(table_cell(&cols[7]))
             .with_children(|cell| match row.fee {
                 Some((fee, short)) => {
                     let tone = if short {
@@ -625,15 +627,9 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
                     } else {
                         UiColorType::TextBody
                     };
-                    if row.job.is_offer() {
-                        let mut figure = cell.spawn(value_unit_toned(cr_digits(fee), "cr", tone));
-                        if !short {
-                            figure.insert(CellInkType::Body);
-                        }
-                    } else if short {
-                        cell.spawn(text_toned(cr_digits(fee), TextRole::Value, tone));
-                    } else {
-                        cell.spawn(cell_text(cr_digits(fee), CellInkType::Body));
+                    let mut figure = cell.spawn(value_unit_toned(cr_digits(fee), "cr", tone));
+                    if !short {
+                        figure.insert(CellInkType::Body);
                     }
                 }
                 None => {
@@ -641,7 +637,7 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
                 }
             });
         cells
-            .spawn(table_cell(&cols[9]))
+            .spawn(table_cell(&cols[8]))
             .with_children(|cell| match row.repeat {
                 Some(on) => {
                     let mut check = cell.spawn((
@@ -667,6 +663,60 @@ fn dash(value: &str) -> String {
     } else {
         value.to_string()
     }
+}
+
+/// The Station tag of `row` and its tone: an owned station in the nav tone,
+/// another station dim, `Fleet` for a fleet ship, `None` with no station.
+fn station_tag(row: &ShipRow) -> (String, UiColorType) {
+    match (&row.station, &row.kind) {
+        (Some(station), _) if station.owned.is_some() => (station.name.clone(), UiColorType::Nav),
+        (Some(station), _) => (station.name.clone(), UiColorType::TextSecondary),
+        (None, ShipRowKindType::Fleet { .. }) => ("Fleet".to_string(), UiColorType::Nav),
+        (None, _) => ("None".to_string(), UiColorType::TextSecondary),
+    }
+}
+
+/// The tone of a Job tag: a job in the info tone, Idle and None dim, an
+/// offer's For hire in the accent.
+fn job_tone(job: ShipJobType) -> UiColorType {
+    match job {
+        ShipJobType::Mine | ShipJobType::Trade | ShipJobType::Patrol | ShipJobType::Fleet => {
+            UiColorType::Info
+        }
+        ShipJobType::Idle | ShipJobType::None => UiColorType::TextSecondary,
+        ShipJobType::ForHire => UiColorType::Accent,
+    }
+}
+
+/// The width of a Hull % cell's percent, `100%` whole, so every bar ends at
+/// one place.
+const CONDITION_FIGURE_W: f32 = 36.0;
+
+/// A Hull % cell's bar and its percent after it, both in `tone`.
+fn spawn_condition(cell: &mut ChildSpawnerCommands, condition: f32, tone: UiColorType) {
+    cell.spawn((
+        Node {
+            flex_grow: 1.0,
+            min_width: px(0),
+            ..default()
+        },
+        Pickable::IGNORE,
+    ))
+    .with_child(bar(condition, tone));
+    cell.spawn((
+        Node {
+            width: px(CONDITION_FIGURE_W),
+            flex_shrink: 0.0,
+            justify_content: JustifyContent::FlexEnd,
+            ..default()
+        },
+        Pickable::IGNORE,
+    ))
+    .with_child((
+        text_toned(format!("{:.0}%", condition * 100.0), TextRole::Value, tone),
+        TextLayout::new(Justify::Right, LineBreak::NoWrap),
+        Pickable::IGNORE,
+    ));
 }
 
 /// A dim cell word: a column with nothing to show.
@@ -815,7 +865,6 @@ impl Plugin for ShipsPanePlugin {
                 submit_trade_targets,
                 follow_parked_rename,
                 update_ships_view,
-                span_ships_rename_title,
                 close_pane_popups(InterfacePaneType::Ships),
             )
                 .chain()

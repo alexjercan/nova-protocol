@@ -60,7 +60,7 @@ pub enum ShipJobFilterType {
     Patrol,
     /// Station ships on no run.
     Idle,
-    /// The player's fleet and the owned hulls parked at stations.
+    /// The player's fleet.
     Fleet,
     /// Only the docked station's ships for hire.
     ForHire,
@@ -88,6 +88,9 @@ pub(crate) enum ShipJobType {
     Idle,
     Fleet,
     ForHire,
+    /// No job: the ship the player controls off the books, or an owned hull
+    /// parked at a station.
+    None,
 }
 
 impl ShipJobType {
@@ -100,6 +103,7 @@ impl ShipJobType {
             Self::Idle => "Idle",
             Self::Fleet => "Fleet",
             Self::ForHire => "For hire",
+            Self::None => "None",
         }
     }
 
@@ -339,7 +343,6 @@ pub(crate) enum ShipRowKindType {
     Worker {
         station: GeneratedBodyId,
         worker: GeneratedBodyId,
-        fee_cr: Option<u32>,
         repeat: bool,
         /// Its hire while it works for the station under a contract.
         hire: Option<HireRead>,
@@ -416,7 +419,7 @@ impl HullText {
 pub(crate) struct ShipRow {
     pub(crate) key: ShipKeyType,
     pub(crate) name: String,
-    /// The hull's class and length.
+    /// The hull's class and length, for the line over Info's Hull view.
     pub(crate) hull: HullText,
     pub(crate) station: Option<StationTag>,
     pub(crate) job: ShipJobType,
@@ -448,6 +451,21 @@ pub(crate) struct ShipFilter {
 }
 
 impl ShipRow {
+    /// The live root Info shows; `None` for a ship frozen with its sector or
+    /// a hull parked at a frozen station.
+    pub(crate) fn live_hull(&self) -> Option<Entity> {
+        match &self.kind {
+            ShipRowKindType::Worker { hull, .. } | ShipRowKindType::Parked { hull, .. } => *hull,
+            ShipRowKindType::Fleet { ship, .. } => Some(*ship),
+            ShipRowKindType::Hire { worker, .. } => Some(*worker),
+        }
+    }
+
+    /// The ship the player controls.
+    pub(crate) fn controlled(&self) -> bool {
+        self.state == PLAYER_STATE
+    }
+
     /// An offer whose deals the station keeps for its allies.
     pub(crate) fn allies_only(&self) -> bool {
         matches!(
@@ -516,26 +534,25 @@ pub(crate) fn picked_row(shown: &[&ShipRow], picked: Option<&ShipKeyType>) -> Op
         .or_else(|| shown.first().map(|row| row.key.clone()))
 }
 
-/// A row's sort key in `column`: a figure for a figure column, the text
-/// otherwise.
+/// A row's sort key in `column` of [`SHIP_COLUMNS`](super::SHIP_COLUMNS):
+/// a figure for a figure column, the text otherwise.
 fn sort_key(row: &ShipRow, column: usize) -> (u64, String) {
     match column {
-        1 => (0, row.hull.class.clone()),
-        2 => (
+        1 => (
             0,
             row.station
                 .as_ref()
                 .map_or(String::new(), |tag| tag.name.clone()),
         ),
-        3 => (0, row.job.word().to_string()),
-        4 => (0, row.state.to_string()),
-        5 => (0, format!("{} {}", row.place, row.range)),
-        6 => (row.cargo_g, String::new()),
-        7 => (
+        2 => (0, row.job.word().to_string()),
+        3 => (0, row.state.to_string()),
+        4 => (0, format!("{} {}", row.place, row.range)),
+        5 => (row.cargo_g, String::new()),
+        6 => (
             row.condition.map_or(0, |at| (at * 1000.0) as u64),
             String::new(),
         ),
-        8 => (row.fee.map_or(0, |(cr, _)| cr), String::new()),
+        7 => (row.fee.map_or(0, |(cr, _)| cr), String::new()),
         _ => (0, row.name.clone()),
     }
 }
@@ -548,6 +565,12 @@ pub(crate) fn mass_text(grams: u64) -> (String, &'static str) {
     } else {
         (tonnes(grams), "t")
     }
+}
+
+/// A Cargo cell's figure: the load over the capacity in whole kilograms,
+/// `1350/3000`, its unit `kg`.
+pub(crate) fn cargo_text(used: u64, capacity: u64) -> String {
+    format!("{}/{}", used / 1_000, capacity / 1_000)
 }
 
 /// `used` over `capacity` in the capacity's unit: `100`, `/ 400 kg`.
@@ -596,6 +619,9 @@ fn fleet_state(order: Option<&ShipHelmOrder>, docked: bool) -> (&'static str, St
         _ => ("Following", StateChipType::Nav),
     }
 }
+
+/// The state word of the ship the player controls.
+pub(crate) const PLAYER_STATE: &str = "PLAYER";
 
 /// A worker state word's chip.
 fn worker_chip(state: &str) -> StateChipType {
@@ -853,20 +879,70 @@ impl ShipsReads<'_, '_> {
         self.fleet_rows(&mut rows);
         self.parked_rows(&mut rows);
         self.offer_rows(&mut rows);
-        if let Ok((player, player_at)) = self.player.single() {
-            for row in &mut rows {
-                let ShipKeyType::Ship(ship) = row.key else {
-                    continue;
-                };
-                if ship == player {
-                    continue;
-                }
-                if let Some(ship) = self.hulls.get(ship) {
-                    row.from_you = range_of(ship.7.translation().distance(player_at.translation()));
-                }
+        let Ok((player, player_at)) = self.player.single() else {
+            return rows;
+        };
+        self.player_row(player, &mut rows);
+        for row in &mut rows {
+            let ShipKeyType::Ship(ship) = row.key else {
+                continue;
+            };
+            if ship == player {
+                continue;
+            }
+            if let Some(ship) = self.hulls.get(ship) {
+                row.from_you = range_of(ship.7.translation().distance(player_at.translation()));
             }
         }
         rows
+    }
+
+    /// The controlled ship `player` shows once, its state [`PLAYER_STATE`].
+    /// A worker on an owned station's books keeps its row, its assignment
+    /// and its verbs; any other ship gets its own row, first. A controlled
+    /// station is no ship and gets no row.
+    fn player_row(&self, player: Entity, rows: &mut Vec<ShipRow>) {
+        if let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.key == ShipKeyType::Ship(player))
+        {
+            row.state = PLAYER_STATE;
+            row.chip = StateChipType::Nav;
+            return;
+        }
+        let Some(ship) = self.hulls.get(player) else {
+            return;
+        };
+        let docked_at = self.hulls.docked_at(player, ship.2);
+        let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
+        rows.insert(
+            0,
+            ShipRow {
+                key: ShipKeyType::Ship(player),
+                name: ship
+                    .1
+                    .map_or_else(|| "Ship".to_string(), ToString::to_string),
+                hull,
+                station: None,
+                job: ShipJobType::None,
+                hired: false,
+                state: PLAYER_STATE,
+                chip: StateChipType::Nav,
+                place: docked_at.map_or_else(String::new, |partner| self.partner_name(partner)),
+                range: String::new(),
+                from_you: String::new(),
+                cargo_g,
+                capacity_g,
+                condition,
+                fee: None,
+                repeat: None,
+                kind: ShipRowKindType::Parked {
+                    hull: Some(player),
+                    rename: Some(HullRenameTargetType::Live(player)),
+                    switch: VerbGate::Hidden,
+                },
+            },
+        );
     }
 
     /// The name of the look `style` names, the hull's class; empty for no
@@ -965,7 +1041,6 @@ impl ShipsReads<'_, '_> {
                 row.kind = ShipRowKindType::Worker {
                     station: station_id.clone(),
                     worker: worker_id.clone(),
-                    fee_cr,
                     repeat: record.repeat,
                     hire: record
                         .hire
@@ -1149,6 +1224,18 @@ impl ShipsReads<'_, '_> {
         }
     }
 
+    /// The name of the dock partner `partner`: a station or a ship docked
+    /// to the controlled one.
+    fn partner_name(&self, partner: Entity) -> String {
+        if self.stations.contains(partner) {
+            return self.station_name(partner);
+        }
+        self.hulls
+            .get(partner)
+            .and_then(|ship| ship.1)
+            .map_or_else(String::new, ToString::to_string)
+    }
+
     /// The name of the live station `station` and how far `at` stands from
     /// it.
     fn place_from(&self, station: Entity, at: &GlobalTransform) -> (String, String) {
@@ -1303,7 +1390,7 @@ impl ShipsReads<'_, '_> {
                     .map_or_else(|| "Hull".to_string(), ToString::to_string),
                 hull,
                 station: station.and_then(|station| self.live_station_tag(station)),
-                job: ShipJobType::Fleet,
+                job: ShipJobType::None,
                 hired: false,
                 state: "Docked",
                 chip: StateChipType::Off,
@@ -1343,7 +1430,7 @@ impl ShipsReads<'_, '_> {
                         name: station_name.clone(),
                         owned: station_id.and_then(|id| self.owned_id(id)),
                     }),
-                    job: ShipJobType::Fleet,
+                    job: ShipJobType::None,
                     hired: false,
                     state: "Docked",
                     chip: StateChipType::Off,
@@ -1388,7 +1475,7 @@ impl ShipsReads<'_, '_> {
         let shift = shift_text(f64::from(table.0.stations.patrol_shift_seconds));
         let offer_row = |entity: Entity, job: ShipJobType, price: u64, kind: ShipRowKindType| {
             let ship = self.hulls.get(entity)?;
-            let (hull, _, capacity_g, condition) = self.hull_of(&ship);
+            let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
             let docked = self.hulls.docked_at(entity, ship.2).is_some();
             Some(ShipRow {
                 key: ShipKeyType::Ship(entity),
@@ -1404,7 +1491,7 @@ impl ShipsReads<'_, '_> {
                 place: shop.name.clone(),
                 range: String::new(),
                 from_you: String::new(),
-                cargo_g: capacity_g,
+                cargo_g,
                 capacity_g,
                 condition,
                 fee: Some((price, false)),

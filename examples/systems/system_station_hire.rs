@@ -27,7 +27,8 @@
 //! the escort is affordable, and the station's miners are traders: a miner
 //! out on its run is not for hire, and the station on this seed keeps one
 //! miner and one trader. The hire goes through the Ships pane's Hire
-//! button, the code path a player clicks; the walk picks the worker's row
+//! button and its confirm, the code path a player clicks; the walk picks
+//! the worker's row
 //! through `ShipsRuntime::picked`. After the undock the player JUMPS
 //! two kilometres straight out from the station, at rest, as a pilot who
 //! flies off would stand; the berth points the mouse rig where it points the
@@ -151,7 +152,8 @@ mod walk {
         nova_interface::{
             pane::InterfacePaneType,
             ships::prelude::{
-                ShipKeyType, ShipsRuntime, SHIPS_DETAIL, SHIPS_HIRE, SHIPS_ROW_PREFIX,
+                ShipKeyType, ShipsRuntime, SHIPS_DETAIL, SHIPS_HIRE, SHIPS_HIRE_CONFIRM,
+                SHIPS_ROW_PREFIX,
             },
         },
         prelude::*,
@@ -2772,6 +2774,12 @@ mod walk {
         .click_named(
             "station hire: hire the escort",
             SHIPS_HIRE,
+            ui_node_present(SHIPS_HIRE_CONFIRM),
+            SESSION_SECS,
+        )
+        .click_named(
+            "station hire: confirm the hire",
+            SHIPS_HIRE_CONFIRM,
             // The escort spawns under the interface pause; its arms are
             // measured once the clock runs again.
             when(|world| escort_root(world).is_some()),
@@ -2793,6 +2801,12 @@ mod walk {
         .click_named(
             "station hire: hire the second escort",
             SHIPS_HIRE,
+            ui_node_present(SHIPS_HIRE_CONFIRM),
+            SESSION_SECS,
+        )
+        .click_named(
+            "station hire: confirm the second hire",
+            SHIPS_HIRE_CONFIRM,
             when(|world| second_root(world).is_some()),
             SESSION_SECS,
         )

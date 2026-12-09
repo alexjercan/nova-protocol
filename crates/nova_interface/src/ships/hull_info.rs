@@ -1,14 +1,15 @@
-//! An offer's Info button: the worker for hire shown in the Hull pane's
-//! view, read-only.
+//! A Ships row's Info button: the ship's hull shown in the Hull pane's view.
 //!
-//! Info sets [`HullViewSubject`] to the offer's hull and switches to the Hull
-//! pane, which then draws that hull's sections in place of the player
+//! On the controlled ship, Info opens the Hull pane on it as the Hull tab
+//! does, to edit. On any other live ship, a fleet or station ship, a parked
+//! hull or an offer, Info sets [`HullViewSubject`] to that hull and switches
+//! to the Hull pane, which then draws its sections in place of the player
 //! ship's: right-drag turns it, the wheel zooms, and a click selects a
-//! section to show its name and condition. The Hull pane takes no edit while
-//! Info is the subject (see [`HullViewSubject`]). A header over the Hull panel
-//! holds the offer's line and Close, which goes back to the Ships pane.
-//! Leaving the Hull pane by any way ends Info, so the Hull tab shows the
-//! controlled hull again.
+//! section to show its name and condition. Control stays where it is. The
+//! Hull pane takes no edit while Info is the subject (see
+//! [`HullViewSubject`]). A header over the Hull panel holds the ship's line
+//! and Close, which goes back to the Ships pane. Leaving the Hull pane by any
+//! way ends Info, so the Hull tab shows the controlled hull again.
 //!
 //! Touch this module when changing what Info shows or how it closes.
 
@@ -28,7 +29,7 @@ use crate::{
 /// The name of the header's Close button.
 pub const HULL_INFO_CLOSE: &str = "HullInfoClose";
 
-/// The offer line of the hull Info shows, for the header over the Hull panel.
+/// The line of the hull Info shows, for the header over the Hull panel.
 #[derive(Resource, Default, Debug)]
 pub(crate) struct HullInfoLine(String);
 
@@ -36,20 +37,21 @@ pub(crate) struct HullInfoLine(String);
 #[derive(Component)]
 pub(crate) struct HullInfoHeader;
 
-/// Spawn an offer's Info button for `hull`, whose offer reads `line`.
+/// Spawn an Info button that shows `subject` in the Hull pane: the
+/// controlled hull, or another hull read-only under a header of `line`.
 pub(crate) fn spawn_hull_info_button(
     row: &mut ChildSpawnerCommands,
     name: String,
-    hull: Entity,
+    subject: HullSubjectType,
     line: String,
 ) {
     row.spawn((Name::new(name), button(ButtonSpec::control("Info"))))
         .observe(
             move |_activate: On<Activate>,
-                  mut subject: ResMut<HullViewSubject>,
+                  mut shown_subject: ResMut<HullViewSubject>,
                   mut shown: ResMut<HullInfoLine>,
                   mut pane: ResMut<InterfacePaneType>| {
-                subject.0 = HullSubjectType::Info(hull);
+                shown_subject.0 = subject;
                 shown.0.clone_from(&line);
                 *pane = InterfacePaneType::Hull;
             },
@@ -80,7 +82,7 @@ pub(crate) fn end_hull_info(
     }
 }
 
-/// Keep the header over the Hull panel while Info shows a hull: the offer's
+/// Keep the header over the Hull panel while Info shows a hull: the ship's
 /// line and Close.
 pub(crate) fn sync_hull_info_header(
     mut commands: Commands,

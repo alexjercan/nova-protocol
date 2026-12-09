@@ -13,9 +13,9 @@
 //! What to do:
 //!
 //! 1. `Tab`, then the Ships tab, Job filter **For hire**: the three rows,
-//!    each with one shift's fee. Pick one: **Hire** with the fee and
-//!    **Info**;
-//! 2. Hire one: it joins your fleet and the Ships table as a Fleet row;
+//!    each with one shift's fee. Pick one: **Info**, then **Hire** with the
+//!    fee;
+//! 2. Hire one, then its confirm: it joins your fleet and the Ships table as a Fleet row;
 //!    its detail shows **Repeat** and **Dismiss**. With Repeat off it leaves
 //!    when its shift ends and is back on the list; light Repeat and each
 //!    shift's end pays the next fee;
@@ -34,7 +34,7 @@
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk opens the Ships tab on For hire, picks the first offer, clicks its
-//! Hire, checks it
+//! Hire and its confirm, checks it
 //! joined the fleet under a contract, shoots `station-workers-sandbox.png`
 //! with `NOVA_CAPTURE=1`, and exits.
 
@@ -308,7 +308,7 @@ mod smoke {
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
             pane::InterfacePaneType,
-            ships::prelude::{ShipJobFilterType, ShipsRuntime, SHIPS_HIRE},
+            ships::prelude::{ShipJobFilterType, ShipsRuntime, SHIPS_HIRE, SHIPS_HIRE_CONFIRM},
         },
     };
 
@@ -384,6 +384,12 @@ mod smoke {
             .click_named(
                 "station workers sandbox: hire the first worker",
                 SHIPS_HIRE,
+                ui_node_present(SHIPS_HIRE_CONFIRM),
+                BEAT_SECS,
+            )
+            .click_named(
+                "station workers sandbox: confirm the hire",
+                SHIPS_HIRE_CONFIRM,
                 when(|world| !hired(world).is_empty()),
                 BEAT_SECS,
             )

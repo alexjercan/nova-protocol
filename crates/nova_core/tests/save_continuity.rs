@@ -2456,3 +2456,174 @@ fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controll
         packs_in(&a, start, &pack)
     );
 }
+
+/// The Ships table's rows by name, each with the words its cells show, read
+/// with the interface open on the Ships pane, by name order. The interface
+/// closes again after the read.
+fn ships_rows(app: &mut App) -> Vec<(String, Vec<String>)> {
+    *app.world_mut()
+        .resource_mut::<nova_interface::pane::InterfacePaneType>() =
+        nova_interface::pane::InterfacePaneType::Ships;
+    app.world_mut()
+        .resource_mut::<NextState<PauseStates>>()
+        .set(PauseStates::Interface);
+    play(app, 10);
+    let world = app.world_mut();
+    let rows: Vec<(Entity, String)> = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .filter_map(|(row, name)| {
+            name.as_str()
+                .strip_prefix(nova_interface::ships::SHIPS_ROW_PREFIX)
+                .map(|name| (row, name.to_string()))
+        })
+        .collect();
+    let mut read: Vec<(String, Vec<String>)> = rows
+        .into_iter()
+        .map(|(row, name)| {
+            let mut words = Vec::new();
+            let mut stack = vec![row];
+            while let Some(at) = stack.pop() {
+                let at = world.entity(at);
+                if let Some(text) = at.get::<Text>() {
+                    words.push(text.0.clone());
+                }
+                if let Some(children) = at.get::<Children>() {
+                    stack.extend(children.iter());
+                }
+            }
+            (name, words)
+        })
+        .collect();
+    read.sort();
+    pause(app, false);
+    read
+}
+
+/// The names of the rows in `rows` whose state reads PLAYER.
+fn player_rows(rows: &[(String, Vec<String>)]) -> Vec<&str> {
+    rows.iter()
+        .filter(|(_, words)| words.iter().any(|word| word == "PLAYER"))
+        .map(|(name, _)| name.as_str())
+        .collect()
+}
+
+/// The count of rows in `rows` named `name`.
+fn rows_named(rows: &[(String, Vec<String>)], name: &str) -> usize {
+    rows.iter().filter(|(each, _)| each == name).count()
+}
+
+/// The name of the live root `root`.
+fn root_name(app: &App, root: Entity) -> String {
+    app.world()
+        .get::<Name>(root)
+        .map(ToString::to_string)
+        .expect("the root has a name")
+}
+
+/// Whether the start station `start` is owned and holds `ship` on its books
+/// under `assignment`.
+fn station_keeps(app: &App, start: Entity, ship: Entity, assignment: &StationAssignment) -> bool {
+    let start_id = app.world().get::<GeneratedBodyId>(start).unwrap();
+    let ship_id = app.world().get::<GeneratedBodyId>(ship).unwrap();
+    app.world().get::<OwnedStationMarker>(start).is_some()
+        && app.world().get::<StationAssignment>(ship) == Some(assignment)
+        && assignment.station == *start_id
+        && app
+            .world()
+            .resource::<StationLedgers>()
+            .get(start_id)
+            .is_some_and(|ledger| ledger.workers.contains_key(ship_id))
+}
+
+#[test]
+fn the_controlled_ship_shows_once_as_player_through_a_station_switch_a_retake_and_a_load() {
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let loads = root.path().join("loads");
+
+    let mut a = boot();
+    new_game(&mut a, &worlds);
+    update_until(&mut a, "the armed world", |app| {
+        armed(app) && player(app).is_some()
+    });
+    play_to(&mut a, 4.0);
+    let ship = player(&mut a).unwrap();
+    let start = start_station(&mut a);
+    // A New Game starts docked at its start station, so the Switch rule
+    // holds. Disclosed fixture state: the buy's world change
+    // (`owned_station`).
+    a.world_mut().entity_mut(start).insert(owned_station());
+    a.update();
+    let (ship_name, station_name) = (root_name(&a, ship), root_name(&a, start));
+
+    let rows = ships_rows(&mut a);
+    assert!(
+        player_rows(&rows) == [ship_name.as_str()]
+            && rows_named(&rows, &ship_name) == 1
+            && rows_named(&rows, &station_name) == 0,
+        "before the Switch the controlled ship shows once as PLAYER and the station shows \
+         no row: {rows:?}"
+    );
+
+    a.world_mut()
+        .resource_mut::<Messages<ShipSwitchCommand>>()
+        .write(ShipSwitchCommand { target: start });
+    update_until(&mut a, "the Switch onto the start station", |app| {
+        player(app) == Some(start)
+    });
+    let assignment = a
+        .world()
+        .get::<StationAssignment>(ship)
+        .cloned()
+        .expect("the ship left at the station works for it");
+    let rows = ships_rows(&mut a);
+    assert!(
+        player_rows(&rows).is_empty()
+            && rows_named(&rows, &ship_name) == 1
+            && rows_named(&rows, &station_name) == 0
+            && station_keeps(&a, start, ship, &assignment),
+        "on the controlled station no row reads PLAYER, the station shows no row and the ship \
+         shows once as its worker: {rows:?}"
+    );
+
+    a.world_mut()
+        .resource_mut::<Messages<ShipSwitchCommand>>()
+        .write(ShipSwitchCommand { target: ship });
+    update_until(&mut a, "the Switch back onto the ship", |app| {
+        player(app) == Some(ship)
+    });
+    let rows = ships_rows(&mut a);
+    assert!(
+        player_rows(&rows) == [ship_name.as_str()]
+            && rows_named(&rows, &ship_name) == 1
+            && rows_named(&rows, &station_name) == 0
+            && station_keeps(&a, start, ship, &assignment),
+        "the retaken ship's row reads PLAYER once, the station keeps it on its books under \
+         the same assignment: {rows:?}"
+    );
+
+    pause(&mut a, true);
+    leave_save(&mut a);
+    copy_world(&worlds.join("continuity"), &loads.join("continuity"));
+    drop(a);
+    let mut b = boot();
+    load_game(&mut b, &loads, "continuity");
+    update_until(&mut b, "the loaded world playing", |app| {
+        armed(app) && player(app).is_some()
+    });
+    play(&mut b, 4);
+    let ship = player(&mut b).unwrap();
+    let start = start_station(&mut b);
+    let rows = ships_rows(&mut b);
+    assert!(
+        root_name(&b, ship) == ship_name
+            && player_rows(&rows) == [ship_name.as_str()]
+            && rows_named(&rows, &ship_name) == 1
+            && rows_named(&rows, &station_name) == 0
+            && station_keeps(&b, start, ship, &assignment),
+        "after the Load the ship's row reads PLAYER once and the station keeps it on its \
+         books under the same assignment: {rows:?}"
+    );
+}

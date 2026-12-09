@@ -23,7 +23,7 @@ use bevy::{
 
 use super::{
     metrics::{LIST_ROW_H, PAD_X, ROW_H, TEXT, TEXT_LABEL},
-    ListRow, Selected, ThemedImageTint, ThemedRoleBorder, ThemedText, UiPaintType, UiText,
+    ListRow, Selected, ThemedImageTint, ThemedRoleBorder, ThemedText, Tooltip, UiPaintType, UiText,
 };
 use crate::{
     screen::EllipsisText,
@@ -54,7 +54,8 @@ pub enum ColumnAlignType {
 }
 
 /// One column of a [`data_table`]: its head word, its width, where its
-/// content sits, and whether a press on its head sorts the table.
+/// content sits, whether a press on its head sorts the table, and its head's
+/// hover hint.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TableColumn {
     /// The head word. Empty for a verb column.
@@ -65,6 +66,9 @@ pub struct TableColumn {
     pub align: ColumnAlignType,
     /// A press on the head sorts by this column.
     pub sortable: bool,
+    /// The head's hover hint: what the column's figures mean where the head
+    /// word cannot say it. `None` puts no hover on the head.
+    pub hint: Option<&'static str>,
 }
 
 impl TableColumn {
@@ -75,6 +79,7 @@ impl TableColumn {
             width,
             align: ColumnAlignType::Start,
             sortable: false,
+            hint: None,
         }
     }
 
@@ -87,6 +92,12 @@ impl TableColumn {
     /// A press on the head sorts by this column.
     pub const fn sortable(mut self) -> Self {
         self.sortable = true;
+        self
+    }
+
+    /// Show `hint` while the pointer is over the head.
+    pub const fn hint(mut self, hint: &'static str) -> Self {
+        self.hint = Some(hint);
         self
     }
 }
@@ -429,7 +440,8 @@ pub(super) fn table_head_pressed(
     });
 }
 
-/// Give each sortable head of a new table its button, and write every head's
+/// Give each sortable head of a new table its button and each hinted head
+/// its hover, and write every head's
 /// ink and sort mark when the table's sort moves: the sorted head in full
 /// ink with an amber `^` (smallest first) or `v`, the rest in label ink.
 pub(super) fn sync_table_heads(
@@ -454,6 +466,11 @@ pub(super) fn sync_table_heads(
                     commands
                         .entity(cell_entity)
                         .try_insert((Button, Hovered::default()));
+                }
+                if let (true, Some(hint)) = (table.is_added(), column.hint) {
+                    commands
+                        .entity(cell_entity)
+                        .try_insert(Tooltip(hint.to_string()));
                 }
                 let sorted = table.sort.filter(|sort| sort.column == cell.0);
                 let (tone, mark) = match sorted {

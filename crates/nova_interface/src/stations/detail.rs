@@ -790,10 +790,12 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
                             verb.observe(open_pane(InterfacePaneType::Jobs));
                         }
                         _ => {
+                            // Your ships here counts fleet ships and parked
+                            // hulls, and a parked hull has no job: All shows both.
                             let job = if name == STATIONS_OPEN_FOR_HIRE {
                                 ShipJobFilterType::ForHire
                             } else {
-                                ShipJobFilterType::Fleet
+                                ShipJobFilterType::All
                             };
                             verb.observe(
                                 move |_activate: On<Activate>,

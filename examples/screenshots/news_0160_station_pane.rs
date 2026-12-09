@@ -17,7 +17,8 @@
 //! every price on the pane are affordable.
 //!
 //! The walk opens the interface with the real key, selects the Ships tab,
-//! filters For hire, picks the first escort's row and clicks its Hire. The
+//! picks For hire in the Job select, picks the first escort's row, clicks its
+//! Hire and then the confirm that takes its place. The
 //! shot follows the hire: the station's next worker in the table, and the
 //! picked offer's Hire in the detail. Before the shot it asserts the hired
 //! escort flies STBD in the fleet, and that the row and the Hire stand
@@ -50,7 +51,8 @@ use nova_protocol::{
     nova_interface::{
         pane::InterfacePaneType,
         ships::prelude::{
-            ShipKeyType, ShipsRuntime, SHIPS_DETAIL, SHIPS_HIRE, SHIPS_JOB_PREFIX, SHIPS_ROW_PREFIX,
+            ShipKeyType, ShipsRuntime, SHIPS_DETAIL, SHIPS_HIRE, SHIPS_HIRE_CONFIRM,
+            SHIPS_JOB_FILTER, SHIPS_ROW_PREFIX,
         },
     },
     prelude::*,
@@ -367,13 +369,19 @@ fn script() -> AutopilotPlugin<GameStates> {
             "InterfaceTabShips",
             and(
                 the_interface_shows(InterfacePaneType::Ships),
-                ui_node_present(format!("{SHIPS_JOB_PREFIX}For hire")),
+                ui_node_present(SHIPS_JOB_FILTER),
             ),
             BEAT_SECS,
         )
         .click_named(
+            "station pane: open the Job filter",
+            SHIPS_JOB_FILTER,
+            ui_node_present("Select Option For hire"),
+            BEAT_SECS,
+        )
+        .click_named(
             "station pane: filter For hire",
-            &format!("{SHIPS_JOB_PREFIX}For hire"),
+            "Select Option For hire",
             when(the_escort_row_shows),
             BEAT_SECS,
         )
@@ -393,6 +401,12 @@ fn script() -> AutopilotPlugin<GameStates> {
         .click_named(
             "station pane: hire the first escort",
             SHIPS_HIRE,
+            ui_node_present(SHIPS_HIRE_CONFIRM),
+            BEAT_SECS,
+        )
+        .click_named(
+            "station pane: confirm the hire",
+            SHIPS_HIRE_CONFIRM,
             when(|world| the_pane_reads(world).is_ok()),
             BEAT_SECS,
         )
