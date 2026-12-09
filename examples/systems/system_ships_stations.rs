@@ -1,25 +1,30 @@
 //! system_ships_stations: the TAB interface's Ships and Stations tabs, from
 //! a dock at a station the player does not own, to a station the player
-//! owns 4 km off, the fleet's orders, and back undocked.
+//! owns 4 km off, the fleet's orders and jobs, and back undocked.
 //!
 //! The void is `shared/ships_stations_void.rs`'s base cast: SHOP, a living
 //! station the player does not own, where the player's tender docks; HOME, a
 //! station the player owns 4 km off with two workers on its books, a running
 //! slot, and a trader and a patrol at work; and the Escort, an owned ship in
 //! the player's fleet on no roster. Its module doc lists the DISCLOSED
-//! FIXTURE STATE. Nothing streams: the subjects are the Stations pane
+//! FIXTURE STATE. Before the Escort's Idle dock, Job Fleet takes the Home
+//! Lighter and the Home Hauler into the fleet, as each waits in HOME's one
+//! DOCK corridor after an undock, and HOME drops its `StationKeptPort`: the
+//! waystation's one collar is the port it keeps for the player, and the
+//! player never docks at HOME here. For the Escort's return, Job Idle homes
+//! the Hauler again to free a fleet side. Nothing streams: the subjects are the Stations pane
 //! (`nova_interface::stations`), the Ships pane (`nova_interface::ships`),
-//! the station ledger's Transfer, Make and Assign (`StationLedgerCommand`)
-//! and the fleet orders (`FleetOrderCommand`), all driven through the panes'
-//! controls.
+//! the station ledger's Transfer, Make, Assign and Release
+//! (`StationLedgerCommand`) and the fleet orders (`FleetOrderCommand`), all
+//! driven through the panes' controls.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: the stations list pins the docked station and lists the owned stations` | docked at SHOP, the list reads SHOP then HOME, SHOP tagged Docked; SHOP's detail shows Buy station |
 //! | 2 | `outcome: a remote owned station takes a typed transfer and refuses one it cannot pay` | at HOME, a typed 10,000 moves In from the player to HOME; a typed amount past HOME's balance disables Out |
 //! | 3 | `outcome: a remote owned station takes recipe edits` | Show in Production opens HOME's slots; slot 1's Stop and recipe table switch it to Frame and back to Graphite |
-//! | 4 | `outcome: an owned escort holds and follows from the Ships pane` | the Escort's Hold puts a `fleet_hold` helm order on it; Assignment Follow takes it off |
-//! | 5 | `outcome: an assignment homes an owned ship at a station on Idle` | the Escort's Assignment HOME puts it on HOME's books on Idle, Repeat on, off the fleet |
+//! | 4 | `outcome: an owned escort holds and follows from the Ships pane` | the Escort's Order Hold puts a `fleet_hold` helm order on it and Order Follow takes it off; a press on the lit option sends no fleet order |
+//! | 5 | `outcome: an assignment homes an owned ship at a station on Idle` | the Escort's Job Idle puts it on the books of HOME, the nearest owned station, on Idle, Repeat on, off the fleet; it docks at HOME; Job Fleet takes it back into the fleet off HOME's books, undocked |
 //! | 6 | `outcome: a bought docked station turns into its books in place` | Buy station on SHOP makes SHOP the player's, and the same row's detail shows Credits with In |
 //! | 7 | `outcome: undocked the stations list leads with the owned stations` | after an undock no row is tagged Docked and the first row is an owned station |
 //!
@@ -80,6 +85,8 @@ fn main() -> bevy::app::AppExit {
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
+        app.init_resource::<walk::FleetOrdersSent>();
+        app.add_systems(Update, walk::count_fleet_orders);
         app.add_plugins(walk::script());
     }
 
@@ -96,20 +103,20 @@ mod walk {
             deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
             pane::InterfacePaneType,
             production::prelude::{PRODUCTION_RECIPE_ROW_PREFIX, PRODUCTION_STOP},
-            ships::prelude::{SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_ROW_PREFIX},
+            ships::prelude::{SHIPS_ORDER_PREFIX, SHIPS_ROW_PREFIX, SHIPS_WORKER_JOB_PREFIX},
             stations::prelude::{
                 STATIONS_CREDITS, STATIONS_DETAIL, STATIONS_IN, STATIONS_OUT, STATIONS_ROW_PREFIX,
                 STATIONS_SHOW_PRODUCTION,
             },
         },
-        nova_world_base::prelude::FLEET_HOLD_KEY,
+        nova_world_base::prelude::{FleetOrderCommand, FLEET_HOLD_KEY},
     };
     use nova_ui::prelude::TextFieldValue;
 
     use super::{
         ships_stations_void::{
             body_id, credits_of, escort, home_books, player_credits, staged, Staging, ESCORT_ID,
-            HOME_CREDITS, HOME_ID, HOME_RECIPE, PLAYER_CREDITS, SHOP_ID,
+            HOME_CREDITS, HOME_ID, HOME_RECIPE, HOME_WORKER_IDS, PLAYER_CREDITS, SHOP_ID,
         },
         *,
     };
@@ -118,6 +125,10 @@ mod walk {
     const LOAD_SECS: f32 = 180.0;
     /// Real seconds one UI beat gets.
     const BEAT_SECS: f32 = 120.0;
+    /// Real seconds the Escort gets to fly 4 km to HOME and dock: HOME's one
+    /// collar also takes its patrol's and its trader's docks, so the Escort
+    /// may wait for it.
+    const DOCK_SECS: f32 = 420.0;
     /// Frames the lists get to settle before a check or a shot.
     const SETTLE_FRAMES: u32 = 10;
     /// The amount the walk types and moves In.
@@ -224,6 +235,34 @@ mod walk {
                 .expect("ships stations: the Credits field holds a value");
             value.0 = amount.to_string();
         }
+    }
+
+    /// The fleet orders sent so far, and the count when a press on a lit
+    /// option began.
+    #[derive(Resource, Default)]
+    pub(super) struct FleetOrdersSent {
+        sent: usize,
+        before: usize,
+    }
+
+    /// Count each fleet order as it is sent.
+    pub(super) fn count_fleet_orders(
+        mut orders: MessageReader<FleetOrderCommand>,
+        mut sent: ResMut<FleetOrdersSent>,
+    ) {
+        sent.sent += orders.read().count();
+    }
+
+    /// Note the fleet orders sent before a press on a lit option.
+    fn note_fleet_orders(world: &mut World) {
+        let mut sent = world.resource_mut::<FleetOrdersSent>();
+        sent.before = sent.sent;
+    }
+
+    /// No fleet order went out since [`note_fleet_orders`].
+    fn none_sent(world: &World) -> bool {
+        let sent = world.resource::<FleetOrdersSent>();
+        sent.sent == sent.before
     }
 
     /// The Escort's helm order key, if it holds one.
@@ -335,27 +374,69 @@ mod walk {
         info!("ships stations: PASS HOME's slot took two recipe picks");
     }
 
+    /// A press on the lit Order option sent nothing, and the Escort's order
+    /// stands as `key`.
+    fn assert_lit_press(world: &World, key: Option<&str>) {
+        assert!(
+            none_sent(world),
+            "ships stations: a press on the lit option sends no fleet order"
+        );
+        assert_eq!(
+            escort_order(world).as_deref(),
+            key,
+            "ships stations: the lit press leaves the order as it stood"
+        );
+    }
+
     /// Claim 4.
     fn assert_follow(world: &mut World) {
-        assert_eq!(
-            escort_order(world),
-            None,
-            "ships stations: Follow clears Hold"
-        );
+        assert_lit_press(world, None);
         nova_probe::probe_marker(
             world,
             "outcome: an owned escort holds and follows from the Ships pane",
-            serde_json::json!({ "hold_key": FLEET_HOLD_KEY }),
+            serde_json::json!({ "hold_key": FLEET_HOLD_KEY, "lit_press_sends": 0 }),
         );
-        info!("ships stations: PASS the Escort held and followed again");
+        info!("ships stations: PASS the Escort held and followed again; a lit press sends nothing");
     }
 
-    /// The name of the Assignment option `label`.
-    fn home(label: &str) -> String {
-        format!("{SHIPS_HOME_PREFIX}{label}")
+    /// The name of the Order option `word`.
+    fn order(word: &str) -> String {
+        format!("{SHIPS_ORDER_PREFIX}{word}")
     }
 
-    /// Claim 5. A home is free: the Job's run pays its fee at the gate.
+    /// The name of the Job option `word`.
+    fn job(word: &str) -> String {
+        format!("{SHIPS_WORKER_JOB_PREFIX}{word}")
+    }
+
+    /// Whether the staged ship `id` flies in the player's fleet.
+    fn in_fleet(world: &World, id: &str) -> bool {
+        staged(world, id).is_some_and(|ship| world.get::<PlayerFleetMarker>(ship).is_some())
+    }
+
+    /// Whether the Escort is docked at HOME.
+    fn escort_docked_home(world: &World) -> bool {
+        let (Some(escort), Some(home)) = (escort(world), staged(world, HOME_ID)) else {
+            return false;
+        };
+        world
+            .get::<DockedShip>(escort)
+            .and_then(|docked| world.get::<DockingConnection>(docked.connection))
+            .is_some_and(|connection| connection.joins(home))
+    }
+
+    /// Whether the Escort flies in the fleet again, off HOME's books.
+    fn escort_follows(world: &World) -> bool {
+        escort(world).is_some_and(|escort| {
+            world.get::<PlayerFleetMarker>(escort).is_some()
+                && world.get::<AIFollow>(escort).is_some()
+                && world.get::<StationAssignment>(escort).is_none()
+        }) && home_books(world)
+            .is_some_and(|books| !books.workers.contains_key(&body_id(ESCORT_ID)))
+    }
+
+    /// Claim 5, the Idle half. A home is free: the Job's run pays its fee at
+    /// the gate.
     fn assert_the_assign(world: &mut World) {
         let record = home_books(world)
             .and_then(|books| books.workers.get(&body_id(ESCORT_ID)))
@@ -363,7 +444,7 @@ mod walk {
             .expect("ships stations: HOME's books name the Escort");
         let escort = escort(world).expect("ships stations: the Escort is up");
         assert!(
-            record.repeat && record.hire.is_none(),
+            record.repeat,
             "ships stations: the player's own ship, Repeat on: {record:?}"
         );
         assert_eq!(
@@ -377,12 +458,27 @@ mod walk {
             world.get::<PlayerFleetMarker>(escort).is_none(),
             "ships stations: the Escort left the fleet"
         );
+        info!("ships stations: PASS Job Idle homes the Escort at HOME");
+    }
+
+    /// Claim 5, the Fleet half: the Escort docked at HOME on Idle and Job
+    /// Fleet took it back, undocked.
+    fn assert_back_in_fleet(world: &mut World) {
+        let escort = escort(world).expect("ships stations: the Escort is up");
+        assert!(
+            world.get::<OwnedShipMarker>(escort).is_some(),
+            "ships stations: the Escort comes back the player's own"
+        );
+        assert!(
+            world.get::<DockedShip>(escort).is_none(),
+            "ships stations: the Escort let go of HOME"
+        );
         nova_probe::probe_marker(
             world,
             "outcome: an assignment homes an owned ship at a station on Idle",
-            serde_json::json!({ "repeat": record.repeat }),
+            serde_json::json!({ "run": "Idle", "docked_at": HOME_ID, "back": "Fleet" }),
         );
-        info!("ships stations: PASS the Escort is homed at HOME on Idle");
+        info!("ships stations: PASS the Escort docked at HOME on Idle and Fleet took it back");
     }
 
     /// Claim 6.
@@ -538,28 +634,52 @@ mod walk {
             .click_named(
                 "ships stations: pick the Escort",
                 &ship_row("Escort"),
-                ui_node_present(SHIPS_HOLD),
+                ui_node_present(order("Hold")),
                 BEAT_SECS,
             )
             .click_named(
                 "ships stations: hold the Escort",
-                SHIPS_HOLD,
+                &order("Hold"),
                 when(|world| escort_order(world).as_deref() == Some(FLEET_HOLD_KEY)),
                 BEAT_SECS,
             );
         let script = shoot_step(script, "the fleet", FLEET_SHOT)
+            .step("ships stations: note the orders before the lit Hold")
+            .on_enter(note_fleet_orders)
+            .until(frames(1))
+            .add()
+            .click_named(
+                "ships stations: press the lit Hold",
+                &order("Hold"),
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .step("ships stations: check the lit Hold")
+            .on_enter(|world: &mut World| assert_lit_press(world, Some(FLEET_HOLD_KEY)))
+            .until(frames(1))
+            .add()
             .click_named(
                 "ships stations: the Escort follows again",
-                &home("Follow"),
+                &order("Follow"),
                 when(|world| escort_order(world).is_none()),
+                BEAT_SECS,
+            )
+            .step("ships stations: note the orders before the lit Follow")
+            .on_enter(note_fleet_orders)
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .click_named(
+                "ships stations: press the lit Follow",
+                &order("Follow"),
+                frames(SETTLE_FRAMES),
                 BEAT_SECS,
             )
             .step("ships stations: check Follow")
             .on_enter(assert_follow)
             .add()
             .click_named(
-                "ships stations: home the Escort at HOME",
-                &home("HOME"),
+                "ships stations: Job Idle homes the Escort at HOME",
+                &job("Idle"),
                 when(|world| {
                     home_books(world)
                         .is_some_and(|books| books.workers.contains_key(&body_id(ESCORT_ID)))
@@ -571,6 +691,109 @@ mod walk {
             .add()
             .step("ships stations: check the assign")
             .on_enter(assert_the_assign)
+            .add()
+            // Clear HOME's one collar for the Escort's Idle dock: HOME's
+            // patrol and trader wait in its DOCK corridor after each undock,
+            // as neither finds a free port where it goes next.
+            .click_named(
+                "ships stations: pick the Home Lighter",
+                &ship_row("Home Lighter"),
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ships stations: Job Fleet takes the Home Lighter off HOME",
+                &job("Fleet"),
+                when(|world| in_fleet(world, HOME_WORKER_IDS[1])),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ships stations: pick the Home Hauler",
+                &ship_row("Home Hauler"),
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ships stations: Job Fleet takes the Home Hauler off HOME",
+                &job("Fleet"),
+                when(|world| in_fleet(world, HOME_WORKER_IDS[0])),
+                BEAT_SECS,
+            )
+            .step("ships stations: run the world until the Escort docks at HOME")
+            .on_enter(|world: &mut World| {
+                // HOME is the base waystation: its one collar is the port it
+                // keeps for the player, so no AI ship docks there. The player
+                // never docks at HOME in this range, so HOME keeps no port.
+                let home = staged(world, HOME_ID).expect("ships stations: HOME stands");
+                world.entity_mut(home).remove::<StationKeptPort>();
+                // The interface freezes the world; the flight needs it running.
+                world
+                    .resource_mut::<NextState<PauseStates>>()
+                    .set(PauseStates::Unpaused);
+            })
+            .until(when(escort_docked_home))
+            .diagnose(|world| {
+                let escort = escort(world);
+                format!(
+                    "the Escort {:?}: run {:?}, order {:?}, docked {}",
+                    escort,
+                    escort.and_then(|e| world.get::<StationAssignment>(e).map(|a| a.run.clone())),
+                    escort_order(world),
+                    escort.is_some_and(|e| world.get::<DockedShip>(e).is_some()),
+                )
+            })
+            .deadline(DOCK_SECS)
+            .add()
+            .step("ships stations: open the Ships tab on the docked Escort")
+            .on_enter(|world: &mut World| {
+                station_void::open_pane(world, InterfacePaneType::Ships);
+            })
+            .until(ui_node_present(ship_row("Escort")))
+            .deadline(BEAT_SECS)
+            .add()
+            // The fleet is full: Job Idle homes the Hauler at HOME again and
+            // frees a side for the Escort.
+            .click_named(
+                "ships stations: pick the Home Hauler in the fleet",
+                &ship_row("Home Hauler"),
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ships stations: Job Idle homes the Home Hauler",
+                &job("Idle"),
+                when(|world| {
+                    home_books(world).is_some_and(|books| {
+                        books.workers.contains_key(&body_id(HOME_WORKER_IDS[0]))
+                    })
+                }),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ships stations: pick the docked Escort",
+                &ship_row("Escort"),
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .click_named(
+                "ships stations: Job Fleet takes the Escort back",
+                &job("Fleet"),
+                when(escort_follows),
+                BEAT_SECS,
+            )
+            .step("ships stations: let the Escort undock")
+            .on_enter(|world: &mut World| {
+                world
+                    .resource_mut::<NextState<PauseStates>>()
+                    .set(PauseStates::Unpaused);
+            })
+            .until(when(|world| {
+                escort(world).is_some_and(|escort| world.get::<DockedShip>(escort).is_none())
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("ships stations: check the Escort is back")
+            .on_enter(assert_back_in_fleet)
             .add()
             .step("ships stations: back to the Stations tab")
             .on_enter(|world: &mut World| {

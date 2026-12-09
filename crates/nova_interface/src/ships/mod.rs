@@ -29,11 +29,11 @@
 //! hands the pick to the first. Every verb is in the detail panel
 //! (`detail`), under a head of the ship's name and state: Info, and Switch
 //! for a fleet or owned ship docked to the player's or at the player's
-//! station, first; then Assignment for every ship the player owns or hires,
-//! Follow or an owned station, with Hold and Dock at under it on Follow; Job
-//! and Repeat for a ship homed at a station, with a trader's Trade targets
-//! (`targets`); Repeat and Dismiss for a hired one; and Hire for an offer,
-//! which asks once inline before it pays.
+//! station, first; then Job for every ship the player owns or hires: a
+//! station job or Fleet, with Repeat and, between owned stations, Station
+//! for a ship homed at a station, and the Follow / Hold Order for a fleet
+//! ship; a trader's Trade targets (`targets`); Repeat and Dismiss for a
+//! hired one; and Hire for an offer, which asks once inline before it pays.
 //!
 //! Each frame [`update_ships_view`] reads the world into rows and rebuilds
 //! the head, the table or the detail only where its part changed.
@@ -93,9 +93,9 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            SHIPS_DISMISS, SHIPS_DOCK, SHIPS_HIRE, SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM,
-            SHIPS_HIRE_REPEAT, SHIPS_HIRE_TERMS_REPEAT, SHIPS_HOLD, SHIPS_HOME_PREFIX, SHIPS_INFO,
-            SHIPS_ORE, SHIPS_REPEAT, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
+            SHIPS_DISMISS, SHIPS_HIRE, SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM, SHIPS_HIRE_REPEAT,
+            SHIPS_INFO, SHIPS_ORDER_PREFIX, SHIPS_ORE, SHIPS_REPEAT, SHIPS_STATION, SHIPS_SWITCH,
+            SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
         targets::{

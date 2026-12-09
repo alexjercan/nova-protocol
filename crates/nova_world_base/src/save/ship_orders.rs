@@ -43,7 +43,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     controls::{live_section, Faults},
-    fleet_orders::SavedDockPlan,
     ship_legs::order_flies,
     transients::{live_by_id, Resolve},
 };
@@ -158,6 +157,20 @@ pub enum SavedShipLegType {
         /// Whether the RCS trims the hold.
         rcs: bool,
     },
+}
+
+/// A saved [`DockPlan`], its ports by section id.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SavedDockPlan {
+    /// The ship's docking section.
+    pub own_port: EntityId,
+    /// The station's docking section.
+    pub station_port: EntityId,
+    /// Where the corridor starts on the station port's axis, engine units.
+    pub entry: f32,
+    /// How far off the axis the ship's port may sit, engine units.
+    pub lateral: f32,
 }
 
 /// What the save keeps that a ship order can name.

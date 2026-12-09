@@ -267,11 +267,11 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Your fleet",
             still(
                 "world_fleet",
-                "the Ships pane: an escort's row picked, its detail with Follow, Hold, Dock at \
-                 and Assign",
+                "the Ships pane: an escort's row picked, its detail with Job and the Follow / \
+                 Hold Order",
             ),
-            "The Ships pane lists your ships. Pick one: Follow, Hold and Dock at give orders. \
-             Assign puts a ship on a station's run. A hired ship has Repeat and Dismiss.",
+            "The Ships pane lists your ships. Pick one: Order Follow or Hold. Job puts a ship \
+             you own on a run at your nearest station. A hired ship has Repeat and Dismiss.",
             &["interface_toggle"],
             "wiki/interface#ships",
             &["Give your fleet orders in the Ships pane."],

@@ -15,9 +15,10 @@
   and status, not FOR HIRE and the station name as the title. Use the same
   Info action above a Hire block with price, time and the Hire button. Remove
   duplicated Hull, Cargo, Job, Hull %, and preferred-job details.
-- A hired ship has only the Fleet job. Fleet follows by default and has a
-  reversible Hold action; releasing Hold must not require pressing Follow.
-  Omit Dock at when empty.
+- A hired ship has only the Fleet job. Fleet follows by default. A two-option
+  Follow / Hold selector shows the active order, for owned and hired Fleet
+  alike: Hold stops the ship, Follow ends a Hold, and pressing the active
+  option sends nothing. Fleet has no Dock at.
 - Replace assignment by Follow/owned station with a Job selector: Mine, Trade,
   Patrol, Idle, Fleet. Idle automatically docks at the owned station. Preserve
   current Mine, Trade and Patrol behavior except for the requested changes.
@@ -47,11 +48,36 @@ and how existing saved orders and repeat flags are handled before editing those
 rules. Do not change saves, ship ownership, or live worker behavior in the
 mock phase.
 
+## Decisions
+
+- D13: an empty Ships table shows only its column heads, as the shared
+  `nova_ui` table rule requires. No empty-state sentence, no Clear button,
+  and no change or workaround to the shared rule.
+
+## Progress
+
+- Slice 1, table and detail presentation: done and owner-approved, commit
+  `fd0725f80`. Station, Job and State selects; Station and Job tags; Cargo
+  load/capacity; Hull % bar with percent; Info for any ship; Hire asks
+  once. Proof: `tasks/20261208-130925/slice1-proof.html`.
+- Slice 1 checks ran on the mixed checkout, not the exact commit:
+  `nova_interface` `ships::` and `stations::`, `nova_ui` `table`,
+  `nova_core` `save_continuity` (PLAYER row), and the
+  `ships_stations_sandbox`, `system_ships_stations` and
+  `station_workers_sandbox` game runs.
+- Two slice 1 game runs did not complete; their causes are unverified:
+  `system_station_hire` passed its Hire claim, then failed in escort
+  formation flight; `news_0160_station_pane` panicked before the Ships pane
+  with 0 workers for hire, not 2.
+- Open: Fleet/Idle assignment (in progress), automatic repeat and fee
+  handling, the Mine and Trade pickers, and the final layout and Save/Load
+  proof.
+
 ## Done when
 
 - The reviewed design is implemented with consistent table, filter and detail
   behavior and Info opens the right hull without switching control.
-- Verify reversible Fleet Hold, hired restrictions, Idle docking, job changes,
+- Verify the Fleet Follow / Hold selector both ways, hired restrictions, Idle docking, job changes,
   recurring fees, the insufficient-credit transition, and Save/Load behavior.
   Verify Mine selection and Trade starts empty until an item is selected.
 - Provide an HTML proof report with inspected isolated 1920x1080 game images

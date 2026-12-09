@@ -58,7 +58,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - An owned station's production slots craft station recipes from its hold free; buy more, each dearer. Its traders sell stock over its Trade targets and buy the shortfall. Frozen workers keep running.
 - Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its hold sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
-- The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, and a hired escort's Repeat and Dismiss. A save keeps each order and dock.
+- The Ships pane orders your escorts from anywhere: Follow, Hold, and a hired escort's Repeat and Dismiss. A save keeps each Hold.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
 - Research is yours: one saved queue runs anywhere on the play clock, paid in packs from the controlled hull's hold; done nodes give every owned station sections, recipes, bonuses, never tier.
 - III+ research repeats: each level takes 5 more units, so more packs and time. A save keeps your levels, and the pane shows them. A generated station holds one level.
@@ -223,7 +223,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
 - The Load preview's chart marks stations and one unlabelled job mark per sector, like Map Sectors. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
 - Ships pane: one table of every ship you own or hire, the one you fly once as PLAYER, with Station, Job and State selects. Docked, the station's ships for hire end the list. Info shows a ship's hull.
-- Ships pane: Assignment homes a ship you own or hire at an owned station or sets Follow; homed, it takes a Job. A trader sets its station's Trade targets; a removed item is never traded.
+- Ships pane: Job picks Mine, Trade, Patrol, Idle or Fleet. Your fleet ship works at the nearest owned station; Idle docks there. A hire has only Fleet. Order picks Follow or Hold.
+- Ships pane: a trader sets its station's Trade targets; a removed item is never traded.
 - **(breaking)** Ships pane: Mine starts on Nearest; a miner's Ore picks Nearest or one ore in reach, each in its own colour. A picked ore is the only one cut, and none left idles it. Saves keep Ore.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out from anywhere, buys slots, lists its slots, stock and ships, and Shows on map. Buy station docked.

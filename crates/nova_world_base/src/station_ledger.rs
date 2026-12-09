@@ -64,14 +64,14 @@
 //! record goes when it is destroyed.
 //!
 //! A ship's home is an owned station's books or the player's fleet. The
-//! Ships pane's Assignment moves it between them, and these commands change
+//! Ships pane's Job moves it between them, and these commands change
 //! a worker on the books, live or frozen. Each yields a frozen run still in
 //! flight at once, so nothing the worker carried is lost, and a frozen
 //! worker's change writes through to its record
 //! ([`FrozenSectors::ship_mut`]) under the same shared-record rule:
 //!
-//! - [`StationLedgerCommand::Assign`] homes a live fleet ship, the player's
-//!   own or hired, at an owned station on Idle with Repeat on.
+//! - [`StationLedgerCommand::Assign`] homes a live fleet ship of the
+//!   player's own at an owned station on a run of it, with Repeat on.
 //! - [`StationLedgerCommand::Job`] puts it on another run. Idle is no run:
 //!   the worker waits docked home, starts nothing and pays no fee. Any other
 //!   run starts once at the gate even with Repeat off: a miner or a patrol
@@ -83,38 +83,27 @@
 //! - [`StationLedgerCommand::Move`] takes its record, free, to another owned
 //!   station's books, its run fitted there.
 //! - [`StationLedgerCommand::Release`] takes a live worker off the books into
-//!   the player's fleet: the player's own ship as the player's own, a hire
-//!   under its contract.
+//!   the player's fleet as the player's own.
 //!
 //! A run's data comes from its station, never from another worker
 //! ([`StationSites`]): a miner cuts at the station's nearest rock of its
 //! kept ore ([`MineOreType`]: any ore, or one the player picked), a trader picks
 //! its market per trip, and a patrol flies a loop the live driver fits
 //! round the station ([`WorkerRecord::refit_patrol`]).
-//!
-//! A hire homed at an owned station keeps its contract on its record
-//! ([`WorkerHire`]), so the wage runs on live or frozen and the save keeps
-//! it with the books. [`run_homed_hire_shifts`] pays each next shift from
-//! the player ship's balance while Repeat is on and the balance covers it;
-//! otherwise, and at once on [`StationLedgerCommand::Hire`]'s Dismiss, the
-//! worker leaves the books for the station it was hired from, its run and
-//! its civilization's market there.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
-use nova_events::prelude::{
-    CreditChangeCauseType, EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent,
-};
+use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
     apply_visit_trades, keep_shortfall, trade_load, Allegiance, CraftStationAt, GameItems,
-    GamePriceTable, GameRecipes, GameResearchTree, HireContract, HireOrderType, ItemCategoryType,
-    ItemDesignId, ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker,
-    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, PriceTable, RecipeDesign,
-    RecipeDesignId, ResearchNodeDesignId, ResearchStatType, ShipCredits, ShipInventory,
-    ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationAdvancement,
-    StationAssignment, StationBuilds, StationEconomyRule, StationMarker, StationResearch,
-    StationStorage, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType, WorldClock,
+    GamePriceTable, GameRecipes, GameResearchTree, HireContract, ItemCategoryType, ItemDesignId,
+    ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
+    PlayerResearch, PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId,
+    ResearchNodeDesignId, ResearchStatType, ShipCredits, ShipInventory, SpaceshipRootMarker,
+    StationAdvancement, StationAssignment, StationBuilds, StationEconomyRule, StationMarker,
+    StationResearch, StationStorage, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType,
+    WorldClock,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, GameStartRoles, OpenWorldSession,
@@ -403,9 +392,6 @@ pub struct WorkerRecord {
     /// loop still circles where it was: the live driver fits a loop round
     /// its station.
     pub refit_patrol: bool,
-    /// The hire of a worker the player hired from another station; `None`
-    /// for the player's own ship.
-    pub hire: Option<WorkerHire>,
     /// The ore its Mine runs cut ([`StationLedgerCommand::Ore`]). The books
     /// keep it, not the run: no [`StationLedgerCommand::Job`] or move
     /// changes it.
@@ -418,8 +404,8 @@ pub struct WorkerRecord {
 }
 
 impl WorkerRecord {
-    /// A worker new to the books: Repeat on, no run started, the player's
-    /// own, its Mine on any ore.
+    /// A worker new to the books: Repeat on, no run started, its Mine on any
+    /// ore.
     pub fn new() -> Self {
         Self {
             repeat: true,
@@ -430,27 +416,10 @@ impl WorkerRecord {
             busy_until: None,
             due: false,
             refit_patrol: false,
-            hire: None,
             ore: MineOreType::Nearest,
             hand_in_held: false,
         }
     }
-}
-
-/// The hire of a worker homed at an owned station
-/// ([`StationLedgerCommand::Assign`] of a hired fleet ship): its contract
-/// runs on, and it goes back to the station it was hired from when the
-/// hire ends.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct WorkerHire {
-    /// The shift paid for, its fee and Repeat, as the fleet ran them.
-    pub contract: HireContract,
-    /// The station it was hired from and its run there.
-    pub from: StationAssignment,
-    /// Its civilization's market there, which sets its side again; `None`
-    /// for a worker that carried none.
-    pub market: Option<TraderMarket>,
 }
 
 impl Default for WorkerRecord {
@@ -1073,17 +1042,20 @@ pub enum StationLedgerCommand {
         /// The station.
         station: GeneratedBodyId,
     },
-    /// Home the live fleet ship `ship` at the station: it leaves the fleet
-    /// and joins the books on Idle with Repeat on, free, and flies home to
-    /// dock and wait for a [`Self::Job`]. A hired ship takes its contract
-    /// onto its record ([`WorkerHire`]); one of the player's own stays the
-    /// player's.
+    /// Home the live fleet ship `ship` at the station on `run`, free: it
+    /// leaves the fleet and its fleet order, and joins the books with Repeat
+    /// on, as [`Self::Job`] puts a worker on a run. [`WorkerRunType::Idle`]
+    /// flies home to dock and wait. Refused, changing nothing, for a ship
+    /// that is no live fleet ship of the player's own (a hire stays in the
+    /// fleet), one on the books already, and a Mine that is not
+    /// [`StationSites::mine_run`] of the station for any ore.
     Assign {
         /// The station.
         station: GeneratedBodyId,
-        /// A live fleet escort, the player's own or hired, under a
-        /// generated id.
+        /// A live fleet escort of the player's own, under a generated id.
         ship: Entity,
+        /// The run, for this station.
+        run: WorkerRunType,
     },
     /// Put worker `worker` of `station` on `run`, a run of the station's own
     /// ([`StationSites::mine_run`] for the ore its books keep,
@@ -1133,26 +1105,13 @@ pub enum StationLedgerCommand {
         to: GeneratedBodyId,
     },
     /// Take worker `worker` off `station` into the player's fleet, on the
-    /// first free fleet side ([`FLEET_SIDES`]): the player's own ship as
-    /// the player's own, a hire ([`WorkerRecord::hire`]) under its contract
-    /// again, its station and market the ones it was hired from. Only a
+    /// first free fleet side ([`FLEET_SIDES`]), as the player's own. Only a
     /// live worker joins, and only a fleet with a free side.
     Release {
         /// The station.
         station: GeneratedBodyId,
         /// The live worker on its books.
         worker: GeneratedBodyId,
-    },
-    /// Turn the Repeat of hired worker `worker`'s contract on or off, or
-    /// Dismiss it: the hire ends now and the worker goes back to the
-    /// station it was hired from. The paid shift is not paid back.
-    Hire {
-        /// The station.
-        station: GeneratedBodyId,
-        /// A hired worker on its books.
-        worker: GeneratedBodyId,
-        /// What to do.
-        order: HireOrderType,
     },
 }
 
@@ -1171,8 +1130,7 @@ impl StationLedgerCommand {
             | Self::Job { station, .. }
             | Self::Ore { station, .. }
             | Self::Move { station, .. }
-            | Self::Release { station, .. }
-            | Self::Hire { station, .. } => station,
+            | Self::Release { station, .. } => station,
         }
     }
 }
@@ -1203,7 +1161,6 @@ pub(crate) fn build(app: &mut App) {
             settle_player_research,
             apply_station_ledger_commands,
             apply_research_commands,
-            run_homed_hire_shifts,
             derive_researched_builds,
         )
             .chain()
@@ -1361,21 +1318,6 @@ pub(crate) fn open_owned_ledgers(
             .collect();
         for worker in frozen_workers {
             ledgers.enlist(id, worker);
-        }
-        // A hire homed at another owned station from this one is the
-        // player's own now, as a hire in the fleet is.
-        for (home, ledger) in &mut ledgers.0 {
-            for (worker, record) in &mut ledger.workers {
-                if record
-                    .hire
-                    .take_if(|hire| hire.from.station == *id)
-                    .is_some()
-                {
-                    info!(
-                        "station ledger: hired '{worker}' of '{home}' ends its hire and stays yours"
-                    );
-                }
-            }
         }
         let taken = ledgers.get(id).map_or(0, |ledger| ledger.workers.len());
         info!("station ledger: '{id}' takes over {taken} workers");
@@ -1686,11 +1628,11 @@ pub(crate) fn apply_station_ledger_commands(
                 }
             }
             StationLedgerCommand::Settle { .. } => {}
-            StationLedgerCommand::Assign { ship, .. } => {
-                let Some((worker, hire)) = fleet.assignable(*ship) else {
+            StationLedgerCommand::Assign { ship, run, .. } => {
+                let Some(worker) = fleet.assignable(*ship) else {
                     warn!(
-                        "station ledger: {command:?} refused: {ship:?} is no live fleet ship, \
-                         the player's own or hired, under a generated id"
+                        "station ledger: {command:?} refused: {ship:?} is no live fleet ship of \
+                         the player's own under a generated id"
                     );
                     continue;
                 };
@@ -1698,11 +1640,19 @@ pub(crate) fn apply_station_ledger_commands(
                     warn!("station ledger: {command:?} refused: '{worker}' is on its books");
                     continue;
                 }
-                let hired = hire.is_some();
+                if matches!(run, WorkerRunType::Mine { .. })
+                    && sites.mine_run(id, &MineOreType::Nearest, frozen.as_deref())
+                        != Some(run.clone())
+                {
+                    warn!("station ledger: {command:?} refused: no Mine run of '{id}'");
+                    continue;
+                }
+                let working = *run != WorkerRunType::Idle;
                 ledger.workers.insert(
                     worker.clone(),
                     WorkerRecord {
-                        hire,
+                        due: working,
+                        refit_patrol: *run == WorkerRunType::Patrol,
                         ..WorkerRecord::new()
                     },
                 );
@@ -1710,24 +1660,15 @@ pub(crate) fn apply_station_ledger_commands(
                 commands.queue(move |world: &mut World| cancel_ship_order(world, ship));
                 commands
                     .entity(ship)
-                    .remove::<(
-                        PlayerFleetMarker,
-                        AIFollow,
-                        OwnedShipMarker,
-                        HireContract,
-                        TraderMarket,
-                    )>()
+                    .remove::<(PlayerFleetMarker, AIFollow, OwnedShipMarker, TraderMarket)>()
                     .insert((
                         StationAssignment {
                             station: id.clone(),
-                            run: WorkerRunType::Idle,
+                            run: run.clone(),
                         },
                         Allegiance::Player,
                     ));
-                info!(
-                    "station ledger: '{worker}' is homed at '{id}' on Idle{}",
-                    if hired { ", hired" } else { "" }
-                );
+                info!("station ledger: '{worker}' is homed at '{id}' on {run:?}");
             }
             StationLedgerCommand::Job { worker, run, .. } => {
                 if let Err(reason) = job_worker(
@@ -1773,161 +1714,24 @@ pub(crate) fn apply_station_ledger_commands(
                     warn!("station ledger: {command:?} refused: {reason}");
                 }
             }
-            StationLedgerCommand::Hire { worker, order, .. } => {
-                let Some(hire) = ledger
-                    .workers
-                    .get_mut(worker)
-                    .and_then(|record| record.hire.as_mut())
-                else {
-                    warn!(
-                        "station ledger: {command:?} refused: '{worker}' is no hire on its books"
-                    );
-                    continue;
-                };
-                match order {
-                    HireOrderType::Repeat(on) => {
-                        hire.contract.repeat = *on;
-                        info!("station ledger: hired '{worker}' of '{id}' Repeat {on}");
-                    }
-                    HireOrderType::Dismiss => {
-                        if let Err(reason) = end_worker_hire(
-                            &mut commands,
-                            (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-                            &mut workers,
-                            (id, worker),
-                            (now, world, &research_done),
-                        ) {
-                            warn!("station ledger: {command:?} refused: {reason}");
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// End or renew each homed hire's shift that is over: with Repeat on and
-/// the player ship's balance covering the fee, the next shift is paid from
-/// it, to no one; otherwise the hire ends ([`end_worker_hire`]). A hire in
-/// a frozen record a cell job or a save shares ends on a later frame.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the books live and frozen, the player's balance and the catalogs, read as one"
-)]
-pub(crate) fn run_homed_hire_shifts(
-    mut commands: Commands,
-    clock: Res<WorldClock>,
-    items: Res<GameItems>,
-    recipes: Res<GameRecipes>,
-    research: Option<Res<GameResearchTree>>,
-    table: Res<GamePriceTable>,
-    mut ledgers: ResMut<StationLedgers>,
-    player_research: Res<PlayerResearch>,
-    mut stations: OwnedStations,
-    mut frozen: Option<ResMut<FrozenSectors>>,
-    mut player: Query<
-        (&mut ShipCredits, &mut ShipInventoryReports),
-        (
-            With<PlayerSpaceshipMarker>,
-            With<SpaceshipRootMarker>,
-            Without<StationMarker>,
-        ),
-    >,
-    mut workers: LedgerWorkers,
-    names: Query<&Name>,
-) {
-    let now = clock.play_seconds;
-    let over: Vec<(GeneratedBodyId, GeneratedBodyId)> = ledgers
-        .iter()
-        .flat_map(|(station, ledger)| {
-            ledger.workers.iter().filter_map(move |(worker, record)| {
-                record
-                    .hire
-                    .as_ref()
-                    .filter(|hire| now >= hire.contract.ends_at)
-                    .map(|_| (station.clone(), worker.clone()))
-            })
-        })
-        .collect();
-    if over.is_empty() {
-        return;
-    }
-    let no_tree = GameResearchTree::default();
-    let world = SettleWorld {
-        items: &items,
-        recipes: &recipes,
-        tree: research.as_deref().unwrap_or(&no_tree),
-        table: &table.0,
-    };
-    for (station, worker) in over {
-        let hire = ledgers
-            .get_mut(&station)
-            .and_then(|ledger| ledger.workers.get_mut(&worker))
-            .and_then(|record| record.hire.as_mut())
-            .expect("the hire was found above");
-        if hire.contract.repeat {
-            if let Ok((mut credits, mut reports)) = player.single_mut() {
-                if let Some(after) = credits.0.checked_sub(hire.contract.fee_cr) {
-                    let hull = workers
-                        .live(&worker)
-                        .and_then(|entity| names.get(entity).ok())
-                        .map(ToString::to_string)
-                        .or_else(|| {
-                            frozen
-                                .as_deref()
-                                .and_then(|frozen| frozen.ship(&worker.to_string()))
-                                .and_then(|(body, _)| body.name().map(str::to_string))
-                        })
-                        .unwrap_or_else(|| worker.to_string());
-                    reports.change_credits(&mut credits, after, CreditChangeCauseType::EscortHire);
-                    reports.0.push(ShipInventoryReport::EscortHired {
-                        escort: worker.to_string(),
-                        hull,
-                        price_cr: hire.contract.fee_cr,
-                    });
-                    hire.contract.ends_at = now + hire.contract.shift_seconds;
-                    info!(
-                        "station ledger: hired '{worker}' of '{station}' starts another shift \
-                         for {} cr, to {:.1} s of play",
-                        hire.contract.fee_cr, hire.contract.ends_at
-                    );
-                    continue;
-                }
-            }
-        }
-        if let Err(reason) = end_worker_hire(
-            &mut commands,
-            (&mut ledgers, &mut stations, frozen.as_deref_mut()),
-            &mut workers,
-            (&station, &worker),
-            (now, world, &player_research),
-        ) {
-            warn!(
-                "station ledger: the shift of hired '{worker}' of '{station}' ends later: {reason}"
-            );
         }
     }
 }
 
 /// The fleet ships a [`StationLedgerCommand::Assign`] may home at a
-/// station: the player's own and hired ones.
+/// station: the player's own.
 #[derive(bevy::ecs::system::SystemParam)]
 pub(crate) struct AssignableShips<'w, 's> {
     #[expect(
         clippy::type_complexity,
-        reason = "the ship's id, its ownership and a hire's contract, station and market"
+        reason = "an owned fleet ship its AI flies, no station"
     )]
     ships: Query<
         'w,
         's,
+        &'static GeneratedBodyId,
         (
-            &'static GeneratedBodyId,
-            Has<OwnedShipMarker>,
-            Option<&'static HireContract>,
-            Option<&'static StationAssignment>,
-            Option<&'static TraderMarket>,
-        ),
-        (
+            With<OwnedShipMarker>,
             With<PlayerFleetMarker>,
             With<AISpaceshipMarker>,
             Without<StationMarker>,
@@ -1936,23 +1740,10 @@ pub(crate) struct AssignableShips<'w, 's> {
 }
 
 impl AssignableShips<'_, '_> {
-    /// The id of `ship` and, for a hire, its terms, when it is a live fleet
-    /// ship the player owns or hired, flown by its AI, under a generated
-    /// id. A hire with no station it was hired from is refused.
-    fn assignable(&self, ship: Entity) -> Option<(GeneratedBodyId, Option<WorkerHire>)> {
-        let (id, owned, contract, from, market) = self.ships.get(ship).ok()?;
-        match (owned, contract) {
-            (true, None) => Some((id.clone(), None)),
-            (false, Some(contract)) => Some((
-                id.clone(),
-                Some(WorkerHire {
-                    contract: *contract,
-                    from: from?.clone(),
-                    market: market.cloned(),
-                }),
-            )),
-            _ => None,
-        }
+    /// The id of `ship` when it is a live fleet ship the player owns, flown
+    /// by its AI, under a generated id.
+    fn assignable(&self, ship: Entity) -> Option<GeneratedBodyId> {
+        self.ships.get(ship).ok().cloned()
     }
 }
 
@@ -2338,7 +2129,7 @@ fn release_worker(
         worker,
         world,
     )?;
-    let record = ledgers
+    ledgers
         .get_mut(station)
         .and_then(|ledger| ledger.workers.remove(worker))
         .expect("on_books checked the record");
@@ -2349,27 +2140,15 @@ fn release_worker(
         .expect("locate_worker found it live");
     let ours = order.is_some_and(|order| run_owns(id, &order.key));
     let undock = docked && (ours || order.is_none());
-    let mut joined = commands.entity(entity);
-    joined
-        .remove::<(StationAssignment, TraderMarket, HireContract)>()
+    commands
+        .entity(entity)
+        .remove::<(StationAssignment, TraderMarket)>()
         .insert((
             PlayerFleetMarker,
+            OwnedShipMarker,
             Allegiance::Player,
             AIFollow { leader, side },
         ));
-    match record.hire {
-        // A hire follows under its contract and keeps the station and market
-        // it was hired from, as a hire from the station's offers does.
-        Some(hire) => {
-            joined.insert((hire.contract, hire.from));
-            if let Some(market) = hire.market {
-                joined.insert(market);
-            }
-        }
-        None => {
-            joined.insert(OwnedShipMarker);
-        }
-    }
     if ours || undock {
         commands.queue(move |world: &mut World| {
             if ours {
@@ -2381,69 +2160,6 @@ fn release_worker(
         });
     }
     info!("station ledger: '{worker}' leaves '{station}' for the fleet, side {side}");
-    Ok(())
-}
-
-/// End the hire of worker `worker` of `station`: its record leaves the
-/// books, a frozen run in flight yielded into them first, and the worker,
-/// live or frozen, works again for the station it was hired from, on its
-/// run and under its civilization's market there. A live one drops its run
-/// order for this station; its run driver flies it to the old station.
-fn end_worker_hire(
-    commands: &mut Commands,
-    (ledgers, stations, mut frozen): LedgerBooks,
-    workers: &mut LedgerWorkers,
-    (station, worker): (&GeneratedBodyId, &GeneratedBodyId),
-    (now, world, research): (f64, SettleWorld<'_>, &PlayerResearch),
-) -> Result<(), String> {
-    on_books(ledgers, station, worker)?;
-    let at = locate_worker(workers, frozen.as_deref_mut(), worker)?;
-    settle_station(
-        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
-        station,
-        (now, world, research),
-    )?;
-    finish_worker_run(
-        (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
-        station,
-        worker,
-        world,
-    )?;
-    let Some(hire) = ledgers
-        .get_mut(station)
-        .and_then(|ledger| ledger.workers.remove(worker))
-        .expect("on_books checked the record")
-        .hire
-    else {
-        return Err(format!("'{worker}' is no hire"));
-    };
-    let WorkerHire { from, market, .. } = hire;
-    let to = from.station.clone();
-    match at {
-        WorkerAtType::Live(entity) => {
-            let (_, id, mut assignment, order, ..) = workers
-                .workers
-                .get_mut(entity)
-                .expect("locate_worker found it live");
-            *assignment = from;
-            if order.is_some_and(|order| run_owns(id, &order.key)) {
-                commands.queue(move |world: &mut World| cancel_ship_order(world, entity));
-            }
-            if let Some(market) = market {
-                commands.entity(entity).insert(market);
-            }
-        }
-        WorkerAtType::Frozen => {
-            let ship = frozen
-                .and_then(|frozen| frozen.ship_mut(&worker.to_string()))
-                .expect("locate_worker found it frozen");
-            *ship
-                .assignment_mut()
-                .expect("locate_worker found its assignment") = from;
-            ship.set_market(market);
-        }
-    }
-    info!("station ledger: the hire of '{worker}' ends; it leaves '{station}' for '{to}'");
     Ok(())
 }
 
@@ -2759,7 +2475,7 @@ fn make_fault(
     id: &RecipeDesignId,
     (own, advancement, research): (&StationResearch, StationAdvancement, &PlayerResearch),
 ) -> Option<String> {
-    let station = CraftStationAt::new(tree, own, advancement, Some(research));
+    let station = CraftStationAt::new(tree, own, advancement, true, Some(research));
     match recipes.get(id) {
         None => Some(format!("no recipe '{id}'")),
         Some(recipe) if !recipe.runs_at(&station) => Some(format!(

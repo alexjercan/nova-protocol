@@ -115,7 +115,7 @@ pub use controls::{
 };
 pub use dock_forecasts::SavedDockForecast;
 pub use fleet_orders::{
-    SavedDockPlan, SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType,
+    SavedFleetAutopilot, SavedFleetLegType, SavedFleetOrder, SavedFleetOrderType,
 };
 pub use interface::{
     InterfaceRecord, ResumedInterface, SavedBodyPickType, SavedCraftPane, SavedFactionsPane,
@@ -132,8 +132,8 @@ pub use session::{
 };
 pub use ship_legs::SavedShipLeg;
 pub use ship_orders::{
-    SavedMiningPhaseType, SavedOrderStandoff, SavedShipAutopilot, SavedShipLegType, SavedShipOrder,
-    SavedShipOrderType,
+    SavedDockPlan, SavedMiningPhaseType, SavedOrderStandoff, SavedShipAutopilot, SavedShipLegType,
+    SavedShipOrder, SavedShipOrderType,
 };
 pub(crate) use transients::{
     release_uncovered_resume, restore_resumed_transients, settle_applied_resume, ResumedTransients,
@@ -938,11 +938,7 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
     let station = |id: &str| stations.contains(id);
     fleet_orders::validate_fleet_orders(
         &state.player.fleet_orders,
-        &fleet_orders::SavedFleetReferents {
-            escort: &escort,
-            station: &station,
-            section: &section,
-        },
+        &fleet_orders::SavedFleetReferents { escort: &escort },
     )?;
     let ship = |id: &str| ships.contains_key(id) && !stations.contains(id);
     ship_orders::validate_ship_orders(

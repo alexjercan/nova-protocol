@@ -138,7 +138,7 @@ pub use crate::{
     },
     encounters::{EncounterPlugin, EncounterSystems, HAIL_CHIP, SIGNAL_CHIP},
     environment::{Environment, EnvironmentFieldType, EnvironmentFields},
-    fleet_orders::{FleetOrderCommand, FleetOrderType, FLEET_DOCK_KEY, FLEET_HOLD_KEY},
+    fleet_orders::{FleetOrderCommand, FleetOrderType, FLEET_HOLD_KEY},
     goal::{goal_progress, GoalFacts},
     hull_names::{
         apply_hull_renames, hull_name, HullNameRefusalType, HullRenameCommand,
@@ -182,8 +182,7 @@ pub use crate::{
         patrol_run, settle_ledger, slot_block, start_run, trade_run, transfer_credits, AbstractRun,
         AbstractWorkType, MarketMemory, OreRock, ProductionSlot, RunStartType, SettleModeType,
         SettleReport, SettleResearch, SettleWorld, SlotBlockType, StationLedger,
-        StationLedgerCommand, StationLedgerSystems, StationLedgers, StationSites, WorkerHire,
-        WorkerRecord,
+        StationLedgerCommand, StationLedgerSystems, StationLedgers, StationSites, WorkerRecord,
     },
     waypoint::{waypoint_mark, WaypointFault, WaypointPlugin, WaypointSystems},
 };
@@ -216,14 +215,14 @@ pub mod prelude {
         SlotBlockType, StanceStanding, StartPreview, StationArchetypeType, StationFleetPlugin,
         StationFleetSystems, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
         StationLayoutRequest, StationLedger, StationLedgerCommand, StationLedgerSystems,
-        StationLedgers, StationSites, WaypointFault, WaypointPlugin, WaypointSystems, WorkerHire,
-        WorkerRecord, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID, CEASEFIRE_CR,
-        CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, FLEET_DOCK_KEY, FLEET_HOLD_KEY, HAIL_CHIP,
-        HAULER_CRUISE, HULL_NAME_MAX_CHARS, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS,
-        OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID,
-        OPEN_WORLD_SECTOR_EDGE, PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP,
-        STANCE_ALLY_SHARE, STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH,
-        STATION_STYLE_ID, TRADE_REACH,
+        StationLedgers, StationSites, WaypointFault, WaypointPlugin, WaypointSystems, WorkerRecord,
+        ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID, CEASEFIRE_CR, CIVILIAN_STYLE_ID,
+        CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP, HAULER_CRUISE, HULL_NAME_MAX_CHARS,
+        INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
+        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
+        PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP, STANCE_ALLY_SHARE,
+        STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH, STATION_STYLE_ID,
+        TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{

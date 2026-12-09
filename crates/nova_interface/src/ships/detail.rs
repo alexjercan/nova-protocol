@@ -9,24 +9,27 @@
 //!   may move to the hull: a fleet ship, hired or owned, an owned hull parked
 //!   at a station, or a station's ship, together with the controlled hull.
 //! - Every ship the player owns or hires, on a station's books or in the
-//!   fleet: Assignment, `Follow` and each owned station by name, its home
-//!   picked. Picking another home Releases a station ship into the fleet,
-//!   Moves it to another station ([`StationLedgerCommand::Release`],
-//!   [`StationLedgerCommand::Move`]) or Assigns a fleet ship to a station
-//!   ([`StationLedgerCommand::Assign`]); Follow is off while a station ship
-//!   is frozen with its sector or the fleet is full.
-//! - A ship on Follow: Hold and the Dock at list under its Assignment
-//!   ([`FleetOrderCommand`]); Follow again ends a Hold or a Dock. It shows no
-//!   Job.
-//! - A ship homed at a station: its Job, Mine, Trade, Patrol or Idle
-//!   ([`StationLedgerCommand::Job`]), a run its station cannot fly off, with
-//!   its Repeat ([`StationLedgerCommand::Repeat`]); Mine starts on the
-//!   nearest rock of any ore ([`StationLedgerCommand::Ore`]); a miner's Ore
-//!   under Job, Nearest or an ore a rock in reach of its station yields,
-//!   changes the target; a trader's Trade targets (`targets`).
-//! - A hired ship, in the fleet or homed: From, Shift left, Next shift; Hire
-//!   with Repeat and Dismiss ([`HireContractCommand`] in the fleet,
-//!   [`StationLedgerCommand::Hire`] homed).
+//!   fleet: Job, its job lit. A press on the lit option sends nothing. An own
+//!   ship has Mine, Trade, Patrol, Idle and Fleet; a hire has Fleet only. A
+//!   run its station cannot fly is off.
+//! - A ship homed at a station: another station job puts it on that run
+//!   ([`StationLedgerCommand::Job`]); Mine starts on the nearest rock of any
+//!   ore ([`StationLedgerCommand::Ore`]); Fleet takes it into the fleet
+//!   ([`StationLedgerCommand::Release`]), off with the hover
+//!   [`OUT_OF_SECTOR`] while it is frozen with its sector and
+//!   [`FLEET_FULL`](super::FLEET_FULL) while the fleet is full. Its Repeat
+//!   ([`StationLedgerCommand::Repeat`]) ends the Job row. While the player
+//!   owns two stations or more, Station moves it to another
+//!   ([`StationLedgerCommand::Move`]). A miner's Ore, Nearest or an ore a
+//!   rock in reach of its station yields, changes the target; a trader's
+//!   Trade targets (`targets`) follow.
+//! - A ship in the fleet: a station job homes it on that run at the nearest
+//!   owned station ([`StationLedgerCommand::Assign`]), off with the hover
+//!   [`NEEDS_STATION`] while the player owns none. Order, Follow or Hold,
+//!   shows its fleet order lit ([`FleetOrderCommand`]): Hold stops it,
+//!   Follow ends a Hold.
+//! - A hired ship in the fleet: From, Shift left, Next shift; Hire with
+//!   Repeat and Dismiss ([`HireContractCommand`]).
 //! - A worker for hire: Hire with the shift and its fee, and Repeat. Hire
 //!   asks once: a confirm and a cancel take its place, and the confirm raises
 //!   [`WorkerDealCommand`], whose handler plans the deal again.
@@ -45,9 +48,8 @@ use nova_world_base::prelude::{
 };
 
 use super::{
-    assignment_command, observe_repeat, raise, raise_clicked, spawn_hull_info_button,
-    targets::spawn_targets, AssignmentCommandType, HireRead, HomeOption, OreChoice, ShipHomeType,
-    ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime,
+    observe_repeat, raise, raise_clicked, spawn_hull_info_button, targets::spawn_targets, HireRead,
+    OreChoice, ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, NEEDS_STATION, OUT_OF_SECTOR,
 };
 use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
@@ -57,17 +59,13 @@ use crate::{
     rename::{rename_title, RenamePlaceType},
 };
 
-/// The name prefix of an Assignment option; its label follows: `Follow`
-/// or a station's name.
-pub const SHIPS_HOME_PREFIX: &str = "ShipsHome-";
-/// The name of a fleet ship's Hold.
-pub const SHIPS_HOLD: &str = "ShipsHold";
-/// The name of a fleet ship's Dock at list.
-pub const SHIPS_DOCK: &str = "ShipsDock";
+/// The name prefix of a fleet ship's Order option; its word follows:
+/// `Follow` or `Hold`.
+pub const SHIPS_ORDER_PREFIX: &str = "ShipsOrder-";
+/// The name of a station ship's Station select.
+pub const SHIPS_STATION: &str = "ShipsStation";
 /// The name of the detail's Repeat box: a station run's or a fleet hire's.
 pub const SHIPS_REPEAT: &str = "ShipsRepeat";
-/// The name of a homed hire's Repeat box.
-pub const SHIPS_HIRE_TERMS_REPEAT: &str = "ShipsHireTermsRepeat";
 /// The name of a hired ship's Dismiss.
 pub const SHIPS_DISMISS: &str = "ShipsDismiss";
 /// The name of an offer's Repeat box, read when Hire raises the deal.
@@ -82,7 +80,7 @@ pub const SHIPS_HIRE_CANCEL: &str = "ShipsHireCancel";
 pub const SHIPS_SWITCH: &str = "ShipsSwitch";
 /// The name of the Info row's Info.
 pub const SHIPS_INFO: &str = "ShipsInfo";
-/// The name prefix of a station ship's Job option; its word follows.
+/// The name prefix of a ship's Job option; its word follows.
 pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
 /// The name of a miner's Ore select.
 pub const SHIPS_ORE: &str = "ShipsOre";
@@ -91,9 +89,7 @@ pub const SHIPS_ORE: &str = "ShipsOre";
 /// or an offer.
 fn rename_target(kind: &ShipRowKindType) -> Option<HullRenameTargetType> {
     match kind {
-        ShipRowKindType::Worker {
-            worker, hire: None, ..
-        } => Some(HullRenameTargetType::Body(worker.clone())),
+        ShipRowKindType::Worker { worker, .. } => Some(HullRenameTargetType::Body(worker.clone())),
         ShipRowKindType::Fleet {
             ship, hire: None, ..
         } => Some(HullRenameTargetType::Live(*ship)),
@@ -119,9 +115,6 @@ fn spawn_switch(status: &mut ChildSpawnerCommands, hull: Option<Entity>, switch:
     )
     .observe(raise(ShipSwitchCommand { target }));
 }
-
-/// The Dock at list's first option, shown while nothing is picked.
-const DOCK_LABEL: &str = "Dock at";
 
 /// What the detail shows: the picked row and the pane state its verbs read.
 #[derive(Clone, Debug, PartialEq)]
@@ -157,9 +150,6 @@ fn head_cell() -> impl Bundle {
     )
 }
 
-/// The hover of an Info that has no live hull to show.
-const INFO_OUT_OF_SECTOR: &str = "Out of sector";
-
 /// The Info row: Info, then Switch at its end.
 fn spawn_info_row(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
     let switch = match &row.kind {
@@ -193,7 +183,7 @@ fn spawn_info_row(panel: &mut ChildSpawnerCommands, row: &ShipRow) {
                     ButtonSpec::control("Info"),
                     VerbGate::Disabled,
                 )
-                .insert(Tooltip(INFO_OUT_OF_SECTOR.to_string()));
+                .insert(Tooltip(OUT_OF_SECTOR.to_string()));
             }
         }
         line.spawn(Node {
@@ -248,8 +238,7 @@ pub(crate) fn spawn_detail(
             ship,
             order,
             hire,
-            docks,
-            homes,
+            home,
             ..
         } => {
             if let Some(hire) = hire {
@@ -257,15 +246,39 @@ pub(crate) fn spawn_detail(
                     .spawn(kv_list())
                     .with_children(|kv| spawn_hire_kv(kv, hire));
             }
-            spawn_assignment(
-                panel,
-                &row.kind,
-                homes,
-                &ShipHomeType::Follow,
-                Some((*ship, order, docks.as_slice())),
-            );
+            let mut jobs = Vec::new();
+            if hire.is_none() {
+                match home {
+                    Some((station, runs)) => {
+                        jobs.extend(runs.iter().map(|(job, run)| {
+                            let press = match run {
+                                Some(run) => JobPressType::Raise(StationLedgerCommand::Assign {
+                                    station: station.clone(),
+                                    ship: *ship,
+                                    run: run.clone(),
+                                }),
+                                None => JobPressType::Off(None),
+                            };
+                            (*job, press)
+                        }));
+                    }
+                    None => jobs.extend(
+                        STATION_JOBS.map(|job| (job, JobPressType::Off(Some(NEEDS_STATION)))),
+                    ),
+                }
+            }
+            jobs.push((ShipJobType::Fleet, JobPressType::Lit));
+            panel.spawn(block()).with_children(|block| {
+                block.spawn(block_header("Job", ""));
+                block
+                    .spawn(start_row())
+                    .with_children(|line| spawn_job_segment(line, jobs));
+                block
+                    .spawn(start_row())
+                    .with_children(|line| spawn_order_segment(line, *ship, order));
+            });
             if let Some(hire) = hire {
-                spawn_hire_terms(panel, HireTermsType::Escort(*ship), hire.repeat);
+                spawn_hire_terms(panel, *ship, hire.repeat);
             }
         }
         ShipRowKindType::Parked { .. } => {}
@@ -357,16 +370,131 @@ fn spawn_check<'a>(
     row.commands_mut().entity(check)
 }
 
-/// A station ship: a hire's terms; its Assignment; its Job with Repeat, and
-/// Ore on Mine; a hire's Repeat and Dismiss; a trader's Trade targets.
+/// The station jobs, in Job order.
+const STATION_JOBS: [ShipJobType; 4] = [
+    ShipJobType::Mine,
+    ShipJobType::Trade,
+    ShipJobType::Patrol,
+    ShipJobType::Idle,
+];
+
+/// What a press on a Job option does.
+enum JobPressType {
+    /// The ship's job: lit, and a press sends nothing.
+    Lit,
+    /// Off, with its hover while it has one.
+    Off(Option<&'static str>),
+    /// A press raises the command.
+    Raise(StationLedgerCommand),
+}
+
+/// The Job segment: each option with what a press on it does.
+fn spawn_job_segment(line: &mut ChildSpawnerCommands, jobs: Vec<(ShipJobType, JobPressType)>) {
+    line.spawn(segmented_container()).with_children(|seg| {
+        for (job, press) in jobs {
+            let mut option = seg.spawn((
+                Name::new(format!("{SHIPS_WORKER_JOB_PREFIX}{}", job.word())),
+                segmented_option_fit(job.word()),
+                ButtonCueType::Owned,
+            ));
+            match press {
+                JobPressType::Lit => {
+                    option.insert(Selected);
+                }
+                JobPressType::Off(why) => {
+                    option.insert(bevy::ui::InteractionDisabled);
+                    if let Some(why) = why {
+                        option.insert(Tooltip(why.to_string()));
+                    }
+                }
+                JobPressType::Raise(command) => {
+                    option.observe(raise_clicked(command));
+                }
+            }
+        }
+    });
+}
+
+/// Order: a fleet ship's Follow and Hold, its order lit. A press on the lit
+/// option sends nothing.
+fn spawn_order_segment(line: &mut ChildSpawnerCommands, ship: Entity, order: &FleetOrderType) {
+    spawn_row_label(line, "Order");
+    line.spawn(segmented_container()).with_children(|seg| {
+        for (option, word, hint) in [
+            (FleetOrderType::Follow, "Follow", "Follow your ship"),
+            (FleetOrderType::Hold, "Hold", "Hold position"),
+        ] {
+            let mut entity = seg.spawn((
+                Name::new(format!("{SHIPS_ORDER_PREFIX}{word}")),
+                segmented_option_fit(word),
+                ButtonCueType::Owned,
+                Tooltip(hint.to_string()),
+            ));
+            if option == *order {
+                entity.insert(Selected);
+            } else {
+                entity.observe(raise_clicked(FleetOrderCommand {
+                    ship,
+                    order: option,
+                }));
+            }
+        }
+    });
+}
+
+/// A label at the start of a control row.
+fn spawn_row_label(line: &mut ChildSpawnerCommands, label: &str) {
+    line.spawn((
+        text(label, TextRole::Label),
+        TextLayout::new(Justify::Left, LineBreak::NoWrap),
+        Pickable::IGNORE,
+    ));
+}
+
+/// Station: a station ship's select of the owned stations by name, its own
+/// picked; another pick raises [`StationLedgerCommand::Move`].
+fn spawn_station_select(
+    line: &mut ChildSpawnerCommands,
+    station: &GeneratedBodyId,
+    worker: &GeneratedBodyId,
+    stations: &[(GeneratedBodyId, String)],
+) {
+    spawn_row_label(line, "Station");
+    let options = stations.iter().map(|(_, name)| name.clone()).collect();
+    let chosen = stations
+        .iter()
+        .position(|(id, _)| id == station)
+        .unwrap_or(0);
+    let ids: Vec<GeneratedBodyId> = stations.iter().map(|(id, _)| id.clone()).collect();
+    let (station, worker) = (station.clone(), worker.clone());
+    line.spawn((
+        Name::new(SHIPS_STATION),
+        select(options, chosen, MENU_POPUP_Z),
+    ))
+    .observe(
+        move |change: On<SelectChanged>, mut writer: MessageWriter<StationLedgerCommand>| {
+            let Some(to) = ids.get(change.chosen).filter(|to| **to != station) else {
+                return;
+            };
+            writer.write(StationLedgerCommand::Move {
+                station: station.clone(),
+                worker: worker.clone(),
+                to: to.clone(),
+            });
+        },
+    );
+}
+
+/// A station ship: its Job with Repeat, Station while the player owns two
+/// stations or more, Ore on Mine, and a trader's Trade targets.
 fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &InterfaceIcons) {
     let ShipRowKindType::Worker {
         station,
         worker,
         repeat,
-        hire,
-        homes,
         jobs,
+        fleet_off,
+        stations,
         ores,
         targets,
         ..
@@ -374,54 +502,44 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
     else {
         return;
     };
-    if let Some(hire) = hire {
-        panel
-            .spawn(kv_list())
-            .with_children(|kv| spawn_hire_kv(kv, hire));
-    }
-    spawn_assignment(
-        panel,
-        &row.kind,
-        homes,
-        &ShipHomeType::Station(station.clone()),
-        None,
-    );
+    let mut options: Vec<(ShipJobType, JobPressType)> = jobs
+        .iter()
+        .map(|(job, run)| {
+            let press = match run {
+                _ if *job == row.job => JobPressType::Lit,
+                // Mine raises Ore: Job would keep the ore the books hold,
+                // which may have no rock in reach.
+                Some(_) if *job == ShipJobType::Mine => {
+                    JobPressType::Raise(StationLedgerCommand::Ore {
+                        station: station.clone(),
+                        worker: worker.clone(),
+                        ore: MineOreType::Nearest,
+                    })
+                }
+                Some(run) => JobPressType::Raise(StationLedgerCommand::Job {
+                    station: station.clone(),
+                    worker: worker.clone(),
+                    run: run.clone(),
+                }),
+                None => JobPressType::Off(None),
+            };
+            (*job, press)
+        })
+        .collect();
+    options.push((
+        ShipJobType::Fleet,
+        match fleet_off {
+            Some(why) => JobPressType::Off(Some(why)),
+            None => JobPressType::Raise(StationLedgerCommand::Release {
+                station: station.clone(),
+                worker: worker.clone(),
+            }),
+        },
+    ));
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Job", ""));
         block.spawn(start_row()).with_children(|line| {
-            line.spawn(segmented_container()).with_children(|seg| {
-                for (job, run) in jobs {
-                    let mut option = seg.spawn((
-                        Name::new(format!("{SHIPS_WORKER_JOB_PREFIX}{}", job.word())),
-                        segmented_option_fit(job.word()),
-                        ButtonCueType::Owned,
-                    ));
-                    match run {
-                        _ if *job == row.job => {
-                            option.insert(Selected);
-                        }
-                        // Mine raises Ore: Job would keep the ore the books
-                        // hold, which may have no rock in reach.
-                        Some(_) if *job == ShipJobType::Mine => {
-                            option.observe(raise_clicked(StationLedgerCommand::Ore {
-                                station: station.clone(),
-                                worker: worker.clone(),
-                                ore: MineOreType::Nearest,
-                            }));
-                        }
-                        Some(run) => {
-                            option.observe(raise_clicked(StationLedgerCommand::Job {
-                                station: station.clone(),
-                                worker: worker.clone(),
-                                run: run.clone(),
-                            }));
-                        }
-                        None => {
-                            option.insert(bevy::ui::InteractionDisabled);
-                        }
-                    }
-                }
-            });
+            spawn_job_segment(line, options);
             line.spawn(Node {
                 flex_grow: 1.0,
                 ..default()
@@ -430,22 +548,17 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
             let mut check = spawn_check(line, SHIPS_REPEAT, *repeat && !idle, !idle);
             observe_repeat(&mut check, &row.kind, *repeat);
         });
+        if !stations.is_empty() {
+            block.spawn(start_row()).with_children(|line| {
+                spawn_station_select(line, station, worker, stations);
+            });
+        }
         if let Some(ores) = ores {
             block.spawn(start_row()).with_children(|line| {
                 spawn_ore_select(line, station, worker, ores, icons);
             });
         }
     });
-    if let Some(hire) = hire {
-        spawn_hire_terms(
-            panel,
-            HireTermsType::Homed {
-                station: station.clone(),
-                worker: worker.clone(),
-            },
-            hire.repeat,
-        );
-    }
     if let Some(targets) = targets {
         spawn_targets(panel, targets, icons);
     }
@@ -462,11 +575,7 @@ fn spawn_ore_select(
     ores: &OreChoice,
     icons: &InterfaceIcons,
 ) {
-    line.spawn((
-        text("Ore", TextRole::Label),
-        TextLayout::new(Justify::Left, LineBreak::NoWrap),
-        Pickable::IGNORE,
-    ));
+    spawn_row_label(line, "Ore");
     let options = ores
         .options
         .iter()
@@ -505,157 +614,31 @@ fn spawn_ore_select(
     );
 }
 
-/// Assignment: `Follow` and each owned station, `current` picked, an option
-/// the ship cannot take now off; picking another raises its
-/// [`assignment_command`]. A ship on Follow (`orders`) also has Hold, lit
-/// while it holds, and the Dock at list under it; Follow, picked, ends a
-/// Hold or a Dock.
-fn spawn_assignment(
-    panel: &mut ChildSpawnerCommands,
-    kind: &ShipRowKindType,
-    homes: &[HomeOption],
-    current: &ShipHomeType,
-    orders: Option<(Entity, &FleetOrderType, &[(GeneratedBodyId, String)])>,
-) {
-    panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Assignment", ""));
-        block.spawn(start_row()).with_children(|line| {
-            line.spawn(segmented_container()).with_children(|seg| {
-                for option in homes {
-                    let mut entity = seg.spawn((
-                        Name::new(format!("{SHIPS_HOME_PREFIX}{}", option.label)),
-                        segmented_option_fit(&option.label),
-                        ButtonCueType::Owned,
-                    ));
-                    if option.home == *current {
-                        entity.insert(Selected);
-                    }
-                    if !option.open {
-                        entity.insert(bevy::ui::InteractionDisabled);
-                        continue;
-                    }
-                    match assignment_command(kind, &option.home) {
-                        Some(AssignmentCommandType::Ledger(command)) => {
-                            entity.observe(raise_clicked(command));
-                        }
-                        Some(AssignmentCommandType::Fleet(command)) => {
-                            entity.observe(raise_clicked(command));
-                        }
-                        None => {}
-                    }
-                }
-            });
-        });
-        if let Some((ship, order, docks)) = orders {
-            block
-                .spawn(start_row())
-                .with_children(|line| spawn_orders(line, ship, order, docks));
-        }
-    });
-}
-
-/// Hold, lit while the ship holds, and the Dock at list.
-fn spawn_orders(
-    line: &mut ChildSpawnerCommands,
-    ship: Entity,
-    order: &FleetOrderType,
-    docks: &[(GeneratedBodyId, String)],
-) {
-    let mut spec = ButtonSpec::control("Hold");
-    if *order == FleetOrderType::Hold {
-        spec = spec.primary();
-    }
-    gated_verb(line, SHIPS_HOLD.to_string(), spec, VerbGate::Ready).observe(raise_clicked(
-        FleetOrderCommand {
-            ship,
-            order: FleetOrderType::Hold,
-        },
-    ));
-    let mut options = vec![DOCK_LABEL.to_string()];
-    options.extend(docks.iter().map(|(_, name)| name.clone()));
-    let chosen = match order {
-        FleetOrderType::Dock { station } => docks
-            .iter()
-            .position(|(id, _)| id == station)
-            .map_or(0, |at| at + 1),
-        _ => 0,
-    };
-    let stations: Vec<_> = docks.iter().map(|(id, _)| id.clone()).collect();
-    line.spawn((Name::new(SHIPS_DOCK), select(options, chosen, MENU_POPUP_Z)))
-        .observe(
-            move |change: On<SelectChanged>, mut writer: MessageWriter<FleetOrderCommand>| {
-                let Some(station) = change.chosen.checked_sub(1).and_then(|at| stations.get(at))
-                else {
-                    return;
-                };
-                writer.write(FleetOrderCommand {
-                    ship,
-                    order: FleetOrderType::Dock {
-                        station: station.clone(),
-                    },
-                });
-            },
-        );
-}
-
-/// Whose hire a Hire block's Repeat and Dismiss change.
-enum HireTermsType {
-    /// A hired escort in the fleet, by its root.
-    Escort(Entity),
-    /// A hire homed at an owned station, on its books.
-    Homed {
-        station: GeneratedBodyId,
-        worker: GeneratedBodyId,
-    },
-}
-
-impl HireTermsType {
-    /// The Repeat box's name: the fleet hire's is the detail's one Repeat.
-    fn repeat_name(&self) -> &'static str {
-        match self {
-            Self::Escort(_) => SHIPS_REPEAT,
-            Self::Homed { .. } => SHIPS_HIRE_TERMS_REPEAT,
-        }
-    }
-
-    /// Make `button` raise `order` for this hire.
-    fn observe(&self, button: &mut EntityCommands, order: HireOrderType) {
-        match self {
-            Self::Escort(escort) => {
-                button.observe(raise_clicked(HireContractCommand {
-                    escort: *escort,
-                    order,
-                }));
-            }
-            Self::Homed { station, worker } => {
-                button.observe(raise_clicked(StationLedgerCommand::Hire {
-                    station: station.clone(),
-                    worker: worker.clone(),
-                    order,
-                }));
-            }
-        }
-    }
-}
-
-/// Hire of a hired ship: Repeat and Dismiss.
-fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, terms: HireTermsType, repeat: bool) {
+/// Hire of the hired escort `escort`: Repeat and Dismiss.
+fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, escort: Entity, repeat: bool) {
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Hire", ""));
         block.spawn(start_row()).with_children(|line| {
-            let mut check = spawn_check(line, terms.repeat_name(), repeat, true);
-            terms.observe(&mut check, HireOrderType::Repeat(!repeat));
+            spawn_check(line, SHIPS_REPEAT, repeat, true).observe(raise_clicked(
+                HireContractCommand {
+                    escort,
+                    order: HireOrderType::Repeat(!repeat),
+                },
+            ));
             line.spawn(Node {
                 flex_grow: 1.0,
                 ..default()
             });
-            let mut dismiss = gated_verb(
+            gated_verb(
                 line,
                 SHIPS_DISMISS.to_string(),
                 ButtonSpec::control("Dismiss").danger(),
                 VerbGate::Ready,
-            );
-            terms.observe(&mut dismiss, HireOrderType::Dismiss);
+            )
+            .observe(raise_clicked(HireContractCommand {
+                escort,
+                order: HireOrderType::Dismiss,
+            }));
         });
     });
 }

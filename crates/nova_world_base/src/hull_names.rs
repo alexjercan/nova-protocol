@@ -5,8 +5,8 @@
 //! the player owns it: a ship or a station marked owned
 //! ([`OwnedShipMarker`], [`OwnedStationMarker`]), the controlled ship flown
 //! on its own or an own fleet ship's terms ([`FlownTermsType`]), a worker on
-//! an owned station's books with no hire, and a hull parked at a frozen
-//! station. A hired ship keeps its owner's name.
+//! an owned station's books, and a hull parked at a frozen station. A hired
+//! ship keeps its owner's name.
 //!
 //! The rule is [`hull_name`]: the name is trimmed, holds 1 to
 //! [`HULL_NAME_MAX_CHARS`] characters, none of them a control character,
@@ -141,13 +141,12 @@ pub struct OwnedHulls<'w, 's> {
 }
 
 impl OwnedHulls<'_, '_> {
-    /// Whether `id` works for an owned station as the player's own ship: on
-    /// its books with no hire.
+    /// Whether `id` works for an owned station: on its books.
     fn own_worker(&self, id: &GeneratedBodyId) -> bool {
         self.ledgers.as_deref().is_some_and(|ledgers| {
             ledgers
                 .iter()
-                .any(|(_, ledger)| ledger.workers.get(id).is_some_and(|w| w.hire.is_none()))
+                .any(|(_, ledger)| ledger.workers.contains_key(id))
         })
     }
 
@@ -228,13 +227,7 @@ impl OwnedHulls<'_, '_> {
         };
         let frozen_name = |body: Option<&str>| body.unwrap_or_default().to_string();
         for (station, ledger) in self.ledgers.as_deref().into_iter().flat_map(|l| l.iter()) {
-            let ids = std::iter::once(station).chain(
-                ledger
-                    .workers
-                    .iter()
-                    .filter(|(_, record)| record.hire.is_none())
-                    .map(|(id, _)| id),
-            );
+            let ids = std::iter::once(station).chain(ledger.workers.keys());
             for id in ids {
                 if self.live_root(id).is_some() {
                     continue;
@@ -518,47 +511,21 @@ mod tests {
         assert_eq!(name(&app, theirs), "Vessa station");
     }
 
-    /// An owned station and its own worker standing frozen take a new name
-    /// in their records; a hired worker on the books keeps its name.
+    /// An owned station and its worker standing frozen take a new name in
+    /// their records.
     #[test]
     fn a_frozen_station_and_its_worker_take_a_new_name_in_their_records() {
         let mut app = app();
-        let (station, own, hired) = (id("station", 0), id("worker", 0), id("worker", 1));
+        let (station, own) = (id("station", 0), id("worker", 0));
         let assignment = StationAssignment {
             station: station.clone(),
             run: WorkerRunType::Idle,
         };
-        app.insert_resource(frozen_cell(
-            &station,
-            0,
-            &[
-                (own.clone(), assignment.clone()),
-                (hired.clone(), assignment.clone()),
-            ],
-        ));
+        app.insert_resource(frozen_cell(&station, 0, &[(own.clone(), assignment)]));
         let mut ledgers = StationLedgers::default();
         ledgers.open(station.clone(), StationLedger::open(0.0, BTreeMap::new()));
         ledgers.enlist(&station, own.clone());
-        ledgers.enlist(&station, hired.clone());
         app.insert_resource(ledgers);
-        let contract = HireContract {
-            fee_cr: 10,
-            shift_seconds: 100.0,
-            ends_at: 100.0,
-            repeat: false,
-        };
-        app.world_mut()
-            .resource_mut::<StationLedgers>()
-            .get_mut(&station)
-            .unwrap()
-            .workers
-            .get_mut(&hired)
-            .unwrap()
-            .hire = Some(crate::station_ledger::WorkerHire {
-            contract,
-            from: assignment,
-            market: None,
-        });
 
         rename(
             &mut app,
@@ -571,11 +538,6 @@ mod tests {
             "Far home",
         );
         rename(&mut app, HullRenameTargetType::Body(own.clone()), "Digger");
-        rename(
-            &mut app,
-            HullRenameTargetType::Body(hired.clone()),
-            "Mine now",
-        );
 
         let sectors = app.world().resource::<FrozenSectors>();
         let frozen = |id: &GeneratedBodyId| {
@@ -593,6 +555,5 @@ mod tests {
             Some("Digger"),
             "Far home was the station's"
         );
-        assert_eq!(frozen(&hired), None, "a hire keeps its owner's name");
     }
 }

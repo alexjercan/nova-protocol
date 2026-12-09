@@ -13,8 +13,8 @@ use nova_ui::{
 };
 use nova_world::prelude::{FrozenBodyType, FrozenSectors};
 use nova_world_base::prelude::{
-    FleetOrderCommand, FleetOrderType, HullRenameTargetType, StationLedger, StationLedgerCommand,
-    StationLedgers, StationSites, FLEET_DOCK_KEY, FLEET_HOLD_KEY,
+    FleetOrderType, HullRenameTargetType, StationLedger, StationLedgers, StationSites,
+    FLEET_HOLD_KEY,
 };
 
 use super::targets::{targets_view, TargetsView};
@@ -132,46 +132,6 @@ pub(crate) struct StationTag {
     pub(crate) owned: Option<GeneratedBodyId>,
 }
 
-/// Where a ship is homed, as the Assignment choice reads it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum ShipHomeType {
-    /// The player's fleet: it follows the player's ship.
-    Follow,
-    /// The owned station whose books it is on.
-    Station(GeneratedBodyId),
-}
-
-/// One option of a ship's Assignment choice.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct HomeOption {
-    pub(crate) home: ShipHomeType,
-    pub(crate) label: String,
-    /// The ship can go there now: Follow is off for a station ship frozen
-    /// with its sector or while the fleet is full.
-    pub(crate) open: bool,
-}
-
-/// The Assignment choice: Follow first, then each owned station by name.
-/// `follow_open` gates Follow; a station is always open.
-pub(crate) fn home_options(
-    stations: &[(GeneratedBodyId, String)],
-    follow_open: bool,
-) -> Vec<HomeOption> {
-    let mut by_name = stations.to_vec();
-    by_name.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
-    std::iter::once(HomeOption {
-        home: ShipHomeType::Follow,
-        label: "Follow".to_string(),
-        open: follow_open,
-    })
-    .chain(by_name.into_iter().map(|(id, name)| HomeOption {
-        home: ShipHomeType::Station(id),
-        label: name,
-        open: true,
-    }))
-    .collect()
-}
-
 /// The Job choice of a station ship: Mine, Trade, Patrol and Idle, each
 /// with the run it puts the ship on, `None` while the station cannot run
 /// it (Mine with no ore-bearing rock in reach). Idle is always open.
@@ -267,64 +227,6 @@ pub(crate) fn ore_choice(
     OreChoice { options, chosen }
 }
 
-/// What picking `home` on a row's Assignment asks for.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum AssignmentCommandType {
-    /// A change of books: Release to the fleet, Move to another station or
-    /// Assign a fleet ship to one.
-    Ledger(StationLedgerCommand),
-    /// A fleet ship on Hold or Dock follows again.
-    Fleet(FleetOrderCommand),
-}
-
-/// The command picking `home` raises for the ship of `kind`: a station
-/// ship Releases to Follow or Moves to another station; a fleet ship
-/// Assigns to a station, or follows again from a Hold or Dock. `None` for
-/// the home it has and for a row with no Assignment.
-pub(crate) fn assignment_command(
-    kind: &ShipRowKindType,
-    home: &ShipHomeType,
-) -> Option<AssignmentCommandType> {
-    match (kind, home) {
-        (
-            ShipRowKindType::Worker {
-                station, worker, ..
-            },
-            ShipHomeType::Follow,
-        ) => Some(AssignmentCommandType::Ledger(
-            StationLedgerCommand::Release {
-                station: station.clone(),
-                worker: worker.clone(),
-            },
-        )),
-        (
-            ShipRowKindType::Worker {
-                station, worker, ..
-            },
-            ShipHomeType::Station(to),
-        ) => (to != station).then(|| {
-            AssignmentCommandType::Ledger(StationLedgerCommand::Move {
-                station: station.clone(),
-                worker: worker.clone(),
-                to: to.clone(),
-            })
-        }),
-        (ShipRowKindType::Fleet { ship, order, .. }, ShipHomeType::Follow) => (*order
-            != FleetOrderType::Follow)
-            .then_some(AssignmentCommandType::Fleet(FleetOrderCommand {
-                ship: *ship,
-                order: FleetOrderType::Follow,
-            })),
-        (ShipRowKindType::Fleet { ship, .. }, ShipHomeType::Station(to)) => Some(
-            AssignmentCommandType::Ledger(StationLedgerCommand::Assign {
-                station: to.clone(),
-                ship: *ship,
-            }),
-        ),
-        _ => None,
-    }
-}
-
 /// A hired escort's shift.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct HireRead {
@@ -339,19 +241,19 @@ pub(crate) struct HireRead {
 /// What a row's detail shows and its verbs raise.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ShipRowKindType {
-    /// A ship on an owned station's books, the player's own or hired.
+    /// A ship on an owned station's books.
     Worker {
         station: GeneratedBodyId,
         worker: GeneratedBodyId,
         repeat: bool,
-        /// Its hire while it works for the station under a contract.
-        hire: Option<HireRead>,
-        /// The Assignment choice ([`home_options`]): its station picked,
-        /// Follow off while it is frozen with its sector or the player's
-        /// fleet is full.
-        homes: Vec<HomeOption>,
         /// The Job choice ([`job_choices`]) its station can run.
         jobs: Vec<(ShipJobType, Option<WorkerRunType>)>,
+        /// Why Fleet is off: [`OUT_OF_SECTOR`] while it is frozen with its
+        /// sector, [`FLEET_FULL`] while the player's fleet is full.
+        fleet_off: Option<&'static str>,
+        /// The owned stations its Station select moves it between, by name;
+        /// empty while the player owns one station.
+        stations: Vec<(GeneratedBodyId, String)>,
         /// Its Ore choice ([`ore_choice`]) of the ore its books keep, while
         /// its job is Mine.
         ores: Option<OreChoice>,
@@ -367,11 +269,11 @@ pub(crate) enum ShipRowKindType {
         ship: Entity,
         order: FleetOrderType,
         hire: Option<HireRead>,
-        /// The live owned stations it can dock at.
-        docks: Vec<(GeneratedBodyId, String)>,
-        /// The Assignment choice ([`home_options`]): Follow picked, each
-        /// owned station to home it at.
-        homes: Vec<HomeOption>,
+        /// The owned station a station job homes it at
+        /// ([`ShipsReads::nearest_owned_station`]), and the Job choice
+        /// ([`job_choices`]) that station can run; `None` while the player
+        /// owns no station.
+        home: Option<(GeneratedBodyId, Vec<(ShipJobType, Option<WorkerRunType>)>)>,
         /// Shown while the player may switch to it ([`SwitchTargets`]).
         switch: VerbGate,
     },
@@ -611,14 +513,21 @@ fn range_of(engine: f32) -> String {
 }
 
 /// A fleet ship's state word and chip, read off its helm order.
-fn fleet_state(order: Option<&ShipHelmOrder>, docked: bool) -> (&'static str, StateChipType) {
+fn fleet_state(order: Option<&ShipHelmOrder>) -> (&'static str, StateChipType) {
     match order.map(|order| order.key.as_str()) {
         Some(FLEET_HOLD_KEY) => ("Holding", StateChipType::Waiting),
-        Some(FLEET_DOCK_KEY) if docked => ("Docked", StateChipType::Off),
-        Some(FLEET_DOCK_KEY) => ("Docking", StateChipType::Working),
         _ => ("Following", StateChipType::Nav),
     }
 }
+
+/// The hover of a Job that needs a live ship: it is frozen with its sector.
+pub(crate) const OUT_OF_SECTOR: &str = "Out of sector";
+
+/// The hover of a worker's Fleet while the player's fleet has no free side.
+pub(crate) const FLEET_FULL: &str = "Fleet is full";
+
+/// The hover of a fleet ship's station Job while the player owns no station.
+pub(crate) const NEEDS_STATION: &str = "Needs an owned station";
 
 /// The state word of the ship the player controls.
 pub(crate) const PLAYER_STATE: &str = "PLAYER";
@@ -992,8 +901,11 @@ impl ShipsReads<'_, '_> {
         let fleet_open = self.player.single().is_ok_and(|(player, _)| {
             held_sides(player, &self.offers.q_fleet).len() < FLEET_SIDES.len()
         });
-        let stations = self.owned_stations();
-        let now = self.now();
+        let mut stations = self.owned_stations();
+        stations.sort_by(|a, b| a.1.cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+        if stations.len() < 2 {
+            stations.clear();
+        }
         for (station_id, ledger) in self.ledgers() {
             let home = self.live_station(station_id);
             let station = StationTag {
@@ -1030,7 +942,6 @@ impl ShipsReads<'_, '_> {
                     .map(|fee| (u64::from(fee), record.short || credits < fee));
                 row.repeat = (!idle).then_some(record.repeat);
                 row.station = Some(station.clone());
-                row.hired = record.hire.is_some();
                 let targets = (row.job == ShipJobType::Trade)
                     .then(|| self.targets(station_id, &station.name, ledger))
                     .flatten();
@@ -1042,12 +953,15 @@ impl ShipsReads<'_, '_> {
                     station: station_id.clone(),
                     worker: worker_id.clone(),
                     repeat: record.repeat,
-                    hire: record
-                        .hire
-                        .as_ref()
-                        .map(|hire| self.hire_read(&hire.contract, Some(&hire.from.station), now)),
-                    homes: home_options(&stations, live.is_some() && fleet_open),
                     jobs,
+                    fleet_off: if live.is_none() {
+                        Some(OUT_OF_SECTOR)
+                    } else if !fleet_open {
+                        Some(FLEET_FULL)
+                    } else {
+                        None
+                    },
+                    stations: stations.clone(),
                     ores,
                     targets,
                     hull: live.map(|(ship, _)| ship.0),
@@ -1110,6 +1024,32 @@ impl ShipsReads<'_, '_> {
             .into_iter()
             .map(|(id, _)| (id.clone(), self.station_id_name(id)))
             .collect()
+    }
+
+    /// The owned station a fleet ship at `at` takes a station job at: the
+    /// live one nearest it, else the frozen one first by name, the id
+    /// breaking a tie. `None` while the player owns no station.
+    pub(crate) fn nearest_owned_station(&self, at: Vec3) -> Option<GeneratedBodyId> {
+        let (live, frozen): (Vec<_>, Vec<_>) = self
+            .ledgers()
+            .into_iter()
+            .map(|(id, _)| (id, self.live_station(id)))
+            .partition(|(_, live)| live.is_some());
+        let live = live
+            .into_iter()
+            .filter_map(|(id, station)| {
+                let (.., station_at) = self.stations.get(station?).ok()?;
+                Some((station_at.translation().distance(at), id))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(b.1)));
+        if let Some((_, id)) = live {
+            return Some(id.clone());
+        }
+        frozen
+            .into_iter()
+            .map(|(id, _)| (self.station_id_name(id), id))
+            .min()
+            .map(|(_, id)| id.clone())
     }
 
     /// The play seconds now.
@@ -1290,23 +1230,9 @@ impl ShipsReads<'_, '_> {
         }
     }
 
-    /// The live owned stations a fleet ship can dock at, by name.
-    fn docks(&self) -> Vec<(GeneratedBodyId, String)> {
-        let mut docks: Vec<(GeneratedBodyId, String)> = self
-            .ledgers()
-            .into_iter()
-            .filter(|(id, _)| self.live_station(id).is_some())
-            .map(|(id, _)| (id.clone(), self.station_id_name(id)))
-            .collect();
-        docks.sort_by(|a, b| a.1.cmp(&b.1));
-        docks
-    }
-
     /// One row per ship in the player's fleet.
     fn fleet_rows(&self, rows: &mut Vec<ShipRow>) {
         let player = self.player.single().ok();
-        let docks = self.docks();
-        let homes = home_options(&self.owned_stations(), true);
         let now = self.now();
         for (entity, contract, assignment) in &self.fleet {
             let Some(ship) = self.hulls.get(entity) else {
@@ -1314,7 +1240,7 @@ impl ShipsReads<'_, '_> {
             };
             let (_, name, dock, helm, _, _, _, at, _) = ship;
             let docked_at = self.hulls.docked_at(entity, dock);
-            let (state, chip) = fleet_state(helm, docked_at.is_some());
+            let (state, chip) = fleet_state(helm);
             let (place, range) = match (docked_at, player) {
                 (Some(partner), Some((player, _))) if partner == player => {
                     ("You".to_string(), String::new())
@@ -1326,18 +1252,14 @@ impl ShipsReads<'_, '_> {
                 ),
                 (None, None) => (String::new(), String::new()),
             };
-            let order = match helm.map(|helm| (helm.key.as_str(), &helm.directive)) {
-                Some((FLEET_HOLD_KEY, _)) => FleetOrderType::Hold,
-                Some((FLEET_DOCK_KEY, ShipOrderDirective::Dock { station })) => self
-                    .stations
-                    .get(*station)
-                    .ok()
-                    .and_then(|(_, id, ..)| id)
-                    .map_or(FleetOrderType::Follow, |id| FleetOrderType::Dock {
-                        station: id.clone(),
-                    }),
+            let order = match helm.map(|helm| helm.key.as_str()) {
+                Some(FLEET_HOLD_KEY) => FleetOrderType::Hold,
                 _ => FleetOrderType::Follow,
             };
+            let home = self.nearest_owned_station(at.translation()).map(|station| {
+                let jobs = self.job_options(&station);
+                (station, jobs)
+            });
             let hire = contract.map(|contract| {
                 self.hire_read(
                     contract,
@@ -1367,8 +1289,7 @@ impl ShipsReads<'_, '_> {
                     ship: entity,
                     order,
                     hire,
-                    docks: docks.clone(),
-                    homes: homes.clone(),
+                    home,
                     switch: self.switch_gate(entity),
                 },
             });
