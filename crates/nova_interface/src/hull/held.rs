@@ -86,7 +86,7 @@ pub(crate) fn spawn_hull_held_block(panel: &mut ChildSpawnerCommands, icons: &In
         block.spawn((HullHeldField::Name, text("", TextRole::Title)));
         for (label, field) in [
             ("Price", HullHeldField::Price),
-            ("Hold", HullHeldField::FromHold),
+            ("Cargo", HullHeldField::FromHold),
             ("Bought", HullHeldField::Bought),
             ("Socket", HullHeldField::Socket),
             ("Roll", HullHeldField::Roll),

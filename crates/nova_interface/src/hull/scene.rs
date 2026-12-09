@@ -318,7 +318,7 @@ pub struct HullRuntime {
 }
 
 /// Which view the Hull page shows: the ship's sections over its 3D view, or
-/// the parts the docked station builds.
+/// the parts the player holds blueprints of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HullViewType {
     /// The 3D view, the Hull panel and the Section panel.

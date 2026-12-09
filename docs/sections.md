@@ -782,8 +782,24 @@ as on a ship. GOTO and ORBIT stay off: a station has no drive.
 
 The refit site (`StationSite`, `nova_interface/src/ship/rebuild.rs`) is the
 living station the controlled root is docked at, or the root itself while
-it is an owned, living station. Catalogue lists the site's `StationBuilds`.
-At another hull's site the parts come from the hull's hold first and the
+it is an owned, living station. Place, the Catalogue rows, the Q pick and
+a section's part preparation share one gate, `SectionFitting`
+(`nova_gameplay`): the player's exact blueprints,
+`GameResearchTree::sections` over `PlayerResearch::held` (start role grants
+included), each with its section tier (`GameResearchTree::section_tier`: the
+opening node's `tier`, the higher of the two for `UnlockSectionWith`; Dart is
+T3 although its authored `advancement` is T2), and the site's fitting tier:
+`PlayerResearch::tier` (the highest `ResearchTier` marker held) at an owned
+site, else the lower of that and the station's native tier
+(`CraftTierType::at_advancement`). `plan_section_add` refuses
+`Blueprint(NotResearched)` (`NO BLUEPRINT`) or `Blueprint(AboveTier)`
+(`NEEDS T2 REFIT`) after the Refit check and before `NoDrive`. A Catalogue
+row of an above-tier blueprint is Unavailable: it arms no Place and queues no
+part preparation. `StationSite` caches the fitting per system, keyed on the
+site, its native tier, its ownership and the change ticks of the tree and
+`PlayerResearch`. A Refit site with no `StationAdvancement`, tree or
+`PlayerResearch` panics. Rebuild still reads the station's `StationBuilds`.
+At another hull's site the parts come from the hull's cargo first and the
 rest are bought from the station; the price goes to the station. A station
 at its own site pays from its own books: parts from its hold, the recipe's
 credits spent from its balance, nothing bought. A Thruster is refused on a

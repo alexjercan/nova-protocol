@@ -1,6 +1,6 @@
-//! second_tier_sandbox: start docked at a yard that builds every second-tier
-//! section, with the recipe parts and the credits aboard, and fit them to a
-//! shipped hull in place of its first-tier parts.
+//! second_tier_sandbox: start docked at a T3 yard, holding the blueprint of
+//! every second-tier section, with the recipe parts and the credits aboard,
+//! and fit them to a shipped hull in place of its first-tier parts.
 //!
 //! A generated yard stands in a void, Neutral and living, at advancement
 //! 0.65: past the 0.6 the heavy railgun opens at. A civilization knows a part
@@ -14,7 +14,9 @@
 //! | `tug` | `mining_tug` | mining beam, cargo intake, docking port, controller |
 //! | `warship` | `line_warship` | railgun lance, torpedo bays, cargo intake, docking ports, controllers |
 //!
-//! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: one recipe of the
+//! THE PLAYER'S RESEARCH IS DISCLOSED FIXTURE STATE: the nodes that open the
+//! six parts, closed under their needs, so the player tier is T3. THE HOLD
+//! AND THE BALANCE ARE DISCLOSED FIXTURE STATE: one recipe of the
 //! second-tier part for every first-tier part on the hull, an alloy plate in
 //! each, and 20,000 cr. Weapons and the mining beam take the start-role
 //! keys. The dock is made by the docking verb itself, with the hull put on
@@ -271,6 +273,19 @@ fn load_the_void(
     sections: Res<GameSections>,
     cli: Res<Cli>,
 ) {
+    // The blueprints of the six second-tier parts; the closures carry the
+    // T2 and T3 band markers.
+    let mut blueprints = PlayerResearch::new(&research, &[]);
+    for node in [
+        "base/torpedo_bays_2",
+        "base/heavy_railgun",
+        "base/deep_mining",
+        "base/freight_hulls",
+        "base/armored_hulls",
+    ] {
+        blueprints.done.extend(research.closure(&node.into()));
+    }
+    commands.insert_resource(blueprints);
     let yard = the_yard(&loaded, &research, &items);
     let design = ShipDesignSource::prototype(cli.hull.ship_id());
     let (hull, errors) = resolve_ship_design(&design, &designs, &sections);

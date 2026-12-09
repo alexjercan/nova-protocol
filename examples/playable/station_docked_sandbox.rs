@@ -12,6 +12,8 @@
 //!
 //! - the player holds [`PLAYER_CREDITS`], enough to buy the station, and
 //!   the station holds [`STATION_CREDITS`], a fixed balance its price counts;
+//! - the player's research gains `base/pdc_ammo`, closed under its needs, so
+//!   the Catalogue lists the kinetic PDC and the T1 core's parts;
 //! - the hold carries up to [`PARTS_PER_ITEM`] of every part a catalogue
 //!   section's recipe asks for, as far as the hold has room;
 //! - the TAB interface opens on the Hull tab.
@@ -150,8 +152,8 @@ const PARTS_PER_ITEM: u32 = 4;
 /// The three-cell intake the walk aims into the docked station. `nova_ship`
 /// exports no id for it: fixture ids stay local.
 const CARGO_INTAKE_SECTION_ID: &str = "cargo_intake_section";
-/// The parts the walk takes from the Catalogue. The chosen station must
-/// build every one: a muted tile cannot be placed.
+/// The parts the walk takes from the Catalogue, whose blueprints
+/// [`set_the_fixture`] gives. The sandbox picks a station that builds both.
 const WALK_PARTS: [&str; 2] = [PDC_KINETIC_TURRET_SECTION_ID, CARGO_INTAKE_SECTION_ID];
 /// How far from the station the player parks before the berth.
 const PARK_DISTANCE: Meters = Meters(2_000.0);
@@ -557,10 +559,15 @@ fn berth_and_dock(world: &mut World, player: Entity) {
     });
 }
 
-/// Give the player [`PLAYER_CREDITS`], the station [`STATION_CREDITS`], and
-/// the hold up to [`PARTS_PER_ITEM`] of every part a catalogue section's
-/// recipe asks for, in id order, as far as it has room.
+/// Give the player [`PLAYER_CREDITS`], the station [`STATION_CREDITS`], the
+/// blueprints of [`WALK_PARTS`] beside the role's grants, and the hold up to
+/// [`PARTS_PER_ITEM`] of every part a catalogue section's recipe asks for, in
+/// id order, as far as it has room.
 fn set_the_fixture(world: &mut World, player: Entity) {
+    let nodes = world
+        .resource::<GameResearchTree>()
+        .closure(&"base/pdc_ammo".into());
+    world.resource_mut::<PlayerResearch>().done.extend(nodes);
     let items = world.resource::<GameItems>().clone();
     let parts: std::collections::BTreeSet<ItemDesignId> = world
         .resource::<GameSections>()

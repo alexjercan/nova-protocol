@@ -5,7 +5,9 @@
 //! The void is `shared/ships_stations_void.rs`'s base cast, whose module
 //! doc lists the DISCLOSED FIXTURE STATE: SHOP, a living station on your
 //! side that you dock at, and HOME, a station you own 4 km off, with their
-//! workers. Your tender spawns on SHOP's berth and docks.
+//! workers. Your tender spawns on SHOP's berth and docks. The smoke walk
+//! also gives the player `base/t1_core` (disclosed walk state), so SHOP's
+//! Catalogue lists parts.
 //!
 //! What to try:
 //!
@@ -22,7 +24,8 @@
 //!    Inventory tab's Craft list runs recipes on SHOP;
 //! 5. the Ships tab lists your tender as SHOP's worker: rename it with the
 //!    pen beside its name, and Switch on its row gives you the tender back, and
-//!    SHOP holds a fixed post where it stands.
+//!    SHOP holds a fixed post where it stands. The tender's row then reads
+//!    PLAYER, still SHOP's worker.
 //!
 //! ```text
 //! nix develop --command cargo run --example station_switch_sandbox --features debug
@@ -37,7 +40,8 @@
 //! the tender on the Ships tab and checks that its detail names SHOP, the
 //! station it works for, renames the tender on its Ships row as it
 //! renamed SHOP, clicks Switch on the tender's Ships row and checks the
-//! control back on the tender and SHOP's fixed post. Raising the guns
+//! control back on the tender and SHOP's fixed post, then checks that the
+//! tender's one Ships row reads PLAYER and SHOP has none. Raising the guns
 //! writes the component the player's key writes; the RCS push is the keys
 //! and the mouse. With
 //! `NOVA_CAPTURE=1` it shoots each stage in both themes:
@@ -48,7 +52,8 @@
 //! `station-switch-craft-<theme>.png`,
 //! `station-switch-rename-ship-<theme>.png`,
 //! `station-switch-ships-<theme>.png` (the table under the tender's new
-//! name) and `station-switch-back-<theme>.png`.
+//! name), `station-switch-back-<theme>.png` and
+//! `station-switch-player-<theme>.png` (the tender's row as PLAYER).
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -439,6 +444,11 @@ mod smoke {
             .add()
             .step("station switch sandbox: buy SHOP")
             .on_enter(|world: &mut World| {
+                // The root blueprints, so SHOP's Catalogue lists parts.
+                let nodes = world
+                    .resource::<GameResearchTree>()
+                    .closure(&"base/t1_core".into());
+                world.resource_mut::<PlayerResearch>().done.extend(nodes);
                 world.write_message(StationBuyCommand);
             })
             .until(when(|world| {
@@ -703,6 +713,45 @@ mod smoke {
             })
             .until(frames(1))
             .add();
-        shoot_in_themes(script, "station-switch-back")
+        let ship_row = format!("{SHIPS_ROW_PREFIX}{SHIP_NAME}");
+        let script = shoot_in_themes(script, "station-switch-back")
+            .step("station switch sandbox: show the flown tender on the Ships tab")
+            .on_enter(|world: &mut World| {
+                let tender = tender(world);
+                let mut runtime = world.resource_mut::<ShipsRuntime>();
+                runtime.show(ShipJobFilterType::All, None);
+                runtime.picked = Some(ShipKeyType::Ship(tender));
+                station_void::open_pane(world, InterfacePaneType::Ships);
+            })
+            .until(ui_node_present(ship_row.clone()))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station switch sandbox: settle the flown tender's row")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station switch sandbox: check the flown tender's row")
+            .on_enter(move |world: &mut World| {
+                let mut names = world.query::<&Name>();
+                let rows: Vec<String> = names
+                    .iter(world)
+                    .filter_map(|name| name.as_str().strip_prefix(SHIPS_ROW_PREFIX))
+                    .map(str::to_string)
+                    .collect();
+                let texts = texts_under(world, &ship_row);
+                assert!(
+                    rows.iter().filter(|row| *row == SHIP_NAME).count() == 1
+                        && !rows.iter().any(|row| row == STATION_NAME)
+                        && texts.iter().any(|text| text == "PLAYER"),
+                    "station_switch_sandbox: the retaken tender shows once as PLAYER and                      {STATION_NAME} shows no row: {rows:?}, {texts:?}"
+                );
+                assert!(
+                    world.get::<StationAssignment>(tender(world)).is_some(),
+                    "station_switch_sandbox: the retaken tender stays {STATION_NAME}'s worker"
+                );
+                info!("station_switch_sandbox: PASS the retaken tender's row reads PLAYER once");
+            })
+            .until(frames(1))
+            .add();
+        shoot_in_themes(script, "station-switch-player")
     }
 }

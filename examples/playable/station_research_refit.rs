@@ -9,7 +9,7 @@
 //! (it then reads `Owned station`):
 //!
 //! - SHOP holds the T1 core only, and your research holds the T1 core and
-//!   Point Defence, so SHOP's Catalogue builds the single PDC and no twin
+//!   Point Defence, so SHOP's Catalogue lists the single PDC and no twin
 //!   PDC;
 //! - SHOP takes [`PACKS`] Research packs, [`ROUNDS`] PDC rounds and the
 //!   parts of one PDC into its hold, and its balance is [`SHOP_CREDITS`];

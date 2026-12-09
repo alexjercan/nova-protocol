@@ -151,7 +151,12 @@ pub(crate) fn add_refusal_tag(refusal: &SectionAddRefusalType) -> String {
         SectionAddRefusalType::NotDocked | SectionAddRefusalType::NoRefitService => {
             "NO REFIT".to_string()
         }
-        SectionAddRefusalType::NotBuilt => "NOT BUILT".to_string(),
+        SectionAddRefusalType::Blueprint(SectionFitRefusalType::NotResearched) => {
+            "NO BLUEPRINT".to_string()
+        }
+        SectionAddRefusalType::Blueprint(SectionFitRefusalType::AboveTier { needs, .. }) => {
+            format!("NEEDS {needs} REFIT")
+        }
         SectionAddRefusalType::NoDrive => "NO DRIVE".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::Occupied) => "TAKEN".to_string(),
         SectionAddRefusalType::Fit(SectionAddFaultType::NoSockets) => "NO SOCKET".to_string(),
@@ -239,6 +244,14 @@ impl ResolvedSite<'_> {
         partner: Option<(&ShipInventory, u32)>,
     ) -> Result<SectionAddPlan, SectionAddRefusalType> {
         let partner = self.station_partner(partner);
+        // A site with no fitting offers no Refit, which the plan refuses
+        // before it reads one.
+        let Some(fitting) = self.fitting.as_deref() else {
+            return Err(match partner {
+                Some(_) => SectionAddRefusalType::NoRefitService,
+                None => SectionAddRefusalType::NotDocked,
+            });
+        };
         plan_section_add(
             items,
             offered,
@@ -247,6 +260,7 @@ impl ResolvedSite<'_> {
                 .iter()
                 .map(|(id, class, sources)| (id.as_str(), *class, sources.as_slice())),
             partner,
+            fitting,
             own,
             own_cr,
         )

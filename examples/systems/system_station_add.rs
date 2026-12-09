@@ -18,6 +18,9 @@
 //! command. Each round undocks, freezes and thaws the hull the way a retiring
 //! cell does it.
 //!
+//! THE PLAYER'S RESEARCH IS DISCLOSED FIXTURE STATE: `base/pdc_ammo`, closed
+//! under its needs, which opens the kinetic PDC.
+//!
 //! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: each hold carries
 //! the kinetic PDC recipe's parts (two panels, an actuator, a turret body and
 //! a barrel) and 1,000 cr, so the price is the recipe's 100 cr of work.
@@ -131,7 +134,16 @@ fn custom_plugin(app: &mut App) {
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_void);
 }
 
-fn setup_void(mut commands: Commands, game_assets: Res<GameAssets>, sections: Res<GameSections>) {
+fn setup_void(
+    mut commands: Commands,
+    game_assets: Res<GameAssets>,
+    sections: Res<GameSections>,
+    tree: Res<GameResearchTree>,
+) {
+    // The blueprint of the kinetic PDC both rounds add.
+    let mut research = PlayerResearch::new(&tree, &[]);
+    research.done.extend(tree.closure(&"base/pdc_ammo".into()));
+    commands.insert_resource(research);
     commands.trigger(LoadScenario(station_void(
         Round::Base,
         &game_assets,

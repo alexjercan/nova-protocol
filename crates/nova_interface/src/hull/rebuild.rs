@@ -29,11 +29,16 @@
 
 use std::{
     borrow::Cow,
+    cell::RefCell,
     collections::{BTreeMap, HashSet},
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
 };
 
-use bevy::{ecs::system::SystemParam, prelude::*, ui_widgets::Activate};
+use bevy::{
+    ecs::{change_detection::Tick, system::SystemParam},
+    prelude::*,
+    ui_widgets::Activate,
+};
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
@@ -70,13 +75,13 @@ pub(crate) struct RebuildCardView {
     /// The price.
     over: String,
     gate: VerbGate,
+    /// Rebuild's tooltip: the cause of a disabled gate, else empty.
+    reason: String,
 }
 
 /// A live section of the player ship, placed in ship-root space.
 pub(crate) struct LiveSection {
     pub(crate) entity: Entity,
-    /// Rebuild's tooltip: the cause of a disabled gate, else empty.
-    reason: String,
     pub(crate) id: String,
     pub(crate) position: Vec3,
     pub(crate) rotation: Quat,
@@ -85,6 +90,11 @@ pub(crate) struct LiveSection {
     /// with `SectionInactiveMarker` and does nothing.
     pub(crate) working: bool,
 }
+
+/// What a [`SectionFitting`] is built from: the site, its native tier,
+/// whether the player owns it, and the change ticks of the research tree and
+/// of the player's research.
+pub(crate) type FittingKey = (Entity, CraftTierType, bool, Tick, Tick);
 
 /// The read-only facts a station service (a rebuild or a refit) is planned
 /// from: the player ship's design and live sections, and the station it is
@@ -114,6 +124,7 @@ pub(crate) struct StationSite<'w, 's> {
         (
             Option<&'static StationServices>,
             Option<&'static StationBuilds>,
+            Option<&'static StationAdvancement>,
             Has<DerelictShipMarker>,
             Has<OwnedStationMarker>,
         ),
@@ -146,6 +157,11 @@ pub(crate) struct StationSite<'w, 's> {
     /// Every docked ship root, read for the ships docked to the partner,
     /// such as the player's hulls a station parks.
     docked: Query<'w, 's, (Entity, &'static DockedShip), With<SpaceshipRootMarker>>,
+    tree: Option<Res<'w, GameResearchTree>>,
+    research: Option<Res<'w, PlayerResearch>>,
+    /// The fitting this system last built, so it is built again only when
+    /// its [`FittingKey`] changes, not on every resolve.
+    pub(super) fitting: Local<'s, RefCell<Option<(FittingKey, Arc<SectionFitting>)>>>,
 }
 
 /// How far past the player ship's farthest live section origin, in engine
@@ -157,8 +173,9 @@ pub(crate) const PARTNER_REACH_MARGIN: f32 = 4.0;
 /// What [`StationSite::resolve`] found: the controlled hull, its design,
 /// its live sections, and its site: the root it is docked with, or for a
 /// refit the hull itself while it is an owned, living station, with whether
-/// that site is a living station offering the service asked about, and the
-/// section prototypes it builds.
+/// that site is a living station offering the service asked about, the
+/// section prototypes it builds and, at a site that offers Refit, what the
+/// player may fit there.
 pub(crate) struct ResolvedSite<'a> {
     pub(crate) player: Entity,
     pub(crate) design: &'a ShipDesignSections,
@@ -166,6 +183,9 @@ pub(crate) struct ResolvedSite<'a> {
     held_codes: Option<&'a ShipSectionCodes>,
     pub(crate) live: Vec<LiveSection>,
     pub(crate) partner: Option<(Entity, bool, &'a [String])>,
+    /// `Some` only when the service asked about is Refit and the site offers
+    /// it.
+    pub(crate) fitting: Option<Arc<SectionFitting>>,
     /// The controlled hull's port the dock holds by, while it is docked.
     pub(crate) port: Option<Entity>,
 }
@@ -229,7 +249,7 @@ impl StationSite<'_, '_> {
     /// none for a site that is no station.
     fn offers(&self, site: Entity, service: StationServiceType) -> (bool, &[String]) {
         match self.stations.get(site) {
-            Ok((services, builds, derelict, _)) => {
+            Ok((services, builds, _, derelict, _)) => {
                 let (offers, builds) = site_offers(site, services, builds, derelict, service);
                 let shown = service != StationServiceType::Refit || self.refit_shown();
                 (shown && offers, builds)
@@ -279,6 +299,13 @@ impl StationSite<'_, '_> {
 
     /// The controlled hull and its facts for `service`, or `None` when there
     /// is no controlled hull or it has no design to plan from.
+    ///
+    /// # Panics
+    ///
+    /// For a Refit the site offers, on a station with no
+    /// [`StationAdvancement`], which every station root spawns and thaws
+    /// with, or with no [`GameResearchTree`] or [`PlayerResearch`]: a
+    /// missing one would read as an empty catalogue.
     pub(crate) fn resolve(&self, service: StationServiceType) -> Option<ResolvedSite<'_>> {
         let (player, design, docked, children, held_codes) = self.player.single().ok()?;
         let design = design?;
@@ -296,6 +323,39 @@ impl StationSite<'_, '_> {
             })
             .collect();
         let partner = self.site(player, docked, service);
+        let fitting = partner
+            .filter(|&(_, offers, _)| offers && service == StationServiceType::Refit)
+            .map(|(site, ..)| {
+                let Ok((_, _, advancement, _, owned)) = self.stations.get(site) else {
+                    panic!("site {site:?} offers Refit but is no station");
+                };
+                let Some(advancement) = advancement else {
+                    panic!("station {site:?} offers Refit but carries no StationAdvancement");
+                };
+                let Some(tree) = self.tree.as_ref() else {
+                    panic!("station {site:?} offers Refit but there is no GameResearchTree");
+                };
+                let Some(research) = self.research.as_ref() else {
+                    panic!("station {site:?} offers Refit but there is no PlayerResearch");
+                };
+                let tier = CraftTierType::at_advancement(advancement.0);
+                let key = (
+                    site,
+                    tier,
+                    owned,
+                    tree.last_changed(),
+                    research.last_changed(),
+                );
+                let mut cache = self.fitting.borrow_mut();
+                match &*cache {
+                    Some((built, fitting)) if *built == key => fitting.clone(),
+                    _ => {
+                        let fitting = Arc::new(SectionFitting::at(tree, research, tier, owned));
+                        *cache = Some((key, fitting.clone()));
+                        fitting
+                    }
+                }
+            });
         let port = docked
             .and_then(|docked| self.connections.get(docked.connection).ok())
             .map(|connection| {
@@ -311,6 +371,7 @@ impl StationSite<'_, '_> {
             held_codes,
             live,
             partner,
+            fitting,
             port,
         })
     }
@@ -437,6 +498,21 @@ fn parts_refusal_reason(refusal: &PartsRefusalType, items: &GameItems) -> String
     }
 }
 
+/// The tooltip of a craft that runs nowhere the ship is.
+const NO_CRAFT_HERE: &str = "No craft here";
+
+/// The tooltip of a payment the station's balance cannot hold.
+const STATION_CREDITS_FULL: &str = "Station credits full";
+
+/// The tooltip of a balance of `have` credits short of `need`.
+fn credits_reason(have: u64, need: u64) -> String {
+    format!(
+        "Not enough credits: have {}, need {}",
+        cr_text(have),
+        cr_text(need)
+    )
+}
+
 /// Respawn the Rebuild block's card and verb when the picked lost section,
 /// what its rebuild takes, what is queued or craftable of it, or its gate
 /// change. A picked lost section that is
@@ -498,21 +574,6 @@ pub(crate) fn update_hull_rebuild_card(
         if shown.0 == view {
             continue;
         }
-/// The tooltip of a craft that runs nowhere the ship is.
-const NO_CRAFT_HERE: &str = "No craft here";
-
-/// The tooltip of a payment the station's balance cannot hold.
-const STATION_CREDITS_FULL: &str = "Station credits full";
-
-/// The tooltip of a balance of `have` credits short of `need`.
-fn credits_reason(have: u64, need: u64) -> String {
-    format!(
-        "Not enough credits: have {}, need {}",
-        cr_text(have),
-        cr_text(need)
-    )
-}
-
         commands.entity(entity).despawn_children();
         if let Some(view) = &view {
             commands
@@ -647,6 +708,7 @@ fn rebuild_card_view(
         craft: craft_rows,
         over,
         gate,
+        reason,
     })
 }
 
@@ -666,6 +728,7 @@ fn spawn_rebuild_card(
             ButtonSpec::control("Rebuild").primary(),
             view.gate.clone(),
         )
+        .insert(Tooltip(view.reason.clone()))
         .observe(
             move |_activate: On<Activate>, mut presses: MessageWriter<SectionRecoveryCommand>| {
                 presses.write(SectionRecoveryCommand {
@@ -703,5 +766,3 @@ fn spawn_rebuild_card(
         spawn_card_craft(block, rows, icons);
     }
 }
-        reason,
-        .insert(Tooltip(view.reason.clone()))

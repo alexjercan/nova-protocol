@@ -1,5 +1,5 @@
 //! The TAB interface's Hull pane: the flown ship's sections and the parts
-//! the docked station builds.
+//! the player holds blueprints of.
 //!
 //! Every section is addressed by a short [`SectionCode`] (`HULL-3`, `PDC-1`,
 //! `TRB-1`), assigned stably per session from the section kind + a stable

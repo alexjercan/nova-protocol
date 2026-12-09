@@ -12,7 +12,8 @@
 //! an overlap; [`section_add_fit`] adds a collision with a section outside
 //! the ship, such as the docked station's, and a post-build fault the add
 //! makes ([`RefitBuildFaultType`]).
-//! [`plan_section_add`] checks the station, the binding the new section takes
+//! [`plan_section_add`] checks the station, the player's blueprint and its
+//! tier ([`SectionFitting`]), the binding the new section takes
 //! ([`added_section_binds`]) and the payment, and a [`SectionAddRequest`] asks
 //! the scenario crate to put the part in the ship's design under
 //! [`added_section_id`] and spawn it.
@@ -22,7 +23,7 @@ use std::collections::BTreeSet;
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
     plan_recipe_payment, GameItems, RecipePayment, RecipePaymentRefusalType, SectionClass,
-    ShipInventory, StationPartner,
+    SectionFitRefusalType, SectionFitting, ShipInventory, StationPartner,
 };
 use nova_input::prelude::InputSource;
 
@@ -403,9 +404,10 @@ pub fn added_section_binds<'a>(
 /// of its class followed by `+`, or `added_<class>` when the design has no
 /// section of that class, with more `+` until no design section holds it.
 ///
-/// Section codes count a class by id ([`ShipDesignSections::class_index`]),
-/// so an id that sorts after every id of its class gives the new section the
-/// next code, and no live section's code moves.
+/// A loaded ship codes a class in id order
+/// ([`ShipDesignSections::class_index`]), so an id that sorts after every id
+/// of its class gives the new section the last index of that order and moves
+/// no other section's.
 pub fn added_section_id(design: &ShipDesignSections, class: SectionClass) -> String {
     let last = design
         .0
@@ -430,8 +432,9 @@ pub enum SectionAddRefusalType {
     NotDocked,
     /// The partner is not a living station that offers Refit.
     NoRefitService,
-    /// The station does not build the part, whatever parts the holds carry.
-    NotBuilt,
+    /// The player may not fit the part here, see [`SectionFitting::allows`],
+    /// whatever parts the holds carry.
+    Blueprint(SectionFitRefusalType),
     /// The part is a Thruster and the hull is a station, which carries no
     /// drive.
     NoDrive,
@@ -464,15 +467,21 @@ pub struct SectionAddPlan {
 /// so a list can keep it while only the holds change. `bound` is the ship's
 /// live bindings, as [`added_section_binds`] reads them. `partner` is `None`
 /// while the ship is not docked; its `offers` is whether it is a living
-/// station that offers Refit. The recipe is paid by [`plan_recipe_payment`]:
-/// hold parts first, the rest bought at ask. Checks run in
-/// [`SectionAddRefusalType`] order. A refusal changes nothing.
+/// station that offers Refit. `fitting` is what the player may fit there;
+/// the partner's `builds` are not read. The recipe is paid by
+/// [`plan_recipe_payment`]: hold parts first, the rest bought at ask. Checks
+/// run in [`SectionAddRefusalType`] order. A refusal changes nothing.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the part, its fit, the bindings, the site, its fitting and the ship's books"
+)]
 pub fn plan_section_add<'a>(
     items: &GameItems,
     offered: &SectionConfig,
     fit: Result<(Vec3, Quat), SectionAddFaultType>,
     bound: impl IntoIterator<Item = (&'a str, SectionClass, &'a [InputSource])>,
     partner: Option<StationPartner<'_>>,
+    fitting: &SectionFitting,
     own: &ShipInventory,
     own_cr: u32,
 ) -> Result<SectionAddPlan, SectionAddRefusalType> {
@@ -480,9 +489,9 @@ pub fn plan_section_add<'a>(
     if !partner.offers {
         return Err(SectionAddRefusalType::NoRefitService);
     }
-    if !partner.builds.contains(&offered.base.id) {
-        return Err(SectionAddRefusalType::NotBuilt);
-    }
+    fitting
+        .allows(&offered.base.id)
+        .map_err(SectionAddRefusalType::Blueprint)?;
     if partner.station_hull && offered.kind.class() == SectionClass::Thruster {
         return Err(SectionAddRefusalType::NoDrive);
     }
@@ -507,6 +516,8 @@ pub fn plan_section_add<'a>(
 
 #[cfg(test)]
 mod tests {
+    use nova_gameplay::prelude::CraftTierType;
+
     use super::*;
     use crate::input::bindings::MINING_KEYS;
 
@@ -959,6 +970,10 @@ mod tests {
         let stock = hold(&[("Panel", 5), ("Composite", 5)]);
         let bare = hold(&[("Panel", 5)]);
         let built = vec![gun.base.id.clone()];
+        let fitting = SectionFitting {
+            blueprints: vec![(gun.base.id.clone(), CraftTierType::T1)],
+            tier: CraftTierType::T1,
+        };
         let price = u32::try_from(
             100 + items.design(&"Panel".into()).traded_price().buy_cr(1)
                 + items.design(&"Composite".into()).traded_price().buy_cr(1),
@@ -977,6 +992,7 @@ mod tests {
                     stock,
                     credits_cr: 0,
                 }),
+                &fitting,
                 &own,
                 own_cr,
             )
@@ -1012,17 +1028,21 @@ mod tests {
         );
     }
 
-    /// Knowledge before materials: a station that does not build the part
-    /// refuses the add before the fit and the payment, however well the
-    /// holds could pay for it.
+    /// Knowledge before materials: a part the player holds no blueprint of
+    /// is refused before the fit and the payment, though the station builds
+    /// it and the holds could pay for it.
     #[test]
-    fn an_add_is_refused_before_payment_for_a_part_the_station_does_not_build() {
+    fn an_add_is_refused_before_payment_for_a_part_the_player_has_not_researched() {
         use nova_gameplay::{prelude::ItemDesignId, test_support::test_items};
 
         let items = test_items();
         let gun = hull();
         let stocked = ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("Panel"), 50)]);
-        let other = vec!["drive".to_string()];
+        let built = vec![gun.base.id.clone()];
+        let fitting = SectionFitting {
+            blueprints: vec![("drive".to_string(), CraftTierType::T1)],
+            tier: CraftTierType::T1,
+        };
         let refused = plan_section_add(
             &items,
             &gun,
@@ -1031,14 +1051,20 @@ mod tests {
             Some(StationPartner {
                 station_hull: false,
                 offers: true,
-                builds: &other,
+                builds: &built,
                 stock: &stocked,
                 credits_cr: 0,
             }),
+            &fitting,
             &stocked,
             u32::MAX,
         );
-        assert_eq!(refused.err(), Some(SectionAddRefusalType::NotBuilt));
+        assert_eq!(
+            refused.err(),
+            Some(SectionAddRefusalType::Blueprint(
+                SectionFitRefusalType::NotResearched
+            ))
+        );
     }
 
     /// A station carries no drive: a Thruster added to a station refitting
@@ -1060,6 +1086,10 @@ mod tests {
         );
         let stocked = ShipInventory::new(&items, 10_000_000, [(ItemDesignId::from("Panel"), 50)]);
         let builds = vec![drive.base.id.clone()];
+        let fitting = SectionFitting {
+            blueprints: vec![(drive.base.id.clone(), CraftTierType::T1)],
+            tier: CraftTierType::T1,
+        };
         let plan = |station_hull| {
             plan_section_add(
                 &items,
@@ -1073,6 +1103,7 @@ mod tests {
                     credits_cr: 0,
                     station_hull,
                 }),
+                &fitting,
                 &stocked,
                 u32::MAX,
             )

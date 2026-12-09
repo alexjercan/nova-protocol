@@ -246,9 +246,10 @@ impl StationServices {
     }
 }
 
-/// The section prototype ids a station knows how to build: what its
-/// catalogue lets the player place and what an add or a rebuild of a
-/// lost section may craft there. Derived, never stored: the spawn and the
+/// The section prototype ids a station knows how to build: what a rebuild
+/// of a lost section may craft there. A Place reads the player's blueprints
+/// instead ([`SectionFitting`](crate::research::prelude::SectionFitting)).
+/// Derived, never stored: the spawn and the
 /// thaw insert the sections its
 /// [`StationResearch`](crate::research::StationResearch) opens in the
 /// merged research tree, in tree order, and the station ledger rederives a

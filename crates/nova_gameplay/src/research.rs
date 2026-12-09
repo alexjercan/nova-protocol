@@ -9,7 +9,8 @@
 //! [`StationResearch`], world content: a generated station holds
 //! [`GameResearchTree::generated`]. The player researches once for the run
 //! ([`PlayerResearch`]); each station the player owns adds that done set to
-//! its own. The queue runs on the play clock wherever the player is, docked
+//! its own for what it builds, gains and makes in Production, never for the
+//! player's Craft there. The queue runs on the play clock wherever the player is, docked
 //! or not and with or without an owned station, and pays each unit's packs
 //! from the hold of the hull the player controls ([`PlayerResearch::settle`]).
 //!
@@ -47,7 +48,7 @@ pub mod prelude {
         GameResearchTree, PlayerResearch, ResearchEffectType, ResearchFault,
         ResearchGenerationType, ResearchMoveType, ResearchNodeDesign, ResearchNodeDesignId,
         ResearchNodePlace, ResearchPackDesign, ResearchSectionFacts, ResearchStatType,
-        StationResearch, KNOWN_CHANCE,
+        SectionFitRefusalType, SectionFitting, StationResearch, KNOWN_CHANCE,
     };
 }
 
@@ -205,14 +206,18 @@ pub enum ResearchEffectType {
     ResearchTier(CraftTierType),
     /// The station crafts a station recipe above T1. A station crafts every
     /// station recipe at or below its tier with no such node, so the node
-    /// opens the recipe at an owned station below the recipe's tier. On a
+    /// opens the recipe in the Production of an owned station below the
+    /// recipe's tier; the player's Craft there reads the station's own
+    /// nodes only. On a
     /// ship recipe, the player's hulls run it on board once the player holds
     /// the node ([`ship_recipes`](crate::crafting::prelude::ship_recipes));
     /// a ship recipe no node opens runs on board from the start.
     UnlockRecipe(RecipeDesignId),
-    /// The station builds a section: its catalogue lists the prototype id.
+    /// Opens a section by its prototype id. A station that holds the node
+    /// builds it ([`StationBuilds`](crate::markers::prelude::StationBuilds)); the
+    /// player who holds it has its blueprint ([`SectionFitting`]).
     UnlockSection(String),
-    /// The holder builds `section` once it also holds `with`, in either
+    /// The holder opens `section` once it also holds `with`, in either
     /// order. Neither node alone opens it, and it adds no node or cost.
     UnlockSectionWith {
         /// The section's prototype id.
@@ -459,8 +464,8 @@ impl GameResearchTree {
     }
 
     /// The sections `set` opens, in tree order: a conditional grant opens
-    /// only when `set` also holds its other node. Every catalogue, placement
-    /// and generated-part reader asks here.
+    /// only when `set` also holds its other node. A station's builds, the
+    /// player's blueprints and the generated parts all ask here.
     ///
     /// # Panics
     ///
@@ -473,6 +478,27 @@ impl GameResearchTree {
                     .map(|(section, _)| section.to_string())
             })
             .collect()
+    }
+
+    /// The blueprint tier of `section`: the band of the node that opens it,
+    /// the higher of the two for a pair. `None` when no node opens it.
+    ///
+    /// # Panics
+    ///
+    /// On a pair that names a node the tree does not hold: lint refuses it
+    /// first.
+    pub fn section_tier(&self, section: &str) -> Option<CraftTierType> {
+        self.nodes.iter().find_map(|node| {
+            let (_, with) = node
+                .section_grants()
+                .find(|(opened, _)| *opened == section)?;
+            Some(with.map_or(node.tier, |with| {
+                let other = self.get(with).unwrap_or_else(|| {
+                    panic!("section '{section}' pairs with '{with}', which is not in the tree")
+                });
+                node.tier.max(other.tier)
+            }))
+        })
     }
 
     /// The recipes `set` opens: station recipes and gated ship recipes.
@@ -759,8 +785,8 @@ fn research_draw(civilization: CivilizationId, id: &ResearchNodeDesignId) -> f32
 /// by the thaw from its frozen record; nothing changes it after. It moves no
 /// station tier: [`StationAdvancement`](crate::markers::StationAdvancement)
 /// decides that. A station the player owns adds the [`PlayerResearch`] done
-/// set to it for what it crafts, builds and gains
-/// ([`PlayerResearch::at_station`]).
+/// set to it for what it builds, gains and makes in Production
+/// ([`PlayerResearch::at_station`]), not for the player's Craft there.
 #[derive(Component, Clone, Debug, PartialEq, Eq, Default, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(transparent))]
@@ -778,8 +804,9 @@ pub struct StationResearch(pub BTreeSet<ResearchNodeDesignId>);
 /// units already done stay. A Switch moves neither the queue nor its
 /// progress; the next unit pays from the newly controlled hull's hold.
 /// Every owned station adds the held nodes ([`Self::held`]) to its own
-/// [`StationResearch`]: the recipes, sections and bonuses of the union are
-/// the station's; its tier stays the one its advancement gives.
+/// [`StationResearch`]: the sections, bonuses and Production recipes of the
+/// union are the station's. The player's Craft there reads its own nodes
+/// alone, and its tier stays the one its advancement gives.
 ///
 /// The start role's grants (`granted`) are held from the New Game on, each
 /// alone: a grant is not done research and holds none of the node's
@@ -835,6 +862,17 @@ impl PlayerResearch {
     /// Whether the player holds `node`, done or granted.
     pub fn holds(&self, node: &ResearchNodeDesignId) -> bool {
         self.done.contains(node) || self.granted.contains(node)
+    }
+
+    /// The highest band whose marker ([`ResearchEffectType::ResearchTier`])
+    /// the player holds; T1 with none. A granted node does not raise it
+    /// without its band's marker.
+    pub fn tier(&self, tree: &GameResearchTree) -> CraftTierType {
+        tree.iter()
+            .filter(|node| self.holds(&node.id))
+            .flat_map(ResearchNodeDesign::tiers)
+            .max()
+            .unwrap_or(CraftTierType::T1)
     }
 
     /// The nodes an owned station that holds `station` of its own gives:
@@ -1117,6 +1155,82 @@ impl PlayerResearch {
         let unit = self.unit_secs(tree, node).max(f64::EPSILON);
         ((self.banked_seconds + running) / unit).min(1.0) as f32
     }
+}
+
+/// What the player may fit at one Refit site: the one gate of a Place, its
+/// catalogue row, its part preparation and the pick key. The blueprint and
+/// the tier are separate tests. Fitting only: Rebuild reads the station's
+/// [`StationBuilds`](crate::markers::prelude::StationBuilds).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SectionFitting {
+    /// `tree.sections(&player.held())` in tree order, each with its section
+    /// tier ([`GameResearchTree::section_tier`]).
+    pub blueprints: Vec<(String, CraftTierType)>,
+    /// Owned site: the player tier. Public site: the lower of the player
+    /// tier and the station's native tier.
+    pub tier: CraftTierType,
+}
+
+impl SectionFitting {
+    /// The fitting of `player` in `tree` at a site of native tier `station`
+    /// ([`CraftTierType::at_advancement`]), `owned` by the player or not.
+    ///
+    /// # Panics
+    ///
+    /// On a held node the tree does not hold: lint and Load refuse it first.
+    pub fn at(
+        tree: &GameResearchTree,
+        player: &PlayerResearch,
+        station: CraftTierType,
+        owned: bool,
+    ) -> Self {
+        let blueprints = tree
+            .sections(&player.held())
+            .into_iter()
+            .map(|section| {
+                let tier = tree
+                    .section_tier(&section)
+                    .expect("a node opens every section the tree lists");
+                (section, tier)
+            })
+            .collect();
+        let tier = player.tier(tree);
+        Self {
+            blueprints,
+            tier: if owned { tier } else { tier.min(station) },
+        }
+    }
+
+    /// Whether `section` may be fitted here: the player holds its blueprint
+    /// and its tier is not above [`Self::tier`].
+    pub fn allows(&self, section: &str) -> Result<(), SectionFitRefusalType> {
+        let &(_, needs) = self
+            .blueprints
+            .iter()
+            .find(|(held, _)| held == section)
+            .ok_or(SectionFitRefusalType::NotResearched)?;
+        if needs > self.tier {
+            return Err(SectionFitRefusalType::AboveTier {
+                needs,
+                fits: self.tier,
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Why [`SectionFitting::allows`] refuses a section.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SectionFitRefusalType {
+    /// The player holds no blueprint of it.
+    NotResearched,
+    /// Its tier is above what the site fits.
+    AboveTier {
+        /// The section's tier.
+        needs: CraftTierType,
+        /// The tier the site fits ([`SectionFitting::tier`]).
+        fits: CraftTierType,
+    },
 }
 
 /// Whether `hold`, the controlled hull's, covers the packs of one research
@@ -1730,8 +1844,8 @@ pub fn research_tree_faults(
 
     // Recipes. A station crafts every station recipe at or below its tier
     // with no node, and every station is at least T1, so a node opens only
-    // a station recipe above T1: the player's research opens it at an owned
-    // station below its tier.
+    // a station recipe above T1: the player's research opens it in the
+    // Production of an owned station below its tier.
     let mut recipe_openers: BTreeMap<&RecipeDesignId, Vec<&ResearchNodeDesignId>> = BTreeMap::new();
     for node in tree.iter() {
         for opened in node.recipes() {
@@ -2043,6 +2157,7 @@ fn push(faults: &mut Vec<ResearchFault>, message: String, nodes: &[&ResearchNode
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{crafting::prelude::CraftStationAt, markers::prelude::StationAdvancement};
 
     /// A non-root node of `effects` that takes 20 units.
     fn node(id: &str, repeats: bool, effects: Vec<ResearchEffectType>) -> ResearchNodeDesign {
@@ -2445,5 +2560,93 @@ mod tests {
             ),
             20
         );
+    }
+
+    /// The root, which marks T1 and opens `hull`; `t2`, which marks T2;
+    /// `pdc`, T1, which opens `pdc` and, with `heavy`, `paired`; `heavy`, T2,
+    /// which opens `heavy`; and `grant`, T1, which opens `granted`.
+    fn fitting_tree() -> GameResearchTree {
+        let opens = |section: &str| ResearchEffectType::UnlockSection(section.to_string());
+        let marks = ResearchEffectType::ResearchTier;
+        let t2 = |design| ResearchNodeDesign {
+            tier: CraftTierType::T2,
+            ..design
+        };
+        let root = ResearchNodeDesign {
+            needs: Vec::new(),
+            units: 0,
+            unit_secs: 0.0,
+            packs: BTreeMap::new(),
+            ..node("root", false, vec![marks(CraftTierType::T1), opens("hull")])
+        };
+        GameResearchTree::new([
+            root,
+            t2(node("t2", false, vec![marks(CraftTierType::T2)])),
+            node(
+                "pdc",
+                false,
+                vec![
+                    opens("pdc"),
+                    ResearchEffectType::UnlockSectionWith {
+                        section: "paired".to_string(),
+                        with: "heavy".into(),
+                    },
+                ],
+            ),
+            t2(node("heavy", false, vec![opens("heavy")])),
+            node("grant", false, vec![opens("granted")]),
+        ])
+    }
+
+    #[test]
+    fn a_public_refit_fits_a_blueprint_up_to_the_lower_of_player_and_station_tier() {
+        let tree = fitting_tree();
+        let above = Err(SectionFitRefusalType::AboveTier {
+            needs: CraftTierType::T2,
+            fits: CraftTierType::T1,
+        });
+        let mut player = PlayerResearch::new(&tree, &["grant".into()]);
+        player.done.extend(ids(&["t2", "pdc", "heavy"]));
+        assert_eq!(player.tier(&tree), CraftTierType::T2);
+
+        let low_station = SectionFitting::at(&tree, &player, CraftTierType::T1, false);
+        assert_eq!(low_station.tier, CraftTierType::T1);
+        assert_eq!(low_station.allows("pdc"), Ok(()));
+        assert_eq!(low_station.allows("granted"), Ok(()));
+        assert_eq!(low_station.allows("heavy"), above);
+        assert_eq!(tree.section_tier("paired"), Some(CraftTierType::T2));
+        assert_eq!(low_station.allows("paired"), above);
+        assert_eq!(
+            low_station.allows("unknown"),
+            Err(SectionFitRefusalType::NotResearched)
+        );
+
+        // A T2 blueprint held without the T2 marker leaves the player at T1.
+        player.done.remove(&ResearchNodeDesignId::from("t2"));
+        let low_player = SectionFitting::at(&tree, &player, CraftTierType::T2, false);
+        assert_eq!(low_player.tier, CraftTierType::T1);
+        assert_eq!(low_player.allows("pdc"), Ok(()));
+        assert_eq!(low_player.allows("heavy"), above);
+    }
+
+    #[test]
+    fn an_owned_refit_fits_up_to_the_player_tier_and_keeps_its_native_tier() {
+        let tree = fitting_tree();
+        let mut player = PlayerResearch::new(&tree, &[]);
+        player.done.extend(ids(&["t2", "heavy"]));
+        let advancement = StationAdvancement(CraftTierType::T1.floor());
+        let station = CraftStationAt::new(
+            &tree,
+            &StationResearch(ids(&["root"])),
+            advancement,
+            true,
+            Some(&player),
+        );
+
+        let owned = SectionFitting::at(&tree, &player, station.tier, true);
+
+        assert_eq!(owned.tier, CraftTierType::T2);
+        assert_eq!(owned.allows("heavy"), Ok(()));
+        assert_eq!(station.tier, CraftTierType::T1);
     }
 }

@@ -9,7 +9,9 @@
 //! shape serves both tiers. The player's
 //! hull is the tender from `shared/docking_pair.rs`, docked at DEPOT. THE
 //! HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: 12 iron ore, 4 stone
-//! ore, 2 water ice, 4 carbon ore and 400 cr, no refined goods. THE PANES
+//! ore, 2 water ice, 4 carbon ore and 400 cr, no refined goods. THE PLAYER'S
+//! RESEARCH IS DISCLOSED FIXTURE STATE: the root alone, whose light hull the
+//! refit adds. THE PANES
 //! ARE DISCLOSED FIXTURE STATE: the void shows every interface feature, as
 //! a generated world does, so the Hull pane offers Refit.
 //!
@@ -133,6 +135,8 @@ fn load_the_void(
     stations: Res<GameStationDesigns>,
     tree: Res<GameResearchTree>,
 ) {
+    // The root research gives the blueprint of the light hull the walk adds.
+    commands.insert_resource(PlayerResearch::new(&tree, &[]));
     let player = station_void::player(
         PLAYER_NAME,
         station_void::tender_berth(T1_POSITION),

@@ -72,7 +72,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Steel (T1), Armor plate, Carbon fibre and Composite open their recipes in Production at every station you own; T2 metallurgy and T3 composites the packs. Armor plate needs T2 metallurgy.
 - Torpedo bays is T2 research and opens torpedoes; Torpedo Bays II, T3, opens the Dart bay. Generated ships mount torpedo bays only from advancement 0.25, T2.
 - Twin PDC Turret (Pierce) opens once you hold both Pierce PDC and Twin PDC, done in either order. PDC Turret (Pierce) still needs Pierce PDC only.
-- Military starts with its Serpent torpedo bay. A new bay needs a station with Torpedo bays research: one that holds it, or one you own once you hold it.
+- Military starts with its Serpent torpedo bay. A new bay needs your Torpedo bays research, then a T2 Refit or one at a station you own.
 - T3 Rail focus cuts railgun recoil 25% and Rail battery cuts railgun reload time 15%, only on the hull you pilot. Leaving the helm mid-reload keeps the share done.
 - GOTO, AI legs, DOCK approaches and escorts now route round ships, stations and wrecks with the 200 m margin; head-on ships pass on their right. Before, only rocks and planets were avoided.
 
@@ -190,6 +190,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull Repair and Rebuild: the action over its recipe card; a disabled one names its cause on hover. A short part is yellow when the queue or a craft here makes it, else red; craft chain and Raw follow.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull pane, open world: Remove takes a lost section out of your design, docked or not, no refund. Refused while an SOS, a lost mount or your last thruster, controller or port needs it.
+- Selecting a lost section in Hull centers the view on its design position without changing zoom.
+- Hull Catalogue lists only parts you have researched. Place needs your blueprint and a Refit up to its tier: the lower of your research tier and the station's, or yours at a station you own.
 - Hull Catalogue card: Ready, Buy, Queued, Craft or Unavailable, with one slot for Place or Craft. Buy tags bought parts and lists Raw. Craft queues only missing parts; In progress below.
 - Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.

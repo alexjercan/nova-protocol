@@ -15,7 +15,7 @@ use nova_input::prelude::{InputSource, RegisterInputActions};
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{Amount, AmountChanged, AmountField, Tooltip, VerbGate},
+    prelude::{Amount, AmountChanged, AmountField, TableRow, Tooltip, VerbGate},
     theme::{
         base::base_ui_themes, resolve_theme, ActiveUiTheme, UiColorType, HARDWARE_THEME_ID,
         PHOSPHOR_THEME_ID,
@@ -25,15 +25,18 @@ use nova_ui::{
 
 use super::{
     app::*,
+    catalogue::{spawn_hull_catalogue, update_hull_catalogue},
     delete::{apply_hull_lost_remove_commands, SectionDeleteRefusal},
     panel::{update_hull_section_views, HullSectionHead},
     queue::{update_hull_queue, HullQueueRows},
+    refit::{apply_hull_add_commands, SectionAddCommand},
     rescue::{update_hull_rescue, HullRescueBill},
     scene::*,
     sections::*,
     *,
 };
 use crate::{
+    craft::{apply_craft_start_commands, CraftAskType, CraftRuntime, CraftStartCommand},
     icons::{InterfaceIcons, SectionIconType},
     pane::InterfacePaneType,
     pointer_rig::{click_at, hear_ui_cues, pane_pointer_rig, settle, take_cues, PanePointerRig},
@@ -991,10 +994,10 @@ fn ship_orbit(app: &mut App) -> HullOrbit {
         .query_filtered::<&HullOrbit, With<HullCameraMarker>>()
         .single(app.world())
         .unwrap()
+        .clone()
 }
 
 /// Advance the real clock and drive the camera `frames` times, so the
-        .clone()
 /// exponential center ease actually integrates over real time.
 fn drive_frames(app: &mut App, frames: usize, dt: f32) {
     // The first real update only starts the clock, with a zero delta.
@@ -1071,9 +1074,6 @@ fn ship_orbit_recenters_on_selected_section() {
         orbit.center.distance(centroid) > 1.0,
         "eased center actually moved off the centroid (ease is not a no-op)"
     );
-}
-
-/// Selecting a section with no `ShipInventory` on the player ship (mid
 
     // Lose the drive and pick it by its design section id: the center
     // retargets to its design pose as a live pick does, and the zoom stays.
@@ -1117,6 +1117,9 @@ fn ship_orbit_recenters_on_selected_section() {
         orbit.center
     );
     assert_eq!(orbit.radius, radius, "a lost pick does not zoom");
+}
+
+/// Selecting a section with no `ShipInventory` on the player ship (mid
 /// transition, same window `update_hull_panel` already guards) must not panic
 /// a `single().expect(..)` on the missing inventory; it treats stock as empty
 /// and starts the draft at All once the inventory arrives.
@@ -3185,6 +3188,8 @@ fn a_run_that_hides_refit_shows_no_catalogue_switch_or_refit_while_docked_at_a_r
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.insert_resource(features);
+        app.init_resource::<GameResearchTree>();
+        app.init_resource::<PlayerResearch>();
         app.insert_resource(HullRuntime {
             active: true,
             view: HullViewType::Catalogue,
@@ -3209,31 +3214,8 @@ fn a_run_that_hides_refit_shows_no_catalogue_switch_or_refit_while_docked_at_a_r
                 ShipDesignSections(Vec::new()),
             ))
             .id();
-        let port = world.spawn((SectionMarker, ChildOf(player))).id();
-        let station = world
-            .spawn((
-                SpaceshipRootMarker,
-                StationMarker,
-                StationServices(vec![StationServiceType::Refit]),
-                StationBuilds(Vec::new()),
-            ))
-            .id();
-        let station_port = world.spawn(ChildOf(station)).id();
-        let connection = world
-            .spawn(DockingConnection {
-                first_ship: player,
-                first_section: port,
-                second_ship: station,
-                second_section: station_port,
-                helm: DockedHelmType::Neutral,
-                measurement_fault: false,
-            })
-            .id();
-        world.entity_mut(player).insert(DockedShip {
-            connection,
-            helm: Quat::IDENTITY,
-            drives: false,
-        });
+        dock_at_refit(&mut app, player, 0.0, false);
+        let world = app.world_mut();
         let display = if refits { Display::Flex } else { Display::None };
         // The switch starts the other way, so only the view update shows it.
         let switch = world
@@ -3460,6 +3442,268 @@ fn dock_to_rebuild(app: &mut App, ship: Entity, builds: &str) {
         helm: Quat::IDENTITY,
         drives: false,
     });
+}
+
+/// Dock `ship` with a living station at `advancement` that refits, the
+/// player's own when `owned`, with an empty build list, hold and balance.
+fn dock_at_refit(app: &mut App, ship: Entity, advancement: f32, owned: bool) -> Entity {
+    let world = app.world_mut();
+    let port = world.spawn(ChildOf(ship)).id();
+    let station = world
+        .spawn((
+            SpaceshipRootMarker,
+            StationMarker,
+            StationServices(vec![StationServiceType::Refit]),
+            StationBuilds(Vec::new()),
+            StationAdvancement(advancement),
+            ShipInventory::new(&test_items(), 1_000_000, []),
+            ShipCredits(1_000),
+            ShipInventoryReports::default(),
+        ))
+        .id();
+    if owned {
+        world.entity_mut(station).insert(OwnedStationMarker);
+    }
+    let station_port = world.spawn(ChildOf(station)).id();
+    let connection = world
+        .spawn(DockingConnection {
+            first_ship: ship,
+            first_section: port,
+            second_ship: station,
+            second_section: station_port,
+            helm: DockedHelmType::Neutral,
+            measurement_fault: false,
+        })
+        .id();
+    world.entity_mut(ship).insert(DockedShip {
+        connection,
+        helm: Quat::IDENTITY,
+        drives: false,
+    });
+    station
+}
+
+/// The fixture sections of [`fitting_tree`].
+const FITTING_SECTIONS: [&str; 4] = ["light_hull", "pdc", "t2part", "granted"];
+
+/// The root, which marks T1 and opens `light_hull`; `t2`, which marks T2;
+/// `pdc`, T1, which opens `pdc`; `t2part`, T2, which opens `t2part`; and
+/// `grant`, T1, which opens `granted`.
+fn fitting_tree() -> GameResearchTree {
+    let node = |id: &str, tier, effects| ResearchNodeDesign {
+        id: id.into(),
+        name: id.to_string(),
+        about: format!("{id} for tests."),
+        tier,
+        needs: if id == "root" {
+            Vec::new()
+        } else {
+            vec!["root".into()]
+        },
+        units: u32::from(id != "root"),
+        unit_secs: 1.0,
+        packs: Default::default(),
+        effects,
+        repeats: false,
+        generation: ResearchGenerationType::Always { threshold: 0.0 },
+    };
+    let opens = |section: &str| ResearchEffectType::UnlockSection(section.to_string());
+    let marks = ResearchEffectType::ResearchTier;
+    GameResearchTree::new([
+        node(
+            "root",
+            CraftTierType::T1,
+            vec![marks(CraftTierType::T1), opens("light_hull")],
+        ),
+        node("t2", CraftTierType::T2, vec![marks(CraftTierType::T2)]),
+        node("pdc", CraftTierType::T1, vec![opens("pdc")]),
+        node("t2part", CraftTierType::T2, vec![opens("t2part")]),
+        node("grant", CraftTierType::T1, vec![opens("granted")]),
+    ])
+}
+
+/// Give `app` the [`fitting_tree`], a player who researched `t2` and
+/// `t2part` and was granted `grant`, and a hull block for each fixture
+/// section, built from two panels.
+fn add_fitting_content(app: &mut App) {
+    let tree = fitting_tree();
+    let mut research = PlayerResearch::new(&tree, &["grant".into()]);
+    research.done.extend(["t2".into(), "t2part".into()]);
+    app.insert_resource(research);
+    app.insert_resource(tree);
+    app.insert_resource(GameSections(
+        FITTING_SECTIONS
+            .map(|id| SectionConfig {
+                base: BaseSectionConfig {
+                    id: id.to_string(),
+                    name: id.to_string(),
+                    health: 100.0,
+                    link_points: unit_cube_link_points(),
+                    build: BuildRecipe {
+                        credits: 100,
+                        parts: [("Panel".into(), 2)].into(),
+                        strip_yield: 0.5,
+                        strip_keep: None,
+                    },
+                    ..default()
+                },
+                kind: SectionKind::Hull(HullSectionConfig::default()),
+            })
+            .to_vec(),
+    ));
+}
+
+/// The station lists every fixture section among its builds, so only the
+/// player's blueprints and tier can refuse an add.
+#[test]
+fn a_direct_place_of_an_unresearched_section_changes_nothing_where_a_granted_one_places() {
+    let (mut app, ship) = thruster_trio_app();
+    add_fitting_content(&mut app);
+    app.add_message::<SectionAddCommand>();
+    app.add_systems(Update, apply_hull_add_commands);
+    let station = dock_at_refit(&mut app, ship, CraftTierType::T1.floor(), false);
+    let items = test_items();
+    let panels = |count| ShipInventory::new(&items, 1_000_000, [("Panel".into(), count)]);
+    app.world_mut().entity_mut(ship).insert(panels(4));
+    app.world_mut().entity_mut(station).insert((
+        panels(5),
+        StationBuilds(FITTING_SECTIONS.map(str::to_string).to_vec()),
+    ));
+    let books = |app: &App| {
+        let world = app.world();
+        let design: Vec<(String, String)> = world
+            .get::<ShipDesignSections>(ship)
+            .expect("the ship has a design")
+            .0
+            .iter()
+            .map(|section| (section.id.clone(), section.config.base.id.clone()))
+            .collect();
+        let hold = |root| {
+            (
+                world
+                    .get::<ShipInventory>(root)
+                    .expect("a root has a hold")
+                    .clone(),
+                world
+                    .get::<ShipCredits>(root)
+                    .expect("a root has a balance")
+                    .0,
+            )
+        };
+        (design, hold(ship), hold(station))
+    };
+    let place = |app: &mut App, prototype: &str| {
+        app.world_mut().write_message(SectionAddCommand {
+            section: "core".to_string(),
+            point: "ny".to_string(),
+            prototype: prototype.to_string(),
+            mount: MountPose::default(),
+        });
+        frames(app);
+    };
+    let before = books(&app);
+
+    place(&mut app, "pdc");
+    assert_eq!(books(&app), before, "an unresearched section");
+    place(&mut app, "t2part");
+    assert_eq!(books(&app), before, "a section above the station's tier");
+
+    place(&mut app, "granted");
+    let (design, own, partner) = books(&app);
+    assert_eq!(design.len(), before.0.len() + 1);
+    assert!(design.iter().any(|(_, prototype)| prototype == "granted"));
+    assert_eq!(own, (panels(2), 900), "the ship pays");
+    assert_eq!(partner, (panels(5), 1_100), "the station is paid");
+}
+
+/// The hold has no panel and a board recipe makes them, so Craft of a part
+/// that may be fitted queues; nothing queues for one that may not.
+#[test]
+fn a_catalogue_hides_unresearched_sections_and_shows_above_tier_ones_unavailable() {
+    let (mut app, ship) = thruster_trio_app();
+    add_fitting_content(&mut app);
+    app.insert_resource(GameRecipes::new([RecipeDesign {
+        id: "test/section_panel".into(),
+        inputs: vec![(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
+        output: ("Panel".into(), 1),
+        duration_secs: 6.0,
+        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        tier: CraftTierType::T1,
+    }]));
+    app.init_resource::<CraftRuntime>();
+    app.add_message::<CraftStartCommand>();
+    app.add_systems(Update, (update_hull_catalogue, apply_craft_start_commands));
+    dock_at_refit(&mut app, ship, CraftTierType::T1.floor(), false);
+    app.world_mut()
+        .run_system_once(|mut commands: Commands| {
+            commands
+                .spawn(Node::default())
+                .with_children(spawn_hull_catalogue);
+        })
+        .unwrap();
+    {
+        let mut runtime = app.world_mut().resource_mut::<HullRuntime>();
+        runtime.active = true;
+        runtime.view = HullViewType::Catalogue;
+        runtime.catalogue.picked = Some("t2part".to_string());
+    }
+    frames(&mut app);
+
+    let named = |app: &mut App, wanted: &str| -> Vec<(String, Entity)> {
+        app.world_mut()
+            .query::<(&Name, Entity)>()
+            .iter(app.world())
+            .filter(|(name, _)| name.as_str().starts_with(wanted))
+            .map(|(name, entity)| (name.as_str().to_string(), entity))
+            .collect()
+    };
+    let mut rows = named(&mut app, HULL_PART_PREFIX);
+    rows.sort();
+    let listed: Vec<&str> = rows
+        .iter()
+        .map(|(name, _)| &name[HULL_PART_PREFIX.len()..])
+        .collect();
+    assert_eq!(listed, ["granted", "light_hull", "t2part"]);
+    let above = rows[2].1;
+    assert!(app.world().get::<TableRow>(above).expect("a row").muted);
+    let mut pending = vec![above];
+    let mut words = Vec::new();
+    while let Some(entity) = pending.pop() {
+        words.extend(app.world().get::<Text>(entity).map(|text| text.0.clone()));
+        pending.extend(app.world().get::<Children>(entity).into_iter().flatten());
+    }
+    assert!(words.iter().any(|word| word == "Unavailable"), "{words:?}");
+    assert!(named(&mut app, HULL_CRAFT)
+        .iter()
+        .all(|(name, _)| name != HULL_CRAFT));
+    let place = named(&mut app, "HullPlace")[0].1;
+    assert_eq!(
+        app.world().get::<VerbGate>(place),
+        Some(&VerbGate::Tagged("NEEDS T2 REFIT"))
+    );
+
+    app.world_mut().trigger(Activate { entity: place });
+    app.world_mut().flush();
+    assert_eq!(app.world().resource::<HeldPart>().0, None);
+
+    let craft = |app: &mut App, prototype: &str| {
+        app.world_mut().write_message(CraftStartCommand {
+            ask: CraftAskType::SectionParts {
+                prototype: prototype.to_string(),
+            },
+        });
+        frames(app);
+        app.world()
+            .get::<ShipCraftQueue>(ship)
+            .map_or(0, |queue| queue.steps.len())
+    };
+    assert_eq!(craft(&mut app, "t2part"), 0, "above the station's tier");
+    assert_eq!(craft(&mut app, "pdc"), 0, "unresearched");
+    assert_ne!(
+        craft(&mut app, "light_hull"),
+        0,
+        "the same ask where it fits"
+    );
 }
 
 /// The code each thruster badge of the view spells, live and lost, sorted.

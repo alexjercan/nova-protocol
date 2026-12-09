@@ -200,7 +200,7 @@ pub(crate) fn delete_gate(refusal: &SectionDeleteRefusalType) -> VerbGate {
 /// grams against `free_g` free.
 fn hold_room_reason(free_g: u32, need_g: u64) -> String {
     format!(
-        "Hold: {} free / {}",
+        "Cargo: {} free / {}",
         kg_text(u64::from(free_g)),
         kg_text(need_g)
     )
@@ -668,6 +668,8 @@ mod tests {
     fn docked_app(capacity_g: u32, services: Vec<StationServiceType>) -> (App, Ship) {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
+        app.init_resource::<GameResearchTree>();
+        app.init_resource::<PlayerResearch>();
         let items = test_items();
         app.insert_resource(items.clone());
         app.insert_resource(HullRuntime {
@@ -793,6 +795,7 @@ mod tests {
                 SpaceshipRootMarker,
                 StationMarker,
                 StationServices(services),
+                StationAdvancement(0.0),
                 StationBuilds(
                     sections
                         .iter()
@@ -954,7 +957,7 @@ mod tests {
         let full = refusal(&mut small, small_ship.gun);
         assert_eq!(
             (full.reason.as_str(), &full.parts),
-            ("Hold: 15 kg free / 20 kg", &gun)
+            ("Cargo: 15 kg free / 20 kg", &gun)
         );
 
         // The port comes off while the dock holds by another section.
@@ -1030,7 +1033,7 @@ mod tests {
         let (mut small, small_ship) = docked_app(50_000, vec![StationServiceType::Refit]);
         assert_eq!(
             refused(&mut small, small_ship.gun),
-            "Hold: 50 kg free / 70 kg"
+            "Cargo: 50 kg free / 70 kg"
         );
         delete(&mut small, small_ship.gun);
 

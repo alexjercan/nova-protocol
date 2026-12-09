@@ -37,7 +37,7 @@
 //! | 4 | `outcome: a bought station stays the player's across a retire and a thaw` | after the jump the station's cell is frozen and its record is owned; after the jump back the thawed station is owned, on the Player side and named `Owned station`, and admits an Enemy-flagged ship its side would refuse |
 //! | 5 | `outcome: the leave save holds the station owned` | the saved sector's station record is owned, and the saved chart holds it owned |
 //! | 6 | `outcome: a loaded station is still the player's` | after Load the station is owned, on the Player side and named `Owned station`; Enemy-flagged, the admission names no refusal; the chart holds it owned; the player docks |
-//! | 7 | `outcome: the Map's chart view shows the station as the player's` | Show on map in the station's Stations detail opens the chart view with the station selected: the chart view labels the station `STN-n`; the station's label is the only one drawn selected, and the Map panel heads `STN-n` and `Owned station` with separate `Station` and `Owned` tags |
+//! | 7 | `outcome: the Map's chart view shows the station as the player's` | Show on map in the station's Stations detail opens the chart view with the station selected: the chart view labels the station `STN-n`; the station's label is the only one drawn selected, and the Map panel heads `STN-n` and `Owned station` with the station icon in the nav tone and no tag, and reads `Distance` and no `Relation`, as for any owned station |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -127,7 +127,10 @@ mod walk {
         nova_world_base::prelude::WorldSaveState,
         prelude::*,
     };
-    use nova_ui::widget::{DetailName, DetailSub, TextFieldValue, ThemedTag};
+    use nova_ui::{
+        theme::UiColorType,
+        widget::{DetailName, DetailSub, TextFieldValue, ThemedImageTint, ThemedTag},
+    };
     use nova_world::prelude::{
         desired_sectors, FrozenBodyType, FrozenSectors, SectorRoot, WorldClock, WorldConfig,
     };
@@ -1264,7 +1267,8 @@ mod walk {
 
     /// Claim 7: the chart view labels the station by code; selected, its
     /// label alone is drawn selected, and the Map panel heads its code and
-    /// owned name with separate Station and Owned tags.
+    /// owned name with the station icon in the nav tone and no tag, and
+    /// reads its Distance and no Relation.
     fn assert_the_chart_view(world: &mut World) {
         let code = station_code(world);
         let shown = texts(world);
@@ -1290,12 +1294,33 @@ mod walk {
             Some(OWNED_STATION_NAME),
             "station own: the Map panel names the station as the player's"
         );
-        for word in ["STATION", "OWNED"] {
-            assert!(
-                tags.iter().any(|tag| tag == word),
-                "station own: the Map panel tags the station {word}: {tags:?}"
-            );
-        }
+        assert!(
+            tags.is_empty(),
+            "station own: the Map panel heads the station with no tag: {tags:?}"
+        );
+        let icon = subtree(world, MAP_PANEL)
+            .into_iter()
+            .find(|entity| {
+                world
+                    .get::<Name>(*entity)
+                    .is_some_and(|name| name.as_str() == "MapDetailIconStation")
+            })
+            .and_then(|entity| world.get::<ThemedImageTint>(entity))
+            .map(|tint| tint.color);
+        assert_eq!(
+            icon,
+            Some(UiColorType::Nav),
+            "station own: the Map panel's station icon reads the player's nav tone"
+        );
+        let panel: Vec<String> = subtree(world, MAP_PANEL)
+            .into_iter()
+            .filter_map(|entity| world.get::<Text>(entity).map(|text| text.0.clone()))
+            .collect();
+        assert!(
+            panel.iter().any(|text| text == "Distance")
+                && !panel.iter().any(|text| text == "Relation"),
+            "station own: the Map panel reads Distance and no Relation: {panel:?}"
+        );
         nova_probe::probe_marker(
             world,
             "outcome: the Map's chart view shows the station as the player's",

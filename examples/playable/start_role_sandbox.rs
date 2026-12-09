@@ -58,17 +58,24 @@
 //! command, and checks that the kit's frame and a panel left the hold and
 //! the 348 cr and the two mechanisms moved from the start station: the
 //! station stocks one recipe of every part it builds, and the poorest start
-//! can buy one. It then proves its fitted Serpent bay is a first-fit perk
+//! can buy one. The military role has no research grant, so the walk first
+//! GIVES THE PLAYER `base/pdc_ammo`, closed under its needs (a disclosed
+//! fixture). It then proves its fitted Serpent bay is a first-fit perk
 //! only: it logs the start station's advancement, tier, research and builds,
 //! checks the hull carries the bay and neither the station nor the player
 //! holds `base/torpedo_bays`, and PUTS ONE BAY RECIPE OF PARTS IN THE HOLD (a
 //! disclosed fixture, so the payment never refuses). The Place gate
-//! (`plan_section_add`) on the live station refuses the bay as `NotBuilt`,
-//! and the Hull pane's add command at every free socket adds no bay and
-//! moves no part or credit. THE STATION THEN HOLDS `base/torpedo_bays` (a
-//! disclosed fixture, its builds requeued by `queue_station_builds`): the
-//! gate allows the bay, and the same command at a socket it refused adds
-//! one, paid from the hold. Unset, no walk and no deadline run.
+//! (`plan_section_add`) on the live station refuses the bay as
+//! `NotResearched`, and the Hull pane's add command at every free socket adds
+//! no bay and moves no part or credit. THE STATION THEN HOLDS
+//! `base/torpedo_bays` (a disclosed fixture, its builds requeued by
+//! `queue_station_builds`): the gate still refuses the bay, because a station
+//! gives no blueprint. THE PLAYER THEN HOLDS `base/torpedo_bays`, closed
+//! under its needs (a disclosed fixture). At a start station below T2 the
+//! gate and the command first refuse the bay as `AboveTier`, and THE STATION
+//! IS THEN RAISED TO T2 (a disclosed fixture). The gate allows the bay, and
+//! the same command at a socket it refused adds one, paid from the hold.
+//! Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -812,8 +819,13 @@ mod smoke {
 
     /// Price the kinetic PDC against the start station's stock and the
     /// player's hold, as the Catalogue tile does: the station sells every
-    /// part of it, for `KINETIC_PDC_PRICE_CR`. Record the sockets to ask at.
+    /// part of it, for `KINETIC_PDC_PRICE_CR`. Record the sockets to ask at,
+    /// and give the player the PDC's blueprint, which the role lacks.
     fn price_the_kinetic_pdc(world: &mut World) {
+        let nodes = world
+            .resource::<GameResearchTree>()
+            .closure(&"base/pdc_ammo".into());
+        world.resource_mut::<PlayerResearch>().done.extend(nodes);
         let player = the_player(world).expect("start role sandbox: one player ship");
         let station = the_start_station(world);
         let offered = world
@@ -1037,8 +1049,8 @@ mod smoke {
     }
 
     /// The Place gate for the Serpent bay at `pose` on the live start
-    /// station: [`plan_section_add`] with its builds, services, stock and
-    /// balance, and the player's hold and balance. No bound key is passed:
+    /// station: [`plan_section_add`] with the player's fitting at its tier,
+    /// its services, stock and balance, and the player's hold and balance. No bound key is passed:
     /// a torpedo bay takes the first bay's keys and never refuses on them.
     fn bay_gate(
         world: &mut World,
@@ -1072,6 +1084,18 @@ mod smoke {
             .get::<ShipCredits>(player)
             .expect("start role sandbox: the player carries a balance")
             .0;
+        let tier = CraftTierType::at_advancement(
+            world
+                .get::<StationAdvancement>(station)
+                .expect("start role sandbox: the start station carries its advancement")
+                .0,
+        );
+        let fitting = SectionFitting::at(
+            world.resource::<GameResearchTree>(),
+            world.resource::<PlayerResearch>(),
+            tier,
+            false,
+        );
         plan_section_add(
             world.resource::<GameItems>(),
             &offered,
@@ -1084,6 +1108,7 @@ mod smoke {
                 credits_cr: station_cr,
                 station_hull: false,
             }),
+            &fitting,
             &own,
             own_cr,
         )
@@ -1091,7 +1116,7 @@ mod smoke {
 
     /// Measure the start station and the fitted bay, put one bay recipe of
     /// parts in the hold (the disclosed fixture), and check the Place gate
-    /// refuses the bay as `NotBuilt` with the payment and the fit allowed.
+    /// refuses the bay as `NotResearched` with the payment and the fit allowed.
     fn measure_the_bay_gate(world: &mut World) {
         let player = the_player(world).expect("start role sandbox: one player ship");
         let station = the_start_station(world);
@@ -1195,8 +1220,13 @@ mod smoke {
             .expect("start role sandbox: the Serpent bay fits at a free socket of the hull");
         let gate = bay_gate(world, pose);
         assert!(
-            matches!(gate, Err(SectionAddRefusalType::NotBuilt)),
-            "start role sandbox: the Place gate refuses the bay as not built: {gate:?}"
+            matches!(
+                gate,
+                Err(SectionAddRefusalType::Blueprint(
+                    SectionFitRefusalType::NotResearched
+                ))
+            ),
+            "start role sandbox: the Place gate refuses the bay as not researched: {gate:?}"
         );
         info!(
             "start role sandbox: PASS the military hull carries its fitted bay '{bay}'; with \
@@ -1288,14 +1318,15 @@ mod smoke {
             );
         }
         info!(
-            "start role sandbox: PASS the Hull pane refused the Serpent bay at all {} free \
-             sockets with no Torpedo bays research",
-            log.sockets.len()
+            "start role sandbox: PASS {} refused Serpent bay asks added no bay and moved no \
+             part or credit",
+            log.asked
         );
     }
 
-    /// The disclosed fixture: the start station holds Torpedo bays, and its
-    /// builds are queued again from its set, as at its spawn.
+    /// The disclosed fixtures: the start station holds Torpedo bays, and its
+    /// builds are queued again from its set, as at its spawn; the gate still
+    /// refuses the bay. Then the player holds Torpedo bays.
     fn grant_the_station_torpedo_bays(world: &mut World) {
         let station = the_start_station(world);
         let mut research = world
@@ -1309,6 +1340,27 @@ mod smoke {
         queue_station_builds(&mut commands.entity(station), &research);
         world.flush();
         world.resource_mut::<BayLog>().asked = 0;
+        let player = the_player(world).expect("start role sandbox: one player ship");
+        let offered = serpent_bay(world);
+        let (_, pose) = free_sockets(world, player, &offered)
+            .first()
+            .cloned()
+            .expect("start role sandbox: the Serpent bay still fits");
+        let gate = bay_gate(world, pose);
+        assert!(
+            matches!(
+                gate,
+                Err(SectionAddRefusalType::Blueprint(
+                    SectionFitRefusalType::NotResearched
+                ))
+            ),
+            "start role sandbox: a station that builds the bay gives no blueprint: {gate:?}"
+        );
+        info!("start role sandbox: PASS the station builds the bay and the gate refuses it");
+        let nodes = world
+            .resource::<GameResearchTree>()
+            .closure(&TORPEDO_BAYS_NODE.into());
+        world.resource_mut::<PlayerResearch>().done.extend(nodes);
     }
 
     fn station_builds_the_bay(world: &World) -> bool {
@@ -1321,17 +1373,57 @@ mod smoke {
             })
     }
 
-    /// With Torpedo bays the Place gate allows the bay, and the same command
-    /// at the refused sockets, in order, adds one.
+    /// With the player's Torpedo bays the Place gate allows the bay at a T2
+    /// station, and the same command at the refused sockets, in order, adds
+    /// one. A start station below T2 first refuses it as above its tier, and
+    /// is then raised.
     fn add_the_bay_where_refused(world: &mut World, _elapsed: f32, frame: u32) {
         let log = world.resource::<BayLog>();
         let (asked, asked_at, sockets) = (log.asked, log.asked_at, log.sockets.len());
         if log.added.is_some() || (asked > 0 && frame < asked_at + ADD_FRAMES) {
             return;
         }
+        let station = the_start_station(world);
+        let tier = CraftTierType::at_advancement(
+            world
+                .get::<StationAdvancement>(station)
+                .expect("start role sandbox: the start station carries its advancement")
+                .0,
+        );
+        let player = the_player(world).expect("start role sandbox: one player ship");
+        let offered = serpent_bay(world);
+        if tier < CraftTierType::T2 {
+            if asked == 0 {
+                let (_, pose) = free_sockets(world, player, &offered)
+                    .first()
+                    .cloned()
+                    .expect("start role sandbox: the Serpent bay still fits");
+                let gate = bay_gate(world, pose);
+                assert!(
+                    matches!(
+                        gate,
+                        Err(SectionAddRefusalType::Blueprint(
+                            SectionFitRefusalType::AboveTier {
+                                needs: CraftTierType::T2,
+                                fits: CraftTierType::T1,
+                            }
+                        ))
+                    ),
+                    "start role sandbox: a T1 station refuses the T2 bay: {gate:?}"
+                );
+                ask_bay_at(world, 0, frame);
+            } else {
+                assert_the_refusals(world);
+                // A walk fixture, not a game rule: no play raises a public
+                // station's advancement.
+                world
+                    .entity_mut(station)
+                    .insert(StationAdvancement(CraftTierType::T2.floor()));
+                world.resource_mut::<BayLog>().asked = 0;
+            }
+            return;
+        }
         if asked == 0 {
-            let player = the_player(world).expect("start role sandbox: one player ship");
-            let offered = serpent_bay(world);
             let (_, pose) = free_sockets(world, player, &offered)
                 .first()
                 .cloned()
@@ -1394,8 +1486,8 @@ mod smoke {
         }
         let (section, point) = &log.sockets[log.asked - 1];
         info!(
-            "start role sandbox: PASS with Torpedo bays the start station placed a Serpent bay \
-             as {} at {section} {point}, a socket refused without it, for {} cr",
+            "start role sandbox: PASS with the player's Torpedo bays the start station placed a \
+             Serpent bay as {} at {section} {point}, a socket refused without it, for {} cr",
             added["section"], offered.base.build.credits
         );
     }
@@ -1513,7 +1605,7 @@ mod smoke {
                 .step("start role sandbox: check every bay ask was refused")
                 .on_enter(assert_the_refusals)
                 .add()
-                .step("start role sandbox: the starting station holds Torpedo bays")
+                .step("start role sandbox: the station, then the player, holds Torpedo bays")
                 .on_enter(grant_the_station_torpedo_bays)
                 .until(Arc::new(station_builds_the_bay))
                 .deadline(ADD_SECS)

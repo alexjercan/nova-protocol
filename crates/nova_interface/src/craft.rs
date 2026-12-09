@@ -398,7 +398,7 @@ pub enum CraftAskType {
     /// now and the queue does not already make: the Hull catalogue's Craft.
     /// Never the section itself.
     SectionParts {
-        /// The section prototype id the docked station builds.
+        /// A section prototype id the player may fit at the Refit site.
         prototype: String,
     },
 }
@@ -3029,7 +3029,7 @@ pub(crate) fn apply_craft_start_commands(
                         recipes, sections, prototype, &ships, &q_player, &place, &site,
                     )
                 }) else {
-                    info!("apply_craft_start_commands: {prototype} is not built here");
+                    info!("apply_craft_start_commands: {prototype} may not be fitted here");
                     runtime.cue = Some(ActionOutcomeType::Refused);
                     continue;
                 };
@@ -3071,7 +3071,8 @@ pub(crate) fn apply_craft_start_commands(
 
 /// The [`PartsBuild`] of the section `prototype` at the player's Refit
 /// site: Place's sources are the controlled hull's hold and the site's
-/// stock. `None` while the site does not build `prototype`.
+/// stock. `None` while `prototype` may not be fitted there
+/// ([`SectionFitting::allows`]).
 pub(crate) fn section_parts_build<'r>(
     recipes: &'r GameRecipes,
     sections: &GameSections,
@@ -3085,10 +3086,7 @@ pub(crate) fn section_parts_build<'r>(
         return None;
     }
     let resolved = place.resolve(StationServiceType::Refit)?;
-    let (_, _, builds) = resolved.partner?;
-    if !builds.iter().any(|id| id == prototype) {
-        return None;
-    }
+    resolved.fitting.as_deref()?.allows(prototype).ok()?;
     let offered = sections.get_section(prototype)?;
     let (_, own, ..) = ships.ship(resolved.player);
     let (stock, _) = resolved.site_stock(|at| {

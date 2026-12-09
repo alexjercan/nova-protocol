@@ -10,6 +10,9 @@
 //! station offers Refit and builds the kinetic PDC. A seed that gives either
 //! up stops the run, naming it.
 //!
+//! THE PLAYER'S RESEARCH IS DISCLOSED FIXTURE STATE: `base/pdc_ammo`, closed
+//! under its needs, beside the role's grants, which opens the kinetic PDC.
+//!
 //! THE HOLD IS DISCLOSED FIXTURE STATE: the tug flies its start kit and its
 //! start balance, less every stack of a kind the PDC's recipe asks for. The
 //! start kits carry section panels, which the recipe takes, and the news
@@ -765,6 +768,11 @@ fn script() -> AutopilotPlugin<GameStates> {
             hide_status_bar(world);
             assert_the_station(world);
             clear_the_pdc_parts(world);
+            // The blueprint of the kinetic PDC, beside the role's grants.
+            let nodes = world
+                .resource::<GameResearchTree>()
+                .closure(&"base/pdc_ammo".into());
+            world.resource_mut::<PlayerResearch>().done.extend(nodes);
         })
         .add()
         .step("refit catalogue: press the interface key")

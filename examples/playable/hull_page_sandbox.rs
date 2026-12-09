@@ -4,7 +4,12 @@
 //!
 //! The shipped waystation (`block_waystation`) stands in a void; it offers
 //! Refit, so the Sections | Catalogue switch shows over the view. The
-//! player's hull is the tender from `shared/docking_pair.rs`. THE DAMAGE,
+//! player's hull is the tender from `shared/docking_pair.rs`. THE PLAYER'S
+//! RESEARCH IS DISCLOSED FIXTURE STATE: the root, and `base/pdc_ammo`,
+//! `base/mining_beam` and `base/twin_pdc` held as grants, so the Catalogue
+//! lists the parts they open. They are grants, without their needs, so that
+//! the parts chain stays a station craft with a fee: the needs of
+//! `base/mining_beam` would run it aboard for free. THE DAMAGE,
 //! THE HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE:
 //!
 //! | What | Fixture |
@@ -54,7 +59,7 @@
 //! selected, Buy on the Basic Thruster Section,
 //! then Unavailable on the Mining Beam Section, whose card it scrolls to the
 //! Raw table. Before the scroll it checks the tagged verbs, each by walk
-//! state it takes back: `HOLD` on Craft with the hold filled with Rations
+//! state it takes back: `CARGO` on Craft with the hold filled with Rations
 //! and the Capacitor's inputs in the station's Storage, `PRICE` on Craft
 //! with the chain's ores in the hold and the station's balance at the `u32`
 //! limit, and at that balance `PRICE` on the Light Hull Section's Place. It
@@ -171,7 +176,8 @@ fn ship_page_plugin(app: &mut App) {
 }
 
 /// Load the void with the tender on the waystation's berth, carrying one
-/// recipe of [`HELD_PART`].
+/// recipe of [`HELD_PART`], and give the player the blueprints of the parts
+/// the walk lists and places.
 ///
 /// # Panics
 ///
@@ -180,7 +186,16 @@ fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     sections: Res<GameSections>,
+    tree: Res<GameResearchTree>,
 ) {
+    commands.insert_resource(PlayerResearch::new(
+        &tree,
+        &[
+            "base/pdc_ammo".into(),
+            "base/mining_beam".into(),
+            "base/twin_pdc".into(),
+        ],
+    ));
     let held = sections
         .get_section(HELD_PART)
         .unwrap_or_else(|| panic!("hull_page_sandbox: the catalog has no '{HELD_PART}'"));
@@ -940,7 +955,7 @@ mod smoke {
 
     /// The three refusals that tag a verb, from the Unavailable Mining Beam,
     /// each by disclosed walk state that is taken back after its frame:
-    /// `HOLD` on Craft with a full hold, `PRICE` on Craft when the craft fees
+    /// `CARGO` on Craft with a full hold, `PRICE` on Craft when the craft fees
     /// would not fit the station's balance, and `PRICE` on Place when the
     /// price of a covered part would not.
     fn refused_crafts(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
@@ -949,7 +964,7 @@ mod smoke {
             "fill the hold, the Capacitor inputs in Storage",
             fill_the_hold,
             HULL_CRAFT,
-            VerbGate::Tagged("HOLD"),
+            VerbGate::Tagged("CARGO"),
         );
         let script = check_card(
             script,
@@ -957,7 +972,7 @@ mod smoke {
                 part: CRAFTED_PART,
                 chip: "Unavailable",
                 craft: true,
-                gate: VerbGate::Tagged("HOLD"),
+                gate: VerbGate::Tagged("CARGO"),
             },
             "hull-catalogue-hold",
         );

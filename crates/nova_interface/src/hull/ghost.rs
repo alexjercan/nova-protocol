@@ -499,9 +499,9 @@ pub(crate) fn reset_mount_for_new_part(held: Res<HeldPart>, mut runtime: ResMut<
 
 /// Put the part the section under the pointer was built from in hand on
 /// `hull_pick` (Q), as the editor's pipette does, at the default
-/// [`MountPose`]. Only at a Refit station, where a part in hand can be
-/// placed; elsewhere it buzzes. Over no section it puts the part
-/// in hand away. Read off the desk only: the pad has no pointer, and its half
+/// [`MountPose`]. Only at a Refit station, for a part the player may fit
+/// there ([`SectionFitting::allows`]); else it buzzes. Over no section it
+/// puts the part in hand away. Read off the desk only: the pad has no pointer, and its half
 /// of the key turns the view.
 #[expect(
     clippy::too_many_arguments,
@@ -548,7 +548,13 @@ pub(crate) fn pick_hull_part(
         return;
     };
     let part = &section.config.base;
-    if part.hide_in_editor {
+    let allowed = resolved
+        .fitting
+        .as_deref()
+        .expect("a site past the Refit gate has a fitting")
+        .allows(&part.id)
+        .is_ok();
+    if part.hide_in_editor || !allowed {
         play_menu_deny(&mut commands, bank.as_deref());
         return;
     }
