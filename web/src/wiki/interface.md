@@ -421,7 +421,7 @@ A change of the head drops only the time toward the old head's next unit, never 
      takers: crates/nova_world_base/src/stance.rs (`standing`,
      `enemy_neighbours`, `CEASEFIRE_CR`). -->
 
-The **Factions** pane lists every civilization you have met: each one with a stance record, and the keeper of each living station you charted. A neighbour you never met is not listed. Each row is one civilization: its **Name**, its **Standing** tag, **Clears**, **Offences** and **Merits** toward the next step, its charted **Stations**, its seeded **Adv** and, for an Enemy, the **Ceasefire** price. The head's **Standing** filter (All, Ally, Neutral, Enemy) narrows the rows; the columns stay.
+The **Factions** pane lists every civilization you have met: each one with a stance record, and the keeper of each living station you charted. A neighbour you never met is not listed. Each row is one civilization: its **Name**, its **Relation** tag, **Clears**, **Offences** and **Merits** toward the next step, its charted **Stations**, its seeded **Adv** and, for an Enemy, the **Ceasefire** price. The head's **Relation** filter (All, Ally, Neutral, Enemy) narrows the rows; the columns stay.
 
 | Relation | Clears |
 | --- | --- |
