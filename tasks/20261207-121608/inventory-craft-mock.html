@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova - Inventory + Crafting (design mock)</title>
+<style>
+@font-face {
+  font-family: "NovaIosevka";
+  src: url("../../assets/fonts/SGr-IosevkaTerm-Medium.ttf") format("truetype");
+}
+:root {
+  /* base/hardware palette, assets/base/ui_themes/base.content.ron */
+  --text: #dcefe0; --text-body: #c3d2d8; --text-secondary: #8b9aa3; --text-muted: #69777f;
+  --text-hover: #ffffff; --text-inverse: #0a0d10;
+  --surface: #161b20; --surface-sunken: #0a0d10; --surface-raised: #232a31; --surface-lit: #2f383f;
+  --surface-hover: #222a31; --surface-hover-light: #3a444c; --surface-hover-dark: #12171b;
+  --background: #05070a; --border: #05070a;
+  --accent: #ffb84a; --accent-light: #ffd07a; --accent-dark: #e6952f;
+  --nominal: #36ff79; --nominal-light: #7dffab; --nominal-dark: #12b552;
+  --danger: #ff4e42; --danger-text: #ffd9d5; --danger-face: #6b2a26; --danger-face-dark: #3a1512;
+  --info: #36a3ff; --nav: #4de6ff; --research: #c58cff; --control-off: #55636c;
+  --highlight: #ffffff; --shadow: #000000;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--background); }
+body { font-family: "NovaIosevka", "Iosevka Term", "DejaVu Sans Mono", monospace; color: var(--text-body); font-size: 12px; }
+#screen { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--background); user-select: none; }
+
+/* ---------- buttons (role: button, button_primary) ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 10px; border: 1px solid var(--border); border-radius: 2px;
+  background: linear-gradient(180deg, var(--surface-lit) 0%, var(--surface) 55%, var(--surface-sunken) 100%);
+  color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,.77); font: inherit; font-size: 12px; cursor: default; white-space: nowrap; }
+.btn:hover { background: linear-gradient(180deg, var(--surface-hover-light) 0%, var(--surface-hover) 55%, var(--surface-hover-dark) 100%); color: var(--text-hover); }
+.btn:active { background: linear-gradient(180deg, var(--surface-sunken) 0%, var(--surface) 100%); box-shadow: none; }
+.btn.sel { background: linear-gradient(180deg, var(--accent-light) 0%, var(--accent) 55%, var(--accent-dark) 100%); color: var(--text-inverse); box-shadow: 0 0 7px rgba(255,184,74,.51); }
+.btn.primary { border-color: var(--nominal-dark); color: var(--nominal); min-width: 56px; }
+.btn[disabled], .btn.dis { background: transparent; border-color: rgba(220,239,224,.15); color: rgba(220,239,224,.35); box-shadow: none; }
+.btn.small { height: 18px; padding: 0 8px; font-size: 11px; }
+.keychip { display: inline-flex; align-items: center; height: 14px; padding: 0 4px; border: 1px solid rgba(255,184,74,.5); background: rgba(0,0,0,.3); color: var(--accent); font-size: 10px; border-radius: 2px; }
+
+/* ---------- top bar ---------- */
+#topbar { position: absolute; left: 17px; top: 17px; right: 17px; height: 22px; display: flex; align-items: center; gap: 6px; }
+#topbar .tab { padding: 0 14px; }
+#topbar .rule { flex: 1; height: 1px; background: #3d454b; margin: 0 14px 0 8px; }
+#topbar .cr { color: var(--text); font-size: 12px; margin-right: 18px; }
+#topbar .unit { color: var(--text-secondary); }
+#topbar .clock { color: var(--text-secondary); font-size: 11px; margin-right: 18px; }
+#topbar .next { color: var(--text-secondary); font-size: 11px; display: inline-flex; gap: 6px; align-items: center; margin-right: 20px; }
+
+/* ---------- panels (role: panel) ---------- */
+#frame { position: absolute; left: 17px; top: 52px; width: 1886px; height: 1011px; background: linear-gradient(168deg, #1c2228 0%, #12161a 70%, #0a0d10 100%); border: 1px solid var(--border); }
+.panel { position: absolute; border: 1px solid var(--border); border-radius: 2px; background: linear-gradient(168deg, var(--surface-raised) 0%, var(--surface-sunken) 88%, var(--border) 100%); box-shadow: 0 2px 8px rgba(0,0,0,.77); }
+#main { left: 30px; top: 66px; width: 1485px; height: 984px; padding: 12px; }
+#side { left: 1530px; top: 66px; width: 360px; height: 984px; display: flex; flex-direction: column; }
+
+/* ---------- head row ---------- */
+.headrow { display: flex; align-items: center; height: 24px; gap: 0; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; background: rgba(0,0,0,.67); border: 1px solid var(--border); border-radius: 2px; }
+.seg .btn { height: 18px; padding: 0 10px; box-shadow: none; }
+
+/* ---------- three columns ---------- */
+#cols { position: absolute; left: 12px; right: 12px; top: 48px; bottom: 12px; display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 16px; }
+.col { display: flex; flex-direction: column; min-width: 0; }
+.colhead { display: flex; align-items: center; height: 22px; gap: 8px; margin-bottom: 6px; }
+.blockh { color: var(--accent); font-size: 10px; letter-spacing: .02em; text-transform: uppercase; font-weight: 700; }
+.blockh .n { color: var(--text-secondary); margin-left: 6px; font-weight: 400; }
+.colhead .right { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 12px; }
+.meter { width: 110px; height: 6px; background: rgba(220,239,224,.3); position: relative; }
+.meter i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text); }
+.tag { display: inline-flex; align-items: center; height: 14px; padding: 0 4px; border: 1px solid rgba(255,255,255,.4); color: rgba(255,255,255,.85); font-size: 9px; border-radius: 2px; background: rgba(139,154,163,.27); letter-spacing: .03em; }
+.select { display: inline-flex; align-items: center; gap: 14px; height: 18px; padding: 0 8px; border: 1px solid rgba(220,239,224,.6); background: rgba(220,239,224,.12); color: var(--text); font-size: 12px; border-radius: 2px; position: relative; }
+.select .chev { color: var(--text-secondary); font-size: 10px; }
+.select:hover { border-color: rgba(220,239,224,.83); }
+.menu { position: absolute; top: 20px; left: -1px; min-width: 100%; z-index: 30; background: var(--surface-sunken); border: 1px solid rgba(220,239,224,.6); box-shadow: 0 2px 8px rgba(0,0,0,.77); }
+.menu div { padding: 4px 8px; white-space: nowrap; }
+.menu div:hover { background: rgba(255,255,255,.12); color: var(--text-hover); }
+.menu div.on { color: var(--accent); }
+.menu .ro { color: var(--text-secondary); margin-left: 8px; font-size: 10px; }
+
+.thead { display: flex; align-items: center; height: 18px; padding: 0 8px; font-size: 11px; color: var(--highlight); border-bottom: 1px solid var(--surface-lit); margin-bottom: 2px; }
+.thead .sort { cursor: default; }
+.thead .caret { color: var(--accent); font-size: 9px; margin-left: 3px; }
+.thead .r { margin-left: auto; color: var(--text-secondary); font-weight: 400; }
+.rows { overflow-y: auto; flex: 1; scrollbar-width: thin; scrollbar-color: var(--surface-lit) rgba(255,255,255,.08); }
+.row { display: flex; align-items: center; height: 26px; margin-bottom: 2px; padding: 0 8px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.07); border-radius: 2px; gap: 7px; font-size: 12px; color: var(--text-body); white-space: nowrap; }
+.row:hover { background: rgba(255,255,255,.27); border-color: rgba(255,255,255,.12); color: var(--text-hover); }
+.row.sel { background: var(--surface-raised); border-color: rgba(255,184,74,.74); color: var(--text-hover); }
+.row .nm { overflow: hidden; text-overflow: ellipsis; }
+.row .x { color: var(--text-secondary); }
+.row .x.zero { color: var(--text-muted); }
+.row.dim { color: var(--text-muted); }
+.row.dim .ico { opacity: .45; }
+.row .tail { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.row .flash { animation: flash .5s ease-out; }
+@keyframes flash { from { background: rgba(54,255,121,.35); } to { background: transparent; } }
+.row.refused { animation: refuse .45s ease-out; }
+@keyframes refuse { 0% { border-color: var(--danger); background: rgba(255,78,66,.3);} 100% {} }
+.ico { width: 12px; height: 12px; flex: none; -webkit-mask-size: 12px 12px; mask-size: 12px 12px; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.empty { padding: 18px 8px; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.empty b { color: var(--text-body); font-weight: 400; }
+
+/* ---------- hover card (tooltip) ---------- */
+#hover { position: absolute; z-index: 50; display: none; width: 240px; padding: 5px 8px; background: rgba(10,13,16,.97); border: 1px solid rgba(139,154,163,.55); box-shadow: 0 2px 8px rgba(0,0,0,.77); font-size: 11px; color: var(--text-body); pointer-events: none; }
+#hover .kv { display: flex; justify-content: space-between; height: 16px; align-items: center; }
+#hover .kv .l { color: var(--text-secondary); }
+#hover .kv .v { color: var(--text); }
+#hover .kv .v .u { color: var(--text-secondary); }
+#hover .ins { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 2px 0 4px; }
+#hover .ins span { display: inline-flex; gap: 4px; align-items: center; }
+#hover .hh { color: var(--text-secondary); font-size: 10px; margin-top: 2px; }
+.danger { color: var(--danger) !important; }
+.good { color: var(--nominal) !important; }
+
+/* ---------- side panel content ---------- */
+#detail { flex: 1 1 auto; overflow-y: auto; padding: 12px; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--surface-lit) transparent; }
+#queue { flex: 0 1 auto; max-height: 50%; overflow-y: auto; padding: 10px 12px 12px; border-top: 1px solid var(--surface-lit); }
+.dhead { display: flex; align-items: center; gap: 8px; height: 22px; margin-bottom: 8px; }
+.dhead .t { color: var(--highlight); font-size: 14px; }
+.dhead .s { color: var(--text-secondary); font-size: 12px; }
+.dhead .tag { margin-left: auto; }
+.stats { display: flex; gap: 22px; margin-bottom: 8px; }
+.stat .l { color: var(--text-secondary); font-size: 10px; display: block; margin-bottom: 2px; }
+.stat .v { color: var(--text); font-size: 12px; }
+.u { color: var(--text-secondary); }
+.bar { height: 6px; background: rgba(220,239,224,.3); margin-bottom: 14px; position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text); }
+.kvrow { display: flex; justify-content: space-between; height: 20px; align-items: center; font-size: 12px; }
+.kvrow .l { color: var(--text-secondary); font-size: 11px; }
+.kvrow .v { color: var(--text); }
+.about { color: var(--text-secondary); font-size: 11px; line-height: 1.45; margin: 4px 0 10px; }
+.block { margin-top: 12px; }
+.bh { display: flex; align-items: center; gap: 6px; height: 18px; margin-bottom: 6px; border-bottom: 1px solid rgba(105,119,127,.74); padding-bottom: 2px; }
+.bh .w { color: var(--accent); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.bh .tg { color: var(--text-body); font-size: 11px; }
+.bh .r { margin-left: auto; display: flex; gap: 6px; font-size: 11px; color: var(--text); }
+.bh .r .d { color: var(--text-secondary); }
+.amount { display: flex; align-items: center; gap: 8px; height: 24px; margin: 6px 0; }
+.field { width: 64px; height: 22px; background: rgba(220,239,224,.21); border: 1px solid rgba(220,239,224,.6); color: var(--text); font: inherit; font-size: 12px; text-align: right; padding: 0 6px; border-radius: 2px; outline: none; }
+.field:focus { border-color: var(--accent); background: rgba(220,239,224,.31); }
+.of { color: var(--text-secondary); font-size: 12px; min-width: 40px; }
+.track { flex: 1; height: 12px; background: rgba(0,0,0,.77); border: 1px solid var(--border); position: relative; min-width: 40px; }
+.track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--nominal-dark); min-width: 0; }
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0 2px; font-size: 12px; }
+.tbl th { font-size: 10px; color: var(--highlight); font-weight: 400; text-align: right; padding: 0 4px 2px; border-bottom: 1px solid var(--surface-lit); white-space: nowrap; }
+.tbl th:first-child { text-align: left; padding-left: 8px; }
+.tbl td { height: 26px; background: rgba(255,255,255,.15); text-align: right; padding: 0 4px; color: var(--text-body); white-space: nowrap; }
+.tbl td:first-child { text-align: left; padding-left: 8px; }
+.tbl td:last-child { padding-right: 8px; }
+.tbl td .cell { display: inline-flex; gap: 7px; align-items: center; }
+.tbl td.dim { color: var(--text-secondary); }
+.chain { background: rgba(0,0,0,.67); border: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 10px; margin: 8px 0 10px; }
+.step { display: grid; grid-template-columns: 1fr 58px 1fr; align-items: center; }
+.ins2 { display: flex; flex-direction: column; gap: 4px; }
+.card { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px; border: 1px solid var(--border); background: linear-gradient(180deg, var(--surface-raised), var(--surface)); box-shadow: 0 2px 8px rgba(0,0,0,.77); font-size: 11px; color: var(--text); }
+.card .ico { width: 16px; height: 16px; -webkit-mask-size: 16px 16px; mask-size: 16px 16px; }
+.card .c { color: var(--text-secondary); font-size: 10px; display: block; }
+.card.short { background: linear-gradient(180deg, var(--danger-face), var(--danger-face-dark)); border-color: rgba(255,78,66,.74); }
+.card.out { background: linear-gradient(180deg, var(--surface-lit), var(--surface)); border-color: rgba(54,255,121,.74); box-shadow: 0 0 6px rgba(54,255,121,.41); }
+.arrow { display: flex; flex-direction: column; align-items: center; color: var(--accent); font-size: 10px; gap: 2px; }
+.arrow i { display: block; width: 46px; height: 1px; background: rgba(220,239,224,.35); position: relative; }
+.arrow i::after { content: ""; position: absolute; right: -1px; top: -3px; border-left: 6px solid rgba(220,239,224,.5); border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; }
+.qrow td:first-child .cell { padding-left: calc(var(--d) * 14px); }
+.qbar { width: 70px; height: 6px; background: rgba(220,239,224,.3); position: relative; display: inline-block; vertical-align: middle; }
+.qbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--nominal-dark); box-shadow: 0 0 4px rgba(54,255,121,.5); }
+.pip { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-body); }
+.pip::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 4px rgba(255,184,74,.6); }
+.pip.fault::before { background: var(--danger); box-shadow: 0 0 4px rgba(255,78,66,.6); }
+.paused { color: var(--text-muted); font-size: 10px; margin-top: 4px; }
+
+/* ---------- mock-only controls: deliberately NOT game styled ---------- */
+#mockbtn { position: absolute; right: 18px; bottom: 1px; height: 15px; padding: 0 8px; font: 10px/13px sans-serif; color: #ff5cf0; border: 1px dashed #ff5cf0; background: #14001a; z-index: 90; cursor: pointer; }
+#mockpanel { position: absolute; right: 18px; bottom: 20px; width: 360px; z-index: 90; display: none; font: 12px/1.4 sans-serif; color: #f6d9f3; background: #14001a; border: 1px dashed #ff5cf0; padding: 10px; }
+#mockpanel h4 { margin: 0 0 6px; font-size: 11px; color: #ff5cf0; letter-spacing: .05em; }
+#mockpanel label { display: block; margin: 2px 0; }
+#mockpanel button { font: 11px sans-serif; margin: 6px 6px 0 0; background: #2a0033; color: #f6d9f3; border: 1px solid #ff5cf0; padding: 2px 8px; }
+#mocklog { margin-top: 8px; max-height: 120px; overflow-y: auto; font: 11px/1.35 monospace; color: #d9b6d5; border-top: 1px dashed #66345f; padding-top: 6px; }
+#notes { width: 1920px; padding: 28px 40px 60px; font: 14px/1.5 sans-serif; color: #c9c0d6; background: #0d0a12; border-top: 2px dashed #ff5cf0; }
+#notes h2 { color: #ff5cf0; font-size: 16px; margin: 18px 0 6px; }
+#notes code { color: #fff; }
+#notes li { margin: 2px 0; }
+</style>
+</head>
+<body>
+<div id="screen">
+  <div id="frame"></div>
+  <div id="topbar">
+    <span class="btn tab">Map</span><span class="btn tab">Hull</span><span class="btn tab sel" data-testid="tab-inventory">Inventory</span>
+    <span class="btn tab">Jobs</span><span class="btn tab">Ships</span><span class="btn tab">Stations</span><span class="btn tab">Production</span>
+    <span class="btn tab">Research</span><span class="btn tab">Factions</span>
+    <span class="rule"></span>
+    <span class="cr" id="credits"></span>
+    <span class="clock" id="clock"></span>
+    <span class="next"><span class="keychip">M</span>Next</span>
+    <span class="btn">Close&nbsp;&nbsp;<span class="keychip">Tab</span></span>
+  </div>
+
+  <div class="panel" id="main">
+    <div class="headrow"><div class="seg" id="filter"></div></div>
+    <div id="cols">
+      <div class="col" id="col-own">
+        <div class="colhead"><span class="blockh">Your ship</span><span class="right"><span class="meter"><i id="holdfill"></i></span><span id="holdtext"></span></span></div>
+        <div class="thead"><span class="sort" data-sort="own">Item<span class="caret" id="caret-own">^</span></span></div>
+        <div class="rows" id="rows-own" data-testid="rows-own"></div>
+      </div>
+      <div class="col" id="col-target">
+        <div class="colhead"><span class="blockh">Target</span><span id="target-select"></span><span class="right" id="target-right"></span></div>
+        <div class="thead" id="thead-target"><span class="sort" data-sort="target">Item<span class="caret" id="caret-target">^</span></span></div>
+        <div class="rows" id="rows-target" data-testid="rows-target"></div>
+      </div>
+      <div class="col" id="col-craft">
+        <div class="colhead"><span class="blockh">Craft</span><span class="tag" id="sitechip" data-testid="site-chip">SHIP</span><span class="right" id="craft-right"></span></div>
+        <div class="thead"><span class="sort" data-sort="craft">Makes<span class="caret" id="caret-craft">^</span></span></div>
+        <div class="rows" id="rows-craft" data-testid="rows-craft"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="side">
+    <div id="detail" data-testid="detail"></div>
+    <div id="queue" data-testid="queue"></div>
+  </div>
+
+  <div id="hover" data-testid="hover"></div>
+
+  <div id="mockbtn" data-testid="mock-toggle">MOCK FIXTURE</div>
+  <div id="mockpanel">
+    <h4>DESIGN MOCK - NOT GAME UI. Fixture data.</h4>
+    <div id="scenarios"></div>
+    <button id="fly" data-testid="fly">Fly 5 s (queue advances)</button><button id="reset">Reset</button>
+    <div id="mocklog" data-testid="mocklog"></div>
+  </div>
+</div>
+
+<div id="notes">
+  <h2>Design mock: unified Inventory + Crafting (v0.19.0)</h2>
+  <p>Everything above the dashed line imitates the in-game TAB interface at 1920x1080 in the <code>base/hardware</code> theme. Everything below it, and the dashed <code>MOCK FIXTURE</code> drawer, is not game UI.</p>
+  <h2>Interactions modelled</h2>
+  <ul>
+    <li>Click any row: select it. The side panel follows the selection. Click the empty area under a list: back to the hold summary (as in production).</li>
+    <li>Double-click an inventory or target row: selects only. It never moves items. The move runs only from the detail verb (Sell, Give, Jettison, Buy, Take) after the amount row.</li>
+    <li>Double-click a craft row: queue one batch. Shift+click a craft row: queue the most batches (the row's xN). A row at x0 refuses (row flashes in the danger tone, nothing queues).</li>
+    <li>Craft detail: amount row (field, / most, meter, Max) and Craft queue the chosen batches.</li>
+    <li>Hover any row: dense rows hide weight, value and prices; the hover card shows them. Craft hover shows recipe, time, tier and cost.</li>
+    <li>The category filter applies to all three lists (craft by output category).</li>
+    <li>The In progress queue is the one ship craft queue. It is shown under the detail whatever is selected. The interface holds the game clock, so the queue does not move while the pane is open; the drawer's Fly 5 s stands in for flying.</li>
+  </ul>
+  <h2>Fixture data (not from a save)</h2>
+  <ul>
+    <li>Item names, categories, masses, reference prices, descriptions and recipes come from <code>assets/base/items</code> and <code>assets/base/recipes</code> at the time of writing.</li>
+    <li>Ship hold, credits, ship name and the owned station's stock follow the two supplied screenshots. Stone ore, Iron ore, Water ice and Carbon ore in the hold are added so craft counts are not all x0.</li>
+    <li>Kessler Yard (trader, T2), its quotes (ask +10 %, bid -5 % of reference), stock and balance are invented. Halden Rest is the screenshot's owned station, named for the mock.</li>
+    <li>Unlocked ship recipes are the seven in the Craft screenshot. Station recipes at Kessler Yard ignore station research.</li>
+    <li>The initial queue (Medkit with its Water and Graphite steps) is invented.</li>
+  </ul>
+  <h2>Approximations / unverified production behavior</h2>
+  <ul>
+    <li>Craft planning is a JS port of the documented rule (own stocks, then a step that makes the input here, then the docked market). Batch max, room and buy costs are approximate, not <code>plan_craft</code> / <code>batch_max</code>.</li>
+    <li>Cancel returns what the chain still holds; the room gate on Cancel is approximated.</li>
+    <li>The hover card is a key-value card. The production <code>Tooltip</code> widget holds one text string today.</li>
+    <li>Mass formatting (kg vs t), lot pricing (PDC round per 100) and hover placement are approximations.</li>
+    <li>Font loads from <code>../../assets/fonts</code>; the mock needs the repository checkout to show Iosevka.</li>
+  </ul>
+</div>
+
+<script>
+const CONTENT = {"items":[{"id":"HullPlate","name":"Hull plate","about":"Structural plating. A Hull pane repair fits one at a time on a damaged section. Lost sections rebuild at a station or in the field from parts.","cat":"Repair","mass_g":10000,"market":"Traded","lot":1,"ask":40,"bid":30},{"id":"PdcRound","name":"PDC round","about":"Point-defense round. Kinetic and Pierce mounts reload from it.","cat":"Ammo","mass_g":200,"market":"Traded","lot":100,"ask":10,"bid":7},{"id":"RailSlug","name":"Rail slug","about":"Railgun slug. Railgun mounts reload from it.","cat":"Ammo","mass_g":20000,"market":"Traded","lot":1,"ask":40,"bid":30},{"id":"Torpedo","name":"Torpedo","about":"Torpedo. Every torpedo bay reloads from it.","cat":"Ammo","mass_g":150000,"market":"Traded","lot":1,"ask":400,"bid":300},{"id":"StoneOre","name":"Stone ore","about":"Silicate rock, mined from rock asteroids.","cat":"Raw","mass_g":10000,"market":"Traded","lot":1,"ask":4,"bid":3},{"id":"IronOre","name":"Iron ore","about":"Metal-rich ore, mined from metal asteroids.","cat":"Raw","mass_g":10000,"market":"Traded","lot":1,"ask":16,"bid":12},{"id":"WaterIce","name":"Water ice","about":"Frozen volatiles, mined from ice asteroids.","cat":"Raw","mass_g":10000,"market":"Traded","lot":1,"ask":12,"bid":9},{"id":"CarbonOre","name":"Carbon ore","about":"Carbon-rich ore, mined from carbon asteroids.","cat":"Raw","mass_g":10000,"market":"Traded","lot":1,"ask":8,"bid":6},{"id":"Rations","name":"Rations","about":"Packed crew food. Traders buy and sell it.","cat":"Food","mass_g":2000,"market":"Traded","lot":1,"ask":8,"bid":6},{"id":"SalvagedParts","name":"Salvaged parts","about":"Reusable ship components. Traders buy and sell them.","cat":"Parts","mass_g":25000,"market":"Traded","lot":1,"ask":120,"bid":90},{"id":"Medkit","name":"Medkit","about":"Emergency medical supplies. A stranded crew that asks for them is a rescue: dock with its caller with the medkits aboard.","cat":"Repair","mass_g":2000,"market":"Traded","lot":1,"ask":60,"bid":45},{"id":"IronPlate","name":"Iron plate","about":"Rolled iron, refined from iron ore on your ship or at a station. Frames, panels, mechanisms and hull plates take it.","cat":"Material","mass_g":16000,"market":"Traded","lot":1,"ask":40,"bid":30},{"id":"Graphite","name":"Graphite","about":"Pure carbon, refined from carbon ore on your ship or at a station.","cat":"Material","mass_g":16000,"market":"Traded","lot":1,"ask":20,"bid":15},{"id":"Water","name":"Water","about":"Melted and filtered water ice, from your ship or a station.","cat":"Material","mass_g":10000,"market":"Traded","lot":1,"ask":15,"bid":11},{"id":"Ceramic","name":"Ceramic","about":"Stone ore fired with water on your ship or at a station. Panels, nozzles and capacitors take it.","cat":"Material","mass_g":20000,"market":"Traded","lot":1,"ask":28,"bid":21},{"id":"Silicon","name":"Silicon","about":"Stone ore reduced with graphite on your ship or at a station. Circuits take it.","cat":"Material","mass_g":12000,"market":"Traded","lot":1,"ask":35,"bid":26},{"id":"Steel","name":"Steel","about":"Iron plate alloyed with graphite at a T2 station.","cat":"Material","mass_g":40000,"market":"Traded","lot":1,"ask":124,"bid":93},{"id":"CarbonFibre","name":"Carbon fibre","about":"Graphite spun into fibre at a T3 station.","cat":"Material","mass_g":20000,"market":"Traded","lot":1,"ask":75,"bid":56},{"id":"Frame","name":"Frame","about":"Structural members. Most sections take some.","cat":"Parts","mass_g":30000,"market":"Traded","lot":1,"ask":100,"bid":75},{"id":"Panel","name":"Panel","about":"Skin plating. Nearly every section and the repair kit take it.","cat":"Parts","mass_g":30000,"market":"Traded","lot":1,"ask":84,"bid":63},{"id":"Mechanism","name":"Mechanism","about":"Motors and gearing for turrets, bays, ports, intakes and beams.","cat":"Parts","mass_g":40000,"market":"Traded","lot":1,"ask":124,"bid":93},{"id":"Circuit","name":"Circuit","about":"Control electronics for controllers, bays and solar panels.","cat":"Parts","mass_g":10000,"market":"Traded","lot":1,"ask":94,"bid":70},{"id":"Nozzle","name":"Nozzle","about":"Thrust chamber and bell for thrusters and torpedoes.","cat":"Parts","mass_g":50000,"market":"Traded","lot":1,"ask":95,"bid":71},{"id":"Capacitor","name":"Capacitor","about":"Energy store for mining beams and railguns.","cat":"Parts","mass_g":40000,"market":"Traded","lot":1,"ask":84,"bid":63},{"id":"ArmorPlate","name":"Armor plate","about":"Steel and ceramic plate from a T2 station. Every second-tier section takes one.","cat":"Parts","mass_g":50000,"market":"Traded","lot":1,"ask":190,"bid":142},{"id":"Composite","name":"Composite","about":"Carbon fibre over steel from a T3 station. Every third-tier section takes some.","cat":"Parts","mass_g":60000,"market":"Traded","lot":1,"ask":342,"bid":256},{"id":"UnmarkedCores","name":"Unmarked cores","about":"Flight cores with the registry marks ground off. Lawful stations do not buy or sell them.","cat":"Contraband","mass_g":10000,"market":"Traded","lot":1,"ask":300,"bid":240},{"id":"RepairKit","name":"Repair kit","about":"Patch foam and plate cut to size. Heals the most damaged sections over 10 s.","cat":"Repair","mass_g":20000,"market":"Traded","lot":1,"ask":120,"bid":90},{"id":"ResearchPack","name":"Research pack","about":"Plate, ceramic and silicon packed for a station\\'s research. Crafted, never traded.","cat":"Research","mass_g":40000,"market":"CraftOnly","lot":null,"ask":null,"bid":null},{"id":"AdvancedResearchPack","name":"Advanced research pack","about":"Steel, circuit and panel packed for a station\\'s research. Crafted at a T2 station, never traded.","cat":"Research","mass_g":70000,"market":"CraftOnly","lot":null,"ask":null,"bid":null},{"id":"ExpertResearchPack","name":"Expert research pack","about":"Composite, circuit and capacitor packed for a station\\'s research. Crafted at a T3 station, never traded.","cat":"Research","mass_g":90000,"market":"CraftOnly","lot":null,"ask":null,"bid":null}],"recipes":[{"id":"base/iron_plate","inputs":[["IronOre",2]],"out":"IronPlate","n":1,"secs":6.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/graphite","inputs":[["CarbonOre",2]],"out":"Graphite","n":1,"secs":6.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/water","inputs":[["WaterIce",1]],"out":"Water","n":1,"secs":4.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/ceramic","inputs":[["StoneOre",2],["Water",1]],"out":"Ceramic","n":1,"secs":8.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/silicon","inputs":[["StoneOre",2],["Graphite",1]],"out":"Silicon","n":1,"secs":8.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/steel","inputs":[["IronPlate",2],["Graphite",1]],"out":"Steel","n":1,"secs":12.0,"site":"Station","siteraw":" fee_cr: 8, ),","tier":"T2"},{"id":"base/carbon_fibre","inputs":[["Graphite",3]],"out":"CarbonFibre","n":1,"secs":16.0,"site":"Station","siteraw":" fee_cr: 20, ),","tier":"T3"},{"id":"base/frame","inputs":[["IronPlate",2]],"out":"Frame","n":1,"secs":8.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/panel","inputs":[["IronPlate",1],["Ceramic",1]],"out":"Panel","n":1,"secs":8.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/mechanism","inputs":[["IronPlate",2],["Graphite",1]],"out":"Mechanism","n":1,"secs":10.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/circuit","inputs":[["Silicon",1],["IronPlate",1]],"out":"Circuit","n":1,"secs":10.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/nozzle","inputs":[["Ceramic",2],["Graphite",1]],"out":"Nozzle","n":1,"secs":10.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/capacitor","inputs":[["Graphite",2],["Ceramic",1]],"out":"Capacitor","n":1,"secs":10.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/armor_plate","inputs":[["Steel",1],["Ceramic",1]],"out":"ArmorPlate","n":1,"secs":15.0,"site":"Station","siteraw":" fee_cr: 8, ),","tier":"T2"},{"id":"base/composite","inputs":[["CarbonFibre",2],["Steel",1]],"out":"Composite","n":1,"secs":20.0,"site":"Station","siteraw":" fee_cr: 20, ),","tier":"T3"},{"id":"base/hull_plate","inputs":[["IronPlate",1]],"out":"HullPlate","n":1,"secs":4.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/pdc_round","inputs":[["IronPlate",1],["Graphite",1]],"out":"PdcRound","n":150,"secs":8.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/repair_kit","inputs":[["HullPlate",2],["Panel",1]],"out":"RepairKit","n":1,"secs":12.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/medkit","inputs":[["Water",2],["Graphite",1]],"out":"Medkit","n":1,"secs":8.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/torpedo","inputs":[["Steel",2],["Nozzle",1],["Circuit",1],["Mechanism",1]],"out":"Torpedo","n":1,"secs":30.0,"site":"Station","siteraw":" fee_cr: 8, ),","tier":"T2"},{"id":"base/rail_slug","inputs":[["Steel",1]],"out":"RailSlug","n":2,"secs":10.0,"site":"Station","siteraw":" fee_cr: 20, ),","tier":"T3"},{"id":"base/research_pack","inputs":[["IronPlate",1],["Ceramic",1],["Silicon",1]],"out":"ResearchPack","n":1,"secs":12.0,"site":"Ship","siteraw":" station_fee_cr: 2, ),","tier":"T1"},{"id":"base/advanced_research_pack","inputs":[["Steel",1],["Circuit",1],["Panel",1]],"out":"AdvancedResearchPack","n":1,"secs":20.0,"site":"Station","siteraw":" fee_cr: 8, ),","tier":"T2"},{"id":"base/expert_research_pack","inputs":[["Composite",1],["Circuit",1],["Capacitor",1]],"out":"ExpertResearchPack","n":1,"secs":30.0,"site":"Station","siteraw":" fee_cr: 20, ),","tier":"T3"}]};
+</script>
+<script>
+"use strict";
+// ---------------------------------------------------------------- content
+const ITEMS = {}; for (const it of CONTENT.items) ITEMS[it.id] = it;
+const RECIPES = CONTENT.recipes.map(r => ({ ...r, fee: Number((r.siteraw.match(/(\d+)/) || [0, 0])[1]) }));
+const CAT_ORDER = ["Raw", "Material", "Repair", "Parts", "Ammo", "Food", "Contraband", "Research"];
+const CAT_TINT = { Raw: "var(--text-secondary)", Material: "var(--text)", Repair: "var(--nominal)", Ammo: "var(--info)", Food: "var(--accent)", Parts: "var(--accent-light)", Contraband: "var(--danger-text)", Research: "var(--research)" };
+
+// ---------------------------------------------------------------- icons: port of crates/nova_interface/src/icons.rs category_coverage
+const V = (x, y) => [x, y];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, s) => [a[0] * s, a[1] * s];
+const len = a => Math.hypot(a[0], a[1]), dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const solid = (d, px) => clamp(0.5 - d / px, 0, 1);
+const circle = (p, c, r) => len(sub(p, c)) - r;
+const ring = (p, c, r, w) => Math.abs(len(sub(p, c)) - r) - w * 0.5;
+function segment(p, a, b, w) { const ba = sub(b, a); const t = clamp(dot(sub(p, a), ba) / dot(ba, ba), 0, 1); return len(sub(p, add(a, mul(ba, t)))) - w * 0.5; }
+function polygon(p, pts) { let m = -Infinity; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const e = sub(b, a); const n = [e[1], -e[0]]; const l = len(n); m = Math.max(m, dot(sub(p, a), [n[0] / l, n[1] / l])); } return m; }
+function coverage(cat, p, px) {
+  switch (cat) {
+    case "Raw": return solid(Math.min(circle(p, V(-0.4, 0.4), 0.36), circle(p, V(0.4, 0.42), 0.34), circle(p, V(0, -0.2), 0.4)), px);
+    case "Material": { const ingot = polygon(p, [V(-0.55, -0.35), V(0.55, -0.35), V(0.85, 0.55), V(-0.85, 0.55)]); const top = segment(p, V(-0.5, -0.35), V(0.5, -0.35), 0.12); return Math.max(solid(ingot, px) * 0.7, solid(Math.abs(ingot) - 0.06, px), solid(top, px)); }
+    case "Repair": { const head = ring(p, V(-0.35, -0.35), 0.3, 0.2); const jaw = circle(p, V(-0.62, -0.62), 0.22); const handle = segment(p, V(-0.15, -0.15), V(0.7, 0.7), 0.24); return solid(Math.min(Math.max(head, -jaw), handle), px); }
+    case "Ammo": { let m = 0; for (const x of [-0.5, 0, 0.5]) { const cs = polygon(p, [V(x - 0.16, -0.2), V(x + 0.16, -0.2), V(x + 0.16, 0.85), V(x - 0.16, 0.85)]); const tip = Math.max(circle(p, V(x, -0.3), 0.16), p[1] + 0.2); const nose = polygon(p, [V(x, -0.85), V(x + 0.16, -0.3), V(x - 0.16, -0.3)]); m = Math.max(m, solid(Math.min(cs, tip, nose), px)); } return m; }
+    case "Food": { const tin = polygon(p, [V(-0.6, -0.55), V(0.6, -0.55), V(0.6, 0.75), V(-0.6, 0.75)]); const lid = segment(p, V(-0.72, -0.72), V(0.72, -0.72), 0.14); const band = segment(p, V(-0.6, 0.1), V(0.6, 0.1), 0.1); return Math.max(solid(tin, px) * 0.55, solid(Math.abs(tin) - 0.06, px), solid(lid, px), solid(band, px)); }
+    case "Parts": { let teeth = Infinity; for (let t = 0; t < 8; t++) { const a = Math.PI / 4 * t; const ax = V(Math.cos(a), Math.sin(a)); teeth = Math.min(teeth, segment(p, mul(ax, 0.5), mul(ax, 0.88), 0.22)); } return solid(Math.min(ring(p, V(0, 0), 0.42, 0.26), teeth), px); }
+    case "Contraband": { const bx = polygon(p, [V(-0.6, -0.6), V(0.6, -0.6), V(0.6, 0.6), V(-0.6, 0.6)]); const strike = segment(p, V(-0.85, 0.85), V(0.85, -0.85), 0.2); return Math.max(solid(bx, px) * 0.35, solid(Math.abs(bx) - 0.06, px), solid(strike, px)); }
+    case "Research": { const neck = polygon(p, [V(-0.2, -0.8), V(0.2, -0.8), V(0.2, -0.2), V(-0.2, -0.2)]); const body = polygon(p, [V(-0.2, -0.25), V(0.2, -0.25), V(0.7, 0.75), V(-0.7, 0.75)]); const flask = Math.min(neck, body); const lip = segment(p, V(-0.36, -0.8), V(0.36, -0.8), 0.12); return Math.max(solid(Math.max(body, 0.2 - p[1]), px) * 0.55, solid(Math.abs(flask) - 0.06, px), solid(lip, px)); }
+  }
+  return 0;
+}
+const ICON_URL = {};
+(function buildIcons() {
+  const N = 64, texel = 2 / N; const cv = document.createElement("canvas"); cv.width = cv.height = N; const g = cv.getContext("2d");
+  for (const cat of CAT_ORDER) {
+    const img = g.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = V((x + 0.5) * texel - 1, (y + 0.5) * texel - 1); const a = coverage(cat, p, texel); const o = (y * N + x) * 4; img.data[o] = img.data[o + 1] = img.data[o + 2] = 255; img.data[o + 3] = Math.round(a * 255); }
+    g.putImageData(img, 0, 0); ICON_URL[cat] = cv.toDataURL();
+  }
+})();
+function icon(id) { const c = ITEMS[id].cat; return `<span class="ico" style="background:${CAT_TINT[c]};-webkit-mask-image:url(${ICON_URL[c]});mask-image:url(${ICON_URL[c]})"></span>`; }
+function catIcon(c) { return `<span class="ico" style="background:${CAT_TINT[c]};-webkit-mask-image:url(${ICON_URL[c]});mask-image:url(${ICON_URL[c]})"></span>`; }
+
+// ---------------------------------------------------------------- formatting
+const digits = n => Math.round(n).toLocaleString("en-US");
+const nm = id => ITEMS[id].name;
+function massText(g) { const kg = g / 1000; if (kg < 10) return [String(Math.round(kg * 10) / 10), "kg"]; if (kg < 10000) return [digits(kg), "kg"]; return [(kg / 1000).toFixed(1), "t"]; }
+const vu = (v, u) => `${v}${u ? ` <span class="u">${u}</span>` : ""}`;
+function clockText(s) { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = Math.floor(s) % 60; return `${h}:${String(m).padStart(2, "0")}:${String(ss).padStart(2, "0")}`; }
+const secsText = s => s >= 60 ? `${Math.floor(s / 60)} m ${Math.round(s % 60)} s` : `${Math.ceil(s)} s`;
+function lotPrice(id, cr) { const lot = ITEMS[id].lot || 1; return [digits(cr), lot === 1 ? "cr" : `cr / ${digits(lot)}`]; }
+const unitCost = (id, cr) => cr / (ITEMS[id].lot || 1);
+
+// ---------------------------------------------------------------- fixture state
+const SHIP_RECIPES = ["base/ceramic", "base/graphite", "base/iron_plate", "base/medkit", "base/research_pack", "base/silicon", "base/water"];
+function freshState() {
+  return {
+    scenario: "remote",
+    credits: 9897304,
+    clock: 499,
+    ship: { name: "Salvage Hauler", cls: "Salvage", capG: 5400000, intake: true,
+      hold: { HullPlate: 10, PdcRound: 3000, Panel: 1, RepairKit: 3, ResearchPack: 1, StoneOre: 6, IronOre: 8, WaterIce: 4, CarbonOre: 6 } },
+    halden: { name: "Halden Rest", credits: 0, tier: "T1",
+      hold: { Capacitor: 1, Circuit: 2, Frame: 1, Graphite: 1, HullPlate: 5, Medkit: 19, Nozzle: 1, PdcRound: 4000, Panel: 2, Rations: 29, SalvagedParts: 1, Water: 1 },
+      storage: { IronPlate: 4, StoneOre: 10 } },
+    kessler: { name: "Kessler Yard", credits: 412300, tier: "T2", capG: 900000000,
+      market: { StoneOre: 120, IronOre: 80, WaterIce: 60, CarbonOre: 90, Rations: 40, Medkit: 12, HullPlate: 25, PdcRound: 4000, Graphite: 14, Steel: 6 },
+      storage: { Steel: 2, Ceramic: 3 } },
+    source: null, sel: null, filter: null, sort: { own: 1, target: 1, craft: 1 },
+    draftQty: 1, craftQty: 1,
+    queue: [
+      { gid: 1, recipe: "base/water", batches: 2, done: 0, prog: 1.6, depth: 1, asked: false, mode: "ship", site: null },
+      { gid: 1, recipe: "base/graphite", batches: 1, done: 0, prog: 0, depth: 1, asked: false, mode: "ship", site: null },
+      { gid: 1, recipe: "base/medkit", batches: 1, done: 0, prog: 0, depth: 0, asked: true, mode: "ship", site: null },
+    ],
+    groups: { 1: { held: { WaterIce: 2, CarbonOre: 2 } } }, nextGid: 2,
+  };
+}
+let S = freshState();
+
+// ---------------------------------------------------------------- scenario terms (port of verbs.rs offered_action)
+const SCENARIOS = {
+  trader: "Docked at Kessler Yard (trader station, T2)",
+  owned: "Docked at Halden Rest (owned station, T1)",
+  remote: "Undocked; Halden Rest read remotely (screenshot)",
+  none: "Undocked; no target at all",
+};
+function docked() { return S.scenario === "trader" ? S.kessler : S.scenario === "owned" ? S.halden : null; }
+function sources() {
+  switch (S.scenario) {
+    case "trader": return [{ key: "market", label: "Kessler Yard", sub: "Market", stock: S.kessler.market, kind: "trade" },
+      { key: "kstorage", label: "Kessler Yard", sub: "Storage", stock: S.kessler.storage, kind: "move", room: Infinity },
+      { key: "halden-ro", label: "Halden Rest", sub: "read only", stock: S.halden.hold, kind: "ro" }];
+    case "owned": return [{ key: "halden", label: "Halden Rest", sub: "", stock: S.halden.hold, kind: "move", room: Infinity },
+      { key: "hstorage", label: "Halden Rest", sub: "Storage", stock: S.halden.storage, kind: "move", room: Infinity }];
+    case "remote": return [{ key: "halden-ro", label: "Owned station", sub: "Halden Rest", stock: S.halden.hold, kind: "ro" }];
+    default: return [];
+  }
+}
+function source() { const all = sources(); return all.find(s => s.key === S.source) || all[0] || null; }
+function offered(side) {
+  const src = source();
+  if (!docked()) return side === "own" && S.ship.intake ? "Jettison" : null;
+  if (!src || src.kind === "ro") return null;
+  if (side === "own") return src.kind === "trade" ? "Sell" : "Give";
+  return src.kind === "trade" ? "Buy" : "Take";
+}
+function quote(id) { const it = ITEMS[id]; if (it.market !== "Traded") return null; return { ask: Math.round(it.ask * 1.1), bid: Math.max(1, Math.round(it.bid * 0.95)) }; }
+
+// ---------------------------------------------------------------- hold
+function holdUsed(hold = S.ship.hold) { let g = 0; for (const [id, n] of Object.entries(hold)) g += ITEMS[id].mass_g * n; return g; }
+function pendingOutG() { let g = 0; for (const q of S.queue) if (q.asked) { const r = R(q.recipe); g += ITEMS[r.out].mass_g * r.n * (q.batches - q.done); } return g; }
+function addTo(map, id, n) { map[id] = (map[id] || 0) + n; if (map[id] <= 0) delete map[id]; }
+const R = id => RECIPES.find(r => r.id === id);
+
+// ---------------------------------------------------------------- craft planner (JS port of the documented plan_craft rule; approximate)
+function recipesHere() {
+  const list = SHIP_RECIPES.map(id => ({ r: R(id), mode: "ship", fee: 0 }));
+  const st = docked();
+  if (st) {
+    const tierN = Number(st.tier.slice(1)); const owned = st === S.halden;
+    for (const r of RECIPES) if (r.site === "Station" && Number(r.tier.slice(1)) <= tierN) list.push({ r, mode: "station", fee: owned ? 0 : r.fee });
+  }
+  return list;
+}
+function stockSources() {
+  const out = [{ key: "own", map: S.ship.hold }];
+  if (S.scenario === "trader") out.push({ key: "kstorage", map: S.kessler.storage });
+  if (S.scenario === "owned") { out.push({ key: "hstorage", map: S.halden.storage }); out.push({ key: "halden", map: S.halden.hold }); }
+  return out;
+}
+function plan(recipeId, batches) {
+  const here = recipesHere(); const byOut = {}; for (const h of here) byOut[h.r.out] = h;
+  const stock = {}; for (const s of stockSources()) for (const [id, n] of Object.entries(s.map)) addTo(stock, id, n);
+  const market = S.scenario === "trader" ? { ...S.kessler.market } : {};
+  const rows = new Map(); const steps = new Map(); let fee = 0, buyCr = 0;
+  const row = id => { if (!rows.has(id)) rows.set(id, { id, need: 0, storage: 0, craft: 0, buy: 0, missing: 0 }); return rows.get(id); };
+  function obtain(id, qty, depth) {
+    const rw = row(id); rw.need += qty;
+    const take = Math.min(stock[id] || 0, qty); addTo(stock, id, -take); rw.storage += take; let rem = qty - take;
+    if (rem > 0 && byOut[id] && depth < 8) { const h = byOut[id]; const b = Math.ceil(rem / h.r.n); produce(h, b, depth + 1); rw.craft += rem; addTo(stock, id, b * h.r.n - rem); rem = 0; }
+    if (rem > 0 && market[id] && quote(id)) { const n = Math.min(rem, market[id]); market[id] -= n; rw.buy += n; buyCr += n * unitCost(id, quote(id).ask); rem -= n; }
+    rw.missing += rem;
+  }
+  function produce(h, b, depth) {
+    for (const [id, n] of h.r.inputs) obtain(id, n * b, depth);
+    fee += h.fee * b;
+    if (!steps.has(h.r.id)) steps.set(h.r.id, { h, batches: 0, depth }); steps.get(h.r.id).batches += b;
+  }
+  const top = here.find(h => h.r.id === recipeId);
+  produce(top, batches, 0);
+  steps.get(recipeId).depth = 0;
+  const outRow = { id: top.r.out, need: top.r.n * batches, storage: 0, craft: top.r.n * batches, buy: 0, missing: 0 };
+  const madeOrder = [...steps.keys()].map(k => R(k).out);
+  const raw = [...rows.values()].filter(r => !madeOrder.includes(r.id) || r.craft === 0);
+  const made = madeOrder.filter(o => o !== top.r.out).map(o => rows.get(o)).filter(Boolean).filter(r => r.craft > 0);
+  const rawRows = [...raw, ...made, outRow];
+  const missing = rawRows.reduce((a, r) => a + r.missing, 0);
+  // room: hold less what leaves it, plus the queue's and this craft's outputs
+  const ownTaken = {}; { const s2 = { ...S.ship.hold }; for (const r of rows.values()) { const t = Math.min(s2[r.id] || 0, r.storage); ownTaken[r.id] = t; } }
+  let leaveG = 0; for (const [id, n] of Object.entries(ownTaken)) leaveG += ITEMS[id].mass_g * n;
+  const afterG = holdUsed() - leaveG + pendingOutG() + ITEMS[top.r.out].mass_g * top.r.n * batches;
+  const cost = Math.ceil(fee + buyCr);
+  const fits = afterG <= S.ship.capG, pays = cost <= S.credits;
+  const secs = [...steps.values()].reduce((a, s) => a + s.h.r.secs * s.batches, 0);
+  return { ok: missing === 0 && fits && pays, missing, fits, pays, cost, fee, buyCr: Math.ceil(buyCr), secs, rawRows, steps: [...steps.values()], top, market: S.scenario === "trader" };
+}
+function batchMax(recipeId) { let b = 0; while (b < 999 && plan(recipeId, b + 1).ok) b++; return b; }
+
+function queueCraft(recipeId, batches, how) {
+  if (batches < 1) { log(`Refused: ${nm(R(recipeId).out)} - can make 0 (${how})`); return false; }
+  const p = plan(recipeId, batches); if (!p.ok) { log(`Refused: ${nm(R(recipeId).out)} x${batches}`); return false; }
+  // take inputs: own stocks in source order, then buy
+  const gid = S.nextGid++; const held = {};
+  const srcs = stockSources();
+  for (const rw of p.rawRows) {
+    if (rw.id === p.top.r.out && rw === p.rawRows[p.rawRows.length - 1]) continue;
+    let want = rw.storage; for (const s of srcs) { const t = Math.min(s.map[rw.id] || 0, want); addTo(s.map, rw.id, -t); addTo(held, rw.id, t); want -= t; }
+    if (rw.buy) { addTo(S.kessler.market, rw.id, -rw.buy); addTo(held, rw.id, rw.buy); }
+  }
+  S.credits -= p.cost; if (p.market) S.kessler.credits += p.cost;
+  S.groups[gid] = { held };
+  for (const st of p.steps) S.queue.push({ gid, recipe: st.h.r.id, batches: st.batches, done: 0, prog: 0, depth: st.h.r.id === recipeId ? 0 : 1, asked: st.h.r.id === recipeId, mode: st.h.mode, site: st.h.mode === "station" ? S.scenario : null });
+  log(`Queued ${nm(p.top.r.out)} x${batches * p.top.r.n} (${batches} batch${batches > 1 ? "es" : ""}, ${how}); ${p.steps.length} step(s), cost ${digits(p.cost)} cr`);
+  return true;
+}
+function stepBlocked(q) { return q.mode === "station" && q.site !== S.scenario; }
+function fly(dt) {
+  S.clock += dt;
+  while (dt > 0 && S.queue.length) {
+    const q = S.queue[0]; if (stepBlocked(q)) break;
+    const r = R(q.recipe); const need = r.secs - q.prog;
+    if (dt < need) { q.prog += dt; break; }
+    dt -= need; q.prog = 0; q.done++;
+    const g = S.groups[q.gid].held;
+    for (const [id, n] of r.inputs) addTo(g, id, -n);
+    if (q.asked) addTo(S.ship.hold, r.out, r.n); else addTo(g, r.out, r.n);
+    if (q.done >= q.batches) { S.queue.shift(); log(`Done: ${nm(r.out)} x${q.batches * r.n}`); if (!S.queue.some(x => x.gid === q.gid)) { for (const [id, n] of Object.entries(S.groups[q.gid].held)) if (n > 0) addTo(S.ship.hold, id, n); delete S.groups[q.gid]; } }
+  }
+}
+function cancelFits(gid) { let g = 0; for (const [id, n] of Object.entries(S.groups[gid].held)) g += ITEMS[id].mass_g * Math.max(0, n); return holdUsed() + g <= S.ship.capG; }
+function cancelGroup(gid) {
+  const held = S.groups[gid].held; let g = 0; for (const [id, n] of Object.entries(held)) g += ITEMS[id].mass_g * n;
+  if (holdUsed() + g > S.ship.capG) return;
+  for (const [id, n] of Object.entries(held)) if (n > 0) addTo(S.ship.hold, id, n);
+  S.queue = S.queue.filter(q => q.gid !== gid); delete S.groups[gid];
+  log(`Cancelled chain ${gid}; held items returned to the hold`);
+}
+
+// ---------------------------------------------------------------- inventory move (detail verb only)
+function moveFigures(side, id, qty) {
+  const verb = offered(side); const src = source(); const it = ITEMS[id]; const g = it.mass_g * qty;
+  const out = { verb, g, price: null, block: null, balance: null };
+  const ownFree = S.ship.capG - holdUsed();
+  if (verb === "Sell") { out.price = Math.round(unitCost(id, quote(id).bid) * qty); out.balance = ["Kessler Yard", S.kessler.credits]; if (out.price > S.kessler.credits) out.block = "price"; }
+  if (verb === "Buy") { out.price = Math.round(unitCost(id, quote(id).ask) * qty); out.balance = ["You", S.credits]; if (out.price > S.credits) out.block = "price"; else if (g > ownFree) out.block = "weight"; }
+  if (verb === "Take") { out.room = ownFree; if (g > ownFree) out.block = "weight"; }
+  if (verb === "Give") { out.room = src.room; }
+  return out;
+}
+function applyMove(side, id, qty) {
+  const f = moveFigures(side, id, qty); if (f.block || !f.verb) return;
+  const src = source();
+  if (side === "own") {
+    addTo(S.ship.hold, id, -qty);
+    if (f.verb === "Sell") { addTo(src.stock, id, qty); S.credits += f.price; S.kessler.credits -= f.price; }
+    else if (f.verb === "Give") addTo(src.stock, id, qty);
+  } else {
+    addTo(src.stock, id, -qty); addTo(S.ship.hold, id, qty);
+    if (f.verb === "Buy") { S.credits -= f.price; S.kessler.credits += f.price; }
+  }
+  log(`${f.verb} ${nm(id)} x${digits(qty)}${f.verb === "Jettison" ? " (canisters on the cargo intake)" : ` - ${src ? src.label : ""}`}`);
+  const left = side === "own" ? S.ship.hold[id] : src.stock[id];
+  if (!left) S.sel = null; S.draftQty = 1;
+}
+
+// ---------------------------------------------------------------- render
+const $ = id => document.getElementById(id);
+function log(t) { const el = $("mocklog"); const d = document.createElement("div"); d.textContent = `[${clockText(S.clock)}] ${t}`; el.prepend(d); window.__log = (window.__log || []).concat(t); }
+function passFilter(id) { return !S.filter || ITEMS[id].cat === S.filter; }
+function sorted(entries, key) { const dir = S.sort[key]; return entries.sort((a, b) => dir * nm(a[0]).localeCompare(nm(b[0]))); }
+const isSel = (side, id) => S.sel && S.sel.side === side && S.sel.id === id;
+
+function renderTop() {
+  $("credits").innerHTML = vu(digits(S.credits), "cr");
+  $("clock").textContent = clockText(S.clock);
+  $("filter").innerHTML = [["All", null], ...CAT_ORDER.map(c => [c, c])].map(([l, c]) => `<span class="btn${S.filter === c ? " sel" : ""}" data-filter="${c || ""}">${l}</span>`).join("");
+  const used = holdUsed(); $("holdfill").style.width = `${Math.min(100, used / S.ship.capG * 100)}%`;
+  $("holdtext").innerHTML = `<span style="color:var(--text)">${(used / 1e6).toFixed(1)}</span> / ${(S.ship.capG / 1e6).toFixed(1)} t`;
+  for (const k of ["own", "target", "craft"]) $(`caret-${k}`).textContent = S.sort[k] > 0 ? "^" : "v";
+}
+function rowHtml(side, id, x, extra = "") {
+  const zero = x === 0;
+  return `<div class="row${isSel(side, id) ? " sel" : ""}${side === "craft" && zero ? " dim" : ""}" data-side="${side}" data-id="${id}" ${extra}>${icon(side === "craft" ? R(id).out : id)}<span class="nm">${nm(side === "craft" ? R(id).out : id)}</span><span class="x${zero ? " zero" : ""}" data-testid="count">x${digits(x)}</span></div>`;
+}
+function renderOwn() {
+  const rows = sorted(Object.entries(S.ship.hold).filter(([id]) => passFilter(id)), "own");
+  $("rows-own").innerHTML = rows.length ? rows.map(([id, n]) => rowHtml("own", id, n)).join("") : `<div class="empty">No ${S.filter ? S.filter.toLowerCase() + " " : ""}items aboard.</div>`;
+}
+let menuOpen = false;
+function renderTarget() {
+  const all = sources(); const src = source();
+  if (!src) {
+    $("target-select").innerHTML = `<span class="select dis" style="opacity:.5">None<span class="chev">v</span></span>`;
+    $("target-right").innerHTML = "";
+    $("thead-target").style.visibility = "hidden";
+    $("rows-target").innerHTML = `<div class="empty" data-testid="no-target"><b>No target.</b></div>`;
+    return;
+  }
+  $("thead-target").style.visibility = "visible";
+  $("target-select").innerHTML = `<span class="select" id="tsel" data-testid="target-select">${src.label}${src.sub ? ` <span class="u">${src.sub}</span>` : ""}<span class="chev">v</span>${menuOpen ? `<div class="menu">${all.map(s => `<div data-src="${s.key}" class="${s.key === src.key ? "on" : ""}">${s.label}${s.sub ? ` - ${s.sub}` : ""}${s.kind === "ro" ? `<span class="ro">READ ONLY</span>` : ""}</div>`).join("")}</div>` : ""}</span>`;
+  const st = docked();
+  $("target-right").innerHTML = src.kind === "trade" ? vu(digits(st.credits), "cr") : src.kind === "ro" ? `<span class="tag">READ ONLY</span>` : "";
+  const rows = sorted(Object.entries(src.stock).filter(([id]) => passFilter(id)), "target");
+  $("rows-target").innerHTML = rows.length ? rows.map(([id, n]) => rowHtml("target", id, n)).join("") : `<div class="empty">${src.label}${src.sub ? " " + src.sub : ""} holds no ${S.filter ? S.filter.toLowerCase() + " " : ""}items.</div>`;
+}
+let MAX = {};
+function renderCraft() {
+  const st = docked();
+  $("sitechip").textContent = st ? `STATION ${st.tier}` : "SHIP";
+  MAX = {}; const here = recipesHere().filter(h => passFilter(h.r.out));
+  here.sort((a, b) => S.sort.craft * nm(a.r.out).localeCompare(nm(b.r.out)));
+  for (const h of here) MAX[h.r.id] = batchMax(h.r.id) * h.r.n;
+  $("rows-craft").innerHTML = here.length ? here.map(h => rowHtml("craft", h.r.id, MAX[h.r.id])).join("") : `<div class="empty">No recipe here makes ${S.filter ? S.filter.toLowerCase() : "anything"}.</div>`;
+}
+
+function kv(l, v, cls = "") { return `<div class="kvrow"><span class="l">${l}</span><span class="v ${cls}">${v}</span></div>`; }
+function renderHold() {
+  const used = holdUsed(); const [lv, lu] = [(used / 1e6).toFixed(1), ""];
+  const cats = CAT_ORDER.map(c => { let items = 0, g = 0, cr = 0; for (const [id, n] of Object.entries(S.ship.hold)) if (ITEMS[id].cat === c) { items++; g += ITEMS[id].mass_g * n; if (ITEMS[id].bid) cr += unitCost(id, ITEMS[id].bid) * n; } return { c, items, g, cr }; });
+  const value = cats.reduce((a, r) => a + r.cr, 0), stacks = cats.reduce((a, r) => a + r.items, 0);
+  return `<div class="dhead"><span class="t">${S.ship.name}</span><span class="s">${S.ship.cls}</span><span class="tag">HOLD</span></div>
+  <div class="stats"><div class="stat"><span class="l">Hold</span><span class="v">${lv}<span class="u"> / ${(S.ship.capG / 1e6).toFixed(1)} t</span></span></div><div class="stat"><span class="l">Items</span><span class="v">${stacks}</span></div><div class="stat"><span class="l">Value</span><span class="v">${vu(digits(value), "cr")}</span></div></div>
+  <div class="bar"><i style="width:${used / S.ship.capG * 100}%"></i></div>
+  <div class="bh"><span class="w">Categories</span><span class="tg u">8</span></div>
+  <table class="tbl"><tr><th>Category</th><th>Items</th><th>Weight</th><th>Value</th></tr>
+  ${cats.map(r => { const d = r.items ? "" : "dim"; const [w, wu] = massText(r.g); return `<tr><td><span class="cell">${catIcon(r.c)}${r.c}</span></td><td class="${d}">${r.items}</td><td class="${d}">${vu(w, wu)}</td><td class="${d}">${vu(digits(r.cr), "cr")}</td></tr>`; }).join("")}</table>`;
+}
+function itemKv(side, id) {
+  const it = ITEMS[id]; const src = source(); const own = side === "own";
+  const count = own ? S.ship.hold[id] || 0 : (src.stock[id] || 0);
+  const [e, eu] = massText(it.mass_g);
+  let h = kv(own ? "Have" : "Stock", digits(count)) + kv("Each", vu(e, eu));
+  if (it.ask) { const [p, pu] = lotPrice(id, own ? it.bid : it.ask); h += kv("Ref price", vu(p, pu)); }
+  if (src && src.kind === "trade" && quote(id)) { const [p, pu] = lotPrice(id, own ? quote(id).bid : quote(id).ask); h += kv(`Kessler Yard ${own ? "pays" : "asks"}`, vu(p, pu)); }
+  return h;
+}
+function renderItemDetail(side, id) {
+  const it = ITEMS[id]; const src = source(); const own = side === "own";
+  const have = own ? S.ship.hold[id] || 0 : src.stock[id] || 0;
+  const verb = offered(side);
+  let h = `<div class="dhead"><span class="t">${it.name}</span><span class="s">${own ? S.ship.name : src.label + (src.sub ? " " + src.sub : "")}</span><span class="tag">${it.cat.toUpperCase()}</span></div>`;
+  h += `<div class="about">${it.about}</div>` + itemKv(side, id);
+  if (verb) {
+    S.draftQty = clamp(S.draftQty, 1, Math.max(1, have));
+    const f = moveFigures(side, id, S.draftQty);
+    const target = verb === "Jettison" ? "" : own ? `${src.label}${src.sub ? " " + src.sub : ""}` : "Your ship";
+    const bal = f.balance ? `<span class="d">${f.balance[0]}</span>${vu(digits(f.balance[1]), "cr")}` : f.room !== undefined && isFinite(f.room) ? `<span class="d">Room</span>${vu(...massText(f.room))}` : "";
+    const [w, wu] = massText(f.g);
+    h += `<div class="block"><div class="bh"><span class="w">${verb}</span><span class="tg">${target}</span><span class="r">${bal}</span></div>
+      <div class="amount"><input class="field" id="draftfield" data-testid="draft-field" value="${S.draftQty}"><span class="of">/ ${digits(have)}</span><span class="track"><i style="width:${have ? S.draftQty / have * 100 : 0}%"></i></span><span class="btn small" id="draftmax">Max</span>
+      <button class="btn primary" id="draftgo" data-testid="verb" ${f.block ? "disabled" : ""}>${verb}</button></div>
+      ${f.price !== null ? kv(verb === "Sell" ? "You get" : "You pay", vu(digits(f.price), "cr"), f.block === "price" ? "danger" : "") : ""}
+      ${kv("Weight", vu(w, wu), f.block === "weight" ? "danger" : "")}</div>`;
+  }
+  return h;
+}
+function card(id, n, cls = "") { return `<div class="card ${cls}">${icon(id)}<span>${nm(id)}<span class="c">x${digits(n)}</span></span></div>`; }
+function renderCraftDetail(rid) {
+  const r = R(rid); const it = ITEMS[r.out]; const h0 = recipesHere().find(h => h.r.id === rid);
+  const most = batchMax(rid); const st = docked();
+  S.craftQty = most ? clamp(S.craftQty, 1, most) : 0;
+  const p = plan(rid, Math.max(1, S.craftQty));
+  const chip = h0.mode === "station" ? `STATION ${st.tier}` : "SHIP";
+  let h = `<div class="dhead"><span class="t">${it.name}</span><span class="s">${r.n > 1 ? "x" + r.n + " a batch" : ""}</span><span class="tag">${chip}</span></div>`;
+  h += `<div class="about">${it.about}</div>`;
+  h += kv("Total time", vu(Math.round(p.secs), "s")) + kv("Cost", vu(digits(p.cost), "cr"), p.pays ? "" : "danger");
+  h += kv("Have", digits(S.ship.hold[r.out] || 0)) + kv("Each", vu(...massText(it.mass_g)));
+  h += `<div class="amount"><input class="field" id="craftfield" data-testid="craft-field" value="${S.craftQty}"><span class="of ${most ? "" : "danger"}">/ ${most}</span><span class="track"><i style="width:${most ? S.craftQty / most * 100 : 0}%"></i></span>
+    <button class="btn small" id="craftmax" ${most ? "" : "disabled"}>Max</button><button class="btn primary" id="craftgo" data-testid="craft-button" ${most && p.ok ? "" : "disabled"}>Craft</button></div>`;
+  h += `<div class="chain" data-testid="chain">${p.steps.map(s => `<div class="step"><div class="ins2">${s.h.r.inputs.map(([id, n]) => { const rw = p.rawRows.find(x => x.id === id); return card(id, n * s.batches, rw && rw.missing ? "short" : ""); }).join("")}</div><div class="arrow">${Math.round(s.h.r.secs * s.batches)} s<i></i></div>${card(s.h.r.out, s.h.r.n * s.batches, "out")}</div>`).join("")}</div>`;
+  const cols = ["Need", "Storage", "Craft", ...(p.market ? ["Buy"] : []), "Missing"];
+  h += `<div class="bh"><span class="w">Raw</span></div><table class="tbl" data-testid="raw"><tr><th>Item</th>${cols.map(c => `<th>${c}</th>`).join("")}</tr>
+  ${p.rawRows.map(rw => { const cell = v => v ? digits(v) : `<span class="u">-</span>`; return `<tr><td><span class="cell">${icon(rw.id)}${nm(rw.id)}</span></td><td>${digits(rw.need)}</td><td>${cell(rw.storage)}</td><td>${cell(rw.craft)}</td>${p.market ? `<td>${cell(rw.buy)}</td>` : ""}<td class="${rw.missing ? "danger" : ""}">${cell(rw.missing)}</td></tr>`; }).join("")}</table>`;
+  if (!p.fits) h += `<div class="paused danger">The hold has no room for what this craft makes.</div>`;
+  return h;
+}
+function renderDetail() {
+  let h;
+  if (!S.sel) h = renderHold();
+  else if (S.sel.side === "craft") h = renderCraftDetail(S.sel.id);
+  else h = renderItemDetail(S.sel.side, S.sel.id);
+  $("detail").innerHTML = h;
+  $("detail").dataset.mode = S.sel ? S.sel.side : "hold";
+}
+function renderQueue() {
+  if (!S.queue.length) { $("queue").style.display = "none"; return; }
+  $("queue").style.display = "block";
+  const total = S.queue.reduce((a, q) => a + R(q.recipe).secs * (q.batches - q.done) - q.prog, 0);
+  const seen = new Set();
+  let h = `<div class="bh"><span class="w">In progress</span><span class="r"><span class="d">Done in</span><span data-testid="done-in">${secsText(total)}</span></span></div>
+  <table class="tbl"><tr><th>Item</th><th>Count</th><th style="text-align:left">Run</th><th></th></tr>`;
+  S.queue.forEach((q, i) => {
+    const r = R(q.recipe); let run;
+    if (stepBlocked(q)) run = `<span class="pip fault">Dock</span>`;
+    else if (i === 0) run = `<span class="qbar"><i style="width:${q.prog / r.secs * 100}%"></i></span>`;
+    else run = `<span class="pip">Waiting</span>`;
+    const cancel = q.asked ? `<span class="btn small${cancelFits(q.gid) ? "" : " dis"}" data-cancel="${q.gid}">Cancel</span>` : "";
+    h += `<tr class="qrow" style="--d:${q.depth}"><td><span class="cell">${icon(r.out)}${nm(r.out)}</span></td><td>${q.done * r.n}/${q.batches * r.n}</td><td style="text-align:left">${run}</td><td>${cancel}</td></tr>`;
+    seen.add(q.gid);
+  });
+  h += `</table>`;
+  $("queue").innerHTML = h;
+}
+function renderMock() {
+  $("scenarios").innerHTML = Object.entries(SCENARIOS).map(([k, l]) => `<label><input type="radio" name="scn" value="${k}" ${S.scenario === k ? "checked" : ""}> ${l}</label>`).join("");
+}
+function render() { renderTop(); renderOwn(); renderTarget(); renderCraft(); renderDetail(); renderQueue(); renderMock(); }
+
+// ---------------------------------------------------------------- hover card
+function showHover(rowEl) {
+  const side = rowEl.dataset.side, id = rowEl.dataset.id; let h = "";
+  if (side === "own" || side === "target") {
+    const it = ITEMS[id]; const src = source(); const n = side === "own" ? S.ship.hold[id] : src.stock[id];
+    const [w, wu] = massText(it.mass_g * n);
+    h += `<div class="kv"><span class="l">Weight</span><span class="v">${vu(w, wu)}</span></div>`;
+    if (side === "own") {
+      h += `<div class="kv"><span class="l">Value</span><span class="v">${it.bid ? vu(digits(unitCost(id, it.bid) * n), "cr") : `<span class="u">-</span>`}</span></div>`;
+      if (it.bid) { const [p, pu] = lotPrice(id, it.bid); h += `<div class="kv"><span class="l">Ref bid</span><span class="v">${vu(p, pu)}</span></div>`; }
+      if (src && src.kind === "trade" && quote(id)) { const [p, pu] = lotPrice(id, quote(id).bid); h += `<div class="kv"><span class="l">Kessler Yard pays</span><span class="v">${vu(p, pu)}</span></div>`; }
+    } else {
+      if (src.kind === "trade" && quote(id)) { const [p, pu] = lotPrice(id, quote(id).ask); const d = Math.round((quote(id).ask / it.ask - 1) * 100); h += `<div class="kv"><span class="l">Price</span><span class="v">${vu(p, pu)}</span></div><div class="kv"><span class="l">vs Ref</span><span class="v ${d > 0 ? "danger" : "good"}">${d > 0 ? "+" : ""}${d} %</span></div>`; }
+      else { h += `<div class="kv"><span class="l">Price</span><span class="v"><span class="u">-</span></span></div>`; if (it.ask) { const [p, pu] = lotPrice(id, it.ask); h += `<div class="kv"><span class="l">Ref price</span><span class="v">${vu(p, pu)}</span></div>`; } }
+    }
+  } else {
+    const r = R(id); const h0 = recipesHere().find(x => x.r.id === id);
+    h += `<div class="hh">Recipe${r.n > 1 ? ` (makes x${r.n})` : ""}</div><div class="ins">${r.inputs.map(([i, n]) => `<span>${icon(i)}${nm(i)} x${n}</span>`).join("")}</div>`;
+    h += `<div class="kv"><span class="l">Time</span><span class="v">${vu(r.secs, "s")}</span></div><div class="kv"><span class="l">Tier</span><span class="v"><span class="tag">${r.tier}</span></span></div><div class="kv"><span class="l">Cost</span><span class="v">${h0.fee ? vu(h0.fee, "cr") : `<span class="u">-</span>`}</span></div>`;
+  }
+  const hv = $("hover"); hv.innerHTML = h; hv.style.display = "block";
+  const sr = $("screen").getBoundingClientRect(), rr = rowEl.getBoundingClientRect();
+  let top = rr.bottom - sr.top + 4; const left = rr.left - sr.left + 24;
+  if (top + hv.offsetHeight > 1070) top = rr.top - sr.top - 4 - hv.offsetHeight;
+  hv.style.left = left + "px"; hv.style.top = top + "px";
+  hv.dataset.for = `${side}:${id}`;
+}
+function hideHover() { $("hover").style.display = "none"; $("hover").dataset.for = ""; }
+
+// ---------------------------------------------------------------- events
+const DOUBLE_CLICK_MS = 500; // nova_ui DOUBLE_CLICK_SECS
+let lastClick = null;
+document.addEventListener("click", ev => {
+  const t = ev.target;
+  if (t.closest("#mockbtn")) { const p = $("mockpanel"); p.style.display = p.style.display === "block" ? "none" : "block"; return; }
+  const fil = t.closest("[data-filter]"); if (fil) { S.filter = fil.dataset.filter || null; render(); return; }
+  const srt = t.closest("[data-sort]"); if (srt) { S.sort[srt.dataset.sort] *= -1; render(); return; }
+  const srcEl = t.closest("[data-src]"); if (srcEl) { S.source = srcEl.dataset.src; menuOpen = false; if (S.sel && S.sel.side === "target") S.sel = null; render(); return; }
+  if (t.closest("#tsel")) { menuOpen = !menuOpen; renderTarget(); return; }
+  if (menuOpen) { menuOpen = false; renderTarget(); }
+  const cancel = t.closest("[data-cancel]"); if (cancel && !cancel.classList.contains("dis")) { cancelGroup(Number(cancel.dataset.cancel)); render(); return; }
+  if (t.id === "draftmax") { const s = S.sel; S.draftQty = s.side === "own" ? S.ship.hold[s.id] : source().stock[s.id]; renderDetail(); return; }
+  if (t.id === "draftgo" && !t.disabled) { applyMove(S.sel.side, S.sel.id, S.draftQty); render(); return; }
+  if (t.id === "craftmax" && !t.disabled) { S.craftQty = batchMax(S.sel.id); renderDetail(); return; }
+  if (t.id === "craftgo" && !t.disabled) { queueCraft(S.sel.id, S.craftQty, "Craft button"); S.craftQty = 1; render(); return; }
+  if (t.id === "fly") { fly(5); render(); return; }
+  if (t.id === "reset") { S = freshState(); render(); log("Reset"); return; }
+  if (t.classList.contains("rows") && S.sel) { S.sel = null; render(); return; } // a click under the rows clears the pick
+  const row = t.closest(".row");
+  if (row) {
+    const side = row.dataset.side, id = row.dataset.id; const now = performance.now();
+    if (side === "craft" && ev.shiftKey) {
+      S.sel = { side, id }; lastClick = null; const n = batchMax(id);
+      if (!queueCraft(id, n, "Shift+click")) flagRefused(side, id); render(); return;
+    }
+    const dbl = lastClick && lastClick.side === side && lastClick.id === id && now - lastClick.t <= DOUBLE_CLICK_MS;
+    lastClick = dbl ? null : { side, id, t: now };
+    if (dbl) {
+      S.sel = { side, id }; // a double click always leaves the row picked
+      if (side === "craft") { if (!queueCraft(id, MAX[id] > 0 ? 1 : 0, "double-click")) flagRefused(side, id); }
+      else log(`Double-click ${nm(id)}: picked; no move (the verb moves items)`);
+    } else if (!isSel(side, id)) { S.sel = { side, id }; S.draftQty = 1; S.craftQty = 1; }
+    render(); return;
+  }
+});
+function flagRefused(side, id) { setTimeout(() => { const el = document.querySelector(`.row[data-side="${side}"][data-id="${id}"]`); if (el) el.classList.add("refused"); }, 0); }
+document.addEventListener("change", ev => {
+  if (ev.target.name === "scn") { S.scenario = ev.target.value; S.source = null; S.sel = null; menuOpen = false; log(`Scenario: ${SCENARIOS[S.scenario]}`); render(); }
+});
+document.addEventListener("input", ev => {
+  if (ev.target.id === "draftfield") { const n = parseInt(ev.target.value, 10); if (n > 0) { const s = S.sel; const have = s.side === "own" ? S.ship.hold[s.id] : source().stock[s.id]; S.draftQty = Math.min(n, have); } }
+  if (ev.target.id === "craftfield") { const n = parseInt(ev.target.value, 10); if (n > 0) S.craftQty = Math.min(n, batchMax(S.sel.id)); }
+});
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && (ev.target.id === "draftfield" || ev.target.id === "craftfield")) { renderDetail(); }
+});
+document.addEventListener("mouseover", ev => { const row = ev.target.closest(".row"); if (row) showHover(row); });
+document.addEventListener("mouseout", ev => { const row = ev.target.closest(".row"); if (row && !row.contains(ev.relatedTarget)) hideHover(); });
+render();
+window.__S = () => S;
+</script>
+</body>
+</html>

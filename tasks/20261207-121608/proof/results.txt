@@ -1,0 +1,53 @@
+PASS font loaded
+PASS no horizontal overflow at 1920
+PASS initial: one Inventory tab, no Items/Craft switch
+PASS three equal columns  got=[476,476,476]
+PASS initial detail = hold summary
+PASS initial site chip SHIP
+PASS initial queue shows 3 steps
+PASS own row shows name + xN only  got="Hull plate\nx10"
+PASS own hover: Weight 100 kg, Value 300 cr  got="Weight\n100 kg\nValue\n300 cr\nRef bid\n30 cr"
+PASS click own row -> own detail
+PASS undocked own verb = Jettison
+PASS double-click own row does not move items  got=10
+PASS double-click leaves own row selected
+PASS click under rows clears the pick
+PASS read-only target row: no verb
+PASS read-only target detail: no explanatory copy  got="Medkit\nOwned station Halden Rest\nREPAIR\nEmergency medical supplies. A stranded crew that asks for them is a rescue: dock with its caller with the medkits aboard.\nStock\n19\nEach\n2 kg\nRef price\n60 cr"
+PASS READ ONLY chip kept  got="READ ONLY"
+PASS craft column head has no shortcut copy  got=""
+PASS double-click target row does not move items
+PASS craft hover: no shortcut copy  got="Recipe\nStone ore x2\nWater x1\nTime\n8 s\nTier\nT1\nCost\n-"
+PASS craft hover: recipe, time, tier, cost  got="Recipe\nStone ore x2\nWater x1\nTime\n8 s\nTier\nT1\nCost\n-"
+PASS click craft row -> craft detail
+PASS craft detail has RAW table and chain  got="Item\tNeed\tStorage\tCraft\tMissing\n\nStone ore\t2\t2\t-\t-\n\nWater ice\t1\t1\t-\t-\n\nWater\t1\t-\t1\t-\n\nCeramic\t1\t-\t1\t-"
+PASS craft detail has Craft button
+PASS double-click craft queues one Ceramic chain  got=["base/water:0/2:1.6","base/graphite:0/1:0.0","base/medkit:0/1:0.0","base/water:0/1:0.0","base/ceramic:0/1:0.0"]
+PASS double-click craft takes inputs (Stone ore -2)  got=[6,4]
+PASS craftable count drops after queue  got=["x3","x2"]
+PASS shift+click queues max Water  got=["x3",["base/water:0/2:1.6","base/graphite:0/1:0.0","base/medkit:0/1:0.0","base/water:0/1:0.0","base/ceramic:0/1:0.0","base/water:0/3:0.0"]]
+PASS after max, Water reads x0
+PASS double-click x0 craft row refuses (queue unchanged)
+PASS shift+click x0 craft row refuses
+PASS Fly 5 s advances the shared queue  got=["base/water:0/2:1.6","base/water:1/2:2.6"]
+PASS trader: site chip STATION T2
+PASS trader: station recipe Steel listed
+PASS trader: own verb Sell
+PASS Sell moves 1 and pays  got=[10,9,9897304,9897333]
+PASS trader target hover: Weight, Price, vs Ref  got="Weight\n1,200 kg\nPrice\n4 cr\nvs Ref\n0 %"
+PASS trader: target verb Buy
+PASS trader: craft RAW shows Buy column
+PASS owned: own verb Give
+PASS owned: target verb Take
+PASS no target: empty state shown
+PASS no target: empty state is concise  got="No target."
+PASS queue has no clock explanation  got="IN PROGRESS\nDone in\n40 s\nItem\tCount\tRun\t\n\nWater\t1/2\t\n\t\n\nGraphite\t0/1\tWaiting\t\n\nMedkit\t0/1\tWaiting\tCancel\n\nWater\t0/1\tWaiting\t\n\nCeramic\t0/1\tWaiting\tCancel\n\nWater\t0/3\tWaiting\tCancel"
+PASS no target: craft still listed
+PASS no target: queue still shown
+PASS no target: own verb Jettison
+PASS sub-kg mass shows decimals (PDC Each 0.2 kg)  got="Each 0.2 kg"
+PASS no target: Jettison moves 1 off the ship  got=[3000,2999]
+PASS filter applies to all three lists  got=["craft:base/ceramic","craft:base/graphite","craft:base/iron_plate","craft:base/silicon","craft:base/water"]
+PASS no shortcut or explanatory copy anywhere in game screen
+PASS no page errors  got=[]
+ALL PASS
