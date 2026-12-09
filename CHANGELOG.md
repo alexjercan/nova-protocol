@@ -267,6 +267,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Fixes
 
+- New Game: the role step keeps one size for every role, so Create stays in place. The role details scroll on their own bar. Before, a role's text resized the window and moved Create.
 - A text field types only keys pressed while it has the caret. Before, keys pressed with the interface open typed into the next field you clicked.
 - A Load resumes the moment you saved: a GOTO's detour corner, who last hit each hull, kill credit, Neutral grudges, the cheat mark, AI lance and bay cooldowns. Before, each reset on Load.
 - A Load also resumes a turret's wait to its next shot, the point-defence release grace, a follower's formation pace, a running hull strip and a hauler's flight leg. Before, each reset on Load.

@@ -103,7 +103,8 @@ const RANDOMIZE_SLOT_W: f32 = 130.0;
 /// window has room for it.
 const SEED_PREVIEW_H: f32 = 200.0;
 
-/// The lowest a preview shrinks to in a window too short for its step.
+/// The lowest the seed preview shrinks to in a window too short for the
+/// world step.
 const PREVIEW_MIN_H: f32 = 80.0;
 
 /// The space (px) kept between the modal and the top and bottom window edges.
@@ -111,6 +112,11 @@ const WORLD_SETUP_VIEW_MARGIN_PX: f32 = 8.0;
 
 /// The height of the hull's view on the role step.
 const HULL_PREVIEW_H: f32 = 150.0;
+
+/// The height of the role step's body, the role list beside the details.
+/// It is fixed, so no role's text resizes the modal or moves Create; the
+/// details scroll past it, and a short window shrinks it.
+const ROLE_BODY_H: f32 = 540.0;
 
 /// The folder saved worlds live in, or `None` when this system names none:
 /// Create and Load then refuse visibly and start nothing.
@@ -340,8 +346,9 @@ pub(crate) fn on_new_game(
                         width: percent(WORLD_SETUP_WIDTH_PCT),
                         max_width: px(WORLD_SETUP_MAX_W),
                         // A short window (720 px at 150%) is lower than the
-                        // steps: the previews give up height, so the head
-                        // and the button row stay in view.
+                        // steps: the seed preview gives up height and the
+                        // role body shrinks, so the head and the button row
+                        // stay in view.
                         max_height: percent(100),
                         padding: UiRect::all(px(PANEL_PAD_MENU)),
                         border: UiRect::all(px(theme::BORDER_W)),
@@ -552,8 +559,9 @@ fn spawn_role_step(
                 Node {
                     flex_direction: FlexDirection::Row,
                     column_gap: px(GAP_XL),
-                    // Goes under its content height in a short window; the
-                    // role lines scroll, so the button row stays in view.
+                    height: px(ROLE_BODY_H),
+                    // Goes under its height in a short window; the details
+                    // scroll, so the button row stays in view.
                     min_height: px(0),
                     ..default()
                 },
@@ -603,19 +611,26 @@ fn spawn_role_step(
                     }
                 });
                 body.spawn((
-                    Name::new("Start Role Details"),
-                    StartRoleDetails,
+                    Name::new("Start Role Details Row"),
                     Node {
-                        flex_direction: FlexDirection::Column,
-                        flex_grow: 1.0,
                         flex_basis: px(0),
-                        // Long role text wraps in the details instead of
-                        // widening the modal.
-                        min_width: px(0),
-                        min_height: px(0),
-                        ..button_stack()
+                        ..scroll_row()
                     },
-                ));
+                ))
+                .with_children(|row| {
+                    // Long role text wraps in the details instead of
+                    // widening the modal, and scrolls instead of growing it.
+                    row.spawn((
+                        Name::new("Start Role Details"),
+                        StartRoleDetails,
+                        Node {
+                            row_gap: button_stack().row_gap,
+                            ..scroll_column()
+                        },
+                        scroll_viewport(),
+                    ));
+                    row.spawn((Name::new("Start Role Details Scroll Bar"), scroll_bar()));
+                });
             });
         parent
             .spawn((
@@ -889,7 +904,7 @@ fn milestones(goal_title: &str) -> [String; 1] {
 pub(crate) fn refresh_start_role_details(
     mut commands: Commands,
     selections: Query<&SelectedStartRole, Changed<SelectedStartRole>>,
-    panes: Query<Entity, With<StartRoleDetails>>,
+    mut panes: Query<(Entity, &mut ScrollPosition), With<StartRoleDetails>>,
     roles: Res<GameStartRoles>,
     designs: Res<GameShipDesigns>,
     sections: Res<GameSections>,
@@ -898,9 +913,10 @@ pub(crate) fn refresh_start_role_details(
     let Some(selection) = selections.iter().next() else {
         return;
     };
-    let Ok(pane) = panes.single() else {
+    let Ok((pane, mut scroll)) = panes.single_mut() else {
         return;
     };
+    *scroll = ScrollPosition::default();
     commands.entity(pane).despawn_related::<Children>();
     // No role, no details: the empty list and the dead Create carry it.
     let Some(role) = selection.0.as_ref().and_then(|id| roles.get_role(id)) else {
@@ -923,7 +939,7 @@ pub(crate) fn refresh_start_role_details(
         })
         .collect();
     let cargo = if stock.is_empty() {
-        "empty hold".to_string()
+        "empty".to_string()
     } else {
         stock.join(", ")
     };
@@ -957,7 +973,8 @@ pub(crate) fn refresh_start_role_details(
                     "Start Role Hull Preview",
                     Node {
                         height: px(HULL_PREVIEW_H),
-                        min_height: px(PREVIEW_MIN_H),
+                        // The details scroll: the view keeps its height.
+                        flex_shrink: 0.0,
                         border: UiRect::all(px(theme::BORDER_W)),
                         ..default()
                     },
@@ -967,76 +984,57 @@ pub(crate) fn refresh_start_role_details(
             ));
         }
         details.spawn((Name::new("Start Role Details Separator"), divider()));
-        // Only the lines scroll: the role's name, text and hull view stay
-        // in view over them in a short window.
         details
-            .spawn((Name::new("Start Role Details Lines Row"), scroll_row()))
-            .with_children(|row| {
-                row.spawn((
-                    Name::new("Start Role Details Lines"),
-                    // The rows, then the lore under them: two parts, so the
-                    // control gap takes the place of the list-row gap.
-                    Node {
-                        row_gap: button_stack().row_gap,
-                        ..scroll_column()
-                    },
-                    scroll_viewport(),
-                ))
-                .with_children(|lines| {
-                    lines
-                        .spawn((
-                            Name::new("Start Role Details Rows"),
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                row_gap: px(GAP_S),
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ))
-                        .with_children(|lines| {
-                            for (label, value) in card {
-                                lines.spawn(detail_row(
-                                    "Start Role Details Hull Line",
-                                    label,
-                                    value,
-                                    UiColorType::TextBody,
-                                ));
-                            }
-                            lines.spawn(detail_row(
-                                "Start Role Details Credits",
-                                "Credits",
-                                cr_text(role.kit.credits),
-                                UiColorType::TextBody,
-                            ));
-                            lines.spawn(detail_row(
-                                "Start Role Details Kit",
-                                "Cargo",
-                                cargo,
-                                UiColorType::TextBody,
-                            ));
-                            for (index, step) in steps.into_iter().enumerate() {
-                                lines.spawn(detail_row(
-                                    "Start Role Details Milestone",
-                                    if index == 0 { "Milestones" } else { "" },
-                                    step,
-                                    UiColorType::TextBody,
-                                ));
-                            }
-                        });
-                    lines.spawn((
-                        Name::new("Start Role Details Lore"),
-                        UiText,
-                        Text::new(role.lore.clone()),
-                        TextFont {
-                            font_size: FontSize::Px(12.0),
-                            ..default()
-                        },
-                        TextColor(Color::NONE),
-                        ThemedText::new(UiColorType::TextMuted),
+            .spawn((
+                Name::new("Start Role Details Rows"),
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(GAP_S),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ))
+            .with_children(|lines| {
+                for (label, value) in card {
+                    lines.spawn(detail_row(
+                        "Start Role Details Hull Line",
+                        label,
+                        value,
+                        UiColorType::TextBody,
                     ));
-                });
-                row.spawn((Name::new("Start Role Details Scroll Bar"), scroll_bar()));
+                }
+                lines.spawn(detail_row(
+                    "Start Role Details Credits",
+                    "Credits",
+                    cr_text(role.kit.credits),
+                    UiColorType::TextBody,
+                ));
+                lines.spawn(detail_row(
+                    "Start Role Details Kit",
+                    "Cargo",
+                    cargo,
+                    UiColorType::TextBody,
+                ));
+                for (index, step) in steps.into_iter().enumerate() {
+                    lines.spawn(detail_row(
+                        "Start Role Details Milestone",
+                        if index == 0 { "Milestones" } else { "" },
+                        step,
+                        UiColorType::TextBody,
+                    ));
+                }
             });
+        details.spawn((
+            Name::new("Start Role Details Lore"),
+            UiText,
+            Text::new(role.lore.clone()),
+            TextFont {
+                font_size: FontSize::Px(12.0),
+                ..default()
+            },
+            TextColor(Color::NONE),
+            ThemedText::new(UiColorType::TextMuted),
+        ));
     });
 }
 
