@@ -1,58 +1,69 @@
 //! The TAB interface's Jobs pane: the jobs the player can take now, the
-//! jobs the player holds and the start role's goal, on one table panel
-//! beside the detail panel of the picked row.
+//! jobs the player holds and the start role's goal, on one table panel.
 //!
-//! The table panel holds three sections of the same column widths, each
-//! under its head, with no count. A section with no row keeps its head and
-//! its column heads.
+//! The panel holds three sections of the same column widths, each under its
+//! head and its column heads, with no count. A section with no row keeps
+//! both.
 //!
 //! - Available: the standing hail offer ([`Encounters::offer`]) first, then,
 //!   docked at a living station that offers Jobs, each offer of its board
 //!   the player neither holds nor completed and whose window has not passed.
 //!   The head names the board's station. Columns: Type (kind icon and name),
-//!   Job, Time left (bar and minutes), Reward, Ship needs: the part the job
-//!   asks of the hull ([`plan_job_hull_fit`]), red while the hull lacks it.
-//! - Assigned: every held job. Progress is the `have / need` bar, its count
-//!   red while short. Hand in at names the station or the caller, tagged
-//!   `here` while the player is docked there.
-//! - Goal: the start role's goal steps in chain order ([`GoalProgress`]),
-//!   with no column heads. The head names the role. A paid step and a later step are muted; the current step
-//!   ([`open_objectives`]) has a lit code. The last column reads when a
-//!   step was paid, else `Anywhere`: a step hands in from anywhere. A role
-//!   with no goal has no Goal section.
+//!   Job, Time left (bar and minutes), Reward.
+//! - Assigned: every held job. Columns: Type, Job (its `JOB-n` and title),
+//!   Progress, Reward. Progress is the `have / need` bar, its count red
+//!   while short and its hover where to get the item (a ship recipe, a
+//!   charted station's stock); a `Done` chip once only the hand-in is left
+//!   ([`Jobs::is_ready`]), docked or not.
+//! - Goal: headed by the goal's title, the start role's goal steps in chain
+//!   order ([`GoalProgress`]). Columns: Step (the `GOAL-n` code), Goal (the
+//!   step's line), Progress, Reward. A paid step and a later step are muted;
+//!   the current step ([`open_objectives`]) has a lit code. A role with no
+//!   goal has no Goal section.
 //!
-//! One row is picked at a time ([`JobsRuntime`]). With none, or one no
-//! longer shown, the first row is picked; with no row at all the detail
-//! panel shows the page's counts. The detail panel reads the picked row:
-//! its head and kind, its bar, its key values, where to get a short item
-//! (a ship recipe, a charted station's stock), then its verbs at the foot.
-//! A job's key values stand in one order for every kind: Reward (the total
-//! only), Sector, From, Hand in at for a held job, then the kind's own
-//! lines, so a pick of another kind moves no common line. An offer has no
-//! Hand in at: it is the poster, which From already names. The verbs:
+//! A Job cell ends in `...` when the title does not fit; its hover reads the
+//! title whole.
 //!
-//! - A job, offered or held: Show on map.
-//! - A goal step: none.
+//! A row is picked only by its press, by its X or by the Map's Jobs verb
+//! ([`JobsRuntime`]). The pick lights the row and goes when the row goes.
 //!
-//! Accept, Hand in and Drop are kit icon buttons at the end of their own
-//! row, not in the detail, so the verb sits beside the job it acts on.
-//! Owner-directed for Jobs only. Each hover reads the credits the press
-//! moves:
+//! Every row ends in the verbs column, the same width in each section: a
+//! Map box, the row's verb, then the X's box, each [`ICON_BUTTON_PX`] wide.
 //!
-//! - An offer's Accept, a check: `Pays <reward> cr`.
-//! - A held job's Hand in and the current goal step's, a check: `Pays
-//!   <reward> cr`.
-//! - A board offer's Drop, an X: `Costs <fee> cr`.
-//! - The hail offer's Decline and a held job's Drop, an X: `Costs 0 cr`.
+//! - Map, a sector mark with the hover `Show on map`, on an offer or a held
+//!   job about a body: the wreck, the hauler, the caller or the hull
+//!   ([`Job::located_body`]). It opens the Map's Sectors view on the cell
+//!   that body was generated in, the cell selected ([`MapRuntime::chart_show`]),
+//!   and lights a held job's row there ([`MapRuntime::chart_job`]). A
+//!   procurement, an offer whose target is gone and a goal step have no
+//!   Map: none has a body to find.
+//! - Accept, a check, on an offer: no hover while it works; while refused,
+//!   why, such as `Needs a docking section` or `Cargo too small: needs 120 kg,
+//!   has 100 kg`. Disabled while the hull lacks a part, tagged `GONE` when
+//!   the target is gone.
+//! - On a held station job, Hand in, a green credit claim with no hover,
+//!   once [`plan_job_hand_in`] allows it. Until then, while the work is left
+//!   or the player is docked elsewhere, a station mark with the hover `Hand
+//!   in at <station>` opens the Sectors view with the hand-in station
+//!   selected, or its cell while the chart has not found it. Done and docked
+//!   there but refused, it reads the refusal: `NO FUNDS` while the station
+//!   cannot pay, `FULL` while the reward would overflow the balance, each
+//!   with its hover.
+//! - On a held hail job, the claim once [`plan_hail_hand_in`] allows it,
+//!   docked with the caller, or `FULL` while the reward would overflow the
+//!   balance ([`plan_hail_pay`]). Away from the caller the box is empty:
+//!   its Map finds it.
+//! - On the current goal step, the claim once its line is met, or `FULL`
+//!   while its reward would overflow the balance. A paid step reads when it
+//!   was paid, muted.
+//! - The X: on a board offer, the paid Drop, hover `Discard <fee> cr`; on
+//!   the hail offer, Decline, and on a held job, Drop, each hover `Costs 0
+//!   cr`.
 //!
-//! A verb that cannot work is hidden, disabled or tagged by its
-//! [`VerbGate`], and a disabled icon keeps its hover: Accept is disabled
-//! while the hull lacks a part (Ship needs shows which) and tagged `GONE`
-//! when the target is gone; a board offer's Drop is disabled while the fee
-//! is short; Hand in is hidden away from the hand-in place, disabled while
-//! the count is short and tagged `NO FUNDS` when the station cannot pay.
-//! Show on map opens the Map's chart view on the job's mark
-//! ([`MapRuntime::chart_show`]).
+//! A board offer's paid Drop asks with Back in Accept's place and Confirm in
+//! the X's, under the pointer that pressed the X; Back puts the X back in
+//! the same place. A held job's Drop asks with Confirm in Hand in's place
+//! and Back in the X's.
 //!
 //! A goal step's Hand in raises a [`GoalHandInCommand`];
 //! [`apply_goal_hand_ins`] plans it with [`plan_goal_hand_in`], pays the
@@ -98,18 +109,17 @@
 //! fee and no confirm. Both raise a [`HailAnswerCommand`], which the open
 //! world's encounter director answers; its [`HailAnswered`] plays the one
 //! cue. The accept, by the press or by the dock with the caller, moves the
-//! offer to Assigned. A hail job names its caller as target and hand-in: the dock
-//! with that hull does and pays it. While that dock holds, its row is tagged
-//! `here` and Hand in shows ([`plan_hail_hand_in`]), disabled while a supply
-//! job's goods are short: the press raises the hand-in answer, so goods that
-//! came aboard after the clamp closed need no second dock. The paid line on
-//! the HUD plays that payout's sound.
+//! offer to Assigned. A hail job names its caller as target and hand-in: the
+//! dock with that hull does and pays it. While that dock holds and the goods
+//! are aboard, the claim shows ([`plan_hail_hand_in`]): the press raises the
+//! hand-in answer, so goods that came aboard after the clamp closed need no
+//! second dock. The paid line on the HUD plays that payout's sound.
 //!
 //! # Module layout
 //!
 //! | Module | Concern |
 //! | --- | --- |
-//! | `page` | The sections, their rows and the detail panel, as spawned. |
+//! | `page` | The sections and their rows, as spawned. |
 //!
 //! Touch this module when changing what the sections show, what gates an
 //! offer, or what a hand-in moves.
@@ -121,20 +131,18 @@ mod tests;
 use std::collections::BTreeSet;
 
 use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
-use nova_events::prelude::{
-    CreditChangeCauseType, GeneratedBodyId, JobDropCauseType, Meters, SectorCoord,
-};
+use nova_events::prelude::{CreditChangeCauseType, GeneratedBodyId, JobDropCauseType, SectorCoord};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::CraftStations;
 use nova_sound::prelude::*;
 use nova_ui::{prelude::*, screen::drive_wheel_scroll};
 use nova_world_base::prelude::{record_merit, PlayerHull};
 
-use self::page::{spawn_detail, spawn_sections};
+use self::page::spawn_sections;
 use crate::{
     hull::StationSite,
     icons::{InterfaceIcons, JobIconType},
-    map::{job_cell, MapChartMarkType, MapRuntime},
+    map::{MapChartMarkType, MapRuntime},
     pane::{ActionCue, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
 };
 
@@ -143,16 +151,14 @@ pub mod prelude {
     pub use super::{
         GoalHandInCommand, JobAcceptCommand, JobHandInCommand, JobsRuntime, GOAL_HAND_IN,
         JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX,
-        JOBS_DETAIL, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
-        JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_PREFIX, JOB_REFRESH_PREFIX,
-        JOB_SHOW_ON_MAP,
+        JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOBS_PANE, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
+        JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX,
+        JOB_HAND_IN_PREFIX, JOB_MAP_PREFIX, JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
     };
 }
 
-/// The `Name` of the pane's body: the table panel and the detail panel.
+/// The `Name` of the pane's body: the table panel.
 pub const JOBS_PANE: &str = "JobsPane";
-/// The `Name` of the detail panel.
-pub const JOBS_DETAIL: &str = "JobsDetail";
 /// The `Name` of the Available section.
 pub const JOBS_AVAILABLE: &str = "JobsAvailable";
 /// The `Name` of the Assigned section.
@@ -169,10 +175,19 @@ pub const JOBS_GOAL_STEP_PREFIX: &str = "JobsGoalStep-";
 /// The `Name` prefix of an Available row's Accept icon: `JobAccept-<row>`,
 /// the row's index as in [`JOBS_AVAILABLE_ROW_PREFIX`].
 pub const JOB_ACCEPT_PREFIX: &str = "JobAccept-";
-/// The `Name` prefix of an Assigned row's Hand in icon: `JobHandIn-<row>`,
+/// The `Name` prefix of an Available row's Map icon: `JobOfferMap-<row>`,
+/// the row's index as in [`JOBS_AVAILABLE_ROW_PREFIX`].
+pub const JOB_OFFER_MAP_PREFIX: &str = "JobOfferMap-";
+/// The `Name` prefix of an Assigned row's Map icon: `JobMap-<row>`, the
+/// row's index as in [`JOBS_ASSIGNED_ROW_PREFIX`].
+pub const JOB_MAP_PREFIX: &str = "JobMap-";
+/// The `Name` prefix of an Assigned row's hand-in station mark:
+/// `JobHandInAt-<row>`, the row's index as in [`JOBS_ASSIGNED_ROW_PREFIX`].
+pub const JOB_HAND_IN_AT_PREFIX: &str = "JobHandInAt-";
+/// The `Name` prefix of an Assigned row's Hand in claim: `JobHandIn-<row>`,
 /// the row's index as in [`JOBS_ASSIGNED_ROW_PREFIX`].
 pub const JOB_HAND_IN_PREFIX: &str = "JobHandIn-";
-/// The `Name` of the current goal step's Hand in icon, at the end of its
+/// The `Name` of the current goal step's Hand in claim, at the end of its
 /// Goal row.
 pub const GOAL_HAND_IN: &str = "GoalHandIn";
 /// The `Name` prefix of an Assigned row's Drop icon: `JobDrop-<row>`, the
@@ -187,8 +202,6 @@ pub const JOB_ASK_BACK: &str = "JobAskBack";
 pub const JOB_ASK_CONFIRM: &str = "JobAskConfirm";
 /// The `Name` of the hail offer row's Decline icon.
 pub const JOB_HAIL_DECLINE: &str = "JobHailDecline";
-/// The `Name` of the detail's Show on map.
-pub const JOB_SHOW_ON_MAP: &str = "JobShowOnMap";
 
 /// A request to accept the posted job `id` off the docked station's board,
 /// raised by Accept on a board offer.
@@ -245,16 +258,16 @@ pub(crate) enum JobsPickType {
 
 /// What the Jobs pane shows beyond the records: the picked row, the drop
 /// that waits for its confirm and the result cue. Kept while the interface
-/// is closed, like the pane itself. [`update_jobs_pane`] moves a pick no
-/// row shows to the first row, and clears an ask for a job no longer held
-/// or offered, or not picked.
+/// is closed, like the pane itself. [`update_jobs_pane`] clears a pick no
+/// row shows, and an ask for a job no longer held or offered, or not
+/// picked.
 #[derive(Resource, Default, Debug)]
 pub struct JobsRuntime {
-    /// The row the detail panel reads.
+    /// The lit row, picked by its press, its X or the Map's Jobs verb.
     pub(crate) picked: Option<JobsPickType>,
-    /// The held job whose Drop was pressed: the detail asks Confirm or Back.
+    /// The held job whose Drop was pressed: its row asks Confirm or Back.
     pub(crate) confirm_drop: Option<JobId>,
-    /// The board offer whose Drop was pressed: the detail asks Confirm or
+    /// The board offer whose Drop was pressed: its row asks Confirm or
     /// Back.
     pub(crate) confirm_refresh: Option<JobId>,
     /// The last command result's sound.
@@ -279,14 +292,6 @@ pub(crate) struct JobsPaneMarker;
 /// The table panel's scroll container: the three sections.
 #[derive(Component)]
 pub(crate) struct JobsSections;
-
-/// The detail panel.
-#[derive(Component)]
-pub(crate) struct JobsDetail;
-
-/// A node the mouse wheel scrolls while the pointer is over it.
-#[derive(Component)]
-pub(crate) struct JobsScroll;
 
 /// A row of a section: a press picks it.
 #[derive(Component, Clone, Debug)]
@@ -345,15 +350,16 @@ pub(crate) struct JobRefreshButton {
 #[derive(Component, Clone, Copy, Debug)]
 pub(crate) struct GoalHandInButton(pub(crate) usize);
 
-/// Show on map: the mark it opens the chart on, and the held job whose row
-/// it lights there; none for an offer, whose mark is its poster.
+/// A row's Map or hand-in station mark: the mark it opens the Sectors view
+/// on, and the held job whose row it lights there; none for an offer and
+/// for the station.
 #[derive(Component, Clone, Debug)]
 pub(crate) struct JobShowOnMap {
     pub(crate) mark: MapChartMarkType,
     pub(crate) job: Option<JobId>,
 }
 
-/// Build the Jobs pane body: the table panel and the detail panel.
+/// Build the Jobs pane body: the table panel, alone in its page row.
 pub(crate) fn jobs_body(body: &mut ChildSpawnerCommands) {
     body.spawn((JobsPaneMarker, Name::new(JOBS_PANE), page_split()))
         .with_children(|split| {
@@ -364,7 +370,6 @@ pub(crate) fn jobs_body(body: &mut ChildSpawnerCommands) {
                 ))
                 .with_child((
                     JobsSections,
-                    JobsScroll,
                     Node {
                         flex_grow: 1.0,
                         min_height: px(0),
@@ -376,14 +381,6 @@ pub(crate) fn jobs_body(body: &mut ChildSpawnerCommands) {
                     ScrollPosition::default(),
                     Hovered::default(),
                 ));
-            split.spawn((
-                JobsDetail,
-                JobsScroll,
-                Name::new(JOBS_DETAIL),
-                detail_panel(Overflow::scroll_y()),
-                ScrollPosition::default(),
-                Hovered::default(),
-            ));
         });
 }
 
@@ -442,40 +439,13 @@ pub(crate) fn station_name(chart: &Chart, id: &GeneratedBodyId) -> String {
         .map_or_else(|| id.to_string(), |summary| summary.name.clone())
 }
 
-/// Where the held `job` hands in, as its Assigned row and the Map read it: a
-/// hail job is paid docked with its caller, named while its encounter
-/// stands; any other job at the station it is sent to.
+/// Where the held `job` hands in, as the Map reads it: a hail job is paid
+/// docked with its caller, named while its encounter stands; any other job
+/// at the station it is sent to.
 pub(crate) fn hand_in_name(chart: &Chart, encounters: &Encounters, job: &Job) -> String {
     encounters
         .caller_name(&job.id)
         .map_or_else(|| station_name(chart, &job.target), str::to_string)
-}
-
-/// The distance from the player's cell to `to`, cell centre to cell centre:
-/// `this sector`, or `48 km`. `None` while the player's cell is unknown.
-fn cell_distance_text(from: Option<SectorCoord>, to: SectorCoord, edge: Meters) -> Option<String> {
-    let from = from?;
-    if from == to {
-        return Some("this sector".to_string());
-    }
-    let dx = f64::from(to.x - from.x);
-    let dy = f64::from(to.y - from.y);
-    let dz = f64::from(to.z - from.z);
-    let km = (dx * dx + dy * dy + dz * dz).sqrt() * f64::from(edge.get()) / 1_000.0;
-    Some(format!("{km:.0} km"))
-}
-
-/// What a job is about: the poster for a procurement, else the wreck, the
-/// hauler, the caller or the hull. A hail job's caller reads by its name,
-/// `hailer`.
-fn target_name(job: &Job, chart: &Chart, hailer: Option<&str>) -> String {
-    match &job.kind {
-        JobType::Procure { .. } => station_name(chart, &job.target),
-        JobType::Recover { wreck_name, .. } => wreck_name.clone(),
-        JobType::Escort { .. } => "Hauler".to_string(),
-        JobType::Distress { .. } | JobType::Supply { .. } => hailer.unwrap_or("Caller").to_string(),
-        JobType::Neutralize { hull_name, .. } => hull_name.clone(),
-    }
 }
 
 /// A job's leg as a list writes it: to the tenth of a kilometre under
@@ -502,91 +472,49 @@ fn ago_text(seconds: f64) -> String {
     }
 }
 
-/// The part of the hull a job asks for, as Ship needs reads it: the part
-/// the hull lacks when `refusal` names one, then red; else the part the
-/// kind always asks for, a docking section or a weapon, or `-` for a
-/// procurement, which asks only for hold room the hull has.
-fn ship_needs(kind: &JobType, refusal: Option<&JobHullRefusalType>) -> ShipNeeds {
-    let word = match refusal {
-        Some(JobHullRefusalType::HoldTooSmall { .. }) => "Hold",
-        Some(JobHullRefusalType::NoClamp) => "Docking",
-        Some(JobHullRefusalType::NoWeapon) => "Weapon",
-        None => match kind {
-            JobType::Procure { .. } => "-",
-            JobType::Recover { .. } | JobType::Distress { .. } | JobType::Supply { .. } => {
-                "Docking"
-            }
-            JobType::Escort { .. } | JobType::Neutralize { .. } => "Weapon",
-        },
-    };
-    ShipNeeds {
-        word,
-        short: refusal.is_some(),
-    }
-}
-
-/// One key value of the detail panel: `label`, then `value` and its dim
-/// `unit` (none when empty), red while `short`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct KvLine {
-    pub(crate) label: String,
-    pub(crate) value: String,
-    pub(crate) unit: String,
-    pub(crate) short: bool,
-}
-
-impl KvLine {
-    /// A line with no unit that is never short.
-    fn plain(label: impl Into<String>, value: impl Into<String>) -> Self {
-        Self::unit(label, value, "")
-    }
-
-    /// A line with a unit that is never short.
-    fn unit(label: impl Into<String>, value: impl Into<String>, unit: &str) -> Self {
-        Self {
-            label: label.into(),
-            value: value.into(),
-            unit: unit.to_string(),
-            short: false,
-        }
-    }
+/// The cell a row's Map opens on: the cell the body the job is about was
+/// generated in. None for a procurement, which is about no body.
+fn objective_cell(job: &Job) -> Option<SectorCoord> {
+    job.located_body().map(|body| body.origin)
 }
 
 /// How Accept answers a refused accept: hidden where the offer cannot be
-/// taken, tagged when its target is gone.
-fn accept_gate(refusal: &JobAcceptRefusalType) -> VerbGate {
+/// taken, tagged when its target is gone. The second value is the hover of
+/// an Accept that shows: the refusal.
+fn accept_gate(refusal: &JobAcceptRefusalType) -> (VerbGate, String) {
     match refusal {
         JobAcceptRefusalType::NotDocked
         | JobAcceptRefusalType::NotPostedHere
         | JobAcceptRefusalType::AlreadyHeld
         | JobAcceptRefusalType::AlreadyDone
-        | JobAcceptRefusalType::Expired => VerbGate::Hidden,
-        JobAcceptRefusalType::TargetGone => VerbGate::Tagged("GONE"),
+        | JobAcceptRefusalType::Expired => (VerbGate::Hidden, String::new()),
+        JobAcceptRefusalType::TargetGone => {
+            (VerbGate::Tagged("GONE"), "The target is gone".to_string())
+        }
     }
+}
+
+/// How Accept answers a hull that cannot do the job: disabled, its hover
+/// the part the hull lacks.
+fn hull_gate(refusal: &JobHullRefusalType) -> (VerbGate, String) {
+    let hint = match refusal {
+        JobHullRefusalType::HoldTooSmall { need_g, have_g } => format!(
+            "Cargo too small: needs {}, has {}",
+            kg_text(*need_g),
+            kg_text((*have_g).into())
+        ),
+        JobHullRefusalType::NoClamp => "Needs a docking section".to_string(),
+        JobHullRefusalType::NoWeapon => "Needs a weapon section".to_string(),
+    };
+    (VerbGate::Disabled, hint)
 }
 
 /// How Accept answers a refused hail accept: the board's own answers, and
-/// disabled while the hull lacks a part, which Ship needs shows red.
-fn hail_gate(refusal: &HailAcceptRefusalType) -> VerbGate {
+/// disabled while the hull lacks a part.
+fn hail_gate(refusal: &HailAcceptRefusalType) -> (VerbGate, String) {
     match refusal {
         HailAcceptRefusalType::Accept(refusal) => accept_gate(refusal),
-        HailAcceptRefusalType::Hull(_) => VerbGate::Disabled,
-    }
-}
-
-/// How Hand in answers a refused hand-in: hidden away from the hand-in
-/// station (the `here` tag marks it), disabled while the work or the hold
-/// is short (the Progress count shows it), tagged when the station cannot
-/// pay.
-fn hand_in_gate(refusal: &JobHandInRefusalType) -> VerbGate {
-    match refusal {
-        JobHandInRefusalType::NotDocked | JobHandInRefusalType::WrongStation { .. } => {
-            VerbGate::Hidden
-        }
-        JobHandInRefusalType::ShortItems { .. }
-        | JobHandInRefusalType::NotDone
-        | JobHandInRefusalType::CreditOverflow => VerbGate::Disabled,
-        JobHandInRefusalType::StationCannotPay { .. } => VerbGate::Tagged("NO FUNDS"),
+        HailAcceptRefusalType::Hull(refusal) => hull_gate(refusal),
     }
 }
 
@@ -603,27 +531,20 @@ fn offer_refresh_gate(refusal: &JobOfferRefreshRefusalType) -> VerbGate {
     }
 }
 
-/// The gate of Accept on a board offer whose accept [`plan_board_accept`]
-/// judged `plan`: disabled while the hull lacks a part, which Ship needs
-/// shows red.
-fn board_listing(plan: Result<(), BoardAcceptRefusalType>) -> VerbGate {
+/// The gate and the hover of Accept on a board offer whose accept
+/// [`plan_board_accept`] judged `plan`: disabled while the hull lacks a
+/// part. A ready Accept has no hover.
+fn board_listing(plan: Result<(), BoardAcceptRefusalType>) -> (VerbGate, String) {
     match plan {
-        Err(BoardAcceptRefusalType::Hull(_)) => VerbGate::Disabled,
+        Err(BoardAcceptRefusalType::Hull(refusal)) => hull_gate(&refusal),
         Err(BoardAcceptRefusalType::Accept(refusal)) => accept_gate(&refusal),
-        Ok(()) => VerbGate::Ready,
+        Ok(()) => (VerbGate::Ready, String::new()),
     }
 }
 
 /// What a board offer reads where the minutes left go, for an offer with
 /// no window: a scenario's posting.
 const NO_WINDOW_TEXT: &str = "open";
-
-/// The Ship needs cell: the part's word and whether the hull lacks it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ShipNeeds {
-    pub(crate) word: &'static str,
-    pub(crate) short: bool,
-}
 
 /// One Available row: a board offer or the standing hail offer.
 #[derive(Clone, Debug, PartialEq)]
@@ -637,9 +558,13 @@ pub(crate) struct AvailableRow {
     /// no window: a full bar and [`NO_WINDOW_TEXT`].
     pub(crate) time_left: (f32, String),
     pub(crate) reward_cr: u64,
-    pub(crate) needs: ShipNeeds,
+    /// The cell the row's Map opens on ([`objective_cell`]); none for a
+    /// procurement and while the target is gone.
+    pub(crate) objective: Option<SectorCoord>,
     /// The gate of the row's Accept.
     pub(crate) accept: VerbGate,
+    /// The hover of the row's Accept: why it refuses, empty while it works.
+    pub(crate) accept_hint: String,
     /// The gate of the row's X: Decline on the hail offer, else the paid
     /// Drop, hidden away from the board and on a visit posting.
     pub(crate) drop: VerbGate,
@@ -647,6 +572,34 @@ pub(crate) struct AvailableRow {
     pub(crate) hail: bool,
     /// Its paid Drop was pressed: the row asks Confirm or Back.
     pub(crate) asking: bool,
+}
+
+/// What a held job's verb box shows, from the hand-in plan
+/// ([`plan_job_hand_in`], [`plan_hail_hand_in`]).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum HandInSlotType {
+    /// The plan allows the hand-in: the claim.
+    Claim,
+    /// The work is left or the player is docked elsewhere: the hand-in
+    /// station's mark and its name.
+    Station {
+        mark: MapChartMarkType,
+        name: String,
+    },
+    /// Done and docked where it hands in, but refused: the refusal's word
+    /// and its hover.
+    Refused { word: &'static str, hint: String },
+    /// A hail job away from its caller or short of its goods: nothing, as
+    /// its Map finds the caller.
+    Empty,
+}
+
+/// The refusal of a hand-in whose reward would overflow the balance.
+fn balance_full() -> HandInSlotType {
+    HandInSlotType::Refused {
+        word: "FULL",
+        hint: "Your balance is full".to_string(),
+    }
 }
 
 /// One Assigned row: a held job.
@@ -667,13 +620,15 @@ pub(crate) struct AssignedRow {
     /// An item job short of its stack: the count reads red. A located job
     /// is never short: it waits on the work, not the hold.
     pub(crate) short: bool,
+    /// Where to get a short item ([`item_sources`]), one line each: the
+    /// Progress cell's hover. Empty with none.
+    pub(crate) sources: String,
     pub(crate) reward_cr: u64,
-    /// The station or the caller the job hands in at.
-    pub(crate) hand_in_at: String,
-    /// Docked there: the cell is tagged `here`.
-    pub(crate) here: bool,
-    /// The gate of the row's Hand in ([`hand_in_gate`]).
-    pub(crate) hand_in: VerbGate,
+    /// The cell the row's Map opens on ([`objective_cell`]); none for a
+    /// procurement.
+    pub(crate) objective: Option<SectorCoord>,
+    /// The verb box: the claim, the hand-in station or the refusal.
+    pub(crate) hand_in: HandInSlotType,
     /// A hail job: its Hand in answers the caller it is docked with.
     pub(crate) hail: bool,
     /// Its Drop was pressed: the row asks Confirm or Back.
@@ -681,15 +636,14 @@ pub(crate) struct AssignedRow {
 }
 
 /// Where a goal step stands in its chain.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum GoalStepStateType {
     /// Handed in at this play time.
     Paid(f64),
-    /// The first step not paid: its Hand in is enabled once `ready`.
-    Current {
-        /// Its line is met.
-        ready: bool,
-    },
+    /// The first step not paid: the claim once its line is met,
+    /// [`balance_full`] while its reward would overflow the balance, else
+    /// [`HandInSlotType::Empty`].
+    Current { hand_in: HandInSlotType },
     /// After the current step.
     Later,
 }
@@ -702,8 +656,6 @@ pub(crate) struct GoalStepRow {
     pub(crate) line: GoalLine,
     pub(crate) reward_cr: u32,
     pub(crate) state: GoalStepStateType,
-    /// The last column: `Paid` and when ([`ago_text`]), else `Anywhere`.
-    pub(crate) place: String,
     /// When it was paid ([`ago_text`]), for a paid step.
     pub(crate) ago: Option<String>,
 }
@@ -711,21 +663,20 @@ pub(crate) struct GoalStepRow {
 /// The Goal section.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct GoalView {
-    /// The start role's name, for the head; empty outside an open world.
-    pub(crate) role: String,
-    /// The goal's heading, as the role authored it.
+    /// The goal's heading, as the role authored it: the section's head.
     pub(crate) title: String,
     pub(crate) steps: Vec<GoalStepRow>,
 }
 
 impl GoalView {
     /// The section for `progress` and `record` at play time `now`, the
-    /// current step as [`open_objectives`] lists it in `objectives`; `None`
-    /// with no goal.
+    /// current step as [`open_objectives`] lists it in `objectives`, its
+    /// reward added to the balance `own_cr`; `None` with no goal.
     fn of(
         progress: &GoalProgress,
         record: &GoalRecord,
         objectives: &[OpenObjectiveType],
+        own_cr: u32,
         now: f64,
     ) -> Option<Self> {
         if progress.is_empty() {
@@ -742,30 +693,33 @@ impl GoalView {
             .map(|(index, step)| {
                 let state = match (record.paid_at.get(index), current) {
                     (Some(at), _) => GoalStepStateType::Paid(*at),
-                    (None, Some((step, ready))) if step == index => {
-                        GoalStepStateType::Current { ready }
+                    (None, Some((current, ready))) if current == index => {
+                        GoalStepStateType::Current {
+                            hand_in: match ready {
+                                false => HandInSlotType::Empty,
+                                true if own_cr.checked_add(step.reward_cr).is_none() => {
+                                    balance_full()
+                                }
+                                true => HandInSlotType::Claim,
+                            },
+                        }
                     }
                     (None, _) => GoalStepStateType::Later,
                 };
-                let ago = match state {
-                    GoalStepStateType::Paid(at) => Some(ago_text(now - at)),
+                let ago = match &state {
+                    GoalStepStateType::Paid(at) => Some(ago_text(now - *at)),
                     GoalStepStateType::Current { .. } | GoalStepStateType::Later => None,
                 };
-                let place = ago
-                    .as_ref()
-                    .map_or_else(|| "Anywhere".to_string(), |ago| format!("Paid {ago}"));
                 GoalStepRow {
                     code: format!("GOAL-{}", index + 1),
                     line: step.line.clone(),
                     reward_cr: step.reward_cr,
                     state,
-                    place,
                     ago,
                 }
             })
             .collect();
         Some(Self {
-            role: progress.role.clone(),
             title: progress.title.clone(),
             steps,
         })
@@ -804,76 +758,25 @@ impl SectionsView {
     }
 }
 
-/// The bar under a detail head: its fill, its figure and unit, the figure
-/// red while `short`.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct DetailMeter {
-    pub(crate) fraction: f32,
-    pub(crate) value: String,
-    pub(crate) unit: String,
-    pub(crate) short: bool,
-}
-
-/// A picked job as the detail panel reads it.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct JobDetail {
-    pub(crate) id: JobId,
-    /// A held job's `JOB-n`; none for an offer.
-    pub(crate) code: Option<String>,
-    pub(crate) kind: &'static str,
-    pub(crate) title: String,
-    pub(crate) done: bool,
-    pub(crate) meter: DetailMeter,
-    pub(crate) lines: Vec<KvLine>,
-    /// Where to get a short item: one line per source.
-    pub(crate) sources: Vec<KvLine>,
-    /// The mark Show on map opens the chart on.
-    pub(crate) show: MapChartMarkType,
-}
-
-/// A picked goal step as the detail panel reads it.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct GoalDetail {
-    /// The step's index in the chain.
-    pub(crate) step: usize,
-    pub(crate) row: GoalStepRow,
-    pub(crate) role: String,
-    pub(crate) title: String,
-    /// How many steps the chain has.
-    pub(crate) steps: usize,
-}
-
-/// What the detail panel shows.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) enum DetailView {
-    /// No row to pick: the page's counts.
-    Summary {
-        available: usize,
-        assigned: usize,
-    },
-    Job(Box<JobDetail>),
-    Goal(GoalDetail),
-}
-
-/// The hover of an offer's Accept, a held job's Hand in and the current goal
-/// step's Hand in: the reward the press earns.
-pub(crate) fn accept_hint(reward_cr: u64) -> String {
-    format!("Pays {} cr", cr_digits(reward_cr))
-}
-
-/// The hover of a Drop or a Decline: the credits the press costs, `0` for
-/// a held job's Drop and the hail offer's Decline.
+/// The hover of a held job's Drop and the hail offer's Decline: the
+/// credits the press costs, which is `0` for both.
 pub(crate) fn cost_hint(cost_cr: u64) -> String {
     format!("Costs {} cr", cr_digits(cost_cr))
+}
+
+/// The hover of a board offer's paid Drop and its Confirm: the fee.
+pub(crate) fn discard_hint() -> String {
+    format!("Discard {} cr", cr_digits(JOB_OFFER_REFRESH_FEE_CR.into()))
 }
 
 /// The most of an item the sources list for a short job.
 const SOURCES_MAX: usize = 4;
 
-/// Where a short `item` comes from: each recipe in `aboard`, the ship
-/// recipes the player's research runs on board, that makes it, with the
-/// units the hold and the balance cover now, then each charted station whose
-/// last seen stock holds it, with the units it had.
+/// Where a short `item` comes from, one line each: each recipe in `aboard`,
+/// the ship recipes the player's research runs on board, that makes it,
+/// with the units the hold and the balance cover now (`Craft on your ship:
+/// 4 max`), then each charted station whose last seen stock holds it, with
+/// the units it had (`Vell Yard sells 12`).
 fn item_sources(
     item: &ItemDesignId,
     recipes: Option<&GameRecipes>,
@@ -881,7 +784,7 @@ fn item_sources(
     chart: &Chart,
     hold: Option<&ShipInventory>,
     own_cr: u32,
-) -> Vec<KvLine> {
+) -> Vec<String> {
     let crafted = recipes.into_iter().flat_map(|recipes| {
         recipes
             .iter()
@@ -891,12 +794,7 @@ fn item_sources(
                     craft_batches_max(recipe, CraftModeType::Ship, false, hold, own_cr)
                         * recipe.output_count()
                 });
-                KvLine {
-                    label: "Craft on your ship".to_string(),
-                    value: max.to_string(),
-                    unit: "max".to_string(),
-                    short: max == 0,
-                }
+                format!("Craft on your ship: {max} max")
             })
     });
     let stocked = chart.stations().iter().filter_map(|station| {
@@ -905,21 +803,17 @@ fn item_sources(
             .stock
             .iter()
             .find(|(each, count)| each == item && *count > 0)?;
-        Some(KvLine::unit(
-            format!("{} sells", summary.name),
-            count.to_string(),
-            "in stock",
-        ))
+        Some(format!("{} sells {count}", summary.name))
     });
     crafted.chain(stocked).take(SOURCES_MAX).collect()
 }
 
-/// Rebuild the sections and the detail panel whenever what they show
-/// changes: the board, the hail offer, the jobs, the hold, the hull, the
-/// dock, the clock, the role goal or the pick.
+/// Rebuild the sections whenever what they show changes: the board, the
+/// hail offer, the jobs, the hold, the hull, the dock, the clock, the role
+/// goal or the pick.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one system reading the catalog, the table, the chart, the jobs, the postings, the clock, the edge, the goal, the site, the hull, the boards, the targets, both balances and the pane"
+    reason = "one system reading the catalog, the table, the chart, the jobs, the postings, the clock, the goal, the site, the hull, the boards, the targets, both balances and the pane"
 )]
 #[expect(
     clippy::type_complexity,
@@ -935,12 +829,11 @@ fn update_jobs_pane(
         Option<Res<GameRecipes>>,
         CraftStations,
     ),
-    (chart, jobs, postings, clock, edge, progress, record, encounters): (
+    (chart, jobs, postings, clock, progress, record, encounters): (
         Res<Chart>,
         Res<Jobs>,
         Res<JobPostings>,
         Res<WorldClock>,
-        Option<Res<ChartSectorEdge>>,
         Res<GoalProgress>,
         Res<GoalRecord>,
         Res<Encounters>,
@@ -957,29 +850,22 @@ fn update_jobs_pane(
     q_parts: (
         Query<Entity, With<JobsPaneMarker>>,
         Query<Entity, With<JobsSections>>,
-        Query<Entity, With<JobsDetail>>,
     ),
-    mut built: Local<(Option<Entity>, Option<SectionsView>, Option<DetailView>)>,
+    mut built: Local<(Option<Entity>, Option<SectionsView>)>,
 ) {
-    let (q_pane, q_sections, q_detail) = q_parts;
+    let (q_pane, q_sections) = q_parts;
     let Ok(pane) = q_pane.single() else {
-        *built = (None, None, None);
+        *built = (None, None);
         return;
     };
     if built.0 != Some(pane) {
-        *built = (Some(pane), None, None);
+        *built = (Some(pane), None);
     }
     let (Some(items), Some(table)) = (items, table) else {
         return;
     };
-    let edge = edge.map(|edge| edge.0);
-    let player_cell = hull.cell(edge);
     let fit = hull.fit();
     let partner = jobs_partner(&site, &q_ids);
-    let place = |cell: SectorCoord| {
-        let distance = edge.and_then(|edge| cell_distance_text(player_cell, cell, edge));
-        (cell.to_string(), distance.unwrap_or_default())
-    };
     let now = clock.play_seconds;
     let rule = table.0.jobs;
     // The bar's share of the window `SlotPosting::remaining` counts down.
@@ -1013,8 +899,35 @@ fn update_jobs_pane(
         };
         plan_job_hand_in(job, hand_in_partner.as_ref(), hold, own_cr, &jobs).err()
     };
-    let station_hand_in_gate =
-        |job: &Job| hand_in_check(job).map_or(VerbGate::Ready, |refusal| hand_in_gate(&refusal));
+    // The station mark while the chart has found the station, else its
+    // cell, which the Sectors view selects whatever it holds.
+    let station_mark = |id: &GeneratedBodyId| {
+        if chart.station(id).is_some() {
+            MapChartMarkType::Station(id.clone())
+        } else {
+            MapChartMarkType::Cell(id.origin)
+        }
+    };
+    // The plan's refusal decides the box: the station stays until the work
+    // is done and the player is docked there, where only the station's
+    // purse or the player's balance can refuse.
+    let station_hand_in = |job: &Job| match hand_in_check(job) {
+        None => HandInSlotType::Claim,
+        Some(JobHandInRefusalType::StationCannotPay { have, .. }) => HandInSlotType::Refused {
+            word: "NO FUNDS",
+            hint: format!("The station holds {} cr", cr_digits(have.into())),
+        },
+        Some(JobHandInRefusalType::CreditOverflow) => balance_full(),
+        Some(
+            JobHandInRefusalType::NotDocked
+            | JobHandInRefusalType::WrongStation { .. }
+            | JobHandInRefusalType::ShortItems { .. }
+            | JobHandInRefusalType::NotDone,
+        ) => HandInSlotType::Station {
+            mark: station_mark(&job.target),
+            name: station_name(&chart, &job.target),
+        },
+    };
     // The paid Drop reads the fee and the shortfall off the same check order
     // as `apply_job_commands`.
     let offer_refresh = |job: &Job| -> VerbGate {
@@ -1038,12 +951,6 @@ fn update_jobs_pane(
         .err()
         .map_or(VerbGate::Ready, |refusal| offer_refresh_gate(&refusal))
     };
-    let needs = |job: &Job| {
-        ship_needs(
-            &job.kind,
-            plan_job_hull_fit(job, &items, fit).err().as_ref(),
-        )
-    };
 
     // The share and the minutes left of a hail offer's window.
     let hail_time_left = |offer: &EncounterOffer| {
@@ -1055,11 +962,14 @@ fn update_jobs_pane(
     };
     // First: its window is the shortest of the list.
     let hail = encounters.offer.as_ref();
-    let mut offers: Vec<(&Job, VerbGate, (f32, String))> = hail
+    let mut offers: Vec<(&Job, (VerbGate, String), (f32, String))> = hail
         .map(|offer| {
             let job = &offer.job;
             let gate = plan_hail_accept(job, &jobs, encounters.offer_expired(now), &items, fit)
-                .map_or_else(|refusal| hail_gate(&refusal), |()| VerbGate::Ready);
+                .map_or_else(
+                    |refusal| hail_gate(&refusal),
+                    |()| (VerbGate::Ready, String::new()),
+                );
             (job, gate, hail_time_left(offer))
         })
         .into_iter()
@@ -1107,8 +1017,10 @@ fn update_jobs_pane(
                 title: job.title(&items),
                 time_left: left.clone(),
                 reward_cr: job.reward.total_cr().into(),
-                needs: needs(job),
-                accept: accept.clone(),
+                objective: objective_cell(job)
+                    .filter(|_| job.spawns_target() || target_standing(job, &q_targets)),
+                accept: accept.0.clone(),
+                accept_hint: accept.1.clone(),
                 drop: if hail {
                     VerbGate::Ready
                 } else if postings.slot(&job.id).is_some() {
@@ -1126,23 +1038,37 @@ fn update_jobs_pane(
     // The body the hull is docked with, a caller's hull too: a hail job is
     // handed in there.
     let docked_body = hull.docked_with();
-    let hail_hand_in_gate =
-        |job: &Job| match hold.map(|hold| plan_hail_hand_in(job, docked_body, hold)) {
-            None => VerbGate::Hidden,
-            Some(Err(refusal)) => hand_in_gate(&refusal),
-            // A done hail job is held only while its reward would overflow the
-            // balance.
-            Some(Ok(())) if jobs.is_done(&job.id) => VerbGate::Disabled,
-            Some(Ok(())) => VerbGate::Ready,
-        };
-    let here = |job: &Job| {
-        if job.id.is_hail() {
-            docked_body == Some(&job.id.poster)
-        } else {
-            matches!(&partner, Some((_, _, station_id)) if *station_id == job.target)
+    // A done hail job is held only while its reward would overflow the
+    // balance; its goods may be gone, so its dock plan no longer allows it.
+    let hail_hand_in = |job: &Job| {
+        let allowed = jobs.is_done(&job.id)
+            || hold.is_some_and(|hold| plan_hail_hand_in(job, docked_body, hold).is_ok());
+        if !allowed {
+            return HandInSlotType::Empty;
+        }
+        match plan_hail_pay(job, own_cr.unwrap_or(0), true) {
+            Err(JobHandInRefusalType::CreditOverflow) => balance_full(),
+            _ => HandInSlotType::Claim,
         }
     };
-    let hand_in_at = |job: &Job| hand_in_name(&chart, &encounters, job);
+    let sources = |job: &Job, done: bool| {
+        let (JobType::Procure { item, count } | JobType::Supply { item, count, .. }) = &job.kind
+        else {
+            return String::new();
+        };
+        if done || hold.map_or(0, |hold| hold.count(item)) >= *count {
+            return String::new();
+        }
+        item_sources(
+            item,
+            recipes.as_deref(),
+            &crafts.ship_recipes(),
+            &chart,
+            hold,
+            own_cr.unwrap_or(0),
+        )
+        .join("\n")
+    };
     let assigned: Vec<AssignedRow> = jobs
         .held()
         .iter()
@@ -1160,13 +1086,13 @@ fn update_jobs_pane(
                 need,
                 done,
                 short: have < need && job.item_ids().next().is_some(),
+                sources: sources(job, done),
                 reward_cr: job.reward.total_cr().into(),
-                hand_in_at: hand_in_at(job),
-                here: here(job),
+                objective: objective_cell(job),
                 hand_in: if hail {
-                    hail_hand_in_gate(job)
+                    hail_hand_in(job)
                 } else {
-                    station_hand_in_gate(job)
+                    station_hand_in(job)
                 },
                 hail,
                 asking: false,
@@ -1175,7 +1101,7 @@ fn update_jobs_pane(
         .collect();
 
     let objectives = open_objectives(&chart, &jobs, Some(&items), hold, &progress, &record);
-    let goal = GoalView::of(&progress, &record, &objectives, now);
+    let goal = GoalView::of(&progress, &record, &objectives, own_cr.unwrap_or(0), now);
 
     let mut sections = SectionsView {
         board,
@@ -1184,16 +1110,17 @@ fn update_jobs_pane(
         goal,
         picked: None,
     };
+    // A pick stays only while its row shows: with no detail to fill, no
+    // row is picked for the player.
     let picks = sections.picks();
-    let picked = runtime
+    if runtime
         .picked
         .as_ref()
-        .filter(|pick| picks.contains(pick))
-        .or_else(|| picks.first())
-        .cloned();
-    if runtime.picked != picked {
-        runtime.picked.clone_from(&picked);
+        .is_some_and(|pick| !picks.contains(pick))
+    {
+        runtime.picked = None;
     }
+    let picked = runtime.picked.clone();
     let picked_job = match &picked {
         Some(JobsPickType::Job(id)) => Some(id),
         _ => None,
@@ -1220,166 +1147,7 @@ fn update_jobs_pane(
     for row in &mut sections.assigned {
         row.asking = runtime.confirm_drop.as_ref() == Some(&row.id);
     }
-    sections.picked.clone_from(&picked);
-
-    let detail = match &picked {
-        None => DetailView::Summary {
-            available: sections.available.len(),
-            assigned: sections.assigned.len(),
-        },
-        Some(JobsPickType::Goal(step)) => {
-            let goal = sections.goal.as_ref().expect("a goal pick is a shown row");
-            DetailView::Goal(GoalDetail {
-                step: *step,
-                row: goal.steps[*step].clone(),
-                role: goal.role.clone(),
-                title: goal.title.clone(),
-                steps: goal.steps.len(),
-            })
-        }
-        Some(JobsPickType::Job(id)) => {
-            let held = jobs.job(id);
-            let (job, offer) = match held {
-                Some(job) => (job, None),
-                None => {
-                    let (job, gate, left) = offers
-                        .iter()
-                        .find(|(job, _, _)| job.id == *id)
-                        .expect("a job pick is a shown row");
-                    (*job, Some((gate.clone(), left.clone())))
-                }
-            };
-            let done = jobs.is_ready(job, hold);
-            let hailer = encounters.caller_name(&job.id);
-            let (have, need) = jobs.progress(job, hold);
-            let item_count = match &job.kind {
-                JobType::Procure { item, count }
-                | JobType::Recover { item, count, .. }
-                | JobType::Supply { item, count, .. } => Some((item, *count)),
-                JobType::Escort { .. } | JobType::Distress { .. } | JobType::Neutralize { .. } => {
-                    None
-                }
-            };
-            let item_name = |item: &ItemDesignId| {
-                items
-                    .get(item)
-                    .map_or_else(|| item.to_string(), |design| design.name.clone())
-            };
-            let meter = match &offer {
-                Some((_, (share, minutes))) => DetailMeter {
-                    fraction: *share,
-                    value: minutes.clone(),
-                    unit: "left".to_string(),
-                    short: false,
-                },
-                None => DetailMeter {
-                    fraction: if need == 0 {
-                        0.0
-                    } else {
-                        have as f32 / need as f32
-                    },
-                    value: format!("{have} / {need}"),
-                    unit: String::new(),
-                    short: have < need && item_count.is_some(),
-                },
-            };
-            // The common lines first, in one order for every kind, so a
-            // pick of another kind moves none of them; the kind's own after.
-            let (cell, distance) = place(job_cell(job));
-            let mut lines = vec![
-                KvLine::unit("Reward", cr_digits(job.reward.total_cr().into()), "cr"),
-                KvLine::unit("Sector", cell, &distance),
-                if job.id.is_hail() {
-                    KvLine::unit("From", hailer.unwrap_or("Caller"), "hail")
-                } else {
-                    KvLine::unit("From", station_name(&chart, job.posted_by()), "board")
-                },
-            ];
-            if offer.is_none() {
-                lines.push(KvLine::unit(
-                    "Hand in at",
-                    hand_in_at(job),
-                    if here(job) { "docked" } else { "" },
-                ));
-            }
-            match &job.kind {
-                JobType::Procure { item, count } | JobType::Supply { item, count, .. } => {
-                    lines.push(KvLine::plain(
-                        job.kind.label(),
-                        format!("{count} {}", item_name(item)),
-                    ));
-                }
-                JobType::Recover {
-                    item,
-                    count,
-                    wreck_name,
-                    ..
-                } => {
-                    lines.push(KvLine::plain(
-                        job.kind.label(),
-                        format!("{count} {}", item_name(item)),
-                    ));
-                    lines.push(KvLine::plain("Wreck", wreck_name.clone()));
-                }
-                JobType::Escort {
-                    cargo_cr, raiders, ..
-                } => {
-                    lines.push(KvLine::plain(job.kind.label(), "Hauler"));
-                    lines.push(KvLine::unit("Cargo", cr_digits((*cargo_cr).into()), "cr"));
-                    lines.push(KvLine::plain("Raiders", raiders.to_string()));
-                }
-                // A board distress offer has no caller to name yet: its
-                // line would read the placeholder `Caller`, so it has none.
-                JobType::Distress { .. } if offer.is_some() && hailer.is_none() => {}
-                JobType::Distress { .. } | JobType::Neutralize { .. } => {
-                    lines.push(KvLine::plain(
-                        job.kind.label(),
-                        target_name(job, &chart, hailer),
-                    ));
-                }
-            }
-            if let Some((item, count)) = item_count {
-                let have = hold.map_or(0, |hold| hold.count(item));
-                lines.push(KvLine {
-                    short: have < count && !done,
-                    ..KvLine::plain("You have", have.to_string())
-                });
-            }
-            let sources = match item_count {
-                Some((item, count))
-                    if have < count && !done && !matches!(job.kind, JobType::Recover { .. }) =>
-                {
-                    item_sources(
-                        item,
-                        recipes.as_deref(),
-                        &crafts.ship_recipes(),
-                        &chart,
-                        hold,
-                        own_cr.unwrap_or(0),
-                    )
-                }
-                _ => Vec::new(),
-            };
-            let show = if offer.is_none() {
-                MapChartMarkType::Jobs(job_cell(job))
-            } else if chart.station(job.posted_by()).is_some() {
-                MapChartMarkType::Station(job.posted_by().clone())
-            } else {
-                MapChartMarkType::Cell(job.posted_by().origin)
-            };
-            DetailView::Job(Box::new(JobDetail {
-                id: job.id.clone(),
-                code: jobs.mark_code(&job.id),
-                kind: job.kind.name(),
-                title: job.title(&items),
-                done,
-                meter,
-                lines,
-                sources,
-                show,
-            }))
-        }
-    };
+    sections.picked = picked;
 
     if built.1.as_ref() != Some(&sections) {
         debug!(
@@ -1395,15 +1163,6 @@ fn update_jobs_pane(
                 .with_children(|scroll| spawn_sections(scroll, &sections, &icons));
         }
         built.1 = Some(sections);
-    }
-    if built.2.as_ref() != Some(&detail) {
-        if let Ok(panel) = q_detail.single() {
-            commands.entity(panel).despawn_children();
-            commands
-                .entity(panel)
-                .with_children(|panel| spawn_detail(panel, &detail));
-        }
-        built.2 = Some(detail);
     }
 }
 
@@ -1576,9 +1335,10 @@ fn on_job_refresh_button(
     }
 }
 
-/// Open the Map pane's chart view on the button's mark when it is
-/// activated, with the held job's row lit: the map takes the mark as it
-/// activates ([`MapRuntime::chart_show`], [`MapRuntime::chart_job`]).
+/// Open the Map pane's Sectors view on the button's mark, selected, when
+/// it is activated, with a held job's row lit: the map takes the mark as it
+/// activates ([`MapRuntime::chart_show`], [`MapRuntime::chart_job`]) and
+/// plays the one cue. The press is silent.
 fn on_show_on_map(
     activate: On<Activate>,
     q_button: Query<&JobShowOnMap>,
@@ -1594,12 +1354,12 @@ fn on_show_on_map(
     *pane = InterfacePaneType::Map;
 }
 
-/// Wheel-scroll the sections or the detail while the pointer is over it.
+/// Wheel-scroll the sections while the pointer is over them.
 fn scroll_jobs_pane(
     mut wheel: MessageReader<MouseWheel>,
     q_panel: Query<
         (&mut ScrollPosition, Option<&ComputedNode>, Option<&Hovered>),
-        With<JobsScroll>,
+        With<JobsSections>,
     >,
 ) {
     if !q_panel

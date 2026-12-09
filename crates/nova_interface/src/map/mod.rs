@@ -2,7 +2,7 @@
 //! player's chart, beside a short detail panel.
 //!
 //! The Local view reads the `MapContacts` model (player, allies, enemies,
-//! stations, asteroids, objective markers with live range and bearing). It
+//! stations, asteroids, objective markers with their live range). It
 //! renders a small schematic 3D scene, concentric distance rings and a
 //! central hub, through a dedicated [`Camera3d`] on its own `RenderLayers`
 //! into an offscreen image shown in the pane; the contacts ride on top as
@@ -18,12 +18,9 @@
 //! The detail panel reads the pick in either view ([`update_map_detail`]):
 //! a head led by the icon the map draws the pick with, an image well with a
 //! still of the picked body from the pick camera ([`film_map_pick`]) or the
-//! pick's icon when it has no live body to film, a few key values or
-//! the jobs of a job mark, and Open in rows that switch to the page that
-//! owns the thing with it picked; a station a civilization keeps links its
-//! Faction. With nothing picked, Sectors reads Objectives and Standing, read
-//! only: the Map holds no diplomacy verb, the Factions pane does. Local with
-//! nothing picked leaves the body empty.
+//! pick's icon when it has no live body to film, a few key values, and a
+//! Sectors cell's held jobs. With nothing picked the body is empty in either
+//! view. The Map holds no diplomacy verb; the Factions pane does.
 //!
 //! `map_goto` or Go to sets a flight
 //! [`Autopilot`](nova_ship::prelude::Autopilot) GOTO and the travel lock on
@@ -38,7 +35,7 @@
 //! sets a chart GOTO: the player ship wears a
 //! [`Waypoint`](nova_gameplay::prelude::Waypoint) and flies `GotoPos` at its
 //! mark, the frozen pose of a station out of the window or the cell centre,
-//! or a `Goto` of a live station at once. A job mark has no GOTO. A
+//! or a `Goto` of a live station at once. A job mark selects its cell. A
 //! mark that does not resolve plays the deny cue and sets nothing. The view
 //! tags the waypoint's label `GOTO` and draws no route; the Local view draws
 //! the `GotoPos` prediction like a `Goto`'s, and the panel names the
@@ -47,7 +44,7 @@
 //! `map_chart` or the switch swaps the Local scene for the Sectors view
 //! while a streamed world runs: the player's [`Chart`] of visited cells and
 //! found stations at cell scale, and one job mark per cell that holds a
-//! held [`Jobs`] entry or a posted job of a found station.
+//! held [`Jobs`] entry.
 //!
 //! # Module layout
 //!
@@ -56,9 +53,8 @@
 //! | `contacts` | The shared contact model. |
 //! | `app` | The pane's components, panel and overlay layout, and runtime state. |
 //! | `chart` | The Sectors view of the player's chart, its picking and its legend. |
-//! | `detail` | The detail panel body for a pick, or Sectors' Objectives and Standing. |
+//! | `detail` | The detail panel body for a pick. |
 //! | `picture` | The pick camera that films the picked body into the image well. |
-//! | `stance` | The read-only Standing rows. |
 //! | `scene` | The Local 3D scene, its camera, the projected blips and the panel foot. |
 
 mod app;
@@ -67,7 +63,6 @@ mod contacts;
 mod detail;
 mod picture;
 mod scene;
-mod stance;
 
 #[cfg(test)]
 mod tests;
@@ -79,7 +74,7 @@ use nova_hud::prelude::PreviewPlugin;
 use nova_sound::prelude::{SoundBank, UiSfx};
 
 pub use self::contacts::{MapContactKind, MapContacts};
-pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, picture::*, scene::*, stance::*};
+pub(crate) use self::{app::*, chart::*, contacts::*, detail::*, picture::*, scene::*};
 
 /// Glob-import surface: `use nova_interface::map::prelude::*`.
 pub mod prelude {
@@ -91,9 +86,7 @@ pub mod prelude {
         contacts::{MapContactKind, MapContacts},
         detail::{
             MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_MARK_JOBS, MAP_MARK_JOB_OPEN_PREFIX,
-            MAP_MARK_JOB_PREFIX, MAP_OBJECTIVES, MAP_OBJECTIVE_MET, MAP_OBJECTIVE_MILESTONE,
-            MAP_OPEN_FACTIONS, MAP_OPEN_JOBS, MAP_OPEN_JOB_PREFIX, MAP_OPEN_RESEARCH,
-            MAP_OPEN_SHIPS, MAP_OPEN_STATIONS, MAP_STANDING,
+            MAP_MARK_JOB_PREFIX,
         },
         map_radius_default, map_radius_max, map_ring_radii, map_spread,
         picture::MAP_PICTURE_CAMERA,

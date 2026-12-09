@@ -13,7 +13,7 @@
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: a neutralize job is posted and accepted` | a living station's board posts the kind; after the Accept click the job is held and its own raider stands under the poster's cell root, Enemy, the job's leg from the poster |
-//! | 2 | `outcome: the hand-in is refused until the neutralize job is done` | docked at the poster with the job held and picked, its row greys the Hand in button |
+//! | 2 | `outcome: the hand-in is refused until the neutralize job is done` | docked at the poster with the job held and picked, its row shows no Hand in claim, and `JobHandInAt-0` shows with the hover `Hand in at <station>` |
 //! | 3 | `outcome: the world marks the neutralize job done` | after the work the job is listed done while still held, and the kill list reads `Bounties handed in` 0 / 3 |
 //! | 4 | `outcome: the hand-in pays the neutralize job` | docked again, the Hand in click pays the reward from the station, lists the job completed, and the kill list reads `Bounties handed in` 1 / 3 |
 //!
@@ -25,9 +25,9 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! `NOVA_CAPTURE=1` also writes `job-neutralize-board.png` of the Jobs tab
-//! with the held job selected in the inspector, `job-neutralize-inspector-done.png`
-//! of the inspector with the job done before the hand-in, and
-//! `job-neutralize-done.png` after the hand-in.
+//! with the held job's row picked, `job-neutralize-inspector-done.png` of the
+//! done job's row before the hand-in, and `job-neutralize-done.png` after the
+//! hand-in.
 
 use bevy::prelude::*;
 use clap::Parser;

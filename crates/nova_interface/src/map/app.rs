@@ -38,9 +38,8 @@ pub(crate) struct MapPanelMarker;
 
 /// The detail panel's scrolling body, which
 /// [`update_map_detail`](super::update_map_detail) fills: the selection's
-/// head, key values and Open in rows, or with nothing picked in Sectors
-/// the Objectives and Standing sections. Local with nothing picked leaves
-/// it empty.
+/// head, image well, key values and a cell's held jobs. With nothing picked
+/// it is empty in either view.
 #[derive(Component)]
 pub(crate) struct MapPanelBodyMarker;
 
@@ -439,20 +438,20 @@ pub(crate) struct MapRuntime {
     pub(crate) chart: bool,
     /// The Y coordinate of the Sectors view's focused grid, in sector cells.
     pub(crate) chart_layer: i32,
-    /// The view a switch option, an Objectives row or a Show on map asked
-    /// for: `true` for Sectors. [`switch_map_view`](super::switch_map_view)
-    /// takes it on its next run.
+    /// The view a switch option or a Show on map asked for: `true` for
+    /// Sectors. [`switch_map_view`](super::switch_map_view) takes it on its
+    /// next run.
     pub(crate) view_requested: Option<bool>,
-    /// The cell, station or job mark selected in the Sectors view.
+    /// The cell or station selected in the Sectors view.
     pub(crate) chart_selected: Option<super::MapChartMarkType>,
     /// A mark to open the Sectors view on, selected, the next time the map
     /// owns the screen: the Jobs pane's Show on map. Taken with
     /// [`view_requested`](Self::view_requested) by
     /// [`switch_map_view`](super::switch_map_view).
     pub(crate) chart_show: Option<super::MapChartMarkType>,
-    /// The held job whose row the selected job mark lights: the Jobs pane's
+    /// The held job whose row the selected cell lights: the Jobs pane's
     /// Show on map sets it with [`chart_show`](Self::chart_show), and it
-    /// goes once the selection leaves the job mark that holds the job
+    /// goes once the selection leaves the cell that holds the job
     /// ([`manage_map_chart`](super::manage_map_chart)).
     pub(crate) chart_job: Option<nova_gameplay::prelude::JobId>,
     /// The Sectors view's scene root, while it stands.

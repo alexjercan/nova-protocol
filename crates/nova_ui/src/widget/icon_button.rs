@@ -4,8 +4,9 @@
 //!
 //! The glyph is muted at rest and lights in the primary ink on hover, on press
 //! and on keyboard focus. A [`IconButtonType::Delete`] lights in the danger
-//! colour instead, so red on the screen always means data goes. Focus also
-//! draws a 1px ring. An [`IconButtonArmed`] button shows lit at rest: its verb
+//! colour instead, so red on the screen always means data goes, and a
+//! [`IconButtonType::Claim`] lights in the nominal colour, at rest too. Focus
+//! also draws a 1px ring. An [`IconButtonArmed`] button shows lit at rest: its verb
 //! is the one a key runs now. Every icon button carries a [`Tooltip`]: a glyph alone
 //! does not say what it closes.
 //!
@@ -51,6 +52,10 @@ pub enum IconButtonType {
     Confirm,
     /// Deletes data. Lit in the danger colour.
     Delete,
+    /// Collects what finished work earns, such as a job's hand-in. Lit in
+    /// the nominal colour, at rest too, so a reward waiting reads at a
+    /// glance.
+    Claim,
 }
 
 /// The glyph span of an icon button.
@@ -167,7 +172,9 @@ fn icon_paint(theme: &ActiveUiTheme, kind: IconButtonType, state: IconState) -> 
     let lit = match kind {
         IconButtonType::Dismiss | IconButtonType::Confirm => UiColorType::Text,
         IconButtonType::Delete => UiColorType::Danger,
+        IconButtonType::Claim => UiColorType::Nominal,
     };
+    let armed = state.armed || kind == IconButtonType::Claim;
     let fill = if state.pressed {
         theme.color_alpha(lit, role.press_fill_alpha)
     } else if state.hovered {
@@ -176,7 +183,7 @@ fn icon_paint(theme: &ActiveUiTheme, kind: IconButtonType, state: IconState) -> 
         Color::NONE
     };
     IconPaint {
-        glyph: if state.hovered || state.pressed || state.focused || state.armed {
+        glyph: if state.hovered || state.pressed || state.focused || armed {
             theme.color(lit)
         } else {
             role.rest

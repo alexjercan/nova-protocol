@@ -20,11 +20,12 @@
 //! | `6` | jump 14 km on into open space |
 //!
 //! Try: `1`, then TAB > Jobs: the offer is the one row under Available, with
-//! its time left, reward and what the ship needs; the detail panel's Accept
-//! moves it to Assigned and Decline declines it. `5`, fly to the caller and dock (or dock without Accept:
+//! its time left and reward; the row's Accept
+//! moves it to Assigned and its Decline declines it. `5`, fly to the caller and dock (or dock without Accept:
 //! the dock takes the offer): the job pays its reward at once and the notice
 //! reads `JOB-1 PAID <reward> CR`. `2`, `5`, dock without the goods: the job
-//! is held under Assigned, and its row shows Hand in while the dock holds. `4`, `5`, fly in: within 1 km the `SIGNAL` chip
+//! is held under Assigned, and its row shows the claim while the dock holds
+//! and the goods are aboard. `4`, `5`, fly in: within 1 km the `SIGNAL` chip
 //! goes and the wreck stays to dock with. `3`, `5`: fight the raiders, or
 //! press `6` three times to leave them 30 km behind, which ends the ambush.
 //! The diagnostics panel (`F3`) reads the record: draws spent, travel
@@ -43,8 +44,8 @@
 //! Decline inside the pane, accepts it, reads it under Assigned, docks with the
 //! caller and reads the pay (the reward and no more, with no Station Control
 //! line); presses `1` again and docks with no Accept for the same pay;
-//! presses `2`, docks with the asked goods out of the hold, reads the held
-//! job's Hand in disabled, loads the goods and hands in for the pay; presses
+//! presses `2`, docks with the asked goods out of the hold, reads no claim on
+//! the held job's row, loads the goods and claims the pay; presses
 //! `2` again and declines the offer with Decline. `NOVA_CAPTURE=1` shoots
 //! `sandbox-encounter-signal.png`, `sandbox-encounter-ambush.png`,
 //! `sandbox-encounter-empty.png`, `sandbox-encounter-hail.png`,
@@ -348,7 +349,6 @@ mod smoke {
             pane::InterfacePaneType,
         },
     };
-    use nova_ui::prelude::VerbGate;
 
     use super::*;
 
@@ -627,16 +627,6 @@ mod smoke {
         })
     }
 
-    /// How the held row's Hand in answers a press, while the pane draws one.
-    fn hand_in_gate(world: &World) -> Option<VerbGate> {
-        let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
-        world
-            .try_query::<(&Name, &VerbGate)>()?
-            .iter(world)
-            .find(|(name, _)| name.as_str() == hand_in)
-            .map(|(_, gate)| gate.clone())
-    }
-
     fn open_the_jobs_tab(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         open_the_jobs_pane(script)
             .step("encounter sandbox: the pane lists the offer")
@@ -644,15 +634,6 @@ mod smoke {
                 ui_node_present(format!("{JOBS_AVAILABLE_ROW_PREFIX}0")),
                 frames(SETTLE_FRAMES),
             ))
-            .deadline(BEAT_SECS)
-            .add()
-            // The pick stays on the row it held before the hail came, so
-            // the walk picks the offer for its detail.
-            .step("encounter sandbox: select the offer row")
-            .on_enter(|world: &mut World| {
-                activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}0"))
-            })
-            .until(and(ui_node_present(offer_accept()), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()
     }
@@ -973,8 +954,8 @@ mod smoke {
             .step("encounter sandbox: the accepted job is under Assigned")
             .until(and(
                 the_split_lists(0, 1),
-                // In space the caller is not docked with: no Hand in.
-                when(|world| hand_in_gate(world) == Some(VerbGate::Hidden)),
+                // In space the caller is not docked with: no claim.
+                when(|world| ui_node_rect(world, &format!("{JOB_HAND_IN_PREFIX}0")).is_none()),
             ))
             .diagnose(describe)
             .deadline(BEAT_SECS)
@@ -1025,18 +1006,20 @@ mod smoke {
                         .held()
                         .iter()
                         .any(|job| job.id.is_hail() && !jobs.is_done(&job.id))
-                    && notice(world).contains("SHORT")
+                    && hud_notice_texts(world)
+                        .iter()
+                        .any(|line| line.contains("SHORT"))
                     && credits(world) == world.resource::<BalanceAtAccept>().0
             }))
             .diagnose(describe)
             .deadline(BEAT_SECS)
             .add();
         let script = open_the_jobs_pane(script)
-            .step("encounter sandbox: the held job's Hand in is disabled")
+            .step("encounter sandbox: the short held job has no claim")
             .until(and(
                 and(
                     the_split_lists(0, 1),
-                    when(|world| hand_in_gate(world) == Some(VerbGate::Disabled)),
+                    when(|world| ui_node_rect(world, &format!("{JOB_HAND_IN_PREFIX}0")).is_none()),
                 ),
                 frames(SETTLE_FRAMES),
             ))
@@ -1047,13 +1030,13 @@ mod smoke {
             .step("encounter sandbox: load the asked goods")
             .on_enter(load_the_asked_goods)
             .until(and(
-                when(|world| hand_in_gate(world) == Some(VerbGate::Ready)),
+                ui_node_present(format!("{JOB_HAND_IN_PREFIX}0")),
                 frames(SETTLE_FRAMES),
             ))
             .diagnose(describe)
             .deadline(BEAT_SECS)
             .add()
-            .step("encounter sandbox: click Hand in")
+            .step("encounter sandbox: click the claim")
             .on_enter(|world: &mut World| {
                 assert!(docked(world), "encounter sandbox: the dock still holds");
                 activate_named(world, &format!("{JOB_HAND_IN_PREFIX}0"));

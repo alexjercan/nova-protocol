@@ -192,7 +192,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
 - Repair is a recipe card: plates as xN, name and held on hover, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
-- The Jobs pane: Available, Assigned and Goal tables beside a detail panel with reward and places in one order. Row icons Accept, Hand in and Drop hover credits; a done job reads Done.
+- The Jobs pane: Available, Assigned and Goal tables. Rows open their sector or hand-in station on the Map, a refused Accept hovers why, and a ready hand-in shows a green credit.
 - A job hand-in plays its own payout sound, counts the pane head balance up with `+1,460` over the docked tags, and posts a silent `JOB-1 PAID 1,460 CR` HUD notice.
 - Phosphor draws every box square: buttons, fields, panels, windows, HUD chips and toggles. Hardware draws one 2 px corner on every box, down from 5 to 11 px, and its toggle is no longer a pill.
 - One spacing scale of 4, 8, 12, 16 and 20 px runs through menus, Tab panes, HUD and editor: buttons 8 px apart, groups 12 px, windows pad 20 px, HUD blocks sit 16 px from the screen edge.
@@ -213,13 +213,15 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The lock dwell ring keeps one 39 px size on any target and draws smooth edges. A root UiTheme now sets `progress_ring`: its `color` and `stroke` width.
 - The HUD and Map GOTO line is the predicted flight to the leg's arrival, for a helmed docked pair or a beacon too, and the Map zooms out to its end. Before, it ended 30 s out, then a straight guide.
 - Map chart GOTO: fly to a charted station or sector outside your window. A nav chip shows its code and range, the leg hands over to the station when it streams in, and saves keep it.
-- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, key values and Open in rows; Go to and Stop sit at its foot.
-- The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine. Open in Station shows only for the docked or an owned station.
-- Map Sectors draws stations and one job mark per sector with held or posted jobs; a pick lists each job and its state. The legend keys dead stations. Wreck, `JOB-n` and `STN-1 (3)` marks go.
+- Map: Local and Sectors views share one 3D scene, with a layer stepper in Sectors. A short detail heads a pick with its icon, code and name, then key values; Go to and Stop sit at its foot.
+- The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine.
+- Map Sectors draws stations in their relation tone and one job mark per sector with jobs you hold; the mark selects its sector. Wreck, `JOB-n` and `STN-1 (3)` marks go.
+- Map Sectors: a sector pick reads its coordinates, class and Distance and lists the jobs you hold there. With nothing picked the panel is empty: the Objectives and Relation blocks go.
+- Map Sectors fills a visited sector as Planets, Asteroids or Sparse in stronger tones.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
-- The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A cell, job mark, beacon or far station shows its icon.
-- Map: a body a held job marks reads `JOB-n` and heads its detail with the job, its Target and a Jobs row per job. Job mark rows read the code and open Jobs; Show on map lights the row.
+- The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A sector, beacon or far station shows its icon.
+- Map: a body a held job marks reads `JOB-n` and heads its detail with the job and its Target. A sector's job rows read the code and open Jobs; Show on map lights the row.
 - Map Reframe (T) clears the pick and centres the ship or station you control at the opening zoom. Before, it centred the pick.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
@@ -234,7 +236,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Production pane: a `+` row arms a slot buy; Confirm or a second click buys it if slot, price and balance still match. Esc, Cancel, another button, pane switch or close cancels it.
 - Map hints show Turn, Tilt and Reframe from your bindings. The Local/Sectors hint keeps its width when it switches.
 - Research pane: your tree, a separate line per need, panned by drag or scrollbar; a Queue overlay in node style. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
-- A Map Open in Research row for an owned station opens Research. The Stations hub shows an owned station's own Craft tier.
+- The Stations hub shows an owned station's own Craft tier.
 - Factions pane, the 8th tab: each civilization you have met with its relation, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
 - Inventory rows read icon, name and count; hover reads weight and prices. A narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the hold.
@@ -251,6 +253,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
 
+- Map Local detail reads Distance, a station's Relation and `NEUTRALIZED` on a neutralized ship, not Bearing.
 ### Audio & Visuals
 
 - Background music: 10 songs play by situation (menu, cruise, enemies near, combat, docked) with fades and gaps. Pause ducks it. A Load plays on the saved song from its place.

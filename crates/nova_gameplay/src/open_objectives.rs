@@ -1,7 +1,6 @@
 //! The open objectives of a world: what the player has to do now. One rule
-//! ([`open_objectives`]) feeds the Map's OBJECTIVES block, the Jobs pane's
-//! current goal step and the world save header, so the three never list
-//! different things.
+//! ([`open_objectives`]) feeds the Jobs pane's current goal step and the
+//! world save header, so the two never list different things.
 //!
 //! It reads the session resources as they stand: the held [`Jobs`], the
 //! [`Chart`] for the hand-in station codes, and the role goal's

@@ -1,7 +1,8 @@
 //! system_role_goals: a bounty hunter's charter starts standing, readies
 //! step 1 at three hand-ins, hands it in from the Jobs pane in flight for
 //! 3,000 cr, readies step 2 once a station is bought, hands it in for
-//! 10,000 cr to meet the charter, shows it in the Map, and survives the
+//! 10,000 cr to meet the charter, shows it met in the Jobs pane, and
+//! survives the
 //! leave save and a Load.
 //!
 //! Boots the shipped app (via [`editor_app`]), starts New Game on seed 10,
@@ -20,7 +21,7 @@
 //! FIXTURE STATE so the station is affordable, and buys it through the
 //! Stations pane's Buy station button. Step 2 reads ready; the range hands
 //! it in from the Jobs pane, checks the met stamp, reads the met charter in
-//! the Map's chart view, leaves to the main menu, reads the save through
+//! the Jobs pane's Goal section, leaves to the main menu, reads the save through
 //! [`open_world`], then loads it again and checks the live progress.
 //!
 //! | # | marker | claim |
@@ -30,7 +31,7 @@
 //! | 3 | `outcome: the goal step 1 hand-in pays 3,000 cr in flight` | undocked, with step 1's row `JobsGoalStep-0` picked, the Jobs pane's `GoalHandIn` raises the balance by 3,000 cr, fires `OnCreditsChanged` with cause `GoalReward` and `OnGoalStepHandedIn` with step 1, and stamps step 1 inside the play clock |
 //! | 4 | `outcome: buying a station readies goal step 2` | after the buy, step 2 reads `Stations owned 1 / 1`, current and ready, with one more `OnGoalStepDone` with step 2 |
 //! | 5 | `outcome: the goal step 2 hand-in meets the charter` | with step 2's row `JobsGoalStep-1` picked, the Jobs pane's `GoalHandIn` raises the balance by 10,000 cr with cause `GoalReward`; the goal is met at the second stamp, which does not move across two more frames |
-//! | 6 | `outcome: the map's chart view shows the charter met` | its Objectives section shows one row with the stamp as a clock face and no milestone row |
+//! | 6 | `outcome: the Jobs Goal shows the charter met` | the Jobs pane's Goal section reads `GOAL-1` and `GOAL-2` each `Paid <ago>`, and no row holds Hand in |
 //! | 7 | `outcome: the leave save keeps both paid steps` | `open_world` reads the same two stamps from the leave save |
 //! | 8 | `outcome: a load restores both paid steps` | after Load and a frame, the same stamps and met progress return |
 //!
@@ -41,8 +42,8 @@
 //! # look for: `role goals: PASS goal step 2 meets the charter` and
 //! #           `autopilot: cycle complete, no panic`
 //! ```
-//! `NOVA_CAPTURE=1` also writes `role-goals-charter.png` of the chart view
-//! with the met goal's Objectives section.
+//! `NOVA_CAPTURE=1` also writes `role-goals-charter.png` of the Jobs pane
+//! with the met goal's Goal section.
 
 use bevy::prelude::*;
 use clap::Parser;
@@ -54,7 +55,7 @@ use nova_protocol::prelude::*;
 #[command(
     about = "Start the bounty hunter, ready its kill list at three hand-ins and hand step 1 in \
              from the Jobs pane, buy a station and hand step 2 in to meet the charter, read it \
-             in the Map, and check it through a save and a Load. Autopilot-only correctness \
+             in the Jobs pane, and check it through a save and a Load. Autopilot-only correctness \
              range",
     long_about = None
 )]
@@ -134,7 +135,6 @@ mod walk {
     const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
     const LOAD_BUTTON: &str = "Load Button";
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
-    const MAP_TAB: &str = "InterfaceTabMap";
     const JOBS_TAB: &str = "InterfaceTabJobs";
     /// What each step's hand-in pays on every base role.
     const STEP_REWARDS_CR: [u32; 2] = [3_000, 10_000];
@@ -151,7 +151,7 @@ mod walk {
     const SETTLE_FRAMES: u32 = 10;
     /// The virtual clock's clamp on the software rasterizer.
     const WALK_CLOCK_SECS: f32 = 1.0;
-    /// The frame the capture path writes of the Sectors view's Objectives section.
+    /// The frame the capture path writes of the Jobs pane's met Goal section.
     const CHARTER_SHOT: &str = "role-goals-charter.png";
 
     /// What the chosen station was, the goal and credit events the walk
@@ -1008,46 +1008,48 @@ mod walk {
         info!("role goals: PASS goal step 2 meets the charter at {expected} s");
     }
 
-    /// Claim 6: the Sectors view's Objectives section holds the met goal's stamp
-    /// row in place of the current step.
-    fn assert_map_charter(world: &mut World) {
-        let expected = world
-            .resource::<GoalWatch>()
-            .met_at
-            .expect("role goals: the met stamp was captured");
-        let row = world
-            .query::<(Entity, &Name)>()
-            .iter(world)
-            .find(|(_, named)| named.as_str() == "MapObjectiveMet")
-            .map(|(entity, _)| entity)
-            .expect("role goals: the Objectives section holds the met row");
-        let mut q_children = world.query::<&Children>();
-        let mut q_text = world.query::<&Text>();
-        let mut open = vec![row];
-        let mut texts = Vec::new();
-        while let Some(entity) = open.pop() {
-            if let Ok(text) = q_text.get(world, entity) {
-                texts.push(text.0.clone());
+    /// Claim 6: the Jobs pane's Goal section shows every step paid and no
+    /// Hand in.
+    fn assert_jobs_charter(world: &mut World) {
+        let steps = world.resource::<GoalProgress>().steps.len();
+        let mut rows = Vec::new();
+        for index in 0..steps {
+            let row = world
+                .query::<(Entity, &Name)>()
+                .iter(world)
+                .find(|(_, named)| named.as_str() == format!("{JOBS_GOAL_STEP_PREFIX}{index}"))
+                .map(|(entity, _)| entity)
+                .unwrap_or_else(|| panic!("role goals: the Goal section lists step {}", index + 1));
+            let mut q_children = world.query::<&Children>();
+            let mut q_text = world.query::<&Text>();
+            let mut open = vec![row];
+            let mut texts = Vec::new();
+            while let Some(entity) = open.pop() {
+                if let Ok(text) = q_text.get(world, entity) {
+                    texts.push(text.0.clone());
+                }
+                if let Ok(children) = q_children.get(world, entity) {
+                    open.extend(children.iter());
+                }
             }
-            if let Ok(children) = q_children.get(world, entity) {
-                open.extend(children.iter());
-            }
+            let code = format!("GOAL-{}", index + 1);
+            assert!(
+                texts.contains(&code) && texts.iter().any(|text| text.starts_with("Paid ")),
+                "role goals: step {} reads {code} and Paid: {texts:?}",
+                index + 1
+            );
+            rows.push(texts);
         }
-        let met_row = play_time_text(expected);
         assert!(
-            texts.contains(&met_row),
-            "role goals: the met row reads the stamp {met_row}: {texts:?}"
-        );
-        assert!(
-            !named_node(world, "MapObjectiveMilestone"),
-            "role goals: a met role lists no milestone row"
+            !named_node(world, GOAL_HAND_IN),
+            "role goals: a met charter holds no Hand in"
         );
         nova_probe::probe_marker(
             world,
-            "outcome: the map's chart view shows the charter met",
-            serde_json::json!({ "stamp": met_row }),
+            "outcome: the Jobs Goal shows the charter met",
+            serde_json::json!({ "rows": rows }),
         );
-        info!("role goals: the Map chart view shows the met charter: {met_row}");
+        info!("role goals: the Jobs Goal shows the met charter: {rows:?}");
     }
 
     /// Read the leave save from disk and release its lock before the Load step.
@@ -1343,24 +1345,21 @@ mod walk {
             the_interface_shows(None),
         )
         .click_named(
-            "role goals: open Map pane",
-            MAP_TAB,
-            the_interface_shows(Some(InterfacePaneType::Map)),
+            "role goals: open the Jobs pane on the met charter",
+            JOBS_TAB,
+            and(
+                the_interface_shows(Some(InterfacePaneType::Jobs)),
+                ui_node_present(format!("{JOBS_GOAL_STEP_PREFIX}1")),
+            ),
             BEAT_SECS,
-        );
-        let script = tap(
-            script,
-            "chart key",
-            "map_chart",
-            ui_node_present("MapObjectiveMet"),
         )
-        .step("role goals: settle the objectives block")
-        .until(frames(6))
+        .step("role goals: settle the Goal section")
+        .until(frames(SETTLE_FRAMES))
         .add()
-        .step("role goals: assert the Map charter")
-        .on_enter(assert_map_charter)
+        .step("role goals: assert the Jobs charter")
+        .on_enter(assert_jobs_charter)
         .add()
-        .step("role goals: shoot the objectives block")
+        .step("role goals: shoot the Goal section")
         .on_enter(|world: &mut World| shoot(world, CHARTER_SHOT))
         .until(shot_written(CHARTER_SHOT))
         .deadline(BEAT_SECS)

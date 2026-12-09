@@ -1,24 +1,27 @@
 //! The Jobs pane's parts as spawned: the Available, Assigned and Goal
-//! sections of the table panel, each job row ending in its Accept, Hand in
-//! or Drop icon, the current goal step's in its Hand in, and the detail
-//! panel of the picked row.
+//! sections of the table panel, each row ending in its verbs column: the
+//! objective's Map, the row's verb and its X.
 
 use bevy::prelude::*;
-use nova_gameplay::prelude::{cr_digits, JOB_OFFER_REFRESH_FEE_CR};
+use nova_events::prelude::SectorCoord;
+use nova_gameplay::prelude::{cr_digits, JobId};
 use nova_ui::{prelude::*, theme::UiColorType};
 
 use super::{
-    accept_hint, cost_hint, on_goal_hand_in_button, on_hail_decline, on_job_button,
+    cost_hint, discard_hint, on_goal_hand_in_button, on_hail_decline, on_job_button,
     on_job_drop_button, on_job_refresh_button, on_job_row, on_show_on_map, AssignedRow,
-    AvailableRow, DetailMeter, DetailView, GoalDetail, GoalHandInButton, GoalStepRow,
-    GoalStepStateType, GoalView, HailDeclineButton, JobActionButton, JobAskStepType, JobDetail,
-    JobDropButton, JobListType, JobRefreshButton, JobRow, JobShowOnMap, JobsPickType, KvLine,
-    SectionsView, GOAL_HAND_IN, JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE,
-    JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_ASK_BACK,
-    JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_PREFIX, JOB_REFRESH_PREFIX,
-    JOB_SHOW_ON_MAP,
+    AvailableRow, GoalHandInButton, GoalStepRow, GoalStepStateType, GoalView, HailDeclineButton,
+    HandInSlotType, JobActionButton, JobAskStepType, JobDropButton, JobListType, JobRefreshButton,
+    JobRow, JobShowOnMap, JobsPickType, SectionsView, GOAL_HAND_IN, JOBS_ASSIGNED,
+    JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL,
+    JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_ASK_BACK, JOB_ASK_CONFIRM, JOB_DROP_PREFIX,
+    JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX, JOB_HAND_IN_PREFIX, JOB_MAP_PREFIX,
+    JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
 };
-use crate::icons::InterfaceIcons;
+use crate::{
+    icons::{ChartIconType, InterfaceIcons},
+    map::MapChartMarkType,
+};
 
 /// Width of the Type column: the kind icon and the widest name,
 /// `Neutralize`.
@@ -31,11 +34,10 @@ const BAR_COLUMN_PX: f32 = 160.0;
 const CELL_BAR_PX: f32 = 80.0;
 /// Width of the Reward column: six digits and the unit.
 const REWARD_PX: f32 = 110.0;
-/// Width of Ship needs, Hand in at, or when a step was paid.
-const LAST_PX: f32 = 140.0;
-/// Width of the verbs column: two icon buttons, room for a `GONE` tag
-/// before them, and the cell's sides.
-const VERBS_PX: f32 = 112.0;
+/// Width of the verbs column: three icon boxes, room for a `GONE` or
+/// `NO FUNDS` tag in the verb's place or a paid time such as `Paid 59 min
+/// ago`, and the cell's sides.
+const VERBS_PX: f32 = 160.0;
 
 /// The Available table's columns.
 const AVAILABLE_COLUMNS: &[TableColumn] = &[
@@ -43,7 +45,6 @@ const AVAILABLE_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Job", ColumnWidthType::Share(1.0)),
     TableColumn::new("Time left", ColumnWidthType::Px(BAR_COLUMN_PX)),
     TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX)).end(),
-    TableColumn::new("Ship needs", ColumnWidthType::Px(LAST_PX)),
     TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
 ];
 
@@ -53,24 +54,16 @@ const ASSIGNED_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Job", ColumnWidthType::Share(1.0)),
     TableColumn::new("Progress", ColumnWidthType::Px(BAR_COLUMN_PX)),
     TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX)).end(),
-    TableColumn::new("Hand in at", ColumnWidthType::Px(LAST_PX)),
     TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
 ];
 
-/// The Goal rows' columns: the same widths again, with no head.
+/// The Goal table's columns: the same widths again.
 const GOAL_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("", ColumnWidthType::Px(TYPE_PX)),
-    TableColumn::new("", ColumnWidthType::Share(1.0)),
-    TableColumn::new("", ColumnWidthType::Px(BAR_COLUMN_PX)),
-    TableColumn::new("", ColumnWidthType::Px(REWARD_PX)).end(),
-    TableColumn::new("", ColumnWidthType::Px(LAST_PX)),
+    TableColumn::new("Step", ColumnWidthType::Px(TYPE_PX)),
+    TableColumn::new("Goal", ColumnWidthType::Share(1.0)),
+    TableColumn::new("Progress", ColumnWidthType::Px(BAR_COLUMN_PX)),
+    TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX)).end(),
     TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
-];
-
-/// The detail's "Where to get it" rows: the source, then its figure.
-const SOURCE_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("", ColumnWidthType::Share(1.0)),
-    TableColumn::new("", ColumnWidthType::Px(96.0)).end(),
 ];
 
 /// Spawn the three sections into the table panel's scroll container.
@@ -120,7 +113,7 @@ pub(super) fn spawn_sections(
     if let Some(goal) = &view.goal {
         scroll
             .spawn((Name::new(JOBS_GOAL), block()))
-            .with_children(|section| spawn_goal(section, goal, picked));
+            .with_children(|section| spawn_goal(section, goal, picked, icons));
     }
 }
 
@@ -149,6 +142,17 @@ fn spawn_row<'a>(
     row
 }
 
+/// A hover a cell or a tag reads without taking the row's press.
+fn hover(hint: String) -> impl Bundle {
+    (
+        Tooltip(hint),
+        Pickable {
+            should_block_lower: false,
+            is_hoverable: true,
+        },
+    )
+}
+
 /// The Type cell: the kind's icon and its name.
 fn spawn_type_cell(
     cells: &mut ChildSpawnerCommands,
@@ -163,8 +167,17 @@ fn spawn_type_cell(
     });
 }
 
+/// The Job cell: the title, ending in `...` when it does not fit, its hover
+/// the title whole.
+fn spawn_title_cell(cells: &mut ChildSpawnerCommands, column: &TableColumn, title: String) {
+    cells
+        .spawn(table_cell(column))
+        .insert(hover(title.clone()))
+        .with_child(cell_title(title, CellInkType::Body));
+}
+
 /// A bar cell: the bar at [`CELL_BAR_PX`], then its figure, red while
-/// `short`.
+/// `short`, its hover `hint` unless empty.
 fn spawn_bar_cell(
     cells: &mut ChildSpawnerCommands,
     column: &TableColumn,
@@ -172,8 +185,13 @@ fn spawn_bar_cell(
     tone: UiColorType,
     value: String,
     short: bool,
+    hint: &str,
 ) {
-    cells.spawn(table_cell(column)).with_children(|cell| {
+    let mut cell = cells.spawn(table_cell(column));
+    if !hint.is_empty() {
+        cell.insert(hover(hint.to_string()));
+    }
+    cell.with_children(|cell| {
         cell.spawn(Node {
             width: px(CELL_BAR_PX),
             flex_shrink: 0.0,
@@ -219,9 +237,7 @@ fn spawn_available_row(
     )
     .with_children(|cells| {
         spawn_type_cell(cells, &cols[0], icons, row.icon, row.kind);
-        cells
-            .spawn(table_cell(&cols[1]))
-            .with_child(cell_text(row.title.clone(), CellInkType::Body));
+        spawn_title_cell(cells, &cols[1], row.title.clone());
         spawn_bar_cell(
             cells,
             &cols[2],
@@ -229,52 +245,76 @@ fn spawn_available_row(
             UiColorType::Text,
             row.time_left.1.clone(),
             false,
+            "",
         );
         spawn_reward_cell(cells, &cols[3], row.reward_cr);
         cells.spawn(table_cell(&cols[4])).with_children(|cell| {
-            match (row.needs.word, row.needs.short) {
-                (word, true) => {
-                    cell.spawn((
-                        text_toned(word, TextRole::Body, UiColorType::Danger),
-                        TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                        Pickable::IGNORE,
-                    ));
-                }
-                ("-", false) => {
-                    cell.spawn(cell_text("-", CellInkType::Dim));
-                }
-                (word, false) => {
-                    cell.spawn(cell_text(word, CellInkType::Body));
-                }
-            }
+            spawn_objective_map(
+                cell,
+                format!("{JOB_OFFER_MAP_PREFIX}{index}"),
+                row.objective,
+                None,
+                icons,
+            );
+            spawn_available_verbs(cell, index, row);
         });
-        cells
-            .spawn(table_cell(&cols[5]))
-            .with_children(|cell| spawn_available_verbs(cell, index, row));
     });
 }
 
-/// An Available row's verbs: Accept, then the X in its box. The X is the
-/// hail offer's Decline, at one press, or a board offer's paid Drop, which
-/// asks: Confirm takes Accept's place and Back the X's box. A paid Drop that
-/// cannot happen here, such as on a visit posting, is not spawned, and its
-/// box stays empty so every Accept stands in one column.
+/// The Map box: a sector mark that opens the Sectors view on `objective`,
+/// the cell selected and `job`'s row lit there, or an empty box with none,
+/// so every row's verb stands in one column.
+fn spawn_objective_map(
+    cell: &mut ChildSpawnerCommands,
+    name: String,
+    objective: Option<SectorCoord>,
+    job: Option<JobId>,
+    icons: &InterfaceIcons,
+) {
+    cell.spawn(icon_box()).with_children(|slot| {
+        let Some(objective) = objective else {
+            return;
+        };
+        slot.spawn((
+            Name::new(name),
+            icon_image_button(
+                IconButtonType::Confirm,
+                icons.chart(ChartIconType::Sector),
+                "Show on map",
+            ),
+            ButtonCueType::Owned,
+            JobShowOnMap {
+                mark: MapChartMarkType::Cell(objective),
+                job,
+            },
+        ))
+        .observe(on_show_on_map);
+    });
+}
+
+/// An Available row's verbs after its Map: Accept, then the X in its box.
+/// Accept's hover is its refusal, none while it works. The X is the hail
+/// offer's Decline, at one press, or a board offer's paid Drop, which asks:
+/// Back takes Accept's place and Confirm the X's box, so a second press
+/// where the first one was confirms. A paid Drop that cannot happen here,
+/// such as on a visit posting, is not spawned, and its box stays empty so
+/// every Accept stands in one column.
 fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &AvailableRow) {
     let id = &row.id;
-    let cost = cost_hint(if row.hail {
-        0
-    } else {
-        JOB_OFFER_REFRESH_FEE_CR.into()
-    });
     let step = |step| JobRefreshButton {
         step,
         id: id.clone(),
     };
     if row.asking {
-        spawn_confirm(cell, cost, row.drop.clone(), step(JobAskStepType::Confirm))
+        spawn_back(cell, step(JobAskStepType::Back)).observe(on_job_refresh_button);
+        cell.spawn(icon_box()).with_children(|slot| {
+            spawn_confirm(
+                slot,
+                discard_hint(),
+                row.drop.clone(),
+                step(JobAskStepType::Confirm),
+            )
             .observe(on_job_refresh_button);
-        cell.spawn(drop_box()).with_children(|slot| {
-            spawn_back(slot, step(JobAskStepType::Back)).observe(on_job_refresh_button);
         });
         return;
     }
@@ -283,7 +323,7 @@ fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Av
         icon_button(
             IconButtonType::Confirm,
             CHECK_GLYPH,
-            accept_hint(row.reward_cr),
+            row.accept_hint.clone(),
         ),
         ButtonCueType::Owned,
         row.accept.clone(),
@@ -297,11 +337,11 @@ fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Av
         },
     ))
     .observe(on_job_button);
-    cell.spawn(drop_box()).with_children(|slot| {
+    cell.spawn(icon_box()).with_children(|slot| {
         if row.hail {
             slot.spawn((
                 Name::new(JOB_HAIL_DECLINE),
-                icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost),
+                icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost_hint(0)),
                 ButtonCueType::Owned,
                 row.drop.clone(),
                 HailDeclineButton,
@@ -310,7 +350,7 @@ fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Av
         } else if row.drop != VerbGate::Hidden {
             slot.spawn((
                 Name::new(format!("{JOB_REFRESH_PREFIX}{index}")),
-                icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost),
+                icon_button(IconButtonType::Delete, CLOSE_GLYPH, discard_hint()),
                 ButtonCueType::Owned,
                 row.drop.clone(),
                 step(JobAskStepType::Ask),
@@ -320,11 +360,32 @@ fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Av
     });
 }
 
-/// An Assigned row's verbs: Hand in, then the X, Drop, in its box. Hand in
-/// is a check like an offer's Accept, gated by the row's hand-in plan and
-/// its hover the reward. Drop asks: Confirm takes Hand in's place and Back
-/// the box.
-fn spawn_assigned_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &AssignedRow) {
+/// The Hand in claim: a green credit, with no hover, as the Reward cell
+/// reads what it pays.
+fn claim(icons: &InterfaceIcons) -> impl Bundle {
+    (
+        icon_image_button(IconButtonType::Claim, icons.credit(), ""),
+        ButtonCueType::Owned,
+    )
+}
+
+/// A refused hand-in where its claim would stand: the refusal's `word`, not
+/// a button, with `hint` as its hover.
+fn spawn_refusal(cell: &mut ChildSpawnerCommands, word: &str, hint: &str) {
+    cell.spawn(tag(word, UiColorType::TextSecondary))
+        .insert(hover(hint.to_string()));
+}
+
+/// An Assigned row's verbs after its Map: the hand-in box, then the X,
+/// Drop, in its box. The hand-in box is the claim, the hand-in station's
+/// mark or the refusal's tag, or empty ([`HandInSlotType`]). Drop asks:
+/// Confirm takes the hand-in box's place and Back the X's box.
+fn spawn_assigned_verbs(
+    cell: &mut ChildSpawnerCommands,
+    index: usize,
+    row: &AssignedRow,
+    icons: &InterfaceIcons,
+) {
     let step = |step| JobDropButton {
         step,
         id: row.id.clone(),
@@ -339,27 +400,45 @@ fn spawn_assigned_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Ass
         )
         .observe(on_job_drop_button);
     } else {
-        cell.spawn((
-            Name::new(format!("{JOB_HAND_IN_PREFIX}{index}")),
-            icon_button(
-                IconButtonType::Confirm,
-                CHECK_GLYPH,
-                accept_hint(row.reward_cr),
-            ),
-            ButtonCueType::Owned,
-            row.hand_in.clone(),
-            JobActionButton {
-                list: if row.hail {
-                    JobListType::HailHeld
-                } else {
-                    JobListType::Held
-                },
-                id: row.id.clone(),
-            },
-        ))
-        .observe(on_job_button);
+        match &row.hand_in {
+            HandInSlotType::Claim => {
+                cell.spawn((
+                    Name::new(format!("{JOB_HAND_IN_PREFIX}{index}")),
+                    claim(icons),
+                    JobActionButton {
+                        list: if row.hail {
+                            JobListType::HailHeld
+                        } else {
+                            JobListType::Held
+                        },
+                        id: row.id.clone(),
+                    },
+                ))
+                .observe(on_job_button);
+            }
+            HandInSlotType::Station { mark, name } => {
+                cell.spawn((
+                    Name::new(format!("{JOB_HAND_IN_AT_PREFIX}{index}")),
+                    icon_image_button(
+                        IconButtonType::Confirm,
+                        icons.chart(ChartIconType::Station),
+                        format!("Hand in at {name}"),
+                    ),
+                    ButtonCueType::Owned,
+                    JobShowOnMap {
+                        mark: mark.clone(),
+                        job: None,
+                    },
+                ))
+                .observe(on_show_on_map);
+            }
+            HandInSlotType::Refused { word, hint } => spawn_refusal(cell, word, hint),
+            HandInSlotType::Empty => {
+                cell.spawn(icon_box());
+            }
+        }
     }
-    cell.spawn(drop_box()).with_children(|slot| {
+    cell.spawn(icon_box()).with_children(|slot| {
         if row.asking {
             spawn_back(slot, step(JobAskStepType::Back)).observe(on_job_drop_button);
         } else {
@@ -374,9 +453,10 @@ fn spawn_assigned_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Ass
     });
 }
 
-/// The box the X stands in, and Back after it while its drop asks, so the
-/// second press of a double click lands on Back.
-fn drop_box() -> Node {
+/// One icon's box in the verbs column. While a held job's Drop asks, Back
+/// stands in the X's box, so the second press of a double click lands on
+/// Back; while a board offer's paid Drop asks, its Confirm does.
+fn icon_box() -> Node {
     Node {
         width: px(ICON_BUTTON_PX),
         height: px(ICON_BUTTON_PX),
@@ -385,8 +465,7 @@ fn drop_box() -> Node {
     }
 }
 
-/// An ask's Confirm: the X lit red, its hover the credits it costs, gated
-/// as the X was.
+/// An ask's Confirm: the X lit red, its hover the X's, gated as the X was.
 fn spawn_confirm<'a>(
     cell: &'a mut ChildSpawnerCommands,
     cost: String,
@@ -431,10 +510,7 @@ fn spawn_assigned_row(
     )
     .with_children(|cells| {
         spawn_type_cell(cells, &cols[0], icons, row.icon, row.kind);
-        cells.spawn(table_cell(&cols[1])).with_child(cell_text(
-            format!("{}  {}", row.code, row.title),
-            CellInkType::Body,
-        ));
+        spawn_title_cell(cells, &cols[1], format!("{}  {}", row.code, row.title));
         if row.done {
             cells
                 .spawn(table_cell(&cols[2]))
@@ -447,18 +523,20 @@ fn spawn_assigned_row(
                 UiColorType::Text,
                 format!("{} / {}", row.have, row.need),
                 row.short,
+                &row.sources,
             );
         }
         spawn_reward_cell(cells, &cols[3], row.reward_cr);
         cells.spawn(table_cell(&cols[4])).with_children(|cell| {
-            cell.spawn(cell_text(row.hand_in_at.clone(), CellInkType::Body));
-            if row.here {
-                cell.spawn(tag("here", UiColorType::TextSecondary));
-            }
+            spawn_objective_map(
+                cell,
+                format!("{JOB_MAP_PREFIX}{index}"),
+                row.objective,
+                Some(row.id.clone()),
+                icons,
+            );
+            spawn_assigned_verbs(cell, index, row, icons);
         });
-        cells
-            .spawn(table_cell(&cols[5]))
-            .with_children(|cell| spawn_assigned_verbs(cell, index, row));
     });
 }
 
@@ -471,24 +549,20 @@ fn fraction(have: u64, need: u64) -> f32 {
     }
 }
 
-/// The Goal section: its head, then one row per step.
-fn spawn_goal(section: &mut ChildSpawnerCommands, goal: &GoalView, picked: Option<&JobsPickType>) {
-    spawn_block_header(section, "Goal", "", |slot| {
-        if !goal.role.is_empty() {
-            slot.spawn(head_label("Role"));
-            slot.spawn(tag(&goal.role, UiColorType::Text));
-        }
-    });
+/// The Goal section: the goal's title as its head, then its table of one
+/// row per step.
+fn spawn_goal(
+    section: &mut ChildSpawnerCommands,
+    goal: &GoalView,
+    picked: Option<&JobsPickType>,
+    icons: &InterfaceIcons,
+) {
+    section.spawn(block_header(goal.title.clone(), ""));
     section
-        .spawn(Node {
-            width: percent(100),
-            flex_direction: FlexDirection::Column,
-            flex_shrink: 0.0,
-            ..default()
-        })
+        .spawn(data_table(GOAL_COLUMNS, None))
         .with_children(|table| {
             for (index, step) in goal.steps.iter().enumerate() {
-                spawn_goal_row(table, index, step, picked);
+                spawn_goal_row(table, index, step, picked, icons);
             }
         });
 }
@@ -499,6 +573,7 @@ fn spawn_goal_row(
     index: usize,
     step: &GoalStepRow,
     picked: Option<&JobsPickType>,
+    icons: &InterfaceIcons,
 ) {
     let cols = GOAL_COLUMNS;
     let current = matches!(step.state, GoalStepStateType::Current { .. });
@@ -518,9 +593,7 @@ fn spawn_goal_row(
         cells
             .spawn(table_cell(&cols[0]))
             .with_child(cell_text(step.code.clone(), code));
-        cells
-            .spawn(table_cell(&cols[1]))
-            .with_child(cell_text(step.line.label.clone(), CellInkType::Body));
+        spawn_title_cell(cells, &cols[1], step.line.label.clone());
         let tone = if current {
             UiColorType::Text
         } else {
@@ -533,255 +606,48 @@ fn spawn_goal_row(
             tone,
             format!("{} / {}", step.line.have, step.line.need),
             false,
+            "",
         );
         spawn_reward_cell(cells, &cols[3], step.reward_cr.into());
         cells
             .spawn(table_cell(&cols[4]))
-            .with_child(cell_text(step.place.clone(), CellInkType::Body));
-        cells.spawn(table_cell(&cols[5])).with_children(|cell| {
-            if let GoalStepStateType::Current { ready } = step.state {
-                spawn_goal_hand_in(cell, index, ready, step.reward_cr);
-            }
-        });
+            .with_children(|cell| spawn_goal_verbs(cell, index, step, icons));
     });
 }
 
-/// The current goal step's Hand in: a check like an offer's Accept, its
-/// hover the reward, disabled until the step's line is met. The box after
-/// it stays empty, so it stands in the Hand in column of the jobs above.
-fn spawn_goal_hand_in(cell: &mut ChildSpawnerCommands, step: usize, ready: bool, reward_cr: u32) {
-    cell.spawn((
-        Name::new(GOAL_HAND_IN),
-        icon_button(
-            IconButtonType::Confirm,
-            CHECK_GLYPH,
-            accept_hint(reward_cr.into()),
-        ),
-        ButtonCueType::Owned,
-        if ready {
-            VerbGate::Ready
-        } else {
-            VerbGate::Disabled
-        },
-        GoalHandInButton(step),
-    ))
-    .observe(on_goal_hand_in_button);
-    cell.spawn(drop_box());
-}
-
-/// The column the detail's key values stack in.
-fn kv_list() -> Node {
-    Node {
-        flex_direction: FlexDirection::Column,
-        flex_shrink: 0.0,
-        ..default()
-    }
-}
-
-/// One key value: the figure and its unit, red while short.
-fn spawn_line(kv: &mut ChildSpawnerCommands, line: &KvLine) {
-    let mut value = if line.unit.is_empty() {
-        spawn_kv(kv, &line.label, text(line.value.clone(), TextRole::Value))
-    } else {
-        spawn_kv(kv, &line.label, value_unit(line.value.clone(), &line.unit))
-    };
-    if line.short {
-        value.insert(Short(true));
-    }
-}
-
-/// The bar under a detail head and its figure.
-fn spawn_meter(panel: &mut ChildSpawnerCommands, meter: &DetailMeter) {
-    panel
-        .spawn((
-            Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(metrics::GAP),
-                min_height: px(metrics::ROW_H),
-                flex_shrink: 0.0,
-                ..default()
+/// A Goal row's verbs: on the current step, the claim once its line is
+/// met or its refusal; on a paid step, when it was paid. The X's box after it stays empty,
+/// so the claim stands where an Assigned row's does.
+fn spawn_goal_verbs(
+    cell: &mut ChildSpawnerCommands,
+    index: usize,
+    step: &GoalStepRow,
+    icons: &InterfaceIcons,
+) {
+    match (&step.state, &step.ago) {
+        (
+            GoalStepStateType::Current {
+                hand_in: HandInSlotType::Refused { word, hint },
             },
-            Pickable::IGNORE,
-        ))
-        .with_children(|row| {
-            row.spawn(Node {
-                flex_grow: 1.0,
-                min_width: px(0),
-                align_items: AlignItems::Center,
-                ..default()
-            })
-            .with_child(bar(meter.fraction, UiColorType::Text));
-            let tone = if meter.short {
-                UiColorType::Danger
-            } else {
-                UiColorType::Text
-            };
-            row.spawn(value_unit_toned(meter.value.clone(), &meter.unit, tone));
-        });
-}
-
-/// Spawn the detail of `view` into the panel.
-pub(super) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &DetailView) {
-    match view {
-        DetailView::Summary {
-            available,
-            assigned,
-        } => {
-            panel.spawn(detail_head("Jobs", ""));
-            panel.spawn(kv_list()).with_children(|kv| {
-                spawn_line(kv, &KvLine::plain("Available", available.to_string()));
-                spawn_line(kv, &KvLine::plain("Assigned", assigned.to_string()));
-            });
-        }
-        DetailView::Job(job) => spawn_job_detail(panel, job),
-        DetailView::Goal(goal) => spawn_goal_detail(panel, goal),
-    }
-}
-
-/// A job's detail: head, bar, key values, sources, verbs.
-///
-/// The head is one line, not the wrapping [`detail_head`]: a title wider
-/// than the panel would push the kind tag off its right edge. The title
-/// gives up its width first and ends in `...`; its hover reads it whole.
-fn spawn_job_detail(panel: &mut ChildSpawnerCommands, job: &JobDetail) {
-    panel
-        .spawn((
-            Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(metrics::GAP),
-                min_height: px(metrics::CONTROL_H),
-                flex_shrink: 0.0,
-                ..default()
+            _,
+        ) => spawn_refusal(cell, word, hint),
+        (
+            GoalStepStateType::Current {
+                hand_in: HandInSlotType::Claim,
             },
-            Pickable::IGNORE,
-        ))
-        .with_children(|head| {
-            head.spawn((
-                Node {
-                    min_width: px(0),
-                    overflow: Overflow::clip(),
-                    ..default()
-                },
-                Tooltip(job.title.clone()),
-                Pickable {
-                    should_block_lower: false,
-                    is_hoverable: true,
-                },
+            _,
+        ) => {
+            cell.spawn((
+                Name::new(GOAL_HAND_IN),
+                claim(icons),
+                GoalHandInButton(index),
             ))
-            .with_child((
-                DetailName,
-                text_toned(job.title.clone(), TextRole::Title, UiColorType::Text),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                EllipsisText(job.title.clone()),
-            ));
-            if let Some(code) = &job.code {
-                head.spawn(detail_sub(code.clone()));
-            }
-            head.spawn(Node {
-                margin: UiRect::left(Val::Auto),
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(metrics::GAP),
-                flex_shrink: 0.0,
-                ..default()
-            })
-            .with_children(|end| {
-                end.spawn(tag(job.kind, UiColorType::Text));
-                if job.done {
-                    end.spawn(state_chip("Done", StateChipType::Working));
-                }
-            });
-        });
-    spawn_meter(panel, &job.meter);
-    panel.spawn(kv_list()).with_children(|kv| {
-        for line in &job.lines {
-            spawn_line(kv, line);
+            .observe(on_goal_hand_in_button);
         }
-    });
-    if !job.sources.is_empty() {
-        panel.spawn(block()).with_children(|block| {
-            block.spawn(block_header("Where to get it", ""));
-            let cols = SOURCE_COLUMNS;
-            for source in &job.sources {
-                block.spawn(table_row()).with_children(|cells| {
-                    cells
-                        .spawn(table_cell(&cols[0]))
-                        .with_child(cell_text(source.label.clone(), CellInkType::Body));
-                    let tone = if source.short {
-                        UiColorType::Danger
-                    } else {
-                        UiColorType::TextBody
-                    };
-                    cells
-                        .spawn(table_cell(&cols[1]))
-                        .with_child(value_unit_toned(source.value.clone(), &source.unit, tone));
-                });
-            }
-        });
+        (GoalStepStateType::Paid(_), Some(ago)) => {
+            cell.spawn(cell_text(format!("Paid {ago}"), CellInkType::Body));
+        }
+        _ => {}
     }
-    panel
-        .spawn(detail_verbs())
-        .with_children(|verbs| spawn_show_on_map(verbs, job));
-}
-
-/// Show on map, on the job's mark: the job detail's one verb. Accept, Hand
-/// in and Drop stand at the end of the job's row.
-fn spawn_show_on_map(verbs: &mut ChildSpawnerCommands, job: &JobDetail) {
-    verbs
-        .spawn((
-            Name::new(JOB_SHOW_ON_MAP),
-            JobShowOnMap {
-                mark: job.show.clone(),
-                job: job.code.as_ref().map(|_| job.id.clone()),
-            },
-            button(ButtonSpec::control("Show on map")),
-        ))
-        .observe(on_show_on_map);
-}
-
-/// A goal step's detail: head, bar and key values. The current step's Hand
-/// in stands at the end of its row.
-fn spawn_goal_detail(panel: &mut ChildSpawnerCommands, goal: &GoalDetail) {
-    let row = &goal.row;
-    panel
-        .spawn(detail_head(&row.line.label, &row.code))
-        .with_children(|head| {
-            head.spawn(tag("Goal", UiColorType::Text));
-            if matches!(row.state, GoalStepStateType::Paid(_)) {
-                head.spawn(state_chip("Paid", StateChipType::Off));
-            }
-        });
-    spawn_meter(
-        panel,
-        &DetailMeter {
-            fraction: fraction(row.line.have, row.line.need),
-            value: format!("{} / {}", row.line.have, row.line.need),
-            unit: String::new(),
-            short: false,
-        },
-    );
-    panel.spawn(kv_list()).with_children(|kv| {
-        spawn_line(
-            kv,
-            &KvLine::unit(
-                "Step",
-                (goal.step + 1).to_string(),
-                &format!("/ {}", goal.steps),
-            ),
-        );
-        spawn_line(kv, &KvLine::plain("Goal", goal.title.clone()));
-        if !goal.role.is_empty() {
-            spawn_line(kv, &KvLine::plain("Role", goal.role.clone()));
-        }
-        spawn_line(
-            kv,
-            &KvLine::unit("Reward", cr_digits(row.reward_cr.into()), "cr"),
-        );
-        match &row.ago {
-            Some(ago) => spawn_line(kv, &KvLine::plain("Paid", ago.clone())),
-            None => spawn_line(kv, &KvLine::plain("Hand in at", "Anywhere")),
-        }
-    });
+    cell.spawn(icon_box());
 }

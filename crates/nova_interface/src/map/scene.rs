@@ -416,7 +416,7 @@ pub(crate) fn map_input(
             } else {
                 let route = contacts
                     .player_frame()
-                    .and_then(|(player, from, _)| {
+                    .and_then(|(player, from)| {
                         let (autopilot, prediction) = q_route.get(player).ok()?;
                         matches!(
                             autopilot.action,
@@ -480,7 +480,7 @@ pub(crate) fn map_input(
     let goto_pressed = input.just_pressed("map_goto") || button_goto;
     let flying = contacts
         .player_frame()
-        .and_then(|(player, _, _)| match q_ship.get(player) {
+        .and_then(|(player, _)| match q_ship.get(player) {
             Ok((Some(autopilot), travel, waypoint)) => match autopilot.action {
                 AutopilotAction::Goto { target } => Some((player, Some(target), travel, waypoint)),
                 AutopilotAction::GotoPos { .. } if waypoint.is_some() => {
@@ -511,7 +511,7 @@ pub(crate) fn map_input(
     // The chart view selects by its own labels and flies to its own marks.
     if runtime.chart {
         if goto_pressed && !toggled {
-            if let Some((player, _, _)) = contacts.player_frame() {
+            if let Some((player, _)) = contacts.player_frame() {
                 let partner = q_docked
                     .get(player)
                     .ok()
@@ -555,7 +555,7 @@ pub(crate) fn map_input(
     // and the key on it is refused with the deny cue. The destination line
     // and the GOTO tag on the target show a set GOTO.
     if goto_pressed && !toggled {
-        if let (Some(sel), Some((player, _, _))) = (runtime.selected, contacts.player_frame()) {
+        if let (Some(sel), Some((player, _))) = (runtime.selected, contacts.player_frame()) {
             if let Some(contact) = list.iter().find(|c| c.entity == sel) {
                 if contact.kind != MapContactKind::OwnShip {
                     let partner = q_docked
@@ -609,9 +609,8 @@ pub(crate) fn waypoint_chart_mark(target: &WaypointTargetType) -> MapChartMarkTy
 /// The chart GOTO on `mark`. A live station flies a `Goto` of it with the
 /// travel lock on it at once; a station out of the window and a cell fly
 /// `GotoPos` at the mark [`waypoint_mark`] resolves. Either way the player
-/// ship wears the [`Waypoint`]. A job mark has no GOTO, the docked
-/// partner moves with the pair, and a mark that does not resolve is a broken
-/// chart: each plays the deny cue and sets nothing, and a fault logs why.
+/// ship wears the [`Waypoint`]. The docked partner moves with the pair,
+/// and a mark that does not resolve is a broken chart: each plays the deny cue and sets nothing, and a fault logs why.
 fn chart_goto(
     commands: &mut Commands,
     runtime: &mut MapRuntime,
@@ -626,10 +625,6 @@ fn chart_goto(
     let target = match mark {
         MapChartMarkType::Station(id) => WaypointTargetType::Station(id.clone()),
         MapChartMarkType::Cell(coord) => WaypointTargetType::Sector(*coord),
-        MapChartMarkType::Jobs(_) => {
-            runtime.cue.raise(ActionOutcomeType::Refused);
-            return;
-        }
     };
     let Some(edge) = world.edge.as_deref().copied() else {
         runtime.cue.raise(ActionOutcomeType::Refused);
@@ -875,7 +870,7 @@ pub(crate) fn project_map_route(
     // `to` is where the tag goes: the target's blip, or the mark. A GOTO on a
     // target the Map does not plot (a scenario beacon) has no tag, but its
     // route is still the predicted flight.
-    let flight = contacts.player_frame().and_then(|(player, from, _)| {
+    let flight = contacts.player_frame().and_then(|(player, from)| {
         let (autopilot, prediction, waypoint) = q_autopilot.get(player).ok()?;
         let to = match autopilot.action {
             AutopilotAction::Goto { target } => contacts
@@ -1288,11 +1283,11 @@ pub(crate) fn update_map_panel(
         .selected
         .and_then(|sel| list.iter().find(|c| c.entity == sel));
     let player = contacts.player_frame();
-    let waypoint = player.and_then(|(player, _, _)| q_waypoint.get(player).ok());
+    let waypoint = player.and_then(|(player, _)| q_waypoint.get(player).ok());
     // The player's GOTO: a `Goto` of a body, or a waypoint's `GotoPos` at
     // its mark. A `GotoPos` no waypoint names is a scenario's order, not a
     // GOTO the panel ends.
-    let goto_target = player.and_then(|(player, from, _)| match q_autopilot.get(player) {
+    let goto_target = player.and_then(|(player, from)| match q_autopilot.get(player) {
         Ok(Autopilot {
             action: AutopilotAction::Goto { target },
             ..
@@ -1360,10 +1355,10 @@ pub(crate) fn update_map_panel(
     // The docked partner moves with the pair, so a GOTO to it never closes.
     let partner = contacts
         .player_frame()
-        .and_then(|(player, _, _)| q_docked.get(player).ok())
+        .and_then(|(player, _)| q_docked.get(player).ok())
         .and_then(|docked| q_connections.get(docked.connection).ok());
     // The Sectors view flies to a station or a cell, and to nothing over a
-    // fixed scene; a job mark has no GOTO, nor has the docked partner.
+    // fixed scene, nor to the docked partner.
     let chart_flies = runtime.chart
         && edge.is_some()
         && match &runtime.chart_selected {

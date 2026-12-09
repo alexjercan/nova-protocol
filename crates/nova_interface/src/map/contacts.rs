@@ -152,10 +152,9 @@ pub struct MapContact {
     /// transforms. It crosses to meters where it is rendered, and the shared
     /// distance policy formats it from there.
     pub range: f32,
-    /// Bearing in the player's local frame: 0 dead ahead, +90 to starboard.
-    pub(crate) bearing_deg: f32,
-    /// Elevation ("mark") above/below the player's horizontal plane.
-    pub(crate) mark_deg: f32,
+    /// A ship that wears [`NeutralizedMarker`]. A spawned derelict does not:
+    /// it was never in a fight.
+    pub(crate) neutralized: bool,
 }
 
 impl MapContact {
@@ -165,13 +164,6 @@ impl MapContact {
     pub(crate) fn range_text(&self) -> String {
         nova_ui::units::distance(Meters::from_engine(self.range))
     }
-
-    /// The bearing and mark from the player ship, as the Bearing row reads
-    /// them. The own ship has neither.
-    pub(crate) fn bearing_text(&self) -> Option<String> {
-        (self.kind != MapContactKind::OwnShip)
-            .then(|| format!("{:03.0} mark {:+03.0}", self.bearing_deg, self.mark_deg))
-    }
 }
 
 /// Bundled queries that enumerate every plottable contact.
@@ -180,7 +172,12 @@ pub struct MapContacts<'w, 's> {
     pub(crate) player: Query<
         'w,
         's,
-        (Entity, &'static GlobalTransform, Option<&'static Name>),
+        (
+            Entity,
+            &'static GlobalTransform,
+            Option<&'static Name>,
+            Has<NeutralizedMarker>,
+        ),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     pub(crate) ships: Query<
@@ -194,6 +191,7 @@ pub struct MapContacts<'w, 's> {
             Option<&'static RetaliationTarget>,
             Option<&'static GeneratedBodyId>,
             Has<StationMarker>,
+            Has<NeutralizedMarker>,
         ),
         (With<SpaceshipRootMarker>, Without<PlayerSpaceshipMarker>),
     >,
@@ -291,12 +289,12 @@ impl MapContacts<'_, '_> {
         self.holds.iter().next()
     }
 
-    /// The player ship's entity, world position and orientation, if one exists.
-    pub(crate) fn player_frame(&self) -> Option<(Entity, Vec3, Quat)> {
-        self.player.iter().next().map(|(entity, gt, _)| {
-            let (_, rot, pos) = gt.to_scale_rotation_translation();
-            (entity, pos, rot)
-        })
+    /// The player ship's entity and world position, if one exists.
+    pub(crate) fn player_frame(&self) -> Option<(Entity, Vec3)> {
+        self.player
+            .iter()
+            .next()
+            .map(|(entity, gt, _, _)| (entity, gt.translation()))
     }
 
     /// The minted code for an entity. The own ship is always `SELF`; any
@@ -327,11 +325,11 @@ impl MapContacts<'_, '_> {
     /// [`ship_contact_kind`]) so labels never disagree with the rendered list.
     pub(crate) fn classified(&self) -> Vec<(Entity, MapContactKind, String)> {
         let mut out = Vec::new();
-        let player = self.player_frame().map(|(player, _, _)| player);
+        let player = self.player_frame().map(|(player, _)| player);
         if let Some(player) = player {
             out.push((player, MapContactKind::OwnShip, self.sort_key(player)));
         }
-        for (entity, _, _, allegiance, retaliation, _, station) in &self.ships {
+        for (entity, _, _, allegiance, retaliation, _, station, _) in &self.ships {
             // A station reads its chart code, so it takes no ship index.
             if station {
                 continue;
@@ -374,35 +372,20 @@ impl MapContacts<'_, '_> {
     /// The focus point the map orbits (the player, or the world origin).
     pub(crate) fn focus(&self) -> Vec3 {
         self.player_frame()
-            .map(|(_, pos, _)| pos)
+            .map(|(_, pos)| pos)
             .unwrap_or(Vec3::ZERO)
     }
 
-    /// Enumerate every contact with live range/bearing, own ship first. A
+    /// Enumerate every contact with its live range, own ship first. A
     /// contact waits for its minted code, so it shows on the pass after
     /// [`assign_map_contact_codes`] first sees it. A station shows at once.
     pub fn collect(&self) -> Vec<MapContact> {
-        let (player_entity, player_pos, player_rot) = match self.player_frame() {
-            Some(frame) => frame,
-            None => (Entity::PLACEHOLDER, Vec3::ZERO, Quat::IDENTITY),
-        };
-        let inv = player_rot.inverse();
-        let bearing = |world_pos: Vec3| -> (f32, f32, f32) {
-            let rel = world_pos - player_pos;
-            let range = rel.length();
-            // Player local frame: forward is -Z, starboard +X, up +Y.
-            let local = inv * rel;
-            let horiz = (local.x * local.x + local.z * local.z).sqrt();
-            let mut brg = local.x.atan2(-local.z).to_degrees();
-            if brg < 0.0 {
-                brg += 360.0;
-            }
-            let mark = local.y.atan2(horiz.max(f32::EPSILON)).to_degrees();
-            (range, brg, mark)
-        };
+        let (player_entity, player_pos) = self
+            .player_frame()
+            .unwrap_or((Entity::PLACEHOLDER, Vec3::ZERO));
 
         let mut contacts = Vec::new();
-        if let Some((_, _, name)) = self.player.iter().next() {
+        if let Some((_, _, name, neutralized)) = self.player.iter().next() {
             let name = name
                 .map(|n| n.as_str().to_string())
                 .unwrap_or_else(|| "NOVA".to_string());
@@ -418,13 +401,14 @@ impl MapContacts<'_, '_> {
                 name,
                 world_pos: player_pos,
                 range: 0.0,
-                bearing_deg: 0.0,
-                mark_deg: 0.0,
+                neutralized,
             });
         }
-        for (entity, gt, name, allegiance, retaliation, generated, station) in &self.ships {
+        for (entity, gt, name, allegiance, retaliation, generated, station, neutralized) in
+            &self.ships
+        {
             let world_pos = gt.translation();
-            let (range, brg, mark) = bearing(world_pos);
+            let range = world_pos.distance(player_pos);
             let stance = ship_contact_kind(
                 player_entity,
                 RelationParty {
@@ -474,8 +458,7 @@ impl MapContacts<'_, '_> {
                 name,
                 world_pos,
                 range,
-                bearing_deg: brg,
-                mark_deg: mark,
+                neutralized,
             });
         }
         for (entity, gt, marker) in &self.objectives {
@@ -486,7 +469,7 @@ impl MapContacts<'_, '_> {
             let Some(code) = self.code_for(entity, MapContactKind::Objective) else {
                 continue;
             };
-            let (range, brg, mark) = bearing(world_pos);
+            let range = world_pos.distance(player_pos);
             let name = marker.label.to_uppercase();
             contacts.push(MapContact {
                 entity,
@@ -497,8 +480,7 @@ impl MapContacts<'_, '_> {
                 name,
                 world_pos,
                 range,
-                bearing_deg: brg,
-                mark_deg: mark,
+                neutralized: false,
             });
         }
         for (entity, gt, type_name, name) in &self.terrain {
@@ -506,7 +488,7 @@ impl MapContacts<'_, '_> {
                 continue;
             }
             let world_pos = gt.translation();
-            let (range, brg, mark) = bearing(world_pos);
+            let range = world_pos.distance(player_pos);
             let stance = terrain_kind(type_name);
             let job = self.job_code(entity);
             let kind = if self.markers.contains(entity) || job.is_some() {
@@ -537,8 +519,7 @@ impl MapContacts<'_, '_> {
                 name,
                 world_pos,
                 range,
-                bearing_deg: brg,
-                mark_deg: mark,
+                neutralized: false,
             });
         }
         contacts

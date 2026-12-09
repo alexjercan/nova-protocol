@@ -47,8 +47,7 @@ fn map_range_renders_in_meters_and_kilometers() {
         name: "RAIDER".to_string(),
         world_pos: Vec3::ZERO,
         range: 50.0,
-        bearing_deg: 0.0,
-        mark_deg: 0.0,
+        neutralized: false,
         body: BodyIconType::Ship,
     };
     assert_eq!(near.range_text(), "500 m");
@@ -60,15 +59,13 @@ fn map_range_renders_in_meters_and_kilometers() {
     };
     assert_eq!(far.range_text(), "1.50 km");
 
-    // The own ship's zero range also uses the new unit, and has no bearing.
+    // The own ship's zero range also uses the new unit.
     let own = MapContact {
         kind: MapContactKind::OwnShip,
         range: 0.0,
         ..near
     };
     assert_eq!(own.range_text(), "0 m");
-    assert_eq!(own.bearing_text(), None);
-    assert_eq!(far.bearing_text().as_deref(), Some("000 mark +00"));
 }
 
 /// Spawn a scripted local-space scene: own ship at origin (facing -Z), a
@@ -108,7 +105,7 @@ fn scripted_world() -> (World, Entity, Entity) {
 }
 
 #[test]
-fn map_contacts_report_kinds_range_and_bearing() {
+fn map_contacts_report_kinds_and_range() {
     let (mut world, _player, raider) = scripted_world();
     world.run_system_once(assign_map_contact_codes).unwrap();
     let contacts = world.run_system_once(|c: MapContacts| c.collect()).unwrap();
@@ -121,18 +118,12 @@ fn map_contacts_report_kinds_range_and_bearing() {
     let hostile = find(MapContactKind::Hostile);
     assert_eq!(hostile.entity, raider);
     assert!((hostile.range - 50.0).abs() < 0.01);
-    // Dead ahead (-Z) reads bearing ~0.
-    assert!(hostile.bearing_deg < 1.0 || hostile.bearing_deg > 359.0);
 
     let objective = find(MapContactKind::Objective);
     assert!((objective.range - 50.0).abs() < 0.01);
-    // Starboard (+X) reads ~090.
-    assert!((objective.bearing_deg - 90.0).abs() < 1.0);
 
     let asteroid = find(MapContactKind::Terrain);
     assert!((asteroid.range - 60.0).abs() < 0.01);
-    // Astern (+Z) reads ~180.
-    assert!((asteroid.bearing_deg - 180.0).abs() < 1.0);
 }
 
 /// A denser world: two hostiles + two asteroids + one objective, so the
@@ -1387,26 +1378,11 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
     );
 }
 
-/// A met civilization reads its seeded generation potential in the
-/// Standing section, never a ship rating.
+/// A station picked in Sectors shows no Relation row and no diplomacy verb:
+/// docked there with credits in hand, while its keeper has an Enemy
+/// neighbour, no Ceasefire or Pay fine button spawns.
 #[test]
-fn a_met_civilization_reads_its_seeded_advancement_in_standing() {
-    let civilization = CivilizationId {
-        world_seed: 0,
-        node: [4, 0, 0],
-    };
-    let mut stances = CivilizationStances::default();
-    stances.meet(civilization);
-    let rows = standing_rows(&stances, 0.0);
-    assert_eq!(rows.len(), 1, "one row per civilization met");
-    assert_eq!(rows[0].advancement, 13);
-}
-
-/// A station picked on the Map shows its Standing and an Open in Faction row,
-/// and no diplomacy verb: docked there with credits in hand, while its keeper
-/// has an Enemy neighbour, no Ceasefire or Pay fine button spawns.
-#[test]
-fn the_map_shows_no_diplomacy_verb_and_opens_the_faction() {
+fn the_map_shows_no_diplomacy_verb() {
     let (keeper, enemy) = (0..64u32)
         .find_map(|seed| {
             let field = CivilizationField::new(seed);
@@ -1417,17 +1393,21 @@ fn the_map_shows_no_diplomacy_verb_and_opens_the_faction() {
         })
         .expect("a seed in [0, 64) holds a living origin with an Enemy neighbour");
 
-    let mut rig = docked_station_pick_rig(keeper, InterfaceFeatures::every());
-    let app = &mut rig.app;
-
-    let world = app.world_mut();
+    let mut rig = docked_station_pick_rig(keeper);
+    let world = rig.app.world_mut();
     let texts: Vec<String> = world
         .query::<&Text>()
         .iter(world)
         .map(|text| text.0.clone())
         .collect();
-    assert!(texts.iter().any(|text| text == "Standing"));
-    assert!(texts.iter().any(|text| text == "Faction"));
+    assert!(
+        texts.iter().any(|text| text == "STN-1"),
+        "the panel heads with the picked station"
+    );
+    assert!(
+        !texts.iter().any(|text| text == "Relation"),
+        "the mark tone and the legend say the Sectors station's Relation"
+    );
     for verb in ["Ceasefire", "Pay fine", "Fines"] {
         assert!(
             !texts.iter().any(|text| text == verb),
@@ -1438,32 +1418,11 @@ fn the_map_shows_no_diplomacy_verb_and_opens_the_faction() {
         !texts.iter().any(|text| *text == enemy.name()),
         "the Map lists no Enemy neighbour to buy off"
     );
-
-    let open = world
-        .query::<(Entity, &Name)>()
-        .iter(world)
-        .find_map(|(entity, name)| (name.as_str() == MAP_OPEN_FACTIONS).then_some(entity))
-        .expect("the station pick has an Open in Faction row");
-    let at = rig_rect(&rig, open).center();
-    click_at(&mut rig, at);
-    settle(&mut rig.app);
-    assert_eq!(
-        *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Factions
-    );
-    assert_eq!(
-        rig.app
-            .world()
-            .resource::<crate::factions::FactionsRuntime>()
-            .picked,
-        Some(keeper),
-        "Factions opens with the station's keeper picked"
-    );
 }
 
 /// The Map's Sectors view with the station the player is docked at picked:
-/// a station `keeper` keeps, in a run that shows `features`.
-fn docked_station_pick_rig(keeper: CivilizationId, features: InterfaceFeatures) -> PanePointerRig {
+/// a station `keeper` keeps.
+fn docked_station_pick_rig(keeper: CivilizationId) -> PanePointerRig {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.add_plugins(nova_ui::NovaUiPlugin);
@@ -1472,15 +1431,10 @@ fn docked_station_pick_rig(keeper: CivilizationId, features: InterfaceFeatures) 
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
     app.init_resource::<Encounters>();
-    // The Open in rows' observer writes every pane's runtime.
-    app.init_resource::<crate::factions::FactionsRuntime>();
-    app.init_resource::<crate::research::ResearchRuntime>();
     app.init_resource::<crate::jobs::JobsRuntime>();
-    app.init_resource::<crate::ships::ShipsRuntime>();
-    app.init_resource::<crate::stations::StationsRuntime>();
     app.insert_resource(InterfacePaneType::Map);
     detail_resources(app);
-    app.insert_resource(features);
+    app.insert_resource(InterfaceFeatures::every());
     app.add_systems(Update, update_map_detail);
 
     let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
@@ -1534,155 +1488,6 @@ fn docked_station_pick_rig(keeper: CivilizationId, features: InterfaceFeatures) 
     }
     settle(app);
     rig
-}
-
-/// A station you own picked on the Map has an Open in Research row with the
-/// player's nodes done, and the row opens Research with nothing picked.
-#[test]
-fn an_owned_station_pick_opens_the_player_research() {
-    use std::collections::BTreeMap;
-
-    use nova_world_base::prelude::{StationLedger, StationLedgers};
-
-    let mut rig = pane_pointer_rig();
-    let app = &mut rig.app;
-    app.add_plugins(nova_ui::NovaUiPlugin);
-    app.insert_resource(InterfaceIcons::blank());
-    app.init_resource::<MapRuntime>();
-    app.init_resource::<Chart>();
-    app.init_resource::<Jobs>();
-    app.init_resource::<Encounters>();
-    app.init_resource::<crate::factions::FactionsRuntime>();
-    app.init_resource::<crate::research::ResearchRuntime>();
-    app.init_resource::<crate::jobs::JobsRuntime>();
-    app.init_resource::<crate::ships::ShipsRuntime>();
-    app.init_resource::<crate::stations::StationsRuntime>();
-    app.insert_resource(InterfacePaneType::Map);
-    detail_resources(app);
-    app.insert_resource(InterfaceFeatures::every());
-    app.add_systems(Update, update_map_detail);
-
-    let node = |id: &str, needs: &[&str]| ResearchNodeDesign {
-        id: ResearchNodeDesignId::from(id),
-        name: id.to_string(),
-        about: format!("{id} for tests."),
-        tier: CraftTierType::T1,
-        needs: needs
-            .iter()
-            .map(|need| ResearchNodeDesignId::from(*need))
-            .collect(),
-        units: 1,
-        unit_secs: 30.0,
-        packs: BTreeMap::new(),
-        effects: Vec::new(),
-        repeats: false,
-        generation: ResearchGenerationType::Always { threshold: 0.0 },
-    };
-    app.insert_resource(GameResearchTree::new([
-        node("root", &[]),
-        node("bays", &["root"]),
-    ]));
-    let station_id = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-    let mut ledgers = StationLedgers::default();
-    ledgers.open(
-        station_id.clone(),
-        StationLedger::open(0.0, BTreeMap::new()),
-    );
-    app.insert_resource(ledgers);
-    app.insert_resource(PlayerResearch {
-        done: [ResearchNodeDesignId::from("root")].into(),
-        ..PlayerResearch::default()
-    });
-    app.world_mut()
-        .resource_mut::<Chart>()
-        .find_station(&station_id, false, true, None, 0.0);
-    app.world_mut().spawn((
-        StationMarker,
-        OwnedStationMarker,
-        station_id.clone(),
-        Name::new("HOME"),
-        ShipCredits(0),
-        ShipInventory::default(),
-        StationResearch([ResearchNodeDesignId::from("root")].into()),
-        StationAdvancement(0.0),
-        GlobalTransform::default(),
-    ));
-    let content = rig.content_root;
-    app.world_mut()
-        .commands()
-        .entity(content)
-        .with_children(|content| spawn_map_panel(content, &InterfaceIcons::blank()));
-    {
-        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
-        runtime.active = true;
-        runtime.chart = true;
-        runtime.chart_selected = Some(MapChartMarkType::Station(station_id.clone()));
-    }
-    {
-        let mut research = app
-            .world_mut()
-            .resource_mut::<crate::research::ResearchRuntime>();
-        research.picked = Some(ResearchNodeDesignId::from("bays"));
-    }
-    settle(app);
-
-    let world = rig.app.world_mut();
-    let texts: Vec<String> = world
-        .query::<&Text>()
-        .iter(world)
-        .map(|text| text.0.clone())
-        .collect();
-    assert!(texts.iter().any(|text| text == "1 / 2"), "{texts:?}");
-    let open = world
-        .query::<(Entity, &Name)>()
-        .iter(world)
-        .find_map(|(entity, name)| (name.as_str() == MAP_OPEN_RESEARCH).then_some(entity))
-        .expect("an owned station pick has an Open in Research row");
-    let at = rig_rect(&rig, open).center();
-    click_at(&mut rig, at);
-    settle(&mut rig.app);
-    assert_eq!(
-        *rig.app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Research
-    );
-    let research = rig
-        .app
-        .world()
-        .resource::<crate::research::ResearchRuntime>();
-    assert_eq!(research.picked, None, "Research opens with nothing picked");
-}
-
-/// A run that hides Jobs, Ships and Factions builds no Open in row to them:
-/// no link opens a hidden tab.
-#[test]
-fn a_station_pick_builds_no_link_row_to_a_hidden_tab() {
-    use InterfaceFeatureType::*;
-
-    let keeper = CivilizationField::new(0).civilization([0, 0, 0]).id;
-    let features = InterfaceFeatures::from_list(&[Map, Sectors, Hull, Inventory, Stations]);
-    let mut rig = docked_station_pick_rig(keeper, features);
-    let world = rig.app.world_mut();
-    let names: Vec<String> = world
-        .query::<&Name>()
-        .iter(world)
-        .map(|name| name.to_string())
-        .collect();
-    assert!(
-        names.iter().any(|name| name == MAP_OPEN_STATIONS),
-        "{names:?}"
-    );
-    for hidden in [MAP_OPEN_JOBS, MAP_OPEN_SHIPS, MAP_OPEN_FACTIONS] {
-        assert!(
-            !names.iter().any(|name| name == hidden),
-            "{hidden}: {names:?}"
-        );
-    }
-    let texts: Vec<String> = world
-        .query::<&Text>()
-        .iter(world)
-        .map(|text| text.0.clone())
-        .collect();
-    assert!(!texts.iter().any(|text| text == "Jobs here"), "{texts:?}");
 }
 
 /// A Map with a live GOTO from the player at the origin to a raider 50 units
@@ -2667,8 +2472,7 @@ fn rig_contact(entity: Entity, code: &str) -> MapContact {
         name: code.to_string(),
         world_pos: Vec3::ZERO,
         range: 100.0,
-        bearing_deg: 0.0,
-        mark_deg: 0.0,
+        neutralized: false,
         body: BodyIconType::Ship,
     }
 }
@@ -3087,22 +2891,17 @@ fn named(world: &mut World, name: &str) -> Option<Entity> {
 }
 
 /// Add what the detail panel reads to a map rig.
-/// The open world shows every interface feature, so the detail panel holds
-/// every row.
 fn detail_resources(app: &mut App) {
-    nova_gameplay::test_support::show_every_interface_feature(app);
     app.init_resource::<WorldClock>();
     app.init_resource::<CivilizationStances>();
-    app.init_resource::<GoalProgress>();
-    app.init_resource::<GoalRecord>();
     app.init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
 }
 
-/// With nothing picked the detail body is empty in the Local view and reads
-/// the Objectives overview in the Sectors view. A selected contact fills it
-/// with its head and key values; a held selection respawns nothing.
+/// With nothing picked the detail body is empty in either view. A selected
+/// contact fills it with its head and key values; a held selection respawns
+/// nothing.
 #[test]
-fn a_local_panel_with_nothing_picked_is_empty_and_a_held_selection_writes_nothing() {
+fn a_panel_with_nothing_picked_is_empty_in_either_view_and_a_held_selection_writes_nothing() {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.insert_resource(InterfaceIcons::blank());
@@ -3142,10 +2941,8 @@ fn a_local_panel_with_nothing_picked_is_empty_and_a_held_selection_writes_nothin
     app.world_mut().resource_mut::<MapRuntime>().active = true;
     app.world_mut().resource_mut::<MapRuntime>().chart = true;
     settle(app);
-    assert!(
-        named(app.world_mut(), MAP_OBJECTIVES).is_some(),
-        "Sectors, nothing picked: the Objectives overview"
-    );
+    let texts = detail_texts(app.world_mut());
+    assert!(texts.is_empty(), "Sectors, nothing picked: {texts:?}");
     app.world_mut().resource_mut::<MapRuntime>().chart = false;
     settle(app);
     let texts = detail_texts(app.world_mut());
@@ -3154,15 +2951,7 @@ fn a_local_panel_with_nothing_picked_is_empty_and_a_held_selection_writes_nothin
     app.world_mut().resource_mut::<MapRuntime>().selected = Some(raider);
     settle(app);
     let texts = detail_texts(app.world_mut());
-    for want in [
-        "OBJ-1",
-        "RAIDER",
-        "Distance",
-        "500",
-        "Bearing",
-        "000 mark +00",
-        "OBJECTIVE",
-    ] {
+    for want in ["OBJ-1", "RAIDER", "Distance", "500"] {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
     assert!(
@@ -3171,21 +2960,19 @@ fn a_local_panel_with_nothing_picked_is_empty_and_a_held_selection_writes_nothin
             .any(|text| text == "Disable" || text == "Objective"),
         "a scenario marker's label reads on its blip and its HUD chip, not as a fact: {texts:?}"
     );
-    assert!(named(app.world_mut(), MAP_OBJECTIVES).is_none());
     take_churn(app);
 
     settle(app);
     assert_eq!(take_churn(app), NodeChurn::default());
 }
 
-/// A job mark's detail lists every job of its cell, held and posted: a
-/// held job's row reads its `JOB-n`, its title and its state, a posted
-/// offer its title and Available, each with a Jobs verb and no reward, and
-/// no Jobs here row stands; a job of another cell stays off it. Show on
+/// A Sectors cell's detail lists every held job of the cell: each row reads
+/// its `JOB-n`, its title and its state, with a Jobs verb and no reward,
+/// and no Jobs here row stands; a job of another cell stays off it. Show on
 /// map's job lights its row, and a row's Jobs verb opens the Jobs page with
 /// that job picked.
 #[test]
-fn a_job_mark_detail_lists_every_job_of_its_cell_and_each_row_picks_its_job() {
+fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_each_row_picks_its_job() {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.add_plugins(nova_ui::NovaUiPlugin);
@@ -3237,21 +3024,13 @@ fn a_job_mark_detail_lists_every_job_of_its_cell_and_each_row_picks_its_job() {
         });
         jobs.accept(bring(&far, 0, 9, 377));
     }
-    let live = vec![(
-        station.clone(),
-        ChartStationLive {
-            refusing: false,
-            posted: vec![bring(&station, 2, 5, 512)],
-        },
-    )];
-    let stacks = stack_chart_jobs(app.world().resource::<Jobs>(), Some(&hold), &live);
+    let stacks = stack_chart_jobs(app.world().resource::<Jobs>(), Some(&hold));
     {
         let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
         runtime.active = true;
         runtime.chart = true;
-        runtime.chart_live = live;
         runtime.chart_jobs = stacks;
-        runtime.chart_selected = Some(MapChartMarkType::Jobs(cell));
+        runtime.chart_selected = Some(MapChartMarkType::Cell(cell));
     }
     settle(app);
     let texts = detail_texts(app.world_mut());
@@ -3260,22 +3039,20 @@ fn a_job_mark_detail_lists_every_job_of_its_cell_and_each_row_picks_its_job() {
         "Assigned",
         "JOB-2  Bring 7 HullPlate",
         "Done",
-        "Bring 5 IronOre",
-        "Available",
     ] {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
-    for gone in ["146", "233", "512", "Jobs here", "Bring 9 IronOre", "377"] {
+    for gone in ["146", "233", "Jobs here", "Bring 9 IronOre", "377"] {
         assert!(
             !texts.iter().any(|text| text == gone),
             "{gone} stays off the mark: {texts:?}"
         );
     }
-    for row in 0..3 {
+    for row in 0..2 {
         assert!(named(app.world_mut(), &format!("{MAP_MARK_JOB_PREFIX}{row}")).is_some());
     }
-    assert!(named(app.world_mut(), &format!("{MAP_MARK_JOB_PREFIX}3")).is_none());
-    assert!(named(app.world_mut(), "MapDetailIconJob").is_some());
+    assert!(named(app.world_mut(), &format!("{MAP_MARK_JOB_PREFIX}2")).is_none());
+    assert!(named(app.world_mut(), "MapDetailIconSector").is_some());
     let verb = |app: &mut App, row: usize| {
         named(app.world_mut(), &format!("{MAP_MARK_JOB_OPEN_PREFIX}{row}"))
             .unwrap_or_else(|| panic!("row {row} has a Jobs verb"))
@@ -3284,14 +3061,8 @@ fn a_job_mark_detail_lists_every_job_of_its_cell_and_each_row_picks_its_job() {
         let verb = verb(app, row);
         assert_eq!(app.world().get::<VerbGate>(verb), Some(&VerbGate::Ready));
     }
-    let offer = verb(app, 2);
-    assert_eq!(
-        app.world().get::<VerbGate>(offer),
-        Some(&VerbGate::Disabled),
-        "an offer of a board the player is not docked at is not on the Jobs page"
-    );
     let lit = |app: &mut App| {
-        (0..3)
+        (0..2)
             .filter(|row| {
                 let row = named(app.world_mut(), &format!("{MAP_MARK_JOB_PREFIX}{row}"))
                     .expect("the row stands");
@@ -3390,12 +3161,10 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
 
 /// A Local pick of a body a held job marks heads with the job: `JOB-n` on
 /// its blip and its head, the job's title, kind and state, the body in a
-/// Target row with its stance, the Reward and where it hands in, and one
-/// Open in row per job whose Jobs picks it. A charted station keeps its
-/// head and wears a `JOB-n` tag per job, its job rows first in Open in. A
-/// dropped job loses its row on the next update.
+/// Target row with its stance, the Reward and where it hands in. A charted
+/// station keeps its own head.
 #[test]
-fn a_job_marked_pick_heads_with_its_job_and_links_each_job() {
+fn a_job_marked_pick_heads_with_its_job() {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.add_plugins(nova_ui::NovaUiPlugin);
@@ -3404,11 +3173,7 @@ fn a_job_marked_pick_heads_with_its_job_and_links_each_job() {
     app.init_resource::<Chart>();
     app.init_resource::<Jobs>();
     app.init_resource::<Encounters>();
-    app.init_resource::<crate::factions::FactionsRuntime>();
-    app.init_resource::<crate::research::ResearchRuntime>();
     app.init_resource::<crate::jobs::JobsRuntime>();
-    app.init_resource::<crate::ships::ShipsRuntime>();
-    app.init_resource::<crate::stations::StationsRuntime>();
     app.insert_resource(InterfacePaneType::Map);
     detail_resources(app);
     app.add_systems(
@@ -3522,51 +3287,23 @@ fn a_job_marked_pick_heads_with_its_job_and_links_each_job() {
         "Drifting spar",
         "NEUTRAL",
         "Distance",
-        "Bearing",
         "Reward",
         "420",
         "Hand in at",
         "SHOP",
-        "JOB-1  Recover 3 HullPlate from Drifting spar",
-        "JOB-2  Recover 2 HullPlate from Drifting spar",
     ] {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
-    assert!(
-        !texts.iter().any(|text| text.starts_with("JOB-3")),
-        "a done recovery marks its poster, not the wreck: {texts:?}"
-    );
-    let open =
-        |app: &mut App, code: &str| named(app.world_mut(), &format!("{MAP_OPEN_JOB_PREFIX}{code}"));
-    let second = open(app, "JOB-2").expect("one Open in row per job");
-    app.world_mut().trigger(Activate { entity: second });
-    settle(app);
-    assert_eq!(
-        app.world().resource::<crate::jobs::JobsRuntime>().picked,
-        Some(crate::jobs::JobsPickType::Job(recover(1, 2).id)),
-    );
-    assert_eq!(
-        *app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Jobs
-    );
-    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Map;
-
-    app.world_mut()
-        .resource_mut::<Jobs>()
-        .drop(&recover(1, 2).id);
-    settle(app);
-    assert!(open(app, "JOB-2").is_none(), "a dropped job loses its row");
-    assert!(open(app, "JOB-1").is_some());
 
     app.world_mut().resource_mut::<MapRuntime>().selected = Some(station);
     settle(app);
     let texts = detail_texts(app.world_mut());
-    for want in ["STN-1", "SHOP", "STATION", "JOB-2", "Done", "Jobs here"] {
+    for want in ["STN-1", "SHOP"] {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
     assert!(
-        open(app, "JOB-2").is_some(),
-        "the done job links from its poster"
+        !texts.iter().any(|text| text == "RECOVER"),
+        "a charted station keeps its own head: {texts:?}"
     );
 }
 
@@ -3692,7 +3429,7 @@ fn frozen_station_ledger(id: &GeneratedBodyId, at: Vec3) -> nova_world::prelude:
 /// station out of the window flies the pose its record froze at, and on a
 /// live station flies a `Goto` of it with the travel lock at once; the ship
 /// wears the waypoint each time. GOTO again on the flown mark, or CANCEL,
-/// ends it. A job mark, an uncharted station, a charted station with no
+/// ends it. An uncharted station, a charted station with no
 /// record, the docked partner and a world with no cell edge each play the
 /// deny cue and set nothing.
 #[test]
@@ -3756,9 +3493,6 @@ fn a_chart_goto_flies_the_mark_of_a_station_or_cell_and_refuses_the_rest() {
 
     // Nothing to fly to.
     let station = chart_station_id();
-    select(&mut app, MapChartMarkType::Jobs(SectorCoord::new(1, 0, 0)));
-    press(&mut app);
-    refused(&mut app, "a job mark");
     select(&mut app, MapChartMarkType::Station(station.clone()));
     press(&mut app);
     refused(&mut app, "an uncharted station");
@@ -3851,8 +3585,8 @@ fn a_chart_goto_flies_the_mark_of_a_station_or_cell_and_refuses_the_rest() {
     refused(&mut app, "no cell edge");
 }
 
-/// The chart's GOTO and CANCEL show for a station or a cell and hide for a
-/// job mark and nothing selected; a world with no cell edge offers no
+/// The chart's GOTO and CANCEL show for a station or a cell and hide with
+/// nothing selected; a world with no cell edge offers no
 /// chart GOTO. The destination line names a waypoint by its chart code and
 /// the range to its mark, in the chart and the local view alike.
 #[test]
@@ -3906,7 +3640,6 @@ fn chart_goto_gates_follow_the_mark_and_the_destination_reads_the_chart_code() {
         (goto, cancel)
     };
     let cell = MapChartMarkType::Cell(SectorCoord::new(4, 0, -1));
-    let job_mark = MapChartMarkType::Jobs(SectorCoord::new(1, 0, 0));
     let station_mark = MapChartMarkType::Station(station.clone());
     for mark in [station_mark.clone(), cell.clone()] {
         assert_eq!(
@@ -3915,13 +3648,7 @@ fn chart_goto_gates_follow_the_mark_and_the_destination_reads_the_chart_code() {
             "{mark:?}"
         );
     }
-    for mark in [Some(job_mark), None] {
-        assert_eq!(
-            gates(app, mark.clone()),
-            (VerbGate::Hidden, VerbGate::Hidden),
-            "{mark:?}"
-        );
-    }
+    assert_eq!(gates(app, None), (VerbGate::Hidden, VerbGate::Hidden));
     assert_eq!(destination_text(app.world_mut()), "");
 
     // Flying a waypoint: CANCEL ends it, and the line reads the chart code.

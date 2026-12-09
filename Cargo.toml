@@ -1929,6 +1929,12 @@ name = "news_0160_station_pane"
 path = "examples/screenshots/news_0160_station_pane.rs"
 required-features = ["debug"]
 
+# The v0.16.0 news Jobs pane: docked at a second station with a procurement
+# held from the first.
+# Archived: its frame asserts read the Escort's Ship needs column and the bare
+# job title in the Assigned row, which the current Jobs page no longer draws,
+# so a rerun against the current Jobs page fails.
+# Rerunning it is not supported; its released media stay frozen.
 [[example]]
 name = "news_0160_jobs_pane"
 path = "examples/screenshots/news_0160_jobs_pane.rs"
@@ -1972,6 +1978,9 @@ required-features = ["debug"]
 
 # The v0.16.0 news chart loop: STN-1's Y layer, Z down to STN-2's layer,
 # then select STN-2; no wreck is found in this fixture.
+# Archived: its last beat waits on the Map's Objectives section, which the
+# current Map no longer draws, so a rerun against the current Map stalls.
+# Rerunning it is not supported; its released media stay frozen.
 [[example]]
 name = "news_0160_chart_view"
 path = "examples/screenshots/news_0160_chart_view.rs"

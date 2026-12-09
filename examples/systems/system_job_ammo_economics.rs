@@ -4,7 +4,7 @@
 //! same seed-37 `military` escort walk as `system_job_escort`
 //! ([`located_jobs::walk_to_done`] then [`located_jobs::hand_in`]): the
 //! player's own turrets fight the ambush, and the reward is paid through the
-//! Jobs pane's Hand in button. The walk's markers and asserts run unchanged.
+//! Jobs pane's Hand in claim. The walk's markers and asserts run unchanged.
 //! Beside the walk, this range keeps an ammunition ledger and then buys the
 //! spent PDC rounds back at the posting station through the Inventory pane.
 //!

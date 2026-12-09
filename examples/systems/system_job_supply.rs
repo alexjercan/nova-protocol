@@ -13,7 +13,7 @@
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: a supply job is posted and accepted` | a living station's board posts a medkit rescue; after the Accept click the job is held and its caller stands under the poster's cell root with none of the asked item aboard |
-//! | 2 | `outcome: the hand-in is refused until the supply job is done` | docked at the poster with the job held and picked, its row greys the Hand in button |
+//! | 2 | `outcome: the hand-in is refused until the supply job is done` | docked at the poster with the job held and picked, its row shows no Hand in claim, and `JobHandInAt-0` shows with the hover `Hand in at <station>` |
 //! | 3 | `outcome: a dock with the hold short leaves the supply job open` | docked with the caller with one medkit fewer than asked, the job is still held and not done, the hold is unchanged and the HUD notice reads `JOB-n: SHORT 1 MEDKIT` |
 //! | 4 | `outcome: the world marks the supply job done` | after a second dock with the whole stack aboard the job is listed done while still held, and every medkit is gone from the hold |
 //! | 5 | `outcome: the hand-in pays the supply job` | docked again, the Hand in click pays the reward from the station, the open world grants its first-delivery 50 cr and the job is listed completed |
@@ -31,11 +31,11 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! `NOVA_CAPTURE=1` also writes `job-supply-board.png` of the Jobs tab
-//! with the held job selected in the inspector, `job-supply-inflight.png`
-//! of the caller in flight wearing its marker chip, `job-supply-short.png`
-//! of the HUD notice at the short dock, `job-supply-inspector-done.png` of
-//! the inspector with the job done before the hand-in, and
-//! `job-supply-done.png` after the hand-in.
+//! with the held job's row picked, `job-supply-inflight.png` of the caller
+//! in flight wearing its marker chip, `job-supply-short.png` of the HUD
+//! notice at the short dock, `job-supply-inspector-done.png` of the done
+//! job's row before the hand-in, and `job-supply-done.png` after the
+//! hand-in.
 
 use bevy::prelude::*;
 use clap::Parser;

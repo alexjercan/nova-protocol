@@ -1252,7 +1252,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         &[
             "a docked station's summary reaches the chart",
             "the player starts docked at the allied starting station",
-            "the chart's objectives list what the player has to do",
             "the Jobs pane shows the goal's steps in flight",
             "the chart records the three entered cells",
             "the map's chart view reads the station by its code",
@@ -1293,7 +1292,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the goal step 1 hand-in pays 3,000 cr in flight",
             "buying a station readies goal step 2",
             "the goal step 2 hand-in meets the charter",
-            "the map's chart view shows the charter met",
+            "the Jobs Goal shows the charter met",
             "the leave save keeps both paid steps",
             "a load restores both paid steps",
         ],
@@ -1396,7 +1395,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 688;
+const SYSTEMS_INVARIANTS: usize = 687;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

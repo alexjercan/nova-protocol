@@ -17,7 +17,7 @@
 //! | # | marker | claim |
 //! | - | - | - |
 //! | 1 | `outcome: a escort job is posted and accepted` | a living station's board posts the kind; after the Accept click the job is held and its bodies stand under the poster's cell root |
-//! | 2 | `outcome: the hand-in is refused until the escort job is done` | docked at the poster with the job held and picked, its row greys the Hand in button |
+//! | 2 | `outcome: the hand-in is refused until the escort job is done` | docked at the poster with the job held and picked, its row shows no Hand in claim, and `JobHandInAt-0` shows with the hover `Hand in at <station>` |
 //! | 3 | `outcome: the escort's hauler waits for the rendezvous` | on the undock the leg is laid and not started, and the hauler wears no helm order and no cruise cap while the player stands farther than 1 km from it |
 //! | 4 | `outcome: the hauler leaves when the escort arrives` | the leg starts with the player inside the rendezvous, and the hauler wears a Move and a 100 m/s cruise cap |
 //! | 5 | `outcome: the raiders spring with the escort in formation` | the first raider engages with the hauler at or under its cruise and the player within 1.5 km of it |
@@ -34,9 +34,9 @@
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! `NOVA_CAPTURE=1` also writes `job-escort-board.png` of the Jobs tab
-//! with the held job selected in the inspector, `job-escort-inspector-done.png`
-//! of the inspector with the job done before the hand-in, and
-//! `job-escort-done.png` after the hand-in.
+//! with the held job's row picked, `job-escort-inspector-done.png` of the
+//! done job's row before the hand-in, and `job-escort-done.png` after the
+//! hand-in.
 
 use bevy::prelude::*;
 use clap::Parser;

@@ -10,7 +10,7 @@
 //!
 //! A pick with no live body to film reads its icon in the well instead
 //! ([`picture_body`]): a body that is not `InsetZoomable` (a beacon), a
-//! Sectors station out of the streamed window, a cell or a job mark. A body
+//! Sectors station out of the streamed window or a cell. A body
 //! that despawns falls back on the next rebuild, so the well never shows a
 //! stale picture.
 //!
@@ -75,7 +75,7 @@ pub(crate) fn map_picture_camera(image: Handle<Image>) -> impl Bundle {
 
 /// The live body a pick's picture films, if any: the Local pick, or the
 /// station a Sectors station mark names while it streams (`streamed`), when
-/// that body is `zoomable`. `None` for a Sectors cell or job mark, a station
+/// that body is `zoomable`. `None` for a Sectors cell, a station
 /// out of the window, a body that is not zoomable and one that despawned.
 pub(crate) fn picture_body(
     chart_view: bool,
@@ -87,7 +87,7 @@ pub(crate) fn picture_body(
     let body = if chart_view {
         match chart_selected? {
             MapChartMarkType::Station(id) => streamed(id)?,
-            MapChartMarkType::Cell(_) | MapChartMarkType::Jobs(_) => return None,
+            MapChartMarkType::Cell(_) => return None,
         }
     } else {
         selected?
@@ -228,17 +228,13 @@ mod tests {
     }
 
     #[test]
-    fn a_sectors_cell_or_job_mark_never_films() {
+    fn a_sectors_cell_never_films() {
         let body = Entity::from_raw_u32(3).expect("a valid index");
-        for mark in [
-            MapChartMarkType::Cell(SectorCoord::ORIGIN),
-            MapChartMarkType::Jobs(SectorCoord::ORIGIN),
-        ] {
-            assert_eq!(
-                picture_body(true, Some(body), Some(&mark), |_| true, |_| Some(body)),
-                None,
-                "{mark:?} reads its icon"
-            );
-        }
+        let mark = MapChartMarkType::Cell(SectorCoord::ORIGIN);
+        assert_eq!(
+            picture_body(true, Some(body), Some(&mark), |_| true, |_| Some(body)),
+            None,
+            "a cell reads its icon"
+        );
     }
 }

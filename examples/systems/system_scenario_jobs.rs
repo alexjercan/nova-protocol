@@ -749,9 +749,9 @@ mod chain {
         let counted = [ACCEPTED, DONE, HANDED_IN, ORDER].map(|key| number(world, key));
         assert_eq!(
             counted,
-            [2.0, 1.0, 2.0, 3.0],
-            "scenario jobs: a second accept and hand-in were counted, no done for a \
-             procurement, and the order held"
+            [2.0, 2.0, 2.0, 3.0],
+            "scenario jobs: a second accept, done and hand-in were counted, the procurement's \
+             one done raised as the goods aboard made it ready, and the order held"
         );
         let (own_before, station_before) = world
             .resource::<ChainWatch>()
@@ -1007,7 +1007,7 @@ mod chain {
             .add()
             // The located job is handed in, so the posted job is the one
             // held: its row is Assigned's first, and the pick follows it.
-            .step("scenario jobs: the Hand in button shows")
+            .step("scenario jobs: the Hand in claim shows")
             .until(and(
                 when(|world| picked_row(world) == Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))),
                 ui_node_present(format!("{JOB_HAND_IN_PREFIX}0")),

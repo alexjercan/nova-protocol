@@ -13,22 +13,22 @@
 //! three of them handed in ready the step.
 //!
 //! Try: TAB > Jobs: the Goal section lists `GOAL-1 Bounties handed in` and
-//! `GOAL-2 Stations owned` under the role's name, step 1 lit with its
-//! 3,000 cr reward, step 2 dim; step 1's row ends in an enabled Hand in. TAB, `D` to undock, TAB > Jobs, step 1 > Hand in: the
+//! `GOAL-2 Stations owned` under the goal's title, step 1 lit with its
+//! 3,000 cr reward, step 2 dim; step 1's row ends in its claim. TAB, `D` to undock, TAB > Jobs, step 1's claim: the
 //! payout sound plays, the balance counts up by 3,000 and step 1 reads dim
 //! with how long ago it was paid. TAB: the HUD notice
 //! reads `GOAL-1 PAID 3,000 CR`. Step 2 needs a station: dock again, `;` for
 //! the shell, `cheats enable`, `credits give player 100000`, TAB > Station >
 //! Buy station twice; the HUD notice reads `GOAL-2 done: hand in` once the
-//! interface shuts, and the Map's chart view (`M`, then `C`) lists the step
-//! as `done`. TAB > Jobs, step 2 > Hand in pays 10,000 cr. The diagnostics panel (`F3`) lists each step,
-//! the record's stamps and the balance.
+//! interface shuts. TAB > Jobs, step 2's claim pays 10,000 cr. The
+//! diagnostics panel (`F3`) lists each step, the record's stamps and the
+//! balance.
 //!
 //! With `NOVA_AUTOPILOT=1` a smoke walk reads step 1 ready on the Jobs tab
 //! (shot on the phosphor and the hardware theme), undocks, picks the step's
 //! row and presses its `GoalHandIn` by name and checks the balance rose by 3,000 cr with one
-//! `OnGoalStepHandedIn`, and that step 2 is now the current step with its
-//! Hand in disabled. It shuts the interface, reads `GOAL-1 PAID 3,000 CR`
+//! `OnGoalStepHandedIn`, and that step 2 is now the current step with no
+//! claim. It shuts the interface, reads `GOAL-1 PAID 3,000 CR`
 //! in the HUD notice and hears one `OnCreditsChanged` of cause
 //! `GoalReward`: the scenario drains a pane's credit change on the next
 //! fixed tick, which the open interface holds. The clock is held while both
@@ -275,8 +275,7 @@ fn start_window_is_live(world: &mut World) -> bool {
 }
 
 /// What the sandbox is for, for the diagnostics intro.
-const INTRO: &str =
-    "Bounty hunter with goal step 1 ready: TAB > Jobs > Hand in, undocked or docked.";
+const INTRO: &str = "Bounty hunter with goal step 1 ready: TAB > Jobs > claim, undocked or docked.";
 
 /// The diagnostics panel: each goal step, the record's stamps and the
 /// balance.
@@ -487,7 +486,7 @@ mod smoke {
         texts
     }
 
-    /// Whether step `step`'s row ends in Hand in, and whether it is
+    /// Whether step `step`'s row ends in its claim, and whether it is
     /// enabled. `None` when the row holds none.
     fn hand_in(world: &World, step: usize) -> Option<bool> {
         let row = named(world, &format!("{JOBS_GOAL_STEP_PREFIX}{step}"))?;
@@ -589,7 +588,7 @@ mod smoke {
     }
 
     /// Claim 1: docked on the Jobs tab, step 1 reads ready with an enabled
-    /// Hand in and step 2 later with none.
+    /// claim and step 2 later with none.
     fn assert_step_one_ready(world: &mut World) {
         assert!(
             step_ready(world, 0),
@@ -598,12 +597,12 @@ mod smoke {
         assert_eq!(
             hand_in(world, 0),
             Some(true),
-            "role goal sandbox: step 1's Hand in is enabled"
+            "role goal sandbox: step 1's claim is enabled"
         );
         assert_eq!(
             hand_in(world, 1),
             None,
-            "role goal sandbox: a later step has no Hand in"
+            "role goal sandbox: a later step has no claim"
         );
         let row = named(world, &format!("{JOBS_GOAL_STEP_PREFIX}0"))
             .map(|row| texts_under(world, row))
@@ -711,8 +710,8 @@ mod smoke {
         })
     }
 
-    /// Claim 2: in flight, step 1's Hand in pays 3,000 cr, and step 2 is
-    /// the current step with its Hand in disabled.
+    /// Claim 2: in flight, step 1's claim pays 3,000 cr, and step 2 is
+    /// the current step with no claim.
     fn assert_step_one_paid(world: &mut World) {
         assert!(
             !docked(world),
@@ -721,13 +720,13 @@ mod smoke {
         let data = assert_paid_step(world, 0);
         assert_eq!(
             hand_in(world, 1),
-            Some(false),
-            "role goal sandbox: step 2's Hand in is disabled"
+            None,
+            "role goal sandbox: step 2 has no claim before its line is met"
         );
         assert_eq!(
             hand_in(world, 0),
             None,
-            "role goal sandbox: a paid step has no Hand in"
+            "role goal sandbox: a paid step has no claim"
         );
         nova_probe::probe_marker(
             world,
@@ -896,7 +895,7 @@ mod smoke {
             .is_some_and(|station| world.get::<OwnedStationMarker>(station).is_some())
     }
 
-    /// Open the interface on the Jobs pane and press step `step`'s Hand in,
+    /// Open the interface on the Jobs pane and press step `step`'s claim,
     /// noting the balance first. The interface stays open.
     fn hand_in_step(
         script: AutopilotPlugin<GameStates>,
@@ -1151,7 +1150,7 @@ mod smoke {
                 assert_eq!(
                     hand_in(world, 1),
                     None,
-                    "role goal sandbox: no Hand in is left"
+                    "role goal sandbox: no claim is left"
                 );
                 let block = named(
                     world,

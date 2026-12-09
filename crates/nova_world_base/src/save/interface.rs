@@ -65,7 +65,7 @@ pub struct SavedTableSort {
     pub descending: bool,
 }
 
-/// The row the Jobs pane's detail reads.
+/// The row the Jobs pane lights, as the player picked it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SavedJobsPickType {
     /// An Available or an Assigned row.
@@ -78,7 +78,7 @@ pub enum SavedJobsPickType {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedJobsPane {
-    /// The row the detail reads.
+    /// The row the player picked; `None` lights no row.
     pub picked: Option<SavedJobsPickType>,
     /// The held job whose Drop waits for Confirm or Back.
     pub confirm_drop: Option<JobId>,

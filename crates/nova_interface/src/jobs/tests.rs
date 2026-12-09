@@ -728,49 +728,25 @@ fn a_hand_in_that_steps_a_stance_raises_one_stance_changed() {
 }
 
 #[test]
-fn a_board_disables_the_accept_of_a_job_the_hull_cannot_do_and_tags_a_gone_target() {
+fn a_board_disables_the_accept_of_a_job_the_hull_cannot_do_and_tags_a_gone_target_with_why() {
     assert_eq!(
         board_listing(Err(BoardAcceptRefusalType::Hull(
             JobHullRefusalType::NoWeapon
         ))),
-        VerbGate::Disabled,
-        "Ship needs names the part the hull lacks, in red"
+        (VerbGate::Disabled, "Needs a weapon section".to_string()),
+        "the hover names the part the hull lacks"
     );
     assert_eq!(
         board_listing(Err(BoardAcceptRefusalType::Accept(
             JobAcceptRefusalType::TargetGone
         ))),
-        VerbGate::Tagged("GONE"),
+        (VerbGate::Tagged("GONE"), "The target is gone".to_string()),
         "a fit job with a gone target is listed tagged"
     );
     assert_eq!(
         board_listing(Ok(())),
-        VerbGate::Ready,
-        "a fit, open job lists with Accept"
-    );
-}
-
-#[test]
-fn a_cell_distance_reads_this_sector_or_whole_kilometres_from_the_player_s_cell() {
-    let edge = Meters(40_000.0);
-    let here = SectorCoord::new(1, 0, -2);
-    assert_eq!(
-        cell_distance_text(Some(here), here, edge).as_deref(),
-        Some("this sector")
-    );
-    assert_eq!(
-        cell_distance_text(Some(here), SectorCoord::new(1, 0, 0), edge).as_deref(),
-        Some("80 km")
-    );
-    assert_eq!(
-        cell_distance_text(Some(here), SectorCoord::new(4, 4, -2), edge).as_deref(),
-        Some("200 km"),
-        "a diagonal reads the straight line"
-    );
-    assert_eq!(
-        cell_distance_text(None, here, edge),
-        None,
-        "no player cell, no distance"
+        (VerbGate::Ready, String::new()),
+        "a fit, open job lists with Accept and no hover"
     );
 }
 
@@ -1016,6 +992,7 @@ fn a_standing_offer_is_an_available_row_and_a_held_row_only_once_accepted() {
         VerbGate::Ready,
         "the row's Accept works with no dock"
     );
+    pane_press(&mut app, &format!("{JOBS_AVAILABLE_ROW_PREFIX}0"));
 
     // What the director does with the accept, by the press or the dock.
     app.world_mut().resource_mut::<Encounters>().offer = None;
@@ -1028,9 +1005,9 @@ fn a_standing_offer_is_an_available_row_and_a_held_row_only_once_accepted() {
         Some(JobsPickType::Job(job_id)),
         "the pick follows the job from Available to Assigned"
     );
-    assert_eq!(
-        pane_gate(&mut app, &format!("{JOB_HAND_IN_PREFIX}0")),
-        VerbGate::Hidden
+    assert!(
+        !pane_has(&mut app, &format!("{JOB_HAND_IN_PREFIX}0")),
+        "away from its caller, no claim"
     );
 }
 
@@ -1050,35 +1027,30 @@ fn a_held_hail_job_shows_hand_in_only_while_docked_with_its_caller() {
         .world_mut()
         .spawn((job.id.poster.clone(), GlobalTransform::default()))
         .id();
-    // Docked at the station, its board's offer is the first row: the held
-    // job stays picked.
-    app.world_mut().resource_mut::<JobsRuntime>().picked = Some(JobsPickType::Job(job.id.clone()));
     let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
     app.update();
-    assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Hidden, "in space");
+    assert!(!pane_has(&mut app, &hand_in), "in space");
 
     pane_dock(&mut app, player, station);
     app.update();
-    assert_eq!(
-        pane_gate(&mut app, &hand_in),
-        VerbGate::Hidden,
+    assert!(
+        !pane_has(&mut app, &hand_in),
         "no station hands a hail job in"
     );
 
     pane_dock(&mut app, player, caller);
     app.update();
-    assert_eq!(
-        pane_gate(&mut app, &hand_in),
-        VerbGate::Disabled,
-        "the hold is short"
-    );
+    assert!(!pane_has(&mut app, &hand_in), "the hold is short");
 
     app.world_mut()
         .get_mut::<ShipInventory>(player)
         .unwrap()
         .add(&test_items(), &item, count);
     app.update();
-    assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Ready);
+    assert!(
+        pane_has(&mut app, &hand_in),
+        "docked with the goods: the claim"
+    );
 
     let world = app.world_mut();
     let button = world
@@ -1086,7 +1058,7 @@ fn a_held_hail_job_shows_hand_in_only_while_docked_with_its_caller() {
         .iter(world)
         .find(|(_, name)| name.as_str() == hand_in)
         .map(|(entity, _)| entity)
-        .expect("the held job's detail shows Hand in");
+        .expect("the held row shows Hand in");
     world.trigger(Activate { entity: button });
     world.flush();
     let answers: Vec<HailAnswerCommand> = world
@@ -1221,10 +1193,9 @@ fn the_goal_hand_in_pays_from_anywhere_with_cause_goal_reward_and_the_payout_cue
     assert_eq!(app.world().resource::<HeardHandIns>().0.len(), 1);
 }
 
-/// The Goal section lists every step in chain order under the role's name:
+/// The Goal section lists every step in chain order under the goal's title:
 /// a paid step with how long ago it was paid, the current step ready once
-/// met and not while short, a later step after it; a step not paid reads
-/// `Anywhere`.
+/// met and not while short, a later step after it.
 #[test]
 fn the_goal_section_reads_paid_current_and_later_steps() {
     let progress = |stations: u64| GoalProgress {
@@ -1254,28 +1225,30 @@ fn the_goal_section_reads_paid_current_and_later_steps() {
             progress,
             record,
         );
-        GoalView::of(progress, record, &objectives, 3_720.0).expect("a goal section")
+        GoalView::of(progress, record, &objectives, 0, 3_720.0).expect("a goal section")
     };
-    let states = |view: &GoalView| view.steps.iter().map(|step| step.state).collect::<Vec<_>>();
+    let states = |view: &GoalView| {
+        view.steps
+            .iter()
+            .map(|step| step.state.clone())
+            .collect::<Vec<_>>()
+    };
 
     let fresh = view(&progress(0), &record(Vec::new()));
     assert_eq!(
         states(&fresh),
         [
-            GoalStepStateType::Current { ready: true },
+            GoalStepStateType::Current {
+                hand_in: HandInSlotType::Claim
+            },
             GoalStepStateType::Later
         ]
     );
-    assert_eq!(fresh.role, "Bounty hunter");
+    assert_eq!(fresh.title, "A kill list");
     assert_eq!(fresh.steps[1].code, "GOAL-2");
-    assert_eq!(
-        fresh
-            .steps
-            .iter()
-            .map(|step| step.place.as_str())
-            .collect::<Vec<_>>(),
-        ["Anywhere", "Anywhere"],
-        "a step not paid hands in from anywhere"
+    assert!(
+        fresh.steps.iter().all(|step| step.ago.is_none()),
+        "a step not paid has no paid time"
     );
 
     let one = view(&progress(0), &record(vec![60.0]));
@@ -1283,7 +1256,9 @@ fn the_goal_section_reads_paid_current_and_later_steps() {
         states(&one),
         [
             GoalStepStateType::Paid(60.0),
-            GoalStepStateType::Current { ready: false }
+            GoalStepStateType::Current {
+                hand_in: HandInSlotType::Empty
+            }
         ]
     );
 
@@ -1295,26 +1270,25 @@ fn the_goal_section_reads_paid_current_and_later_steps() {
     assert_eq!(
         met.steps
             .iter()
-            .map(|step| step.place.as_str())
+            .map(|step| step.ago.as_deref())
             .collect::<Vec<_>>(),
-        ["Paid 1 h ago", "Paid 1 h ago"],
+        [Some("1 h ago"), Some("1 h ago")],
         "a paid step reads how long ago it was paid"
     );
     assert_eq!(
-        GoalView::of(&GoalProgress::default(), &record(Vec::new()), &[], 0.0),
+        GoalView::of(&GoalProgress::default(), &record(Vec::new()), &[], 0, 0.0),
         None,
         "no goal, no block"
     );
 }
 
-/// A row press picks its job and paints only that row lit; the detail then
-/// carries that job's verbs, so a held job's Hand in shows only while it is
-/// the pick. Accept and Drop stay in their rows whatever the pick.
+/// No row is picked until one is pressed; a row press picks its job and
+/// paints only that row lit. Every row keeps its verbs whatever the pick.
 #[test]
-fn a_row_press_picks_its_job_and_the_detail_follows_it() {
+fn a_row_press_picks_its_job_and_lights_only_its_row() {
     let mut app = pane_app();
     pane_player(&mut app);
-    let (record, offer) = pane_hail(HailJobType::Distress);
+    let (record, _) = pane_hail(HailJobType::Distress);
     let (_, held) = pane_hail(HailJobType::Supply);
     let held = Job {
         id: JobId::slot(held.id.poster.clone(), 7, 0),
@@ -1327,16 +1301,18 @@ fn a_row_press_picks_its_job_and_the_detail_follows_it() {
     let assigned = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
     assert_eq!(
         app.world().resource::<JobsRuntime>().picked,
-        Some(JobsPickType::Job(offer.id.clone())),
-        "with no pick, the first row is the pick"
+        None,
+        "no row is picked for the player"
     );
     let accept = format!("{JOB_ACCEPT_PREFIX}0");
     let drop = format!("{JOB_DROP_PREFIX}0");
-    let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
+    let hand_in_at = format!("{JOB_HAND_IN_AT_PREFIX}0");
     assert!(pane_has(&mut app, &accept) && pane_has(&mut app, &drop));
-    assert!(pane_has(&mut app, &hand_in), "the held row ends in Hand in");
+    assert!(
+        pane_has(&mut app, &hand_in_at),
+        "away from its hand-in, the held row ends in its station"
+    );
     assert_eq!(hand_ins_under(&mut app, &available), 0, "an offer has none");
-    assert_eq!(hand_ins_under(&mut app, JOBS_DETAIL), 0);
 
     pane_press(&mut app, &assigned);
     app.update();
@@ -1352,12 +1328,7 @@ fn a_row_press_picks_its_job_and_the_detail_follows_it() {
         .collect();
     assert_eq!(lit, [assigned.as_str()], "only the picked row is lit");
     assert!(pane_has(&mut app, &accept) && pane_has(&mut app, &drop));
-    assert_eq!(hand_ins_under(&mut app, &assigned), 1);
-    assert_eq!(
-        hand_ins_under(&mut app, JOBS_DETAIL),
-        0,
-        "a held job's detail has no Hand in: its row has"
-    );
+    assert!(pane_has(&mut app, &hand_in_at), "the pick moves no verb");
     assert!(pane_has(&mut app, &available), "a pick filters no row out");
 }
 
@@ -1413,12 +1384,12 @@ fn pane_hint(app: &mut App, name: &str) -> String {
         .unwrap_or_else(|| panic!("the pane draws the verb {name} with a hover"))
 }
 
-/// An offer row's Accept hover reads the reward and its paid Drop's the
-/// fee, and a disabled icon keeps its number: here the hull lacks the
-/// docking section a distress call asks for, and the balance is short of
-/// the fee. A held job's Drop and the hail offer's Decline cost nothing.
+/// A disabled offer row's Accept hover reads its refusal and its paid
+/// Drop's the fee: here the hull lacks the docking section a distress call
+/// asks for, and the balance is short of the fee. A held job's Drop and the
+/// hail offer's Decline cost nothing.
 #[test]
-fn a_row_icon_hover_reads_its_credits_even_while_the_icon_is_disabled() {
+fn a_disabled_row_icon_hover_reads_its_refusal_or_its_credits() {
     let mut app = pane_app();
     let (_, station, job) = offer_fixture(&mut app, 50, 0);
     app.world_mut()
@@ -1429,9 +1400,9 @@ fn a_row_icon_hover_reads_its_credits_even_while_the_icon_is_disabled() {
     let accept = format!("{JOB_ACCEPT_PREFIX}0");
     let refresh = format!("{JOB_REFRESH_PREFIX}0");
     assert_eq!(pane_gate(&mut app, &accept), VerbGate::Disabled);
-    assert_eq!(pane_hint(&mut app, &accept), "Pays 146 cr");
+    assert_eq!(pane_hint(&mut app, &accept), "Needs a docking section");
     assert_eq!(pane_gate(&mut app, &refresh), VerbGate::Disabled);
-    assert_eq!(pane_hint(&mut app, &refresh), "Costs 100 cr");
+    assert_eq!(pane_hint(&mut app, &refresh), "Discard 100 cr");
 
     let mut app = pane_app();
     let (record, _) = pane_hail(HailJobType::Distress);
@@ -1457,53 +1428,6 @@ fn a_paid_time_reads_whole_minutes_from_one_then_whole_hours() {
         ago_text(-5.0),
         "1 min ago",
         "a clock step back reads the floor"
-    );
-}
-
-/// Ship needs names the part a job asks of a hull, and the part this hull
-/// lacks when it cannot take the job.
-#[test]
-fn ship_needs_names_the_part_a_job_asks_and_the_part_the_hull_lacks() {
-    let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
-    let iron = ItemDesignId::from(ItemRoleType::IronOre);
-    let procure = JobType::Procure {
-        item: iron.clone(),
-        count: 2,
-    };
-    let recover = JobType::Recover {
-        wreck: station.clone(),
-        wreck_name: "Wreck".to_string(),
-        item: iron,
-        count: 1,
-    };
-    let neutralize = JobType::Neutralize {
-        hull: station,
-        hull_name: "Raider".to_string(),
-    };
-    let read = |kind: &JobType, refusal: Option<&JobHullRefusalType>| {
-        let needs = ship_needs(kind, refusal);
-        (needs.word, needs.short)
-    };
-    assert_eq!(read(&procure, None), ("-", false), "any hull hauls");
-    assert_eq!(read(&recover, None), ("Docking", false));
-    assert_eq!(read(&neutralize, None), ("Weapon", false));
-    assert_eq!(
-        read(&neutralize, Some(&JobHullRefusalType::NoWeapon)),
-        ("Weapon", true)
-    );
-    assert_eq!(
-        read(&recover, Some(&JobHullRefusalType::NoClamp)),
-        ("Docking", true)
-    );
-    assert_eq!(
-        read(
-            &procure,
-            Some(&JobHullRefusalType::HoldTooSmall {
-                need_g: 2_000,
-                have_g: 500
-            })
-        ),
-        ("Hold", true)
     );
 }
 
@@ -1569,58 +1493,70 @@ fn chips_under(app: &mut App, name: &str) -> Vec<String> {
 }
 
 /// A held distress call reads no `Done` until the dock with its caller
-/// marks it done; then its Assigned row and its detail read `Done` in
-/// open space, far from where it hands in.
+/// marks it done; then its Assigned row reads `Done` in open space, far
+/// from where it hands in, and keeps its station mark there.
 #[test]
-fn a_done_job_reads_done_in_its_row_and_detail_away_from_its_hand_in() {
+fn a_done_job_reads_done_in_its_row_away_from_its_hand_in() {
     let mut app = pane_app();
     let (_, _, job) = drop_fixture(&mut app, 2_000, 0, false);
     app.update();
     let row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
     assert!(chips_under(&mut app, &row).is_empty(), "not done: no chip");
-    assert!(chips_under(&mut app, JOBS_DETAIL).is_empty());
 
     app.world_mut().resource_mut::<Jobs>().mark_done(&job.id);
     app.update();
     assert_eq!(chips_under(&mut app, &row), ["Done"]);
-    assert_eq!(chips_under(&mut app, JOBS_DETAIL), ["Done"]);
-    assert_eq!(
-        pane_gate(&mut app, &format!("{JOB_HAND_IN_PREFIX}0")),
-        VerbGate::Hidden,
-        "Hand in waits for the dock at its station"
+    assert!(
+        !pane_has(&mut app, &format!("{JOB_HAND_IN_PREFIX}0"))
+            && pane_has(&mut app, &format!("{JOB_HAND_IN_AT_PREFIX}0")),
+        "the claim waits for the dock at its station"
     );
 }
 
 /// Docked at the station a distress call hands in at, the job not yet done
-/// reads no `Done` and no lit state: `here` only names the place, and Hand
-/// in stands disabled. The caller's dock marks it done: then `Done`, and
-/// Hand in works.
+/// reads no `Done` and keeps its station mark, not the claim. The caller's
+/// dock marks it done: then `Done` and the claim, with no hover. A station
+/// short of the reward then reads `NO FUNDS` with its purse in place of the
+/// claim.
 #[test]
 fn docked_at_its_hand_in_a_job_reads_done_only_once_its_work_is_done() {
     let mut app = pane_app();
-    let (_, _, job) = drop_fixture(&mut app, 2_000, 1_000, true);
-    app.world_mut().resource_mut::<JobsRuntime>().picked = Some(JobsPickType::Job(job.id.clone()));
+    let (_, station, job) = drop_fixture(&mut app, 2_000, 1_000, true);
     app.update();
     let row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
     assert!(chips_under(&mut app, &row).is_empty(), "here, not done");
-    assert!(chips_under(&mut app, JOBS_DETAIL).is_empty());
     let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
-    assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Disabled);
-    assert_eq!(
-        pane_tooltip(&mut app, &hand_in),
-        accept_hint(job.reward.total_cr().into()),
-        "a disabled Hand in keeps its hover: the reward"
+    let hand_in_at = format!("{JOB_HAND_IN_AT_PREFIX}0");
+    assert!(!pane_has(&mut app, &hand_in));
+    assert!(
+        pane_tooltip(&mut app, &hand_in_at).starts_with("Hand in at "),
+        "{}",
+        pane_tooltip(&mut app, &hand_in_at)
     );
 
     app.world_mut().resource_mut::<Jobs>().mark_done(&job.id);
     app.update();
     assert_eq!(chips_under(&mut app, &row), ["Done"]);
-    assert_eq!(pane_gate(&mut app, &hand_in), VerbGate::Ready);
+    assert!(pane_has(&mut app, &hand_in) && !pane_has(&mut app, &hand_in_at));
+    assert_eq!(pane_tooltip(&mut app, &hand_in), "", "no reward hover");
+
+    let station = station.expect("the fixture docks at the station");
+    app.world_mut().get_mut::<ShipCredits>(station).unwrap().0 = 100;
+    app.update();
+    assert!(!pane_has(&mut app, &hand_in) && !pane_has(&mut app, &hand_in_at));
+    let world = app.world_mut();
+    let refused: Vec<String> = world
+        .query::<(&Text, &ChildOf)>()
+        .iter(world)
+        .filter(|(text, _)| text.0 == "NO FUNDS")
+        .filter_map(|(_, parent)| world.get::<Tooltip>(parent.parent()))
+        .map(|hint| hint.0.clone())
+        .collect();
+    assert_eq!(refused, ["The station holds 100 cr"]);
 }
 
 /// A held recovery whose units taken off its wreck are all aboard reads
-/// `Done` in its row and its detail, with no undock: only the hand-in is
-/// left. It reads no `Done` again once some leave the hold.
+/// `Done` in its row, with no undock: only the hand-in is left. It reads no `Done` again once some leave the hold.
 #[test]
 fn a_recovery_with_its_stack_aboard_reads_done_until_the_stack_leaves() {
     let mut app = pane_app();
@@ -1657,11 +1593,9 @@ fn a_recovery_with_its_stack_aboard_reads_done_until_the_stack_leaves() {
         jobs.accept(job.clone());
         jobs.count_wreck_transfer(&job.id, ItemTransferType::Take, 3);
     }
-    app.world_mut().resource_mut::<JobsRuntime>().picked = Some(JobsPickType::Job(job.id.clone()));
     app.update();
     let row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
     assert_eq!(chips_under(&mut app, &row), ["Done"], "3 / 3 aboard");
-    assert_eq!(chips_under(&mut app, JOBS_DETAIL), ["Done"]);
 
     app.world_mut()
         .get_mut::<ShipInventory>(player)
@@ -1669,7 +1603,6 @@ fn a_recovery_with_its_stack_aboard_reads_done_until_the_stack_leaves() {
         .remove(&plate, 1);
     app.update();
     assert!(chips_under(&mut app, &row).is_empty(), "2 / 3 aboard");
-    assert!(chips_under(&mut app, JOBS_DETAIL).is_empty());
 }
 
 /// Every text under the node named `name`, in tree order.
@@ -1694,16 +1627,15 @@ fn texts_under(app: &mut App, name: &str) -> Vec<String> {
     texts
 }
 
-/// A held job reads its `JOB-n` in its Assigned row and its detail head, as
-/// the Map and the HUD chip call it, and its Show on map opens the Map on
-/// its cell's job mark with its row lit.
+/// A held job reads its `JOB-n` in its Assigned row, as the Map and the HUD
+/// chip call it. Its Map opens the Sectors view on its body's cell with its
+/// row lit; its station mark opens it on where it hands in, lighting no row.
 #[test]
-fn a_held_job_reads_its_code_and_show_on_map_lights_its_row_on_the_map() {
+fn a_held_job_reads_its_code_and_its_map_opens_its_body_s_cell_with_its_row_lit() {
     let mut app = pane_app();
     app.init_resource::<MapRuntime>();
     app.insert_resource(InterfacePaneType::Jobs);
     let (_, _, job) = drop_fixture(&mut app, 2_000, 0, false);
-    app.world_mut().resource_mut::<JobsRuntime>().picked = Some(JobsPickType::Job(job.id.clone()));
     app.update();
     let title = job.title(&test_items());
     let row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
@@ -1712,18 +1644,26 @@ fn a_held_job_reads_its_code_and_show_on_map_lights_its_row_on_the_map() {
         "{:?}",
         texts_under(&mut app, &row)
     );
-    assert!(
-        texts_under(&mut app, JOBS_DETAIL).contains(&"JOB-1".to_string()),
-        "{:?}",
-        texts_under(&mut app, JOBS_DETAIL)
-    );
 
-    pane_press(&mut app, JOB_SHOW_ON_MAP);
+    pane_press(&mut app, &format!("{JOB_MAP_PREFIX}0"));
+    let caller = job
+        .located_body()
+        .expect("a distress call is about its caller");
     let map = app.world().resource::<MapRuntime>();
-    assert_eq!(map.chart_show, Some(MapChartMarkType::Jobs(job_cell(&job))));
+    assert_eq!(map.chart_show, Some(MapChartMarkType::Cell(caller.origin)));
     assert_eq!(map.chart_job, Some(job.id.clone()));
     assert_eq!(
         *app.world().resource::<InterfacePaneType>(),
         InterfacePaneType::Map
     );
+
+    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Jobs;
+    pane_press(&mut app, &format!("{JOB_HAND_IN_AT_PREFIX}0"));
+    let map = app.world().resource::<MapRuntime>();
+    assert_eq!(
+        map.chart_show,
+        Some(MapChartMarkType::Cell(job.target.origin)),
+        "a station the chart has not found opens on its cell"
+    );
+    assert_eq!(map.chart_job, None);
 }

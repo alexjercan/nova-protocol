@@ -22,20 +22,22 @@
 //!
 //! What to try:
 //!
-//! 1. `Tab`, then the Jobs tab: Available lists SHOP's three offers, the
-//!    Escort's Ship needs reads Weapon in red; Assigned lists the Hull plate
-//!    run, its `4 / 10` red and `here` beside SHOP, and the rescue reading
-//!    `Done` with HOME to hand in at; Goal lists three steps under the role;
-//! 2. each offer row ends in a check, Accept, and an X, the paid Drop; each
-//!    held row in a check, Hand in, and an X, Drop. Hover one: it reads
-//!    `Pays <reward> cr` or `Costs <fee> cr`. The Escort's check is
-//!    disabled (no weapon) and still reads its reward; so is the Hull plate
-//!    run's Hand in while the hold is short. Drop asks: Confirm, the X lit
-//!    red, and Back, in the X's place, keeps the job;
-//! 3. pick a row: the detail panel reads it, with Show on map at the foot.
-//!    The Hull plate run lists where to get Hull plate;
-//! 4. the rescue reads `Done` with HOME: its Hand in shows only once you
-//!    dock at HOME;
+//! 1. `Tab`, then the Jobs tab: Available lists SHOP's three offers;
+//!    Assigned lists the Hull plate run, its `4 / 10` red, and the rescue
+//!    reading `Done`; Goal, headed `Build an industry`, lists three steps
+//!    under its column heads. No row is picked until you press one;
+//! 2. each row ends in its verbs: Map on a job about a body, then the row's
+//!    verb and an X. An offer's verb is a check, Accept, and its X the paid
+//!    Drop. A working Accept has no hover. The Escort's check is disabled and
+//!    reads `Needs a weapon section`. A held job's verb is a station mark
+//!    that reads `Hand in at <station>` until the hand-in works, then a green
+//!    claim. An offer's X reads `Discard 100 cr` and asks: Back in Accept's
+//!    place, Confirm, the X lit red, in the X's. A held job's Drop reads
+//!    `Costs 0 cr` and asks: Confirm, and Back, in the X's place, keeps the
+//!    job;
+//! 3. hover the Hull plate run's `4 / 10`: it lists where to get Hull plate;
+//! 4. the rescue reads `Done` with a mark for HOME: its claim shows only once
+//!    you dock at HOME;
 //! 5. accept the recovery: it reads `0 / 3`, though the hold carries Hull
 //!    plate. Undock, dock at the Drifting spar, take one Hull plate on the
 //!    Inventory tab: it reads `1 / 3`. Only plates taken off the spar and
@@ -46,20 +48,21 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk opens the Jobs tab, reads the three sections, picks the Hull plate
-//! run and reads its detail, asks its row's Drop and backs out, picks the
-//! done rescue and reads `Done` in its row and its detail with no Hand in,
-//! picks the current goal step. Then, through the pointer, it hovers the
-//! Rations Accept and reads its reward, hovers the Escort's disabled Accept
-//! and reads its reward, clicks the Rations Accept and sees the job move to
-//! Assigned, hovers the Escort's paid Drop and the Rations Drop and reads
-//! their costs, clicks the Rations Drop, then Confirm, and sees it dropped.
-//! It accepts the recovery and reads `0 / 3` with the plates aboard, hovers
-//! its disabled Hand in and reads the reward, docks at the spar, takes one
-//! Hull plate through the Inventory tab's row and Confirm, and reads
-//! `1 / 3` with the Hand in hidden away from SHOP. With `NOVA_CAPTURE=1` it shoots `jobs-phosphor.png`,
-//! `jobs-hardware.png`, `jobs-rescue-done-*.png` and, in both themes,
-//! `jobs-icons-accept-*.png`, `jobs-icons-disabled-*.png`,
+//! walk opens the Jobs tab, picks the Hull plate run, reads the three
+//! sections, the run's sources hover, its station mark and no claim, asks
+//! its row's Drop and backs out, picks the done rescue and reads `Done` in
+//! its row with HOME's mark and no claim, picks the current goal step and
+//! finds no claim. Then, through the pointer, it hovers the Rations Accept
+//! and reads no hover, hovers the Escort's disabled Accept and reads its
+//! refusal, clicks the Rations Accept and sees the job move to Assigned,
+//! hovers the Escort's paid Drop and the Rations Drop and reads their costs,
+//! clicks the Rations Drop, then Confirm, and sees it dropped. It accepts
+//! the recovery and reads `0 / 3` with the plates aboard, hovers its station
+//! mark and reads `Hand in at SHOP`, docks at the spar, takes one Hull plate
+//! through the Inventory tab's row and Confirm, and reads `1 / 3` with no
+//! claim away from SHOP. With `NOVA_CAPTURE=1` it shoots
+//! `jobs-phosphor.png`, `jobs-hardware.png`, `jobs-rescue-done-*.png` and,
+//! in both themes, `jobs-icons-accept-*.png`, `jobs-icons-disabled-*.png`,
 //! `jobs-icons-ask-*.png`, `recover-count-before-*.png`,
 //! `jobs-handin-hover-*.png` and `recover-count-after-*.png`, then exits.
 
@@ -349,7 +352,7 @@ mod smoke {
         nova_interface::{jobs::prelude::*, pane::InterfacePaneType},
     };
     use nova_ui::{
-        prelude::{BlockCount, Selected, StateChipLabel, TooltipPanel},
+        prelude::{BlockCount, Selected, StateChipLabel, Tooltip, TooltipPanel},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -486,12 +489,13 @@ mod smoke {
     }
 
     /// Hold the pointer on the icon named `name` until its hover reads
-    /// `hint` and its disabled state is `dead`, then log the pass.
+    /// `hint`, or shows no panel for `None`, and its disabled state is
+    /// `dead`, then log the pass.
     fn hover_reads(
         script: AutopilotPlugin<GameStates>,
         label: &'static str,
         name: String,
-        hint: &'static str,
+        hint: Option<&'static str>,
         dead: bool,
     ) -> AutopilotPlugin<GameStates> {
         let aim = name.clone();
@@ -503,7 +507,7 @@ mod smoke {
                 and(
                     pointer_over_node(name.clone()),
                     when(move |world| {
-                        shown_hint(world, &read).as_deref() == Some(hint)
+                        shown_hint(world, &read).as_deref() == hint
                             && disabled(world, &read) == dead
                     }),
                 ),
@@ -520,7 +524,7 @@ mod smoke {
             .add()
             .step(format!("jobs sandbox: {label} read"))
             .on_enter(move |_: &mut World| {
-                info!("jobs_sandbox: PASS {label} reads '{hint}', disabled {dead}");
+                info!("jobs_sandbox: PASS {label} reads {hint:?}, disabled {dead}");
             })
             .until(frames(1))
             .add()
@@ -595,42 +599,48 @@ mod smoke {
             "jobs_sandbox: Goal is its own section under Assigned: {held:?} over {goal:?}"
         );
         let available = texts_under(world, JOBS_AVAILABLE);
-        for word in [
-            "Available",
-            "Board",
-            "SHOP",
-            "Weapon",
-            "Time left",
-            "Ship needs",
-        ] {
+        for word in ["Available", "Board", "SHOP", "Time left"] {
             assert!(
                 available.iter().any(|text| text.eq_ignore_ascii_case(word)),
                 "jobs_sandbox: Available reads {word}: {available:?}"
             );
         }
         let plate = texts_under(world, &assigned(0));
-        for word in ["4 / 10", "SHOP", "here"] {
-            assert!(
-                plate.iter().any(|text| text.eq_ignore_ascii_case(word)),
-                "jobs_sandbox: the Hull plate run reads {word}: {plate:?}"
-            );
-        }
-        assert!(chips_under(world, &assigned(0)).is_empty());
-        let rescue = texts_under(world, &assigned(1));
         assert!(
-            rescue.iter().any(|text| text == "HOME") && !rescue.iter().any(|text| text == "here"),
-            "jobs_sandbox: the rescue hands in at HOME, not here: {rescue:?}"
+            plate.iter().any(|text| text == "4 / 10"),
+            "jobs_sandbox: the Hull plate run reads 4 / 10: {plate:?}"
         );
+        assert!(chips_under(world, &assigned(0)).is_empty());
+        for (row, hint) in [(0, "Hand in at SHOP"), (1, "Hand in at HOME")] {
+            let mark = format!("{JOB_HAND_IN_AT_PREFIX}{row}");
+            let read = named(world, &mark)
+                .and_then(|mark| world.get::<Tooltip>(mark))
+                .map(|hint| hint.0.clone());
+            assert_eq!(read.as_deref(), Some(hint), "jobs_sandbox: {mark}'s hover");
+        }
         assert_eq!(
             chips_under(world, &assigned(1)),
             ["Done"],
             "jobs_sandbox: the done rescue reads Done in its row away from HOME"
         );
         let goal = texts_under(world, JOBS_GOAL);
-        for word in ["Goal", "Role", "Industrial", "GOAL-2", "Anywhere"] {
+        for word in [
+            "Build an industry",
+            "Goal",
+            "Step",
+            "Progress",
+            "Reward",
+            "GOAL-2",
+        ] {
             assert!(
                 goal.iter().any(|text| text.eq_ignore_ascii_case(word)),
                 "jobs_sandbox: Goal reads {word}: {goal:?}"
+            );
+        }
+        for word in ["Role", "Industrial"] {
+            assert!(
+                !goal.iter().any(|text| text.eq_ignore_ascii_case(word)),
+                "jobs_sandbox: Goal reads no {word}: {goal:?}"
             );
         }
         assert!(
@@ -662,83 +672,56 @@ mod smoke {
         );
     }
 
-    /// The Hull plate run's detail: short, where to get it, Show on map
-    /// live, no Accept, Hand in or Drop: the row holds a disabled Hand in
-    /// and a live Drop.
-    fn assert_the_plate_detail(world: &mut World) {
-        let detail = texts_under(world, JOBS_DETAIL);
-        for word in [
-            "Bring",
-            "You have",
-            "Hand in at",
-            "Where to get it",
-            "HOME sells",
-        ] {
-            assert!(
-                detail.iter().any(|text| text.eq_ignore_ascii_case(word)),
-                "jobs_sandbox: the detail reads {word}: {detail:?}"
-            );
-        }
-        assert!(chips_under(world, JOBS_DETAIL).is_empty());
-        // The Where to get it head is its title with no count.
-        let root = named(world, JOBS_DETAIL).expect("jobs_sandbox: the detail stands");
+    /// The Hull plate run's row: short, its Progress hover lists where to
+    /// get Hull plate, its station mark live and no claim, its Drop live.
+    fn assert_the_plate_row(world: &mut World) {
+        let root = named(world, &assigned(0)).expect("jobs_sandbox: the run's row stands");
         let mut stack = vec![root];
-        let mut counts = Vec::new();
+        let mut hovers = Vec::new();
         while let Some(entity) = stack.pop() {
-            if world.get::<BlockCount>(entity).is_some() {
-                counts.extend(world.get::<Text>(entity).map(|text| text.0.clone()));
-            }
+            hovers.extend(world.get::<Tooltip>(entity).map(|hint| hint.0.clone()));
             stack.extend(world.get::<Children>(entity).into_iter().flatten());
         }
-        assert_eq!(
-            counts,
-            [String::new()],
-            "jobs_sandbox: Where to get it reads no count"
-        );
-        let hand_in = format!("{JOB_HAND_IN_PREFIX}0");
-        assert_eq!(
-            verb(world, &hand_in),
-            Some(false),
-            "short: Hand in is disabled"
+        let source = format!("HOME sells {HOME_HULL_PLATE}");
+        assert!(
+            hovers
+                .iter()
+                .any(|hint| hint.lines().any(|line| line == source)),
+            "jobs_sandbox: the run's Progress hover reads {source}: {hovers:?}"
         );
         assert!(
-            names_under(world, &assigned(0)).contains(&hand_in),
-            "jobs_sandbox: Hand in stands in the run's row"
+            named(world, &format!("{JOB_HAND_IN_PREFIX}0")).is_none(),
+            "short: the run has no claim"
         );
-        assert_eq!(verb(world, JOB_SHOW_ON_MAP), Some(true));
+        let mark = format!("{JOB_HAND_IN_AT_PREFIX}0");
+        assert_eq!(verb(world, &mark), Some(true), "the station mark is live");
+        assert!(
+            names_under(world, &assigned(0)).contains(&mark),
+            "jobs_sandbox: the station mark stands in the run's row"
+        );
         let drop = format!("{JOB_DROP_PREFIX}0");
         assert_eq!(verb(world, &drop), Some(true), "the run's row Drop is live");
         assert!(
             names_under(world, &assigned(0)).contains(&drop),
             "jobs_sandbox: Drop stands in the run's row"
         );
-        let in_detail = names_under(world, JOBS_DETAIL);
-        assert!(
-            !in_detail.iter().any(|name| {
-                name.starts_with(JOB_ACCEPT_PREFIX)
-                    || name.starts_with(JOB_DROP_PREFIX)
-                    || name.starts_with(JOB_HAND_IN_PREFIX)
-            }),
-            "jobs_sandbox: the detail holds no Accept, Hand in or Drop: {in_detail:?}"
-        );
-        info!("jobs_sandbox: PASS the Hull plate run's detail lists sources and its verbs");
+        info!("jobs_sandbox: PASS the Hull plate run's row lists sources and its verbs");
     }
 
-    /// The rescue's detail: Done, HOME to hand in at, no Hand in away from
+    /// The rescue's row: Done, HOME's station mark and no claim away from
     /// HOME.
-    fn assert_the_rescue_detail(world: &mut World) {
-        assert_eq!(chips_under(world, JOBS_DETAIL), ["Done"]);
-        let detail = texts_under(world, JOBS_DETAIL);
+    fn assert_the_rescue_row(world: &mut World) {
+        assert_eq!(chips_under(world, &assigned(1)), ["Done"]);
         assert!(
-            detail.iter().any(|text| text == "HOME"),
-            "jobs_sandbox: the rescue hands in at HOME: {detail:?}"
+            named(world, &format!("{JOB_HAND_IN_PREFIX}1")).is_none(),
+            "away from HOME the rescue's row shows no claim"
         );
         assert_eq!(
-            verb(world, &format!("{JOB_HAND_IN_PREFIX}1")),
-            None,
-            "away from HOME the rescue's row shows no Hand in"
+            verb(world, &format!("{JOB_HAND_IN_AT_PREFIX}1")),
+            Some(true),
+            "the rescue's row marks its hand-in station"
         );
-        info!("jobs_sandbox: PASS the done rescue's detail reads Done and HOME, with no Hand in");
+        info!("jobs_sandbox: PASS the done rescue's row reads Done and HOME, with no claim");
     }
 
     fn theme(id: &'static str) -> impl Fn(&mut World) {
@@ -799,7 +782,7 @@ mod smoke {
             .click_named(
                 "jobs sandbox: pick the Hull plate run",
                 &assigned(0),
-                and(picked(assigned(0)), ui_node_present(JOB_SHOW_ON_MAP)),
+                picked(assigned(0)),
                 BEAT_SECS,
             )
             .step("jobs sandbox: settle the Hull plate run")
@@ -808,7 +791,7 @@ mod smoke {
             .step("jobs sandbox: check the sections and the Hull plate run")
             .on_enter(|world: &mut World| {
                 assert_the_sections(world);
-                assert_the_plate_detail(world);
+                assert_the_plate_row(world);
             })
             .until(frames(1))
             .add()
@@ -844,7 +827,7 @@ mod smoke {
                 BEAT_SECS,
             )
             .step("jobs sandbox: check the rescue")
-            .on_enter(assert_the_rescue_detail)
+            .on_enter(assert_the_rescue_row)
             .until(frames(1))
             .add();
         let script = shoot_both(
@@ -855,22 +838,16 @@ mod smoke {
         .click_named(
             "jobs sandbox: pick the current goal step",
             &format!("{JOBS_GOAL_STEP_PREFIX}1"),
-            and(
-                picked(format!("{JOBS_GOAL_STEP_PREFIX}1")),
-                ui_node_present(GOAL_HAND_IN),
-            ),
+            picked(format!("{JOBS_GOAL_STEP_PREFIX}1")),
             BEAT_SECS,
         )
-        .step("jobs sandbox: the current step's Hand in waits on its count")
+        .step("jobs sandbox: the current step's claim waits on its count")
         .on_enter(|world: &mut World| {
-            assert_eq!(verb(world, GOAL_HAND_IN), Some(false));
             assert!(
-                names_under(world, &format!("{JOBS_GOAL_STEP_PREFIX}1"))
-                    .iter()
-                    .any(|name| name == GOAL_HAND_IN),
-                "jobs_sandbox: the current step's Hand in stands in its row"
+                named(world, GOAL_HAND_IN).is_none(),
+                "jobs_sandbox: a short current step has no claim"
             );
-            info!("jobs_sandbox: PASS the current goal step hands in from its row, short for now");
+            info!("jobs_sandbox: PASS the current goal step has no claim, short for now");
         })
         .until(frames(1))
         .add();
@@ -906,7 +883,7 @@ mod smoke {
 
     /// The recovery's count through the pointer: accept it with the Hull
     /// plate the run left in the hold and read `0 / 3`; hover its row's
-    /// Hand in and read the reward; dock at the derelict, take one plate
+    /// station mark and read SHOP; dock at the derelict, take one plate
     /// off it on the Inventory tab and read `1 / 3`.
     fn recover_count(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         // The Rations were dropped: the Escort and the recovery are the two
@@ -914,6 +891,7 @@ mod smoke {
         let accept = format!("{JOB_ACCEPT_PREFIX}1");
         let row = assigned(2);
         let hand_in = format!("{JOB_HAND_IN_PREFIX}2");
+        let hand_in_at = format!("{JOB_HAND_IN_AT_PREFIX}2");
         let read_row = row.clone();
         let script = script
             .step("jobs sandbox: the second offer is the recovery")
@@ -958,6 +936,10 @@ mod smoke {
                     texts.iter().any(|text| text == "0 / 3"),
                     "jobs_sandbox: the recovery counts none of the {held} plates aboard: {texts:?}"
                 );
+                assert!(
+                    named(world, &format!("{JOB_HAND_IN_PREFIX}2")).is_none(),
+                    "jobs_sandbox: the short recovery has no claim"
+                );
                 info!("jobs_sandbox: PASS the recovery reads 0 / 3 with {held} Hull plate aboard");
             })
             .until(frames(1))
@@ -967,14 +949,13 @@ mod smoke {
             "recover-count-before-phosphor.png",
             "recover-count-before-hardware.png",
         );
-        // The recovery pays 300 + 240 cr; short and not done, its Hand in is
-        // disabled and still reads the reward.
+        // Short and not done, its verb box is the mark of SHOP.
         let script = hover_reads(
             script,
-            "the recovery's disabled Hand in",
-            hand_in.clone(),
-            "Pays 540 cr",
-            true,
+            "the recovery's station mark",
+            hand_in_at.clone(),
+            Some("Hand in at SHOP"),
+            false,
         );
         let script = shoot_both(
             script,
@@ -1090,12 +1071,12 @@ mod smoke {
             );
             info!("jobs_sandbox: PASS one plate taken off the derelict reads 1 / 3, {held} aboard");
             // The recovery hands in at SHOP: docked at the spar its row
-            // keeps the node and hides it.
+            // has no claim, only SHOP's mark.
             assert!(
-                named(world, &hand_in).is_some() && verb(world, &hand_in).is_none(),
-                "jobs_sandbox: the recovery's Hand in hides away from SHOP"
+                named(world, &hand_in).is_none() && verb(world, &hand_in_at) == Some(true),
+                "jobs_sandbox: the recovery has no claim away from SHOP"
             );
-            info!("jobs_sandbox: PASS the recovery's Hand in hides at the spar");
+            info!("jobs_sandbox: PASS the recovery marks SHOP with no claim at the spar");
         })
         .until(frames(1))
         .add();
@@ -1115,14 +1096,7 @@ mod smoke {
     /// Drop hovers, then the Rations drop through its ask.
     fn row_icons(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let accept = |row: usize| format!("{JOB_ACCEPT_PREFIX}{row}");
-        // Rations pays 150 + 120 cr; the Escort 250 + 300 + 360 + 1,200 cr.
-        let script = hover_reads(
-            script,
-            "the Rations Accept",
-            accept(0),
-            "Pays 270 cr",
-            false,
-        );
+        let script = hover_reads(script, "the Rations Accept", accept(0), None, false);
         let script = shoot_both(
             script,
             "jobs-icons-accept-phosphor.png",
@@ -1132,7 +1106,7 @@ mod smoke {
             script,
             "the Escort's disabled Accept",
             accept(1),
-            "Pays 2,110 cr",
+            Some("Needs a weapon section"),
             true,
         );
         let script = shoot_both(
@@ -1161,7 +1135,7 @@ mod smoke {
             script,
             "the Escort's paid Drop",
             format!("{JOB_REFRESH_PREFIX}0"),
-            "Costs 100 cr",
+            Some("Discard 100 cr"),
             false,
         );
         let drop = format!("{JOB_DROP_PREFIX}2");
@@ -1169,7 +1143,7 @@ mod smoke {
             script,
             "the Rations Drop",
             drop.clone(),
-            "Costs 0 cr",
+            Some("Costs 0 cr"),
             false,
         )
         .click_named(
@@ -1185,7 +1159,7 @@ mod smoke {
             script,
             "the ask's Confirm",
             JOB_ASK_CONFIRM.to_string(),
-            "Costs 0 cr",
+            Some("Costs 0 cr"),
             false,
         );
         shoot_both(

@@ -15,9 +15,8 @@
 //! `Weapon` red under Ship needs, and the walk clicks it to read its row's
 //! Accept greyed; the starting station's board leaves such a
 //! job out. Assigned holds the procurement with its `have / need` meter,
-//! over the role goal's section. The walk clicks the held row, so the detail
-//! panel reads it in full with Show on map, asserts what the frame must read
-//! and shoots it.
+//! over the role goal's section. The walk clicks the held row, asserts what
+//! the frame must read and shoots it.
 //!
 //! The figure holds no finished escort: a board lists only the offers the
 //! player neither holds nor finished, so a finished escort at its own
@@ -50,8 +49,8 @@ use nova_protocol::{
     nova_debug::harness::{AutopilotPlugin, Predicate},
     nova_interface::{
         jobs::prelude::{
-            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX, JOBS_DETAIL,
-            JOBS_GOAL, JOB_ACCEPT_PREFIX, JOB_SHOW_ON_MAP,
+            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL,
+            JOB_ACCEPT_PREFIX,
         },
         pane::InterfacePaneType,
     },
@@ -478,7 +477,7 @@ fn open_the_jobs_tab(script: AutopilotPlugin<GameStates>, at: &str) -> Autopilot
 /// What the frame must show, read off the world and the drawn pane: the
 /// board's three offers with the Escort's Ship needs red (its Accept read
 /// greyed when picked), the Goal section, the held procurement with its
-/// meter, picked, and the detail panel on it.
+/// meter, picked.
 fn the_pane_reads(world: &World) -> Result<(), String> {
     let held = world
         .get_resource::<HeldProcure>()
@@ -539,13 +538,6 @@ fn the_pane_reads(world: &World) -> Result<(), String> {
     }
     if !picked(world, &held_row) {
         return Err("the held procurement is not the picked row".to_string());
-    }
-    let detail = named(world, JOBS_DETAIL).ok_or("no detail panel")?;
-    if !texts_under(world, detail).contains(&held.title) {
-        return Err("the detail panel does not read the held procurement".to_string());
-    }
-    if named(world, JOB_SHOW_ON_MAP).is_none() {
-        return Err("the detail panel shows no Show on map".to_string());
     }
     Ok(())
 }
@@ -677,13 +669,10 @@ fn script(seed: u32) -> AutopilotPlugin<GameStates> {
         .click_named(
             "jobs pane: pick the held procurement",
             &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"),
-            and(
-                when(|world| picked(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))),
-                ui_node_present(JOB_SHOW_ON_MAP),
-            ),
+            when(|world| picked(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))),
             BEAT_SECS,
         )
-        .step("jobs pane: the pane reads the board, the held job and its detail")
+        .step("jobs pane: the pane reads the board and the held job")
         .until(when(|world| the_pane_reads(world).is_ok()))
         .diagnose(|world| format!("{:?}", the_pane_reads(world)))
         .deadline(BEAT_SECS)

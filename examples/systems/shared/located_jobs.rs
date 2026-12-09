@@ -1,7 +1,7 @@
 //! The walk the five located-job ranges share: New Game on a pinned seed as
 //! the start role whose boards lean to the wanted kind, stream the window,
 //! find a living station whose board posts a job of that kind, dock there,
-//! accept it off the Jobs tab, read the hand-in refused as not done,
+//! accept it off the Jobs tab, read no Hand in claim while it is not done,
 //! undock, do the job's work in the world, see the open world mark it done,
 //! dock again and hand it in for the reward.
 //!
@@ -20,10 +20,10 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a <kind> job is posted and accepted` | a living station's board posts the kind; after its row is picked and the detail panel's Accept clicked, the job is held and its bodies, if the kind puts any in the world, stand under the poster's cell root |
-//! | 2 | `outcome: the hand-in is refused until the <kind> job is done` | docked at the poster with the job held and its Assigned row picked, the row greys its Hand in button |
+//! | 1 | `outcome: a <kind> job is posted and accepted` | a living station's board posts the kind; after its row is picked and the row's Accept clicked, the job is held and its bodies, if the kind puts any in the world, stand under the poster's cell root |
+//! | 2 | `outcome: the hand-in is refused until the <kind> job is done` | docked at the poster with the job held and its Assigned row picked, the row shows no Hand in claim and shows the hand-in station mark, hover `Hand in at <name>` |
 //! | 3 | `outcome: the world marks the <kind> job done` | after the work the job reads ready while still held ([`Jobs::is_ready`]): listed done, or for a recovery its stack aboard with no done mark |
-//! | 4 | `outcome: the hand-in pays the <kind> job` | docked again, with the done job's Assigned row picked, the Hand in click pays the reward from the station, the played scenario grants its [`HandInGrant`], nothing leaves the hold and the job is listed completed |
+//! | 4 | `outcome: the hand-in pays the <kind> job` | docked again, with the done job's Assigned row picked, the Hand in claim's click pays the reward from the station, the played scenario grants its [`HandInGrant`], nothing leaves the hold and the job is listed completed |
 //!
 //! The escort range flies its work instead of editing the world: the player
 //! flies to the waiting hauler with GOTO, holds formation on the leg, meets
@@ -45,19 +45,22 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
-use bevy::{prelude::*, ui::InteractionDisabled};
+use bevy::prelude::*;
 use nova_protocol::{
     nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
     nova_interface::{
         jobs::prelude::{
-            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOBS_DETAIL,
-            JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_HAND_IN_PREFIX,
+            JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL_STEP_PREFIX,
+            JOB_ACCEPT_PREFIX, JOB_HAND_IN_AT_PREFIX, JOB_HAND_IN_PREFIX,
         },
         pane::InterfacePaneType,
     },
     prelude::*,
 };
-use nova_ui::{prelude::Selected, widget::TextFieldValue};
+use nova_ui::{
+    prelude::{Selected, Tooltip},
+    widget::TextFieldValue,
+};
 use nova_world::prelude::{desired_sectors, SectorRoot, WorldConfig};
 
 /// The four `outcome:` markers a range emits, held as literals in the
@@ -704,55 +707,62 @@ fn the_posted_accept(world: &World) -> String {
     format!("{JOB_ACCEPT_PREFIX}{row}")
 }
 
-/// The Hand in icon of the held job's row, `JobsAssignedRow-0`.
+/// The Hand in claim of the held job's row, `JobsAssignedRow-0`.
 fn the_held_hand_in() -> String {
     format!("{JOB_HAND_IN_PREFIX}0")
 }
 
-/// The held job's row, `JobsAssignedRow-0`, is the picked row and ends in
-/// its Hand in.
-fn the_held_job_is_picked() -> Arc<Predicate> {
-    when(|world| {
+/// The held job's row, `JobsAssignedRow-0`, is the picked row and its verb
+/// box shows the node `<verb_prefix>0`.
+fn the_held_job_is_picked(verb_prefix: &'static str) -> Arc<Predicate> {
+    when(move |world| {
         picked_row(world) == Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0"))
-            && ui_node_named(the_held_hand_in())(world)
+            && ui_node_named(format!("{verb_prefix}0"))(world)
     })
 }
 
-/// Every text under the Jobs pane's detail panel, spans aside.
-fn detail_texts(world: &World) -> Vec<String> {
-    let Some(detail) = world.try_query::<(Entity, &Name)>().and_then(|mut query| {
+/// Every text and hover under the held job's row, spans aside.
+fn held_row_reads(world: &World) -> Vec<String> {
+    let name = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
+    let Some(row) = world.try_query::<(Entity, &Name)>().and_then(|mut query| {
         query
             .iter(world)
-            .find(|(_, name)| name.as_str() == JOBS_DETAIL)
+            .find(|(_, found)| found.as_str() == name)
             .map(|(entity, _)| entity)
     }) else {
         return Vec::new();
     };
-    let mut texts = Vec::new();
-    let mut stack = vec![detail];
+    let mut reads = Vec::new();
+    let mut stack = vec![row];
     while let Some(entity) = stack.pop() {
         let entity = world.entity(entity);
         if let Some(text) = entity.get::<Text>() {
-            texts.push(text.0.clone());
+            reads.push(text.0.clone());
+        }
+        if let Some(hover) = entity.get::<Tooltip>() {
+            reads.push(hover.0.clone());
         }
         if let Some(children) = entity.get::<Children>() {
             stack.extend(children.iter());
         }
     }
-    texts
+    reads
 }
 
-/// A text under the detail panel reads `word`.
-fn the_detail_reads(word: &'static str) -> Arc<Predicate> {
-    when(move |world| detail_texts(world).iter().any(|text| text == word))
+/// A text or hover of the held job's row reads `word`.
+fn the_held_row_reads(word: &'static str) -> Arc<Predicate> {
+    when(move |world| held_row_reads(world).iter().any(|read| read == word))
 }
 
-/// The detail panel heads the picked job with the chosen job's title.
-fn the_detail_reads_the_title() -> Arc<Predicate> {
+/// The held job's row ends a read with the chosen job's title: the Job
+/// cell's hover reads it whole when the cell cuts it.
+fn the_held_row_reads_the_title() -> Arc<Predicate> {
     when(|world| {
         let (_, job) = the_job(world);
         let title = job.title(world.resource::<GameItems>());
-        detail_texts(world).contains(&title)
+        held_row_reads(world)
+            .iter()
+            .any(|read| read.ends_with(&title))
     })
 }
 
@@ -1238,8 +1248,10 @@ fn assert_the_accept(world: &mut World) {
     }
     let title = job.title(&items);
     let shown = texts(world);
+    // A heading renders upper-case; the Map's job lamp reads `Assigned`, so
+    // an exact match tells the Jobs heading from it.
     assert!(
-        shown.contains(&"Assigned".to_string()),
+        shown.contains(&"ASSIGNED".to_string()),
         "{tag} job: the Assigned header shows: {shown:?}"
     );
     assert_eq!(
@@ -1276,8 +1288,8 @@ fn assert_the_leg(world: &World, job: &Job, entity: Entity) {
     );
 }
 
-/// Claim 2: with the held job picked, its row greys the Hand in button
-/// while the job is not done.
+/// Claim 2: while the job is not done, the held job's row shows no Hand in
+/// claim and shows its hand-in station mark.
 fn assert_the_refusal(world: &mut World) {
     let tag = tag(world);
     let (_, job) = the_job(world);
@@ -1286,23 +1298,27 @@ fn assert_the_refusal(world: &mut World) {
         Some(format!("{JOBS_ASSIGNED_ROW_PREFIX}0")),
         "{tag} job: the held job's row is picked"
     );
-    let hand_in = the_held_hand_in();
-    let disabled = world
-        .query::<(&Name, Has<InteractionDisabled>)>()
-        .iter(world)
-        .find(|(name, _)| name.as_str() == hand_in)
-        .map(|(_, disabled)| disabled)
-        .unwrap_or_else(|| panic!("{tag} job: the held job's row shows a Hand in button"));
     assert!(
-        disabled,
-        "{tag} job: the Hand in button is greyed while the job is not done"
+        !ui_node_named(the_held_hand_in())(world),
+        "{tag} job: no Hand in claim shows while the job is not done"
+    );
+    let mark = format!("{JOB_HAND_IN_AT_PREFIX}0");
+    let hover = world
+        .query::<(&Name, &Tooltip)>()
+        .iter(world)
+        .find(|(name, _)| name.as_str() == mark)
+        .map(|(_, hover)| hover.0.clone())
+        .unwrap_or_else(|| panic!("{tag} job: the held job's row shows its station mark"));
+    assert!(
+        hover.starts_with("Hand in at "),
+        "{tag} job: the station mark's hover names the hand-in station: {hover}"
     );
     nova_probe::probe_marker(
         world,
         markers(world).refused,
-        serde_json::json!({ "job": job.id.to_string(), "greyed": disabled }),
+        serde_json::json!({ "job": job.id.to_string(), "station_mark": hover }),
     );
-    info!("{tag} job: the Hand in button is greyed");
+    info!("{tag} job: no Hand in claim; the station mark reads '{hover}'");
 }
 
 /// Spend every weapon, controller and thruster section mounted on `root`
@@ -2290,7 +2306,7 @@ fn assert_the_hand_in(world: &mut World) {
         .collect();
     assert!(
         buttons.is_empty(),
-        "{tag} job: no Hand in button remains after the hand-in: {buttons:?}"
+        "{tag} job: no Hand in claim remains after the hand-in: {buttons:?}"
     );
     if kind(world) == LocatedKindType::Neutralize {
         assert_eq!(
@@ -2580,9 +2596,12 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
             activate_named(world, &accept);
         })
         // The pick follows the job into Assigned, whose row ends in the
-        // Hand in the refusal assert reads.
+        // station mark the refusal assert reads.
         .until(and(
-            and(the_job_is_held(), the_held_job_is_picked()),
+            and(
+                the_job_is_held(),
+                the_held_job_is_picked(JOB_HAND_IN_AT_PREFIX),
+            ),
             frames(SETTLE_FRAMES),
         ))
         .deadline(BEAT_SECS)
@@ -2597,9 +2616,11 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
         .on_enter(|world: &mut World| {
             activate_named(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"));
         })
-        // The detail panel heads the picked job with its title.
         .until(and(
-            and(the_held_job_is_picked(), the_detail_reads_the_title()),
+            and(
+                the_held_job_is_picked(JOB_HAND_IN_AT_PREFIX),
+                the_held_row_reads_the_title(),
+            ),
             frames(SETTLE_FRAMES),
         ))
         .deadline(BEAT_SECS)
@@ -2745,7 +2766,7 @@ pub fn walk_to_done(kind: LocatedKindType) -> AutopilotPlugin<GameStates> {
 
 /// Append the hand-in for `kind` to `script`, a walk that ends with its job
 /// done ([`walk_to_done`]): jump back beside the posting station, dock again,
-/// pick the done job's Assigned row and shoot its detail, click Hand in,
+/// pick the done job's Assigned row and shoot it, click its Hand in claim,
 /// assert the pay and shoot the Jobs tab.
 pub fn hand_in(
     script: AutopilotPlugin<GameStates>,
@@ -2753,7 +2774,7 @@ pub fn hand_in(
 ) -> AutopilotPlugin<GameStates> {
     let tag = kind.label();
     let done_shot = format!("job-{tag}-done.png");
-    let detail_shot = format!("job-{tag}-inspector-done.png");
+    let row_shot = format!("job-{tag}-inspector-done.png");
     let script = script
         .step("located jobs: jump back to the station's side")
         .on_enter(|world: &mut World| {
@@ -2778,25 +2799,26 @@ pub fn hand_in(
         .on_enter(note_the_balances)
         .add();
     let done_shot_name = done_shot.clone();
-    let detail_shot_name = detail_shot.clone();
+    let row_shot_name = row_shot.clone();
     open_the_jobs_tab(script)
         .step("located jobs: pick the done job")
         .on_enter(|world: &mut World| {
             activate_named(world, &format!("{JOBS_ASSIGNED_ROW_PREFIX}0"));
         })
-        // The detail heads the picked job with its title and a `Done` chip.
+        // Done and docked: the row reads its title and a `Done` chip, and
+        // ends in the claim.
         .until(and(
             and(
-                the_held_job_is_picked(),
-                and(the_detail_reads_the_title(), the_detail_reads("Done")),
+                the_held_job_is_picked(JOB_HAND_IN_PREFIX),
+                and(the_held_row_reads_the_title(), the_held_row_reads("Done")),
             ),
             frames(SETTLE_FRAMES),
         ))
         .deadline(BEAT_SECS)
         .add()
-        .step("located jobs: shoot the done job's detail")
-        .on_enter(move |world: &mut World| shoot(world, &detail_shot_name))
-        .until(shot_written(detail_shot))
+        .step("located jobs: shoot the done job's row")
+        .on_enter(move |world: &mut World| shoot(world, &row_shot_name))
+        .until(shot_written(row_shot))
         .deadline(BEAT_SECS)
         .add()
         .step("located jobs: click Hand in")

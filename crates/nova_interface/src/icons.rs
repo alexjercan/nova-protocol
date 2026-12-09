@@ -16,7 +16,7 @@ use bevy::{
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
-use nova_gameplay::prelude::{ClusterType, ItemCategoryType, JobType, RoleIconType, SectionClass};
+use nova_gameplay::prelude::{ItemCategoryType, JobType, RoleIconType, SectionClass};
 use nova_ui::{theme::UiColorType, widget::ThemedImageTint};
 
 /// How the panes draw a section kind: one icon, tint and legend word per
@@ -44,21 +44,14 @@ pub(crate) enum BodyIconType {
 }
 
 /// What the Map's Sectors view, its detail panel and its legend draw a find
-/// as: a cell's contents by cluster type, a cell itself, the found marks and
-/// the own ship; and what the Objectives list draws a milestone as.
+/// as: a cell, the found marks and the own ship.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum ChartIconType {
-    Asteroids,
-    Rocks,
-    Planet,
-    Derelicts,
-    /// A visited cell with no cluster body.
+    /// A cell's pick.
     Sector,
     Station,
     Job,
     You,
-    /// A role milestone, in the Objectives list.
-    Milestone,
 }
 
 /// What the Jobs pane draws a job kind as, so a board scans by shape.
@@ -446,40 +439,15 @@ impl BodyIconType {
 }
 
 impl ChartIconType {
-    pub(crate) const ALL: [Self; 9] = [
-        Self::Asteroids,
-        Self::Rocks,
-        Self::Planet,
-        Self::Derelicts,
-        Self::Sector,
-        Self::Station,
-        Self::Job,
-        Self::You,
-        Self::Milestone,
-    ];
-
-    /// The icon of a cluster type: what the player finds there.
-    pub(crate) const fn of(cluster: ClusterType) -> Self {
-        match cluster {
-            ClusterType::AsteroidRich => Self::Asteroids,
-            ClusterType::RockOnly => Self::Rocks,
-            ClusterType::PlanetHeavy => Self::Planet,
-            ClusterType::DerelictField => Self::Derelicts,
-        }
-    }
+    pub(crate) const ALL: [Self; 4] = [Self::Sector, Self::Station, Self::Job, Self::You];
 
     /// The legend word.
     pub(crate) const fn label(self) -> &'static str {
         match self {
-            Self::Asteroids => "Asteroids",
-            Self::Rocks => "Rocks",
-            Self::Planet => "Planet",
-            Self::Derelicts => "Derelicts",
             Self::Sector => "Sector",
             Self::Station => "Station",
             Self::Job => "Job",
             Self::You => "You",
-            Self::Milestone => "Milestone",
         }
     }
 
@@ -488,93 +456,17 @@ impl ChartIconType {
     /// you. The shared chart builder paints the same tones.
     pub(crate) const fn color(self) -> UiColorType {
         match self {
-            Self::Asteroids => UiColorType::Accent,
-            Self::Rocks => UiColorType::TextSecondary,
-            Self::Planet => UiColorType::Info,
-            Self::Derelicts => UiColorType::TextBody,
             Self::Sector => UiColorType::TextMuted,
             Self::Station => UiColorType::Text,
             Self::Job => UiColorType::Accent,
             Self::You => UiColorType::Nav,
-            Self::Milestone => UiColorType::Nominal,
         }
     }
 
-    /// Three lumps for asteroids, a scatter of small rocks, the map's ringed
-    /// planet, two hull halves for derelicts, a framed dot for a bare cell,
-    /// a cube in projection for a station, the map's nav diamond for a job,
-    /// the own-ship dot in a faint ring, and a pennant on a pole for a
-    /// milestone.
+    /// A framed dot for a cell, a cube in projection for a station, the
+    /// map's nav diamond for a job and the own-ship dot in a faint ring.
     fn coverage(self, p: Vec2, px: f32) -> f32 {
         match self {
-            Self::Asteroids => {
-                let lumps = polygon(
-                    p,
-                    &[
-                        Vec2::new(-0.95, 0.1),
-                        Vec2::new(-0.55, -0.35),
-                        Vec2::new(-0.1, -0.1),
-                        Vec2::new(-0.25, 0.45),
-                        Vec2::new(-0.8, 0.55),
-                    ],
-                )
-                .min(polygon(
-                    p,
-                    &[
-                        Vec2::new(0.1, -0.9),
-                        Vec2::new(0.6, -0.8),
-                        Vec2::new(0.75, -0.3),
-                        Vec2::new(0.3, -0.05),
-                        Vec2::new(0.0, -0.4),
-                    ],
-                ))
-                .min(polygon(
-                    p,
-                    &[
-                        Vec2::new(0.2, 0.2),
-                        Vec2::new(0.85, 0.15),
-                        Vec2::new(0.9, 0.7),
-                        Vec2::new(0.45, 0.9),
-                        Vec2::new(0.1, 0.6),
-                    ],
-                ));
-                solid(lumps, px)
-            }
-            Self::Rocks => [
-                (Vec2::new(-0.6, -0.5), 0.2),
-                (Vec2::new(0.4, -0.65), 0.14),
-                (Vec2::new(0.65, 0.1), 0.18),
-                (Vec2::new(-0.1, 0.05), 0.12),
-                (Vec2::new(-0.65, 0.55), 0.15),
-                (Vec2::new(0.25, 0.65), 0.21),
-            ]
-            .into_iter()
-            .map(|(c, r)| solid(circle(p, c, r), px))
-            .fold(0.0, f32::max),
-            Self::Planet => BodyIconType::Planet.coverage(p, px),
-            Self::Derelicts => {
-                let bow = polygon(
-                    p,
-                    &[
-                        Vec2::new(-0.9, -0.1),
-                        Vec2::new(-0.3, -0.55),
-                        Vec2::new(-0.05, -0.2),
-                        Vec2::new(-0.2, 0.35),
-                        Vec2::new(-0.75, 0.4),
-                    ],
-                );
-                let stern = polygon(
-                    p,
-                    &[
-                        Vec2::new(0.15, -0.35),
-                        Vec2::new(0.85, -0.5),
-                        Vec2::new(0.9, 0.3),
-                        Vec2::new(0.35, 0.55),
-                        Vec2::new(0.1, 0.1),
-                    ],
-                );
-                solid(bow.min(stern), px)
-            }
             Self::Sector => solid(box_outline(p, Vec2::ZERO, Vec2::splat(0.72), 0.12), px)
                 .max(solid(circle(p, Vec2::ZERO, 0.14), px)),
             Self::Station => {
@@ -593,18 +485,6 @@ impl ChartIconType {
             Self::Job => BodyIconType::Objective.coverage(p, px),
             Self::You => solid(circle(p, Vec2::ZERO, 0.32), px)
                 .max(solid(ring(p, Vec2::ZERO, 0.7, 0.08), px) * 0.6),
-            Self::Milestone => {
-                let pole = segment(p, Vec2::new(-0.6, -0.9), Vec2::new(-0.6, 0.9), 0.13);
-                let flag = polygon(
-                    p,
-                    &[
-                        Vec2::new(-0.5, -0.85),
-                        Vec2::new(0.8, -0.5),
-                        Vec2::new(-0.5, -0.1),
-                    ],
-                );
-                solid(pole.min(flag), px)
-            }
         }
     }
 }
