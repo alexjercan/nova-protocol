@@ -34,8 +34,9 @@
 //!   Weight each and the description); then the Craft action box: the
 //!   amount row (field, "/ most", meter, Max) with Craft, Total time and
 //!   Cost (each non-zero part of fees and buys, red while Craft cannot
-//!   queue it and it is above 0, `-` while a unit is short); then the step
-//!   chain and the Raw table.
+//!   queue it and it is above 0, `-` while a unit is short) while the craft
+//!   can charge credits ([`charges`]); then the step chain and the Raw
+//!   table.
 //!   The chain is one row per step [`plan_craft`] queues, in run order like
 //!   the Raw table: the first step on top, the asked step last. A row shows
 //!   what the step uses, its time on the arrow, what it makes, each as the
@@ -48,8 +49,8 @@
 //!   a step), Buy (estimated units to buy from a partner that trades, only
 //!   there; a short plan's buys are not checked against the balance, so
 //!   Craft's gate stays the affordability check) and Missing (nothing
-//!   covers them). While the Buy column shows, or a priced craft charges
-//!   credits, a Credits row heads the table: the Cost, the fees and the
+//!   covers them). While the craft can charge credits ([`charges`]), a
+//!   Credits row heads the table: the Cost, the fees and the
 //!   buys at the market's quote as Craft charges them, split by the ship's
 //!   balance into the part it covers, under Buy, and the rest, red under
 //!   Missing: 155 due on 100 reads Buy `100`, Missing `55`; an empty
@@ -57,7 +58,9 @@
 //!   short no quote prices the craft, so Buy reads a dim `-`, never what
 //!   the units it can buy cost. The parts stand after the label, each with
 //!   its column's word, such as `Buy 100  Missing 55`, while there is no
-//!   Buy column, a part is too wide for its column or the row wraps. A row
+//!   Buy column, a part is too wide for its column or the row wraps. With
+//!   no Buy column the quote is fees alone, and its covered part stands
+//!   with no word: `8`, or `0` where the station waives the fee. A row
 //!   whose name does not
 //!   fit the Item column puts its name
 //!   on a first line of its own, wrapping, and its counts on a second line
@@ -512,6 +515,10 @@ pub(crate) struct RawView {
     /// The payer's balance the action checks: the Credits row splits `cost`
     /// into the part it covers, under Buy, and the rest, under Missing.
     balance_cr: u64,
+    /// The action can charge credits: Place always, a craft while
+    /// [`charges`] holds. The Credits row and the Cost show only then, so a
+    /// free ship-mode craft shows neither, docked or not.
+    pub(crate) charges: bool,
 }
 
 /// The Craft panel as drawn; its amount and gate are written in place.
@@ -533,6 +540,9 @@ pub(crate) struct CardView {
     /// Craft queues these batches now; a Cost above 0 is red while it does
     /// not.
     actionable: bool,
+    /// The craft can charge credits ([`charges`]), or, with no plan, the
+    /// asked recipe runs at the station: the Cost shows only then.
+    charges: bool,
 }
 
 /// The parts of the Craft list and panel as last built.
@@ -1041,6 +1051,7 @@ impl PartsBuild<'_> {
                     rows: Vec::new(),
                     cost: None,
                     balance_cr: u64::from(self.stocks.own_cr),
+                    charges: false,
                 },
                 None,
             ),
@@ -1143,12 +1154,24 @@ pub(crate) fn place_raw(payment: &RecipePayment, items: &GameItems, site: &Craft
             .collect(),
         cost: Some(u64::from(payment.price_cr)),
         balance_cr: u64::from(site.stocks.own_cr),
+        charges: true,
     }
 }
 
 /// `plan` prices every unit it takes: no input is short.
 fn priced(plan: &CraftPlan) -> bool {
     plan.takes.iter().all(|take| take.short == 0)
+}
+
+/// `plan` can charge credits: a step runs at the station, which takes its
+/// fee or waives it to 0, or the plan buys from the market. A plan of ship
+/// steps that buys nothing is free, docked or not.
+fn charges(plan: &CraftPlan) -> bool {
+    plan.takes.iter().any(|take| take.bought > 0)
+        || plan
+            .steps
+            .iter()
+            .any(|step| step.mode == CraftModeType::Station)
 }
 
 /// The items of `plan` in craft order: each input no step makes, in the
@@ -1235,6 +1258,7 @@ fn plan_rows(
             rows: inputs.chain(asked).collect(),
             cost,
             balance_cr: u64::from(site.stocks.own_cr),
+            charges: charges(plan),
         },
     )
 }
@@ -1271,6 +1295,10 @@ pub(crate) fn card_view(
             None,
         ),
     };
+    let charges = match &plan {
+        Some(plan) => charges(plan),
+        None => site.mode(recipe) == Some(CraftModeType::Station),
+    };
     let (each, each_unit) = mass_text(u64::from(output.mass_g));
     CardView {
         identity: ItemIdentityView {
@@ -1285,6 +1313,7 @@ pub(crate) fn card_view(
         secs,
         cost,
         actionable,
+        charges,
     }
 }
 
@@ -1920,10 +1949,16 @@ pub(crate) fn spawn_steps_and_raw(
     block
         .spawn((Name::new(CRAFT_RAW), data_table(cols, None)))
         .with_children(|table| {
-            // With no Buy column a fee alone still shows: after the label,
-            // so no material column changes for it.
-            if raw.columns.buy || raw.cost.is_some_and(|cost| cost > 0) {
-                spawn_raw_credits(table, cols, (split, after_label), line_h, icons);
+            // With no Buy column the quote stands after the label, so no
+            // material column changes for it.
+            if raw.charges {
+                spawn_raw_credits(
+                    table,
+                    cols,
+                    (split, after_label, raw.columns.buy),
+                    line_h,
+                    icons,
+                );
             }
             for row in &raw.rows {
                 // Each count beside its column, and whether it is Missing.
@@ -2065,7 +2100,7 @@ fn raw_cells(line_h: Val) -> impl Bundle {
 fn spawn_raw_credits(
     table: &mut ChildSpawnerCommands,
     cols: &[TableColumn],
-    (split, after_label): (Option<(u64, u64)>, bool),
+    (split, after_label, buys): (Option<(u64, u64)>, bool, bool),
     line_h: Val,
     icons: &InterfaceIcons,
 ) {
@@ -2086,7 +2121,21 @@ fn spawn_raw_credits(
             cell.spawn(cell_icon(icons.credit(), UiColorType::Accent));
             cell.spawn(cell_text("Credits", CellInkType::Body));
             if let Some((buy, missing)) = split {
-                labeled = Some(spawn_raw_labeled_cr(cell, (buy, missing), after_label));
+                labeled = Some(spawn_raw_labeled_cr(
+                    cell,
+                    (buy, missing),
+                    (after_label, buys),
+                ));
+            } else if after_label {
+                // No quote prices the craft and no Buy column holds its
+                // dash: the dash stands after the label.
+                cell.spawn((
+                    cell_text("-", CellInkType::Dim),
+                    Node {
+                        margin: UiRect::left(Val::Auto),
+                        ..default()
+                    },
+                ));
             }
         });
         if after_label {
@@ -2128,15 +2177,16 @@ fn spawn_raw_credits(
 }
 
 /// Spawn the Credits row's labeled parts into its name cell `parent`, after
-/// the label and pushed to the row's end: `Buy` and the covered part, then
-/// `Missing` and the rest while it is not 0, each word dim and each figure
-/// in its column's ink. The two parts wrap apart, the second under the
-/// first, so no figure is cut. Shown while `shown`; [`place_raw_prices`]
-/// shows it while the row wraps.
+/// the label and pushed to the row's end: the covered part, after `Buy`
+/// while a market sells (`buys`), then `Missing` and the rest while it is
+/// not 0, each word dim and each figure in its column's ink. With no market
+/// the quote is fees alone, so no `Buy` word names it. The two parts wrap
+/// apart, the second under the first, so no figure is cut. Shown while
+/// `shown`; [`place_raw_prices`] shows it while the row wraps.
 fn spawn_raw_labeled_cr(
     parent: &mut ChildSpawnerCommands,
     (buy, missing): (u64, u64),
-    shown: bool,
+    (shown, buys): (bool, bool),
 ) -> Entity {
     parent
         .spawn((
@@ -2166,7 +2216,9 @@ fn spawn_raw_labeled_cr(
                         Pickable::IGNORE,
                     ))
                     .with_children(|part| {
-                        part.spawn(cell_text(word, CellInkType::Dim));
+                        if danger || buys {
+                            part.spawn(cell_text(word, CellInkType::Dim));
+                        }
                         spawn_raw_price(part, &cr_digits(cr), danger);
                     });
             }
@@ -2295,22 +2347,25 @@ pub(crate) fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
 }
 
 /// Spawn the Craft action box's figures under its amount row: Total time
-/// and Cost (the fees and the buys, red while Craft cannot queue them and
-/// they are above 0; `-` while a unit is short).
+/// and, while the craft can charge credits, Cost (the fees and the buys,
+/// red while Craft cannot queue them and they are above 0; `-` while a
+/// unit is short).
 fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
     spawn_kv(
         foot,
         "Total time",
         text(duration_text(card.secs), TextRole::Value),
     );
-    spawn_kv(
-        foot,
-        "Cost",
-        (
-            Name::new(CRAFT_COST),
-            cost_value(card.cost, card.actionable),
-        ),
-    );
+    if card.charges {
+        spawn_kv(
+            foot,
+            "Cost",
+            (
+                Name::new(CRAFT_COST),
+                cost_value(card.cost, card.actionable),
+            ),
+        );
+    }
 }
 
 /// The Cost figure of `cost`, the fees and the buys: red while the action

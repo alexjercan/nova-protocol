@@ -432,6 +432,101 @@ fn a_researched_station_recipe_takes_no_fee_and_the_debit_matches_the_cost() {
     assert_eq!(steps(app.world(), ship).len(), 2);
 }
 
+/// The Craft panel's Cost figure and its Raw Credits row's texts, `None`
+/// for each that is not drawn.
+fn cost_and_credits(world: &mut World) -> (Option<String>, Option<Vec<String>>) {
+    let found: Vec<(Entity, bool)> = world
+        .query::<(Entity, Option<&Name>, Option<&Text>)>()
+        .iter(world)
+        .filter_map(|(entity, name, text)| {
+            if name.is_some_and(|name| name.as_str() == CRAFT_COST) {
+                Some((entity, true))
+            } else {
+                text.is_some_and(|text| text.0 == "Credits")
+                    .then_some((entity, false))
+            }
+        })
+        .collect();
+    let cost = found
+        .iter()
+        .find(|(_, cost)| *cost)
+        .map(|(entity, _)| texts_of(world, *entity)[0].clone());
+    let credits = found.iter().find(|(_, cost)| !*cost).map(|(label, _)| {
+        let cell = world.get::<ChildOf>(*label).unwrap().parent();
+        let line = world.get::<ChildOf>(cell).unwrap().parent();
+        texts_of(world, line)
+    });
+    (cost, credits)
+}
+
+/// Owner direction, 2026-12-09: the Cost and the Raw Credits row follow
+/// the craft's mode, not the dock. A free ship-mode craft shows neither,
+/// undocked or docked. A station-mode craft shows both: the fee it pays,
+/// or a neutral 0 where the player's research waives it, with no Buy word
+/// where no market sells. A short unit leaves no quote: both read `-`.
+#[test]
+fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
+    let mut app = craft_app();
+    app.insert_resource(GameRecipes::new([ship_rounds(), station_steel()]));
+    app.insert_resource(steel_tree());
+    app.init_resource::<PlayerResearch>();
+    let ship = spawn_player(app.world_mut());
+    app.world_mut().entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [
+            (ItemDesignId::from(ItemRoleType::IronOre), 4),
+            (ItemDesignId::from(ItemRoleType::StoneOre), 2),
+            (ItemDesignId::from("IronPlate"), 2),
+            (ItemDesignId::from("Graphite"), 1),
+        ],
+    ));
+    let shown = |app: &mut App, recipe: &RecipeDesign| {
+        app.world_mut().resource_mut::<InventoryRuntime>().selected =
+            Some(InventoryPickType::Recipe(recipe.id.clone()));
+        app.update();
+        app.update();
+        cost_and_credits(app.world_mut())
+    };
+    let credits = |figure: &str| Some(vec!["Credits".to_string(), figure.to_string()]);
+
+    assert_eq!(
+        shown(&mut app, &ship_rounds()),
+        (None, None),
+        "free ship mode, undocked"
+    );
+    dock_at_craft_station(app.world_mut(), ship, CraftTierType::T2);
+    assert_eq!(
+        shown(&mut app, &ship_rounds()),
+        (None, None),
+        "free ship mode, docked"
+    );
+    assert_eq!(
+        shown(&mut app, &station_steel()),
+        (Some("8".to_string()), credits("8")),
+        "paid station mode"
+    );
+    app.world_mut()
+        .resource_mut::<PlayerResearch>()
+        .done
+        .insert(ResearchNodeDesignId::from("test/steel_smelting"));
+    assert_eq!(
+        shown(&mut app, &station_steel()),
+        (Some("0".to_string()), credits("0")),
+        "free station mode"
+    );
+    app.world_mut().entity_mut(ship).insert(ShipInventory::new(
+        &test_items(),
+        400_000,
+        [(ItemDesignId::from("IronPlate"), 2)],
+    ));
+    assert_eq!(
+        shown(&mut app, &station_steel()),
+        (Some("-".to_string()), credits("-")),
+        "unknown station quote"
+    );
+}
+
 /// A queue step as a test reads it: recipe, batches, the steps it feeds
 /// with the units each is owed, and the held inputs.
 type StepRead = (RecipeDesignId, u32, Vec<(u32, u32)>, Vec<(String, u32)>);

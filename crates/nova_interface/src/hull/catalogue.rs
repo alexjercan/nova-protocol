@@ -1222,9 +1222,9 @@ fn spawn_craft(verbs: &mut ChildSpawnerCommands, gate: VerbGate, prototype: &str
     );
 }
 
-/// Spawn the Total time and Cost of the plan of `missing`, if it has totals:
-/// a Cost above 0 red while Craft is refused (`actionable` false), `-`
-/// while a unit is short.
+/// Spawn the Total time and Cost of the plan of `missing`, if it has totals,
+/// the Cost only while the plan can charge credits: a Cost above 0 red
+/// while Craft is refused (`actionable` false), `-` while a unit is short.
 fn spawn_craft_totals(slot: &mut ChildSpawnerCommands, missing: &PartsRowsView, actionable: bool) {
     let Some((secs, cost)) = missing.totals else {
         return;
@@ -1234,7 +1234,9 @@ fn spawn_craft_totals(slot: &mut ChildSpawnerCommands, missing: &PartsRowsView, 
         "Total time",
         text(duration_text(secs), TextRole::Value),
     );
-    spawn_kv(slot, "Cost", cost_value(cost, actionable));
+    if missing.raw.charges {
+        spawn_kv(slot, "Cost", cost_value(cost, actionable));
+    }
 }
 
 /// Spawn the recipe area of `detail`: the section's recipe card, with the
