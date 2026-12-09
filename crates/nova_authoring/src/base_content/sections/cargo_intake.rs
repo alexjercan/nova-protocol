@@ -155,12 +155,12 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
             IntakeSpec {
                 id: CARGO_INTAKE_SECTION_ID,
                 name: "Cargo Intake Section",
-                description: "A hold mouth behind an accordion door. It pulls \
+                description: "A cargo mouth behind an accordion door. It pulls \
                               a canister within 120 m in front of it in at \
                               8 m/s and folds the door open for it. When a \
                               canister reaches into the 1 m in front of its \
                               opening, the intake takes, at any speed, every \
-                              whole item the hold has room for. The rest \
+                              whole item that fits the cargo. The rest \
                               stays in the same canister. Jettison in the \
                               Inventory pane drops a canister out through the \
                               same door; it is not pulled back.",
@@ -188,7 +188,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
             IntakeSpec {
                 id: WIDE_INTAKE_SECTION_ID,
                 name: "Wide Intake Section",
-                description: "The same door and hold mouth with a wider \
+                description: "The same door and cargo mouth with a wider \
                               trigger: it pulls a canister within 160 m in at \
                               10 m/s, the take reaches 1.5 m out over a 28 x \
                               18 m opening, and the machinery takes a third \

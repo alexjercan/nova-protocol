@@ -180,8 +180,8 @@ fn open_world_lessons() -> Vec<Lesson> {
                 "the Jobs pane docked at a station: three jobs under Available, each with its \
                  reward and Accept",
             ),
-            "Docked at a station, the Jobs pane lists its jobs under Available. Select one to \
-             read its reward and its mark, then press Accept. It moves to Assigned.",
+            "Docked at a station, the Jobs pane lists its jobs under Available, each with its \
+             reward. Press a job's Accept check. It moves to Assigned.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#jobs",
             &["Docked at a station, take a job from the Jobs pane."],
@@ -192,14 +192,14 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Flying to a job",
             still(
                 "world_jobs_goto",
-                "the Map's chart view on an assigned job's mark, with GOTO set on it",
+                "the Map's Sectors view on an assigned job's sector, with GOTO set on it",
             ),
-            "Select an assigned job and press Show on map: the Map's Sectors view opens on its \
-             mark. Select its sector and press Go to to fly there. In flight, a gold chip marks \
-             where the job sends you.",
+            "Press the map mark at the end of an assigned job's row: the Map's Sectors view opens \
+             on its sector. Press Go to to fly there. In flight, a gold chip marks where the job \
+             sends you.",
             &["map_goto"],
             "wiki/interface#jobs",
-            &["Show on map opens the Sectors view on an assigned job's mark."],
+            &["An assigned job's map mark opens the Sectors view on its sector."],
         ),
         world_lesson(
             "world_jobs_hand_in",
@@ -207,11 +207,11 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Handing in a job",
             still(
                 "world_jobs_hand_in",
-                "a done job under Assigned with its Done chip and HERE tag, Hand in lit in \
-                 the detail panel",
+                "a done job under Assigned with its Done chip and its green credit lit",
             ),
-            "A done job reads Done and hands in at the station that posted it. Dock there: \
-             its row is tagged HERE. Select it and press Hand in to take the reward.",
+            "A done job reads Done and hands in at the station that posted it. Until you dock \
+             there, its row shows that station's mark: press it to find the station. Docked there, \
+             press the green credit to take the reward.",
             &["dock", "interface_toggle"],
             "wiki/interface#jobs",
             &["A done job pays when you hand it in where it was posted."],
@@ -313,15 +313,15 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Crafting",
             still(
                 "world_craft",
-                "the Craft view of the Inventory pane: the recipe table, one row picked, its \
-                 recipe card, batches and Make",
+                "the Craft list of the Inventory pane: one recipe picked, its Craft panel, \
+                 batches and Craft",
             ),
-            "Craft in the Inventory pane turns your hold into ammunition, parts and repair kits. \
-             Select a recipe, set the batches and press Make. SHIP recipes run anywhere. \
-             STATION recipes need a dock.",
+            "Craft in the Inventory pane turns your cargo into ammunition, parts and repair kits. \
+             Pick a recipe in the Craft list, set the batches and press Craft. SHIP recipes run \
+             anywhere. STATION recipes need a dock.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#crafting",
-            &["Craft in the Inventory pane turns your hold into ammunition."],
+            &["Craft in the Inventory pane turns your cargo into ammunition."],
         ),
         world_lesson(
             "world_strip",
@@ -332,7 +332,7 @@ fn open_world_lessons() -> Vec<Lesson> {
                 "the strip block over a wreck's column in the Inventory pane: Strip and its four \
                  meters",
             ),
-            "Docked with a wreck, the Inventory pane shows Strip. It takes the wreck's hold, \
+            "Docked with a wreck, the Inventory pane shows Strip. It takes the wreck's cargo, \
              then cuts its sections into parts one at a time while you fly.",
             &["dock", "interface_toggle"],
             "wiki/interface#stripping-a-wreck",
@@ -719,14 +719,14 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
                 "a line warship rising under a drifting canister, with the cargo intake's door open \
                  below it",
             ),
-            "A cargo intake takes each whole item in a canister that your hold has room for. The \
+            "A cargo intake takes each whole item in a canister that fits in your cargo. The \
              rest stays in the canister. Turn the door toward a canister within 120 m: the intake \
              pulls it in. Canisters in reach show a tag and a line.",
             &[],
             "wiki/sections/cargo-intake#taking-a-canister-in",
             None,
             &[],
-            &["A cargo intake pulls a canister within 120 m of its door into your hold."],
+            &["A cargo intake pulls a canister within 120 m of its door into your cargo."],
         ),
         lesson(
             "combat_radar",
@@ -1385,7 +1385,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
                 "the Inventory pane docked to a derelict: the Take form for its hull plates set to \
                  all and confirmed, and the plates move into your column",
             ),
-            "Docked, the Inventory pane shows both holds. Select an item on your side to give it \
+            "Docked, the Inventory pane shows both ships' cargo. Select an item on your side to give it \
              to the other ship. Select an item on a derelict or a neutralized ship to take it. \
              Give or Take moves the whole amount at once, or nothing.",
             &["dock", "interface_toggle", "interface_next_tab"],

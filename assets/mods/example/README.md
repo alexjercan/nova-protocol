@@ -42,8 +42,8 @@ binary assets it ships).
   editor's Generate block lists it under HULL LINE beside the base warship and
   collapses whichever is picked.
 - **A new item** - `example_survey_core` adds a fresh id to the item catalog;
-  the arena's player ship starts with two of it in its hold.
-- **A hold tour** - `example_prospect` berths the shipped mining tug beside
+  the arena's player ship starts with two of it in its cargo.
+- **A cargo tour** - `example_prospect` berths the shipped mining tug beside
   a trader with an ore rock ahead. Six `once` handlers complete one objective
   each on `OnTraded`, `OnCreditsChanged`, `OnRepaired`, `OnJettisoned`,
   `OnPickedUp` and `OnMined`, and the sixth ends the run in Victory.
@@ -57,7 +57,7 @@ binary assets it ships).
   (a collar, a bridge, four of this mod's plates, no thruster), the share of
   its hull pool below which it takes no more damage
   (`integrity: (collapse_threshold: Some(0.5))`, required on a station), the
-  services it offers (`Trade`, `Storage`), its storage cap, the stock its hold
+  services it offers (`Trade`, `Storage`), its storage cap, the stock its cargo
   opens with and the credits it trades with, all under `design`. A scenario
   spawns it with `kind: Station((design: Prototype("example_outpost"), ..))`.
 - **A start role** - `example_surveyor` is a `StartRole`: a row in the New

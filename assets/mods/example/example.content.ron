@@ -18,7 +18,7 @@
 //   6. ADD a bounded world      - `example_bounds` (the base generator on a
 //                                  fixed seed, with a `bounds` sphere whose
 //                                  `OnExit` ends the run)
-//   7. ADD a hold tour          - `example_prospect` (a berthed trader and an
+//   7. ADD a cargo tour         - `example_prospect` (a berthed trader and an
 //                                  ore rock; one objective per hold event:
 //                                  `OnTraded`, `OnCreditsChanged`,
 //                                  `OnRepaired`, `OnJettisoned`, `OnPickedUp`
@@ -300,7 +300,7 @@
     ResearchNode((
         id: "base/t2_metallurgy",
         name: "T2 metallurgy",
-        about: "The first T2 research. Advanced research packs crafted at every station you own, below T2 too.",
+        about: "The first T2 research. Advanced research packs made in Production at every station you own, below T2 too.",
         tier: T2,
         needs: [
             "base/steel_smelting",
@@ -961,7 +961,7 @@
         mass_g: 5000,
         market: Traded(lot: 1, ask_cr: 60, bid_cr: 45),
     )),
-    // A NEW recipe id ADDS a recipe to the Craft view; a base id such as
+    // A NEW recipe id ADDS a recipe to the Craft list; a base id such as
     // "base/pdc_round" replaces that recipe whole. Every field is required.
     // `inputs` lists each item a batch takes once, in the order the view shows
     // them; the output is not an input. `duration_secs` is the game seconds a
@@ -1190,8 +1190,8 @@
             ),
         ],
     )),
-    // -- 7. HOLD TOUR -------------------------------------------------------
-    // Six events report what a ship's hold and balance do, each from the
+    // -- 7. CARGO TOUR -----------------------------------------------------
+    // Six events report what a ship's cargo and balance do, each from the
     // system that owns the change and each exactly once per occurrence:
     //   OnTraded         - a Buy or Sell went through (`id` = the trader,
     //                      `other_id` = the ship that traded; `trade`, `item`,
@@ -1495,7 +1495,7 @@
                 actions: [
                     Outcome((
                         outcome: Victory,
-                        message: Some("Hold tour complete: traded, patched, dropped, taken and mined."),
+                        message: Some("Cargo tour complete: traded, patched, dropped, taken and mined."),
                     )),
                 ],
             ),
@@ -1696,7 +1696,7 @@
     // is in [0, 1]: it runs a Station recipe only when it reaches the floor
     // of the recipe's tier (T1 0, T2 0.25, T3 0.5). `storage_cap_g`
     // is above zero exactly when Storage is listed. `stock` seeds the hull's
-    // own hold (four plates here = 400 kg) and `credits` is what it trades
+    // own cargo (four plates here = 400 kg) and `credits` is what it trades
     // with. `kept_port` names the hull's docking section the station keeps
     // for the player: no AI ship docks there, or where its hull stands in
     // that port's DOCK corridor. The hull takes the same fields a `Ship`
@@ -1769,7 +1769,7 @@
     // `Blades`; a missing or unknown icon fails lint. `hull` must name a ship
     // design a loaded bundle declares (here the base `light_freighter`),
     // every kit item must be in the item catalog, the kit must fit the hull's
-    // hold, and a goal must list at least one step, each with a count and a
+    // cargo, and a goal must list at least one step, each with a count and a
     // reward above zero: lint refuses each failure. `research_grants` lists
     // the research nodes the player holds from the New Game on, each alone:
     // a grant holds none of the node's prerequisites. Lint refuses an
@@ -1783,7 +1783,7 @@
         id: "example_surveyor",
         name: "Surveyor (Example Mod)",
         icon: Container,
-        about: "A light freighter with a hold of survey cores and no weapons. Sell the cores and buy what the stations need.",
+        about: "A light freighter with a cargo of survey cores and no weapons. Sell the cores and buy what the stations need.",
         hull: "light_freighter",
         kit: (
             credits: 1500,

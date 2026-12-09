@@ -367,7 +367,7 @@ fn mod_catalog_lists_installed_mods_metadata() {
     );
     assert_eq!(
         mods[1].meta.description,
-        "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a hold tour, a survey contact on a generated body, and a station - a little of everything.",
+        "The copy-me tutorial mod: a section overlay, a new section, a playable arena, mod-shipped art, a menu backdrop, an item, a bounded fixed-seed world, a cargo tour, a survey contact on a generated body, and a station - a little of everything.",
         "example's description comes from its bundle meta (the catalog has none)"
     );
     assert_eq!(
