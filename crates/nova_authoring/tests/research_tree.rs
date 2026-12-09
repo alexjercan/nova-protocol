@@ -117,6 +117,7 @@ fn a_generated_station_crafts_the_recipes_its_tier_floors_allow() {
                 &tree,
                 &StationResearch(set.clone()),
                 StationAdvancement(advancement),
+                false,
                 None,
             );
             for recipe in &recipes {
@@ -144,10 +145,11 @@ fn a_generated_station_crafts_the_recipes_its_tier_floors_allow() {
 }
 
 /// The approved lower-tier grants: Steel, Armor plate, Torpedo bays,
-/// Carbon fibre, Composite and Railgun each open their recipe above T1 at
-/// a T1 station the player owns once the player holds the node, and at no
-/// T1 station before or that the player does not own. The station's own
-/// tier stays T1.
+/// Carbon fibre, Composite and Railgun each open their recipe above T1 in
+/// the Production of a T1 station the player owns (the constructor given
+/// the player's grant) once the player holds the node, and with no grant
+/// before or without one: a foreign station, or the player's Craft at an
+/// owned one. The station's own tier stays T1.
 #[test]
 fn lower_tier_grants_open_their_recipe_at_an_owned_t1_station() {
     let tree = repo_research_tree(&["base"]);
@@ -168,19 +170,25 @@ fn lower_tier_grants_open_their_recipe_at_an_owned_t1_station() {
             .find(|each| each.id.0 == recipe)
             .unwrap_or_else(|| panic!("a base recipe '{recipe}'"));
         let runs = |player: Option<&PlayerResearch>| {
-            recipe.runs_at(&CraftStationAt::new(&tree, &own, t1, player))
+            recipe.runs_at(&CraftStationAt::new(
+                &tree,
+                &own,
+                t1,
+                player.is_some(),
+                player,
+            ))
         };
         assert!(!runs(Some(&player)), "'{}' before '{node}'", recipe.id);
         player.done.extend(ids(&[node]));
-        let owned = CraftStationAt::new(&tree, &own, t1, Some(&player));
+        let owned = CraftStationAt::new(&tree, &own, t1, true, Some(&player));
         assert_eq!(owned.tier, CraftTierType::T1);
         assert!(runs(Some(&player)), "'{}' after '{node}'", recipe.id);
-        assert!(!runs(None), "'{}' at a station not owned", recipe.id);
+        assert!(!runs(None), "'{}' with no grant", recipe.id);
     }
 }
 
-/// Completing Metallurgy or Composites opens only its research pack at a
-/// T1 station the player owns, and the station stays T1: a band marker
+/// Completing Metallurgy or Composites opens only its research pack in the
+/// Production of a T1 station the player owns, and the station stays T1: a band marker
 /// moves no station tier and opens no other recipe of its band.
 #[test]
 fn a_band_marker_opens_only_its_pack_at_an_owned_t1_station() {
@@ -200,7 +208,8 @@ fn a_band_marker_opens_only_its_pack_at_an_owned_t1_station() {
                 done,
                 ..PlayerResearch::default()
             };
-            let station = CraftStationAt::new(&tree, &own, StationAdvancement(0.0), Some(&player));
+            let station =
+                CraftStationAt::new(&tree, &own, StationAdvancement(0.0), true, Some(&player));
             assert_eq!(station.tier, CraftTierType::T1, "{marker}");
             recipes
                 .iter()

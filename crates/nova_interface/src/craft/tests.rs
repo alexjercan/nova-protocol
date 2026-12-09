@@ -57,6 +57,7 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
                     &test_spine_tree(),
                     &test_spine_research(tier),
                     StationAdvancement(tier.floor()),
+                    false,
                     None,
                 )
             }),
@@ -1199,6 +1200,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
                 &test_spine_tree(),
                 &test_spine_research(CraftTierType::T1),
                 StationAdvancement(0.0),
+                false,
                 None,
             )),
             stocks: vec![[iron("IronPlate", 2), iron("IronOre", 12)]

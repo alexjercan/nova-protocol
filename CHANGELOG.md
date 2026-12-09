@@ -60,6 +60,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, and Dismiss for a hired escort. A save keeps each Hold.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
+- Player Craft uses the station's own recipes, even at an owned station. Owned Production still uses your research grants; crafting fees are unchanged.
 - Research is yours: one saved queue runs anywhere on the play clock, paid in packs from the controlled hull's hold; done nodes give every owned station sections, recipes, bonuses, never tier.
 - III+ research repeats: each level takes 5 more units, so more packs and time. A save keeps your levels, and the pane shows them. A generated station holds one level.
 - Research Speed I, II and III+ cut your research unit time, to no less than 50%. Craft Speed I, II and III+ cut Production batch time, to no less than 40%.

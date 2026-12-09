@@ -721,6 +721,7 @@ pub fn generated_station(
         parts.research(),
         &research,
         StationAdvancement(advancement),
+        false,
         None,
     );
     let known = parts.known(civilization.id, advancement);

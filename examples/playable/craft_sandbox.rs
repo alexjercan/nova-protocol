@@ -690,6 +690,7 @@ mod smoke {
             world.resource::<GameResearchTree>(),
             &research,
             advancement,
+            false,
             None,
         );
         let recipes = world.resource::<GameRecipes>().clone();

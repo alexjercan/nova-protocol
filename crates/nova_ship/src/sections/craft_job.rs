@@ -348,9 +348,10 @@ pub struct CraftStations<'w, 's> {
     /// The merged tree; a rig that merged no content has none, and its
     /// stations hold no node.
     tree: Option<Res<'w, GameResearchTree>>,
-    /// The player's research, which a station the player owns adds and
-    /// which waives a station's fee for each recipe it opens; a rig with no
-    /// station ledger has none, and its owned stations add nothing.
+    /// The player's research, which opens ship recipes on board
+    /// ([`Self::ship_recipes`]) and waives a station's fee for each recipe
+    /// it opens ([`Self::site`]); a rig with no station ledger has none, and
+    /// the player holds no node there.
     player: Option<Res<'w, PlayerResearch>>,
     stations: Query<
         'w,
@@ -367,11 +368,11 @@ pub struct CraftStations<'w, 's> {
 }
 
 impl CraftStations<'_, '_> {
-    /// The craft site of the hull `ship`, with its tier, what research opens
-    /// there (its own, and at a station the player owns the player's) and
-    /// whether the player owns it, when it is a living station that offers
-    /// Craft: the root it is docked at, or the hull itself while it is a
-    /// station. `docked` is the hull's [`DockedShip`].
+    /// The craft site of the hull `ship`, with its tier, what its own
+    /// research opens and whether the player owns it, when it is a living
+    /// station that offers Craft: the root it is docked at, or the hull
+    /// itself while it is a station. The player's research adds no recipe
+    /// here, owned or not. `docked` is the hull's [`DockedShip`].
     /// The site waives its fee for each recipe the player's research opens
     /// ([`CraftStationAt::researched`]).
     ///
@@ -402,10 +403,12 @@ impl CraftStations<'_, '_> {
         };
         let no_tree = GameResearchTree::default();
         let tree = self.tree.as_deref().unwrap_or(&no_tree);
-        let no_player = PlayerResearch::default();
-        let player = self.player.as_deref().unwrap_or(&no_player);
-        let mut at = CraftStationAt::new(tree, research, *advancement, owned.then_some(player));
-        at.researched = tree.recipes(&player.held());
+        let mut at = CraftStationAt::new(tree, research, *advancement, owned, None);
+        at.researched = self
+            .player
+            .as_deref()
+            .map(|player| tree.recipes(&player.held()))
+            .unwrap_or_default();
         Some((partner, at))
     }
 
@@ -665,7 +668,10 @@ pub(crate) fn cancel_craft_step(
 mod tests {
     use std::time::Duration;
 
-    use bevy::{ecs::message::Messages, time::TimeUpdateStrategy};
+    use bevy::{
+        ecs::{message::Messages, system::RunSystemOnce},
+        time::TimeUpdateStrategy,
+    };
     use nova_gameplay::{
         prelude::{
             plan_craft, CraftSiteType, CraftStocks, CraftTierType, ResearchEffectType,
@@ -1143,6 +1149,60 @@ mod tests {
         app.update();
         assert_eq!(count(&app, ship, "PdcRound"), 100);
         assert!(queue(&app, ship).is_none());
+    }
+
+    /// A craft site at a station the player owns runs what the station's
+    /// tier and own research allow, for no fee: a node only the player holds
+    /// opens no recipe there.
+    #[test]
+    fn an_owned_station_site_crafts_by_its_own_research_alone_for_no_fee() {
+        let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);
+        let mut nodes: Vec<ResearchNodeDesign> = test_spine_tree().iter().cloned().collect();
+        nodes.push(ResearchNodeDesign {
+            id: "armor".into(),
+            needs: vec![nodes[0].id.clone()],
+            effects: vec![ResearchEffectType::UnlockRecipe("base/armor_plate".into())],
+            ..nodes[0].clone()
+        });
+        let tree = GameResearchTree::new(nodes);
+        let mut player = PlayerResearch::new(&tree, &[]);
+        player.done.insert("armor".into());
+        app.insert_resource(player);
+        app.insert_resource(tree);
+        let station = dock_at_craft_station(&mut app, ship, CraftTierType::T1);
+        app.world_mut()
+            .entity_mut(station)
+            .insert(OwnedStationMarker);
+
+        let (site, ship_recipes) = app
+            .world_mut()
+            .run_system_once(move |stations: CraftStations, docked: Query<&DockedShip>| {
+                (
+                    stations.site(ship, docked.get(ship).ok()),
+                    stations.ship_recipes(),
+                )
+            })
+            .expect("the system runs");
+        let (partner, at) = site.expect("the dock is a craft site");
+        assert_eq!(partner, station);
+
+        let armor = recipes()
+            .design(&RecipeDesignId::from("base/armor_plate"))
+            .clone();
+        let native = RecipeDesign {
+            id: RecipeDesignId::from("fixture/t1_station"),
+            site: CraftSiteType::Station { fee_cr: 2 },
+            tier: CraftTierType::T1,
+            ..armor.clone()
+        };
+        assert_eq!(
+            native.mode_at(&ship_recipes, Some(&at)),
+            Some(CraftModeType::Station)
+        );
+        assert!(!armor.runs_at(&at));
+        assert_eq!(armor.mode_at(&ship_recipes, Some(&at)), None);
+        assert!(at.owned);
+        assert_eq!(native.site.fee_in(CraftModeType::Station, at.owned), 0);
     }
 
     /// A batch whose output does not fit the hold waits at its end, and

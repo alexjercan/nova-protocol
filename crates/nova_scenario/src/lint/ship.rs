@@ -399,6 +399,7 @@ pub fn section_craft_sites<'a>(
             tree,
             &StationResearch(set),
             StationAdvancement(advancement),
+            false,
             None,
         ));
         if !sites.contains(&site) {

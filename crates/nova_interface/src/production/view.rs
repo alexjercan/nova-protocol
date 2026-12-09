@@ -409,7 +409,7 @@ impl StationsReads<'_, '_> {
         let tree = self.research.as_deref().unwrap_or(&no_tree);
         let no_player = PlayerResearch::default();
         let player = self.player_research.as_deref().unwrap_or(&no_player);
-        let station = CraftStationAt::new(tree, research, advancement, Some(player));
+        let station = CraftStationAt::new(tree, research, advancement, true, Some(player));
         let mut list: Vec<(
             RecipeDesignId,
             String,

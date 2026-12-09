@@ -13,9 +13,10 @@
 //!   that offers
 //!   [`StationServiceType::Craft`](crate::markers::StationServiceType::Craft)
 //!   and crafts the recipe ([`RecipeDesign::runs_at`]): the recipe's tier
-//!   is at most the station's tier, or research there opens it: the
-//!   station's own [`StationResearch`], and at a station the player owns
-//!   the [`PlayerResearch`] too. The station takes the recipe's station fee
+//!   is at most the station's tier, or the station's own
+//!   [`StationResearch`] opens it. A station the player owns adds no
+//!   [`PlayerResearch`] to a craft; only its Production does
+//!   ([`CraftStationAt::new`]). The station takes the recipe's station fee
 //!   per batch, none at a station the player owns
 //!   ([`CraftStationAt::owned`]) and none for a recipe the player's research
 //!   opens ([`CraftStationAt::researched`]), which the station must still
@@ -622,15 +623,16 @@ pub enum CraftRefusalType {
 }
 
 /// The living station that offers Craft a ship is docked at, or the
-/// station the player controls, as a craft reads it: its tier and the
-/// recipes research opens there ([`CraftStationAt::new`]).
+/// station the player controls, as a craft or Production reads it: its
+/// tier, the recipes research opens there and whether the player owns it
+/// ([`CraftStationAt::new`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CraftStationAt {
-    /// The station recipes research opens there: its own
-    /// [`StationResearch`]'s, and at a station the player owns the
-    /// [`PlayerResearch`] done set's too.
+    /// The recipes the station's own [`StationResearch`] opens, plus those
+    /// of the player's held nodes ([`PlayerResearch::held`]) only where
+    /// [`Self::new`] is given a grant (owned-station Production).
     pub recipes: BTreeSet<RecipeDesignId>,
-    /// Its native tier, from its [`StationAdvancement`], as the Craft view's
+    /// Its native tier, from its [`StationAdvancement`], as the Craft list's
     /// chip shows it. The station crafts every station recipe at or below
     /// it; no research moves it.
     pub tier: CraftTierType,
@@ -646,8 +648,10 @@ pub struct CraftStationAt {
 
 impl CraftStationAt {
     /// The station at `advancement` that holds `research` of its own in
-    /// `tree`. `player` is the player's research at a station the player
-    /// owns, `None` at any other.
+    /// `tree`. `owned` is whether the player owns it, and sets the fee.
+    /// `grant` is the player's research, added to `recipes` only for
+    /// owned-station Production; `None` anywhere else, a player craft at an
+    /// owned station included.
     ///
     /// # Panics
     ///
@@ -657,16 +661,17 @@ impl CraftStationAt {
         tree: &GameResearchTree,
         research: &StationResearch,
         advancement: StationAdvancement,
-        player: Option<&PlayerResearch>,
+        owned: bool,
+        grant: Option<&PlayerResearch>,
     ) -> Self {
-        let recipes = match player {
+        let recipes = match grant {
             Some(player) => tree.recipes(&player.at_station(research)),
             None => tree.recipes(&research.0),
         };
         Self {
             recipes,
             tier: CraftTierType::at_advancement(advancement.0),
-            owned: player.is_some(),
+            owned,
             researched: BTreeSet::new(),
         }
     }
@@ -1381,6 +1386,7 @@ mod tests {
             &tree(),
             &research,
             StationAdvancement(advancement),
+            owned,
             owned.then_some(&player),
         )
     }
@@ -1448,17 +1454,20 @@ mod tests {
         );
     }
 
+    /// The Production grant: given the player's research, an owned
+    /// station runs the recipes it opens and keeps its own tier.
     #[test]
     fn an_owned_station_adds_the_player_research_but_keeps_its_own_tier() {
         let own = StationResearch(BTreeSet::from(["t1".into()]));
         let mut player = PlayerResearch::new(&tree(), &[]);
         player.done.extend(["t2".into(), "railgun".into()]);
-        let owned = CraftStationAt::new(&tree(), &own, StationAdvancement(0.0), Some(&player));
+        let owned =
+            CraftStationAt::new(&tree(), &own, StationAdvancement(0.0), true, Some(&player));
         assert_eq!(owned.tier, CraftTierType::T1);
         assert!(owned.owned);
         assert!(slug().runs_at(&owned));
         assert!(!steel().runs_at(&owned));
-        let foreign = CraftStationAt::new(&tree(), &own, StationAdvancement(0.0), None);
+        let foreign = CraftStationAt::new(&tree(), &own, StationAdvancement(0.0), false, None);
         assert!(!slug().runs_at(&foreign));
     }
 

@@ -319,6 +319,7 @@ mod tests {
                 &tree,
                 &StationResearch(held),
                 StationAdvancement(CraftTierType::T2.floor()),
+                false,
                 None,
             )),
             stocks: vec![ore
