@@ -1,6 +1,8 @@
 //! owned_station_ledger_sandbox: watch the books of a station you own. Its
-//! trader waits docked while the station's balance is short of its run fee;
-//! move credits in from your ship, wherever it stands, and the run starts.
+//! trader goes Idle, docked, when the station's balance is short of its run
+//! fee, and does not resume by itself; move credits in from your ship,
+//! wherever it stands, then put the trader back on Trade: the run starts for
+//! one fee.
 //!
 //! Two shipped waystations stand in a void, 1.5 km apart: HOME, which you
 //! own, and MARKET. HOME'S OWNERSHIP AND BOOKS ARE DISCLOSED FIXTURE STATE:
@@ -13,14 +15,16 @@
 //!
 //! What to do:
 //!
-//! 1. watch the trader dock at HOME and wait: the panel reads `short` with
-//!    the fee one run costs;
-//! 2. press `]` to move 1,000 cr from your ship to HOME: the run starts, the
-//!    fee leaves HOME's balance once and the trader loads the surplus over
-//!    KEEP;
-//! 3. watch it sell at MARKET, buy the rations HOME keeps short of with
-//!    HOME's credits, and bring them home;
-//! 4. press `\` to turn its Repeat off: after the next run it stays docked.
+//! 1. watch the trader dock at HOME and go Idle: the panel reads its job
+//!    (Idle) and the fee one run costs, and the HUD posts
+//!    `TRADER IDLE: HOME CANNOT PAY <fee>` once;
+//! 2. press `]` to move 1,000 cr from your ship to HOME: the trader stays
+//!    Idle, the balance only rises;
+//! 3. press `\` to put the trader back on Trade: the run starts, the fee
+//!    leaves HOME's balance once and the trader loads the surplus over KEEP;
+//! 4. watch it sell at MARKET, buy the rations HOME keeps short of with
+//!    HOME's credits, and bring them home. Each run pays the fee again when
+//!    it starts; when HOME cannot pay it, the trader goes Idle again.
 //!    `[` moves 1,000 cr back to your ship; a transfer larger than the
 //!    paying balance changes nothing.
 //!
@@ -33,8 +37,8 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk waits for the short dock, moves the credits, checks that the run
-//! started for one fee, and exits.
+//! walk waits for the trader to go Idle, moves the credits, presses the new
+//! Trade job, checks that the run started for one fee, and exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -57,8 +61,8 @@ use nova_protocol::{nova_debug::diagnostics, prelude::*};
 #[command(name = "owned_station_ledger_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Watch an owned station's books: a short balance holds its trader, a transfer from \
-             your ship starts the run",
+    about = "Watch an owned station's books: a short balance puts its trader on Idle, a Trade job \
+             after a transfer from your ship starts the run",
     long_about = None
 )]
 struct Cli;
@@ -97,7 +101,7 @@ fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(sandbox_plugin).build();
     app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "Your station's trader waits on a short balance: ] moves 1,000 cr in.",
+        "Your station's trader goes Idle on a short balance: ] moves 1,000 cr in, \\ puts it back on Trade.",
     ));
     app.add_systems(
         PostUpdate,
@@ -285,12 +289,8 @@ fn land_the_fixture(world: &mut World) {
     info!("owned_station_ledger_sandbox: HOME is yours and its books are open");
 }
 
-/// `]` moves credits in, `[` moves them out, `\` turns Repeat over.
-fn read_the_keys(
-    keys: Res<ButtonInput<KeyCode>>,
-    ledgers: Res<StationLedgers>,
-    mut orders: MessageWriter<StationLedgerCommand>,
-) {
+/// `]` moves credits in, `[` moves them out, `\` puts the trader on Trade.
+fn read_the_keys(keys: Res<ButtonInput<KeyCode>>, mut orders: MessageWriter<StationLedgerCommand>) {
     let station = body_id(HOME_ID);
     if keys.just_pressed(KeyCode::BracketRight) {
         orders.write(StationLedgerCommand::Transfer {
@@ -305,17 +305,11 @@ fn read_the_keys(
         });
     }
     if keys.just_pressed(KeyCode::Backslash) {
-        let worker = body_id(TRADER_ID);
-        if let Some(record) = ledgers
-            .get(&station)
-            .and_then(|ledger| ledger.workers.get(&worker))
-        {
-            orders.write(StationLedgerCommand::Repeat {
-                station,
-                worker,
-                on: !record.repeat,
-            });
-        }
+        orders.write(StationLedgerCommand::Job {
+            station,
+            worker: body_id(TRADER_ID),
+            run: WorkerRunType::Trade,
+        });
     }
 }
 
@@ -336,6 +330,7 @@ fn draw_the_books(
         Without<StationMarker>,
     >,
     targets: Query<&GlobalTransform>,
+    assignments: Query<(&EntityId, &StationAssignment)>,
 ) {
     let (traded, kept) = (
         ItemDesignId::from(TRADE_ITEM),
@@ -376,14 +371,28 @@ fn draw_the_books(
         ledger.keep.get(&kept).copied().unwrap_or(0)
     ));
     if let Some(record) = ledger.workers.get(&body_id(TRADER_ID)) {
+        let job = assignments.iter().find(|(id, _)| id.0 == TRADER_ID).map_or(
+            "none",
+            |(_, assignment)| match assignment.run {
+                WorkerRunType::Idle => "Idle",
+                WorkerRunType::Trade => "Trade",
+                WorkerRunType::Patrol => "Patrol",
+                WorkerRunType::Mine { .. } => "Mine",
+            },
+        );
         panel.line(format!(
-            "Trader: fee {} cr, repeat {}, ran {}, short {}",
-            record.fee_cr, record.repeat, record.ran, record.short
+            "Trader: job {job}, fee {} cr, {}",
+            record.fee_cr,
+            if record.due {
+                "due at the gate"
+            } else {
+                "not due"
+            }
         ));
     }
     panel.hint("]", "move 1,000 cr to HOME");
     panel.hint("[", "move 1,000 cr back");
-    panel.hint("\\", "turn the trader's Repeat over");
+    panel.hint("\\", "put the trader on Trade");
 }
 
 mod smoke {
@@ -416,11 +425,40 @@ mod smoke {
         world.get::<ShipCredits>(root).unwrap().0
     }
 
+    /// The body with this scenario id, off a borrowed world.
+    fn staged(world: &World, id: &str) -> Option<Entity> {
+        let mut objects = world.try_query::<(Entity, &EntityId)>()?;
+        objects
+            .iter(world)
+            .find(|(_, entity_id)| entity_id.0 == id)
+            .map(|(entity, _)| entity)
+    }
+
+    /// The trader's job as its assignment holds it.
+    fn job(world: &World) -> Option<WorkerRunType> {
+        let trader = staged(world, TRADER_ID)?;
+        world
+            .get::<StationAssignment>(trader)
+            .map(|assignment| assignment.run.clone())
+    }
+
+    /// The trader is on Idle with its record idle: no run, not due.
+    fn gone_idle(world: &World) -> bool {
+        job(world) == Some(WorkerRunType::Idle)
+            && record(world).is_some_and(|record| record.run.is_none() && !record.due)
+    }
+
+    /// The Trade job started its run: on Trade, not due, a timetable kept.
+    fn run_started(world: &World) -> bool {
+        job(world) == Some(WorkerRunType::Trade)
+            && record(world).is_some_and(|record| !record.due && record.run.is_some())
+    }
+
     /// The run started for one fee, paid from the credits moved in.
     fn assert_the_start(world: &mut World) {
         let record = record(world).expect("owned_station_ledger_sandbox: the books name it");
         assert!(
-            record.ran && !record.short,
+            !record.due && record.run.is_some(),
             "owned_station_ledger_sandbox: the run started"
         );
         assert_eq!(
@@ -434,8 +472,21 @@ mod smoke {
             "owned_station_ledger_sandbox: the credits left your ship"
         );
         info!(
-            "owned_station_ledger_sandbox: PASS the transfer started the run for {} cr",
+            "owned_station_ledger_sandbox: PASS the Trade job started the run for {} cr",
             record.fee_cr
+        );
+    }
+
+    /// The transfer left the trader Idle: HOME holds the credits unspent.
+    fn assert_still_idle(world: &mut World) {
+        assert!(
+            gone_idle(world),
+            "owned_station_ledger_sandbox: the transfer does not resume an Idle trader"
+        );
+        assert_eq!(
+            credits(world, HOME_ID),
+            STEP_CR,
+            "owned_station_ledger_sandbox: no fee left HOME while the trader is Idle"
         );
     }
 
@@ -451,10 +502,8 @@ mod smoke {
             }))
             .deadline(LOAD_SECS)
             .add()
-            .step("owned station ledger sandbox: the trader waits short at HOME")
-            .until(when(|world| {
-                record(world).is_some_and(|record| record.short)
-            }))
+            .step("owned station ledger sandbox: the trader goes Idle at HOME")
+            .until(when(gone_idle))
             .deadline(LEG_SECS)
             .add()
             .step("owned station ledger sandbox: move credits in")
@@ -464,7 +513,25 @@ mod smoke {
                     credits_cr: i64::from(STEP_CR),
                 });
             })
-            .until(when(|world| record(world).is_some_and(|record| record.ran)))
+            .until(when(|world| {
+                world
+                    .get::<ShipCredits>(staged(world, HOME_ID).expect("HOME is up"))
+                    .is_some_and(|credits| credits.0 == STEP_CR)
+            }))
+            .deadline(LOAD_SECS)
+            .add()
+            .step("owned station ledger sandbox: check the transfer left the trader Idle")
+            .on_enter(assert_still_idle)
+            .add()
+            .step("owned station ledger sandbox: press the Trade job")
+            .on_enter(|world: &mut World| {
+                world.write_message(StationLedgerCommand::Job {
+                    station: body_id(HOME_ID),
+                    worker: body_id(TRADER_ID),
+                    run: WorkerRunType::Trade,
+                });
+            })
+            .until(when(run_started))
             .deadline(LOAD_SECS)
             .add()
             .step("owned station ledger sandbox: check the start")

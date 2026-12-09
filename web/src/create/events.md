@@ -56,7 +56,7 @@ The whole vocabulary at a glance:
 | [`OnRepaired`](#hold-events) | `id`, `type_name`, `section`, `item`, `count` | a Hull pane repair job ends, having fitted plates on a section |
 | [`OnRebuilt`](#hold-events) | `id`, `type_name`, `section`, `parts`, `price_cr` | the Hull pane rebuilds a lost section at a docked station, or an SOS rescue rebuilds one |
 | [`OnAdded`](#hold-events) | `id`, `type_name`, `section`, `part`, `at`, `point`, `parts`, `price_cr` | the Hull pane adds a part at a free socket at a docked station |
-| [`OnEscortHired`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Ships pane hires a station worker into the fleet, or a Repeat hire pays its next shift |
+| [`OnEscortHired`](#hold-events) | `id`, `type_name`, `escort`, `hull`, `price_cr` | the Ships pane hires a station worker into the fleet, or a hire renews and pays its next shift |
 | [`OnStationBought`](#hold-events) | `id`, `type_name`, `station`, `price_cr` | the Stations pane buys the docked station from its civilization |
 | [`OnStripped`](#hold-events) | `id`, `type_name`, `hull`, `section`, `parts` | an Inventory pane strip takes a section off a docked wreck, once per section, the berth port last; or a Hull pane delete takes a section off the ship itself |
 | [`OnStored`](#hold-events) | `id`, `other_id`, `other_type_name`, `item`, `count` | the player stores a stack in a docked station's storage |
@@ -932,7 +932,7 @@ one `OnCreditsChanged` per party, `cause: Trade`, in the same frame; the
 loot-take of a dead ship's purse raises one with `cause: Take`; a rebuild
 raises one per party with `cause: Rebuild`, the ship paying and the station
 paid, and an add one per party with `cause: Add`. An escort hire, and each
-next shift a Repeat hire pays, raises one, for the player only, with
+renewal of a hire, raises one, for the player only, with
 `cause: EscortHire`: the fee goes to no one. A Switch moves no credits and
 raises none of these events. A station buy raises
 one, for the player only, with `cause: StationBuy`: the price goes to the

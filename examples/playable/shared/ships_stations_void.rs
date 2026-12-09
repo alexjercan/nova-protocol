@@ -19,7 +19,7 @@
 //!   later, joins the player's fleet hired (`FleetJoinRequest` with a
 //!   `HireContract`), as a Ships pane Hire leaves it;
 //! - then HOME takes `OwnedStationMarker` and the Player side, as a station
-//!   buy leaves it: its books open with its two workers, Repeat on, and the
+//!   buy leaves it: its books open with its two workers, and the
 //!   Escort's hire ends and it stays the player's own ship, off any roster
 //!   (`open_owned_ledgers`). HOME holds [`HOME_CREDITS`] and SHOP
 //!   [`SHOP_CREDITS`];
@@ -40,10 +40,12 @@
 //!
 //! - OUTPOST, a second station the player owns 7 km off, with
 //!   [`OUTPOST_CREDITS`], short of its one worker's run fee, a small hold
-//!   and the Outpost Picket on a Patrol run round it, Repeat on;
+//!   and the Outpost Picket on a Patrol run round it, which goes Idle at its
+//!   first gate;
 //! - two more SHOP workers on offer beside the Shop Hauler, and a fourth,
 //!   the Shop Guard, hired for one shift through the Ships pane's own deal
-//!   ([`WorkerDealCommand`]) once the player is docked, Repeat on.
+//!   ([`WorkerDealCommand`]) once the player is docked; the hire renews each
+//!   shift while the player can pay.
 
 #![allow(
     dead_code,
@@ -95,7 +97,8 @@ pub const WORKER_HULL: &str = "light_freighter";
 pub const PLAYER_CREDITS: u32 = 50_000_000;
 pub const HOME_CREDITS: u32 = 40_000;
 pub const SHOP_CREDITS: u32 = 5_000;
-/// OUTPOST's balance: under its worker's run fee, so its books read short.
+/// OUTPOST's balance: under its worker's run fee, so its worker goes Idle at
+/// the gate.
 pub const OUTPOST_CREDITS: u32 = 90;
 
 /// OUTPOST's hold.
@@ -557,8 +560,9 @@ fn dock_at_shop(world: &mut World) {
     }
 }
 
-/// Once docked at SHOP, in the full cast: hire the Shop Guard for one shift
-/// with Repeat on, through the deal the Ships pane's Hire raises.
+/// Once docked at SHOP, in the full cast: hire the Shop Guard, through the
+/// deal the Ships pane's Hire raises. The hire renews each shift while the
+/// player can pay.
 fn hire_the_guard(world: &mut World) {
     let staging = world.resource::<Staging>();
     if !staging.docked || staging.hired {
@@ -568,10 +572,7 @@ fn hire_the_guard(world: &mut World) {
         return;
     };
     world.write_message(
-        nova_protocol::nova_interface::deals::prelude::WorkerDealCommand {
-            worker: guard,
-            repeat: true,
-        },
+        nova_protocol::nova_interface::deals::prelude::WorkerDealCommand { worker: guard },
     );
     world.resource_mut::<Staging>().hired = true;
     info!("ships stations void: the Shop Guard is hired");

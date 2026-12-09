@@ -239,8 +239,7 @@ pub enum SavedShipJobFilterType {
     ForHire,
 }
 
-/// The Ships pane: its pick, filters, sort and the Repeat box of an
-/// offer's Hire.
+/// The Ships pane: its pick, filters and sort.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedShipsPane<P> {
@@ -254,8 +253,6 @@ pub struct SavedShipsPane<P> {
     pub state: Option<String>,
     /// The table's sort.
     pub sort: Option<SavedTableSort>,
-    /// The Repeat box of the picked offer's Hire.
-    pub hire_repeat: bool,
 }
 
 /// What a Stations row stands for.
@@ -402,7 +399,6 @@ impl<P> Default for SavedShipsPane<P> {
             station: None,
             state: None,
             sort: None,
-            hire_repeat: false,
         }
     }
 }
@@ -576,7 +572,6 @@ impl<P> SavedInterfaceState<P> {
                 station: ships.station,
                 state: ships.state,
                 sort: ships.sort,
-                hire_repeat: ships.hire_repeat,
             },
             stations,
             production,

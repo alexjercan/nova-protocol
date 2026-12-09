@@ -96,7 +96,7 @@ impl Plugin for StationDealsPlugin {
         app.init_resource::<DealsRuntime>();
         app.add_message::<ShipSwitchCommand>();
         app.add_message::<WorkerDealCommand>();
-        app.add_message::<HireContractCommand>();
+        app.add_message::<HireDismissCommand>();
         app.add_message::<StationBuyCommand>();
         app.add_observer(disarm_station_buy_on_other_press);
         app.add_systems(

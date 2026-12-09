@@ -16,11 +16,11 @@
 //!    each with one shift's fee. Pick one: **Info**, then **Hire** with the
 //!    fee;
 //! 2. Hire one, then its confirm: it joins your fleet and the Ships table as a Fleet row;
-//!    its detail shows **Repeat** and **Dismiss**. With Repeat off it leaves
-//!    when its shift ends and is back on the list; light Repeat and each
-//!    shift's end pays the next fee;
+//!    its detail shows **Dismiss**. Each shift's end pays the next fee while
+//!    your balance covers it; when it does not, the hire ends and the worker
+//!    is back on the list. **Dismiss** ends it at once;
 //! 3. with one worker hired, the Stations tab, **Buy station** on HOME: its
-//!    books open with the worker it kept, Repeat on, that worker turns to
+//!    books open with the worker it kept, that worker turns to
 //!    your side, and the hired one stays in your fleet as your own ship with
 //!    no more fees.
 //!
@@ -284,10 +284,9 @@ fn draw_the_workers(
     for (name, at, id, contract, assignment, fleet, owned) in &workers {
         let state = match (contract, fleet, owned) {
             (Some(contract), ..) => format!(
-                "hired, {} cr a shift, {:.0} s left, Repeat {}",
+                "hired, {} cr a shift, {:.0} s left",
                 contract.fee_cr,
                 (contract.ends_at - clock.play_seconds).max(0.0),
-                if contract.repeat { "on" } else { "off" }
             ),
             (None, true, true) => "your own, in the fleet".to_string(),
             (None, ..) if books.is_some_and(|books| books.workers.contains_key(id)) => {
@@ -346,8 +345,8 @@ mod smoke {
             panic!("station_workers_sandbox: one escort is hired: {hired:?}");
         };
         assert!(
-            contract.fee_cr > 0 && !contract.repeat,
-            "station_workers_sandbox: the hire is for a fee, Repeat off: {contract:?}"
+            contract.fee_cr > 0,
+            "station_workers_sandbox: the hire is for a fee: {contract:?}"
         );
         assert_eq!(contract.shift_seconds, f64::from(SHIFT_SECS));
         info!(

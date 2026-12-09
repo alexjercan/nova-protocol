@@ -4,7 +4,7 @@
 //! An owned station keeps one hold and one balance, its root's
 //! [`ShipInventory`] and [`ShipCredits`], frozen inside its record off the
 //! window. Its [`StationLedger`] adds what those do not hold: the workers
-//! it pays ([`WorkerRecord`]: Repeat, the job fee, the run's timetable), its
+//! it pays ([`WorkerRecord`]: the job fee, the run's timetable), its
 //! production slots (`slots`), its target list (`keep`), the markets its traders sold
 //! at and the settle clock. [`StationLedgers`] holds one per owned station,
 //! and a saved world holds them.
@@ -31,14 +31,16 @@
 //!   levels included. The player's research queue is no station's: it runs
 //!   on its own ([`crate::player_research`]).
 //! - Runs, only while the station stands frozen ([`SettleModeType::Frozen`]):
-//!   each worker with a timetable starts its run again when Repeat lets it
-//!   and the run has work, paying its job fee from the balance, and the run
-//!   yields when its timetable ends: a miner's load of ore, a trader's sale
+//!   each worker with a timetable starts its run again when the run has
+//!   work, paying its job fee from the balance, and the run yields when its
+//!   timetable ends: a miner's load of ore, a trader's sale
 //!   of the surplus at its remembered market and its buy of the KEEP
 //!   shortfall there, both of the items on the target list only, a patrol
 //!   nothing. A live station's workers fly their
 //!   runs for real (`station_fleet`), which pays the same fee at the same
-//!   gate ([`start_run`]).
+//!   gate ([`start_run`]). A balance short of the fee at the gate puts the
+//!   worker on Idle and posts one HUD notice ([`idle_unpaid`]); it waits
+//!   docked at home until the player gives it a job again.
 //!
 //! A ledger settles live every frame ([`settle_live_ledgers`], production,
 //! no runs), when its station thaws ([`settle_thawed_ledgers`], the frozen
@@ -53,7 +55,7 @@
 //! targets plus each other item it holds at zero, and
 //! closes when the station is destroyed. The station hands its workers over
 //! as it opens: each worker assigned to it, live or frozen, joins the books
-//! with Repeat on ([`StationLedgers::enlist`]), and a worker the player
+//! ([`StationLedgers::enlist`]), and a worker the player
 //! hired from it ends its hire and stays in the fleet as the player's own
 //! ship. [`own_station_workers`] puts each live worker on the books on the
 //! player's side and out of its old civilization's market, on the frame
@@ -71,12 +73,12 @@
 //! ([`FrozenSectors::ship_mut`]) under the same shared-record rule:
 //!
 //! - [`StationLedgerCommand::Assign`] homes a live fleet ship of the
-//!   player's own at an owned station on a run of it, with Repeat on.
+//!   player's own at an owned station on a run of it.
 //! - [`StationLedgerCommand::Job`] puts it on another run. Idle is no run:
 //!   the worker waits docked home, starts nothing and pays no fee. Any other
-//!   run starts once at the gate even with Repeat off: a miner or a patrol
-//!   flies home first, so every run pays its fee at the same gate. A frozen
-//!   worker starts it after its station thaws.
+//!   run starts at the gate: a miner or a patrol flies home first, so every
+//!   run pays its fee at the same gate. A frozen worker starts it after its
+//!   station thaws.
 //! - [`StationLedgerCommand::Ore`] keeps the ore its Mine runs cut
 //!   ([`WorkerRecord::ore`]) and puts it on Mine at the station's nearest
 //!   rock of it. No other job changes the kept ore.
@@ -96,7 +98,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
-    apply_visit_trades, keep_shortfall, trade_load, Allegiance, CraftStationAt, GameItems,
+    apply_visit_trades, cr_text, keep_shortfall, trade_load, Allegiance, CraftStationAt, GameItems,
     GamePriceTable, GameRecipes, GameResearchTree, HireContract, ItemCategoryType, ItemDesignId,
     ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
     PlayerResearch, PlayerSpaceshipMarker, PriceTable, RecipeDesign, RecipeDesignId,
@@ -105,6 +107,7 @@ use nova_gameplay::prelude::{
     StationResearch, StationStorage, TradeIntent, TradeKeepType, TraderMarket, WorkerRunType,
     WorldClock,
 };
+use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, GameStartRoles, OpenWorldSession,
     OwnedHullIdAllocator, SwitchWorkerLeft,
@@ -163,8 +166,8 @@ impl StationLedgers {
         true
     }
 
-    /// Put worker `worker` on station `station`'s books with Repeat on and
-    /// no run started yet. The worker flies for the station by its
+    /// Put worker `worker` on station `station`'s books with no run started
+    /// yet. The worker flies for the station by its
     /// [`StationAssignment`](nova_gameplay::prelude::StationAssignment); the
     /// record is what its runs cost. Returns `false` when the station has no
     /// ledger. A worker already on the books keeps its record.
@@ -368,15 +371,8 @@ pub fn buy_slot(
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkerRecord {
-    /// When a run ends, the same run starts again and pays again. Off, the
-    /// worker docks and idles for free after its run.
-    pub repeat: bool,
-    /// A run of this job started: with Repeat off no other one does.
-    pub ran: bool,
-    /// The last start found the balance short of the fee: the worker waits
-    /// docked and tries again.
-    pub short: bool,
-    /// The job fee of one run, from its last live start.
+    /// The job fee of one run, from its last live start. Each run of a job
+    /// pays it again when it starts.
     pub fee_cr: u32,
     /// Its run's timetable, from its last live start; `None` before one.
     pub run: Option<AbstractRun>,
@@ -404,13 +400,9 @@ pub struct WorkerRecord {
 }
 
 impl WorkerRecord {
-    /// A worker new to the books: Repeat on, no run started, its Mine on any
-    /// ore.
+    /// A worker new to the books: no run started, its Mine on any ore.
     pub fn new() -> Self {
         Self {
-            repeat: true,
-            ran: false,
-            short: false,
             fee_cr: 0,
             run: None,
             busy_until: None,
@@ -418,6 +410,20 @@ impl WorkerRecord {
             refit_patrol: false,
             ore: MineOreType::Nearest,
             hand_in_held: false,
+        }
+    }
+
+    /// Put the record on the new job `run`: its timetable comes from its
+    /// first live start, and a run that is not Idle is due at the gate, so a
+    /// miner or a patrol flies home first and pays there. Work that is not
+    /// Idle ends a held hand-in.
+    pub(crate) fn take_job(&mut self, run: &WorkerRunType) {
+        let working = *run != WorkerRunType::Idle;
+        self.run = None;
+        self.due = working;
+        self.refit_patrol = *run == WorkerRunType::Patrol;
+        if working {
+            self.hand_in_held = false;
         }
     }
 }
@@ -496,7 +502,7 @@ pub struct SettleWorld<'a> {
 }
 
 /// What one settle did.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SettleReport {
     /// Whole steps a frozen settle made; a live settle makes none.
     pub steps: u32,
@@ -510,6 +516,10 @@ pub struct SettleReport {
     pub sold_cr: u64,
     /// Credits frozen trade runs spent on the KEEP shortfall.
     pub bought_cr: u64,
+    /// Each worker whose next run the balance could not pay, put on Idle in
+    /// the books, with that run's fee. Its owner applies the Idle job and
+    /// posts the notice ([`idle_unpaid`]).
+    pub unpaid: Vec<(GeneratedBodyId, u32)>,
 }
 
 /// What a run start gate decided.
@@ -520,31 +530,128 @@ pub enum RunStartType {
         /// The fee paid.
         fee_cr: u32,
     },
-    /// Repeat is off and a run of the job already started: the worker idles.
-    Off,
-    /// The balance is short of the fee: the run does not start.
+    /// The balance is short of the fee: the run does not start, and the
+    /// record is on Idle ([`WorkerRecord::take_job`]).
     Short,
 }
 
-/// The gate a run of `record` passes to start: Repeat on or no run of the
-/// job yet, and a balance (`credits`) that covers the fee. A start takes
-/// the fee off the balance and clears [`WorkerRecord::due`]; a short
-/// balance marks the record short and moves nothing.
+/// The gate each run of `record` passes to start: a balance (`credits`)
+/// that covers the fee. A start takes the fee off the balance and clears
+/// [`WorkerRecord::due`]. A short balance moves nothing and puts the record
+/// on Idle; its owner puts the worker on Idle ([`idle_unpaid`]).
 pub fn start_run(record: &mut WorkerRecord, credits: &mut u32) -> RunStartType {
-    if record.ran && !record.repeat {
-        return RunStartType::Off;
-    }
     if *credits < record.fee_cr {
-        record.short = true;
+        record.take_job(&WorkerRunType::Idle);
         return RunStartType::Short;
     }
     *credits -= record.fee_cr;
-    record.ran = true;
-    record.short = false;
     record.due = false;
     RunStartType::Started {
         fee_cr: record.fee_cr,
     }
+}
+
+/// Put each worker of `station` in `unpaid` ([`SettleReport::unpaid`]) on
+/// Idle and post one HUD notice for each, `HAULER IDLE: HOME CANNOT PAY 52
+/// CR`. Its books are on Idle already ([`start_run`]); this sets its
+/// [`StationAssignment`], live or in its frozen record, and drops a live
+/// worker's run order, so it flies home to dock. Nothing saves the shortage:
+/// a Load finds the worker on Idle and posts nothing.
+pub(crate) fn idle_unpaid(
+    commands: &mut Commands,
+    station: &GeneratedBodyId,
+    unpaid: Vec<(GeneratedBodyId, u32)>,
+) {
+    for (worker, fee_cr) in unpaid {
+        let station = station.clone();
+        commands.queue(move |world: &mut World| {
+            idle_unpaid_worker(world, &station, &worker, fee_cr);
+        });
+    }
+}
+
+/// [`idle_unpaid`] for one worker. It does nothing when the books no longer
+/// hold the worker on Idle under `station`: a Job, Move or Release in the
+/// same command batch applies before this queued write. A frozen record a
+/// cell job or a save still shares refuses the write and logs a warning
+/// with no notice; the worker's live gate finds the balance short again
+/// after its thaw and posts it then.
+fn idle_unpaid_worker(
+    world: &mut World,
+    station: &GeneratedBodyId,
+    worker: &GeneratedBodyId,
+    fee_cr: u32,
+) {
+    let still_idle = world
+        .get_resource::<StationLedgers>()
+        .and_then(|ledgers| ledgers.get(station))
+        .and_then(|ledger| ledger.workers.get(worker))
+        .is_some_and(|record| record.run.is_none() && !record.due);
+    if !still_idle {
+        return;
+    }
+    let live = world
+        .query_filtered::<(Entity, &GeneratedBodyId), (With<StationAssignment>, Without<StationMarker>)>()
+        .iter(world)
+        .find(|(_, id)| *id == worker)
+        .map(|(entity, _)| entity);
+    let name = match live {
+        Some(entity) => {
+            let mut ship = world.entity_mut(entity);
+            if let Some(mut assignment) = ship.get_mut::<StationAssignment>() {
+                assignment.run = WorkerRunType::Idle;
+            }
+            if ship
+                .get::<ShipHelmOrder>()
+                .is_some_and(|order| run_owns(worker, &order.key))
+            {
+                cancel_ship_order(world, entity);
+            }
+            world.get::<Name>(entity).map(ToString::to_string)
+        }
+        None => {
+            let id = worker.to_string();
+            let mut frozen = world.get_resource_mut::<FrozenSectors>();
+            match frozen
+                .as_deref_mut()
+                .and_then(|frozen| frozen.ship_mut(&id))
+                .and_then(|ship| ship.assignment_mut())
+            {
+                Some(assignment) => assignment.run = WorkerRunType::Idle,
+                None => {
+                    warn!(
+                        "station ledger: unpaid worker '{worker}' of '{station}' is neither live \
+                         nor in a frozen record it may change; its job stays until its live gate"
+                    );
+                    return;
+                }
+            }
+            frozen
+                .as_deref()
+                .and_then(|frozen| frozen.ship(&id))
+                .and_then(|(body, _)| body.name().map(str::to_string))
+        }
+    };
+    let station_name = world
+        .query_filtered::<(&GeneratedBodyId, &Name), With<StationMarker>>()
+        .iter(world)
+        .find(|(id, _)| *id == station)
+        .map(|(_, name)| name.to_string())
+        .or_else(|| {
+            world
+                .get_resource::<FrozenSectors>()
+                .and_then(|frozen| frozen.station(&station.to_string()))
+                .and_then(|(body, _)| body.name().map(str::to_string))
+        });
+    let line = format!(
+        "{} IDLE: {} CANNOT PAY {}",
+        name.unwrap_or_else(|| worker.to_string()),
+        station_name.unwrap_or_else(|| station.to_string()),
+        cr_text(fee_cr),
+    )
+    .to_uppercase();
+    info!("station ledger: '{worker}' of '{station}' goes Idle: {line}");
+    world.write_message(HudNotice::new(line));
 }
 
 /// The timetable of a mining run from a station at `home` to a rock at
@@ -767,7 +874,8 @@ fn batch_fits(recipe: &RecipeDesign, hold: &ShipInventory, items: &GameItems) ->
 }
 
 /// One step of a frozen station's runs at play second `at`: yield each run
-/// that ended, then start each run its gate lets start.
+/// that ended, then start each run its gate lets start. A worker the gate
+/// finds short goes on Idle and joins [`SettleReport::unpaid`].
 fn run_workers(
     ledger: &mut StationLedger,
     hold: &mut ShipInventory,
@@ -782,7 +890,7 @@ fn run_workers(
         markets,
         ..
     } = ledger;
-    for worker in workers.values_mut() {
+    for (id, worker) in workers.iter_mut() {
         if let Some(end) = worker.busy_until {
             if end > at {
                 continue;
@@ -798,10 +906,13 @@ fn run_workers(
         if !has_work(&run, keep, markets, hold, world) {
             continue;
         }
-        if let RunStartType::Started { fee_cr } = start_run(worker, credits) {
-            worker.busy_until = Some(at + run.seconds);
-            report.runs += 1;
-            report.fees_cr += u64::from(fee_cr);
+        match start_run(worker, credits) {
+            RunStartType::Started { fee_cr } => {
+                worker.busy_until = Some(at + run.seconds);
+                report.runs += 1;
+                report.fees_cr += u64::from(fee_cr);
+            }
+            RunStartType::Short => report.unpaid.push((id.clone(), worker.fee_cr)),
         }
     }
 }
@@ -985,15 +1096,6 @@ pub enum StationLedgerCommand {
         /// Credits into the station; negative out of it.
         credits_cr: i64,
     },
-    /// Turn worker `worker`'s Repeat on or off.
-    Repeat {
-        /// The station.
-        station: GeneratedBodyId,
-        /// The worker on its books.
-        worker: GeneratedBodyId,
-        /// Repeat on.
-        on: bool,
-    },
     /// Put `item` on the station's target list at `count`, or set its
     /// target there; zero keeps none and sells all of it.
     Keep {
@@ -1043,8 +1145,8 @@ pub enum StationLedgerCommand {
         station: GeneratedBodyId,
     },
     /// Home the live fleet ship `ship` at the station on `run`, free: it
-    /// leaves the fleet and its fleet order, and joins the books with Repeat
-    /// on, as [`Self::Job`] puts a worker on a run. [`WorkerRunType::Idle`]
+    /// leaves the fleet and its fleet order, and joins the books, as
+    /// [`Self::Job`] puts a worker on a run. [`WorkerRunType::Idle`]
     /// flies home to dock and wait. Refused, changing nothing, for a ship
     /// that is no live fleet ship of the player's own (a hire stays in the
     /// fleet), one on the books already, and a Mine that is not
@@ -1061,8 +1163,8 @@ pub enum StationLedgerCommand {
     /// ([`StationSites::mine_run`] for the ore its books keep,
     /// [`WorkerRecord::ore`]); the kept ore stays as it is.
     /// [`WorkerRunType::Idle`] is no run: the worker waits docked at its
-    /// station, starts nothing and pays no fee. Any other run starts once at the gate ([`start_run`]) even with
-    /// Repeat off, so a miner or a patrol flies home first
+    /// station, starts nothing and pays no fee. Any other run starts at the
+    /// gate ([`start_run`]), so a miner or a patrol flies home first
     /// ([`WorkerRecord::due`]); a patrol flies a loop fitted round
     /// `station`. The old run's order is cancelled, and a frozen run in
     /// flight yields at once. A frozen worker starts its new job after its
@@ -1089,7 +1191,7 @@ pub enum StationLedgerCommand {
         ore: MineOreType,
     },
     /// Move worker `worker` from `station` to the owned station `to`, free.
-    /// Its record moves books with its Repeat and fee and no run started,
+    /// Its record moves books with its fee and no run started,
     /// and its run fits `to`: a trade stays a trade, a patrol flies a loop
     /// fitted round `to`, a miner keeps its ore and cuts at `to`'s own site
     /// of it ([`StationSites::mine_site`]) or turns Idle when it has none. A
@@ -1120,7 +1222,6 @@ impl StationLedgerCommand {
     pub fn station(&self) -> &GeneratedBodyId {
         match self {
             Self::Transfer { station, .. }
-            | Self::Repeat { station, .. }
             | Self::Keep { station, .. }
             | Self::Ignore { station, .. }
             | Self::Make { station, .. }
@@ -1149,6 +1250,9 @@ pub struct StationLedgerSystems;
 pub(crate) fn build(app: &mut App) {
     app.init_resource::<StationLedgers>();
     app.add_message::<StationLedgerCommand>();
+    // The notice of a worker its station cannot pay; `HudNoticePlugin`
+    // shows it, and adds the same message.
+    app.add_message::<HudNotice>();
     app.add_message::<ResearchCommand>();
     app.init_resource::<PlayerResearch>();
     app.add_systems(
@@ -1228,12 +1332,12 @@ type OwnedStations<'w, 's> = Query<
 >;
 
 /// Open a ledger for each station that turned owned and has none: no MAKE
-/// recipe, its market's targets plus each other item it holds at zero as
-/// its target list, and its workers handed over. Every live or frozen ship
-/// assigned to the station joins the books with Repeat on. A fleet escort the player hired from it ends its hire
-/// and stays in the fleet as the player's own ship, off the station's
-/// roster. A station whose books are open already, as a fixture opens
-/// them, hands nothing over again.
+/// recipe, its market's targets plus each other item it holds at zero as its
+/// target list, and its workers handed over. Every live or frozen ship assigned
+/// to the station joins the books. A fleet escort the player hired from it ends
+/// its hire and stays in the fleet as the player's own ship, off the station's
+/// roster. A station whose books are open already, as a fixture opens them,
+/// hands nothing over again.
 ///
 /// # Panics
 ///
@@ -1360,12 +1464,14 @@ pub(crate) fn own_station_workers(
 
 /// Settle the ledger of each owned station whose hold and balance landed
 /// after a thaw over the stretch it stood frozen, its runs included, then
-/// end its runs still in flight with their yield.
+/// end its runs still in flight with their yield. A worker the stretch
+/// found short goes on Idle ([`idle_unpaid`]).
 #[expect(
     clippy::type_complexity,
     reason = "the thawed books are the hold, balance, set and storage together"
 )]
 pub(crate) fn settle_thawed_ledgers(
+    mut commands: Commands,
     clock: Res<WorldClock>,
     items: Res<GameItems>,
     recipes: Res<GameRecipes>,
@@ -1414,6 +1520,7 @@ pub(crate) fn settle_thawed_ledgers(
         report.sold_cr += ended.sold_cr;
         report.bought_cr += ended.bought_cr;
         info!("station ledger: '{id}' thaws settled: {report:?}");
+        idle_unpaid(&mut commands, id, report.unpaid);
     }
 }
 
@@ -1551,7 +1658,8 @@ pub(crate) fn apply_station_ledger_commands(
             warn!("station ledger: {command:?} refused: {}", books_fault(id));
             continue;
         };
-        books.settle(ledger, &research_done, now, world);
+        let unpaid = books.settle(ledger, &research_done, now, world).unpaid;
+        idle_unpaid(&mut commands, id, unpaid);
         let StationBooks {
             mut credits,
             research: own,
@@ -1570,14 +1678,6 @@ pub(crate) fn apply_station_ledger_commands(
                         *credits.get()
                     ),
                     Err(reason) => warn!("station ledger: {command:?} refused: {reason}"),
-                }
-            }
-            StationLedgerCommand::Repeat { worker, on, .. } => {
-                match ledger.workers.get_mut(worker) {
-                    Some(record) => record.repeat = *on,
-                    None => {
-                        warn!("station ledger: {command:?} refused: '{worker}' is not on its books")
-                    }
                 }
             }
             StationLedgerCommand::Keep { item, count, .. } => {
@@ -1647,15 +1747,9 @@ pub(crate) fn apply_station_ledger_commands(
                     warn!("station ledger: {command:?} refused: no Mine run of '{id}'");
                     continue;
                 }
-                let working = *run != WorkerRunType::Idle;
-                ledger.workers.insert(
-                    worker.clone(),
-                    WorkerRecord {
-                        due: working,
-                        refit_patrol: *run == WorkerRunType::Patrol,
-                        ..WorkerRecord::new()
-                    },
-                );
+                let mut record = WorkerRecord::new();
+                record.take_job(run);
+                ledger.workers.insert(worker.clone(), record);
                 let ship = *ship;
                 commands.queue(move |world: &mut World| cancel_ship_order(world, ship));
                 commands
@@ -1864,8 +1958,10 @@ fn frozen_assignment<'a>(
 }
 
 /// Settle the books of `station` to `now`, live or frozen, under the
-/// player's `research`.
+/// player's `research`, and put each worker they found short on Idle
+/// ([`idle_unpaid`]).
 fn settle_station(
+    commands: &mut Commands,
     (ledgers, stations, frozen): LedgerBooks,
     station: &GeneratedBodyId,
     (now, world, research): (f64, SettleWorld<'_>, &PlayerResearch),
@@ -1874,7 +1970,8 @@ fn settle_station(
         .get_mut(station)
         .ok_or_else(|| format!("'{station}' is not an owned station"))?;
     let mut books = station_books(stations, frozen, station).ok_or_else(|| books_fault(station))?;
-    books.settle(ledger, research, now, world);
+    let unpaid = books.settle(ledger, research, now, world).unpaid;
+    idle_unpaid(commands, station, unpaid);
     Ok(())
 }
 
@@ -1933,16 +2030,7 @@ fn job_worker(
         .get_mut(station)
         .and_then(|ledger| ledger.workers.get_mut(worker))
         .expect("on_books checked the record");
-    // The new job's timetable comes from its first live start; a run of it
-    // starts once at the gate even with Repeat off.
-    record.run = None;
-    record.ran = false;
-    record.short = false;
-    record.due = *run != WorkerRunType::Idle;
-    record.refit_patrol = *run == WorkerRunType::Patrol;
-    if *run != WorkerRunType::Idle {
-        record.hand_in_held = false;
-    }
+    record.take_job(run);
     match at {
         WorkerAtType::Live(entity) => {
             let (_, id, mut assignment, order, ..) = workers
@@ -2014,6 +2102,7 @@ fn move_worker(
     }
     let at = locate_worker(workers, frozen.as_deref_mut(), worker)?;
     settle_station(
+        commands,
         (&mut *ledgers, &mut *stations, frozen.as_deref_mut()),
         to,
         (now, world, research),
@@ -2053,8 +2142,6 @@ fn move_worker(
         .get_mut(station)
         .and_then(|ledger| ledger.workers.remove(worker))
         .expect("on_books checked the record");
-    record.ran = false;
-    record.short = false;
     record.run = None;
     record.busy_until = None;
     record.due = fitted != WorkerRunType::Idle;

@@ -360,7 +360,6 @@ pub(crate) fn record_interface(
                 station: ships.filter.station.clone(),
                 state: ships.filter.state.clone(),
                 sort: saved_sort(ships.sort),
-                hire_repeat: ships.hire_repeat,
             },
             stations: SavedStationsPane {
                 picked: stations.picked.as_ref().map(SavedStationPickType::from),
@@ -460,7 +459,6 @@ pub(crate) fn apply_resumed_interface(
         state: saved_ships.state,
     };
     ships.sort = live_sort(saved_ships.sort);
-    ships.hire_repeat = saved_ships.hire_repeat;
     stations.picked = saved_stations.picked.map(StationPickType::from);
     stations.amount = saved_stations.amount;
     production.picked = saved_production.picked.map(|key| SlotKey {

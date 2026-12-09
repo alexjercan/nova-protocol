@@ -3,7 +3,7 @@
 //!
 //! The page splits into the table panel and the detail panel of the picked
 //! row. The table lists, under the same columns for every filter (Ship,
-//! Station, Job, State, Where, Cargo, Hull %, Fee, Repeat):
+//! Station, Job, State, Where, Cargo, Hull %, Fee):
 //!
 //! - the ship the player controls, once, its State `PLAYER`: a ship on an
 //!   owned station's books keeps its worker row and verbs, any other gets
@@ -30,10 +30,10 @@
 //! (`detail`), under a head of the ship's name and state: Info, and Switch
 //! for a fleet or owned ship docked to the player's or at the player's
 //! station, first; then Job for every ship the player owns or hires: a
-//! station job or Fleet, with Repeat and, between owned stations, Station
-//! for a ship homed at a station, and the Follow / Hold Order for a fleet
-//! ship; a trader's Trade targets (`targets`); Repeat and Dismiss for a
-//! hired one; and Hire for an offer, which asks once inline before it pays.
+//! station job or Fleet, with, between owned stations, Station for a ship
+//! homed at a station, and the Follow / Hold Order for a fleet ship; a
+//! trader's Trade targets (`targets`); Dismiss for a hired one; and Hire for
+//! an offer, which asks once inline before it pays.
 //!
 //! Each frame [`update_ships_view`] reads the world into rows and rebuilds
 //! the head, the table or the detail only where its part changed.
@@ -54,12 +54,7 @@ mod targets;
 mod tests;
 mod view;
 
-use bevy::{
-    input::mouse::MouseWheel,
-    picking::hover::Hovered,
-    prelude::*,
-    ui_widgets::{Activate, Button},
-};
+use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
@@ -93,9 +88,8 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            SHIPS_DISMISS, SHIPS_HIRE, SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM, SHIPS_HIRE_REPEAT,
-            SHIPS_INFO, SHIPS_ORDER_PREFIX, SHIPS_ORE, SHIPS_REPEAT, SHIPS_STATION, SHIPS_SWITCH,
-            SHIPS_WORKER_JOB_PREFIX,
+            SHIPS_DISMISS, SHIPS_HIRE, SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM, SHIPS_INFO,
+            SHIPS_ORDER_PREFIX, SHIPS_ORE, SHIPS_STATION, SHIPS_SWITCH, SHIPS_WORKER_JOB_PREFIX,
         },
         hull_info::HULL_INFO_CLOSE,
         targets::{
@@ -104,7 +98,7 @@ pub mod prelude {
         },
         view::{ShipJobFilterType, ShipKeyType},
         ShipsRuntime, SHIPS_DETAIL, SHIPS_JOB_FILTER, SHIPS_PANE, SHIPS_ROW_PREFIX,
-        SHIPS_ROW_REPEAT_PREFIX, SHIPS_STATE_FILTER, SHIPS_STATION_FILTER, SHIPS_TABLE,
+        SHIPS_STATE_FILTER, SHIPS_STATION_FILTER, SHIPS_TABLE,
     };
 }
 
@@ -119,9 +113,6 @@ pub const SHIPS_DETAIL: &str = "ShipsDetail";
 
 /// The name prefix of a table row; the ship's name follows.
 pub const SHIPS_ROW_PREFIX: &str = "ShipsRow-";
-
-/// The name prefix of a table row's Repeat box; the ship's name follows.
-pub const SHIPS_ROW_REPEAT_PREFIX: &str = "ShipsRowRepeat-";
 
 /// The name of the Job filter select.
 pub const SHIPS_JOB_FILTER: &str = "ShipsJobFilter";
@@ -147,7 +138,6 @@ pub(crate) const SHIP_COLUMNS: &[TableColumn] = &[
         .end()
         .sortable()
         .hint("Per run for a station job, per shift for a hire or an offer"),
-    TableColumn::new("Repeat", ColumnWidthType::Share(7.0)),
 ];
 
 /// Hull health under this fraction paints its bar in the danger ink.
@@ -162,8 +152,6 @@ pub struct ShipsRuntime {
     pub(crate) filter: ShipFilter,
     /// The table's sort.
     pub(crate) sort: Option<TableSort>,
-    /// The Repeat box of an offer's Hire, read when Hire raises the deal.
-    pub(crate) hire_repeat: bool,
     /// The picked offer's Hire asks: its confirm and cancel stand in its
     /// place.
     pub(crate) hire_confirm: bool,
@@ -177,7 +165,6 @@ impl Default for ShipsRuntime {
             picked: None,
             filter: ShipFilter::default(),
             sort: Some(TableSort::ascending(0)),
-            hire_repeat: false,
             hire_confirm: false,
             view: ShipsView::default(),
         }
@@ -356,7 +343,6 @@ pub(crate) fn update_ships_view(
     // state afresh: the last detail drawn names the row it was for.
     let detail_key = runtime.view.detail.as_ref().map(|detail| &detail.row.key);
     if detail_key.is_some() && picked.as_ref() != detail_key {
-        runtime.hire_repeat = false;
         runtime.hire_confirm = false;
     }
     runtime.picked.clone_from(&picked);
@@ -366,7 +352,6 @@ pub(crate) fn update_ships_view(
         .and_then(|key| shown.iter().find(|row| row.key == *key));
     let detail = picked_row.map(|row| DetailView {
         row: row.clone(),
-        hire_repeat: runtime.hire_repeat,
         hire_confirm: runtime.hire_confirm,
     });
     if runtime.view.head.as_ref() != Some(&head_view) {
@@ -636,23 +621,6 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
                     cell.spawn(muted_text("-"));
                 }
             });
-        cells
-            .spawn(table_cell(&cols[8]))
-            .with_children(|cell| match row.repeat {
-                Some(on) => {
-                    let mut check = cell.spawn((
-                        Name::new(format!("{SHIPS_ROW_REPEAT_PREFIX}{}", row.name)),
-                        checkbox(on),
-                        Button,
-                        Hovered::default(),
-                        ButtonCueType::Owned,
-                    ));
-                    observe_repeat(&mut check, &row.kind, on);
-                }
-                None => {
-                    cell.spawn(muted_text("-"));
-                }
-            });
     });
 }
 
@@ -730,29 +698,6 @@ fn muted_text(value: &str) -> impl Bundle {
         TextLayout::new(Justify::Left, LineBreak::NoWrap),
         Pickable::IGNORE,
     )
-}
-
-/// Make `check` flip the Repeat of the ship `kind` stands for: its station
-/// run's or its hire's.
-pub(crate) fn observe_repeat(check: &mut EntityCommands, kind: &ShipRowKindType, on: bool) {
-    match kind {
-        ShipRowKindType::Worker {
-            station, worker, ..
-        } => {
-            check.observe(raise_clicked(StationLedgerCommand::Repeat {
-                station: station.clone(),
-                worker: worker.clone(),
-                on: !on,
-            }));
-        }
-        ShipRowKindType::Fleet { ship, .. } => {
-            check.observe(raise_clicked(HireContractCommand {
-                escort: *ship,
-                order: HireOrderType::Repeat(!on),
-            }));
-        }
-        _ => {}
-    }
 }
 
 /// Raise `command` when the button is activated. For a deal whose handler
@@ -854,7 +799,7 @@ impl Plugin for ShipsPanePlugin {
         app.init_resource::<ShipsRuntime>();
         app.init_resource::<HullInfoLine>();
         app.add_message::<FleetOrderCommand>();
-        app.add_message::<HireContractCommand>();
+        app.add_message::<HireDismissCommand>();
         app.add_message::<StationLedgerCommand>();
         app.add_systems(
             Update,

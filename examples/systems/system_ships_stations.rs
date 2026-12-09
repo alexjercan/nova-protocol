@@ -24,7 +24,7 @@
 //! | 2 | `outcome: a remote owned station takes a typed transfer and refuses one it cannot pay` | at HOME, a typed 10,000 moves In from the player to HOME; a typed amount past HOME's balance disables Out |
 //! | 3 | `outcome: a remote owned station takes recipe edits` | Show in Production opens HOME's slots; slot 1's Stop and recipe table switch it to Frame and back to Graphite |
 //! | 4 | `outcome: an owned escort holds and follows from the Ships pane` | the Escort's Order Hold puts a `fleet_hold` helm order on it and Order Follow takes it off; a press on the lit option sends no fleet order |
-//! | 5 | `outcome: an assignment homes an owned ship at a station on Idle` | the Escort's Job Idle puts it on the books of HOME, the nearest owned station, on Idle, Repeat on, off the fleet; it docks at HOME; Job Fleet takes it back into the fleet off HOME's books, undocked |
+//! | 5 | `outcome: an assignment homes an owned ship at a station on Idle` | the Escort's Job Idle puts it on the books of HOME, the nearest owned station, on Idle, not due, off the fleet; it docks at HOME; Job Fleet takes it back into the fleet off HOME's books, undocked |
 //! | 6 | `outcome: a bought docked station turns into its books in place` | Buy station on SHOP makes SHOP the player's, and the same row's detail shows Credits with In |
 //! | 7 | `outcome: undocked the stations list leads with the owned stations` | after an undock no row is tagged Docked and the first row is an owned station |
 //!
@@ -444,8 +444,8 @@ mod walk {
             .expect("ships stations: HOME's books name the Escort");
         let escort = escort(world).expect("ships stations: the Escort is up");
         assert!(
-            record.repeat,
-            "ships stations: the player's own ship, Repeat on: {record:?}"
+            record.run.is_none() && !record.due,
+            "ships stations: an Idle job is no run and is not due at the gate: {record:?}"
         );
         assert_eq!(
             world

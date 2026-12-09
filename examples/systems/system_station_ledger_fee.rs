@@ -1,7 +1,8 @@
-//! system_station_ledger_fee: a trader of a station the player owns waits
-//! docked at home while the station's balance is short of its run fee; a
-//! credit transfer from the player ship 3 km off starts the run, the fee
-//! leaves the balance once and the trader loads the surplus over KEEP.
+//! system_station_ledger_fee: a trader of a station the player owns goes
+//! Idle docked at home when the station's balance is short of its run fee,
+//! and posts one HUD notice; a credit transfer from the player ship 3 km off
+//! does not resume it, a new Trade job does: the run pays its fee once at the
+//! gate and the trader loads the surplus over KEEP.
 //!
 //! Two base waystations stand in a void, 1.5 km apart: the trader's home and
 //! a market. A catalog light freighter stands 400 m off the home station's
@@ -25,13 +26,17 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a short balance holds the trader docked at home` | docked home with a trip to load, the trader loads nothing, home pays nothing, and the books mark it short with its fee |
-//! | 2 | `outcome: a transfer from afar starts the run and pays one fee` | the player moves [`TOP_UP`] cr from 3 km off: the player's balance falls by it, home's rises by it less one fee, the trader loads the surplus over KEEP, and the fee is the fee share of the trader's hull price |
-//! | 3 | `outcome: the started run pays its fee once` | when the trader leaves for the market, home's balance has not moved again |
+//! | 1 | `outcome: a short balance puts the trader on Idle docked at home` | the trader is docked at home on `WorkerRunType::Idle`, its record has no run, is not due and carries the fee, it loads nothing, home pays nothing, and the HUD notice column holds one `<TRADER> IDLE: <HOME> CANNOT PAY <fee>` line; after [`WAIT_SECS`] more seconds of short play exactly one such notice was ever posted and the trader still sits Idle docked |
+//! | 2 | `outcome: a transfer does not resume an Idle worker` | the player moves [`TOP_UP`] cr from 3 km off: the player's balance falls by it, home's rises by it, no fee leaves, and the trader stays Idle docked with nothing loaded |
+//! | 3 | `outcome: a new Trade job starts the run and pays one fee` | `StationLedgerCommand::Job` puts the trader on Trade: the run starts, home's balance is [`TOP_UP`] less one fee, the trader loads the surplus over KEEP, and the fee is the fee share of the trader's hull price |
+//! | 4 | `outcome: the started run pays its fee once` | when the trader leaves for the market, home's balance has not moved again |
 //!
 //! ONE SUBJECT: the fee gate. The KEEP buy at the market is
 //! `system_station_ledger_keep`'s; the frozen books are the unit tests in
-//! `nova_world_base::station_ledger`.
+//! `nova_world_base::station_ledger`. The notice column fades a line after
+//! about four seconds and shows a repeated line once, so claim 1 reads the
+//! column while the line shows and counts every posted `HudNotice` message
+//! ([`IdleNotices`]) for the wait: a retry would post again.
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -55,7 +60,7 @@ use nova_protocol::prelude::*;
 #[command(name = "system_station_ledger_fee")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "An owned station's trader waits on a short balance; a transfer from afar starts its run for one fee. Autopilot-only correctness range",
+    about = "An owned station's trader goes Idle on a short balance; a transfer from afar does not resume it, a new Trade job starts its run for one fee. Autopilot-only correctness range",
     long_about = None
 )]
 struct Cli;
@@ -92,6 +97,10 @@ const MARKET_CREDITS: u32 = 5_000;
 const PLAYER_CREDITS: u32 = 10_000;
 const TOP_UP: u32 = 2_000;
 
+/// Seconds of play the short balance is watched for a retry notice or a
+/// resume, past the notice column's dwell of about four seconds.
+#[cfg(feature = "debug")]
+const WAIT_SECS: f32 = 6.0;
 /// Real seconds the trader gets for its leg home and its dock, on lavapipe.
 #[cfg(feature = "debug")]
 const LEG_DEADLINE_SECS: f32 = 240.0;
@@ -109,6 +118,10 @@ fn main() -> bevy::app::AppExit {
     #[cfg(feature = "debug")]
     {
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
+        app.add_systems(
+            Startup,
+            nova_protocol::nova_debug::harness::force_capture_resolution,
+        );
         app.add_plugins(fee_script());
     }
 
@@ -123,6 +136,28 @@ fn range_plugin(app: &mut App) {
         advance_world_clock.run_if(in_state(GameStates::Playing)),
     );
     app.add_systems(OnEnter(GameAssetsStates::Loaded), setup_range);
+    #[cfg(feature = "debug")]
+    {
+        app.init_resource::<IdleNotices>();
+        app.add_systems(Update, count_idle_notices);
+    }
+}
+
+/// Every `HudNotice` line posted that says a worker cannot be paid. The
+/// notice column fades a line and shows a repeat once, so only the posts
+/// prove how many times the gate spoke.
+#[cfg(feature = "debug")]
+#[derive(Resource, Default)]
+struct IdleNotices(Vec<String>);
+
+#[cfg(feature = "debug")]
+fn count_idle_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<IdleNotices>) {
+    seen.0.extend(
+        posted
+            .read()
+            .filter(|notice| notice.text.contains("CANNOT PAY"))
+            .map(|notice| notice.text.clone()),
+    );
 }
 
 fn setup_range(
@@ -383,34 +418,111 @@ fn expected_fee(world: &World) -> u32 {
     )
 }
 
-/// Claim 1: the short balance holds the run.
+/// The trader's `StationAssignment` run.
+fn assigned_run(world: &World) -> Option<WorkerRunType> {
+    let trader = staged(world, TRADER_ID)?;
+    world
+        .get::<StationAssignment>(trader)
+        .map(|assignment| assignment.run.clone())
+}
+
+/// The trader is on Idle, its record has no run and is not due: the gate
+/// found the balance short and the books followed.
+fn gone_idle(world: &World) -> bool {
+    assigned_run(world) == Some(WorkerRunType::Idle)
+        && record(world).is_some_and(|record| record.run.is_none() && !record.due)
+}
+
+/// The line the gate posts for the trader: `TRADER IDLE: HOME CANNOT PAY 52
+/// CR`.
+fn idle_line(world: &World, fee: u32) -> String {
+    let name = |id: &str| {
+        world
+            .get::<Name>(staged(world, id).expect("station ledger fee: the range is up"))
+            .expect("station ledger fee: every body is named")
+            .to_string()
+    };
+    format!(
+        "{} IDLE: {} CANNOT PAY {}",
+        name(TRADER_ID),
+        name(HOME_ID),
+        cr_text(fee)
+    )
+    .to_uppercase()
+}
+
+/// The trader waits docked at home on Idle with nothing loaded and nothing
+/// paid: the state claims 1 and 2 hold.
 #[cfg(feature = "debug")]
-fn assert_held_short(world: &mut World) {
+fn assert_idle_at_home(world: &World, home_credits: u32, why: &str) {
     let home = staged(world, HOME_ID).expect("station ledger fee: home is up");
     assert_eq!(
         docked_at(world),
         Some(home),
-        "station ledger fee: the trader waits docked at home"
+        "station ledger fee: {why}: the trader waits docked at home"
+    );
+    assert_eq!(
+        assigned_run(world),
+        Some(WorkerRunType::Idle),
+        "station ledger fee: {why}: the trader stays on Idle"
     );
     let record = record(world).expect("station ledger fee: the books name the trader");
-    let fee = expected_fee(world);
-    assert!(fee > 0, "station ledger fee: a hull has a price");
     assert_eq!(
-        (record.short, record.ran, record.fee_cr),
-        (true, false, fee),
-        "station ledger fee: the books mark the trader short of its fee"
+        (record.run, record.due),
+        (None, false),
+        "station ledger fee: {why}: the books keep it idle"
     );
     assert_eq!(
         [books_of(world, HOME_ID), books_of(world, TRADER_ID)],
-        [(HOME_STOCK, 0), (0, 0)],
-        "station ledger fee: [home, trader] while short: nothing loads, nothing is paid"
+        [(HOME_STOCK, home_credits), (0, 0)],
+        "station ledger fee: {why}: [home, trader] nothing loads, no fee leaves"
     );
+}
+
+/// Claim 1, first half: the short balance put the trader on Idle with one
+/// notice on the HUD.
+#[cfg(feature = "debug")]
+fn assert_idle_short(world: &mut World) {
+    let fee = expected_fee(world);
+    assert!(fee > 0, "station ledger fee: a hull has a price");
+    assert_idle_at_home(world, 0, "short");
+    let record = record(world).expect("station ledger fee: the books name the trader");
+    assert_eq!(
+        record.fee_cr, fee,
+        "station ledger fee: the books carry the fee the trader could not pay"
+    );
+    let line = idle_line(world, fee);
+    let column: Vec<String> = hud_notice_texts(world)
+        .into_iter()
+        .filter(|text| text.contains("CANNOT PAY"))
+        .collect();
+    assert_eq!(
+        column,
+        [line.clone()],
+        "station ledger fee: the HUD column holds exactly the Idle notice"
+    );
+    info!(
+        "station ledger fee: PASS a 0 cr balance puts the trader on Idle: fee {fee} cr, '{line}'"
+    );
+}
+
+/// Claim 1, second half: after [`WAIT_SECS`] of play with the balance still
+/// short, the gate posted once and the trader still sits Idle.
+#[cfg(feature = "debug")]
+fn assert_no_retry(world: &mut World) {
+    let fee = expected_fee(world);
+    assert_eq!(
+        world.resource::<IdleNotices>().0,
+        [idle_line(world, fee)],
+        "station ledger fee: the gate posted the Idle notice once, with no retry"
+    );
+    assert_idle_at_home(world, 0, "after the wait");
     nova_probe::probe_marker(
         world,
-        "outcome: a short balance holds the trader docked at home",
-        serde_json::json!({ "fee_cr": fee }),
+        "outcome: a short balance puts the trader on Idle docked at home",
+        serde_json::json!({ "fee_cr": fee, "wait_secs": WAIT_SECS, "notices": 1 }),
     );
-    info!("station ledger fee: PASS a 0 cr balance holds the trader docked: fee {fee} cr");
+    info!("station ledger fee: PASS the short trader stays Idle after {WAIT_SECS} s, one notice");
 }
 
 /// Send the transfer from the player ship, 3 km off.
@@ -423,16 +535,44 @@ fn transfer_from_afar(world: &mut World) {
     info!("station ledger fee: the player transfers {TOP_UP} cr from 3 km off");
 }
 
-/// Claim 2: the transfer starts the run for one fee.
+/// Claim 2: the transfer landed and did not resume the Idle worker.
+#[cfg(feature = "debug")]
+fn assert_no_resume(world: &mut World) {
+    assert_eq!(
+        books_of(world, PLAYER_ID),
+        (0, PLAYER_CREDITS - TOP_UP),
+        "station ledger fee: the player paid the transfer"
+    );
+    assert_idle_at_home(world, TOP_UP, "after the transfer");
+    nova_probe::probe_marker(
+        world,
+        "outcome: a transfer does not resume an Idle worker",
+        serde_json::json!({ "top_up_cr": TOP_UP, "home_cr": TOP_UP }),
+    );
+    info!("station ledger fee: PASS the transfer of {TOP_UP} cr left the trader Idle, no fee paid");
+}
+
+/// Put the trader back on Trade.
+#[cfg(feature = "debug")]
+fn trade_job(world: &mut World) {
+    world.write_message(StationLedgerCommand::Job {
+        station: body_id(HOME_ID),
+        worker: body_id(TRADER_ID),
+        run: WorkerRunType::Trade,
+    });
+    info!("station ledger fee: the player puts the trader on a Trade job");
+}
+
+/// The trader's run started at the gate: on Trade, not due, with a timetable.
+fn run_started(world: &World) -> bool {
+    assigned_run(world) == Some(WorkerRunType::Trade)
+        && record(world).is_some_and(|record| !record.due && record.run.is_some())
+}
+
+/// Claim 3: the new job starts the run for one fee.
 #[cfg(feature = "debug")]
 fn assert_the_start(world: &mut World) {
     let fee = expected_fee(world);
-    let record = record(world).expect("station ledger fee: the books name the trader");
-    assert_eq!(
-        (record.short, record.ran),
-        (false, true),
-        "station ledger fee: the run started"
-    );
     assert_eq!(
         [
             books_of(world, HOME_ID),
@@ -448,16 +588,16 @@ fn assert_the_start(world: &mut World) {
     );
     nova_probe::probe_marker(
         world,
-        "outcome: a transfer from afar starts the run and pays one fee",
+        "outcome: a new Trade job starts the run and pays one fee",
         serde_json::json!({ "fee_cr": fee, "top_up_cr": TOP_UP }),
     );
     info!(
-        "station ledger fee: PASS the transfer started the run: fee {fee} cr, {} loaded",
+        "station ledger fee: PASS the Trade job started the run: fee {fee} cr, {} loaded",
         HOME_STOCK - HOME_KEEPS
     );
 }
 
-/// Claim 3: the trader left for the market and home paid once.
+/// Claim 4: the trader left for the market and home paid once.
 #[cfg(feature = "debug")]
 fn assert_paid_once(world: &mut World) {
     let fee = expected_fee(world);
@@ -474,16 +614,19 @@ fn assert_paid_once(world: &mut World) {
     info!("station ledger fee: PASS the run pays its fee once");
 }
 
-/// The walk: stage the range, land the fixture, wait for the short dock,
-/// transfer, wait for the start, wait for the market leg.
+/// The walk: stage the range, land the fixture, wait for the Idle dock and
+/// its notice, wait on the short balance, transfer, put the trader on Trade,
+/// wait for the start, wait for the market leg.
 #[cfg(feature = "debug")]
 fn fee_script() -> Script {
     let diagnose = |world: &World| {
         format!(
-            "order {:?}, docked at {:?}, record {:?}",
+            "order {:?}, docked at {:?}, run {:?}, record {:?}, notices {:?}",
             order_key(world),
             docked_at(world),
+            assigned_run(world),
             record(world),
+            world.get_resource::<IdleNotices>().map(|seen| &seen.0),
         )
     };
     Script::new()
@@ -495,19 +638,40 @@ fn fee_script() -> Script {
         .step("open home's books and assign the trader")
         .on_enter(land_the_fixture)
         .until(Arc::new(|world: &World| {
-            record(world).is_some_and(|record| record.short)
+            gone_idle(world)
+                && world
+                    .get_resource::<IdleNotices>()
+                    .is_some_and(|seen| !seen.0.is_empty())
         }))
         .diagnose(diagnose)
         .deadline(LEG_DEADLINE_SECS)
         .add()
-        .step("check the short balance holds the run")
-        .on_enter(assert_held_short)
+        .step("check the short balance put the trader on Idle")
+        .on_enter(assert_idle_short)
+        .add()
+        .step("wait on the short balance")
+        .until(elapsed(WAIT_SECS))
+        .add()
+        .step("check no retry notice and the trader still Idle")
+        .on_enter(assert_no_retry)
         .add()
         .step("transfer credits from afar")
         .on_enter(transfer_from_afar)
         .until(Arc::new(|world: &World| {
-            record(world).is_some_and(|record| record.ran)
+            books_of(world, HOME_ID).1 == TOP_UP
         }))
+        .diagnose(diagnose)
+        .deadline(LOAD_DEADLINE_SECS)
+        .add()
+        .step("wait for a resume that must not come")
+        .until(elapsed(WAIT_SECS))
+        .add()
+        .step("check the transfer did not resume the worker")
+        .on_enter(assert_no_resume)
+        .add()
+        .step("put the trader on a Trade job")
+        .on_enter(trade_job)
+        .until(Arc::new(run_started))
         .diagnose(diagnose)
         .deadline(LOAD_DEADLINE_SECS)
         .add()

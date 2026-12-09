@@ -30,8 +30,6 @@ use crate::{
 pub struct WorkerDealCommand {
     /// The worker's ship root.
     pub worker: Entity,
-    /// The hire's Repeat: another shift is paid and starts when one ends.
-    pub repeat: bool,
 }
 
 /// The tag on Hire when the civilization deals only with its allies.
@@ -114,9 +112,8 @@ pub(crate) fn plan_worker_offer(
 /// A hire charges one shift's fee with an `EscortHire` credit change on the
 /// player's ship only, queues one `EscortHired` report, starts the
 /// [`HireContract`]'s first shift
-/// ([`StationEconomyRule::patrol_shift_seconds`] long) now, with the
-/// command's Repeat, and raises the [`FleetJoinRequest`] that makes the
-/// escort. A refusal changes
+/// ([`StationEconomyRule::patrol_shift_seconds`] long) now, and raises the
+/// [`FleetJoinRequest`] that makes the escort. A refusal changes
 /// nothing and plays the deny cue, and so does a worker the station no
 /// longer offers: it left on its run since the block was built.
 ///
@@ -212,14 +209,11 @@ pub(crate) fn apply_station_worker_deal_commands(
         hull: name,
         price_cr: plan.price_cr,
     });
-    let contract = HireContract {
-        repeat: command.repeat,
-        ..HireContract::first_shift(
-            fee_cr,
-            f64::from(rule.patrol_shift_seconds),
-            clock.play_seconds,
-        )
-    };
+    let contract = HireContract::first_shift(
+        fee_cr,
+        f64::from(rule.patrol_shift_seconds),
+        clock.play_seconds,
+    );
     runtime.cue.raise(ActionOutcomeType::Done);
     commands.trigger(FleetJoinRequest {
         entity: resolved.player,

@@ -234,8 +234,6 @@ pub(crate) struct HireRead {
     pub(crate) from: String,
     /// What is left of the paid shift.
     pub(crate) left: String,
-    pub(crate) fee_cr: u32,
-    pub(crate) repeat: bool,
 }
 
 /// What a row's detail shows and its verbs raise.
@@ -245,7 +243,6 @@ pub(crate) enum ShipRowKindType {
     Worker {
         station: GeneratedBodyId,
         worker: GeneratedBodyId,
-        repeat: bool,
         /// The Job choice ([`job_choices`]) its station can run.
         jobs: Vec<(ShipJobType, Option<WorkerRunType>)>,
         /// Why Fleet is off: [`OUT_OF_SECTOR`] while it is frozen with its
@@ -340,7 +337,6 @@ pub(crate) struct ShipRow {
     pub(crate) condition: Option<f32>,
     /// The Fee column: credits and whether the payer is short of them.
     pub(crate) fee: Option<(u64, bool)>,
-    pub(crate) repeat: Option<bool>,
     pub(crate) kind: ShipRowKindType,
 }
 
@@ -844,7 +840,6 @@ impl ShipsReads<'_, '_> {
                 capacity_g,
                 condition,
                 fee: None,
-                repeat: None,
                 kind: ShipRowKindType::Parked {
                     hull: Some(player),
                     rename: Some(HullRenameTargetType::Live(player)),
@@ -926,7 +921,7 @@ impl ShipsReads<'_, '_> {
                     });
                 let mut row = match live {
                     Some((ship, assignment)) => self.live_worker(&ship, assignment, home),
-                    None => self.frozen_worker(worker_id, busy, &station.name),
+                    None => self.frozen_worker(worker_id, busy, station_id, &station.name),
                 };
                 let idle = row.job == ShipJobType::Idle;
                 let fee_cr = Some(record.fee_cr).filter(|fee| *fee > 0).or(
@@ -939,8 +934,7 @@ impl ShipsReads<'_, '_> {
                 );
                 row.fee = fee_cr
                     .filter(|_| !idle)
-                    .map(|fee| (u64::from(fee), record.short || credits < fee));
-                row.repeat = (!idle).then_some(record.repeat);
+                    .map(|fee| (u64::from(fee), credits < fee));
                 row.station = Some(station.clone());
                 let targets = (row.job == ShipJobType::Trade)
                     .then(|| self.targets(station_id, &station.name, ledger))
@@ -952,7 +946,6 @@ impl ShipsReads<'_, '_> {
                 row.kind = ShipRowKindType::Worker {
                     station: station_id.clone(),
                     worker: worker_id.clone(),
-                    repeat: record.repeat,
                     jobs,
                     fleet_off: if live.is_none() {
                         Some(OUT_OF_SECTOR)
@@ -1070,8 +1063,6 @@ impl ShipsReads<'_, '_> {
         HireRead {
             from: from.map_or_else(String::new, |id| self.station_id_name(id)),
             left: shift_text(contract.ends_at - now),
-            fee_cr: contract.fee_cr,
-            repeat: contract.repeat,
         }
     }
 
@@ -1155,7 +1146,6 @@ impl ShipsReads<'_, '_> {
             capacity_g,
             condition,
             fee: None,
-            repeat: None,
             kind: ShipRowKindType::Parked {
                 hull: None,
                 rename: None,
@@ -1186,8 +1176,26 @@ impl ShipsReads<'_, '_> {
         (self.station_name(station), range)
     }
 
-    /// A frozen worker's row: on its run or docked at its station.
-    fn frozen_worker(&self, id: &GeneratedBodyId, busy: bool, home: &str) -> ShipRow {
+    /// A frozen worker's row: on its run, docked while its frozen home
+    /// station `home_id` lists it among its docked ships, else waiting.
+    fn frozen_worker(
+        &self,
+        id: &GeneratedBodyId,
+        busy: bool,
+        home_id: &GeneratedBodyId,
+        home: &str,
+    ) -> ShipRow {
+        let docked = self
+            .sectors
+            .as_deref()
+            .and_then(|sectors| sectors.station(&home_id.to_string()))
+            .is_some_and(|(station, _)| {
+                let worker = id.to_string();
+                station
+                    .docked()
+                    .iter()
+                    .any(|ship| ship.body().id() == Some(worker.as_str()))
+            });
         let frozen = self
             .sectors
             .as_deref()
@@ -1201,7 +1209,13 @@ impl ShipsReads<'_, '_> {
                     .as_deref()
                     .map_or(0, |items| u64::from(ship.inventory().used_g(items))),
                 u64::from(ship.inventory().capacity_g()),
-                if busy { "On run" } else { "Docked" },
+                if busy {
+                    "On run"
+                } else if docked {
+                    "Docked"
+                } else {
+                    "Waiting"
+                },
             ),
             None => (id.to_string(), None, 0, 0, "Gone"),
         };
@@ -1221,7 +1235,6 @@ impl ShipsReads<'_, '_> {
             capacity_g,
             condition: None,
             fee: None,
-            repeat: None,
             kind: ShipRowKindType::Parked {
                 hull: None,
                 rename: None,
@@ -1284,7 +1297,6 @@ impl ShipsReads<'_, '_> {
                 capacity_g,
                 condition,
                 fee: contract.map(|contract| (u64::from(contract.fee_cr), false)),
-                repeat: contract.map(|contract| contract.repeat),
                 kind: ShipRowKindType::Fleet {
                     ship: entity,
                     order,
@@ -1322,7 +1334,6 @@ impl ShipsReads<'_, '_> {
                 capacity_g,
                 condition,
                 fee: None,
-                repeat: None,
                 kind: ShipRowKindType::Parked {
                     hull: Some(entity),
                     rename: Some(HullRenameTargetType::Live(entity)),
@@ -1362,7 +1373,6 @@ impl ShipsReads<'_, '_> {
                     capacity_g: 0,
                     condition: None,
                     fee: None,
-                    repeat: None,
                     kind: ShipRowKindType::Parked {
                         hull: None,
                         rename: station_id.map(|station| HullRenameTargetType::Parked {
@@ -1416,7 +1426,6 @@ impl ShipsReads<'_, '_> {
                 capacity_g,
                 condition,
                 fee: Some((price, false)),
-                repeat: None,
                 kind,
             })
         };

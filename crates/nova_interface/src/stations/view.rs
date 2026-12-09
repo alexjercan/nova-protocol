@@ -320,17 +320,18 @@ impl StationsReads<'_, '_> {
         !matches!(row.state, "Docked" | "Waiting" | "Gone" | PLAYER_STATE)
     }
 
-    /// Whether a station's balance is short of a fee its books owe.
-    fn short(ledger: &StationLedger, credits_cr: u32) -> bool {
-        ledger
-            .workers
-            .values()
-            .any(|record| record.repeat && (record.short || credits_cr < record.fee_cr))
+    /// Whether the owned station `id` is short of a fee: any of its worker
+    /// rows on the Ships table shows a short fee.
+    fn short(&self, rows: &[ShipRow], id: &GeneratedBodyId) -> bool {
+        self.workers(rows, id)
+            .iter()
+            .any(|row| row.fee.is_some_and(|(_, short)| short))
     }
 
     /// The list rows, in order: the docked station, then every other owned
-    /// one.
-    pub(crate) fn rows(&self) -> Vec<StationRowView> {
+    /// one. `ships` are the Ships table's rows, which say whether a
+    /// station's balance is short of a fee.
+    pub(crate) fn rows(&self, ships: &[ShipRow]) -> Vec<StationRowView> {
         let mut rows = Vec::new();
         let docked = self.docked();
         if let Some((station, None)) = &docked {
@@ -371,7 +372,7 @@ impl StationsReads<'_, '_> {
                 let capacity = u64::from(station.hold.capacity_g()).max(1);
                 u64::from(station.hold.used_g(items)) * 100 / capacity
             });
-            let credits_tone = if Self::short(ledger, station.credits_cr) {
+            let credits_tone = if self.short(ships, id) {
                 UiColorType::Danger
             } else {
                 UiColorType::TextBody

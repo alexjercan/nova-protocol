@@ -359,10 +359,7 @@ fn drive_the_sandbox(world: &mut World) {
                     // The detail has not drawn this escort yet.
                     None => {}
                     Some(VerbGate::Ready) => {
-                        world.write_message(WorkerDealCommand {
-                            worker,
-                            repeat: false,
-                        });
+                        world.write_message(WorkerDealCommand { worker });
                         world.resource_mut::<Sandbox>().asked += 1;
                     }
                     Some(gate) => {

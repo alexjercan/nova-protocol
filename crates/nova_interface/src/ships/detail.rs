@@ -17,9 +17,8 @@
 //!   ore ([`StationLedgerCommand::Ore`]); Fleet takes it into the fleet
 //!   ([`StationLedgerCommand::Release`]), off with the hover
 //!   [`OUT_OF_SECTOR`] while it is frozen with its sector and
-//!   [`FLEET_FULL`](super::FLEET_FULL) while the fleet is full. Its Repeat
-//!   ([`StationLedgerCommand::Repeat`]) ends the Job row. While the player
-//!   owns two stations or more, Station moves it to another
+//!   [`FLEET_FULL`](super::FLEET_FULL) while the fleet is full. While the
+//!   player owns two stations or more, Station moves it to another
 //!   ([`StationLedgerCommand::Move`]). A miner's Ore, Nearest or an ore a
 //!   rock in reach of its station yields, changes the target; a trader's
 //!   Trade targets (`targets`) follow.
@@ -28,17 +27,14 @@
 //!   [`NEEDS_STATION`] while the player owns none. Order, Follow or Hold,
 //!   shows its fleet order lit ([`FleetOrderCommand`]): Hold stops it,
 //!   Follow ends a Hold.
-//! - A hired ship in the fleet: From, Shift left, Next shift; Hire with
-//!   Repeat and Dismiss ([`HireContractCommand`]).
-//! - A worker for hire: Hire with the shift and its fee, and Repeat. Hire
+//! - A hired ship in the fleet: From and Shift left; Hire with Dismiss
+//!   ([`HireDismissCommand`]). A hire renews each shift while the player can
+//!   pay; a shift the player cannot pay ends it like Dismiss.
+//! - A worker for hire: Hire with the shift and its fee. Hire
 //!   asks once: a confirm and a cancel take its place, and the confirm raises
 //!   [`WorkerDealCommand`], whose handler plans the deal again.
 
-use bevy::{
-    picking::hover::Hovered,
-    prelude::*,
-    ui_widgets::{Activate, Button},
-};
+use bevy::{prelude::*, ui_widgets::Activate};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::{SoundBank, UiSfx};
@@ -48,8 +44,8 @@ use nova_world_base::prelude::{
 };
 
 use super::{
-    observe_repeat, raise, raise_clicked, spawn_hull_info_button, targets::spawn_targets, HireRead,
-    OreChoice, ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, NEEDS_STATION, OUT_OF_SECTOR,
+    raise, raise_clicked, spawn_hull_info_button, targets::spawn_targets, HireRead, OreChoice,
+    ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, NEEDS_STATION, OUT_OF_SECTOR,
 };
 use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
@@ -64,12 +60,8 @@ use crate::{
 pub const SHIPS_ORDER_PREFIX: &str = "ShipsOrder-";
 /// The name of a station ship's Station select.
 pub const SHIPS_STATION: &str = "ShipsStation";
-/// The name of the detail's Repeat box: a station run's or a fleet hire's.
-pub const SHIPS_REPEAT: &str = "ShipsRepeat";
 /// The name of a hired ship's Dismiss.
 pub const SHIPS_DISMISS: &str = "ShipsDismiss";
-/// The name of an offer's Repeat box, read when Hire raises the deal.
-pub const SHIPS_HIRE_REPEAT: &str = "ShipsHireRepeat";
 /// The name of an offer's Hire.
 pub const SHIPS_HIRE: &str = "ShipsHire";
 /// The name of the confirm that stands in Hire's place while it asks.
@@ -120,7 +112,6 @@ fn spawn_switch(status: &mut ChildSpawnerCommands, hull: Option<Entity>, switch:
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct DetailView {
     pub(crate) row: ShipRow,
-    pub(crate) hire_repeat: bool,
     pub(crate) hire_confirm: bool,
 }
 
@@ -277,8 +268,8 @@ pub(crate) fn spawn_detail(
                     .spawn(start_row())
                     .with_children(|line| spawn_order_segment(line, *ship, order));
             });
-            if let Some(hire) = hire {
-                spawn_hire_terms(panel, *ship, hire.repeat);
+            if hire.is_some() {
+                spawn_hire_terms(panel, *ship);
             }
         }
         ShipRowKindType::Parked { .. } => {}
@@ -299,22 +290,16 @@ pub(crate) fn spawn_detail(
                     gate: hire,
                     short: *short,
                 },
-                view.hire_repeat,
                 view.hire_confirm,
             );
         }
     }
 }
 
-/// From, Shift left and Next shift of a hire.
+/// From and Shift left of a hire.
 fn spawn_hire_kv(kv: &mut ChildSpawnerCommands, hire: &HireRead) {
     spawn_kv(kv, "From", text(dash(&hire.from), TextRole::Value));
     spawn_kv(kv, "Shift left", text(hire.left.clone(), TextRole::Value));
-    spawn_kv(
-        kv,
-        "Next shift",
-        value_unit(cr_digits(u64::from(hire.fee_cr)), "cr"),
-    );
 }
 
 /// `value`, or `-` while it is empty.
@@ -342,32 +327,6 @@ fn start_row() -> Node {
         row_gap: px(metrics::GAP),
         ..control_row(JustifyContent::FlexStart)
     }
-}
-
-/// A Repeat box named `name` with its word after it; returns the box.
-fn spawn_check<'a>(
-    row: &'a mut ChildSpawnerCommands,
-    name: &str,
-    on: bool,
-    enabled: bool,
-) -> EntityCommands<'a> {
-    let mut check = row.spawn((
-        Name::new(name.to_string()),
-        checkbox(on),
-        Button,
-        Hovered::default(),
-        ButtonCueType::Owned,
-    ));
-    if !enabled {
-        check.insert(bevy::ui::InteractionDisabled);
-    }
-    let check = check.id();
-    row.spawn((
-        text("Repeat", TextRole::Value),
-        TextLayout::new(Justify::Left, LineBreak::NoWrap),
-        Pickable::IGNORE,
-    ));
-    row.commands_mut().entity(check)
 }
 
 /// The station jobs, in Job order.
@@ -485,13 +444,12 @@ fn spawn_station_select(
     );
 }
 
-/// A station ship: its Job with Repeat, Station while the player owns two
+/// A station ship: its Job, Station while the player owns two
 /// stations or more, Ore on Mine, and a trader's Trade targets.
 fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &InterfaceIcons) {
     let ShipRowKindType::Worker {
         station,
         worker,
-        repeat,
         jobs,
         fleet_off,
         stations,
@@ -540,13 +498,6 @@ fn spawn_worker(panel: &mut ChildSpawnerCommands, row: &ShipRow, icons: &Interfa
         block.spawn(block_header("Job", ""));
         block.spawn(start_row()).with_children(|line| {
             spawn_job_segment(line, options);
-            line.spawn(Node {
-                flex_grow: 1.0,
-                ..default()
-            });
-            let idle = row.job == ShipJobType::Idle;
-            let mut check = spawn_check(line, SHIPS_REPEAT, *repeat && !idle, !idle);
-            observe_repeat(&mut check, &row.kind, *repeat);
         });
         if !stations.is_empty() {
             block.spawn(start_row()).with_children(|line| {
@@ -614,17 +565,11 @@ fn spawn_ore_select(
     );
 }
 
-/// Hire of the hired escort `escort`: Repeat and Dismiss.
-fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, escort: Entity, repeat: bool) {
+/// Hire of the hired escort `escort`: Dismiss.
+fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, escort: Entity) {
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Hire", ""));
         block.spawn(start_row()).with_children(|line| {
-            spawn_check(line, SHIPS_REPEAT, repeat, true).observe(raise_clicked(
-                HireContractCommand {
-                    escort,
-                    order: HireOrderType::Repeat(!repeat),
-                },
-            ));
             line.spawn(Node {
                 flex_grow: 1.0,
                 ..default()
@@ -635,10 +580,7 @@ fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, escort: Entity, repeat: bo
                 ButtonSpec::control("Dismiss").danger(),
                 VerbGate::Ready,
             )
-            .observe(raise_clicked(HireContractCommand {
-                escort,
-                order: HireOrderType::Dismiss,
-            }));
+            .observe(raise_clicked(HireDismissCommand { escort }));
         });
     });
 }
@@ -654,18 +596,12 @@ struct OfferHire<'a> {
 }
 
 /// The hover of an offer's Hire: what the hire does.
-const HIRE_HINT: &str =
-    "Joins your fleet and follows you. Repeat renews each shift while you can pay.";
+const HIRE_HINT: &str = "Joins your fleet and follows you. Each shift renews while you can pay; a shift you cannot pay ends the hire.";
 
 /// Hire of a worker on offer: the shift and its fee, red while the balance
-/// is short; Repeat; and Hire, which asks: the confirm raises the deal with
-/// Repeat as it stands, the cancel puts Hire back.
-fn spawn_offer_hire(
-    panel: &mut ChildSpawnerCommands,
-    offer: OfferHire,
-    repeat: bool,
-    confirm: bool,
-) {
+/// is short; and Hire, which asks: the confirm raises the deal, the cancel
+/// puts Hire back.
+fn spawn_offer_hire(panel: &mut ChildSpawnerCommands, offer: OfferHire, confirm: bool) {
     let OfferHire {
         worker,
         fee_cr,
@@ -684,15 +620,6 @@ fn spawn_offer_hire(
             slot.spawn(value_unit_toned(cr_digits(u64::from(fee_cr)), "cr", tone));
         });
         block.spawn(start_row()).with_children(|line| {
-            spawn_check(line, SHIPS_HIRE_REPEAT, repeat, true).observe(
-                |_activate: On<Activate>,
-                 mut runtime: ResMut<ShipsRuntime>,
-                 bank: Option<Res<SoundBank<UiSfx>>>,
-                 mut commands: Commands| {
-                    runtime.hire_repeat = !runtime.hire_repeat;
-                    play_menu_select(&mut commands, bank.as_deref());
-                },
-            );
             line.spawn(Node {
                 flex_grow: 1.0,
                 ..default()
@@ -727,10 +654,7 @@ fn spawn_offer_hire(
                       mut runtime: ResMut<ShipsRuntime>,
                       mut writer: MessageWriter<WorkerDealCommand>| {
                     runtime.hire_confirm = false;
-                    writer.write(WorkerDealCommand {
-                        worker,
-                        repeat: runtime.hire_repeat,
-                    });
+                    writer.write(WorkerDealCommand { worker });
                 },
             );
             line.spawn((

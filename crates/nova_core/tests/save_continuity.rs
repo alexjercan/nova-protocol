@@ -358,10 +358,7 @@ fn start_live_play(app: &mut App) {
             station: start,
             ship: worker,
             side: FLEET_SIDES[0],
-            contract: HireContract {
-                repeat: true,
-                ..HireContract::first_shift(100, 600.0, now)
-            },
+            contract: HireContract::first_shift(100, 600.0, now),
         });
     }
     app.update();
@@ -463,7 +460,6 @@ fn stage_interface(app: &mut App) {
                 station: None,
                 state: Some("Docked".to_string()),
                 sort: sort(3),
-                hire_repeat: true,
             },
             stations: SavedStationsPane {
                 picked: Some(SavedStationPickType::Docked),

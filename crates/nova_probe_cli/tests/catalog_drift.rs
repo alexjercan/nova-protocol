@@ -1127,8 +1127,9 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
     (
         "system_station_ledger_fee",
         &[
-            "a short balance holds the trader docked at home",
-            "a transfer from afar starts the run and pays one fee",
+            "a short balance puts the trader on Idle docked at home",
+            "a transfer does not resume an Idle worker",
+            "a new Trade job starts the run and pays one fee",
             "the started run pays its fee once",
         ],
     ),
@@ -1143,8 +1144,8 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         "system_station_workers",
         &[
             "a hire takes a worker into the fleet for one shift's fee",
-            "a repeat hire pays its next shift",
-            "a hire ends with its shift and the worker goes back on offer",
+            "a hire renews each shift while the leader can pay",
+            "an unpaid hire ends and the worker goes back on offer",
             "a bought station hands its workers over",
         ],
     ),
@@ -1395,7 +1396,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 687;
+const SYSTEMS_INVARIANTS: usize = 688;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

@@ -124,28 +124,35 @@ fn miner_run(load: u32) -> AbstractRun {
 }
 
 #[test]
-fn a_run_starts_only_with_repeat_or_a_first_run_and_a_balance_that_covers_the_fee() {
-    let mut worker = record(patrol_run(&rule()));
-    let mut credits = FEE - 1;
-    assert_eq!(start_run(&mut worker, &mut credits), RunStartType::Short);
-    assert!(worker.short, "a short balance is a state");
-    assert_eq!(credits, FEE - 1, "a short start moves no credit");
-
-    credits = FEE * 2;
+fn a_run_starts_only_on_a_balance_that_covers_the_fee_and_a_short_one_puts_the_books_on_idle() {
+    let mut worker = WorkerRecord {
+        due: true,
+        ..record(patrol_run(&rule()))
+    };
+    let mut credits = FEE * 2;
     assert_eq!(
         start_run(&mut worker, &mut credits),
         RunStartType::Started { fee_cr: FEE }
     );
-    assert!(!worker.short);
     assert_eq!(credits, FEE, "a start pays the fee once");
+    assert!(!worker.due);
+    assert_eq!(
+        start_run(&mut worker, &mut credits),
+        RunStartType::Started { fee_cr: FEE },
+        "each run pays again"
+    );
 
-    worker.repeat = false;
-    assert_eq!(start_run(&mut worker, &mut credits), RunStartType::Off);
-    assert_eq!(credits, FEE, "an idle worker costs nothing");
+    assert_eq!(start_run(&mut worker, &mut credits), RunStartType::Short);
+    assert_eq!(credits, 0, "a short start moves no credit");
+    assert_eq!(
+        (worker.run.clone(), worker.due, worker.busy_until),
+        (None, false, None),
+        "a short start puts the books on Idle"
+    );
 }
 
 #[test]
-fn a_frozen_miner_on_repeat_pays_one_fee_per_run_and_brings_each_load_home() {
+fn a_frozen_miner_pays_one_fee_per_run_and_brings_each_load_home() {
     let items = test_items();
     let recipes = GameRecipes::default();
     let table = table();
@@ -184,7 +191,7 @@ fn a_frozen_miner_on_repeat_pays_one_fee_per_run_and_brings_each_load_home() {
 }
 
 #[test]
-fn a_frozen_miner_whose_balance_runs_short_waits_and_repeat_off_stops_after_one_run() {
+fn a_frozen_miner_whose_balance_runs_short_goes_idle_and_is_reported_once() {
     let items = test_items();
     let recipes = GameRecipes::default();
     let table = table();
@@ -196,13 +203,11 @@ fn a_frozen_miner_whose_balance_runs_short_waits_and_repeat_off_stops_after_one_
     };
     let mut ledger = StationLedger::open(0.0, BTreeMap::new());
     ledger.workers.insert(worker_id(0), record(miner_run(10)));
-    let mut idle = record(miner_run(10));
-    idle.repeat = false;
-    ledger.workers.insert(worker_id(1), idle);
+    ledger.workers.insert(worker_id(1), record(miner_run(10)));
     let mut station = hold(1_000_000, &[]);
     let mut credits = FEE * 3;
 
-    settle_ledger(
+    let report = settle_ledger(
         &mut ledger,
         &mut station,
         &mut credits,
@@ -215,16 +220,22 @@ fn a_frozen_miner_whose_balance_runs_short_waits_and_repeat_off_stops_after_one_
         SettleModeType::Frozen,
     );
 
-    let repeat = &ledger.workers[&worker_id(0)];
-    let once = &ledger.workers[&worker_id(1)];
+    // Both start at 60 s. At 660 s worker 0 pays the third fee and worker 1
+    // finds the balance short; at 1260 s worker 0 does.
     assert_eq!(credits, 0, "three fees, no debt");
-    assert!(
-        repeat.short,
-        "the worker on Repeat waits on a short balance"
+    assert_eq!((report.runs, report.fees_cr), (3, u64::from(FEE) * 3));
+    assert_eq!(
+        report.unpaid,
+        vec![(worker_id(1), FEE), (worker_id(0), FEE)],
+        "each short worker is reported once"
     );
-    assert!(!once.short, "the worker with Repeat off ran once and idles");
-    assert!(once.ran);
-    // Both started at 60 s; the Repeat worker again at 660 s; then short.
+    for id in [worker_id(0), worker_id(1)] {
+        let idle = &ledger.workers[&id];
+        assert_eq!(
+            (idle.run.clone(), idle.busy_until, idle.due),
+            (None, None, false)
+        );
+    }
     assert_eq!(station.count(&iron()), 30);
 }
 
@@ -624,9 +635,7 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
         1_000_000,
     );
     assert_eq!(run.seconds, 660.0, "2 x 27 km at 100 m/s and two stays");
-    let mut worker = record(run);
-    worker.repeat = false;
-    ledger.workers.insert(worker_id(0), worker);
+    ledger.workers.insert(worker_id(0), record(run));
     let mut station = hold(1_000_000, &[(iron(), 25)]);
     let mut credits = 1_000;
 
@@ -688,9 +697,7 @@ fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
         (market_id(), Meters3::new(27_000.0, 0.0, 0.0)),
         1_000_000,
     );
-    let mut worker = record(run);
-    worker.repeat = false;
-    ledger.workers.insert(worker_id(0), worker);
+    ledger.workers.insert(worker_id(0), record(run));
     let mut station = hold(1_000_000, &[(iron(), 25), (stone(), 30)]);
     let mut credits = 1_000;
 
@@ -798,7 +805,7 @@ fn station_id() -> GeneratedBodyId {
 /// A live station the player owns opens its books with its market's target
 /// and each other item it holds at zero as its target list; a transfer
 /// moves the player's credits into its balance and back; KEEP, Ignore, MAKE
-/// and Repeat change its books; a bad command changes nothing.
+/// change its books; a bad command changes nothing.
 #[test]
 fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere() {
     let mut app = ledger_app(0.0);
@@ -894,11 +901,6 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
             slot: 1,
             recipe: Some(rounds_recipe().id),
         },
-        StationLedgerCommand::Repeat {
-            station: station_id(),
-            worker: worker_id(0),
-            on: false,
-        },
     ] {
         app.world_mut().write_message(command);
     }
@@ -915,7 +917,6 @@ fn an_owned_station_opens_its_books_and_takes_transfers_and_orders_from_anywhere
     assert_eq!(ledger.keep, BTreeMap::from([(iron(), 0), (stone(), 4)]));
     assert_eq!(ledger.slots.len(), 1);
     assert_eq!(ledger.slots[0].make, Some(rounds_recipe().id));
-    assert!(!ledger.workers[&worker_id(0)].repeat);
 }
 
 /// A destroyed station's books close; a destroyed worker leaves its
@@ -954,7 +955,7 @@ fn a_destroyed_station_closes_its_books_and_a_destroyed_worker_leaves_them() {
 }
 
 /// A station that turns owned hands its workers over: a live worker of it
-/// joins its books with Repeat on and turns to the player's side, out of
+/// joins its books and turns to the player's side, out of
 /// its civilization's market; a worker the player hired from it ends its
 /// hire and stays in the fleet as the player's own ship; another station's
 /// worker stays as it was.
@@ -1021,7 +1022,6 @@ fn a_bought_station_hands_its_workers_to_its_books_and_the_player() {
         vec![worker_id(0)],
         "only the station's own worker outside the fleet joins its books"
     );
-    assert!(ledger.workers[&worker_id(0)].repeat);
     let world = app.world();
     assert!(!world.entity(worker).contains::<TraderMarket>());
     assert_eq!(world.get::<Allegiance>(worker), Some(&Allegiance::Player));
@@ -1051,12 +1051,11 @@ fn spawn_player(app: &mut App, credits: u32) -> Entity {
 }
 
 /// A hire of `fee_cr` per 60 s shift to `ends_at`.
-fn contract(fee_cr: u32, ends_at: f64, repeat: bool) -> HireContract {
+fn contract(fee_cr: u32, ends_at: f64) -> HireContract {
     HireContract {
         fee_cr,
         shift_seconds: 60.0,
         ends_at,
-        repeat,
     }
 }
 
@@ -1092,7 +1091,7 @@ fn spawn_fleet_ship(
 }
 
 /// Assign homes the player's own fleet ship at an owned station on its run
-/// with Repeat on and no fee: the run pays at the gate, and the ship leaves
+/// with no fee: the run pays at the gate, and the ship leaves
 /// the fleet and its fleet order. A hire, a ship of no fleet and a Mine that
 /// is not the station's are refused, and a refused ship keeps its fleet
 /// place and its order.
@@ -1102,7 +1101,7 @@ fn assign_homes_an_own_fleet_ship_on_its_run_and_refuses_the_rest_unchanged() {
     let station = spawn_owned_station(&mut app, station_id(), 100);
     let player = spawn_player(&mut app, 0);
     let own = spawn_fleet_ship(&mut app, worker_id(5), (player, FLEET_SIDES[0]), None);
-    let terms = contract(40, 60.0, true);
+    let terms = contract(40, 60.0);
     let hire = spawn_fleet_ship(
         &mut app,
         worker_id(6),
@@ -1434,7 +1433,7 @@ fn frozen_assignment_of(app: &App, worker: &GeneratedBodyId) -> Option<StationAs
 }
 
 /// Job Idle on a live worker drops its run order and its timetable: it
-/// starts nothing and the books mark no short balance.
+/// starts nothing and is due at no gate.
 #[test]
 fn job_idle_takes_a_live_worker_off_its_run_and_its_timetable() {
     use nova_ship::prelude::{ShipHelmOrder, ShipOrderDirective};
@@ -1452,11 +1451,14 @@ fn job_idle_takes_a_live_worker_off_its_run_and_its_timetable() {
     app.update();
     {
         let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
-        let record = ledgers
+        let booked = ledgers
             .get_mut(&station_id())
             .and_then(|ledger| ledger.workers.get_mut(&worker_id(0)))
             .expect("the books took the worker");
-        *record = record_short(miner_run(10));
+        *booked = WorkerRecord {
+            due: true,
+            ..record(miner_run(10))
+        };
     }
 
     send(
@@ -1469,7 +1471,7 @@ fn job_idle_takes_a_live_worker_off_its_run_and_its_timetable() {
     );
 
     let record = &books(&app, &station_id()).workers[&worker_id(0)];
-    assert_eq!((record.run.clone(), record.short), (None, false));
+    assert_eq!((record.run.clone(), record.due), (None, false));
     assert_eq!(
         assignment_of(&app, worker).map(|assignment| assignment.run),
         Some(WorkerRunType::Idle)
@@ -1478,13 +1480,6 @@ fn job_idle_takes_a_live_worker_off_its_run_and_its_timetable() {
         app.world().get::<ShipHelmOrder>(worker).is_none(),
         "the run's order is cancelled"
     );
-}
-
-fn record_short(run: AbstractRun) -> WorkerRecord {
-    WorkerRecord {
-        short: true,
-        ..record(run)
-    }
 }
 
 /// Job Idle on a frozen worker yields its run in flight into the frozen
@@ -1556,7 +1551,7 @@ fn job_idle_on_a_frozen_worker_yields_its_run_and_pays_no_fee_after() {
 }
 
 /// Move takes a worker's record to another owned station's books, free,
-/// with its Repeat and fee and no run started, and fits its run there from
+/// with its fee and no run started, and fits its run there from
 /// the new station alone: a trade stays a trade, a patrol is refitted round
 /// the new station, a miner cuts at the new station's own rock or turns
 /// Idle. An unknown station or its own station is refused.
@@ -1587,15 +1582,11 @@ fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
     app.update();
     {
         let mut ledgers = app.world_mut().resource_mut::<StationLedgers>();
-        let record = ledgers
+        let booked = ledgers
             .get_mut(&home)
             .and_then(|ledger| ledger.workers.get_mut(&worker_id(0)))
             .unwrap();
-        *record = WorkerRecord {
-            repeat: false,
-            ran: true,
-            ..record_short(miner_run(10))
-        };
+        *booked = record(miner_run(10));
     }
     let move_to = |worker: u32, to: &GeneratedBodyId| StationLedgerCommand::Move {
         station: home.clone(),
@@ -1621,12 +1612,11 @@ fn move_puts_a_worker_on_another_station_s_books_with_its_run_fitted_there() {
     assert_eq!(
         moved[&worker_id(0)],
         WorkerRecord {
-            repeat: false,
             fee_cr: FEE,
             due: true,
             ..WorkerRecord::new()
         },
-        "the record keeps its Repeat and fee and starts no run: its next starts at the gate"
+        "the record keeps its fee and starts no run: its next starts at the gate"
     );
     assert!(
         moved[&worker_id(1)].refit_patrol,

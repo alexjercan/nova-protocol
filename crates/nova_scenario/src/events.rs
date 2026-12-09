@@ -290,7 +290,7 @@ scenario_events! {
     /// The player paid one shift of a station worker hired as an escort
     /// (`id` = the hiring ship; `escort` = the escort's scenario id, `hull`
     /// = the catalogue name, `price_cr` = the shift's job fee). Once per
-    /// paid shift: the Ships pane hire and each Repeat renewal.
+    /// paid shift: the Ships pane hire and each renewal.
     OnEscortHired => OnEscortHiredEvent { label: "On Escort Hired", category: Trade },
     /// The Jobs pane accepted a board offer (`id` = the job's id, `kind`,
     /// `station` = the poster, `reward_cr`, `post_key`). Once per accept; a refused

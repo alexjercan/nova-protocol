@@ -824,7 +824,7 @@ pub enum ShipInventoryReport {
         parts: BTreeMap<ItemDesignId, u32>,
     },
     /// The player paid one shift of a station worker hired as an escort:
-    /// the Ships pane hire, or a Repeat renewal.
+    /// the Ships pane hire, or a renewal when a shift ends.
     EscortHired {
         /// The escort's scenario id.
         escort: String,

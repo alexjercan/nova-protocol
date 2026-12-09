@@ -9416,7 +9416,6 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
             station: None,
             state: Some("Docked".to_string()),
             sort: sort(4),
-            hire_repeat: true,
         },
         stations: SavedStationsPane {
             picked: Some(SavedStationPickType::Docked),

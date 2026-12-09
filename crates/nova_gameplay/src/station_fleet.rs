@@ -39,9 +39,9 @@ use crate::{
 pub mod prelude {
     pub use super::{
         keep_shortfall, market_demand, station_roster, trade_load, HireContract,
-        HireContractCommand, HireOrderType, MineOreType, StationAssignment, StationDelivered,
-        StationRoster, StationWorkerType, TradeKeepType, WorkerRunProgress, WorkerRunType,
-        WorkerTradeType, WorkerTraded,
+        HireDismissCommand, MineOreType, StationAssignment, StationDelivered, StationRoster,
+        StationWorkerType, TradeKeepType, WorkerRunProgress, WorkerRunType, WorkerTradeType,
+        WorkerTraded,
     };
 }
 
@@ -224,9 +224,6 @@ pub struct WorkerRunProgress {
     pub logged_idle: bool,
     /// When a patrol's shift began.
     pub shift_from: Option<f64>,
-    /// An owned station's gate that held the worker home is already logged
-    /// for this stay.
-    pub logged_gate: bool,
 }
 
 impl WorkerRunProgress {
@@ -252,12 +249,12 @@ impl WorkerRunProgress {
 /// The hire of a station worker into the player's fleet, on its root beside
 /// the fleet marker. Saved with the fleet escort.
 ///
-/// A hire is one shift at a time. The first shift is paid at the Station
-/// pane; when a shift ends with [`HireContract::repeat`] on and the leader's
-/// balance covers [`HireContract::fee_cr`], the next is paid and starts.
-/// Otherwise the worker leaves the fleet and flies its run again: it keeps
-/// its [`StationAssignment`] and its civilization's market for the whole
-/// hire. An escort with no contract is the player's own ship.
+/// A hire is one shift at a time. The first shift is paid at the Ships pane;
+/// when a shift ends and the leader's balance covers [`HireContract::fee_cr`],
+/// the next is paid and starts. Otherwise the worker leaves the fleet and flies
+/// its run again, as a Dismiss sends it: it keeps its [`StationAssignment`] and
+/// its civilization's market for the whole hire. An escort with no contract is
+/// the player's own ship.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -268,40 +265,25 @@ pub struct HireContract {
     pub shift_seconds: f64,
     /// The play seconds at which the current shift ends.
     pub ends_at: f64,
-    /// Another shift is paid and starts when this one ends.
-    pub repeat: bool,
 }
 
 impl HireContract {
-    /// A first shift of `shift_seconds` for `fee_cr` that starts at `now`,
-    /// with Repeat off.
+    /// A first shift of `shift_seconds` for `fee_cr` that starts at `now`.
     pub fn first_shift(fee_cr: u32, shift_seconds: f64, now: f64) -> Self {
         Self {
             fee_cr,
             shift_seconds,
             ends_at: now + shift_seconds,
-            repeat: false,
         }
     }
 }
 
-/// What the player orders a hired escort to do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HireOrderType {
-    /// Turn [`HireContract::repeat`] on or off.
-    Repeat(bool),
-    /// End the hire now: the worker leaves the fleet. The paid shift is not
-    /// paid back.
-    Dismiss,
-}
-
-/// An order to the hired escort `escort` from the Ships pane.
+/// The Ships pane's Dismiss of the hired escort `escort`: the hire ends
+/// now and the worker leaves the fleet. The paid shift is not paid back.
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HireContractCommand {
+pub struct HireDismissCommand {
     /// The escort's ship root.
     pub escort: Entity,
-    /// What to do.
-    pub order: HireOrderType,
 }
 
 /// A worker unloaded `count` of `item` into its station's hold.

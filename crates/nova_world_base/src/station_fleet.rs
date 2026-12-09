@@ -44,21 +44,21 @@
 //!   play it takes a Dock order home.
 //!
 //! A worker of a station the player owns runs on its station's books
-//! ([`StationLedgers`]): its station keeps what its ledger keeps, its
-//! traders sell and buy only the items on that list
-//! ([`TradeKeepType::Listed`]), and each
-//! run starts at the gate [`start_run`] keeps, which takes the job fee
-//! ([`job_fee_cr`] of its hull price) from the station's balance. With
-//! Repeat off after a run, or a balance short of the fee, the worker waits
-//! docked home and tries again each frame. A trader with no trip pays
-//! nothing. A new job or station ([`WorkerRecord::due`]) starts at the same
-//! gate: a miner or a patrol flies home first, and a worker already docked
-//! home passes the gate again before it leaves. A worker the books do not name drops its assignment. An Idle
-//! worker of an owned station ([`StationLedgerCommand::Job`], or a lost
-//! site) flies home on a Dock order, hands in what it carries and stays
-//! docked under that order: it starts no run and pays nothing. A ship a
-//! Switch left there ([`WorkerRecord::hand_in_held`]) hands in nothing until
-//! a Job other than Idle.
+//! ([`StationLedgers`]): its station keeps what its ledger keeps, its traders
+//! sell and buy only the items on that list ([`TradeKeepType::Listed`]), and
+//! each run starts at the gate [`start_run`] keeps, which takes the job fee
+//! ([`job_fee_cr`] of its hull price) from the station's balance, once per run.
+//! A balance short of the fee puts the worker on Idle docked home, with one HUD
+//! notice (`idle_unpaid`); it waits there until the player gives it a job
+//! again. A trader with no trip pays nothing. A new job or station
+//! ([`WorkerRecord::due`]) starts at the same gate: a miner or a patrol flies
+//! home first, and a worker already docked home passes the gate again before it
+//! leaves. A worker the books do not name drops its assignment. An Idle worker
+//! of an owned station ([`StationLedgerCommand::Job`], or a lost site) flies
+//! home on a Dock order, hands in what it carries and stays docked under that
+//! order: it starts no run and pays nothing. A ship a Switch left there
+//! ([`WorkerRecord::hand_in_held`]) hands in nothing until a Job other than
+//! Idle.
 //!
 //! An order home is never cancelled for another leg: a worker that turns
 //! for home docks there. A worker docked at a station that is neither its
@@ -104,7 +104,7 @@ use nova_events::prelude::{
 use nova_gameplay::prelude::StationEconomyRule;
 use nova_gameplay::prelude::{
     apply_visit_trades, job_fee_cr, keep_shortfall, market_demand, station_offers, trade_load,
-    DerelictShipMarker, GameItems, GamePriceTable, HireContract, HireContractCommand, ItemDesignId,
+    DerelictShipMarker, GameItems, GamePriceTable, HireContract, HireDismissCommand, ItemDesignId,
     ItemTradeType, LawfulStationMarker, MineOreType, NeutralizedMarker, OwnedShipMarker,
     OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits,
     ShipInventory, SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker,
@@ -129,8 +129,8 @@ use crate::{
     layered::CLEARANCE_MARGIN,
     sector_ships::{plan_patrol, worker_patrol_key},
     station_ledger::{
-        mine_run, mine_site, patrol_run, start_run, trade_run, AbstractRun, MarketMemory, OreRock,
-        RunStartType, StationLedger, StationLedgers,
+        idle_unpaid, mine_run, mine_site, patrol_run, start_run, trade_run, AbstractRun,
+        MarketMemory, OreRock, RunStartType, StationLedger, StationLedgers,
     },
 };
 
@@ -232,7 +232,7 @@ impl Plugin for StationFleetPlugin {
             StationFleetSystems.run_if(any_with_component::<StationAssignment>),
         );
         app.add_systems(Update, drive_worker_runs.in_set(StationFleetSystems));
-        app.add_message::<HireContractCommand>();
+        app.add_message::<HireDismissCommand>();
         app.add_systems(
             Update,
             crate::hire_shifts::run_hire_shifts
@@ -449,14 +449,11 @@ pub(crate) fn drive_worker_runs(
                              left in reach; its run turns Idle"
                         );
                         assignment.run = WorkerRunType::Idle;
-                        // As Job Idle leaves the books: no timetable and no
-                        // run due at the gate.
                         if let Some(record) = ledgers
                             .get_mut(&assignment.station)
                             .and_then(|ledger| ledger.workers.get_mut(id))
                         {
-                            record.run = None;
-                            record.due = false;
+                            record.take_job(&WorkerRunType::Idle);
                         }
                     }
                 }
@@ -1001,7 +998,8 @@ fn own_run(
 /// the station keeps). At a station the player owns (`gate`) the next run
 /// starts at [`start_run`]: a trader with no trip pays nothing and leaves
 /// empty. `false` keeps the worker docked, without a dwell: the station has
-/// no room for all of it, or the gate holds the next run.
+/// no room for all of it, or the balance is short of the next run's fee,
+/// which puts the worker on Idle ([`idle_unpaid`]).
 fn hand_in(
     commands: &mut Commands,
     items: &GameItems,
@@ -1111,23 +1109,17 @@ fn hand_in(
             panic!("hand_in: station '{}' has no balance", assignment.station);
         };
         match start_run(record, &mut home.0) {
-            RunStartType::Started { fee_cr } => {
-                info!(
-                    "nova_world_base: worker '{id}' starts a run for '{}': fee {fee_cr} cr, \
-                     {} cr left",
-                    assignment.station, home.0
+            RunStartType::Started { fee_cr } => info!(
+                "nova_world_base: worker '{id}' starts a run for '{}': fee {fee_cr} cr, {} cr \
+                 left",
+                assignment.station, home.0
+            ),
+            RunStartType::Short => {
+                idle_unpaid(
+                    commands,
+                    &assignment.station,
+                    vec![(id.clone(), record.fee_cr)],
                 );
-                state.logged_gate = false;
-            }
-            held => {
-                if !state.logged_gate {
-                    info!(
-                        "nova_world_base: worker '{id}' waits docked at '{}': {held:?} ({} cr, \
-                         fee {} cr)",
-                        assignment.station, home.0, record.fee_cr
-                    );
-                    state.logged_gate = true;
-                }
                 return false;
             }
         }
@@ -1526,8 +1518,22 @@ mod tests {
             .insert_resource(items.clone())
             .insert_resource(price_table())
             .init_resource::<StationLedgers>()
-            .add_systems(Update, drive_worker_runs);
+            .init_resource::<Notices>()
+            .add_message::<nova_hud::prelude::HudNotice>()
+            .add_systems(Update, drive_worker_runs)
+            .add_systems(PostUpdate, collect_notices);
         app
+    }
+
+    /// Every HUD notice line the app posted.
+    #[derive(Resource, Default)]
+    struct Notices(Vec<String>);
+
+    fn collect_notices(
+        mut lines: MessageReader<nova_hud::prelude::HudNotice>,
+        mut notices: ResMut<Notices>,
+    ) {
+        notices.0.extend(lines.read().map(|line| line.text.clone()));
     }
 
     /// Spawn a trading station `id` at `x` engine units on the x axis, with
@@ -2135,12 +2141,15 @@ mod tests {
     }
 
     /// A trader of a station the player owns takes no load while the
-    /// station's balance is short of its run fee. A top-up starts the run:
-    /// the fee leaves the balance once and the trader loads the surplus over
-    /// the station's KEEP. At the market it sells the load and buys what the
-    /// station keeps short of with the station's credits, and brings it home.
+    /// station's balance is short of its run fee: it goes Idle docked home
+    /// with one HUD notice, and a top-up alone does not start it. A new
+    /// Trade job starts the run: the fee leaves the balance once and the
+    /// trader loads the surplus over the station's KEEP. At the market it
+    /// sells the load and buys what the station keeps short of with the
+    /// station's credits, and brings it home.
     #[test]
-    fn an_owned_trader_waits_on_a_short_balance_then_pays_one_fee_and_buys_the_keep_shortfall() {
+    fn an_owned_trader_goes_idle_on_a_short_balance_then_a_new_job_pays_one_fee_and_buys_the_keep_shortfall(
+    ) {
         let items = nova_gameplay::test_support::test_items();
         let rations = rations_id();
         let iron = ItemDesignId::from(ItemRoleType::IronOre);
@@ -2236,10 +2245,44 @@ mod tests {
             "a short balance holds the run: nothing loads and nothing is paid"
         );
         let short = record(&app);
-        assert!(short.short && !short.ran, "the books mark the worker short");
         assert_eq!(short.fee_cr, 100, "the fee is 2% of the 5000 cr hull");
+        assert_eq!((short.run, short.due), (None, false), "the books go Idle");
+        let job = |app: &App| {
+            app.world()
+                .get::<StationAssignment>(trader)
+                .map(|assignment| assignment.run.clone())
+        };
+        assert_eq!(job(&app), Some(WorkerRunType::Idle), "the worker goes Idle");
+        let notices = |app: &App| app.world().resource::<Notices>().0.clone();
+        assert_eq!(notices(&app).len(), 1, "one notice: {:?}", notices(&app));
+        assert!(
+            notices(&app)[0].contains("IDLE") && notices(&app)[0].ends_with("CANNOT PAY 100 CR"),
+            "the notice names the shortage: {:?}",
+            notices(&app)
+        );
 
         app.world_mut().get_mut::<ShipCredits>(home).unwrap().0 = 1_000;
+        clock_at(&mut app, 2.5);
+        assert_eq!(
+            (
+                count(&app, home, &rations),
+                count(&app, trader, &rations),
+                credits(&app, home),
+                job(&app)
+            ),
+            (30, 0, 1_000, Some(WorkerRunType::Idle)),
+            "a top-up alone starts nothing: the worker stays Idle"
+        );
+        app.world_mut()
+            .get_mut::<StationAssignment>(trader)
+            .unwrap()
+            .run = WorkerRunType::Trade;
+        app.world_mut()
+            .resource_mut::<StationLedgers>()
+            .get_mut(&home_id)
+            .and_then(|ledger| ledger.workers.get_mut(&trader_id))
+            .unwrap()
+            .take_job(&WorkerRunType::Trade);
         clock_at(&mut app, 3.0);
         assert_eq!(
             (
@@ -2252,8 +2295,8 @@ mod tests {
         );
         clock_at(&mut app, 4.0);
         assert_eq!(credits(&app, home), 900, "a started run pays its fee once");
-        let started = record(&app);
-        assert!(started.ran && !started.short);
+        assert!(!record(&app).due);
+        assert_eq!(notices(&app).len(), 1, "no notice while it is paid");
 
         clock_at(&mut app, 3.0 + WORKER_DWELL);
         undock_from(&mut app, trader);
@@ -2404,7 +2447,7 @@ mod tests {
             .get(&home_id)
             .unwrap()
             .workers[&worker_id];
-        assert!(!record.ran && record.run.is_none(), "it starts no run");
+        assert!(!record.due && record.run.is_none(), "it starts no run");
     }
 
     /// A station turned owned before its books open keeps its workers: they
@@ -2725,7 +2768,6 @@ mod tests {
     /// job, not started yet.
     fn new_job(app: &mut App, id: &GeneratedBodyId) {
         let mut record = worker_record(app, id);
-        record.ran = false;
         record.run = None;
         record.due = true;
     }
@@ -2777,7 +2819,7 @@ mod tests {
         clock_at(&mut app, 5.0 + WORKER_DWELL);
         assert_eq!(credits(&app), 700, "the run starts at the gate and pays");
         let record = worker_record(&mut app, &worker_id);
-        assert!(record.ran && !record.due);
+        assert!(record.run.is_some() && !record.due);
     }
 
     /// A patrol put on a station flies a loop fitted round that station:

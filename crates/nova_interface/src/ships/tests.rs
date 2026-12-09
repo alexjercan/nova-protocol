@@ -26,7 +26,6 @@ fn row(name: &str, job: ShipJobType, index: u32) -> ShipRow {
         capacity_g: 0,
         condition: None,
         fee: None,
-        repeat: None,
         kind: ShipRowKindType::Parked {
             hull: None,
             rename: None,

@@ -12,24 +12,22 @@
 //! What to try:
 //!
 //! 1. `Tab`, then the Ships tab: every ship you own or hire in one table,
-//!    SHOP's offers muted at its end. Pick a row: its verbs are in the
-//!    detail panel. Job leads: an own ship's Mine, Trade, Patrol, Idle and
-//!    Fleet, its job lit. The Escort: Fleet lit, Order Follow / Hold under
-//!    it; Idle homes it at the nearest owned station, HOME, and it flies
-//!    there to dock. The Shop Guard, a hire: Fleet only, Order, Repeat and
-//!    Dismiss. HOME's Hauler: Trade lit; Fleet takes it into the fleet,
-//!    Station moves it to OUTPOST. Then Repeat and HOME's Trade targets:
-//!    type a Target, remove an item with the mark at its row's end so HOME's
-//!    traders never trade it, or Add item to put one back; Next run reads
-//!    what its next run sells or buys. The Home Lighter's Job: Idle sends it
-//!    home to wait. Patrol stays on though it was HOME's only patrol: a
-//!    patrol flies a loop round its station. Mine is off: no rock stands
-//!    near HOME. Patrol again flies it home first to start the run and pay
-//!    its fee; Station OUTPOST flies it a loop round OUTPOST;
+//!    SHOP's offers muted at its end. Pick a row: its verbs are in the detail
+//!    panel. Job leads: an own ship's Mine, Trade, Patrol, Idle and Fleet, its
+//!    job lit. The Escort: Fleet lit, Order Follow / Hold under it; Idle homes
+//!    it at the nearest owned station, HOME, and it flies there to dock. The
+//!    Shop Guard, a hire: Fleet only, Order and Dismiss. HOME's Hauler: Trade
+//!    lit; Fleet takes it into the fleet, Station moves it to OUTPOST. Then
+//!    HOME's Trade targets: type a Target, remove an item with the mark at its
+//!    row's end so HOME's traders never trade it, or Add item to put one back;
+//!    Next run reads what its next run sells or buys. The Home Lighter's Job:
+//!    Idle sends it home to wait. Patrol stays on though it was HOME's only
+//!    patrol: a patrol flies a loop round its station. Mine is off: no rock
+//!    stands near HOME. Patrol again flies it home first to start the run and
+//!    pay its fee; Station OUTPOST flies it a loop round OUTPOST;
 //! 2. the Job filter's For hire: only SHOP's offers. The Escort and the
 //!    Guard hold both fleet sides, so Hire reads FLEET FULL; Dismiss the
-//!    Guard and it turns live: Hire with its fee per shift and Repeat, and
-//!    Info;
+//!    Guard and it turns live: Hire with its fee per shift, and Info;
 //! 3. the Station and State selects narrow the table; the columns stay;
 //! 4. the Stations tab: SHOP leads, Docked, with Buy station and Open in.
 //!    Pick HOME: Credits with an amount, Max, In and Out from anywhere; type
@@ -37,7 +35,8 @@
 //!    Production lists its slots; Show in Production opens them on the
 //!    Production tab. Show in Ships opens the Ships pane with HOME picked;
 //! 5. OUTPOST's balance reads red in the list: it is short of its picket's
-//!    fee. Move credits In to pay it.
+//!    fee, so the picket goes Idle with a HUD notice. Move credits In, then
+//!    give it Patrol again: that run pays its fee at the gate.
 //!
 //! The diagnostics layer (F3) is on at start: the panel keeps your balance,
 //! each station's balance and books, and the fleet's orders.
@@ -138,10 +137,14 @@ fn draw_the_books(world: &mut World) {
         if let Some(books) = books(world, id) {
             for (worker, record) in &books.workers {
                 lines.push(format!(
-                    "  {worker}: fee {} cr, Repeat {}, {}",
+                    "  {worker}: fee {} cr, {}, {}",
                     record.fee_cr,
-                    if record.repeat { "on" } else { "off" },
-                    if record.short { "short" } else { "paid" }
+                    if record.due { "due" } else { "not due" },
+                    if record.run.is_some() {
+                        "run kept"
+                    } else {
+                        "no run"
+                    }
                 ));
             }
         }
@@ -632,10 +635,7 @@ mod smoke {
                 // The full-fleet tag is system_station_hire's claim.
                 let guard = ships_stations_void::joined(world, ships_stations_void::GUARD_ID)
                     .expect("the Shop Guard joined");
-                world.write_message(HireContractCommand {
-                    escort: guard,
-                    order: HireOrderType::Dismiss,
-                });
+                world.write_message(HireDismissCommand { escort: guard });
             })
             .until(when(|world| {
                 ships_stations_void::joined(world, ships_stations_void::GUARD_ID)
@@ -1048,7 +1048,6 @@ mod smoke {
                 world.write_message(
                     nova_protocol::nova_interface::deals::prelude::WorkerDealCommand {
                         worker: hauler,
-                        repeat: false,
                     },
                 );
             })
@@ -1186,9 +1185,10 @@ mod smoke {
         };
         let centre = at.to_engine();
         let reach = Meters(LOOP_REACH).to_engine();
-        // Due, or past the gate: the Patrol job landed, not the Idle before.
+        // Due, or past the gate with its timetable kept: the Patrol job landed,
+        // not the Idle before.
         lighter_run(world) == Some(WorkerRunType::Patrol)
-            && (record.due || record.ran)
+            && (record.due || record.run.is_some())
             && !record.refit_patrol
             && route.waypoints.len() >= 2
             && route

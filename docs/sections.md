@@ -790,7 +790,7 @@ Job `For hire` (`nova_interface/src/ships/view.rs`; the deal is
 and no credits, docked at the station or flying no order within
 `OFFER_REACH` (8 km). A station the player owns offers none: its workers are
 the player's already. Each row's detail shows one deal, Hire, with its fee
-per shift, the shift, Repeat and Info. Hire pays one shift's job fee
+per shift, the shift and Info. Hire pays one shift's job fee
 (`worker_hire_fee_cr`, `job_fee_cr` of the hull price `worker_hull_cr`,
 `hull_price_cr` of its sections) to no one. `plan_worker_deal` checks, in
 order: docked, `Refit`, an allied station (its side is
@@ -805,13 +805,13 @@ stood and at its velocity: an AI driver leashed at `ESCORT_LEASH`,
 Player-sided, every capability on, with `PlayerFleetMarker` and `AIFollow`.
 The hired worker keeps its `StationAssignment` and
 market and carries its `HireContract`: the fee, the shift length
-(`patrol_shift_seconds`), the shift's end on the play clock and a Repeat
-flag. `run_hire_shifts` (`nova_world_base/src/hire_shifts.rs`) runs the
-shifts: at a shift's end with Repeat on and the leader's balance covering
-the fee it pays the next shift (cause `EscortHire`, one more
+(`patrol_shift_seconds`) and the shift's end on the play clock.
+`run_hire_shifts` (`nova_world_base/src/hire_shifts.rs`) runs the
+shifts: a hire renews by itself. At a shift's end, when the leader's balance
+covers the fee, it pays the next shift (cause `EscortHire`, one more
 `OnEscortHired`); otherwise, and at once on a Dismiss, the worker leaves the
-fleet and flies its run again. The Repeat and Dismiss buttons on the
-escort's Ships pane detail write `HireContractCommand`, from anywhere. The
+fleet and flies its run again. The Dismiss button on the
+escort's Ships pane detail writes `HireDismissCommand`, from anywhere. The
 world save keeps the contract on the escort's `FleetEscort`.
 A fleet escort also takes a `FleetOrderCommand`
 (`nova_world_base/src/fleet_orders.rs`) from its Ships pane detail: Hold puts
@@ -824,23 +824,28 @@ or leaves the active window, and when a hire ends. The world save keeps
 each escort's order in `SavedPlayer::fleet_orders`
 (`nova_world_base/src/save/fleet_orders.rs`): the order, its latches, its
 autopilot leg and a Dock's dock at its station, and a Load puts them back as
-they stood. `StationLedgerCommand::Assign` homes a fleet ship, the player's
-own or hired (`AssignableShips`), on an owned station's books on Idle with
-Repeat on and no fee; the ship leaves the fleet with a `StationAssignment`
+they stood. `StationLedgerCommand::Assign` homes a live fleet ship of the player's
+own (`AssignableShips`; a hire stays in the fleet) on an owned station's
+books, free, on the run it names: the run starts at the home gate and pays
+its fee there; the ship leaves the fleet with a `StationAssignment`
 whose run data comes from the station (`StationSites`): Mine cuts the
 station's nearest ore rock within `STATION_ROCK_REACH`, and Patrol flies a
-loop fitted round the station (`fit_station_patrol`). A hire takes its
-`HireContract`, the station it was hired from and its market onto its
-record (`WorkerHire`); `run_homed_hire_shifts` pays each next shift from the
-player ship's balance, and a hire that ends, or
-`StationLedgerCommand::Hire` Dismiss, sends it back to that station, live
-or frozen. `StationLedgerCommand::Release` is the reverse: a live worker
-leaves the books for the fleet on the first free side, as the player's own
-ship or under its contract. `Job` puts a worker on another run (Idle waits
+loop fitted round the station (`fit_station_patrol`). A hire that ends, or a
+`HireDismissCommand`, takes the worker out of the fleet and it flies its
+run again for its station. `StationLedgerCommand::Release` is the reverse: a
+live worker leaves the books for the fleet on the first free side, as the
+player's own ship. `Job` puts a worker on another run (Idle waits
 docked home for free) and `Move` takes it free to another owned station's
 books, its run fitted there. Both
 mark the record `due`: the worker flies home first and its first run pays
-its fee at the home gate like every later run.
+its fee at the home gate like every later run. A job repeats by itself:
+`start_run` takes the job fee off the station's balance once per run, and a
+Trade run with no trip pays nothing. A balance short of the fee puts the
+worker on Idle: the settle lists it in `SettleReport::unpaid`, live or
+frozen, and `idle_unpaid` sets its assignment to Idle and posts one HUD
+notice (`HAULER IDLE: HOME CANNOT PAY 52 CR`). It waits docked home until a
+`Job` puts it on a run again; a transfer alone does not. Nothing saves the
+shortage: a Load finds the worker on Idle and posts no notice.
 `update_follow_flight` (`nova_ship/src/input/ai/follow.rs`) flies the escort
 as the combat pilot flies: a held `MatchVelocity` of the leader's heading at
 a lagged speed plus a closing speed the hull can brake from (`ai_radial_speed`,
@@ -907,7 +912,7 @@ production slots are the station's books (`StationLedgers` in `nova_world_base::
 the player moves credits in and out with `StationLedgerCommand::Transfer`,
 and its workers' run fees come out of them. The buy hands the station's
 workers over (`open_owned_ledgers`): each worker of it, live or frozen,
-joins its books with Repeat on, and a live one leaves its civilization's
+joins its books, and a live one leaves its civilization's
 market for the Player side (`own_station_workers`); a worker of it hired
 into the fleet ends its hire and stays as the player's own ship. The
 station leaves its civilization's ties too: it posts no job board, taking
@@ -2418,7 +2423,7 @@ per contact. A symmetric rule - ram damage - wants both.
 - Worker hire: `StationWorkersOnOffer`, `OFFER_REACH`,
   `worker_hull_cr`, `worker_hire_fee_cr`, `plan_worker_deal`, `FLEET_SIDES`,
   `FleetJoinRequest` - `crates/nova_ship/src/sections/escort_hire.rs`;
-  `HireContract`, `HireContractCommand` -
+  `HireContract`, `HireDismissCommand` -
   `crates/nova_gameplay/src/station_fleet.rs`; `run_hire_shifts` -
   `crates/nova_world_base/src/hire_shifts.rs`; `AIFollow` -
   `crates/nova_ship/src/input/ai/follow.rs`; the join, `freeze_fleet` and

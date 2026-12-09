@@ -1353,8 +1353,8 @@ pub struct AddedEventInfo {
 }
 
 /// The player paid one shift of a station worker hired as an escort
-/// (`onescorthired`): the Ships pane hire, or a Repeat renewal when a
-/// shift ends.
+/// (`onescorthired`): the Ships pane hire, or the renewal when a shift
+/// ends.
 ///
 /// One event per paid shift; a refused hire fires nothing. The fee also
 /// raises one `OnCreditsChanged` on the player's ship.

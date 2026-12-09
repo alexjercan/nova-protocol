@@ -17,7 +17,7 @@ struct Seen {
 
 /// Read the list as the pane does.
 fn read_stations(reads: StationsReads, mut seen: ResMut<Seen>) {
-    seen.rows = reads.rows();
+    seen.rows = reads.rows(&reads.ships.rows());
 }
 
 fn body(name: &str) -> GeneratedBodyId {

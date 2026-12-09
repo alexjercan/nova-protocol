@@ -485,7 +485,6 @@ mod tests {
                 fee_cr: 10,
                 shift_seconds: 100.0,
                 ends_at: 100.0,
-                repeat: false,
             },
         ));
         let theirs = root(&mut app, "Vessa station");

@@ -1426,9 +1426,8 @@ mod walk {
             .copied()
             .expect("station hire: the escort carries its hire");
         assert_eq!(
-            (contract.fee_cr, contract.repeat),
-            (before.price_cr, false),
-            "station hire: the hire is for the job fee, Repeat off"
+            contract.fee_cr, before.price_cr,
+            "station hire: the hire is for the job fee"
         );
         assert!(
             contract.ends_at > world.resource::<WorldClock>().play_seconds,

@@ -352,10 +352,7 @@ fn hire_the_escort(world: &mut World) {
     let station = start_station(world).expect("load screen: the starting station stands");
     let worker = hire_offer(world, station).expect("load screen: the worker for hire stands");
     info!("load screen: hiring the worker {worker:?}");
-    world.write_message(WorkerDealCommand {
-        worker,
-        repeat: false,
-    });
+    world.write_message(WorkerDealCommand { worker });
 }
 
 /// Accept the starting station's first offer as the Accept button does.

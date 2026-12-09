@@ -7,7 +7,7 @@
 //! [`KEPT_ID`]. The player's tender spawns on HOME's berth and docks.
 //! Nothing streams: the subject is the worker deal (`WorkerDealCommand`,
 //! the message the Ships pane's Hire button writes), the hire's
-//! shifts (`HireContractCommand`, the message its Repeat box writes) and
+//! shifts (`HireContract`, renewed or ended by the shift rule) and
 //! the handover a station buy (`StationBuyCommand`, the message the Stations
 //! pane's Buy station button writes) runs.
 //!
@@ -21,15 +21,19 @@
 //!   station buy need an Ally;
 //! - a shift lasts [`SHIFT_SECS`] of play, not the price table's hour
 //!   (`patrol_shift_seconds`);
-//! - the player holds [`PLAYER_CREDITS`], enough for the station;
-//! - the range advances the `WorldClock` itself (`advance_world_clock`).
+//! - the player holds [`PLAYER_CREDITS`], enough for the station; before
+//!   claim 3 the walk sets the balance one credit under a shift's fee, so the
+//!   next renewal is unpaid, and sets it back before the second hire;
+//! - the range advances the `WorldClock` itself (`advance_world_clock`);
+//! - the void shows every interface feature, as a generated world does
+//!   (`stand_in_for_the_open_world`): the hire needs Refit shown.
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a hire takes a worker into the fleet for one shift's fee` | the hired worker stands in the fleet on the Player side under a `HireContract` for its job fee, Repeat off, ending one shift after the hire; it keeps its assignment to HOME and is not the player's own ship; the player paid the fee and HOME's balance did not move; HOME offers it no more |
-//! | 2 | `outcome: a repeat hire pays its next shift` | with Repeat on, the shift's end pays one more fee from the player and moves the end on by a shift; HOME's balance did not move |
-//! | 3 | `outcome: a hire ends with its shift and the worker goes back on offer` | with Repeat off, the shift's end takes the worker out of the fleet with no further fee; it keeps its assignment to HOME and HOME offers it again |
-//! | 4 | `outcome: a bought station hands its workers over` | after a station buy with one worker hired again, HOME's books open with the worker it kept on them, Repeat on; that worker flies the Player side and left its civilization's market; the hired one is the player's own ship in the fleet, with no contract, assignment or market; HOME offers no worker |
+//! | 1 | `outcome: a hire takes a worker into the fleet for one shift's fee` | the hired worker stands in the fleet on the Player side under a `HireContract` for its job fee, ending one shift after the hire; it keeps its assignment to HOME and is not the player's own ship; the player paid the fee and HOME's balance did not move; HOME offers it no more |
+//! | 2 | `outcome: a hire renews each shift while the leader can pay` | the shift's end pays one more fee from the player and moves the end on by a shift; HOME's balance did not move |
+//! | 3 | `outcome: an unpaid hire ends and the worker goes back on offer` | with the player's balance under the fee, the shift's end takes the worker out of the fleet with no further fee; it keeps its assignment to HOME and HOME offers it again |
+//! | 4 | `outcome: a bought station hands its workers over` | after a station buy with one worker hired again, HOME's books open with the worker it kept on them; that worker flies the Player side and left its civilization's market; the hired one is the player's own ship in the fleet, with no contract, assignment or market; HOME offers no worker |
 //!
 //! ONE SUBJECT: how a station's workers change hands. The frozen handover
 //! and the shift rule are the unit tests in `nova_world_base::station_ledger`
@@ -122,6 +126,7 @@ fn main() -> bevy::app::AppExit {
 }
 
 fn range_plugin(app: &mut App) {
+    station_void::stand_in_for_the_open_world(app);
     app.add_plugins(StationFleetPlugin);
     app.init_resource::<WorldClock>();
     app.add_systems(
@@ -332,28 +337,43 @@ fn range_staged() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
     })
 }
 
-/// Hire the worker `id`, Repeat off, as the Ships pane's Hire does.
+/// Hire the worker `id`, as the Ships pane's Hire does.
 #[cfg(feature = "debug")]
 fn hire(world: &mut World, id: &str) {
     record_before(world);
     let worker = worker(world, id);
-    world.write_message(WorkerDealCommand {
-        worker,
-        repeat: false,
-    });
+    world.write_message(WorkerDealCommand { worker });
     info!("station workers: Hire '{id}'");
 }
 
-/// Turn the hired worker's Repeat to `on`, as its Repeat button does.
+/// Set the player's balance one credit under the hired worker's shift fee,
+/// so the next renewal is unpaid, and record the beat's start.
 #[cfg(feature = "debug")]
-fn repeat(world: &mut World, on: bool) {
+fn leave_the_leader_short(world: &mut World) {
+    let fee = shift_fee(world, HIRED_ID);
+    let player = station_void::player_root(world).expect("station workers: the player stands");
+    world
+        .get_mut::<ShipCredits>(player)
+        .expect("station workers: the player holds credits")
+        .0 = fee - 1;
     record_before(world);
-    let escort = worker(world, HIRED_ID);
-    world.write_message(HireContractCommand {
-        escort,
-        order: HireOrderType::Repeat(on),
-    });
-    info!("station workers: Repeat {on}");
+    info!(
+        "station workers: the player holds {} cr, one under a shift's fee",
+        fee - 1
+    );
+}
+
+/// Give the player [`PLAYER_CREDITS`] back, enough for a hire and the
+/// station, then hire the released worker `id` again.
+#[cfg(feature = "debug")]
+fn refill_and_hire(world: &mut World, id: &str) {
+    let player = station_void::player_root(world).expect("station workers: the player stands");
+    world
+        .get_mut::<ShipCredits>(player)
+        .expect("station workers: the player holds credits")
+        .0 = PLAYER_CREDITS;
+    info!("station workers: the player holds {PLAYER_CREDITS} cr again");
+    hire(world, id);
 }
 
 /// What the player's balance and HOME's read now, against [`Before`].
@@ -373,9 +393,9 @@ fn assert_the_hire(world: &mut World) {
     let contract = contract(world, HIRED_ID).expect("station workers: the hire carries a contract");
     assert!(fee > 0, "station workers: a shift costs a fee");
     assert_eq!(
-        (contract.fee_cr, contract.repeat, contract.shift_seconds),
-        (fee, false, f64::from(SHIFT_SECS)),
-        "station workers: the contract is one shift for its job fee, Repeat off"
+        (contract.fee_cr, contract.shift_seconds),
+        (fee, f64::from(SHIFT_SECS)),
+        "station workers: the contract is one shift for its job fee"
     );
     let started = contract.ends_at - contract.shift_seconds;
     assert!(
@@ -420,7 +440,6 @@ fn assert_the_renewal(world: &mut World) {
     let (before, player_cr, home_cr) = balances(world);
     let fee = shift_fee(world, HIRED_ID);
     let contract = contract(world, HIRED_ID).expect("station workers: the hire goes on");
-    assert!(contract.repeat, "station workers: Repeat is on");
     assert!(
         contract.ends_at >= before.ends_at + f64::from(SHIFT_SECS),
         "station workers: the end moved on a shift: {} from {}",
@@ -434,10 +453,10 @@ fn assert_the_renewal(world: &mut World) {
     );
     nova_probe::probe_marker(
         world,
-        "outcome: a repeat hire pays its next shift",
+        "outcome: a hire renews each shift while the leader can pay",
         serde_json::json!({ "fee_cr": fee, "ends_at": contract.ends_at }),
     );
-    info!("station workers: PASS Repeat paid the next shift");
+    info!("station workers: PASS the hire paid its next shift");
 }
 
 /// Claim 3: the end of the hire.
@@ -468,10 +487,10 @@ fn assert_the_release(world: &mut World) {
     );
     nova_probe::probe_marker(
         world,
-        "outcome: a hire ends with its shift and the worker goes back on offer",
+        "outcome: an unpaid hire ends and the worker goes back on offer",
         serde_json::json!({ "on_offer": offered }),
     );
-    info!("station workers: PASS the hire ended with its shift");
+    info!("station workers: PASS the unpaid hire ended with its shift");
 }
 
 /// Buy HOME, as its Buy station button's confirm does.
@@ -493,10 +512,6 @@ fn assert_the_handover(world: &mut World) {
         ledger.workers.keys().cloned().collect::<Vec<_>>(),
         vec![body_id(KEPT_ID)],
         "station workers: the worker HOME kept, and only it, is on the books"
-    );
-    assert!(
-        ledger.workers[&body_id(KEPT_ID)].repeat,
-        "station workers: a handed-over worker starts with Repeat on"
     );
     let kept = world.entity(worker(world, KEPT_ID));
     assert_eq!(kept.get::<Allegiance>(), Some(&Allegiance::Player));
@@ -528,7 +543,8 @@ fn assert_the_handover(world: &mut World) {
     info!("station workers: PASS the bought station handed its workers over");
 }
 
-/// The walk: stage, dock, hire, repeat, release, hire again, buy HOME.
+/// The walk: stage, dock, hire, renew, leave the leader short, release, hire
+/// again, buy HOME.
 #[cfg(feature = "debug")]
 fn workers_script() -> Script {
     let diagnose = |world: &World| {
@@ -569,8 +585,8 @@ fn workers_script() -> Script {
         .step("check the hire")
         .on_enter(assert_the_hire)
         .add()
-        .step("turn Repeat on and wait for the shift's end")
-        .on_enter(|world: &mut World| repeat(world, true))
+        .step("wait for the shift's end paid")
+        .on_enter(record_before)
         .until(Arc::new(|world: &World| {
             let before = world.resource::<Before>().ends_at;
             contract(world, HIRED_ID).is_some_and(|contract| contract.ends_at > before)
@@ -581,8 +597,8 @@ fn workers_script() -> Script {
         .step("check the renewal")
         .on_enter(assert_the_renewal)
         .add()
-        .step("turn Repeat off and wait for the shift's end")
-        .on_enter(|world: &mut World| repeat(world, false))
+        .step("leave the player short and wait for the shift's end")
+        .on_enter(leave_the_leader_short)
         .until(Arc::new(|world: &World| !in_fleet(world, HIRED_ID)))
         .diagnose(diagnose)
         .deadline(BEAT_DEADLINE_SECS)
@@ -591,7 +607,7 @@ fn workers_script() -> Script {
         .on_enter(assert_the_release)
         .add()
         .step("hire the released worker again")
-        .on_enter(|world: &mut World| hire(world, HIRED_ID))
+        .on_enter(|world: &mut World| refill_and_hire(world, HIRED_ID))
         .until(Arc::new(|world: &World| {
             contract(world, HIRED_ID).is_some()
         }))

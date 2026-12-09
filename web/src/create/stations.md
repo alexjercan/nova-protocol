@@ -321,7 +321,7 @@ it. A miner at its rock or a trader with a load is not free. A station a
 scenario places keeps no workers, and a station you own offers none: its
 workers are yours. The Ships pane lists them at the end of its table, with
 Job `For hire` and the shift fee under Fee. A picked one shows **Hire** with
-the fee per shift, the shift, **Repeat** and an **Info** button that shows
+the fee per shift, the shift and an **Info** button that shows
 the hull in the Hull pane, read-only. Hire is hidden at a station with no
 `Refit`, greyed behind an `ALLIES ONLY` or `FLEET FULL` tag, and greyed with
 the fee red while the balance is short.
@@ -330,15 +330,15 @@ the fee red while the balance is short.
 |---|---|
 | the gate | docked to a living station whose `services` list `Refit`, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization stances](#civilization-stances) |
 | hire | one shift's job fee: `fee_share_per_run` times the hull's price, for `patrol_shift_seconds` of play, see [Prices](../prices/#the-pricetable-item). The ship pays it to no one. The worker stays on the station's roster |
-| Repeat | a hired escort's Ships pane detail shows **Repeat** and **Dismiss**. With Repeat on, each shift's end pays the next fee from your ship; a short balance ends the hire. With Repeat off the hire ends with its shift. Dismiss ends it at once. A hire that ends sends the worker back to its run |
+| renewal | a hired escort's Ships pane detail shows **From**, **Shift left** and a Hire block with **Dismiss**. A hire renews by itself: each shift's end pays the next fee from your ship, and a short balance ends the hire. Dismiss ends it at once. A hire that ends sends the worker back to its run |
 | the fleet | two slots, starboard then port. A third escort is refused |
 | refusals | in this order: not docked, no `Refit` service, not an ally, a full fleet, too few credits |
 | the result | the worker joins your fleet where it stood, under its own name and id. It flies on its own drive to its place off your side and behind your travel, matches your speed, holds where it is while you stop, and fights what attacks you |
 | sectors and saves | an escort flies with you across sectors and the world save keeps it in your fleet, a hired one with its shift. A neutralized escort leaves the fleet and stays in its sector as a wreck |
 | events | a hire, and each next shift, `OnEscortHired` and one `OnCreditsChanged` for your ship with `cause: EscortHire`, see [Hold events](../events/#hold-events) |
 
-The proofs are `system_station_workers`, in a void: a hire, a Repeat shift,
-the hire's end and a station buy with a worker hired; and
+The proofs are `system_station_workers`, in a void: how a station's workers
+change hands, by a hire by the shift and by a station buy; and
 `system_station_hire`: on a New Game, the player hires two of a station's
 workers through the pane, crosses sectors with them, sees them fly formation
 through a turn and finds them beside the ship after a save and a Load; a
@@ -362,7 +362,7 @@ scenario places and a derelict are not for sale.
 | refusals | in this order: not docked, not for sale, already yours, not an ally, too few credits |
 | what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station` until you rename it; it keeps its name when it dies. It admits you whatever your side. Its hold is yours: a trade with it is free on both sides, and a station recipe crafted there pays no fee. Storage withdraw stays free. Its other services still price at ask. Its credits move only by a transfer, see [Owned station books](#owned-station-books) |
 | what stays | the station keeps its stock, credits and services. It opens its books with its market's target as its Trade targets |
-| its workers | every worker of the station joins its books with Repeat on, takes your side and leaves its civilization's market. A worker of it you hired stays in your fleet as your own ship, with no fee |
+| its workers | every worker of the station joins its books, takes your side and leaves its civilization's market. A worker of it you hired stays in your fleet as your own ship, with no fee |
 | its civilization | a job handed in there earns its old civilization no merit, and taking it out is no offence. Its job board posts, renews and refreshes as any living station's does |
 | the Map | the chart holds it as yours: its Map detail wears the `Owned` tag and its **Open in** rows offer **Station** |
 | sectors and saves | the station stays yours, on your side and under its new name, when its sector retires and thaws, and the world save keeps it so |
@@ -385,15 +385,15 @@ hold both make the same batches. See [Prices](../prices/#the-pricetable-item) fo
 
 | rule | what happens |
 |---|---|
-| opening | the books open when the station turns yours, at the play clock, with a target list of its market's targets plus each other item it holds at 0, no recipe on its line and every worker it kept, Repeat on |
+| opening | the books open when the station turns yours, at the play clock, with a target list of its market's targets plus each other item it holds at 0, no recipe on its line and every worker it kept |
 | stock | the station does not restock and gains no credits on a thaw. Its stock and balance move only by its line, its workers and you |
 | production | each production slot runs one recipe the station crafts, of either `site`, or none, one batch at a time from the hold, for free, picked on the **Production** pane. The books open with one slot; more are bought. While the hold lacks the inputs or the output room a slot waits; idle time is not banked. A new pick starts its batch from zero. A slot's batch time follows the station's `CraftTime` bonuses for every recipe, and its `AmmoTime` bonuses for an `Ammo` output |
 | keep | a target list: a count per item on it, from the opening. A trader loads what the hold holds over the target and, at its market, buys the shortfall under it with the station's credits. A target of 0 sells all of it. An item off the list is never sold or bought; the player takes an item off in the Ships pane's Trade targets |
-| workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A short balance holds the worker docked until the balance covers the fee. With Repeat off a worker stops after one run. There are no wages and no debt |
+| workers | only a worker the books name flies for an owned station. Each run costs `fee_share_per_run` times the worker's hull price, paid from the station's balance when the run starts. A job repeats by itself: every run starts at the home gate and pays the fee once. A trade run with no trip pays nothing. When the balance cannot pay the next run's fee, the worker's job turns Idle, it stays or docks at home and one HUD notice posts, such as `HAULER IDLE: HOME CANNOT PAY 52 CR` (ship, station, fee). It does not resume by itself, and a transfer alone does not restart it: pick a job and that run pays at the gate. This holds for a frozen station too, when its books settle. A Load shows the worker on Idle with no notice. There are no wages and no debt |
 | frozen | while the sector is frozen, the books count each worker's runs by a timetable: a miner's two legs at `worker_cruise_mps`, `mine_seconds` and `unload_seconds`, a trader's two legs and a stay at each end, a patrol's shift. A miner brings each load home; a trader sells the surplus at the market it last used and buys the keep shortfall there |
 | thaw | a run still in flight at the thaw ends at once with its yield, and the worker flies live from there |
 | transfer | you move credits between your ship and the station from anywhere, in either direction, with the Stations pane's **In** and **Out**, by a typed amount; **Max** fills it to the larger balance. A transfer larger than the paying balance is refused whole |
-| assign | an owned ship in your fleet joins the station's books from its Ships pane detail, on a Mine, Trade or Patrol run with Repeat off. The station pays one run's fee at once; a short balance refuses it. A Mine or Patrol run copies its route from a worker already on that run |
+| assign | an owned ship in your fleet joins the station's books from its Ships pane detail, on a Mine, Trade, Patrol or Idle run. It leaves your fleet at once, free, and flies home first; its run pays its fee at the home gate like every run. A Mine is refused while the station has no ore rock in reach, and a hired ship is never assigned: a hire stays in your fleet. A Mine cuts the station's nearest rock and a Patrol flies a loop fitted round the station |
 | reading | opening the Stations pane, or picking another row in it, settles every owned station's books, frozen ones too |
 | loss | a destroyed station closes its books; a destroyed worker leaves them |
 

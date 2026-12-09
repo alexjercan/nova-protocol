@@ -251,7 +251,7 @@ pub(crate) fn update_stations_view(
         };
     }
     let ships = reads.ships.rows();
-    let rows = reads.rows();
+    let rows = reads.rows(&ships);
     let picked = runtime
         .picked
         .clone()
