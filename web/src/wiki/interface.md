@@ -337,10 +337,9 @@ Pick a station you own to run it from anywhere:
 
 | Block | What it does |
 | --- | --- |
-| Head | Its name with a pen beside it to rename it (see [Naming a ship or station](#naming-a-ship-or-station)), and **Show on map**, which opens the Map's **Sectors** view on the station. **Switch** stands beside it while the station is living and together with the hull you control; see [Controlling a station](#controlling-a-station). Under them its Credits, Hold, Ships and Production at a glance; hover Production for the research bonuses that change its batch times. |
+| Head | Its name with a pen beside it to rename it (see [Naming a ship or station](#naming-a-ship-or-station)), and **Show on map**, which opens the Map's **Sectors** view on the station. **Switch** stands beside it while the station is living and together with the hull you control; see [Controlling a station](#controlling-a-station). Under them its Credits, Hold, Ships, Production and **Craft tier** at a glance: the craft tier is its own, from its advancement, and no research moves it. Hover Production for the research bonuses that change its batch times. |
 | **Credits** | The station's balance and yours. Type an amount, drag the slider or click **Max** to fill it to the larger balance; the slider ticks as it moves: **In** moves it from your ship to the station, **Out** moves it back. A side that cannot pay the amount reads red and its verb is disabled. |
 | **Production** | One table row per production slot: its number, its recipe, or `Empty`, its state, `Running`, `Blocked` or `Idle`, and the input a `Blocked` slot misses, or `Hold full`. **Show in Production** opens the [Production](#production) pane on this station's slots. Under the slots, **Buy slot** buys the next one for the price on it, and buys nothing if that price has changed, from your balance and from anywhere, with no limit: 10,000 cr for the second, 15,000 cr for the third, 25,000 cr for the fourth, then 10,000 cr more for each slot after. It is disabled while your balance is short. |
-| **Research** | Its own tier, then, while it is the research site, the queue's **Work time** and one row per queued node, first in line at the top: its state, its units done of its units and its **Work left**. Only the first node reads `Running`, or `Blocked` while the hold lacks a unit's packs; the rest read `Queued`. A work time counts one unit at a time with the packs on hand and no time waiting for packs, so it is no finish time. **Show in Research** opens the [Research](#research) pane with nothing picked. |
 | **Inventory** | Its load against its hold in tonnes and its three heaviest stacks. **Show in Inventory** opens the Inventory pane on it while you are docked there. |
 | **Ships** | One row per ship of its books: its name, its state and its fee per run, red while the station is short of it, `-` while it has no job. **Show in Ships** opens the Ships pane filtered to this station. |
 
@@ -385,34 +384,34 @@ All slots of a station take from its one hold, the first slot first. A new recip
 
 <!-- Pane: crates/nova_interface/src/research/mod.rs; the tree's columns and
      links: research/tree.rs; node states and the
-     research at the site: research/view.rs; detail: research/detail.rs.
-     Queue, units, site, Research, Cancel and Move (`ResearchCommand`):
-     crates/nova_world_base/src/station_ledger.rs and
-     crates/nova_gameplay/src/research.rs (`PlayerResearch`). Nodes:
+     your research: research/view.rs; detail: research/detail.rs.
+     Queue, units, Research, Cancel and Move (`ResearchCommand`):
+     crates/nova_world_base/src/player_research.rs and
+     crates/nova_gameplay/src/research.rs (`PlayerResearch::settle`). Nodes:
      crates/nova_authoring/src/base_content/research.rs. -->
 
-The **Research** pane shows your research tree: one set of nodes done and one queue for all the stations you own. The queue runs at the research site, one station you own. The **Site** select in the head shows it and moves it: the station you are docked at comes first, then your other stations in the Stations order, each with its own tier, as `HOME T1`. Your first station is the site until you pick another. The station you fly, the one you are docked at and the one another pane shows never move it. **Show in Research** on the Stations page and the **Research** row of the Map's **Open in** open the pane with nothing picked.
+The **Research** pane shows your research tree: one set of nodes done and one queue. It works anywhere, docked or in flight, with no station you own. The queue pays its packs from the hold of the ship or station you control. The **Research** row of the Map's **Open in** opens the pane with nothing picked.
 
 The tree reads left to right: a column for the T1 core, then its branches, then the T2 nodes that T2 metallurgy needs, such as Steel, then T2 metallurgy and its branches, then T3 composites and its branches, under a T1, T2 and T3 head with the nodes done in each. A line runs from each node into each node that needs it. The lines from a done node are brighter; with a node picked, the lines into it take the accent colour and the lines out of it the nav colour. Each node chip shows its state; a node with units done has a bar in it. The tree pans on both axes: the wheel scrolls it, <kbd>Shift</kbd> and the wheel scroll it sideways, and a drag pans it. A press that moves more than a few pixels pans and picks nothing.
 
 | State | Meaning |
 | --- | --- |
 | `Done` | You hold the node: you researched it and it does not repeat, or your start role grants it. |
-| `Running` | The head of the queue. One unit runs on the site's clock. |
-| `Blocked` | The head of the queue, and the site's hold has fewer packs than one unit takes. It waits and banks no time. |
+| `Running` | The head of the queue. One unit runs on the play clock. |
+| `Blocked` | The head of the queue, and the hold of the hull you control has fewer packs than one unit takes, or you control no hull. It waits; the time it ran stays and the wait adds none. |
 | `Queued n` | In the queue at place `n`. |
 | `Ready` | Not queued, and you hold every node it needs. A done [repeating node](../research/#repeating-nodes) reads `Ready` too: you can research its next level. |
 | `Locked` | Not queued, and a node it needs is not done. |
 
-The queue has no limit, and it runs beside the site's production slots: research takes no slot. The head runs one unit at a time; each unit eats its packs from the site's hold when it ends. A done node joins your research at once: its recipes, sections and bonuses apply at every station you own. It never changes a station's tier. A repeating node that you already have gains a level. A move of the site keeps the units done and starts the running unit again at the new site. The **Queue** overlay at the foot of the tree lists the queue, head first, each node as the tree draws it: its name, its state and, while it has units done, its units bar, and **Work time**, the whole queue at one unit at a time. It wraps, grows up to half the pane, then scrolls inside; the wheel over it never moves the tree. The tree scrolls far enough that the overlay never hides its last row. With nothing queued there is no overlay.
+The queue has no limit, and research takes no production slot. The head runs one unit at a time; each unit takes its packs from the hold of the hull you control when it ends. A [Switch](#ships) keeps the queue and its units; the next unit pays from the new hull. A done node joins your research at once: its recipes, sections and bonuses apply at every station you own. It never changes a station's tier. A repeating node that you already have gains a level. The **Queue** overlay at the foot of the tree lists the queue, head first, each node as the tree draws it: its name, its state and, while it has units done, its units bar, and **Work time**, the whole queue at one unit at a time. It wraps, grows up to half the pane, then scrolls inside; the wheel over it never moves the tree. The tree scrolls far enough that the overlay never hides its last row. With nothing queued there is no overlay.
 
-Click a node to pick it; click it again to clear the pick. Double-click a node to pick it and press its **Research** at once; on a node that offers no Research, a double click only picks it. With nothing picked, the detail shows the site: its name and own tier, the **Bonuses** there, its own and yours (a zero is dim), and the **Packs**: each pack, what the whole queue needs as `xN`, and what the site's hold has, red where it is short. A picked node shows its state, its **Level** (a repeating node you have), place, units and time, its **Effects** (a craft tier, a recipe, a section, a bonus or salvage recovery), then **Research** with a share bar:
+Click a node to pick it; click it again to clear the pick. Double-click a node to pick it and press its **Research** at once; on a node that offers no Research, a double click only picks it. With nothing picked, the detail shows your research: your **Bonuses** (a zero is dim) and the **Packs**: the hold they pay from, each pack, what the whole queue needs as `xN`, and what the hold of the hull you control has, red where it is short. A picked node shows its state, its **Level** (a repeating node you have), place, units and time, its **Effects** (a craft tier, a recipe, a section, a bonus or salvage recovery), then **Research** with a share bar:
 
 - **Research** adds the node to the end of the queue. A `Locked` node first adds each node it needs that is not done or queued; the head reads `Queue +2` when one press adds two.
 - **Cancel** takes a queued node out with every queued node that needs it. The units stay: a later **Research** resumes from them.
 - **First**, **Up** and **Down** move a queued node. A node never goes ahead of a node it needs: First and Up take its queued prerequisites along, and Down takes the nodes that need it along. A move with no place to go is disabled.
 
-A change of the head drops only the time toward the old head's next unit, never a unit or a pack. **Bonuses** lists **Recipe time**, **Ammo recipe time**, **Research time**, **Storage cap**, **Rail recoil** and **Rail reload**; each time and rail bonus reads as the percent in effect, see [Bonuses](../research/#bonuses). The pane holds the clock, as Production does. In a saved Open World your nodes done, their levels, the queue, its units, the time toward the next unit and the site stay across a Load.
+A change of the head drops only the time toward the old head's next unit, never a unit or a pack. **Bonuses** lists **Recipe time**, **Ammo recipe time**, **Research time**, **Storage cap**, **Rail recoil** and **Rail reload**; each time and rail bonus reads as the percent in effect, see [Bonuses](../research/#bonuses). The pane holds the clock, as Production does, so the queue runs again when you close it. In a saved Open World your nodes done, their levels, the queue, its units and the time toward the next unit stay across a Load.
 
 ## Factions
 

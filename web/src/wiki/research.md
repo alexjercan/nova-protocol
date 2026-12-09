@@ -1,6 +1,6 @@
 # Research
 
-Research nodes come from one research tree. Each station holds its own nodes: the world gives them. A station's tier comes from its advancement, never from research. You hold your own nodes too: one set and one queue for all the stations you own. Your nodes apply at every station you own. Your queue spends research packs from the hold of one station you own, the research site, one unit at a time, in the order you give it. Research changes what a station can do, never how it looks. You run it from the [Research pane](../interface/#research).
+Research nodes come from one research tree. Each station holds its own nodes: the world gives them. A station's tier comes from its advancement, never from research. You hold your own nodes too: one set and one queue for all the stations you own. Your nodes apply at every station you own. Your queue spends research packs from the hold of the ship or station you control, one unit at a time, in the order you give it. It needs no station you own and no dock. Research changes what a station can do, never how it looks. You run it from the [Research pane](../interface/#research).
 
 A start role can grant nodes: you hold each from the New Game on, as if you had researched it, but you do not hold the nodes it needs. Those stay to research. Industrial starts with **Mining Beam**, Bounty Hunter with **Point Defence** and Scavenger with **Salvage Recovery I**; the other roles start with none.
 
@@ -39,7 +39,7 @@ A generated station starts with the set its civilization holds at its advancemen
      assets/base/recipes/base.content.ron; pack tiers:
      assets/base/research/base.content.ron. -->
 
-A node costs research packs. A pack is craft-only: no market buys, sells or stocks it, no job asks for it, and it shows no price. Craft it, then put it in the hold of the research site. Give it from your ship in the [Inventory pane](../interface/#take-and-give), or let the station's Production slots craft the advanced and expert packs.
+A node costs research packs. A pack is craft-only: no market buys, sells or stocks it, no job asks for it, and it shows no price. Craft it and keep it in the hold of the ship or station you control. Take packs on board in the [Inventory pane](../interface/#take-and-give), or let a station you own craft the advanced and expert packs in its Production slots.
 
 | Pack | Tier | One batch takes | Where | Time |
 | --- | --- | --- | --- | --- |
@@ -51,19 +51,18 @@ A node never costs a pack above its own tier. A T1 node costs research packs onl
 
 ## The research queue
 
-<!-- crates/nova_world_base/src/station_ledger.rs: `settle_ledger`
-     (`research` after `produce`, at the site only), `ResearchCommand`,
-     `open_owned_ledgers` and `close_ledgers_on_loss` (the site);
-     crates/nova_gameplay/src/research.rs `PlayerResearch`,
-     `research_queue_adds`, `research_queue_cancel`,
+<!-- crates/nova_world_base/src/player_research.rs:
+     `settle_player_research`, `ResearchCommand`;
+     crates/nova_gameplay/src/research.rs `PlayerResearch::settle`,
+     `research_unit_fits`, `research_queue_adds`, `research_queue_cancel`,
      `research_queue_move`. -->
 
-You have one research queue. It has no limit, and it takes no production slot. It runs at the research site, one station you own.
+You have one research queue. It has no limit, and it takes no production slot. It runs wherever you are, docked or in flight, with or without a station you own.
 
-- The first station you own becomes the site. Pick another site in the Research pane. Switch, docking and the station a pane shows do not move it. When the site is destroyed, another station you own becomes the site.
-- The head of the queue runs one unit at a time on the site's clock, live or while you are far away. When a unit ends, it takes its packs from the site's hold.
-- While the site's hold has fewer packs than one unit takes, the head waits and its clock does not count.
-- When you move the site, the units done stay. The running unit starts again at the new site.
+- The head of the queue runs one unit at a time on the play clock. The clock stops while the game is paused or the interface is open, so research does too.
+- When a unit ends, it takes its packs from the hold of the ship or station you control at that moment. Nothing is paid before a unit ends, and nothing comes back.
+- While that hold has fewer packs than one unit takes, the head waits. The time it ran toward its unit stays, and the wait adds none.
+- A [Switch](../interface/#ships) keeps the queue, its order and its units. The next unit takes its packs from the hull you switched to.
 - When the last unit ends, the node joins your research at once, at every station you own. A [repeating node](#repeating-nodes) that you already have gains a level.
 - **Research** adds a node to the end of the queue. A `Locked` node adds each node it needs first.
 - **Cancel** takes a node out, with each queued node that needs it. Its units stay.
@@ -75,8 +74,7 @@ The [Research pane](../interface/#research) shows the tree, the node states, the
 
 <!-- crates/nova_gameplay/src/research.rs: `REPEAT_STEP_UNITS` 5,
      `ResearchNodeDesign::units_at`, `PlayerResearch::levels`, `level`,
-     `researchable`; crates/nova_world_base/src/station_ledger.rs
-     `run_research`. -->
+     `researchable`, `settle`. -->
 
 A node with **III+** in its name repeats: you can research it again after it is done, one level at a time.
 

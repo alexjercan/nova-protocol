@@ -52,8 +52,8 @@
 //! none, a worker on the books is no saved ship assigned there, an item or a
 //! recipe is not in the catalog, or a stamp is ahead of the clock, the
 //! player's [`PlayerResearch`], refused on a fault the merged tree finds
-//! ([`PlayerResearch::fault`]), a site with no ledger or no site while a
-//! ledger is saved, the
+//! ([`PlayerResearch::fault`]) or a settle clock past the saved play clock,
+//! the
 //! [`WorldClock`], the play time every frozen body's stamp and every
 //! posting reads against, the player's [`CivilizationStances`], refused when
 //! a stamp is ahead of that clock, and the role goal's [`GoalRecord`],
@@ -398,7 +398,7 @@ pub struct WorldSaveState {
     pub station_visits: StationVisits,
     /// The books of every station the player owns.
     pub ledgers: StationLedgers,
-    /// The player's research: the done set, the queue and its site.
+    /// The player's research: the done set, the queue and its settle clock.
     pub research: PlayerResearch,
     /// The play-time clock: the seconds of unpaused, armed play the world
     /// has seen. Every frozen body's `frozen_at`, every posting's stamp and
@@ -1579,8 +1579,8 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
 /// tree holds: each node in the tree, the root among them, every node a held
 /// one needs held too. The player's research is one the tree holds
 /// ([`PlayerResearch::fault`]), its grants are exactly the start role's
-/// `grants`, and its site is a station whose ledger the save keeps, set
-/// while any ledger is saved. A grant is held alone: no prerequisite of it
+/// `grants`, and it settled no later than the saved play clock, so a Load
+/// banks no time the save did not hold. A grant is held alone: no prerequisite of it
 /// is read as done. A save checks before it writes; Load checks after the
 /// header's catalog digest has matched, so a set that names the node of a
 /// mod the game no longer loads is refused, never dropped: the thaw
@@ -1621,18 +1621,11 @@ pub(crate) fn check_saved_research(
             state.research.granted
         ));
     }
-    match &state.research.site {
-        Some(site) if state.ledgers.get(site).is_none() => {
-            return Err(format!(
-                "the player's research runs at '{site}', which has no saved ledger"
-            ));
-        }
-        None if !state.ledgers.is_empty() => {
-            return Err(
-                "the player's research runs at no station, but the player owns one".to_string(),
-            );
-        }
-        _ => {}
+    if state.research.settled_at > state.clock.play_seconds {
+        return Err(format!(
+            "the player's research settled at {} s, after the {} s of play the save holds",
+            state.research.settled_at, state.clock.play_seconds
+        ));
     }
     Ok(())
 }

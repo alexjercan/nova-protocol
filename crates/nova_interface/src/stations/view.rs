@@ -17,7 +17,6 @@ use nova_world_base::prelude::{standing, StationLedger, StationLedgers};
 use crate::{
     deals::{station_gate, StationDock, StationSale},
     production::{slot_rows, SlotRow, StationSlots},
-    research::{station_research, NodeRow},
     ships::{ShipJobType, ShipRow, ShipRowKindType, ShipsReads},
 };
 
@@ -58,17 +57,6 @@ pub(crate) struct StockRow {
     pub(crate) grams: u64,
 }
 
-/// An owned station's Research section: its tier and its queue. The work
-/// times move every frame, so they are written in place.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct HubResearchView {
-    /// The station's own tier: the player's research never moves it.
-    pub(crate) tier: CraftTierType,
-    /// The player's queued nodes, head first, while the station is the
-    /// research site; else empty.
-    pub(crate) queued: Vec<NodeRow>,
-}
-
 /// An owned station's detail.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct OwnedView {
@@ -97,8 +85,9 @@ pub(crate) struct OwnedView {
     /// The price of its next slot; `None` once it does not fit in a `u32`
     /// of credits.
     pub(crate) next_slot_cr: Option<u32>,
-    /// Its research; none before the tree loads.
-    pub(crate) research: Option<HubResearchView>,
+    /// Its own craft tier, from its advancement: the player's research
+    /// never moves it.
+    pub(crate) tier: CraftTierType,
 }
 
 /// The docked station the player does not own.
@@ -512,27 +501,6 @@ impl StationsReads<'_, '_> {
                 items,
             )
         });
-        let research = self
-            .research
-            .as_deref()
-            .zip(self.player_research.as_deref())
-            .map(|(tree, player)| {
-                let view = station_research(
-                    (tree, items),
-                    (id, station.name.clone()),
-                    (station.research, station.advancement, station.hold),
-                    player,
-                );
-                let site = player.site.as_ref() == Some(id);
-                HubResearchView {
-                    tier: view.tier,
-                    queued: if site {
-                        view.queued().cloned().collect()
-                    } else {
-                        Vec::new()
-                    },
-                }
-            });
         let production_bonuses = self.research.as_deref().map_or_else(Vec::new, |tree| {
             [ResearchStatType::CraftTime, ResearchStatType::AmmoTime]
                 .into_iter()
@@ -573,7 +541,7 @@ impl StationsReads<'_, '_> {
             slots,
             production_bonuses,
             next_slot_cr,
-            research,
+            tier: CraftTierType::at_advancement(station.advancement.0),
         })
     }
 

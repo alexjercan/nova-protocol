@@ -9,7 +9,9 @@
 //! [`StationResearch`], world content: a generated station holds
 //! [`GameResearchTree::generated`]. The player researches once for the run
 //! ([`PlayerResearch`]); each station the player owns adds that done set to
-//! its own.
+//! its own. The queue runs on the play clock wherever the player is, docked
+//! or not and with or without an owned station, and pays each unit's packs
+//! from the hold of the hull the player controls ([`PlayerResearch::settle`]).
 //!
 //! A [`ResearchPackDesign`] is authored content keyed by the item it makes a
 //! pack. It names the pack's [`CraftTierType`]: the tier of research the pack
@@ -29,23 +31,23 @@ use std::{
 };
 
 use bevy::prelude::*;
-use nova_events::prelude::GeneratedBodyId;
 
 use crate::{
     civilization::CivilizationId,
     crafting::prelude::{CraftSiteType, CraftTierType, GameRecipes, RecipeDesignId},
     hash::{Fnv32, SeedStream},
-    inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId},
+    inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId, ShipInventory},
 };
 
 /// Glob-import surface: `use nova_gameplay::research::prelude::*`.
 pub mod prelude {
     pub use super::{
         research_pack_faults, research_queue_adds, research_queue_cancel, research_queue_fault,
-        research_queue_move, research_tree_faults, GameResearchPacks, GameResearchTree,
-        PlayerResearch, ResearchEffectType, ResearchFault, ResearchGenerationType,
-        ResearchMoveType, ResearchNodeDesign, ResearchNodeDesignId, ResearchNodePlace,
-        ResearchPackDesign, ResearchSectionFacts, ResearchStatType, StationResearch, KNOWN_CHANCE,
+        research_queue_move, research_tree_faults, research_unit_fits, GameResearchPacks,
+        GameResearchTree, PlayerResearch, ResearchEffectType, ResearchFault,
+        ResearchGenerationType, ResearchMoveType, ResearchNodeDesign, ResearchNodeDesignId,
+        ResearchNodePlace, ResearchPackDesign, ResearchSectionFacts, ResearchStatType,
+        StationResearch, KNOWN_CHANCE,
     };
 }
 
@@ -765,13 +767,16 @@ fn research_draw(civilization: CivilizationId, id: &ResearchNodeDesignId) -> f32
 pub struct StationResearch(pub BTreeSet<ResearchNodeDesignId>);
 
 /// The player's research: one done set and one queue for the whole run,
-/// saved with the world. A hull or station Switch does not touch it, and
-/// which station a pane shows does not move its site.
+/// saved with the world.
 ///
-/// The queue runs at the research site (`site`), an owned station: the
-/// site's ledger settle runs the head one unit at a time on that station's
-/// clock and pays each unit's packs from that station's hold
-/// (`nova_world_base`'s station ledger). With no site the queue waits.
+/// The queue is global: no station runs it and no dock is needed. The head
+/// runs one unit at a time on the play clock
+/// ([`WorldClock::play_seconds`](crate::clock::WorldClock)) and pays each
+/// unit's packs when the unit ends, from the hold of the hull the player
+/// controls ([`Self::settle`]). While there is no controlled hold, or it is
+/// short of a unit's packs, the head pauses: no time banks and the time and
+/// units already done stay. A Switch moves neither the queue nor its
+/// progress; the next unit pays from the newly controlled hull's hold.
 /// Every owned station adds the held nodes ([`Self::held`]) to its own
 /// [`StationResearch`]: the recipes, sections and bonuses of the union are
 /// the station's; its tier stays the one its advancement gives.
@@ -793,18 +798,17 @@ pub struct PlayerResearch {
     /// head and runs. Every node's prerequisites are done or ahead of it.
     pub queue: Vec<ResearchNodeDesignId>,
     /// Units done toward each node's next level, kept through a Cancel, a
-    /// move or a site change.
+    /// move, a pause or a Switch.
     pub units: BTreeMap<ResearchNodeDesignId, u32>,
     /// The levels done past the first, per done node that repeats. A node
     /// with none is absent.
     pub levels: BTreeMap<ResearchNodeDesignId, u32>,
-    /// Play seconds the site's clock banked toward the head's next unit.
-    /// Back to zero when the head changes, the head waits or the site
-    /// moves.
+    /// Play seconds banked toward the head's next unit. Kept through a
+    /// pause; back to zero when the head changes or the queue empties.
     pub banked_seconds: f64,
-    /// The owned station the queue runs at. A station the player stops
-    /// owning stops being the site.
-    pub site: Option<GeneratedBodyId>,
+    /// The play second the queue last settled to ([`Self::settle`]): never
+    /// after the play clock, so a Load banks no time the save did not hold.
+    pub settled_at: f64,
 }
 
 impl PlayerResearch {
@@ -917,9 +921,10 @@ impl PlayerResearch {
     /// level's units do not fit; units of an unknown
     /// node, a grant, a done node that does not repeat, a node whose next
     /// level's units do not fit, or as many as that level takes; a banked
-    /// clock that is not finite and non-negative. A granted node's own needs are
-    /// not checked: the grant holds that node alone. The site is the
-    /// station ledger's to check, the grants the start role's.
+    /// clock or settle second that is not finite and non-negative. A granted
+    /// node's own needs are not checked: the grant holds that node alone.
+    /// The grants are the start role's to check, the settle second against
+    /// the play clock the save's.
     pub fn fault(&self, tree: &GameResearchTree) -> Option<String> {
         for id in &self.granted {
             if !tree.contains(id) {
@@ -1015,8 +1020,113 @@ impl PlayerResearch {
         if !(banked.is_finite() && banked >= 0.0) {
             return Some(format!("banks {banked} s of research"));
         }
+        let settled = self.settled_at;
+        if !(settled.is_finite() && settled >= 0.0) {
+            return Some(format!("settled at {settled} s of play"));
+        }
         None
     }
+
+    /// Run the queue from [`Self::settled_at`] to play second `now`, paying
+    /// each unit's packs from `hold`, the controlled hull's, when the unit
+    /// ends, and return the units done.
+    ///
+    /// The head banks time only while `hold` is present and covers one
+    /// unit's packs ([`research_unit_fits`]); otherwise it pauses and keeps
+    /// what it banked. A unit takes [`Self::unit_secs`]. A node whose next
+    /// level's units ([`Self::next_units`]) are done leaves the queue and
+    /// joins the done set, or gains a level when done; the time after it
+    /// ended runs the next head.
+    ///
+    /// # Panics
+    ///
+    /// When `now` is before [`Self::settled_at`]: the play clock never runs
+    /// backwards, and the world reset sets both back together. On a queued
+    /// node the tree does not hold, or with no next level: the commands and
+    /// Load refuse those first.
+    pub fn settle(
+        &mut self,
+        now: f64,
+        tree: &GameResearchTree,
+        mut hold: Option<&mut ShipInventory>,
+    ) -> u32 {
+        assert!(
+            now >= self.settled_at,
+            "player research: settling to {now} s, before its settle clock {} s",
+            self.settled_at
+        );
+        let mut left = now - self.settled_at;
+        self.settled_at = now;
+        let mut done = 0;
+        loop {
+            let Some(id) = self.queue.first().cloned() else {
+                self.banked_seconds = 0.0;
+                return done;
+            };
+            let node = tree.get(&id).unwrap_or_else(|| {
+                panic!("player research: the queued research node '{id}' is not in the tree")
+            });
+            let target = self.next_units(tree, &id).unwrap_or_else(|| {
+                panic!("player research: the queued research node '{id}' has no next level")
+            });
+            let Some(hold) = hold
+                .as_deref_mut()
+                .filter(|hold| research_unit_fits(&node.packs, Some(&**hold)))
+            else {
+                // No controlled hold, or it is short of packs: the head
+                // pauses, and what it banked stays.
+                return done;
+            };
+            let unit = self.unit_secs(tree, node);
+            if self.banked_seconds + left < unit {
+                self.banked_seconds += left;
+                return done;
+            }
+            left -= unit - self.banked_seconds;
+            self.banked_seconds = 0.0;
+            for (item, count) in &node.packs {
+                hold.remove(item, *count);
+            }
+            done += 1;
+            let units = self.units.entry(id.clone()).or_insert(0);
+            *units += 1;
+            if *units >= target {
+                self.units.remove(&id);
+                self.queue.remove(0);
+                if !self.done.insert(id.clone()) {
+                    // Load and Research refuse a level past `next_units`, so
+                    // the count fits.
+                    *self.levels.entry(id).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+
+    /// How far the head is through its running unit, 0 to 1: the banked
+    /// time, plus the time since [`Self::settled_at`] to play second `now`
+    /// while `hold` covers a unit's packs. The Research pane reads it.
+    pub fn progress(&self, now: f64, tree: &GameResearchTree, hold: Option<&ShipInventory>) -> f32 {
+        let Some(node) = self.queue.first().and_then(|id| tree.get(id)) else {
+            return 0.0;
+        };
+        let running = if research_unit_fits(&node.packs, hold) {
+            (now - self.settled_at).max(0.0)
+        } else {
+            0.0
+        };
+        let unit = self.unit_secs(tree, node).max(f64::EPSILON);
+        ((self.banked_seconds + running) / unit).min(1.0) as f32
+    }
+}
+
+/// Whether `hold`, the controlled hull's, covers the packs of one research
+/// unit. No hold covers none. [`PlayerResearch::settle`] and the Research
+/// pane share it, so the pane shows a pause exactly when the queue pauses.
+pub fn research_unit_fits(
+    packs: &BTreeMap<ItemDesignId, u32>,
+    hold: Option<&ShipInventory>,
+) -> bool {
+    hold.is_some_and(|hold| packs.iter().all(|(item, count)| hold.count(item) >= *count))
 }
 
 /// What the tree rule reads of one section the merge keeps.
@@ -2225,6 +2335,91 @@ mod tests {
         let three = recovery(&["base/one", "base/two", "base/more"], &[("base/more", 1)]);
         assert!((three - (1.0 - 0.81 * 0.95 * 0.95)).abs() < 1e-9, "{three}");
         assert!(recovery(&["base/more"], &[("base/more", u32::MAX - 1)]) <= 1.0);
+    }
+
+    /// The root and `base/a`, three units of one second and one pack each.
+    fn pack_tree() -> GameResearchTree {
+        let root = ResearchNodeDesign {
+            needs: Vec::new(),
+            units: 0,
+            unit_secs: 0.0,
+            packs: BTreeMap::new(),
+            ..node(
+                "base/t1_core",
+                false,
+                vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
+            )
+        };
+        let a = ResearchNodeDesign {
+            units: 3,
+            ..node("base/a", false, Vec::new())
+        };
+        GameResearchTree::new([root, a])
+    }
+
+    #[test]
+    fn research_pauses_without_a_hold_or_packs_and_pays_each_unit_once_when_it_ends() {
+        let tree = pack_tree();
+        let items = crate::test_support::test_items();
+        let pack = ItemDesignId::from("ResearchPack");
+        let mut hold = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 2)]);
+        let mut empty = ShipInventory::new(&items, 1_000_000, []);
+        let mut research = PlayerResearch {
+            queue: vec!["base/a".into()],
+            ..PlayerResearch::default()
+        };
+
+        assert_eq!(research.settle(0.5, &tree, Some(&mut hold)), 0);
+        assert_eq!((research.banked_seconds, hold.count(&pack)), (0.5, 2));
+        assert_eq!(research.settle(1.0, &tree, None), 0);
+        assert_eq!(
+            research.banked_seconds, 0.5,
+            "no hold: the head keeps its bank"
+        );
+        assert_eq!(research.progress(9.0, &tree, None), 0.5);
+        assert_eq!(research.settle(2.0, &tree, Some(&mut empty)), 0);
+        assert_eq!(
+            research.banked_seconds, 0.5,
+            "no packs: the paused second banks nothing"
+        );
+
+        assert_eq!(research.settle(2.75, &tree, Some(&mut hold)), 1);
+        assert_eq!(
+            (research.banked_seconds, hold.count(&pack)),
+            (0.25, 1),
+            "the unit ends at 2.5 s and pays one pack"
+        );
+        assert_eq!(research.settle(10.0, &tree, Some(&mut hold)), 1);
+        assert_eq!(
+            (
+                research.units.get(&"base/a".into()),
+                research.banked_seconds
+            ),
+            (Some(&2), 0.0),
+            "the second unit pays the last pack; the rest of the jump is paused"
+        );
+        assert_eq!((hold.count(&pack), research.settled_at), (0, 10.0));
+    }
+
+    #[test]
+    fn one_long_settle_does_what_many_frames_do() {
+        let tree = pack_tree();
+        let items = crate::test_support::test_items();
+        let pack = ItemDesignId::from("ResearchPack");
+        let start = PlayerResearch {
+            queue: vec!["base/a".into()],
+            ..PlayerResearch::default()
+        };
+        let full = ShipInventory::new(&items, 1_000_000, [(pack, 4)]);
+        let (mut jump, mut jump_hold) = (start.clone(), full.clone());
+        assert_eq!(jump.settle(3.625, &tree, Some(&mut jump_hold)), 3);
+        let (mut frames, mut frames_hold) = (start, full);
+        let done: u32 = (1..=58)
+            .map(|frame| frames.settle(f64::from(frame) / 16.0, &tree, Some(&mut frames_hold)))
+            .sum();
+        assert_eq!(done, 3);
+        assert!(frames.done.contains(&ResearchNodeDesignId::from("base/a")));
+        assert_eq!((frames, frames_hold), (jump, jump_hold));
     }
 
     #[test]

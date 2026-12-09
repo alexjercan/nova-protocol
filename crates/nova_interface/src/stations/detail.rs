@@ -21,10 +21,7 @@ use crate::{
     pane::{gated_verb, InterfacePaneType},
     production::{ProductionRuntime, SlotStateType},
     rename::{rename_title, RenamePlaceType},
-    research::{
-        percent_text, stat_word, NodeStateType, ResearchLeft, ResearchQueueTime, ResearchRuntime,
-        WORK_TIME_TIP,
-    },
+    research::{percent_text, stat_word},
     ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
 };
 
@@ -38,8 +35,6 @@ pub const STATIONS_OUT: &str = "StationsOut";
 pub const STATIONS_SHOW_PRODUCTION: &str = "StationsShowProduction";
 /// The name of the Production block's Buy slot.
 pub const STATIONS_BUY_SLOT: &str = "StationsBuySlot";
-/// The name of the Research block's Show in Research.
-pub const STATIONS_SHOW_RESEARCH: &str = "StationsShowResearch";
 /// The name of the Inventory block's Show in Inventory.
 pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
 /// The name of the Ships block's Show in Ships.
@@ -73,14 +68,6 @@ const PRODUCTION_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Item", ColumnWidthType::Share(1.0)),
     TableColumn::new("State", ColumnWidthType::Px(90.0)),
     TableColumn::new("Missing", ColumnWidthType::Px(110.0)),
-];
-
-/// The Research rows' columns: node, state, units, work left.
-const RESEARCH_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Node", ColumnWidthType::Share(1.0)),
-    TableColumn::new("State", ColumnWidthType::Px(90.0)),
-    TableColumn::new("Units", ColumnWidthType::Px(64.0)).end(),
-    TableColumn::new("Work left", ColumnWidthType::Px(72.0)).end(),
 ];
 
 /// The Ships rows' columns: ship, state, fee per run.
@@ -164,7 +151,7 @@ fn open_pane(
 }
 
 /// An owned station's hub: the head, the stats, then Credits, Production,
-/// Research, Inventory and Ships.
+/// Inventory and Ships.
 fn spawn_owned(
     panel: &mut ChildSpawnerCommands,
     view: &OwnedView,
@@ -200,10 +187,10 @@ fn spawn_owned(
                 false,
             ))
             .insert(hint(production_bonus_tip(view)));
+        stats.spawn(stat("Craft tier", view.tier.tag(), "", false));
     });
     spawn_credits(panel, view, amount);
     spawn_production(panel, view, icons);
-    spawn_research(panel, view);
     spawn_inventory(panel, view, icons);
     spawn_ships(panel, view);
 }
@@ -541,87 +528,6 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                     },
                 );
             });
-    });
-}
-
-/// Research: the station's own tier, the queue's work time and Show in
-/// Research in the head, then, while the station is the research site, one
-/// row per queued node of the player's queue, head first: its state, its
-/// units and its work left. Only the head runs or waits on its packs; the
-/// rest are Queued. The work times are written in place each frame.
-fn spawn_research(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
-    let Some(research) = &view.research else {
-        return;
-    };
-    panel.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Research", "", |slot| {
-            slot.spawn(tag(research.tier.tag(), UiColorType::Accent));
-            if !research.queued.is_empty() {
-                // The hint sits on a wrapper: a tooltip's panel is a child,
-                // and a text node with a child lays out at zero size.
-                slot.spawn((
-                    Node {
-                        align_items: AlignItems::Center,
-                        column_gap: px(metrics::GAP_S),
-                        ..default()
-                    },
-                    hint(WORK_TIME_TIP.to_string()),
-                ))
-                .with_children(|time| {
-                    time.spawn(head_label("Work time"));
-                    time.spawn((ResearchQueueTime, text("", TextRole::Value)));
-                });
-            }
-            gated_verb(
-                slot,
-                STATIONS_SHOW_RESEARCH.to_string(),
-                ButtonSpec::row("Show in Research"),
-                VerbGate::Ready,
-            )
-            .observe(
-                move |_activate: On<Activate>,
-                      mut research: ResMut<ResearchRuntime>,
-                      mut pane: ResMut<InterfacePaneType>,
-                      cue: Click| {
-                    research.show();
-                    *pane = InterfacePaneType::Research;
-                    click(cue);
-                },
-            );
-        });
-        if research.queued.is_empty() {
-            return;
-        }
-        let cols = RESEARCH_COLUMNS;
-        block.spawn(data_table(cols, None)).with_children(|table| {
-            for row in &research.queued {
-                let (word, chip) = match row.state {
-                    NodeStateType::Running | NodeStateType::Blocked => {
-                        (row.state.word(), row.state.chip())
-                    }
-                    _ => ("Queued".to_string(), StateChipType::Waiting),
-                };
-                table.spawn(table_row()).with_children(|cells| {
-                    cells
-                        .spawn(table_cell(&cols[0]))
-                        .with_child(cell_text(row.name.clone(), CellInkType::Body));
-                    cells
-                        .spawn(table_cell(&cols[1]))
-                        .with_child(state_chip(&word, chip));
-                    cells.spawn(table_cell(&cols[2])).with_child(cell_text(
-                        format!("{} / {}", row.units, row.total),
-                        CellInkType::Body,
-                    ));
-                    cells
-                        .spawn(table_cell(&cols[3]))
-                        .insert(hint(WORK_TIME_TIP.to_string()))
-                        .with_child((
-                            ResearchLeft(row.id.clone()),
-                            cell_text("", CellInkType::Body),
-                        ));
-                });
-            }
-        });
     });
 }
 

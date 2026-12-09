@@ -1,16 +1,11 @@
-//! The Research pane's pure reads: node states, the research at the site
-//! and the select order.
+//! The Research pane's pure reads: node states and the player's research
+//! against the controlled hull's hold.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::{prelude::*, test_support::test_items};
 
 use super::*;
-
-fn station(name: &str) -> GeneratedBodyId {
-    GeneratedBodyId::new(SectorCoord::new(1, 0, 0), name, 0)
-}
 
 fn pack() -> ItemDesignId {
     ItemDesignId::from("ResearchPack")
@@ -105,10 +100,10 @@ fn hold(packs: u32) -> ShipInventory {
 }
 
 #[test]
-fn each_node_reads_its_state_from_the_player_research_and_the_site_hold() {
+fn each_node_reads_its_state_from_the_player_research_and_the_controlled_hold() {
     let tree = tree();
     let state = |research: &PlayerResearch, packs: u32, node: &str| {
-        node_state(&tree, research, &hold(packs), &id(node))
+        node_state(&tree, research, Some(&hold(packs)), &id(node))
     };
     let queued = player(&["root"], &["speed", "bays"], &[]);
     assert_eq!(state(&queued, 2, "root"), NodeStateType::Done);
@@ -117,6 +112,11 @@ fn each_node_reads_its_state_from_the_player_research_and_the_site_hold() {
         state(&queued, 1, "speed"),
         NodeStateType::Blocked,
         "a head short of a unit's packs waits"
+    );
+    assert_eq!(
+        node_state(&tree, &queued, None, &id("speed")),
+        NodeStateType::Blocked,
+        "a head with no controlled hull waits"
     );
     assert_eq!(state(&queued, 2, "bays"), NodeStateType::Queued(2));
     assert_eq!(state(&queued, 2, "t2"), NodeStateType::Locked);
@@ -127,16 +127,15 @@ fn each_node_reads_its_state_from_the_player_research_and_the_site_hold() {
     assert_eq!(NodeStateType::Ready.place(), None);
 }
 
-/// The view at the site reads the player's units and queue against the
-/// site's hold, and the bonuses of the site's own set and the player's.
+/// The view reads the player's units and queue against the controlled
+/// hull's hold, and the bonuses of the player's held nodes.
 #[test]
-fn the_site_view_counts_the_queue_packs_and_the_player_bonuses() {
+fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
     let tree = tree();
     let items = test_items();
-    let view = station_research(
+    let view = player_research(
         (&tree, &items),
-        (&station("yard"), "YARD".to_string()),
-        (&held(&["root"]), StationAdvancement(0.0), &hold(5)),
+        Some(&hold(5)),
         &player(&["root", "speed"], &["bays", "t2"], &[("bays", 1)]),
     );
     assert_eq!(view.queue, [id("bays"), id("t2")]);
@@ -163,22 +162,6 @@ fn the_site_view_counts_the_queue_packs_and_the_player_bonuses() {
 }
 
 #[test]
-fn the_select_lists_the_docked_station_first_then_the_stations_order() {
-    let (home, yard, depot) = (station("home"), station("yard"), station("depot"));
-    let owned = [home.clone(), yard.clone(), depot.clone()];
-    assert_eq!(
-        select_order(Some(&yard), &owned),
-        [yard.clone(), home.clone(), depot.clone()]
-    );
-    assert_eq!(select_order(None, &owned), owned);
-    assert_eq!(
-        select_order(Some(&station("trader")), &owned),
-        owned,
-        "a docked station not owned is no option"
-    );
-}
-
-#[test]
 fn the_queue_time_reads_minutes_and_hours() {
     assert_eq!(clock_text(0.0), "0:00");
     assert_eq!(clock_text(1_368.0), "22:48");
@@ -192,10 +175,9 @@ fn the_queue_time_reads_minutes_and_hours() {
 fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_time() {
     let tree = tree();
     let items = test_items();
-    let view = station_research(
+    let view = player_research(
         (&tree, &items),
-        (&station("yard"), "YARD".to_string()),
-        (&held(&["root"]), StationAdvancement(0.0), &hold(9)),
+        Some(&hold(9)),
         &player(&["root"], &["bays", "speed"], &[]),
     );
     let bays = view.node(&id("bays")).expect("bays is in the tree");

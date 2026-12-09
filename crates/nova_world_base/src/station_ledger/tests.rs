@@ -4,8 +4,8 @@ use nova_events::prelude::{OnDestroyedEventInfo, SectorCoord};
 use nova_gameplay::{
     prelude::{
         CivilizationId, ClusterType, CraftSiteType, CraftTierType, ItemRoleType, JobOfferRule,
-        PriceClamp, PriceFactor, ResearchEffectType, ResearchGenerationType, ResearchNodeDesign,
-        RestockRule, ScarcityRule, WorkerRunType,
+        PriceClamp, PriceFactor, ResearchEffectType, ResearchGenerationType, ResearchMoveType,
+        ResearchNodeDesign, RestockRule, ScarcityRule, WorkerRunType,
     },
     test_support::test_items,
 };
@@ -165,8 +165,7 @@ fn a_frozen_miner_on_repeat_pays_one_fee_per_run_and_brings_each_load_home() {
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         3_600.0,
         world,
@@ -208,8 +207,7 @@ fn a_frozen_miner_whose_balance_runs_short_waits_and_repeat_off_stops_after_one_
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         3_600.0,
         world,
@@ -251,8 +249,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         600.0,
         world,
@@ -279,8 +276,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         660.0,
         world,
@@ -293,8 +289,7 @@ fn the_line_runs_one_batch_at_a_time_from_the_hold_and_banks_no_idle_time() {
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         720.0,
         world,
@@ -337,8 +332,7 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         180.0,
         world,
@@ -436,8 +430,7 @@ fn a_live_settle_starts_no_run_and_settles_to_the_exact_play_second() {
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         200.0,
         world,
@@ -539,8 +532,7 @@ fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
         &mut 0,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         660.0,
         world,
@@ -557,8 +549,7 @@ fn a_frozen_and_a_live_stretch_of_equal_length_make_the_same_batches() {
             &mut 0,
             SettleResearch {
                 own: &StationResearch::default(),
-                player: &mut PlayerResearch::default(),
-                site: false,
+                player: &PlayerResearch::default(),
             },
             f64::from(frame) / 60.0,
             world,
@@ -590,8 +581,7 @@ fn a_settle_with_a_clock_that_ran_backwards_panics() {
         &mut 0,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         99.0,
         SettleWorld {
@@ -645,8 +635,7 @@ fn a_frozen_trade_run_sells_the_surplus_and_buys_the_keep_shortfall_at_its_marke
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         780.0,
         world,
@@ -710,8 +699,7 @@ fn a_frozen_trade_run_neither_sells_nor_buys_an_item_off_the_list() {
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         780.0,
         world,
@@ -761,8 +749,7 @@ fn a_run_in_flight_at_the_thaw_yields_at_once() {
         &mut credits,
         SettleResearch {
             own: &StationResearch::default(),
-            player: &mut PlayerResearch::default(),
-            site: false,
+            player: &PlayerResearch::default(),
         },
         120.0,
         world,
@@ -2511,24 +2498,35 @@ fn player(app: &App) -> PlayerResearch {
     app.world().resource::<PlayerResearch>().clone()
 }
 
-fn packs_at(app: &App, station: Entity) -> u32 {
+fn packs_at(app: &App, hull: Entity) -> u32 {
     app.world()
-        .get::<ShipInventory>(station)
+        .get::<ShipInventory>(hull)
         .unwrap()
         .count(&pack())
 }
 
-/// The player queues Torpedo bays with STATION as the site while its one
-/// slot runs a recipe: each unit eats one of STATION's packs at its end,
-/// the node joins the player's research at 75 s, and its section joins the
-/// catalogue of every owned station on that frame. YARD, not the site,
-/// pays nothing, and no station's own set moves.
+/// The player's ship of [`research_app`], the controlled hull, with
+/// `packs` Research packs in its hold.
+fn research_player(app: &mut App, packs: u32) -> Entity {
+    let ship = spawn_player(app, 0);
+    app.world_mut()
+        .entity_mut(ship)
+        .insert(hold(1_000_000, &[(pack(), packs)]));
+    ship
+}
+
+/// The player queues Torpedo bays undocked while an owned station's one
+/// slot runs a recipe: each unit eats one of the controlled ship's packs at
+/// its end, the node joins the player's research at 75 s, and its section
+/// joins the catalogue of every owned station on that frame. No station
+/// pays, and no station's own set moves.
 #[test]
-fn the_player_researches_at_the_site_and_every_owned_station_gains_the_node() {
+fn the_player_researches_from_the_controlled_hold_and_every_owned_station_gains_the_node() {
     let mut app = research_app();
     app.insert_resource(GameRecipes::new([quick_rounds_recipe()]));
     let station = research_station(&mut app, station_id(), &["t1_core"], 10);
     let yard = research_station(&mut app, yard_id(), &["t1_core", "line_speed_1"], 10);
+    let ship = research_player(&mut app, 10);
     app.update();
     app.world_mut()
         .resource_mut::<StationLedgers>()
@@ -2536,24 +2534,12 @@ fn the_player_researches_at_the_site_and_every_owned_station_gains_the_node() {
         .expect("the station keeps books")
         .slots[0]
         .make = Some(quick_rounds_recipe().id);
-    send_research(
-        &mut app,
-        [
-            ResearchCommand::Site {
-                station: station_id(),
-            },
-            research_cmd("torpedo_bays"),
-        ],
-    );
+    send_research(&mut app, [research_cmd("torpedo_bays")]);
     assert_eq!(player(&app).queue, [node("torpedo_bays")]);
 
     run_to(&mut app, 74.75);
     assert_eq!(player(&app).units[&node("torpedo_bays")], 2);
-    assert_eq!(
-        packs_at(&app, station),
-        8,
-        "a unit eats its pack at its end"
-    );
+    assert_eq!(packs_at(&app, ship), 8, "a unit eats its pack at its end");
     assert!(!player(&app).done.contains(&node("torpedo_bays")));
 
     run_to(&mut app, 75.0);
@@ -2562,16 +2548,12 @@ fn the_player_researches_at_the_site_and_every_owned_station_gains_the_node() {
     assert!(research.units.is_empty(), "a done node keeps no units");
     assert_eq!(research.banked_seconds, 0.0);
     assert_eq!(research.done, held(&["t1_core", "torpedo_bays"]).0);
-    assert_eq!(packs_at(&app, station), 7);
-    assert_eq!(
-        packs_at(&app, yard),
-        10,
-        "a station not the site pays nothing"
-    );
+    assert_eq!(packs_at(&app, ship), 7);
     for (entity, own) in [
         (station, held(&["t1_core"])),
         (yard, held(&["t1_core", "line_speed_1"])),
     ] {
+        assert_eq!(packs_at(&app, entity), 10, "no station pays");
         assert_eq!(
             app.world().get::<StationBuilds>(entity).unwrap().0,
             vec!["torpedo_bay".to_string()],
@@ -2589,68 +2571,25 @@ fn the_player_researches_at_the_site_and_every_owned_station_gains_the_node() {
     );
 }
 
-/// A site move keeps the units, drops the time banked toward the running
-/// unit, and the units after it eat the new site's packs on its clock.
+/// Control moves mid-unit from the ship onto YARD, as a Switch leaves it
+/// (`switch_control` takes the player marker off the ship and puts it on
+/// the hull taken). The queue, the units and the banked time do not move,
+/// the next units eat YARD's packs, each unit is paid once, and the node
+/// ends at 75 s, as with no Switch.
 #[test]
-fn a_site_move_keeps_the_units_and_the_new_site_pays_for_the_rest() {
+fn a_switch_keeps_the_queue_and_the_next_unit_pays_from_the_new_controlled_hold() {
     let mut app = research_app();
-    let station = research_station(&mut app, station_id(), &["t1_core"], 10);
     let yard = research_station(&mut app, yard_id(), &["t1_core"], 10);
+    let ship = research_player(&mut app, 10);
     app.update();
     send_research(
         &mut app,
-        [
-            ResearchCommand::Site {
-                station: station_id(),
-            },
-            research_cmd("torpedo_bays"),
-        ],
-    );
-    run_to(&mut app, 60.0);
-    assert_eq!(player(&app).units[&node("torpedo_bays")], 2);
-    assert_eq!(player(&app).banked_seconds, 10.0);
-
-    send_research(&mut app, [ResearchCommand::Site { station: yard_id() }]);
-    let research = player(&app);
-    assert_eq!(research.site, Some(yard_id()));
-    assert_eq!(research.units[&node("torpedo_bays")], 2);
-    assert_eq!(research.banked_seconds, 0.0);
-
-    // The last unit runs its whole 25 s at YARD from 60 s.
-    run_to(&mut app, 84.75);
-    assert!(!player(&app).done.contains(&node("torpedo_bays")));
-    run_to(&mut app, 85.0);
-    assert!(player(&app).done.contains(&node("torpedo_bays")));
-    assert_eq!(packs_at(&app, station), 8);
-    assert_eq!(packs_at(&app, yard), 9);
-}
-
-/// Control moves, mid-node, onto YARD, which is not the site, as a Switch
-/// leaves it (`switch_control` takes the player marker off the ship and
-/// puts it on the hull taken). STATION stays the site, the queue, kept
-/// units and banked time do not move, the later units eat STATION's packs,
-/// and the node ends at 75 s, as with no Switch. The Switch's docking rule
-/// does not run here: the research systems read no control.
-#[test]
-fn control_on_a_station_that_is_not_the_site_leaves_the_research_at_the_site() {
-    let mut app = research_app();
-    let station = research_station(&mut app, station_id(), &["t1_core"], 10);
-    let yard = research_station(&mut app, yard_id(), &["t1_core"], 10);
-    let ship = spawn_player(&mut app, 0);
-    app.update();
-    send_research(
-        &mut app,
-        [
-            ResearchCommand::Site {
-                station: station_id(),
-            },
-            research_cmd("torpedo_bays"),
-            research_cmd("line_speed_1"),
-        ],
+        [research_cmd("torpedo_bays"), research_cmd("line_speed_1")],
     );
     run_to(&mut app, 30.0);
     let before = player(&app);
     assert_eq!(before.units[&node("torpedo_bays")], 1);
+    assert_eq!(before.banked_seconds, 5.0);
 
     app.world_mut()
         .entity_mut(ship)
@@ -2659,20 +2598,25 @@ fn control_on_a_station_that_is_not_the_site_leaves_the_research_at_the_site() {
         .entity_mut(yard)
         .insert(PlayerSpaceshipMarker);
     app.update();
-    assert_eq!(player(&app), before, "the Switch moves no research");
+    let after = player(&app);
+    assert_eq!(after.queue, before.queue, "the Switch moves no queue");
+    assert_eq!(after.units, before.units);
+    assert_eq!(
+        after.banked_seconds, before.banked_seconds,
+        "nor the banked time"
+    );
 
     run_to(&mut app, 74.75);
     assert!(!player(&app).done.contains(&node("torpedo_bays")));
     run_to(&mut app, 75.0);
     let research = player(&app);
     assert!(research.done.contains(&node("torpedo_bays")));
-    assert_eq!(research.site, Some(station_id()));
     assert_eq!(research.queue, [node("line_speed_1")]);
-    assert_eq!(packs_at(&app, station), 7);
+    assert_eq!(packs_at(&app, ship), 9, "the ship paid the unit it ended");
     assert_eq!(
         packs_at(&app, yard),
-        10,
-        "the controlled station pays nothing"
+        8,
+        "YARD paid the two after the Switch"
     );
 }
 
@@ -2710,6 +2654,7 @@ fn a_start_role_grant_is_held_alone_from_the_new_game() {
     assert!(!research.holds(&node("torpedo_bays")) && !research.holds(&node("line_speed_1")));
 
     let station = research_station(&mut app, station_id(), &["t1_core"], 10);
+    research_player(&mut app, 10);
     app.update();
     assert!(research
         .at_station(&held(&["t1_core"]))
@@ -2729,110 +2674,6 @@ fn a_start_role_grant_is_held_alone_from_the_new_game() {
     assert_eq!(research.granted, held(&["t2"]).0);
 }
 
-/// The first owned station becomes the site. Its loss hands the site to
-/// the owned station left, the units kept; the last loss leaves no site.
-#[test]
-fn a_lost_site_hands_the_research_to_an_owned_station_left() {
-    let mut app = research_app();
-    research_station(&mut app, station_id(), &["t1_core"], 10);
-    app.update();
-    assert_eq!(player(&app).site, Some(station_id()));
-    research_station(&mut app, yard_id(), &["t1_core"], 10);
-    app.update();
-    assert_eq!(
-        player(&app).site,
-        Some(station_id()),
-        "a second buy keeps it"
-    );
-    send_research(&mut app, [research_cmd("torpedo_bays")]);
-    run_to(&mut app, 30.0);
-
-    let destroyed = |id: &GeneratedBodyId| {
-        GameEvent::new(
-            OnDestroyedEvent::name(),
-            OnDestroyedEventInfo {
-                id: id.to_string(),
-                type_name: "spaceship".to_string(),
-                controlled: false,
-            }
-            .into(),
-        )
-    };
-    app.world_mut().trigger(destroyed(&station_id()));
-    let research = player(&app);
-    assert_eq!(research.site, Some(yard_id()));
-    assert_eq!(research.units[&node("torpedo_bays")], 1);
-    assert_eq!(research.banked_seconds, 0.0);
-
-    app.world_mut().trigger(destroyed(&yard_id()));
-    assert_eq!(player(&app).site, None);
-}
-
-/// The research step of a settle over `stretch` seconds of a site's
-/// ledger, live in quarter-second frames or frozen in whole settle steps:
-/// the play second its node ended.
-fn research_ends_at(mode: SettleModeType, start: f64, stretch: f64) -> Option<f64> {
-    let items = test_items();
-    let recipes = GameRecipes::default();
-    let tree = research_tree();
-    let table = table();
-    let world = SettleWorld {
-        items: &items,
-        recipes: &recipes,
-        tree: &tree,
-        table: &table,
-    };
-    let mut ledger = StationLedger::open(start, BTreeMap::new());
-    let mut station = hold(1_000_000, &[(pack(), 10)]);
-    let own = held(&["t1_core"]);
-    let mut player = PlayerResearch::new(&tree, &[]);
-    player.queue = vec![node("torpedo_bays")];
-    let mut ended = None;
-    let mut settle = |now| {
-        let report = settle_ledger(
-            &mut ledger,
-            &mut station,
-            &mut 0,
-            SettleResearch {
-                own: &own,
-                player: &mut player,
-                site: true,
-            },
-            now,
-            world,
-            mode,
-        );
-        ended = ended.or(report.node_done_at);
-    };
-    match mode {
-        SettleModeType::Live => {
-            let mut now = start;
-            while now < start + stretch {
-                now += 0.25;
-                settle(now);
-            }
-        }
-        SettleModeType::Frozen => settle(start + stretch),
-    }
-    assert!(player.done.contains(&node("torpedo_bays")));
-    ended
-}
-
-/// A frozen settle in 60 s steps and a live one in frames end Torpedo bays
-/// at the same play second, 75 s after the queue started, though the
-/// node ends inside the second frozen step.
-#[test]
-fn a_frozen_and_a_live_settle_end_a_research_node_at_the_same_play_second() {
-    assert_eq!(
-        research_ends_at(SettleModeType::Live, 10.0, 120.0),
-        Some(85.0)
-    );
-    assert_eq!(
-        research_ends_at(SettleModeType::Frozen, 10.0, 120.0),
-        Some(85.0)
-    );
-}
-
 /// Research on the Locked T2 queues Torpedo bays and Line speed I first.
 /// Cancel on Torpedo bays two units in keeps its two units, takes T2,
 /// which needs it, and leaves Line speed I as the head with a fresh clock;
@@ -2841,7 +2682,7 @@ fn a_frozen_and_a_live_settle_end_a_research_node_at_the_same_play_second() {
 #[test]
 fn cancel_keeps_the_units_takes_the_dependents_and_research_resumes_from_them() {
     let mut app = research_app();
-    let station = research_station(&mut app, station_id(), &["t1_core"], 10);
+    let ship = research_player(&mut app, 10);
     app.update();
     send_research(&mut app, [research_cmd("t2")]);
     assert_eq!(
@@ -2865,7 +2706,7 @@ fn cancel_keeps_the_units_takes_the_dependents_and_research_resumes_from_them() 
         "Cancel keeps the units"
     );
     assert_eq!(research.banked_seconds, 0.0, "the new head starts afresh");
-    assert_eq!(packs_at(&app, station), 8);
+    assert_eq!(packs_at(&app, ship), 8);
 
     send_research(&mut app, [research_cmd("torpedo_bays")]);
     // Line speed I: 40 s to 100 s; Torpedo bays' last unit: 25 s to 125 s.
@@ -2876,7 +2717,7 @@ fn cancel_keeps_the_units_takes_the_dependents_and_research_resumes_from_them() 
         player(&app).done,
         held(&["t1_core", "line_speed_1", "torpedo_bays"]).0
     );
-    assert_eq!(packs_at(&app, station), 5);
+    assert_eq!(packs_at(&app, ship), 5);
 }
 
 /// A repeating node done once queues again for its next level, which takes
@@ -2910,17 +2751,9 @@ fn a_done_repeating_node_queues_again_and_its_next_level_takes_five_more_units()
     let mut app = ledger_app(0.0);
     app.insert_resource(PlayerResearch::new(&tree, &[]));
     app.insert_resource(tree);
-    let station = research_station(&mut app, station_id(), &["t1_core"], 10);
+    let ship = research_player(&mut app, 10);
     app.update();
-    send_research(
-        &mut app,
-        [
-            ResearchCommand::Site {
-                station: station_id(),
-            },
-            research_cmd("speed"),
-        ],
-    );
+    send_research(&mut app, [research_cmd("speed")]);
     run_to(&mut app, 10.0);
     let research = player(&app);
     assert!(research.done.contains(&node("speed")));
@@ -2945,7 +2778,7 @@ fn a_done_repeating_node_queues_again_and_its_next_level_takes_five_more_units()
     assert_eq!(research.level(&node("speed")), 2);
     assert!(research.queue.is_empty());
     assert!(research.units.is_empty());
-    assert_eq!(packs_at(&app, station), 10 - 1 - 6);
+    assert_eq!(packs_at(&app, ship), 10 - 1 - 6);
 }
 
 /// A move that changes the head drops the time banked toward the old
@@ -2954,7 +2787,7 @@ fn a_done_repeating_node_queues_again_and_its_next_level_takes_five_more_units()
 #[test]
 fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
     let mut app = research_app();
-    research_station(&mut app, station_id(), &["t1_core"], 10);
+    research_player(&mut app, 10);
     app.update();
     send_research(
         &mut app,
@@ -2997,54 +2830,10 @@ fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
     );
 }
 
-/// A head the site's hold has no pack for waits: its clock banks nothing,
-/// and the unit runs its whole time once a pack arrives.
-#[test]
-fn a_short_research_head_waits_and_banks_nothing() {
-    let items = test_items();
-    let recipes = GameRecipes::default();
-    let tree = research_tree();
-    let table = table();
-    let world = SettleWorld {
-        items: &items,
-        recipes: &recipes,
-        tree: &tree,
-        table: &table,
-    };
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
-    let mut station = hold(1_000_000, &[]);
-    let own = held(&["t1_core"]);
-    let mut player = PlayerResearch::new(&tree, &[]);
-    player.queue = vec![node("torpedo_bays")];
-    let mut settle = |player: &mut PlayerResearch, station: &mut ShipInventory, now| {
-        settle_ledger(
-            &mut ledger,
-            station,
-            &mut 0,
-            SettleResearch {
-                own: &own,
-                player,
-                site: true,
-            },
-            now,
-            world,
-            SettleModeType::Live,
-        )
-    };
-
-    assert_eq!(settle(&mut player, &mut station, 100.0).units, 0);
-    assert_eq!(player.banked_seconds, 0.0);
-    station.add(&items, &pack(), 1);
-    assert_eq!(settle(&mut player, &mut station, 124.0).units, 0);
-    assert_eq!(settle(&mut player, &mut station, 125.0).units, 1);
-    assert_eq!(station.count(&pack()), 0);
-}
-
 /// Line speed I takes 10 % off every Production batch at the station, a
 /// station recipe's, an ore refining ship recipe's and another ship
 /// recipe's alike: the batch runs at the station. Without the node each
-/// batch takes its base time, and every research unit's time stays as it
-/// is.
+/// batch takes its base time, and a research unit's time stays as it is.
 #[test]
 fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
     let items = test_items();
@@ -3073,32 +2862,14 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
     assert_eq!(seconds(&rounds_recipe(), &plain.0), 90.0);
     assert_eq!(seconds(&ore_plate, &plain.0), 10.0);
 
-    let recipes = GameRecipes::default();
-    let table = table();
-    let world = SettleWorld {
-        items: &items,
-        recipes: &recipes,
-        tree: &tree,
-        table: &table,
+    let player = PlayerResearch {
+        done: fast.0.clone(),
+        ..PlayerResearch::new(&tree, &[])
     };
-    let mut ledger = StationLedger::open(0.0, BTreeMap::new());
-    let mut station = hold(1_000_000, &[(pack(), 3)]);
-    let mut player = PlayerResearch::new(&tree, &[]);
-    player.queue = vec![node("torpedo_bays")];
-    for (now, units) in [(24.9, 0), (25.0, 1)] {
-        let report = settle_ledger(
-            &mut ledger,
-            &mut station,
-            &mut 0,
-            SettleResearch {
-                own: &fast,
-                player: &mut player,
-                site: true,
-            },
-            now,
-            world,
-            SettleModeType::Live,
-        );
-        assert_eq!(report.units, units, "a unit still takes 25 s");
-    }
+    let torpedo = tree.get(&node("torpedo_bays")).unwrap();
+    assert_eq!(
+        player.unit_secs(&tree, torpedo),
+        25.0,
+        "a unit still takes 25 s"
+    );
 }

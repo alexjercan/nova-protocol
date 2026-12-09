@@ -1,7 +1,8 @@
 //! The Research pane's detail panel. With nothing picked it is the
-//! research at the site: its name and tier, the Bonuses there, and the
-//! Packs, each what the queue still spends as an `xN` need tile beside what
-//! the site's hold has. A picked node shows its state, level, place, units
+//! player's research: the Bonuses the held nodes give, and the Packs, each
+//! what the queue still spends as an `xN` need tile beside what the
+//! controlled hull's hold has, the hold every unit pays from. A picked node
+//! shows its state, level, place, units
 //! and time, its Effects, and, while not Done, the Research section: the share bar with
 //! Research or Cancel, First, Up and Down for a queued node, and the pack
 //! card of its units not done.
@@ -13,7 +14,7 @@ use nova_world_base::prelude::ResearchCommand;
 
 use super::{
     clock_text, percent_done, percent_text, stat_word, NodeRow, NodeStateType, PackNeed,
-    ResearchLeft, ResearchPercent, ResearchReads, StationResearchView,
+    PlayerResearchView, ResearchLeft, ResearchPercent, ResearchReads,
 };
 use crate::{icons::InterfaceIcons, inventory::category_color, pane::gated_verb};
 
@@ -38,11 +39,9 @@ const MOVES: [(ResearchMoveType, &str, &str); 3] = [
 /// The width of the Packs block's Have column.
 const PACK_HAVE_W: f32 = 64.0;
 
-/// A picked node, run at the site.
+/// A picked node.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NodeDetail {
-    /// The site's name.
-    pub(crate) station_name: String,
     pub(crate) row: NodeRow,
     /// What Research on the node adds to the queue: the node and the
     /// prerequisites not done or queued.
@@ -58,8 +57,8 @@ pub(crate) struct NodeDetail {
 /// What the detail panel shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ResearchDetailView {
-    /// Nothing picked: the research at the site.
-    Station(StationResearchView),
+    /// Nothing picked: the player's research.
+    Player(PlayerResearchView),
     /// A picked node.
     Node(NodeDetail),
 }
@@ -67,19 +66,18 @@ pub(crate) enum ResearchDetailView {
 /// The detail of `view` with `picked`.
 pub(crate) fn research_detail(
     reads: &ResearchReads,
-    view: StationResearchView,
+    view: PlayerResearchView,
     picked: Option<&ResearchNodeDesignId>,
 ) -> ResearchDetailView {
     let Some(row) = picked.and_then(|id| view.node(id)).cloned() else {
-        return ResearchDetailView::Station(view);
+        return ResearchDetailView::Player(view);
     };
     let queued = row.state.place().is_some();
     ResearchDetailView::Node(NodeDetail {
         adds: reads.adds(&row.id),
         moves: MOVES.map(|(to, ..)| queued && reads.moved(&row.id, to).is_some()),
         effects: reads.effects(&row.id),
-        packs: reads.unit_packs(&view.id, &row),
-        station_name: view.name,
+        packs: reads.unit_packs(&row),
         row,
     })
 }
@@ -105,25 +103,19 @@ pub(crate) fn spawn_research_detail(
     icons: &InterfaceIcons,
 ) {
     match view {
-        ResearchDetailView::Station(station) => spawn_station(panel, station, icons),
+        ResearchDetailView::Player(player) => spawn_player(panel, player, icons),
         ResearchDetailView::Node(node) => spawn_node(panel, node, progress, icons),
     }
 }
 
-/// The research at the site: its name with its tier at the right, the
-/// Bonuses there and the Packs.
-fn spawn_station(
+/// The player's research: the Bonuses and the Packs, the Packs header
+/// naming the hold they pay from.
+fn spawn_player(
     panel: &mut ChildSpawnerCommands,
-    view: &StationResearchView,
+    view: &PlayerResearchView,
     icons: &InterfaceIcons,
 ) {
-    panel
-        .spawn(detail_head(&view.name, ""))
-        .with_children(|head| {
-            head.spawn(tag(view.tier.tag(), UiColorType::Accent))
-                .entry::<Node>()
-                .and_modify(|mut node| node.margin.left = Val::Auto);
-        });
+    panel.spawn(detail_head("Research", ""));
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Bonuses", ""));
         for (stat, percent) in &view.bonuses {
@@ -141,6 +133,19 @@ fn spawn_station(
     });
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Packs", ""));
+        block.spawn(if view.controlled {
+            text_toned(
+                "Each unit pays from the controlled hull's hold.",
+                TextRole::Label,
+                UiColorType::TextMuted,
+            )
+        } else {
+            text_toned(
+                "No controlled hull: research pauses.",
+                TextRole::Label,
+                UiColorType::Danger,
+            )
+        });
         block.spawn(pack_line()).with_children(|line| {
             line.spawn(pack_grow())
                 .with_child(head_label("Queue needs"));
@@ -217,7 +222,6 @@ fn spawn_node(
         .spawn(detail_head(&row.name, ""))
         .with_children(|head| {
             head.spawn(tag(row.tier.tag(), UiColorType::Accent));
-            head.spawn(tag(&view.station_name, UiColorType::Nav));
             head.spawn(state_chip(&row.state.word(), row.state.chip()));
         });
     panel

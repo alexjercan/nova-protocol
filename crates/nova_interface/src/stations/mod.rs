@@ -17,9 +17,10 @@
 //!   Beside it, Switch, while the station lives and is together with the
 //!   hull the player controls: the control moves to it
 //!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)) and the ship
-//!   left parks in place at it. Under them, its Credits, Hold, Ships and
-//!   Production running; the Production figure's tooltip names each research
-//!   bonus that changes a slot's batch time.
+//!   left parks in place at it. Under them, its Credits, Hold, Ships,
+//!   Production running and its own Craft tier, from its advancement; the
+//!   Production figure's tooltip names each research bonus that changes a
+//!   slot's batch time.
 //! - Credits: both balances, one amount and In / Out
 //!   ([`StationLedgerCommand::Transfer`]), which works from anywhere. The
 //!   amount's top is the larger balance; a side that cannot pay turns red
@@ -31,10 +32,6 @@
 //!   ([`StationLedgerCommand::BuySlot`]), from anywhere, with no limit on
 //!   the count; it disables while the player is short and hides once the
 //!   price does not fit in a `u32` of credits.
-//! - Research: its tier and the queue's work time, then each queued node
-//!   with its state, units and work left. A work time assumes the packs on
-//!   hand and counts no wait for them, so it is no finish time. Show in
-//!   Research opens the Research pane on the station with nothing picked.
 //! - Inventory: the hold fill and the heaviest stacks; Show in Inventory
 //!   opens the Inventory pane while docked there.
 //! - Ships: each of its workers with its state and fee per run; Show in
@@ -91,7 +88,7 @@ pub mod prelude {
             STATIONS_BUY_SLOT, STATIONS_CREDITS, STATIONS_IN, STATIONS_OPEN_FOR_HIRE,
             STATIONS_OPEN_JOBS, STATIONS_OPEN_MARKET, STATIONS_OPEN_YOURS, STATIONS_OUT,
             STATIONS_SHOW_INVENTORY, STATIONS_SHOW_ON_MAP, STATIONS_SHOW_PRODUCTION,
-            STATIONS_SHOW_RESEARCH, STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
+            STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
         },
         view::StationPickType,
         StationsRuntime, STATIONS_DETAIL, STATIONS_PANE, STATIONS_ROW_PREFIX,

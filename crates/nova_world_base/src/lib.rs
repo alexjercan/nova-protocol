@@ -82,6 +82,7 @@ mod hull_names;
 mod jobs;
 mod layered;
 mod pdc_reserve;
+mod player_research;
 mod rcs_reserve;
 mod rescue;
 #[cfg(not(target_arch = "wasm32"))]
@@ -148,6 +149,7 @@ pub use crate::{
         PlayerHull, HAULER_CRUISE,
     },
     layered::{NovaLayeredWorld, CLEARANCE_MARGIN},
+    player_research::ResearchCommand,
     rescue::{find_rescue_station, RescueStation},
     sector_ships::{
         plan_ship, ship_stock, worker_buildable, HullLineageType, HullRoleType, HullSlot,
@@ -177,11 +179,11 @@ pub use crate::{
     },
     station_ledger::{
         batch_seconds, buy_slot, finish_frozen_runs, mine_run, mine_site, ores_in_reach,
-        patrol_run, research_progress, settle_ledger, slot_block, start_run, trade_run,
-        transfer_credits, AbstractRun, AbstractWorkType, MarketMemory, OreRock, ProductionSlot,
-        ResearchCommand, RunStartType, SettleModeType, SettleReport, SettleResearch, SettleWorld,
-        SlotBlockType, StationLedger, StationLedgerCommand, StationLedgerSystems, StationLedgers,
-        StationSites, WorkerHire, WorkerRecord,
+        patrol_run, settle_ledger, slot_block, start_run, trade_run, transfer_credits, AbstractRun,
+        AbstractWorkType, MarketMemory, OreRock, ProductionSlot, RunStartType, SettleModeType,
+        SettleReport, SettleResearch, SettleWorld, SlotBlockType, StationLedger,
+        StationLedgerCommand, StationLedgerSystems, StationLedgers, StationSites, WorkerHire,
+        WorkerRecord,
     },
     waypoint::{waypoint_mark, WaypointFault, WaypointPlugin, WaypointSystems},
 };
@@ -197,9 +199,9 @@ pub mod prelude {
         civilization_hostility, count_recover_transfers, enemy_neighbours, find_rescue_station,
         generate_ship, generate_station, generate_wreck, generated_planet_name, generated_station,
         goal_progress, hull_name, largest_visitor, mine_site, ores_in_reach, plan_ship,
-        post_station_boards, record_merit, research_progress, retire_dropped_job_bodies,
-        role_style_id, sector_clusters, seeded_lawful, seeded_stance, ship_ceiling, ship_stock,
-        slot_block, standing, start_preview, start_session, starting_station, station_archetype,
+        post_station_boards, record_merit, retire_dropped_job_bodies, role_style_id,
+        sector_clusters, seeded_lawful, seeded_stance, ship_ceiling, ship_stock, slot_block,
+        standing, start_preview, start_session, starting_station, station_archetype,
         station_ceiling, station_count, station_visitor, station_worker_distance,
         sync_civilization_hostility, waypoint_mark, BuildDoctrine, Civilization, CivilizationField,
         CivilizationReach, CivilizationStatusType, ClusterSummary, CubePatternType,

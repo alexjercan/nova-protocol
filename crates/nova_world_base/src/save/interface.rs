@@ -309,11 +309,11 @@ pub struct SavedProductionPane {
     pub sort: Option<SavedTableSort>,
 }
 
-/// The Research pane: its station and its pick.
+/// The Research pane: its pick.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedResearchPane {
-    /// The picked node; `None` shows the research at the site.
+    /// The picked node; `None` shows the player's research.
     pub picked: Option<ResearchNodeDesignId>,
 }
 

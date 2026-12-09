@@ -1591,7 +1591,6 @@ fn an_owned_station_pick_opens_the_player_research() {
     app.insert_resource(ledgers);
     app.insert_resource(PlayerResearch {
         done: [ResearchNodeDesignId::from("root")].into(),
-        site: Some(station_id.clone()),
         ..PlayerResearch::default()
     });
     app.world_mut()

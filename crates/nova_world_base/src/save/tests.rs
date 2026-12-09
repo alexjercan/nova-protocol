@@ -6429,13 +6429,9 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
         ledgers.open(station_id.clone(), ledger);
         ledgers
     };
-    let research = |ledgers: &StationLedgers| PlayerResearch {
-        site: (!ledgers.is_empty()).then(|| station_id.clone()),
-        ..PlayerResearch::new(&fixture_research(), &[])
-    };
     let saved = |generation: u64, sectors: FrozenSectors, ledgers: StationLedgers| WorldSaveState {
         sectors,
-        research: research(&ledgers),
+        research: PlayerResearch::new(&fixture_research(), &[]),
         ledgers,
         clock: WorldClock {
             play_seconds: 100.0,
@@ -6487,8 +6483,8 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
     assert_eq!(state.ledgers, kept, "the books come back as written");
     assert_eq!(
         state.research,
-        research(&kept),
-        "the player's research comes back as written, at its site"
+        PlayerResearch::new(&fixture_research(), &[]),
+        "the player's research comes back as written"
     );
 
     let cases = [
@@ -6631,10 +6627,7 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
         )
     };
 
-    let research = PlayerResearch {
-        site: Some(station_id.clone()),
-        ..PlayerResearch::new(&fixture_research(), &[])
-    };
+    let research = PlayerResearch::new(&fixture_research(), &[]);
     let kept = WorldSaveState {
         sectors: cell(),
         ledgers: books(ItemDesignId::from(ItemRoleType::IronOre)),
@@ -8398,13 +8391,12 @@ fn spawn_owned_station(
 }
 
 /// The id of the owned station the fleet order tests dock at, and the books
-/// and research site a save needs for a station the player owns.
+/// a save needs for a station the player owns.
 fn open_home_books(world: &mut World) -> String {
     let id = GeneratedBodyId::new(SectorCoord::ORIGIN, "home", 0);
     world
         .resource_mut::<crate::StationLedgers>()
         .open(id.clone(), crate::StationLedger::open(0.0, BTreeMap::new()));
-    world.resource_mut::<PlayerResearch>().site = Some(id.clone());
     id.to_string()
 }
 
@@ -10151,11 +10143,12 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
 }
 
 /// The player's research comes back from a save exactly: its done set,
-/// levels, queue, kept units, banked time and site. Load refuses saved
-/// research the tree does not hold, levels of a node that does not repeat
-/// or is not done, 0 levels or a level whose units do not fit, a queued
-/// node with no next level, a queue or units the done set and levels
-/// contradict, a site with no ledger, and no site while a ledger is saved.
+/// levels, queue, kept units, banked time and settle second, with no owned
+/// station. Load refuses saved research the tree does not hold, levels of a
+/// node that does not repeat or is not done, 0 levels or a level whose
+/// units do not fit, a queued node with no next level, a queue or units the
+/// done set and levels contradict, and a settle second after the saved play
+/// clock.
 #[test]
 fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     use nova_gameplay::prelude::{
@@ -10175,7 +10168,6 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         ..nodes[1].clone()
     });
     let tree = GameResearchTree::new(nodes);
-    let site = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "lab_station", 0);
     let mut research = PlayerResearch::new(&tree, &[]);
     research.done.insert(id("base/t2"));
     research.done.insert(id("lab/speed"));
@@ -10183,18 +10175,13 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     research.units.insert(id("lab/speed"), 3);
     research.queue = vec![id("base/t3"), id("lab/speed")];
     research.banked_seconds = 0.5;
-    research.site = Some(site.clone());
-    let good = || {
-        let mut ledgers = crate::StationLedgers::default();
-        ledgers.open(
-            site.clone(),
-            crate::StationLedger::open(0.0, BTreeMap::new()),
-        );
-        WorldSaveState {
-            research: research.clone(),
-            ledgers,
-            ..state(1, 750)
-        }
+    research.settled_at = 100.0;
+    let good = || WorldSaveState {
+        research: research.clone(),
+        clock: WorldClock {
+            play_seconds: 100.0,
+        },
+        ..state(1, 750)
     };
     assert_eq!(super::check_saved_research(&good(), &tree, &[]), Ok(()));
     let text = ron::to_string(&research).unwrap();
@@ -10267,14 +10254,9 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         },
         "queues the research node 'lab/speed', whose next level's units do not fit",
     );
-    let lost = GeneratedBodyId::new(SectorCoord::new(2, 0, 0), "lost_station", 0);
     refused(
-        &|state| state.research.site = Some(lost.clone()),
-        &format!("runs at '{lost}', which has no saved ledger"),
-    );
-    refused(
-        &|state| state.research.site = None,
-        "runs at no station, but the player owns one",
+        &|state| state.research.settled_at = 100.25,
+        "settled at 100.25 s, after the 100 s of play the save holds",
     );
 }
 

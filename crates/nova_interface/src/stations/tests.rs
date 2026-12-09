@@ -141,7 +141,7 @@ fn home_view() -> OwnedView {
         production_bonuses: Vec::new(),
         next_slot_cr: None,
         switch: None,
-        research: None,
+        tier: CraftTierType::T1,
     }
 }
 

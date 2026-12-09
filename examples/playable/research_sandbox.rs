@@ -6,33 +6,30 @@
 //!
 //! - your research holds the tree's root, Point Defence, Twin PDC,
 //!   Structural parts and Gear parts ([`DONE`]), and queues nothing;
-//! - HOME, a station you own 4 km off, is the research site. It holds the
-//!   tree's root only at advancement 0, so it is T1, and takes
-//!   [`HOME_PACKS`] Research packs into its hold: enough for Steel to run,
-//!   short of the whole queue;
+//! - your tender takes [`PACKS`] Research packs into its hold: enough for
+//!   Steel to run, short of the whole queue;
+//! - HOME, a station you own 4 km off, holds the tree's root only at
+//!   advancement 0, so it is T1;
 //! - OUTPOST, a station you own 7 km off, holds the tree's root only at
 //!   advancement 0, so it is T1.
 //!
 //! What to try:
 //!
-//! 1. `Tab`, then the Research tab: the Site select reads HOME. The tree
-//!    reads left to right under T1, T2 and T3 heads, a line from each need
+//! 1. `Tab`, then the Research tab. The tree reads left to right under T1, T2 and T3 heads, a line from each need
 //!    into each node that needs it; the nodes you hold read Done;
-//! 2. pick Steel and press Research: it queues and runs on HOME's own
-//!    clock, its bar fills and the Queue overlay over the tree's foot
+//! 2. pick Steel and press Research: it queues and runs on the play clock,
+//!    each unit paid from the tender's hold, its bar fills and the Queue overlay over the tree's foot
 //!    counts its Work time down. Pick Ammo time I and press Research;
 //! 3. pick T2 metallurgy: it is Locked, and the Research head reads
 //!    `Queue +2`. Research queues Electronics, then T2 metallurgy. First
 //!    on T2 metallurgy moves it ahead of Ammo time I with Electronics;
 //!    Up and Down move it one place, and a move with no place to go is
 //!    disabled. Cancel takes a node out and keeps its units;
-//! 4. click the picked node again: the panel shows the site's research,
-//!    its tier, its Bonuses and its Packs: what the queue needs as `xN`
-//!    beside what HOME has, red where HOME is short. The Site select moves
-//!    the site to OUTPOST;
-//! 5. on the Stations tab, HOME's Research section reads its queue, its
-//!    head and Work time; Show in Research opens Research with nothing
-//!    picked.
+//! 4. click the picked node again: the panel shows your research, its
+//!    Bonuses and its Packs: what the queue needs as `xN` beside what the
+//!    tender has, red where the tender is short;
+//! 5. on the Stations tab, HOME's hub reads its own Craft tier, T1, and
+//!    has no Research section: your research is no station's.
 //!
 //! ```text
 //! nix develop --command cargo run --example research_sandbox --features debug
@@ -42,10 +39,10 @@
 //! walk queues the three nodes by their buttons, checks the queue after
 //! Research and First, and shoots `research-node.png` and, in the Hardware
 //! theme, `research-node-hardware.png` with `NOVA_CAPTURE=1`. Then it
-//! clears the pick, checks the station panel, shoots
-//! `research-station-hardware.png` and `research-station.png`, shoots
-//! HOME's hub on Stations as `research-hub.png`, follows its Show in
-//! Research, and exits.
+//! clears the pick, checks the research panel, shoots
+//! `research-panel-hardware.png` and `research-panel.png`, checks HOME's
+//! hub on Stations for its Craft tier and no Research section, shoots it
+//! as `research-hub.png`, and exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -68,15 +65,14 @@ use ships_stations_void::{body_id, books, staged, Staging, HOME_ID, OUTPOST_ID};
 #[command(name = "research_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "The Research tab by hand: two owned stations and their research queues",
+    about = "The Research tab by hand: your research queue, paid from the tender's hold",
     long_about = None
 )]
 struct Cli;
 
-/// The Research packs HOME takes into its hold: Steel runs, the whole
-/// queue is short. At 40 kg a pack, five fit the room the void's HOME hold
-/// has left.
-const HOME_PACKS: u32 = 5;
+/// The Research packs the tender takes into its hold: Steel runs, the
+/// whole queue is short.
+const PACKS: u32 = 5;
 /// The nodes your research holds, with what they need.
 const DONE: [&str; 3] = ["base/twin_pdc", "base/structural_parts", "base/gear_parts"];
 
@@ -97,7 +93,7 @@ fn main() -> bevy::app::AppExit {
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(
             nova_protocol::nova_debug::diagnostics::DiagnosticsHintPlugin::new(
-                "Tab, then Research: HOME's tree and research queue.",
+                "Tab, then Research: your tree and research queue.",
             ),
         );
     } else {
@@ -114,8 +110,8 @@ fn main() -> bevy::app::AppExit {
 }
 
 /// Once the void's books are set: drop HOME's and OUTPOST's research to the
-/// root and their advancement to 0, give HOME its packs, and set your research to [`DONE`] with HOME
-/// its site.
+/// root and their advancement to 0, give the tender its packs, and set your
+/// research to [`DONE`].
 fn stage_the_research(world: &mut World) {
     let booked = world
         .get_resource::<Staging>()
@@ -146,12 +142,16 @@ fn stage_the_research(world: &mut World) {
     for node in DONE {
         research.done.extend(tree.closure(&node.into()));
     }
-    research.site = Some(body_id(HOME_ID));
     world.insert_resource(research);
     let items = world.resource::<GameItems>().clone();
-    if let Some(mut hold) = world.get_mut::<ShipInventory>(home) {
-        hold.add(&items, &"ResearchPack".into(), HOME_PACKS);
-    }
+    let tender = world
+        .query_filtered::<Entity, With<PlayerSpaceshipMarker>>()
+        .single(world)
+        .expect("research_sandbox: you fly the tender");
+    world
+        .get_mut::<ShipInventory>(tender)
+        .expect("research_sandbox: the tender has a hold")
+        .add(&items, &"ResearchPack".into(), PACKS);
 }
 
 mod smoke {
@@ -163,10 +163,10 @@ mod smoke {
             pane::InterfacePaneType,
             research::prelude::{
                 ResearchRuntime, RESEARCH_DETAIL, RESEARCH_DOWN, RESEARCH_FIRST,
-                RESEARCH_QUEUE_PREFIX, RESEARCH_START, RESEARCH_STATION_SELECT,
+                RESEARCH_QUEUE_PREFIX, RESEARCH_START,
             },
             stations::prelude::{
-                StationPickType, StationsRuntime, STATIONS_DETAIL, STATIONS_SHOW_RESEARCH,
+                StationPickType, StationsRuntime, STATIONS_DETAIL, STATIONS_SHOW_PRODUCTION,
             },
         },
     };
@@ -190,8 +190,8 @@ mod smoke {
     /// The frames the walk shoots.
     const NODE_SHOT: &str = "research-node.png";
     const NODE_HARDWARE_SHOT: &str = "research-node-hardware.png";
-    const STATION_HARDWARE_SHOT: &str = "research-station-hardware.png";
-    const STATION_SHOT: &str = "research-station.png";
+    const PANEL_HARDWARE_SHOT: &str = "research-panel-hardware.png";
+    const PANEL_SHOT: &str = "research-panel.png";
     const HUB_SHOT: &str = "research-hub.png";
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
@@ -199,7 +199,7 @@ mod smoke {
     }
 
     /// Your research queue, as ids.
-    fn home_queue(world: &World) -> Vec<String> {
+    fn queue(world: &World) -> Vec<String> {
         world
             .get_resource::<PlayerResearch>()
             .map_or_else(Vec::new, |research| {
@@ -288,7 +288,7 @@ mod smoke {
             .click_named(
                 "research sandbox: Research Steel",
                 RESEARCH_START,
-                when(|world| home_queue(world) == [STEEL]),
+                when(|world| queue(world) == [STEEL]),
                 BEAT_SECS,
             )
             .step("research sandbox: pick Ammo time I")
@@ -302,7 +302,7 @@ mod smoke {
             .click_named(
                 "research sandbox: Research Ammo time I",
                 RESEARCH_START,
-                when(|world| home_queue(world) == [STEEL, AMMO]),
+                when(|world| queue(world) == [STEEL, AMMO]),
                 BEAT_SECS,
             )
             .step("research sandbox: pick T2 metallurgy")
@@ -331,7 +331,7 @@ mod smoke {
             .click_named(
                 "research sandbox: Research T2 metallurgy",
                 RESEARCH_START,
-                when(|world| home_queue(world) == [STEEL, AMMO, ELECTRONICS, T2]),
+                when(|world| queue(world) == [STEEL, AMMO, ELECTRONICS, T2]),
                 BEAT_SECS,
             )
             .step("research sandbox: Research queued the prerequisite first")
@@ -364,7 +364,7 @@ mod smoke {
             .click_named(
                 "research sandbox: First on T2 metallurgy",
                 RESEARCH_FIRST,
-                when(|world| home_queue(world) == [STEEL, ELECTRONICS, T2, AMMO]),
+                when(|world| queue(world) == [STEEL, ELECTRONICS, T2, AMMO]),
                 BEAT_SECS,
             )
             .step("research sandbox: settle First")
@@ -417,13 +417,13 @@ mod smoke {
             }))
             .deadline(BEAT_SECS)
             .add()
-            .step("research sandbox: settle the station panel")
+            .step("research sandbox: settle the research panel")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("research sandbox: check the station panel and shoot Hardware")
+            .step("research sandbox: check the research panel and shoot Hardware")
             .on_enter(|world: &mut World| {
                 for word in [
-                    "T1",
+                    "Research",
                     "Bonuses",
                     "Packs",
                     "Queue needs",
@@ -432,26 +432,21 @@ mod smoke {
                 ] {
                     assert!(
                         detail_reads(world, word),
-                        "research_sandbox: the station panel reads {word}: {:?}",
+                        "research_sandbox: the research panel reads {word}: {:?}",
                         texts_under(world, RESEARCH_DETAIL)
                     );
                 }
                 for word in ["Owned", "Done", "Time"] {
                     assert!(
                         !detail_reads(world, word),
-                        "research_sandbox: the station panel drops {word}: {:?}",
+                        "research_sandbox: the research panel drops {word}: {:?}",
                         texts_under(world, RESEARCH_DETAIL)
                     );
                 }
-                let select = texts_under(world, RESEARCH_STATION_SELECT);
-                assert!(
-                    select.iter().any(|text| text == "HOME T1"),
-                    "research_sandbox: the select names HOME with its tier: {select:?}"
-                );
-                info!("research_sandbox: PASS the station panel reads Bonuses and Packs");
-                shoot(world, STATION_HARDWARE_SHOT);
+                info!("research_sandbox: PASS the research panel reads Bonuses and Packs");
+                shoot(world, PANEL_HARDWARE_SHOT);
             })
-            .until(shot_written(STATION_HARDWARE_SHOT))
+            .until(shot_written(PANEL_HARDWARE_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
             .step("research sandbox: switch to the Phosphor theme")
@@ -460,68 +455,43 @@ mod smoke {
             })
             .until(frames(THEME_FRAMES))
             .add()
-            .step("research sandbox: shoot the station in Phosphor")
-            .on_enter(|world: &mut World| shoot(world, STATION_SHOT))
-            .until(shot_written(STATION_SHOT))
+            .step("research sandbox: shoot the research panel in Phosphor")
+            .on_enter(|world: &mut World| shoot(world, PANEL_SHOT))
+            .until(shot_written(PANEL_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
-            .step("research sandbox: open HOME's hub, with Steel picked on Research")
+            .step("research sandbox: open HOME's hub")
             .on_enter(|world: &mut World| {
-                world.resource_mut::<ResearchRuntime>().picked =
-                    Some(ResearchNodeDesignId::from(STEEL));
                 world.resource_mut::<StationsRuntime>().picked =
                     Some(StationPickType::Owned(body_id(HOME_ID)));
                 station_void::open_pane(world, InterfacePaneType::Stations);
             })
-            .until(ui_node_present(STATIONS_SHOW_RESEARCH))
+            .until(ui_node_present(STATIONS_SHOW_PRODUCTION))
             .deadline(BEAT_SECS)
             .add()
             .step("research sandbox: settle the hub")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("research sandbox: check HOME's Research section and shoot")
+            .step("research sandbox: check HOME's hub and shoot")
             .on_enter(|world: &mut World| {
                 let hub = texts_under(world, STATIONS_DETAIL);
-                for word in ["Research", "Steel", "Running", "Work time"] {
+                for word in ["Craft tier", "T1"] {
                     assert!(
                         hub.iter().any(|text| text.eq_ignore_ascii_case(word)),
                         "research_sandbox: HOME's hub reads {word}: {hub:?}"
                     );
                 }
-                assert!(
-                    hub.iter().any(|text| text.contains(':')),
-                    "research_sandbox: HOME's hub reads the queue's work time: {hub:?}"
-                );
-                info!("research_sandbox: PASS HOME's hub reads its research queue");
+                for word in ["Research", "Show in Research"] {
+                    assert!(
+                        !hub.iter().any(|text| text.eq_ignore_ascii_case(word)),
+                        "research_sandbox: HOME's hub has no Research section: {hub:?}"
+                    );
+                }
+                info!("research_sandbox: PASS HOME's hub reads its own Craft tier and no Research");
                 shoot(world, HUB_SHOT);
             })
             .until(shot_written(HUB_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
-            .add()
-            .click_named(
-                "research sandbox: Show in Research",
-                STATIONS_SHOW_RESEARCH,
-                when(|world| *world.resource::<InterfacePaneType>() == InterfacePaneType::Research),
-                BEAT_SECS,
-            )
-            .step("research sandbox: settle the linked tab")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("research sandbox: Research shows the site with nothing picked")
-            .on_enter(|world: &mut World| {
-                assert_eq!(
-                    world.resource::<ResearchRuntime>().picked,
-                    None,
-                    "research_sandbox: Show in Research opens with nothing picked"
-                );
-                assert_eq!(
-                    world.resource::<PlayerResearch>().site,
-                    Some(body_id(HOME_ID)),
-                    "research_sandbox: HOME stays the site"
-                );
-                info!("research_sandbox: PASS Show in Research opens the site with nothing picked");
-            })
-            .until(frames(1))
             .add()
     }
 }

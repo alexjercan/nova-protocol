@@ -18,7 +18,8 @@ and its bonuses. A station's tier comes from its `advancement` only: `T1`
 below 0.25, `T2` from 0.25 and `T3` from 0.5. A station crafts every
 `Station` recipe at or below its tier. The player holds one
 more set, saved with the world, and adds nodes to it by research, spending
-research packs from the hold of one owned station, the research site. At a
+research packs from the hold of the ship or station the player controls, on
+the play clock, with no owned station needed. At a
 station the player owns, the player's nodes add their sections, recipes and
 bonuses to the station's own, but never move its tier. The player side is in
 the [wiki](../../wiki/research/).
@@ -102,7 +103,7 @@ Every field is required. There is no default.
 | `tier` | `T1`, `T2` or `T3` | the research band the Research pane shows it in: at least the highest band its closure marks (the node and every node it needs, directly or through others), and at least each need's `tier`. Each node of a band other than its marker needs the marker, directly or through others. A band moves no station tier and asks for no station of that tier |
 | `needs` | list of node ids | the nodes it needs. Known ids, no repeat, not itself, no cycle. Empty only at the one root, `base/t1_core` |
 | `units` | whole number | how many units it takes. Above 0; 0 only at the root |
-| `unit_secs` | number | game seconds one unit takes on the research site's clock. Finite and above 0; 0.0 only at the root |
+| `unit_secs` | number | play seconds one unit takes; the queue pays its packs when the unit ends. Finite and above 0; 0.0 only at the root |
 | `packs` | map of item id to whole number | the packs one unit spends. Each key has a `ResearchPack` of at most the node's `tier`; each count above 0. Empty only at the root |
 | `effects` | list | what the node gives, at least one, see [Effects](#effects) |
 | `repeats` | `true` or `false` | whether the player may research it again once done, see [Repeating nodes](#repeating-nodes) |
@@ -299,7 +300,7 @@ loaded tree:
 | step | what happens |
 |---|---|
 | catalog | the save header holds a digest of every content entry and the mod that won it. A Load whose loaded mods give another digest is refused before the world is read, and the refusal names the mods it was saved with, see [A refused Load](../../wiki/getting-started/#a-refused-load) |
-| node ids | after the digest matches, every station's set must be in the tree, hold the root and hold every node a held node needs. The player's done set holds the root and only known nodes, each with its needs done or granted. The grants are exactly the start role's list, of known nodes not done. The queue holds no unknown or granted node, no node twice, no done node that does not repeat, and no node ahead of a node it needs that is neither held nor ahead of it. Levels are above 0 and only of done repeating nodes. Units are of known nodes that the player does not hold, or done repeating ones, each below what the next level takes; the banked clock is finite and not negative; the site is a saved station ledger |
+| node ids | after the digest matches, every station's set must be in the tree, hold the root and hold every node a held node needs. The player's done set holds the root and only known nodes, each with its needs done or granted. The grants are exactly the start role's list, of known nodes not done. The queue holds no unknown or granted node, no node twice, no done node that does not repeat, and no node ahead of a node it needs that is neither held nor ahead of it. Levels are above 0 and only of done repeating nodes. Units are of known nodes that the player does not hold, or done repeating ones, each below what the next level takes; the banked clock is finite and not negative; the settle clock is finite, not negative and not past the saved play clock |
 | craft queue | a queued `Ship` step names a ship recipe the player's saved research runs on board |
 
 So a world saved with a mod that adds a node does not load without that

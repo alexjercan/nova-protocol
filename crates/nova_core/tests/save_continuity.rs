@@ -48,10 +48,10 @@ use nova_events::prelude::{EntityId, GeneratedBodyId, WorldExtentType};
 use nova_gameplay::prelude::{
     Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
     GameItems, GameMode, GameRecipes, GameResearchTree, GameStates, GameTradeProfiles, GoalRecord,
-    HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, PauseStates, PlayerFleetMarker,
-    PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType, ResearchNodeDesignId, RunCheats,
-    ShipCredits, ShipInventory, SpaceshipRootMarker, StationAssignment, StationMarker,
-    StationVisits,
+    HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, OwnedStationMarker, PauseStates,
+    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType,
+    ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory, SpaceshipRootMarker,
+    StationAssignment, StationMarker, StationVisits,
 };
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
 use nova_interface::{deals::ShipSwitchCommand, jobs::JobAcceptCommand};
@@ -73,7 +73,8 @@ use nova_world_base::prelude::{
     SavedInventoryActionType, SavedInventoryDraft, SavedInventoryPane, SavedInventorySideType,
     SavedJobsPane, SavedJobsPickType, SavedPaneType, SavedProductionPane, SavedResearchPane,
     SavedShipJobFilterType, SavedShipKeyType, SavedShipsPane, SavedSlotStateType,
-    SavedStationPickType, SavedStationsPane, SavedTableSort, WorldSaveSession, WorldSaveStatus,
+    SavedStationPickType, SavedStationsPane, SavedTableSort, StationLedgers, WorldSaveSession,
+    WorldSaveStatus,
 };
 
 /// One update: one fixed tick of the default 64 Hz loop, exact in binary.
@@ -1568,7 +1569,7 @@ struct BranchA {
 }
 
 /// The player's research: done, queue, kept units, banked seconds and
-/// site.
+/// settle clock.
 fn research_books(app: &App) -> PlayerResearch {
     app.world().resource::<PlayerResearch>().clone()
 }
@@ -1581,26 +1582,19 @@ fn research_command(app: &mut App, command: ResearchCommand) {
     app.update();
 }
 
-/// Queue three nodes the player is ready for at the owned start station
-/// `start`, the research site the buy made it and the Switch onto it left
-/// in place, run [`RESEARCH_RUN_UNITS`] units of the first, move the third
-/// First and Cancel the old head: the queue the Load must give back, with
-/// the whole unit the old head keeps and the new head's banked seconds.
-/// Disclosed fixture state: the Research packs in the station's hold.
+/// Queue three nodes the player is ready for while the player controls the
+/// owned start station `start`, run [`RESEARCH_RUN_UNITS`] units of the
+/// first from its hold, move the third First and Cancel the old head: the
+/// queue the Load must give back, with the whole unit the old head keeps
+/// and the new head's banked seconds. Disclosed fixture state: the Research
+/// packs in the controlled station's hold.
 ///
 /// Half a node is ten units or more, minutes of play; a unit and a quarter
 /// keep a whole unit across the Cancel and bank part of the next; the first
 /// save lands at about 31 s ([`STATION_SAVES`]).
 fn queue_research(app: &mut App, start: Entity) {
-    let id = app.world().resource::<OpenWorldSession>().start.id.clone();
     let pack = ItemDesignId::from("ResearchPack");
-    let research = research_books(app);
-    assert_eq!(
-        research.site,
-        Some(id),
-        "the bought start station is the research site, and the Switch onto it keeps it"
-    );
-    let held = research.held();
+    let held = research_books(app).held();
     let tree = app.world().resource::<GameResearchTree>();
     let ready: Vec<(ResearchNodeDesignId, f32)> = tree
         .iter()
@@ -1668,7 +1662,7 @@ fn queue_research(app: &mut App, start: Entity) {
     );
 }
 
-/// Units of the first queued node the start station runs before the move.
+/// Units of the first queued node the player runs before the move.
 const RESEARCH_RUN_UNITS: f64 = 1.25;
 
 /// The play clocks the controlled-station branch saves at, each at the
@@ -1982,7 +1976,7 @@ const SHIP_NAME: &str = "Kestrel";
 /// Branch A of a docked save: a New Game docked at its start station, with
 /// `station` the station made the player's, the control switched onto it,
 /// the station and the ship renamed, research queued, moved and cancelled
-/// at the station as the site ([`queue_research`]) and the station pushed off its post,
+/// from the controlled station's hold ([`queue_research`]) and the station pushed off its post,
 /// then a leave save at each of `saves` seconds of play or the first tick
 /// after, made while the ship is still docked (with `station`, the first
 /// while a miner holds its beam on its rock and the rest while the miner
@@ -2225,7 +2219,7 @@ fn a_loaded_save_keeps_the_controlled_station_drifting_and_its_research_queue() 
                 research_books(b),
                 research,
                 "the Load gives the same done set, queue order, kept units, banked seconds and \
-                 site one tick on"
+                 settle clock one tick on"
             );
         });
         let start_id = b.world().resource::<OpenWorldSession>().start.id.clone();
@@ -2258,4 +2252,215 @@ fn a_loaded_save_keeps_the_controlled_station_drifting_and_its_research_queue() 
             &digest_b,
         );
     }
+}
+
+/// The count of `pack` in the hold of `hull`.
+fn packs_in(app: &App, hull: Entity, pack: &ItemDesignId) -> u32 {
+    app.world().get::<ShipInventory>(hull).unwrap().count(pack)
+}
+
+/// The player's research and the count of `pack` in the controlled hold.
+fn research_and_packs(app: &mut App, pack: &ItemDesignId) -> (PlayerResearch, u32) {
+    let me = player(app).expect("the player controls a hull");
+    (research_books(app), packs_in(app, me, pack))
+}
+
+/// Disclosed fixture state: `count` of `pack` added to the hold of `hull`.
+fn give_packs(app: &mut App, hull: Entity, pack: &ItemDesignId, count: u32) {
+    app.world_mut()
+        .resource_scope(|world, items: Mut<GameItems>| {
+            world
+                .get_mut::<ShipInventory>(hull)
+                .unwrap()
+                .add(&items, pack, count);
+        });
+}
+
+/// A node the player is ready for that takes one `pack` a unit, and the
+/// play seconds of its unit.
+fn one_pack_node(app: &App, pack: &ItemDesignId) -> (ResearchNodeDesignId, f64) {
+    let research = research_books(app);
+    let held = research.held();
+    let tree = app.world().resource::<GameResearchTree>();
+    let node = tree
+        .iter()
+        .find(|node| {
+            !held.contains(&node.id)
+                && node.needs.iter().all(|need| held.contains(need))
+                && node.packs.len() == 1
+                && node.packs.get(pack) == Some(&1)
+        })
+        .expect("the player is ready for a node of one pack a unit");
+    (node.id.clone(), research.unit_secs(tree, node))
+}
+
+#[test]
+fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time() {
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let loads = root.path().join("loads");
+    let pack = ItemDesignId::from("ResearchPack");
+
+    let mut a = boot();
+    new_game(&mut a, &worlds);
+    update_until(&mut a, "the armed world", |app| {
+        armed(app) && player(app).is_some()
+    });
+    play_to(&mut a, 2.0);
+    let me = player(&mut a).unwrap();
+    a.world_mut().trigger(DockingReleaseRequest { entity: me });
+    play(&mut a, 120);
+    let owned = a
+        .world_mut()
+        .query_filtered::<(), With<OwnedStationMarker>>()
+        .iter(a.world())
+        .count();
+    assert!(
+        a.world().get::<DockedShip>(me).is_none()
+            && owned == 0
+            && a.world().resource::<StationLedgers>().is_empty(),
+        "the player flies undocked and owns no station"
+    );
+
+    let (id, unit) = one_pack_node(&a, &pack);
+    give_packs(&mut a, me, &pack, 2);
+
+    // The interface holds the play clock: the queue takes the press and
+    // banks nothing until it closes.
+    pause(&mut a, true);
+    let opened = play_seconds(&a);
+    research_command(&mut a, ResearchCommand::Research { node: id.clone() });
+    play(&mut a, 30);
+    let (research, packs) = research_and_packs(&mut a, &pack);
+    assert!(
+        research.queue == [id.clone()]
+            && research.banked_seconds == 0.0
+            && play_seconds(&a) == opened
+            && packs == 2,
+        "Research queues from the open interface and banks no time: {research:?}, {packs} packs"
+    );
+    pause(&mut a, false);
+    let started = play_seconds(&a);
+    play_to(&mut a, started + 1.5 * unit);
+    let (research, packs) = research_and_packs(&mut a, &pack);
+    assert!(
+        research.units.get(&id) == Some(&1) && packs == 1 && research.banked_seconds > 0.0,
+        "after the interface closes the head runs a unit on the play clock and pays one pack \
+         from the controlled hold: {research:?}, {packs} packs"
+    );
+
+    pause(&mut a, true);
+    let saved_at = leave_save(&mut a);
+    copy_world(&worlds.join("continuity"), &loads.join("continuity"));
+    let (saved, saved_packs) = research_and_packs(&mut a, &pack);
+    assert_eq!(
+        saved.settled_at, saved_at,
+        "the save holds the settle clock"
+    );
+    a.world_mut()
+        .resource_mut::<NextState<PauseStates>>()
+        .set(PauseStates::Unpaused);
+    play_to(&mut a, saved_at + 2.0 * unit);
+    pause(&mut a, true);
+    let compare = play_seconds(&a);
+    let (after_a, packs_a) = research_and_packs(&mut a, &pack);
+    assert!(
+        after_a.units.get(&id) == Some(&2) && packs_a == 0 && after_a.banked_seconds == 0.0,
+        "the second unit pays the last pack, then the head waits and banks nothing: \
+         {after_a:?}, {packs_a} packs"
+    );
+
+    let own = tempfile::tempdir().unwrap();
+    copy_world(&loads.join("continuity"), &own.path().join("continuity"));
+    let mut b = boot();
+    load_game(&mut b, own.path(), "continuity");
+    update_until(&mut b, "the loaded world playing", |app| {
+        armed(app) && player(app).is_some() && play_seconds(app) > saved_at
+    });
+    let (loaded, loaded_packs) = research_and_packs(&mut b, &pack);
+    assert!(
+        loaded.queue == saved.queue
+            && loaded.units == saved.units
+            && loaded_packs == saved_packs
+            && loaded.settled_at == play_seconds(&b)
+            && loaded.banked_seconds == saved.banked_seconds + STEP.as_secs_f64(),
+        "the Load banks one tick past the save, no more: {saved:?} saved, {loaded:?} loaded"
+    );
+    // The pause takes one more tick, as it did in A.
+    let last = compare - STEP.as_secs_f64();
+    update_until(&mut b, "the compare clock", |app| play_seconds(app) >= last);
+    pause(&mut b, true);
+    assert_eq!(play_seconds(&b), compare);
+    assert_eq!(
+        research_and_packs(&mut b, &pack),
+        (after_a, packs_a),
+        "the loaded world researches and pays as the world that never exited"
+    );
+}
+
+#[test]
+fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controlled_hold() {
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let pack = ItemDesignId::from("ResearchPack");
+
+    let mut a = boot();
+    new_game(&mut a, &worlds);
+    update_until(&mut a, "the armed world", |app| {
+        armed(app) && player(app).is_some()
+    });
+    play_to(&mut a, 4.0);
+    let ship = player(&mut a).unwrap();
+    let start = start_station(&mut a);
+    // A New Game starts docked at its start station, so the Switch rule
+    // holds. Disclosed fixture state: the buy's world change
+    // (`owned_station`).
+    a.world_mut().entity_mut(start).insert(owned_station());
+    a.update();
+    let (id, unit) = one_pack_node(&a, &pack);
+    give_packs(&mut a, ship, &pack, 2);
+    give_packs(&mut a, start, &pack, 2);
+    research_command(&mut a, ResearchCommand::Research { node: id.clone() });
+    let started = play_seconds(&a);
+    play_to(&mut a, started + 1.5 * unit);
+    let before = research_books(&a);
+    assert!(
+        before.units.get(&id) == Some(&1)
+            && before.banked_seconds > 0.0
+            && packs_in(&a, ship, &pack) == 1
+            && packs_in(&a, start, &pack) == 2,
+        "the ship pays the first unit and the head banks part of the next: {before:?}"
+    );
+
+    a.world_mut()
+        .resource_mut::<Messages<ShipSwitchCommand>>()
+        .write(ShipSwitchCommand { target: start });
+    update_until(&mut a, "the Switch onto the start station", |app| {
+        player(app) == Some(start)
+    });
+    let switched = research_books(&a);
+    assert!(
+        switched.queue == before.queue
+            && switched.units == before.units
+            && switched.banked_seconds >= before.banked_seconds
+            && packs_in(&a, ship, &pack) == 1
+            && packs_in(&a, start, &pack) == 2,
+        "the Switch keeps the queue, the units and the banked time and pays nothing: \
+         {before:?} before, {switched:?} after"
+    );
+
+    let ends = play_seconds(&a) + unit - switched.banked_seconds;
+    play_to(&mut a, ends + 0.25 * unit);
+    let after = research_books(&a);
+    assert!(
+        after.units.get(&id) == Some(&2)
+            && packs_in(&a, ship, &pack) == 1
+            && packs_in(&a, start, &pack) == 1,
+        "the unit that ends after the Switch pays one pack from the start station's hold, \
+         none from the ship's: {after:?}, ship {}, station {}",
+        packs_in(&a, ship, &pack),
+        packs_in(&a, start, &pack)
+    );
 }

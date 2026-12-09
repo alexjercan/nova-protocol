@@ -1,12 +1,10 @@
 //! The TAB interface's Research pane: the player's research tree, queue and
-//! detail ([`PlayerResearch`]), run at the research site the site select
-//! picks.
+//! detail ([`PlayerResearch`]). The queue is global: it runs on the play
+//! clock docked or not, with or without an owned station, and pays each
+//! unit from the controlled hull's hold. The pane opens over a paused
+//! world, so the queue it changes runs once the interface closes.
 //!
-//! The page splits into the tree panel and the detail panel. The tree panel
-//! head holds the site select: the docked owned station first, then the
-//! owned stations in Stations list order, each named with its tier. A pick
-//! moves the site ([`ResearchCommand::Site`]); the hull the player flies,
-//! the dock and the station another pane shows never move it. The
+//! The page splits into the tree panel and the detail panel. The
 //! tree reads left to right (`tree`): a column per tier and depth under the
 //! tier heads, and a link from each need into each node that needs it. A
 //! node chip carries its state (Done, Running, Blocked, Queued n, Ready,
@@ -25,15 +23,13 @@
 //! A click on a node picks it ([`ResearchRuntime::picked`]); a click on the
 //! picked node clears the pick. A double click on a node picks it and starts
 //! it as its Research verb does, and does nothing more on a node whose
-//! detail offers no Research verb. The detail panel shows the research at
-//! the site: its tier, the Bonuses there and the packs the queue needs
-//! against its hold. A picked node's detail holds the only verbs (`detail`):
+//! detail offers no Research verb. The detail panel shows the player's
+//! research: the Bonuses and the packs the queue needs against the
+//! controlled hull's hold. A picked node's detail holds the only verbs (`detail`):
 //! Research or Cancel at the end of the share bar, and First, Up and Down
 //! for a queued node.
 //!
-//! The books of every owned station settle each time the pane opens. Each
-//! frame
-//! [`update_research_view`] rebuilds the head, the tree or the detail only
+//! Each frame [`update_research_view`] rebuilds the head, the tree or the detail only
 //! where its part changed; [`sync_research_runs`] moves the bars, shares
 //! and times of the running unit in place between rebuilds.
 //!
@@ -41,8 +37,8 @@
 //!
 //! | Module | Concern |
 //! | --- | --- |
-//! | `view` | The node states and the research at the site. |
-//! | `detail` | The detail panel: the research at the site or the picked node's. |
+//! | `view` | The node states and the player's research. |
+//! | `detail` | The detail panel: the player's research or the picked node's. |
 //! | `tree` | Where the tree draws each chip and each needs link. |
 
 mod detail;
@@ -52,7 +48,6 @@ mod tree;
 mod view;
 
 use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
-use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
@@ -61,14 +56,10 @@ use nova_ui::{
     theme::{UiColorType, BORDER_W},
     widget::DoubleClick,
 };
-use nova_world_base::prelude::{ResearchCommand, StationLedgerCommand};
+use nova_world_base::prelude::ResearchCommand;
 
 pub(crate) use self::{detail::*, tree::*, view::*};
-use crate::{
-    pane::{interface_shown, InterfacePaneType},
-    ships::close_pane_popups,
-    terminal::NovaOsCloseTransition,
-};
+use crate::{pane::InterfacePaneType, ships::close_pane_popups};
 
 /// Glob-import surface: `use nova_interface::research::prelude::*`.
 pub mod prelude {
@@ -76,7 +67,7 @@ pub mod prelude {
         detail::{RESEARCH_CANCEL, RESEARCH_DOWN, RESEARCH_FIRST, RESEARCH_START, RESEARCH_UP},
         view::NodeStateType,
         ResearchRuntime, RESEARCH_DETAIL, RESEARCH_NODE_PREFIX, RESEARCH_PANE, RESEARCH_QUEUE,
-        RESEARCH_QUEUE_PREFIX, RESEARCH_STATION_SELECT, RESEARCH_TREE, RESEARCH_TREE_VIEW,
+        RESEARCH_QUEUE_PREFIX, RESEARCH_TREE, RESEARCH_TREE_VIEW,
     };
 }
 
@@ -85,9 +76,6 @@ pub const RESEARCH_PANE: &str = "ResearchPane";
 
 /// The name of the Research detail panel.
 pub const RESEARCH_DETAIL: &str = "ResearchDetail";
-
-/// The name of the station select.
-pub const RESEARCH_STATION_SELECT: &str = "ResearchStationSelect";
 
 /// The name of the tree's canvas: the tier heads, the links and the chips.
 pub const RESEARCH_TREE: &str = "ResearchTree";
@@ -117,7 +105,7 @@ const NODE_COLUMNS: &[TableColumn] = &[
 /// The Research pane's state that outlives its body.
 #[derive(Resource, Debug, Default)]
 pub struct ResearchRuntime {
-    /// The picked node; `None` shows the research at the site.
+    /// The picked node; `None` shows the player's research.
     pub picked: Option<ResearchNodeDesignId>,
     /// The node the last click landed on, for a double click.
     pub(crate) click: DoubleClick<ResearchNodeDesignId>,
@@ -126,19 +114,11 @@ pub struct ResearchRuntime {
 }
 
 impl ResearchRuntime {
-    /// Show the research at the site with nothing picked, from a link on
+    /// Show the player's research with nothing picked, from a link on
     /// another page.
     pub fn show(&mut self) {
         self.picked = None;
     }
-}
-
-/// The head as last built: the select's stations and labels, and the
-/// site.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct HeadView {
-    pub(crate) stations: Vec<(GeneratedBodyId, String)>,
-    pub(crate) at: usize,
 }
 
 /// The head, the tree and the detail, as last built.
@@ -147,8 +127,8 @@ pub(crate) struct ResearchView {
     /// The body the parts were built into: a body rebuilt in one frame
     /// holds none of them.
     pub(crate) body: Option<Entity>,
-    pub(crate) head: Option<HeadView>,
-    pub(crate) tree: Option<(Option<StationResearchView>, Option<ResearchNodeDesignId>)>,
+    pub(crate) head: bool,
+    pub(crate) tree: Option<(Option<PlayerResearchView>, Option<ResearchNodeDesignId>)>,
     pub(crate) detail: Option<Option<ResearchDetailView>>,
 }
 
@@ -206,13 +186,12 @@ pub(crate) struct ResearchBar(pub(crate) ResearchNodeDesignId);
 #[derive(Component, Clone, Debug)]
 pub(crate) struct ResearchPercent(pub(crate) ResearchNodeDesignId);
 
-/// A node's work left at the site, written in place by
-/// [`sync_research_runs`] on the Research pane and the Stations hub.
+/// A node's work left, written in place by [`sync_research_runs`].
 #[derive(Component, Clone, Debug)]
 pub(crate) struct ResearchLeft(pub(crate) ResearchNodeDesignId);
 
-/// The whole queue's time left at the site, written in place by
-/// [`sync_research_runs`] on the Research pane and the Stations hub.
+/// The whole queue's time left, written in place by
+/// [`sync_research_runs`].
 #[derive(Component, Clone, Debug)]
 pub(crate) struct ResearchQueueTime;
 
@@ -301,19 +280,13 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
         });
 }
 
-/// Read the player's research at the site, settle the books on open, and
-/// rebuild the head, the tree and the detail where their part changed.
+/// Read the player's research and rebuild the head, the tree and the
+/// detail where their part changed.
 #[expect(clippy::type_complexity, reason = "the containers in one set")]
 pub(crate) fn update_research_view(
     mut commands: Commands,
     reads: ResearchReads,
     mut runtime: ResMut<ResearchRuntime>,
-    (pause, close, pane): (
-        Res<State<PauseStates>>,
-        Res<NovaOsCloseTransition>,
-        Res<InterfacePaneType>,
-    ),
-    mut settle: MessageWriter<StationLedgerCommand>,
     mut q_parts: ParamSet<(
         Query<Entity, With<ResearchHead>>,
         Query<Entity, With<ResearchTreeScroll>>,
@@ -321,11 +294,8 @@ pub(crate) fn update_research_view(
         Query<(Entity, &mut Node), With<ResearchQueueOverlay>>,
     )>,
     q_queue: Query<&ScrollPosition, With<ResearchQueueScroll>>,
-    mut was_open: Local<bool>,
 ) {
-    let open = interface_shown(&pause, &close) && *pane == InterfacePaneType::Research;
     let Ok(head) = q_parts.p0().single() else {
-        *was_open = false;
         runtime.view = ResearchView::default();
         return;
     };
@@ -335,16 +305,6 @@ pub(crate) fn update_research_view(
             ..default()
         };
     }
-    let owned = reads.owned();
-    let docked = reads.docked();
-    if open && !*was_open {
-        for station in &owned {
-            settle.write(StationLedgerCommand::Settle {
-                station: station.clone(),
-            });
-        }
-    }
-    *was_open = open;
     let runtime = &mut *runtime;
     let shown = reads.view();
     if runtime
@@ -354,16 +314,12 @@ pub(crate) fn update_research_view(
     {
         runtime.picked = None;
     }
-    let site = reads.research().and_then(|research| research.site.clone());
-    let head_view = head_view(&reads, docked.as_ref(), &owned, site.as_ref());
-    if runtime.view.head.as_ref() != Some(&head_view) {
+    if !runtime.view.head {
         commands.entity(head).despawn_children();
         commands.entity(head).with_children(|head| {
-            spawn_block_header(head, "Research", "", |slot| {
-                spawn_station_select(slot, &head_view)
-            });
+            head.spawn(block_header("Research", ""));
         });
-        runtime.view.head = Some(head_view);
+        runtime.view.head = true;
     }
     let progress = reads.head_progress();
     let tree = (shown.clone(), runtime.picked.clone());
@@ -422,67 +378,16 @@ pub(crate) fn update_research_view(
     }
 }
 
-/// The head: the site select's options, the docked owned station first,
-/// and the site.
-fn head_view(
-    reads: &ResearchReads,
-    docked: Option<&GeneratedBodyId>,
-    owned: &[GeneratedBodyId],
-    site: Option<&GeneratedBodyId>,
-) -> HeadView {
-    let stations: Vec<(GeneratedBodyId, String)> = select_order(docked, owned)
-        .into_iter()
-        .filter_map(|id| {
-            let view = reads.site_view(&id)?;
-            let label = format!("{} {}", view.name, view.tier.tag());
-            Some((id, label))
-        })
-        .collect();
-    let at = site
-        .and_then(|site| stations.iter().position(|(id, _)| id == site))
-        .unwrap_or(0);
-    HeadView { stations, at }
-}
-
-/// Fill the head's slot: the site select. A pick moves the site.
-fn spawn_station_select(slot: &mut ChildSpawnerCommands, view: &HeadView) {
-    if view.stations.is_empty() {
-        return;
-    }
-    slot.spawn(head_label("Site"));
-    let stations: Vec<GeneratedBodyId> = view.stations.iter().map(|(id, _)| id.clone()).collect();
-    slot.spawn((
-        Name::new(RESEARCH_STATION_SELECT),
-        select_row(
-            view.stations
-                .iter()
-                .map(|(_, label)| label.clone())
-                .collect(),
-            view.at,
-            MENU_POPUP_Z,
-        ),
-    ))
-    .observe(
-        move |change: On<SelectChanged>, mut site: MessageWriter<ResearchCommand>| {
-            if let Some(station) = stations.get(change.chosen) {
-                site.write(ResearchCommand::Site {
-                    station: station.clone(),
-                });
-            }
-        },
-    );
-}
-
 /// The tree: the tier heads, the needs links, then the node chips, laid
 /// out by `layout` on a canvas, then the clearance under it.
 ///
-/// The links go under the chips: a link that crosses a column runs behind
-/// its chips. Links of the picked node go last, so they stay whole where
-/// links share a gap: into it in the accent tone, out of it in the nav tone.
-/// A link from a held need is brighter than one from a need not held.
+/// The links go under the chips. Links of the picked node go last, so they
+/// stay whole where links cross: into it in the accent tone, out of it in the
+/// nav tone. A link from a held need is brighter than one from a need not
+/// held.
 fn spawn_tree(
     scroll: &mut ChildSpawnerCommands,
-    view: &StationResearchView,
+    view: &PlayerResearchView,
     layout: &TreeLayout,
     picked: Option<&ResearchNodeDesignId>,
     progress: f32,
@@ -562,7 +467,7 @@ fn spawn_tree(
 /// block rule.
 fn spawn_tier_head(
     canvas: &mut ChildSpawnerCommands,
-    view: &StationResearchView,
+    view: &PlayerResearchView,
     layout: &TreeLayout,
     head: &TreeHead,
 ) {
@@ -678,7 +583,7 @@ fn spawn_node_chip(
 /// in rows that wrap and scroll from `y`. The chips are the count.
 fn spawn_queue(
     overlay: &mut ChildSpawnerCommands,
-    view: &StationResearchView,
+    view: &PlayerResearchView,
     picked: Option<&ResearchNodeDesignId>,
     progress: f32,
     y: f32,
@@ -771,8 +676,8 @@ pub(crate) fn percent_done(fraction: f32) -> String {
     format!("{} %", (fraction * 100.0).floor().clamp(0.0, 100.0) as u32)
 }
 
-/// Move each bar, share and time of the running unit at the site in place:
-/// they move every frame, and a rebuild would drop a press.
+/// Move each bar, share and time of the running unit in place: they move
+/// every frame, and a rebuild would drop a press.
 #[expect(clippy::type_complexity, reason = "the moving parts in one set")]
 pub(crate) fn sync_research_runs(
     reads: ResearchReads,
@@ -788,26 +693,14 @@ pub(crate) fn sync_research_runs(
     q_card: Query<&ResearchCard>,
     mut q_arrow: Query<&mut RecipeArrow>,
 ) {
-    // The pane's tree holds the view at the site while the pane is up;
-    // the Stations hub alone builds it here, once per frame.
-    let fresh;
-    let view = match runtime
+    // The pane's tree holds the view while the pane is up.
+    let Some(view) = runtime
         .view
         .tree
         .as_ref()
         .and_then(|(view, _)| view.as_ref())
-    {
-        Some(view) => view,
-        None => {
-            if q_texts.p1().is_empty() && q_texts.p2().is_empty() {
-                return;
-            }
-            let Some(view) = reads.view() else {
-                return;
-            };
-            fresh = view;
-            &fresh
-        }
+    else {
+        return;
     };
     let progress = reads.head_progress();
     for (ResearchBar(id), mut bar) in &mut q_bars {
@@ -1003,7 +896,6 @@ pub(crate) struct ResearchPanePlugin;
 impl Plugin for ResearchPanePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ResearchRuntime>();
-        app.add_message::<StationLedgerCommand>();
         app.add_message::<ResearchCommand>();
         app.add_observer(on_tree_drag_end);
         app.add_systems(

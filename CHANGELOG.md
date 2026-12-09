@@ -60,7 +60,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, Dock at an owned station, and a hired escort's Repeat and Dismiss. A save keeps each order and dock.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
-- Research is yours: one saved queue spends craft-only packs from one owned station's hold, the site; done nodes give every owned station sections, recipes and bonuses, never its tier.
+- Research is yours: one saved queue runs anywhere on the play clock, paid in packs from the controlled hull's hold; done nodes give every owned station sections, recipes, bonuses, never tier.
 - III+ research repeats: each level takes 5 more units, so more packs and time. A save keeps your levels, and the pane shows them. A generated station holds one level.
 - Research Speed I, II and III+ cut your research unit time, to no less than 50%. Craft Speed I, II and III+ cut Production batch time, to no less than 40%.
 - Ammo time I, II and III+ cut ammo craft time, never reload, to no less than 40%. Storage I and II add 25% storage each; Storage III+ adds 5% a level.
@@ -220,11 +220,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ships pane: Assignment homes a ship you own or hire at an owned station or sets Follow; homed, it takes a Job. A trader sets its station's Trade targets; a removed item is never traded.
 - **(breaking)** Ships pane: Mine starts on Nearest; a miner's Ore picks Nearest or one ore in reach, each in its own colour. A picked ore is the only one cut, and none left idles it. Saves keep Ore.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
-- Stations pane: the docked station, then yours. An owned one moves credits In or Out from anywhere, buys slots, lists its slots, research queue, stock and ships, and Shows on map. Buy station docked.
+- Stations pane: the docked station, then yours. An owned one moves credits In or Out from anywhere, buys slots, lists its slots, stock and ships, and Shows on map. Buy station docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input, time left. An empty slot lists recipes as icon rows, locked dim; a set one shows its name and Stop.
 - Production pane: a `+` row arms a slot buy; Confirm or a second click buys it if slot, price and balance still match. Esc, Cancel, another button, pane switch or close cancels it.
-- Research pane: your tree, a line per need, panned both ways; a Queue overlay in the tree's node style; a Site select. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
-- Stations hub Research section with Show in Research, and a Map Open in Research row for an owned station: each opens Research. The hub lists the queue at the site.
+- Research pane: your tree, a line per need, panned both ways; a Queue overlay in the tree's node style. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
+- A Map Open in Research row for an owned station opens Research. The Stations hub shows an owned station's own Craft tier.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory Items view: your ship and a Target table: Market, Storage, own ships, owned stations. Sell and Buy only with a partner you do not own, else Give and Take. No pick shows the hold.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.
