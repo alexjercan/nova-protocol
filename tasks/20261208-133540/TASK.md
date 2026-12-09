@@ -20,6 +20,9 @@
 - Set Basic, Advanced and Expert research packs to 1 kg each for now. This is
   a gameplay change. Do not rebalance other items or research costs.
 
+- Show a HUD notification when research completes, using the same notice
+  pattern as Craft.
+
 ## Delivery and proof
 
 - Audit Research labels, details, effects and queue gestures. Review icon
@@ -29,6 +32,9 @@
 - Verify several node states, effect types and pack tooltips in-game. Check
   that a single click does not cancel, a double-click cancels the intended
   queued entry, and the node's existing double-click behavior is unchanged.
+- Match Craft's completion notice timing and presentation. Verify a completed
+  research order shows one notice naming the research. Partial progress,
+  cancellation and loading completed research must not replay it.
 - Verify all three authored packs weigh 1 kg and that hold accounting uses
   the new mass. Provide an HTML report with inspected isolated 1920x1080 game
   images and focused checks. Do not use the owner's display.
