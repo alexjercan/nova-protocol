@@ -231,7 +231,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Stations pane: the docked station, then yours. An owned one moves credits In or Out from anywhere, buys slots, lists its slots, stock and ships, and Shows on map. Buy station docked.
 - Production pane: every slot of your stations on one table, with state, progress, missing input, time left. An empty slot lists recipes as icon rows, locked dim; a set one shows its name and Stop.
 - Production pane: a `+` row arms a slot buy; Confirm or a second click buys it if slot, price and balance still match. Esc, Cancel, another button, pane switch or close cancels it.
-- Research pane: your tree, a line per need, panned both ways; a Queue overlay in the tree's node style. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
+- Research pane: your tree, a separate line per need, panned by drag or scrollbar; a Queue overlay in node style. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
 - A Map Open in Research row for an owned station opens Research. The Stations hub shows an owned station's own Craft tier.
 - Factions pane, the 8th tab: each civilization you have met with its standing, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.

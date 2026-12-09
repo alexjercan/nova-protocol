@@ -199,12 +199,40 @@ pub fn scroll_bar() -> impl Bundle {
     )
 }
 
-/// Marks a [`scroll_bar`]'s track, so the reconciler paints it and repaints it
+/// A horizontal scrollbar that drags `target` across, spawned as its own
+/// strip, usually under the target.
+///
+/// `target` must scroll on x and hold its [`ScrollPosition`]; the bar writes
+/// only its x, and only on a press or a drag of the bar. The bar takes no
+/// wheel: the target's owner keeps the wheel and any pan. Always drawn, as
+/// [`scroll_bar`] is: the thumb fills the track while there is nothing to
+/// scroll.
+pub fn scroll_bar_x(target: Entity) -> impl Bundle {
+    (
+        ThemedScrollBar,
+        Scrollbar::new(target, ControlOrientation::Horizontal, MIN_THUMB),
+        Node {
+            height: px(BAR_W),
+            align_self: AlignSelf::Stretch,
+            flex_shrink: 0.0,
+            margin: UiRect::top(px(GAP_S)),
+            ..default()
+        },
+        BackgroundColor(Color::NONE),
+        children![(
+            ThemedScrollThumb,
+            ScrollbarThumb::default(),
+            BackgroundColor(Color::NONE),
+        )],
+    )
+}
+
+/// Marks a [`scroll_bar`]'s or a [`scroll_bar_x`]'s track, so the reconciler paints it and repaints it
 /// live on a theme change.
 #[derive(Component)]
 pub struct ThemedScrollBar;
 
-/// Marks a [`scroll_bar`]'s thumb.
+/// Marks a [`scroll_bar`]'s or a [`scroll_bar_x`]'s thumb.
 #[derive(Component)]
 pub struct ThemedScrollThumb;
 

@@ -218,6 +218,7 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
                             ..default()
                         },
                     ));
+                    let mut tree = Entity::PLACEHOLDER;
                     panel
                         .spawn((
                             Name::new("ResearchTreeArea"),
@@ -229,23 +230,25 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
                             },
                         ))
                         .with_children(|area| {
-                            area.spawn((
-                                ResearchTreeScroll,
-                                ResearchScroll,
-                                ResearchTreeDrag::default(),
-                                Name::new(RESEARCH_TREE_VIEW),
-                                Node {
-                                    width: percent(100),
-                                    height: percent(100),
-                                    flex_direction: FlexDirection::Column,
-                                    align_items: AlignItems::FlexStart,
-                                    overflow: Overflow::scroll(),
-                                    ..default()
-                                },
-                                ScrollPosition::default(),
-                                Hovered::default(),
-                            ))
-                            .observe(on_tree_drag);
+                            tree = area
+                                .spawn((
+                                    ResearchTreeScroll,
+                                    ResearchScroll,
+                                    ResearchTreeDrag::default(),
+                                    Name::new(RESEARCH_TREE_VIEW),
+                                    Node {
+                                        width: percent(100),
+                                        height: percent(100),
+                                        flex_direction: FlexDirection::Column,
+                                        align_items: AlignItems::FlexStart,
+                                        overflow: Overflow::scroll(),
+                                        ..default()
+                                    },
+                                    ScrollPosition::default(),
+                                    Hovered::default(),
+                                ))
+                                .observe(on_tree_drag)
+                                .id();
                             area.spawn((
                                 ResearchQueueOverlay,
                                 Name::new(RESEARCH_QUEUE),
@@ -268,6 +271,8 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
                                 ThemedBorder::new(UiColorType::Border),
                             ));
                         });
+                    // Under the area, so the Queue overlay never covers it.
+                    panel.spawn((Name::new("ResearchTreeBar"), scroll_bar_x(tree)));
                 });
             split.spawn((
                 ResearchDetail,

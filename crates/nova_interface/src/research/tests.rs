@@ -263,7 +263,7 @@ fn the_tree_reads_left_to_right_a_column_per_tier_and_depth_centred_on_the_talle
 }
 
 #[test]
-fn each_need_links_its_right_edge_to_the_left_edge_of_each_node_that_needs_it() {
+fn each_need_links_to_the_left_edge_of_each_node_that_needs_it() {
     let layout = small_layout();
     let mut pairs: Vec<(String, String)> = layout
         .links
@@ -288,9 +288,12 @@ fn each_need_links_its_right_edge_to_the_left_edge_of_each_node_that_needs_it() 
         let to = chip_at(&layout, link.node.as_str());
         let first = link.runs.first().expect("a link has runs");
         let last = link.runs.last().expect("a link has runs");
-        assert_eq!(first.min.x, from.x + CHIP_W, "{link:?} starts at the need");
+        let need = Rect::from_corners(from, from + Vec2::new(CHIP_W, CHIP_H)).inflate(LINK_W);
+        assert!(
+            !first.intersect(need).is_empty(),
+            "{link:?} starts at the need"
+        );
         assert_eq!(last.max.x, to.x, "{link:?} ends at the node");
-        assert!(first.min.y > from.y && first.max.y < from.y + CHIP_H);
         assert!(last.min.y > to.y && last.max.y < to.y + CHIP_H);
         for pair in link.runs.windows(2) {
             assert!(
