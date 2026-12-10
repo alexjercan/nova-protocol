@@ -177,8 +177,8 @@ fn craft_app() -> App {
     app
 }
 
-/// The Craft rows as drawn: the name and the hover's first line, the first
-/// input.
+/// The Craft rows as drawn: the name and the first input of the hover's
+/// recipe.
 fn rows(world: &mut World) -> Vec<(String, String)> {
     let table = named(world, CRAFT_RECIPES);
     let mut rows = Vec::new();
@@ -188,14 +188,23 @@ fn rows(world: &mut World) -> Vec<(String, String)> {
             .is_some_and(|name| name.starts_with("CraftRow-"))
         {
             let texts = texts_of(world, child);
-            let hover = world
-                .get::<Tooltip>(child)
-                .expect("a Craft row has a hover");
-            let first = hover.0.lines().next().unwrap_or_default().to_string();
+            let step = hovered_recipe(world, child);
+            let first = format!("{} x{}", step.needs[0].name, step.needs[0].need);
             rows.push((texts[0].clone(), first));
         }
     }
     rows
+}
+
+/// The recipe in the hover of the Craft row `row`.
+fn hovered_recipe(world: &World, row: Entity) -> RecipeChainStep {
+    world
+        .get::<TooltipCard>(row)
+        .expect("a Craft row has a hover")
+        .blocks[0]
+        .recipe
+        .clone()
+        .expect("a Craft row's hover shows its recipe")
 }
 
 /// Every text under `root`, depth first.
@@ -347,10 +356,23 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
     let world = app.world_mut();
     let row = named(world, &craft_row_name(&station_steel().id));
     assert_eq!(texts_of(world, row), ["Steel", "x1"]);
+    let hover = world.get::<TooltipCard>(row).expect("a Craft row hovers");
+    assert_eq!(hover.blocks[0].tag, "T2");
     assert_eq!(
-        world.get::<Tooltip>(row).map(|hover| hover.0.as_str()),
-        Some("Iron plate x2\nGraphite x1\nTime  12 s\nTier  T2\nCost  8 cr")
+        (
+            hover.blocks[0].rows[0].value.as_str(),
+            hover.blocks[0].rows[0].unit.as_str()
+        ),
+        ("8", "cr, fees 8")
     );
+    let step = hovered_recipe(world, row);
+    let needs: Vec<(&str, u32)> = step
+        .needs
+        .iter()
+        .map(|need| (need.name.as_str(), need.need))
+        .collect();
+    assert_eq!(needs, [("Iron plate", 2), ("Graphite", 1)]);
+    assert_eq!(step.over, "12 s");
     assert_eq!(world.resource::<CraftRuntime>().max_batches, 1);
     let make = named(world, CRAFT_BUTTON);
     assert_eq!(world.get::<VerbGate>(make), Some(&VerbGate::Ready));

@@ -19,7 +19,7 @@ use nova_ship::prelude::{
 };
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{AmountSlider, Select, SliderBlock, VerbGate},
+    prelude::{AmountSlider, Select, SliderBlock, TooltipCard, VerbGate},
     theme::UiColorType,
     widget::ThemedText,
 };
@@ -1448,12 +1448,11 @@ fn target_head(world: &mut World) -> Vec<String> {
 }
 
 /// The hover of the row of `item` on `side`.
-fn row_hover(world: &mut World, side: &InventorySideType, item: &ItemDesignId) -> String {
+fn row_hover(world: &mut World, side: &InventorySideType, item: &ItemDesignId) -> TooltipCard {
     let row = named(world, &row_name(side, item));
     world
-        .get::<nova_ui::widget::Tooltip>(row)
+        .get::<TooltipCard>(row)
         .expect("an item row has a hover")
-        .0
         .clone()
 }
 
@@ -1530,11 +1529,18 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
         ["Hull plate".to_string(), "x40".to_string()]
     );
     let hover = row_hover(world, &InventorySideType::Partner, &plate);
-    let labels: Vec<&str> = hover
-        .lines()
-        .map(|line| line.split("  ").next().unwrap_or_default())
+    let blocks: Vec<(&str, Vec<&str>)> = hover
+        .blocks
+        .iter()
+        .map(|block| {
+            let labels = block.rows.iter().map(|row| row.label.as_str()).collect();
+            (block.title.as_str(), labels)
+        })
         .collect();
-    assert_eq!(labels, ["Weight", "Price", "vs Ref"], "{hover}");
+    assert_eq!(
+        blocks,
+        [("Target", vec![]), ("Market price", vec!["Buy at"])]
+    );
 
     click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
     let world = rig.app.world_mut();

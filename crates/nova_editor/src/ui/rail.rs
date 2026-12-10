@@ -8,7 +8,10 @@ use bevy::{
     ui_widgets::{observe, Button},
 };
 use nova_ui::{
-    prelude::{icon_button, panel, IconButtonType, ThemedButton, UiText, CLOSE_GLYPH},
+    prelude::{
+        icon_button, text, tooltip_frame, IconButtonType, TextRole, ThemedButton, UiText,
+        CLOSE_GLYPH,
+    },
     theme,
     theme::{density, UiColorType},
     widget::{
@@ -360,34 +363,16 @@ pub(crate) fn scene_tooltip() -> impl Bundle {
             border: UiRect::all(px(theme::BORDER_W)),
             ..default()
         },
-        ThemedRadius::control(),
-        panel(),
+        tooltip_frame(),
         children![
-            (
-                Name::new("Scene Row Hint Kind"),
-                UiText,
-                Text::new(""),
-                TextFont {
-                    font_size: FontSize::Px(10.0),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::TextMuted),
-            ),
+            (Name::new("Scene Row Hint Kind"), text("", TextRole::Label),),
             (
                 Name::new("Scene Row Hint Id"),
-                UiText,
-                Text::new(""),
+                text("", TextRole::Body),
                 TextLayout {
                     linebreak: LineBreak::AnyCharacter,
                     ..default()
                 },
-                TextFont {
-                    font_size: FontSize::Px(12.0),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::Text),
             )
         ],
     )

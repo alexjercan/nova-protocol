@@ -29,9 +29,9 @@ use nova_ship::prelude::{GameSections, WellTargetType};
 use nova_ui::{
     prelude::{
         button, panel, scroll_bar, scroll_column, scroll_row, scroll_viewport, segmented_container,
-        segmented_container_wrapping, segmented_option_fit, text_field, ButtonLabel, ButtonSpec,
-        ButtonVariant, Selected, TextFieldError, TextFieldFocused, TextFieldSpec,
-        TextFieldSubmitted, TextFieldValue, ThemedButton, UiText,
+        segmented_container_wrapping, segmented_option_fit, text, text_field, tooltip_frame,
+        ButtonLabel, ButtonSpec, ButtonVariant, Selected, TextFieldError, TextFieldFocused,
+        TextFieldSpec, TextFieldSubmitted, TextFieldValue, TextRole, ThemedButton, UiText,
     },
     theme,
     theme::{density, ActiveUiTheme, GameUiThemes, UiColorType, UiPalette},
@@ -1052,31 +1052,10 @@ pub(crate) fn inspector_tooltip() -> impl Bundle {
             border: UiRect::all(px(theme::BORDER_W)),
             ..default()
         },
-        ThemedRadius::control(),
-        panel(),
+        tooltip_frame(),
         children![
-            (
-                Name::new("Inspector Hint Title"),
-                UiText,
-                Text::new(""),
-                TextFont {
-                    font_size: FontSize::Px(10.0),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::TextMuted),
-            ),
-            (
-                Name::new("Inspector Hint Body"),
-                UiText,
-                Text::new(""),
-                TextFont {
-                    font_size: FontSize::Px(11.0),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::Text),
-            )
+            (Name::new("Inspector Hint Title"), text("", TextRole::Label),),
+            (Name::new("Inspector Hint Body"), text("", TextRole::Body),)
         ],
     )
 }
@@ -1091,7 +1070,9 @@ pub(crate) fn inspector_tooltip() -> impl Bundle {
 ///
 /// Positioned from the ROW's own laid-out box rather than from the pointer, so
 /// the hint sits still while the pointer moves along a row on its way to the
-/// box it came to type in.
+/// box it came to type in. A row in the upper half of the screen has the hint
+/// hang down from its top, and one in the lower half has it stand up from its
+/// bottom, so a long hint of a low row does not run off the screen.
 pub(crate) fn sync_inspector_tooltip(
     rows: Query<(&Hovered, &InspectorHint, &ComputedNode, &UiGlobalTransform)>,
     mut tooltips: Query<(&mut Node, &Children), With<InspectorTooltip>>,
@@ -1100,9 +1081,9 @@ pub(crate) fn sync_inspector_tooltip(
     ui_scale: Option<Res<UiScale>>,
 ) {
     // `Window::width` is before the UI scale and the row's box below is after
-    // it, so the width is divided to compare the two.
+    // it, so the size is divided to compare the two.
     let screen =
-        window.map_or(0.0, |window| window.width()) / ui_scale.map_or(1.0, |scale| scale.0);
+        window.map_or(Vec2::ZERO, |window| window.size()) / ui_scale.map_or(1.0, |scale| scale.0);
     let hovered = rows
         .iter()
         .find(|(hovered, _, computed, _)| hovered.get() && computed.size().x > 0.0);
@@ -1118,12 +1099,17 @@ pub(crate) fn sync_inspector_tooltip(
         let scale = computed.inverse_scale_factor();
         let row = Rect::from_center_size(transform.translation * scale, computed.size() * scale);
         let beside = row.max.x + HINT_GAP;
-        let left = if beside + HINT_W <= screen {
+        let left = if beside + HINT_W <= screen.x {
             px(beside)
         } else {
             px((row.min.x - HINT_W - HINT_GAP).max(0.0))
         };
-        let top = px(row.min.y);
+        // With no window to measure, the hint hangs down.
+        let (top, bottom) = if screen.y > 0.0 && row.center().y * 2.0 > screen.y {
+            (Val::Auto, px((screen.y - row.max.y).max(0.0)))
+        } else {
+            (px(row.min.y), Val::Auto)
+        };
         if node.display != Display::Flex {
             node.display = Display::Flex;
         }
@@ -1132,6 +1118,9 @@ pub(crate) fn sync_inspector_tooltip(
         }
         if node.top != top {
             node.top = top;
+        }
+        if node.bottom != bottom {
+            node.bottom = bottom;
         }
         for (index, wanted) in [hint.title.as_str(), hint.body.as_str()]
             .into_iter()

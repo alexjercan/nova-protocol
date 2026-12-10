@@ -46,13 +46,13 @@ pub mod prelude {
         slider_meter_color, slider_track, spawn_block, spawn_block_header, spawn_cascade, spawn_kv,
         spawn_kv_slot, spawn_popup, stat, stat_row, state_chip, swatch, tab, tab_padding,
         tab_strip, table_cell, table_row, tag, text, text_field, text_toned, toggle, tool_list_row,
-        tree_keep, tree_row, unit_span, value_unit, value_unit_toned, verb_row, Amount,
-        AmountChanged, AmountConfirm, AmountDetentCrossed, AmountField, AmountMax, AmountSlider,
-        AmountSpec, AmountTop, Bar, BarFill, BlockCount, BlockHead, BlockTitle, ButtonCueMute,
-        ButtonCueType, ButtonLabel, ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant,
-        CascadeEntry, CascadeHeightType, CascadeItem, CascadeMenu, CascadeNav, CascadeRow,
-        CascadeRowBundle, CascadeSearch, CellInkType, ColumnAlignType, ColumnWidthType, DataTable,
-        DetailName, DetailSub, DoubleClick, GateTagOf, IconButtonArmed, IconButtonGlyph,
+        tooltip_frame, tree_keep, tree_row, unit_span, value_unit, value_unit_toned, verb_row,
+        Amount, AmountChanged, AmountConfirm, AmountDetentCrossed, AmountField, AmountMax,
+        AmountSlider, AmountSpec, AmountTop, Bar, BarFill, BlockCount, BlockHead, BlockTitle,
+        ButtonCueMute, ButtonCueType, ButtonLabel, ButtonSizeType, ButtonSpec, ButtonValue,
+        ButtonVariant, CascadeEntry, CascadeHeightType, CascadeItem, CascadeMenu, CascadeNav,
+        CascadeRow, CascadeRowBundle, CascadeSearch, CellInkType, ColumnAlignType, ColumnWidthType,
+        DataTable, DetailName, DetailSub, DoubleClick, GateTagOf, IconButtonArmed, IconButtonGlyph,
         IconButtonImage, IconButtonType, ImageWellIcon, ImageWellPicture, ImageWellType, KeyChip,
         KeyChipLabel, ListChoice, ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked,
         ListEntryRemoved, ListRow, ListRowTags, PanelHeadTag, PanelHeadTitle, PanelHeadType,
@@ -66,9 +66,10 @@ pub mod prelude {
         TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill, ThemedImageTint,
         ThemedMeterTrack, ThemedPanel, ThemedPanelHead, ThemedRadius, ThemedRoleBorder,
         ThemedRoleFill, ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag, ThemedText,
-        ThemedTextShadow, ThemedToggle, Tooltip, TooltipPanel, TreeCaret, TreeRowSpec, UiPaintType,
-        UiSurfaceType, UiText, VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS,
-        ICON_BUTTON_PX, LIST_PANEL_W, POPUP_ICON_PX, TABLE_ICON_PX,
+        ThemedTextShadow, ThemedToggle, Tooltip, TooltipBlock, TooltipCard, TooltipPanel,
+        TooltipRow, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType, UiText, VerbGate,
+        BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX, LIST_PANEL_W,
+        POPUP_ICON_PX, TABLE_ICON_PX,
     };
 }
 
@@ -160,7 +161,10 @@ use self::{
     text_field::{
         one_field_holds_the_focus, paint_text_fields, text_field_keyboard, text_field_on_pointer,
     },
-    tooltip::{spawn_tooltip_panel, sync_tooltips},
+    tooltip::{
+        place_tooltips, reconcile_tooltip_frames, spawn_card_panel, spawn_tooltip_panel,
+        sync_tooltip_cards, sync_tooltips,
+    },
 };
 use crate::{font::UiFont, theme::UiThemeSystems};
 
@@ -212,6 +216,7 @@ pub(crate) fn build(app: &mut App) {
         .add_observer(list_row_on_interaction::<Remove<Selected>>)
         .add_observer(text_field_on_pointer)
         .add_observer(spawn_tooltip_panel)
+        .add_observer(spawn_card_panel)
         .add_observer(close_popup_on_row)
         .add_observer(close_popup_on_press)
         .add_observer(open_cascade_row)
@@ -310,7 +315,29 @@ pub(crate) fn build(app: &mut App) {
     // Beside the reconcilers' tuple, which is at the tuple size limit.
     app.add_systems(
         Update,
-        (reconcile_state_chips, reconcile_role_paint, paint_selects).after(UiThemeSystems),
+        (
+            reconcile_state_chips,
+            reconcile_role_paint,
+            reconcile_tooltip_frames,
+            paint_selects,
+        )
+            .after(UiThemeSystems),
+    );
+    // Before every reconciler a card's parts need, so a card draws painted on
+    // its first frame.
+    app.add_systems(
+        Update,
+        sync_tooltip_cards
+            .after(UiThemeSystems)
+            .before(WidgetSystems)
+            .before(reconcile_themed_images)
+            .before(reconcile_role_paint),
+    );
+    app.add_systems(
+        PostUpdate,
+        place_tooltips
+            .after(bevy::ui::UiSystems::Layout)
+            .before(bevy::ui::UiSystems::PostLayout),
     );
     // Every frame and outside the reconcilers' tuple: hover, press and focus
     // move it as well as the theme, and it writes only what changed.

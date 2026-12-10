@@ -10,11 +10,11 @@
 //!   ([`runs_here`]): every ship recipe, and a station recipe only while the
 //!   ship is docked at a living station that crafts the recipe: one of
 //!   its tier or above, or one whose research opens it. A row is dense: the output's icon and name, then `xN`, the output units
-//!   of [`craft_most`] batches, dim at `x0`. Its hover holds each input of
-//!   one batch, Time, Tier and Cost (the fee of a batch, `-` for a ship
-//!   recipe or where the station waives the fee: one the player owns, or a
-//!   recipe the player's research opens). A filter matches the output's
-//!   category. Rows sort by the output's name. No row is picked at first. A
+//!   of [`craft_most`] batches, dim at `x0`. Its hover is the output's card
+//!   ([`item_card`]) over one batch: the tier, the Cost the Craft panel
+//!   shows for it while it can charge credits and no input is short, and the
+//!   recipe, red where nothing covers an input. A filter matches the
+//!   output's category. Rows sort by the output's name. No row is picked at first. A
 //!   click picks a row, a double click queues one batch and a Shift+click
 //!   queues the most.
 //! - In progress, at the foot of the side column, at most half its height
@@ -115,7 +115,7 @@ use nova_ui::{
 use crate::{
     icons::InterfaceIcons,
     inventory::{
-        category_color, clear_pick_under_rows, duration_text, hover_text, list_column,
+        category_color, clear_pick_under_rows, duration_text, item_card, list_column,
         spawn_column_head, spawn_dense_cell, spawn_item_identity, InventoryListColumn,
         InventoryListType, InventoryPickType, InventoryRuntime, InventoryShips, ItemIdentityView,
     },
@@ -168,8 +168,8 @@ pub fn craft_cancel_name(id: u32) -> String {
     format!("CraftCancel-{id}")
 }
 
-/// The Craft list: one column, sorted by what a row makes. The recipe,
-/// time, tier and cost are in each row's hover.
+/// The Craft list: one column, sorted by what a row makes. The recipe, its
+/// tier and its cost are in each row's hover.
 const RECIPE_COLUMNS: &[TableColumn] =
     &[TableColumn::new("Craft", ColumnWidthType::Share(1.0)).sortable()];
 
@@ -309,13 +309,14 @@ struct CraftMostKey {
 }
 
 /// The counts the view read under one [`CraftMostKey`]: each listed
-/// recipe's [`craft_most`], and the picked recipe's [`craft_fits`] at one
-/// batch count. A frame whose key differs drops them, so a count is read
+/// recipe's [`craft_most`] and [`batch_view`], and the picked recipe's
+/// [`craft_fits`] at one batch count. A frame whose key differs drops them, so a count is read
 /// again only after what it reads changed, the pane closed or not.
 #[derive(Debug, Default)]
 struct CraftMostCache {
     key: Option<CraftMostKey>,
     most: BTreeMap<RecipeDesignId, u32>,
+    batch: BTreeMap<RecipeDesignId, BatchView>,
     fits: Option<(RecipeDesignId, u32, bool)>,
 }
 
@@ -345,6 +346,20 @@ impl CraftMostCache {
         let most = craft_most(recipes, recipe, items, site, pending_g);
         self.most.insert(recipe.id.clone(), most);
         most
+    }
+
+    /// The [`batch_view`] of `recipe` under the observed key.
+    fn batch(
+        &mut self,
+        recipes: &GameRecipes,
+        recipe: &RecipeDesign,
+        items: &GameItems,
+        site: &CraftSite,
+        pending_g: u64,
+    ) -> &BatchView {
+        self.batch
+            .entry(recipe.id.clone())
+            .or_insert_with(|| batch_view(recipes, recipe, items, site, pending_g))
     }
 
     /// The [`craft_fits`] of `batches` of `recipe` under the observed key.
@@ -482,13 +497,6 @@ impl CraftSite {
     fn mode(&self, recipe: &RecipeDesign) -> Option<CraftModeType> {
         recipe.mode_at(&self.stocks.ship, self.stocks.station.as_ref())
     }
-
-    /// The fee one batch of `recipe` pays here: its mode's fee, nothing when
-    /// it runs nowhere here.
-    fn batch_fee_cr(&self, recipe: &RecipeDesign) -> u32 {
-        self.mode(recipe)
-            .map_or(0, |mode| recipe.site.fee_in(mode, self.waives(recipe)))
-    }
 }
 
 /// One Craft row as drawn.
@@ -500,8 +508,8 @@ pub(crate) struct RecipeRow {
     category: ItemCategoryType,
     /// The output units of [`craft_most`] batches: the row's `xN`, dim at 0.
     units: u32,
-    /// The hover's lines: each input of one batch, then Time, Tier and Cost.
-    hover: String,
+    /// The hover: the output's card over one batch of the recipe.
+    card: TooltipCard,
 }
 
 /// The Recipes table as drawn.
@@ -768,35 +776,101 @@ fn inputs_of(
         .collect()
 }
 
-/// The Craft row of `recipe` at `site`, which can run `most` batches now.
-fn recipe_row(recipe: &RecipeDesign, items: &GameItems, site: &CraftSite, most: u32) -> RecipeRow {
+/// What one batch of a recipe takes now.
+#[derive(Clone, Debug, PartialEq)]
+struct BatchView {
+    /// The recipe's inputs that nothing covers.
+    short: BTreeSet<ItemDesignId>,
+    /// The fees and the buys, while the batch can charge credits and its
+    /// plan prices every unit.
+    cost: Option<(u64, u64)>,
+    /// Craft queues the batch now.
+    actionable: bool,
+}
+
+/// The [`BatchView`] of `recipe` at `site`, by the plan the Craft panel
+/// shows for one batch.
+fn batch_view(
+    recipes: &GameRecipes,
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    site: &CraftSite,
+    pending_g: u64,
+) -> BatchView {
+    let plan = panel_plan(recipes, &[(recipe, 1)], site);
+    BatchView {
+        short: recipe
+            .inputs
+            .iter()
+            .map(|(item, _)| item)
+            .filter(|item| {
+                plan.as_ref()
+                    .is_some_and(|plan| !covered(item, plan, recipes))
+            })
+            .cloned()
+            .collect(),
+        cost: plan
+            .filter(|plan| charges(plan) && priced(plan))
+            .map(|plan| (plan.fee_cr, plan.buy_cr)),
+        actionable: craft_fits(recipes, recipe, items, site, pending_g, 1),
+    }
+}
+
+/// `plan` covers every unit of `item` it takes, the inputs of the step that
+/// makes it included.
+fn covered(item: &ItemDesignId, plan: &CraftPlan, recipes: &GameRecipes) -> bool {
+    plan.takes
+        .iter()
+        .filter(|take| take.item == *item)
+        .all(|take| take.short == 0)
+        && plan
+            .steps
+            .iter()
+            .map(|step| recipes.design(&step.recipe))
+            .filter(|recipe| recipe.output_item() == item)
+            .flat_map(|recipe| &recipe.inputs)
+            .all(|(input, _)| covered(input, plan, recipes))
+}
+
+/// The Craft row of `recipe`, which can run `most` batches now and takes
+/// `batch` for one.
+fn recipe_row(
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    icons: &InterfaceIcons,
+    most: u32,
+    batch: &BatchView,
+) -> RecipeRow {
     let output = items.design(recipe.output_item());
-    let fee = site.batch_fee_cr(recipe);
-    let mut lines: Vec<String> = inputs_of(recipe, items, 1)
-        .into_iter()
-        .map(|(name, _, count)| format!("{name} x{count}"))
-        .collect();
-    lines.push(hover_text(&[
-        (
-            "Time".to_string(),
-            format!("{} s", recipe.duration_secs.ceil() as u32),
-        ),
-        ("Tier".to_string(), recipe.tier.tag().to_string()),
-        (
-            "Cost".to_string(),
-            if fee > 0 {
-                format!("{} cr", cr_digits(u64::from(fee)))
-            } else {
-                "-".to_string()
-            },
-        ),
-    ]));
+    let mut step = step_tiles(&chain_step(recipe, items, 1), icons);
+    for (need, (item, _)) in step.needs.iter_mut().zip(&recipe.inputs) {
+        if batch.short.contains(item) {
+            need.tally = RecipeTallyType::CountShort;
+        }
+    }
+    let cost = batch.cost.map(|(fee_cr, buy_cr)| TooltipRow {
+        label: "Cost".to_string(),
+        value: cr_digits(fee_cr + buy_cr),
+        unit: cost_unit(fee_cr, buy_cr),
+        short: !batch.actionable && fee_cr + buy_cr > 0,
+        ..default()
+    });
     RecipeRow {
         recipe: recipe.id.clone(),
         name: output.name.clone(),
         category: output.category,
         units: most.saturating_mul(recipe.output_count()),
-        hover: lines.join("\n"),
+        card: item_card(
+            output,
+            icons,
+            vec![TooltipBlock {
+                title: "Craft".to_string(),
+                tag: recipe.tier.tag().to_string(),
+                rows: cost.into_iter().collect(),
+                recipe: Some(step),
+                ..default()
+            }],
+        ),
     }
 }
 
@@ -1461,6 +1535,18 @@ fn plan_rows(
     )
 }
 
+/// The plan the Craft panel shows for `asks` at `site`: what [`plan_craft`]
+/// plans, else what [`plan_craft_short`] does, with the units nothing covers.
+fn panel_plan(
+    recipes: &GameRecipes,
+    asks: &[(&RecipeDesign, u32)],
+    site: &CraftSite,
+) -> Option<CraftPlan> {
+    plan_craft(recipes, asks, &site.stocks)
+        .or_else(|_| plan_craft_short(recipes, asks, &site.stocks))
+        .ok()
+}
+
 /// The Craft panel of `batches` batches of `recipe` at `site`, with the
 /// step chain and the Raw table in craft order: where each input comes
 /// from, then the output's units the craft asks for, as made, last. While
@@ -1477,9 +1563,7 @@ pub(crate) fn card_view(
 ) -> CardView {
     let output = items.design(recipe.output_item());
     let asks = [(recipe, batches)];
-    let plan = plan_craft(recipes, &asks, &site.stocks)
-        .or_else(|_| plan_craft_short(recipes, &asks, &site.stocks))
-        .ok();
+    let plan = panel_plan(recipes, &asks, site);
     let (chain, raw, secs, cost) = match &plan {
         Some(plan) => {
             let (chain, raw) = plan_rows(plan, &asks, recipes, items, site);
@@ -1903,7 +1987,7 @@ fn spawn_table(scroll: &mut ChildSpawnerCommands, view: &TableView, icons: &Inte
                 let mut entity = table.spawn((
                     Name::new(craft_row_name(&row.recipe)),
                     table_row(),
-                    Tooltip(row.hover.clone()),
+                    row.card.clone(),
                     ButtonCueType::Owned,
                 ));
                 if view.picked.as_ref() == Some(&row.recipe) {
@@ -2064,6 +2148,31 @@ pub(crate) fn spawn_step_row(
         });
 }
 
+/// The tiles of one chain row.
+fn step_tiles(step: &ChainStepView, icons: &InterfaceIcons) -> RecipeChainStep {
+    let item = |(name, category, count): &(String, ItemCategoryType, u32)| {
+        (
+            name.clone(),
+            icons.category(*category),
+            category_color(*category),
+            *count,
+        )
+    };
+    let (name, icon, tone, count) = item(&step.out);
+    RecipeChainStep {
+        needs: step
+            .ins
+            .iter()
+            .map(|input| {
+                let (name, icon, tone, count) = item(input);
+                RecipeNeed::count(&name, icon, tone, count)
+            })
+            .collect(),
+        over: format!("{} s", step.secs),
+        out: RecipeOut::count(&name, icon, tone, count),
+    }
+}
+
 /// Spawn a step chain, one row per step; then the Raw table under its
 /// head, its rows in [`RawView`] order. A row reads the units it takes
 /// (Need), then where they come from: Storage, Ships, made by a step
@@ -2083,39 +2192,12 @@ pub(crate) fn spawn_steps_and_raw(
     raw: Option<&RawView>,
     icons: &InterfaceIcons,
 ) {
-    let item = |(name, category, count): &(String, ItemCategoryType, u32)| {
-        (
-            name.clone(),
-            icons.category(*category),
-            category_color(*category),
-            *count,
-        )
-    };
     // An empty chain draws no well: the Hull catalogue's missing parts can
     // all lack a recipe here, so only their Raw rows show.
     if !chain.is_empty() {
         block.spawn((
             Name::new(CRAFT_CHAIN),
-            recipe_chain(
-                chain
-                    .iter()
-                    .map(|step| {
-                        let (name, icon, tone, count) = item(&step.out);
-                        RecipeChainStep {
-                            needs: step
-                                .ins
-                                .iter()
-                                .map(|input| {
-                                    let (name, icon, tone, count) = item(input);
-                                    RecipeNeed::count(&name, icon, tone, count)
-                                })
-                                .collect(),
-                            over: format!("{} s", step.secs),
-                            out: RecipeOut::count(&name, icon, tone, count),
-                        }
-                    })
-                    .collect(),
-            ),
+            recipe_chain(chain.iter().map(|step| step_tiles(step, icons)).collect()),
         ));
     }
     let Some(raw) = raw else {
@@ -2664,7 +2746,8 @@ pub(crate) fn update_craft_view(
             .iter()
             .map(|recipe| {
                 let most = runtime.most.most(recipes, recipe, items, &site, pending_g);
-                recipe_row(recipe, items, &site, most)
+                let batch = runtime.most.batch(recipes, recipe, items, &site, pending_g);
+                recipe_row(recipe, items, &icons, most, batch)
             })
             .collect(),
         sort,

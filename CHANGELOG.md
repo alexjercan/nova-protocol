@@ -169,7 +169,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull In progress, at the foot of the side column, holds the craft queue with repairs and rebuilds, each with Cancel. In flight the speed chip shows the first job; a notice says how each ends.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory: the Craft list shows what each recipe makes now; hover reads inputs, time, tier, cost. Raw, as in Hull, counts by source under Credits: Buy, then red Missing over balance; one queue below.
+- Inventory: the Craft list shows what each recipe makes now. Raw, as in Hull, counts by source under Credits: Buy, then red Missing over balance; one queue below.
 - Inventory: Craft shows Cost and the Raw Credits row only for a craft with a station step or a buy, `0 cr` where the station waives its fee. A free ship craft shows neither, docked or not.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
@@ -251,7 +251,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Research: each node or level that completes posts one `RESEARCHED <NAME>` HUD notice.
 - Factions pane, the 8th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, paid anywhere with the price in hand.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
-- Inventory rows read icon, name and count; hover reads weight and prices. A narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
+- Inventory rows read icon, name and count. A hover is one item card in every list: mass, stacks held, live prices and, in Craft, the recipe.
+- Inventory: a narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
+- Every tooltip wears one opaque framed panel that stays on screen, the editor's hints too.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.
 - **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.

@@ -5,9 +5,10 @@
 //! In progress panel come from `crate::craft`; `layout` fits the parts to the
 //! window.
 //!
-//! A row is dense: icon, name, `xN`. Its hover shows the figures: Weight,
-//! Value and Ref bid on your ship, with what a docked market pays; Weight,
-//! Price and vs Ref at a market's Target, else Price `-` and Ref price.
+//! A row is dense: icon, name, `xN`. Its hover is the item's card
+//! ([`item_card`]), which reads the same in every list, then the units and
+//! mass held there and, only while a docked market prices the item, that
+//! price against the reference.
 //!
 //! The pane opens with nothing picked. A click picks a row; the pick lasts
 //! until its row leaves the shown rows (sold, moved, filtered out) or a
@@ -40,13 +41,13 @@ use nova_ui::{
 use nova_world_base::prelude::CivilizationField;
 
 use super::{
-    action_word, confirm_inventory_draft, head_slot, hover_text, offered_action,
-    on_inventory_draft_amount, partner_sources, spawn_column_head, spawn_inventory_use_button,
-    spawn_strip_block, CreditTakeCommand, DraftBlockType, InventoryActionCommand,
-    InventoryActionType, InventoryDraft, InventoryItemDetail, InventoryLayoutType,
-    InventoryListColumn, InventoryListType, InventoryListsPanel, InventoryPair, InventoryPickType,
-    InventoryRuntime, InventoryShips, InventorySideColumn, InventorySideType, InventorySplit,
-    InventorySwitchBar, PartnerTerms, SwitchView, TakeAllCommand,
+    action_word, confirm_inventory_draft, head_slot, offered_action, on_inventory_draft_amount,
+    partner_sources, spawn_column_head, spawn_inventory_use_button, spawn_strip_block,
+    CreditTakeCommand, DraftBlockType, InventoryActionCommand, InventoryActionType, InventoryDraft,
+    InventoryItemDetail, InventoryLayoutType, InventoryListColumn, InventoryListType,
+    InventoryListsPanel, InventoryPair, InventoryPickType, InventoryRuntime, InventoryShips,
+    InventorySideColumn, InventorySideType, InventorySplit, InventorySwitchBar, PartnerTerms,
+    SwitchView, TakeAllCommand,
 };
 use crate::{
     craft::{
@@ -217,8 +218,8 @@ pub(crate) struct RowView {
     name: String,
     category: ItemCategoryType,
     count: u32,
-    /// The hover's lines.
-    hover: String,
+    /// The hover.
+    card: TooltipCard,
 }
 
 /// One table's section as drawn.
@@ -835,41 +836,32 @@ pub(crate) fn update_inventory_view(
         .or_else(|| sources.first().cloned());
     runtime.source.clone_from(&source);
 
-    // Your ship's rows. The hover holds the figures: the weight, the value
-    // at the reference bid, the reference bid, and what a docked market pays.
+    // Your ship's rows.
     let (_, own_hold, _, _) = ships.ship(pair.own);
     let market = terms.as_ref().is_some_and(|terms| terms.trades);
-    let partner_name = pair.partner.map(|partner| ships.name_or(partner, "Docked"));
     let own_rows: Vec<RowView> = own_hold
         .stacks()
         .filter(|(item, _)| shown(item))
         .map(|(item, count)| {
             let design = items.design(item);
-            let reference = design.reference_price();
-            let mut hover = vec![
-                weight_fact(design.stack_mass_g(count)),
-                (
-                    "Value".to_string(),
-                    reference.map_or_else(
-                        || "-".to_string(),
-                        |price| format!("{} cr", cr_digits(price.sell_cr(count))),
-                    ),
-                ),
-            ];
-            if let Some(price) = reference {
-                hover.push(("Ref bid".to_string(), lot_price(price.bid_cr, price.lot)));
-            }
-            if let Some(name) = partner_name.as_ref().filter(|_| market) {
-                if let Some(quote) = ships
-                    .deals_in(pair, item)
-                    .then(|| ships.quote(pair, item))
-                    .flatten()
-                {
-                    hover.push((
-                        format!("{name} pays"),
-                        lot_price(quote.price.bid_cr, quote.price.lot),
-                    ));
-                }
+            let mut blocks = vec![held_block("Your ship", design, count)];
+            if let Some(quote) = (market && ships.deals_in(pair, item))
+                .then(|| ships.quote(pair, item))
+                .flatten()
+            {
+                blocks.push(price_block(vec![
+                    TooltipRow {
+                        label: "Sell at".to_string(),
+                        value: lot_price(quote.price.bid_cr, quote.price.lot),
+                        note: reference_note(quote.price.bid_cr, design.traded_price().bid_cr),
+                        ..default()
+                    },
+                    TooltipRow {
+                        label: format!("Sell x{}", cr_digits(count.into())),
+                        value: format!("{} cr", cr_digits(quote.price.sell_cr(count))),
+                        ..default()
+                    },
+                ]));
             }
             RowView {
                 side: InventorySideType::Own,
@@ -877,7 +869,7 @@ pub(crate) fn update_inventory_view(
                 name: design.name.clone(),
                 category: design.category,
                 count,
-                hover: hover_text(&hover),
+                card: item_card(design, &icons, blocks),
             }
         })
         .collect();
@@ -907,32 +899,14 @@ pub(crate) fn update_inventory_view(
                     .then(|| ships.deals_in(pair, item))
                     .filter(|deals| *deals)
                     .and_then(|_| ships.quote(pair, item));
-                let mut hover = vec![weight_fact(design.stack_mass_g(*count))];
-                match quote {
-                    Some(quote) => {
-                        let delta = delta_percent(quote.price.ask_cr, design.traded_price().ask_cr);
-                        hover.push((
-                            "Price".to_string(),
-                            lot_price(quote.price.ask_cr, quote.price.lot),
-                        ));
-                        hover.push((
-                            "vs Ref".to_string(),
-                            if delta > 0 {
-                                format!("+{delta} %")
-                            } else {
-                                format!("{delta} %")
-                            },
-                        ));
-                    }
-                    None => {
-                        hover.push(("Price".to_string(), "-".to_string()));
-                        if let Some(price) = design.reference_price() {
-                            hover.push((
-                                "Ref price".to_string(),
-                                lot_price(price.ask_cr, price.lot),
-                            ));
-                        }
-                    }
+                let mut blocks = vec![held_block("Target", design, *count)];
+                if let Some(quote) = quote {
+                    blocks.push(price_block(vec![TooltipRow {
+                        label: "Buy at".to_string(),
+                        value: lot_price(quote.price.ask_cr, quote.price.lot),
+                        note: reference_note(quote.price.ask_cr, design.traded_price().ask_cr),
+                        ..default()
+                    }]));
                 }
                 RowView {
                     side: source.clone(),
@@ -940,7 +914,7 @@ pub(crate) fn update_inventory_view(
                     name: design.name.clone(),
                     category: design.category,
                     count: *count,
-                    hover: hover_text(&hover),
+                    card: item_card(design, &icons, blocks),
                 }
             })
             .collect();
@@ -1496,10 +1470,49 @@ pub(crate) fn row_name(side: &InventorySideType, item: &ItemDesignId) -> String 
     format!("InventoryRow{side:?}{item}")
 }
 
-/// A hover's weight fact for `grams`.
-fn weight_fact(grams: u64) -> (String, String) {
-    let (value, unit) = mass_text(grams);
-    ("Weight".to_string(), format!("{value} {unit}"))
+/// The hover of a row of `design`: what the item is, over `blocks`. The one
+/// place that reads the item, so every list shows the same facts of it.
+pub(crate) fn item_card(
+    design: &ItemDesign,
+    icons: &InterfaceIcons,
+    blocks: Vec<TooltipBlock>,
+) -> TooltipCard {
+    TooltipCard {
+        icon: icons.category(design.category),
+        tone: category_color(design.category),
+        name: design.name.clone(),
+        category: category_label(design.category).to_string(),
+        mass: kg_text(design.mass_g.into()),
+        blocks,
+    }
+}
+
+/// A hover's block for the `count` units of `design` a list holds.
+fn held_block(title: &str, design: &ItemDesign, count: u32) -> TooltipBlock {
+    TooltipBlock {
+        title: title.to_string(),
+        figures: vec![
+            format!("x{}", cr_digits(count.into())),
+            kg_text(design.stack_mass_g(count)),
+        ],
+        ..default()
+    }
+}
+
+/// A hover's block for what a docked market deals an item at.
+fn price_block(rows: Vec<TooltipRow>) -> TooltipBlock {
+    TooltipBlock {
+        title: "Market price".to_string(),
+        rows,
+        ..default()
+    }
+}
+
+/// How far `price_cr` stands from `reference_cr`: `+4 % vs ref`.
+fn reference_note(price_cr: u32, reference_cr: u32) -> String {
+    let delta = delta_percent(price_cr, reference_cr);
+    let sign = if delta > 0 { "+" } else { "" };
+    format!("{sign}{delta} % vs ref")
 }
 
 /// A price per lot: `<cr> cr`, or `<cr> cr / <lot>` for a lot of more than
@@ -1542,7 +1555,7 @@ fn spawn_table(
                         item: row.item.clone(),
                     },
                     table_row(),
-                    Tooltip(row.hover.clone()),
+                    row.card.clone(),
                     ButtonCueType::Owned,
                 ));
                 if view.picked.as_ref() == Some(&row.item) {

@@ -108,7 +108,7 @@ fn tile_hint(name: &str, tally: Option<String>) -> impl Bundle {
 
 /// One input of a recipe: an item, how many one run takes, and what the
 /// tile reads beside it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RecipeNeed {
     /// The item's name.
     pub name: String,
@@ -166,7 +166,7 @@ impl RecipeNeed {
 }
 
 /// One output of a recipe: an item made, or a part repaired.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RecipeOut {
     /// The item's or the part's name.
     pub name: String,
@@ -215,7 +215,7 @@ pub struct RecipeSpec {
 }
 
 /// One row of a [`recipe_chain`]: one craft step.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RecipeChainStep {
     /// What the step uses, each [`RecipeNeed::count`].
     pub needs: Vec<RecipeNeed>,
@@ -345,6 +345,39 @@ pub fn recipe_need_tiles(needs: Vec<RecipeNeed>) -> impl Bundle {
 /// height.
 pub fn recipe_chain(steps: Vec<RecipeChainStep>) -> impl Bundle {
     (
+        chain_well(),
+        Children::spawn(SpawnIter(steps.into_iter().map(
+            |RecipeChainStep { needs, over, out }| {
+                chain_row(
+                    needs.into_iter().map(need_tile).collect(),
+                    over,
+                    out_tile(out),
+                )
+            },
+        ))),
+    )
+}
+
+/// One step as a [`recipe_chain`] draws it, for a hover: its tiles wrap the
+/// whole name, as a hover cannot be hovered for it.
+pub(super) fn recipe_hover(step: RecipeChainStep) -> impl Bundle {
+    let RecipeChainStep { needs, over, out } = step;
+    (
+        chain_well(),
+        Children::spawn(Spawn(chain_row(
+            needs
+                .into_iter()
+                .map(|need| need_face(need, LineBreak::WordOrCharacter))
+                .collect(),
+            over,
+            out_face(out, LineBreak::WordOrCharacter),
+        ))),
+    )
+}
+
+/// The framed dark well of a chain.
+fn chain_well() -> impl Bundle {
+    (
         Node {
             flex_direction: FlexDirection::Column,
             padding: UiRect::all(px(8)),
@@ -357,13 +390,11 @@ pub fn recipe_chain(steps: Vec<RecipeChainStep>) -> impl Bundle {
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         ThemedSurface(UiSurfaceType::RecipeCard),
-        Children::spawn(SpawnIter(steps.into_iter().map(chain_row))),
     )
 }
 
 /// One [`recipe_chain`] row: its inputs, the arrow, its output.
-fn chain_row(step: RecipeChainStep) -> impl Bundle {
-    let RecipeChainStep { needs, over, out } = step;
+fn chain_row(needs: Vec<impl Bundle>, over: String, out: impl Bundle) -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Row,
@@ -374,12 +405,9 @@ fn chain_row(step: RecipeChainStep) -> impl Bundle {
         },
         Pickable::IGNORE,
         Children::spawn((
-            Spawn(side(
-                None,
-                needs.into_iter().map(need_tile).collect::<Vec<_>>(),
-            )),
+            Spawn(side(None, needs)),
             Spawn(arrow(over, String::new(), None, 0.0)),
-            Spawn(side(None, vec![out_tile(out)])),
+            Spawn(side(None, vec![out])),
         )),
     )
 }
@@ -437,8 +465,12 @@ fn tile_icon(icon: Handle<Image>, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// A tile's name and count line, one over the other.
-fn tile_words(name: String, line: Vec<(String, UiColorType)>) -> impl Bundle {
+/// A tile's name, broken by `name_break`, and count line, one over the other.
+fn tile_words(
+    name: String,
+    name_break: LineBreak,
+    line: Vec<(String, UiColorType)>,
+) -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Column,
@@ -452,7 +484,7 @@ fn tile_words(name: String, line: Vec<(String, UiColorType)>) -> impl Bundle {
         Children::spawn((
             Spawn((
                 text(name, TextRole::Value),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                TextLayout::new(Justify::Left, name_break),
             )),
             Spawn((
                 UiText,
@@ -485,30 +517,20 @@ fn count_span(run: String, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// A need tile: `xN`, framed red with a red count when short, amber while
-/// pending or while the caller buys some. Its tooltip
-/// names the item, with the held count or the shortage under it.
+/// A need tile: its [`need_face`], and a tooltip that names the item, with
+/// the held count or the shortage under it.
 fn need_tile(need: RecipeNeed) -> impl Bundle {
-    let pending = need.is_pending();
-    let short = need.is_short() && !pending;
-    let count_tone = if pending {
-        UiColorType::Accent
-    } else if short {
-        UiColorType::Danger
-    } else {
-        UiColorType::TextBody
-    };
-    let surface = ThemedSurface(if short {
-        UiSurfaceType::RecipeNeedShort
-    } else {
-        UiSurfaceType::RecipeNeed
-    });
-    let line = vec![
-        ("x".to_string(), UiColorType::TextSecondary),
-        (need.need.to_string(), count_tone),
-    ];
-    let tally = match need.tally {
-        RecipeTallyType::Have(have) if short => Some(format!("Short, have {have}")),
+    (
+        RecipeNeedTile,
+        tile_hint(&need.name, need_tally(&need)),
+        need_face(need, LineBreak::NoWrap),
+    )
+}
+
+/// The second tooltip line of a need tile: what the player has of it.
+fn need_tally(need: &RecipeNeed) -> Option<String> {
+    match need.tally {
+        RecipeTallyType::Have(have) if have < need.need => Some(format!("Short, have {have}")),
         RecipeTallyType::Have(have) => Some(format!("Have {have}")),
         RecipeTallyType::Count => None,
         RecipeTallyType::CountShort => Some(SHORT_TOOLTIP.to_string()),
@@ -531,21 +553,41 @@ fn need_tile(need: RecipeNeed) -> impl Bundle {
             );
             Some(lines.join("\n"))
         }
+    }
+}
+
+/// A need tile's face: `xN`, framed red with a red count when short, amber
+/// while pending or while the caller buys some.
+fn need_face(need: RecipeNeed, name_break: LineBreak) -> impl Bundle {
+    let pending = need.is_pending();
+    let short = need.is_short() && !pending;
+    let count_tone = if pending {
+        UiColorType::Accent
+    } else if short {
+        UiColorType::Danger
+    } else {
+        UiColorType::TextBody
     };
-    let hint = tile_hint(&need.name, tally);
+    let surface = ThemedSurface(if short {
+        UiSurfaceType::RecipeNeedShort
+    } else {
+        UiSurfaceType::RecipeNeed
+    });
+    let line = vec![
+        ("x".to_string(), UiColorType::TextSecondary),
+        (need.need.to_string(), count_tone),
+    ];
     let accent = pending || need.bought;
     (
-        RecipeNeedTile,
         tile_node(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         surface,
-        hint,
         Children::spawn((
             // First, so the icon and the words draw over their tint.
             SpawnIter(accent.then(accent_overlay).into_iter()),
             Spawn(tile_icon(need.icon, need.tone)),
-            Spawn(tile_words(need.name, line)),
+            Spawn(tile_words(need.name, name_break, line)),
         )),
     )
 }
@@ -577,9 +619,18 @@ fn accent_overlay() -> impl Bundle {
     )
 }
 
-/// An out tile: lit frame with a glow, its count line, a gain bar for a
-/// repair, and its whole name in its tooltip.
+/// An out tile: its [`out_face`], and its whole name in its tooltip.
 fn out_tile(out: RecipeOut) -> impl Bundle {
+    (
+        RecipeOutTile,
+        tile_hint(&out.name, None),
+        out_face(out, LineBreak::NoWrap),
+    )
+}
+
+/// An out tile's face: lit frame with a glow, its count line, a gain bar for
+/// a repair.
+fn out_face(out: RecipeOut, name_break: LineBreak) -> impl Bundle {
     let line = out
         .line
         .into_iter()
@@ -593,17 +644,14 @@ fn out_tile(out: RecipeOut) -> impl Bundle {
         })
         .collect();
     let gain = out.gain;
-    let hint = tile_hint(&out.name, None);
     (
-        RecipeOutTile,
         tile_node(),
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         ThemedSurface(UiSurfaceType::RecipeOut),
-        hint,
         Children::spawn((
             Spawn(tile_icon(out.icon, out.tone)),
-            Spawn(tile_words(out.name, line)),
+            Spawn(tile_words(out.name, name_break, line)),
             SpawnIter(gain.into_iter().map(gain_bar)),
         )),
     )

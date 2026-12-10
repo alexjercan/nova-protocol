@@ -172,21 +172,6 @@ pub(crate) fn head_slot() -> impl Bundle {
     )
 }
 
-/// A row's hover: one `label value` line a fact, the values aligned after
-/// the longest label.
-pub(crate) fn hover_text(facts: &[(String, String)]) -> String {
-    let width = facts
-        .iter()
-        .map(|(label, _)| label.len())
-        .max()
-        .unwrap_or(0);
-    facts
-        .iter()
-        .map(|(label, value)| format!("{label:<width$}  {value}"))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 /// The list switch as built.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SwitchView {
