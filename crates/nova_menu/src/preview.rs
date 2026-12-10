@@ -10,8 +10,8 @@
 //! the way the Map does, right-drag turning and the wheel zooming, and keeps
 //! that turn and zoom when its view is redrawn; a hull preview turns on its
 //! turntable. A chart preview labels each mark that has a code and the own
-//! ship with a [`MenuChartLabel`] under the node, which
-//! [`project_menu_chart_labels`] places over its mark. The scene goes with
+//! ship. Expanded hulls also label fitted parts. [`project_menu_preview_labels`]
+//! places those labels over their anchors. The scene goes with
 //! the node: despawning the node drops its [`MenuPreviewScene`], whose hook
 //! despawns the scene.
 //!
@@ -25,17 +25,19 @@ use bevy::{
     input::mouse::{MouseMotion, MouseWheel},
     picking::hover::Hovered,
     prelude::*,
+    transform::helper::TransformHelper,
 };
 use nova_events::prelude::SectorCoord;
 use nova_gameplay::prelude::{new_render_target_image, resize_render_target};
 use nova_hud::prelude::*;
 use nova_interface::prelude::{zoom_radius, OrbitGesture};
 use nova_ship::prelude::{
-    insert_preview_section, spawn_display_skin, DesignSection, GameStyles, PreviewRole, ShipStyle,
+    cargo_intake_face, insert_preview_section, spawn_display_skin, DesignSection, GameStyles,
+    PreviewRole, SectionKind, ShipStyle,
 };
 use nova_ui::{
     theme::{ActiveUiTheme, UiColorType},
-    widget::{metrics::GAP_S, ThemedFill, ThemedText, UiText},
+    widget::{metrics::GAP_S, ThemedBorder, ThemedFill, ThemedText, UiText},
 };
 
 /// The plate over and under a chart label's word. Off the spacing scale: it
@@ -77,12 +79,90 @@ pub(crate) struct MenuHullPreview {
     pub(crate) style: ShipStyle,
 }
 
-/// One label of a chart preview under its node: a mark's code or the own
-/// ship's tag, hidden until projected.
-#[derive(Component, Clone, Copy, Debug, PartialEq)]
-pub(crate) struct MenuChartLabel {
-    /// Where the label points, in chart space.
-    pub(crate) anchor: Vec3,
+/// Opts the expanded preview, but not the small turntable, into part pins.
+#[derive(Component)]
+pub(crate) struct ExpandedHullPreview;
+
+/// The legend order and pin styling for the parts called out on a hull.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HullCalloutType {
+    Weapon,
+    Thruster,
+    Intake,
+    Dock,
+    Mining,
+}
+
+impl HullCalloutType {
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Weapon,
+        Self::Thruster,
+        Self::Intake,
+        Self::Dock,
+        Self::Mining,
+    ];
+
+    pub(crate) fn at(section: &DesignSection) -> Option<(Self, Vec3)> {
+        let kind = match &section.config.kind {
+            SectionKind::Turret(_) | SectionKind::Torpedo(_) | SectionKind::Railgun(_) => {
+                Self::Weapon
+            }
+            SectionKind::Thruster(_) => Self::Thruster,
+            SectionKind::CargoIntake(_) => Self::Intake,
+            SectionKind::Docking(_) => Self::Dock,
+            SectionKind::Mining(_) => Self::Mining,
+            SectionKind::Hull(_) | SectionKind::Controller(_) => return None,
+        };
+        let anchor = match kind {
+            Self::Intake => {
+                cargo_intake_face(
+                    Vec3::ZERO,
+                    Quat::IDENTITY,
+                    section.config.base.collider.unwrap_or_default(),
+                )
+                .0
+            }
+            _ => Vec3::ZERO,
+        };
+        Some((kind, anchor))
+    }
+
+    pub(crate) fn badge(self) -> impl Bundle {
+        let (number, color) = match self {
+            Self::Weapon => ("1", UiColorType::Accent),
+            Self::Thruster => ("2", UiColorType::Info),
+            Self::Intake => ("3", UiColorType::Nav),
+            Self::Dock => ("4", UiColorType::Text),
+            Self::Mining => ("5", UiColorType::Accent),
+        };
+        (
+            BackgroundColor(Color::NONE),
+            BorderColor::all(Color::NONE),
+            ThemedFill::new(UiColorType::Background),
+            ThemedBorder::new(color),
+            Pickable::IGNORE,
+            children![(
+                UiText,
+                Text::new(number),
+                TextFont {
+                    font_size: FontSize::Px(11.0),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(color),
+                Pickable::IGNORE,
+            )],
+        )
+    }
+}
+
+pub(crate) const HULL_PIN_PX: f32 = 16.0;
+
+/// A chart label in chart space or a hull pin in its section's local space.
+#[derive(Component)]
+pub(crate) struct MenuPreviewLabel {
+    anchor: Vec3,
+    section: Option<Entity>,
 }
 
 /// A chart preview's orbit, driven by the pointer over the node.
@@ -171,7 +251,7 @@ pub(crate) fn build_menu_previews(
     meshes: Option<ResMut<Assets<Mesh>>>,
     materials: Option<ResMut<Assets<StandardMaterial>>>,
     q_scenes: Query<&MenuPreviewScene>,
-    q_labels: Query<(Entity, &ChildOf), With<MenuChartLabel>>,
+    q_labels: Query<(Entity, &ChildOf), With<MenuPreviewLabel>>,
     mut q_nodes: Query<
         (
             Entity,
@@ -180,6 +260,7 @@ pub(crate) fn build_menu_previews(
             Option<&MenuPreviewScene>,
             Option<&MenuPreviewOrbit>,
             &mut ImageNode,
+            Has<ExpandedHullPreview>,
         ),
         Or<(Changed<MenuChartPreview>, Changed<MenuHullPreview>)>,
     >,
@@ -189,7 +270,7 @@ pub(crate) fn build_menu_previews(
         return;
     };
     let mut taken: Vec<usize> = q_scenes.iter().map(|scene| scene.slot).collect();
-    for (node, chart, hull, old, turned, mut image_node) in &mut q_nodes {
+    for (node, chart, hull, old, turned, mut image_node, expanded) in &mut q_nodes {
         if let Some(old) = old {
             commands.entity(old.root).try_despawn();
             taken.retain(|slot| *slot != old.slot);
@@ -289,7 +370,10 @@ pub(crate) fn build_menu_previews(
                     }
                     commands.spawn((
                         Name::new(format!("Menu Chart Label {text}")),
-                        MenuChartLabel { anchor },
+                        MenuPreviewLabel {
+                            anchor,
+                            section: None,
+                        },
                         Node {
                             position_type: PositionType::Absolute,
                             padding: UiRect::axes(px(GAP_S), px(CHART_LABEL_PAD_Y)),
@@ -344,6 +428,31 @@ pub(crate) fn build_menu_previews(
                         ChildOf(scene.model),
                     ));
                     insert_preview_section(&mut entity, &section.config, PreviewRole::Display);
+                    if let Some((kind, anchor)) =
+                        expanded.then(|| HullCalloutType::at(section)).flatten()
+                    {
+                        let section = entity.id();
+                        commands.spawn((
+                            Name::new("Fitted Part Pin"),
+                            MenuPreviewLabel {
+                                anchor,
+                                section: Some(section),
+                            },
+                            Visibility::Hidden,
+                            ChildOf(node),
+                            Node {
+                                position_type: PositionType::Absolute,
+                                width: px(HULL_PIN_PX),
+                                height: px(HULL_PIN_PX),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::Center,
+                                border: UiRect::all(px(1.0)),
+                                border_radius: BorderRadius::MAX,
+                                ..default()
+                            },
+                            kind.badge(),
+                        ));
+                    }
                 }
                 if hull.skin {
                     spawn_display_skin(
@@ -436,14 +545,14 @@ pub(crate) fn drive_menu_preview_cameras(
     }
 }
 
-/// Place each chart preview's labels over their anchors through its camera,
-/// and hide the ones off its image. A camera re-derives its target size a
-/// frame after a resize and projects into the old size until then, so the
-/// labels wait hidden for it.
-pub(crate) fn project_menu_chart_labels(
+/// Project labels into the render target. Wait for the camera to catch up
+/// on resize; hull pins use the pose the turntable just wrote, before it
+/// propagates for rendering.
+pub(crate) fn project_menu_preview_labels(
     q_nodes: Query<(&MenuPreviewScene, &ComputedNode, &Children)>,
     q_cameras: Query<(&Camera, &GlobalTransform)>,
-    mut q_labels: Query<(&MenuChartLabel, &mut Node, &mut Visibility)>,
+    transforms: TransformHelper,
+    mut q_labels: Query<(&MenuPreviewLabel, &mut Node, &mut Visibility)>,
 ) {
     for (scene, computed, children) in &q_nodes {
         let Ok((camera, cam_gt)) = q_cameras.get(scene.camera) else {
@@ -454,16 +563,28 @@ pub(crate) fn project_menu_chart_labels(
         let size = computed.size() * to_logical;
         let mut labels = q_labels.iter_many_mut(children).matched();
         while let Some((label, mut node, mut visibility)) = labels.fetch_next() {
-            let projected = ready
-                .then(|| camera.world_to_viewport(cam_gt, label.anchor).ok())
-                .flatten()
+            let anchor = match label.section {
+                Some(part) => transforms
+                    .compute_global_transform(part)
+                    .ok()
+                    .map(|pose| pose.transform_point(label.anchor)),
+                None => Some(label.anchor),
+            };
+            let projected = anchor
+                .filter(|_| ready && camera.is_active)
+                .and_then(|anchor| camera.world_to_viewport(cam_gt, anchor).ok())
                 .map(|p| p * to_logical)
                 .filter(|p| p.x >= 0.0 && p.y >= 0.0 && p.x <= size.x && p.y <= size.y);
             let Some(p) = projected else {
                 visibility.set_if_neq(Visibility::Hidden);
                 continue;
             };
-            let (left, top) = (px(p.x + 6.0), px(p.y - 9.0));
+            let offset = if label.section.is_some() {
+                Vec2::splat(-HULL_PIN_PX / 2.0)
+            } else {
+                Vec2::new(6.0, -9.0)
+            };
+            let (left, top) = (px(p.x + offset.x), px(p.y + offset.y));
             if node.left != left || node.top != top {
                 node.left = left;
                 node.top = top;

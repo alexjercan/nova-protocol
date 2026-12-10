@@ -335,13 +335,17 @@ impl Plugin for NovaMenuPlugin {
                 world_setup::refresh_start_role_details,
                 world_setup::sync_world_setup_tag,
                 world_setup::gate_new_game,
+                world_setup::isolate_role_hull_wheel
+                    .before(nova_ui::screen::scroll_viewports)
+                    .before(preview::drive_menu_preview_orbits)
+                    .before(back_out_of_the_menu_screen),
             )
                 .run_if(in_state(GameStates::MainMenu)),
         );
         // The menu's 3D previews: the shared hull turntables,
         // then the menu's own scenes, built the frame a preview node appears
-        // or changes and sized to the node once it is laid out, and the chart
-        // labels placed once the cameras stand where they render from. The
+        // or changes and sized to the node once it is laid out. Project labels
+        // after the shared turntable has moved. The
         // interface adds the same preview plugin; one app keeps one.
         if !app.is_plugin_added::<nova_hud::prelude::PreviewPlugin>() {
             app.add_plugins(nova_hud::prelude::PreviewPlugin);
@@ -356,7 +360,7 @@ impl Plugin for NovaMenuPlugin {
                 preview::drive_menu_preview_orbits,
                 preview::drive_menu_preview_cameras,
                 preview::resize_menu_preview_targets,
-                preview::project_menu_chart_labels,
+                preview::project_menu_preview_labels.after(nova_hud::prelude::PreviewSystems),
             )
                 .chain()
                 .run_if(in_state(GameStates::MainMenu)),

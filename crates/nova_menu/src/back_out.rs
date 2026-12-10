@@ -6,7 +6,7 @@
 //! by key and another by pointer. In play the pause overlay answers Escape
 //! instead (`toggle_pause`).
 
-use bevy::prelude::*;
+use bevy::{input_focus::InputFocus, prelude::*};
 use nova_assets::prelude::ReloadContent;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
@@ -19,7 +19,10 @@ use crate::{
     portal::UninstallStep,
     settings::{PendingRebind, ResetBindingsStep},
     widgets::{close_screen, MenuScreen, BACK_PAD_BUTTON},
-    world_setup::{back_out_of_new_game, StepNodes, WorldSetupOverlay},
+    world_setup::{
+        back_out_of_new_game, close_role_hull, RoleHullOverlay, StepNodes, WorldSetupOverlay,
+        WorldSetupPanel,
+    },
 };
 
 /// What a destructive button's armed Confirm looks like to a back-out: the
@@ -58,7 +61,7 @@ impl ArmedConfirms<'_> {
 /// 1. A rebind chip is armed: nothing. The chip owns that Escape.
 /// 2. A text field has the keyboard: nothing. The field owns that Escape.
 /// 3. A destructive action waits on its Confirm: cancel it.
-/// 4. The New Game modal is open: its Back on the role step, else its Cancel.
+/// 4. New Game is open: Close the hull view, Back from roles, or Cancel setup.
 /// 5. A screen is shown over the menu card: its Back.
 /// 6. Else nothing. Escape on the bare menu must not quit.
 ///
@@ -72,7 +75,13 @@ pub(crate) fn back_out_of_the_menu_screen(
     mut confirms: ArmedConfirms,
     overlays: Query<Entity, With<WorldSetupOverlay>>,
     mut nodes: StepNodes,
-    mut screens: Query<(&mut Visibility, Has<ModsPanel>), With<MenuScreen>>,
+    hull_views: Query<(Entity, &RoleHullOverlay)>,
+    mut setup_panels: Query<&mut Visibility, With<WorldSetupPanel>>,
+    mut focus: Option<ResMut<InputFocus>>,
+    mut screens: Query<
+        (&mut Visibility, Has<ModsPanel>),
+        (With<MenuScreen>, Without<WorldSetupPanel>),
+    >,
     mut reload: MessageWriter<ReloadContent>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
@@ -90,7 +99,13 @@ pub(crate) fn back_out_of_the_menu_screen(
         play_menu_back(&mut commands, bank.as_deref());
         return;
     }
-    if back_out_of_new_game(&mut commands, &overlays, &mut nodes) {
+    if close_role_hull(
+        &mut commands,
+        &hull_views,
+        &mut setup_panels,
+        focus.as_deref_mut(),
+    ) || back_out_of_new_game(&mut commands, &overlays, &mut nodes)
+    {
         play_menu_back(&mut commands, bank.as_deref());
         return;
     }

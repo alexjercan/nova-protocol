@@ -16,6 +16,8 @@
 //! says so, and the seed is the whole handle on a world.
 
 use bevy::{
+    input::mouse::MouseWheel,
+    input_focus::{FocusCause, InputFocus},
     picking::hover::Hovered,
     prelude::*,
     tasks::{block_on, poll_once, AsyncComputeTaskPool, Task},
@@ -26,7 +28,10 @@ use bevy_rand::prelude::*;
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView};
+use nova_hud::prelude::{
+    chart_cell_tone, chart_cluster_color, chart_station_color, ChartSceneCell, ChartSceneMark,
+    ChartSceneMarkType, ChartSceneView, CHART_YOU_COLOR,
+};
 use nova_interface::prelude::{category_color, icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, RoleGoalType,
@@ -42,9 +47,10 @@ use nova_ui::{
     widget::{
         action_row, button_stack, control_row, divider, group_stack, list_row,
         metrics::{GAP_S, GAP_XL, PANEL_PAD_MENU},
-        panel, panel_head, text_field, ButtonCueType, ButtonVariant, PanelHeadTag, PanelHeadTitle,
-        PanelHeadType, Selected, TextFieldError, TextFieldSpec, TextFieldValue, ThemedBorder,
-        ThemedRadius, ThemedSurface, ThemedText, UiText,
+        panel, panel_head, state_chip, text_field, ButtonCueType, ButtonSpec, ButtonVariant,
+        PanelHeadTag, PanelHeadTitle, PanelHeadType, Selected, StateChipType, TextFieldError,
+        TextFieldSpec, TextFieldValue, ThemedBorder, ThemedFill, ThemedRadius, ThemedSurface,
+        ThemedText, Tooltip, UiText,
     },
 };
 #[cfg(not(target_arch = "wasm32"))]
@@ -55,7 +61,10 @@ use nova_world_base::prelude::{
 use rand::Rng as _;
 
 use crate::{
-    preview::{preview_node, MenuChartPreview, MenuHullPreview},
+    preview::{
+        preview_node, ExpandedHullPreview, HullCalloutType, MenuChartPreview, MenuHullPreview,
+        HULL_PIN_PX,
+    },
     scenarios::NewGameScenario,
     widgets::{
         back_button, button, button_slot, button_variant, detail_label, detail_line, detail_row,
@@ -145,6 +154,21 @@ pub(crate) struct WorldSeedField;
 /// Marker for the seed's chart preview on the world step.
 #[derive(Component)]
 pub(crate) struct SeedPreview;
+
+#[derive(Component)]
+pub(crate) struct SeedChartLegend;
+
+#[derive(Component)]
+pub(crate) struct WorldSetupPanel;
+
+#[derive(Component)]
+struct ExpandRoleHull(String);
+
+/// The expanded view owns input until it closes. The setup panel stays mounted.
+#[derive(Component)]
+pub(crate) struct RoleHullOverlay {
+    opener: Entity,
+}
 
 /// The start of the seed the preview last drew, on the seed field.
 ///
@@ -340,6 +364,8 @@ pub(crate) fn on_new_game(
             parent
                 .spawn((
                     Name::new("New Game Panel"),
+                    WorldSetupPanel,
+                    Visibility::Inherited,
                     Node {
                         flex_direction: FlexDirection::Column,
                         align_items: AlignItems::Stretch,
@@ -493,24 +519,46 @@ fn spawn_world_step(seed: String, name: String) -> impl FnOnce(&mut ChildSpawner
                                 ));
                             });
                     });
-                // The seed's chart: `refresh_seed_preview` draws it from the
-                // typed seed. The stations on it are the whole statement.
                 fields
-                    .spawn(field_group("Seed Preview Group"))
-                    .with_children(|group| {
-                        group.spawn((
+                    .spawn((
+                        Name::new("Seed Chart Frame"),
+                        Node {
+                            height: px(SEED_PREVIEW_H),
+                            min_height: px(PREVIEW_MIN_H),
+                            flex_direction: FlexDirection::Column,
+                            border: UiRect::all(px(theme::BORDER_W)),
+                            overflow: Overflow::clip(),
+                            ..default()
+                        },
+                        ThemedBorder::new(UiColorType::TextMuted),
+                        ThemedRadius::control(),
+                    ))
+                    .with_children(|frame| {
+                        frame.spawn((
                             SeedPreview,
                             preview_node(
                                 "Seed Preview",
                                 Node {
-                                    height: px(SEED_PREVIEW_H),
-                                    min_height: px(PREVIEW_MIN_H),
-                                    border: UiRect::all(px(theme::BORDER_W)),
+                                    flex_basis: px(0),
+                                    flex_grow: 1.0,
+                                    min_height: px(0),
                                     ..default()
                                 },
                             ),
-                            ThemedBorder::new(UiColorType::TextMuted),
-                            ThemedRadius::control(),
+                        ));
+                        frame.spawn((
+                            SeedChartLegend,
+                            Name::new("Seed Chart Legend"),
+                            Node {
+                                flex_wrap: FlexWrap::Wrap,
+                                flex_shrink: 0.0,
+                                column_gap: px(10.0),
+                                row_gap: px(2.0),
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                            ThemedFill::new(UiColorType::Surface),
+                            Pickable::IGNORE,
                         ));
                     });
             });
@@ -753,8 +801,7 @@ pub(crate) fn on_world_back(_activate: On<Activate>, mut nodes: StepNodes) {
     show_step(&mut nodes, WorldSetupStepType::World);
 }
 
-/// Back out of the modal one level, as Escape does: from the role step to the
-/// world step (the Back button), else close the modal (the Cancel button).
+/// Back out of setup once the expanded hull view has had first refusal.
 /// Returns whether the modal was open to answer.
 pub(crate) fn back_out_of_new_game(
     commands: &mut Commands,
@@ -771,6 +818,212 @@ pub(crate) fn back_out_of_new_game(
         show_step(nodes, WorldSetupStepType::World);
     } else {
         close_new_game(commands, overlays);
+    }
+    true
+}
+
+fn on_expand_role_hull(
+    activate: On<Activate>,
+    mut commands: Commands,
+    setup: Single<Entity, With<WorldSetupOverlay>>,
+    mut panel_visibility: Single<&mut Visibility, With<WorldSetupPanel>>,
+    role_step: Single<&Node, With<RoleStep>>,
+    openers: Query<(&ExpandRoleHull, &ChildOf)>,
+    parents: Query<&ChildOf>,
+    hulls: Query<&MenuHullPreview>,
+    focus: Option<ResMut<InputFocus>>,
+) {
+    if **panel_visibility == Visibility::Hidden || role_step.display == Display::None {
+        return;
+    }
+    let Ok((title, slot)) = openers.get(activate.entity) else {
+        return;
+    };
+    let Ok(hull) = parents
+        .get(slot.parent())
+        .and_then(|parent| hulls.get(parent.parent()))
+    else {
+        return;
+    };
+    **panel_visibility = Visibility::Hidden;
+    let mut close = None;
+    commands
+        .spawn((
+            Name::new("Expanded Role Hull"),
+            RoleHullOverlay {
+                opener: activate.entity,
+            },
+            ChildOf(*setup),
+            Node {
+                // The hidden setup panel keeps its layout and scroll position.
+                position_type: PositionType::Absolute,
+                flex_direction: FlexDirection::Column,
+                width: percent(WORLD_SETUP_WIDTH_PCT),
+                max_width: px(900.0),
+                max_height: percent(96),
+                padding: UiRect::all(px(PANEL_PAD_MENU)),
+                row_gap: px(GAP_S),
+                border: UiRect::all(px(theme::BORDER_W)),
+                ..default()
+            },
+            ThemedRadius::control(),
+            panel(),
+        ))
+        .with_children(|panel| {
+            panel.spawn(panel_head(&title.0, PanelHeadType::Inset, &[]));
+            panel.spawn((
+                ExpandedHullPreview,
+                hull.clone(),
+                preview_node(
+                    "Expanded Hull Turntable",
+                    Node {
+                        height: px(380.0),
+                        min_height: px(0),
+                        border: UiRect::all(px(theme::BORDER_W)),
+                        ..default()
+                    },
+                ),
+                ThemedBorder::new(UiColorType::TextMuted),
+                ThemedRadius::control(),
+            ));
+            panel
+                .spawn((
+                    Name::new("Fitted Part Key"),
+                    Node {
+                        flex_wrap: FlexWrap::Wrap,
+                        flex_shrink: 0.0,
+                        column_gap: px(GAP_XL),
+                        row_gap: px(GAP_S),
+                        ..default()
+                    },
+                ))
+                .with_children(|key| {
+                    for kind in HullCalloutType::ALL {
+                        let mut parts = hull
+                            .sections
+                            .iter()
+                            .filter(|section| {
+                                HullCalloutType::at(section).is_some_and(|(part, _)| part == kind)
+                            })
+                            .peekable();
+                        if parts.peek().is_none() {
+                            continue;
+                        }
+                        let text = match kind {
+                            HullCalloutType::Weapon | HullCalloutType::Mining => {
+                                let mut names = std::collections::BTreeMap::new();
+                                for section in parts {
+                                    *names.entry(section.config.base.name.as_str()).or_insert(0) +=
+                                        1;
+                                }
+                                let names = names
+                                    .into_iter()
+                                    .map(|(name, count)| {
+                                        if count == 1 {
+                                            name.to_string()
+                                        } else {
+                                            format!("{name} x{count}")
+                                        }
+                                    })
+                                    .collect::<Vec<_>>()
+                                    .join(", ");
+                                let group = if kind == HullCalloutType::Weapon {
+                                    "Weapons"
+                                } else {
+                                    "Equipment"
+                                };
+                                format!("{group}: {names}")
+                            }
+                            HullCalloutType::Thruster => format!("Thrusters: {}", parts.count()),
+                            HullCalloutType::Intake => {
+                                counted(parts.count() as u32, "cargo intake", "cargo intakes")
+                            }
+                            HullCalloutType::Dock => {
+                                counted(parts.count() as u32, "docking port", "docking ports")
+                            }
+                        };
+                        key.spawn(Node {
+                            align_items: AlignItems::Center,
+                            column_gap: px(GAP_S),
+                            max_width: percent(100),
+                            ..default()
+                        })
+                        .with_children(|entry| {
+                            entry.spawn((
+                                Node {
+                                    width: px(HULL_PIN_PX),
+                                    height: px(HULL_PIN_PX),
+                                    flex_shrink: 0.0,
+                                    align_items: AlignItems::Center,
+                                    justify_content: JustifyContent::Center,
+                                    border: UiRect::all(px(1.0)),
+                                    border_radius: BorderRadius::MAX,
+                                    ..default()
+                                },
+                                kind.badge(),
+                            ));
+                            entry.spawn(label("Fitted Part Group", &text));
+                        });
+                    }
+                });
+            panel
+                .spawn(action_row(JustifyContent::FlexEnd))
+                .with_children(|row| {
+                    row.spawn(button_slot("Close Hull View Slot", MAIN_SLOT_W))
+                        .with_children(|slot| {
+                            close = Some(
+                                slot.spawn((
+                                    Name::new("Close Hull View"),
+                                    back_button("Close"),
+                                    observe(on_close_role_hull),
+                                ))
+                                .id(),
+                            );
+                        });
+                });
+        });
+    if let (Some(mut focus), Some(close)) = (focus, close) {
+        focus.set(close, FocusCause::Navigated);
+    }
+}
+
+/// The expanded preview has no wheel controls. The shared scroll driver
+/// sends an unclaimed wheel to every viewport, including the hidden setup.
+/// Drop it before either that driver or the Escape close runs.
+pub(crate) fn isolate_role_hull_wheel(
+    views: Query<(), With<RoleHullOverlay>>,
+    mut wheel: ResMut<Messages<MouseWheel>>,
+) {
+    if !views.is_empty() {
+        wheel.clear();
+    }
+}
+
+fn on_close_role_hull(
+    _activate: On<Activate>,
+    mut commands: Commands,
+    views: Query<(Entity, &RoleHullOverlay)>,
+    mut panels: Query<&mut Visibility, With<WorldSetupPanel>>,
+    mut focus: Option<ResMut<InputFocus>>,
+) {
+    close_role_hull(&mut commands, &views, &mut panels, focus.as_deref_mut());
+}
+
+pub(crate) fn close_role_hull(
+    commands: &mut Commands,
+    views: &Query<(Entity, &RoleHullOverlay)>,
+    panels: &mut Query<&mut Visibility, With<WorldSetupPanel>>,
+    focus: Option<&mut InputFocus>,
+) -> bool {
+    let Ok((view, overlay)) = views.single() else {
+        return false;
+    };
+    commands.entity(view).despawn();
+    if let Ok(mut panel) = panels.single_mut() {
+        *panel = Visibility::Inherited;
+    }
+    if let Some(focus) = focus {
+        focus.set(overlay.opener, FocusCause::Navigated);
     }
     true
 }
@@ -854,12 +1107,14 @@ fn counted(n: u32, one: &str, many: &str) -> String {
 /// neutralized, or stations owned at once.
 fn objective(kind: &RoleGoalType) -> String {
     match *kind {
-        RoleGoalType::OreDeliveries { jobs } => {
-            format!(
-                "Hand in {} for raw materials",
-                counted(jobs, "Procure job", "Procure jobs")
+        RoleGoalType::OreDeliveries { jobs } => format!(
+            "Hand in {}",
+            counted(
+                jobs,
+                "raw-material Procure job",
+                "raw-material Procure jobs"
             )
-        }
+        ),
         RoleGoalType::Recoveries { jobs } => {
             format!("Hand in {}", counted(jobs, "Recover job", "Recover jobs"))
         }
@@ -867,22 +1122,22 @@ fn objective(kind: &RoleGoalType) -> String {
             "Hand in {}",
             counted(
                 jobs,
-                "Procure, Supply or Escort job",
-                "Procure, Supply or Escort jobs"
+                "Procure/Supply/Escort job",
+                "Procure/Supply/Escort jobs"
             )
         ),
         RoleGoalType::KillList { hulls } => {
             format!(
-                "Hand in Neutralize jobs on {}",
-                counted(hulls, "ship", "different ships")
+                "Hand in bounties on {}",
+                counted(hulls, "ship", "distinct ships")
             )
         }
         RoleGoalType::Patrols { jobs } => format!(
             "Hand in {}",
             counted(
                 jobs,
-                "Distress, Supply or Escort job",
-                "Distress, Supply or Escort jobs"
+                "Distress/Supply/Escort job",
+                "Distress/Supply/Escort jobs"
             )
         ),
         RoleGoalType::Outlaw { hulls } => format!("Neutralize {}", counted(hulls, "ship", "ships")),
@@ -891,38 +1146,92 @@ fn objective(kind: &RoleGoalType) -> String {
     }
 }
 
-/// What a role starts with past its hull and kit, one line each: every
-/// research grant as `<node> research unlocked`, then every fitted perk as
-/// `<section> fitted ahead of its research`: a section its hull starts with
-/// that the player cannot fit again until the research that opens it is
-/// held. Empty for a role with neither.
-///
-/// The lint refuses an unknown node or section; the id stands in only if a
-/// mod reload dropped it since.
+/// Research nodes are unlocked; fitted perks do not grant any research.
+/// Content lint rejects unknown IDs; a node removed during a reload cannot
+/// supply a name or hover description.
 fn role_bonuses(
+    line: &mut ChildSpawnerCommands,
     role: &StartRole,
     research: &GameResearchTree,
     sections: &GameSections,
-) -> Vec<String> {
-    let grants = role.research_grants.iter().map(|grant| {
-        let name = research
-            .get(grant)
-            .map_or_else(|| grant.to_string(), |node| node.name.clone());
-        format!("{name} research unlocked")
+) {
+    let grants = role.research_grants.iter().filter_map(|id| {
+        let node = research.get(id)?;
+        Some((
+            node.name.as_str(),
+            "Research",
+            StateChipType::Working,
+            format!("Unlocked at the start. {}", node.about),
+        ))
     });
-    let perks = role.fitted_section_perks.iter().map(|perk| {
-        let name = sections
-            .get_section(perk)
-            .map_or_else(|| perk.clone(), |section| section.base.name.clone());
-        format!("{name} fitted ahead of its research")
+    let perks = role.fitted_section_perks.iter().filter_map(|id| {
+        let section = sections.get_section(id)?;
+        Some((
+            section.base.name.as_str(),
+            "Fitted",
+            StateChipType::Nav,
+            format!(
+                "{} Already fitted. You still need research to fit another.",
+                section.base.description
+            ),
+        ))
     });
-    grants.chain(perks).collect()
+    let mut bonuses = grants.chain(perks).peekable();
+    if bonuses.peek().is_none() {
+        return;
+    }
+    line.spawn(detail_line("Start Role Details Bonuses"))
+        .with_children(|row| {
+            row.spawn(detail_label("Bonuses"));
+            row.spawn(Node {
+                flex_basis: px(0),
+                flex_grow: 1.0,
+                min_width: px(0),
+                flex_wrap: FlexWrap::Wrap,
+                column_gap: px(GAP_S),
+                row_gap: px(GAP_S),
+                ..default()
+            })
+            .with_children(|chips| {
+                for (name, kind, tone, prose) in bonuses {
+                    chips
+                        .spawn((
+                            Node {
+                                flex_direction: FlexDirection::Column,
+                                padding: UiRect::axes(px(GAP_S), px(2.0)),
+                                max_width: percent(100),
+                                border: UiRect::all(px(theme::BORDER_W)),
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                            BorderColor::all(Color::NONE),
+                            ThemedSurface(UiSurfaceType::RecipeNeed),
+                            ThemedRadius::control(),
+                            Tooltip(prose),
+                        ))
+                        .with_children(|chip| {
+                            chip.spawn((
+                                UiText,
+                                Text::new(name),
+                                TextFont {
+                                    font_size: FontSize::Px(12.0),
+                                    ..default()
+                                },
+                                TextColor(Color::NONE),
+                                ThemedText::new(UiColorType::TextBody),
+                                Pickable::IGNORE,
+                            ));
+                            chip.spawn(state_chip(kind, tone));
+                        });
+                }
+            });
+        });
 }
 
 /// Rebuild the details pane from the selected role: its name, how it plays,
 /// its hull turning in its view, then its hull's name, its credits, its
 /// cargo as item tiles, its bonuses ([`role_bonuses`]) when it has any, and
-/// every goal step in order with its reward ([`objective`]).
+/// every goal step in order ([`objective`]).
 #[expect(
     clippy::too_many_arguments,
     reason = "one Bevy system reads every catalog the details name"
@@ -951,7 +1260,6 @@ pub(crate) fn refresh_start_role_details(
         return;
     };
     let hull = role_hull_preview(&role.hull, &designs, &sections);
-    let bonuses = role_bonuses(role, &research, &sections);
     // The lint refuses a kit item the catalog lacks; only a mod reload that
     // dropped it since leaves one with no name or icon to draw.
     let cargo: Vec<_> = role
@@ -990,21 +1298,37 @@ pub(crate) fn refresh_start_role_details(
             ThemedText::new(UiColorType::TextBody),
         ));
         if let Some(hull) = hull {
-            details.spawn((
-                hull,
-                preview_node(
-                    "Start Role Hull Preview",
-                    Node {
-                        height: px(HULL_PREVIEW_H),
-                        // The details scroll: the view keeps its height.
-                        flex_shrink: 0.0,
-                        border: UiRect::all(px(theme::BORDER_W)),
-                        ..default()
-                    },
-                ),
-                ThemedBorder::new(UiColorType::TextMuted),
-                ThemedRadius::control(),
-            ));
+            details
+                .spawn((
+                    hull,
+                    preview_node(
+                        "Start Role Hull Preview",
+                        Node {
+                            height: px(HULL_PREVIEW_H),
+                            // The details scroll: the view keeps its height.
+                            flex_shrink: 0.0,
+                            border: UiRect::all(px(theme::BORDER_W)),
+                            ..default()
+                        },
+                    ),
+                    ThemedBorder::new(UiColorType::TextMuted),
+                    ThemedRadius::control(),
+                ))
+                .with_children(|preview| {
+                    preview
+                        .spawn(Node {
+                            position_type: PositionType::Absolute,
+                            top: px(GAP_S),
+                            right: px(GAP_S),
+                            ..default()
+                        })
+                        .with_child((
+                            Name::new("Expand Role Hull"),
+                            ExpandRoleHull(hull_name(&role.hull, &designs)),
+                            nova_ui::widget::button(ButtonSpec::control("Expand")),
+                            observe(on_expand_role_hull),
+                        ));
+                });
         }
         details.spawn((Name::new("Start Role Details Separator"), divider()));
         details
@@ -1091,24 +1415,12 @@ pub(crate) fn refresh_start_role_details(
                             });
                         });
                 }
-                for (index, bonus) in bonuses.into_iter().enumerate() {
-                    lines.spawn(detail_row(
-                        "Start Role Details Bonus",
-                        if index == 0 { "Bonuses" } else { "" },
-                        bonus,
-                        UiColorType::TextBody,
-                    ));
-                }
+                role_bonuses(lines, role, &research, &sections);
                 for (index, step) in role.goal.steps.iter().enumerate() {
                     lines.spawn(detail_row(
                         "Start Role Details Objective",
                         if index == 0 { "Objectives" } else { "" },
-                        format!(
-                            "{}. {} ({})",
-                            index + 1,
-                            objective(&step.kind),
-                            cr_text(step.reward_cr)
-                        ),
+                        format!("{}. {}", index + 1, objective(&step.kind)),
                         UiColorType::TextBody,
                     ));
                 }
@@ -1143,6 +1455,7 @@ pub(crate) fn refresh_seed_preview(
         With<WorldSeedField>,
     >,
     previews: Query<Entity, With<SeedPreview>>,
+    legend: Query<Entity, With<SeedChartLegend>>,
     loaded: Res<LoadedSectionPacks>,
     styles: Res<GameStyles>,
     items: Res<GameItems>,
@@ -1173,6 +1486,9 @@ pub(crate) fn refresh_seed_preview(
             return;
         };
         let (view, start) = seed_chart(seed, described);
+        if let Ok(legend) = legend.single() {
+            update_seed_chart_legend(&mut commands, legend, &view);
+        }
         commands.entity(preview).insert(MenuChartPreview(view));
         commands
             .entity(seed_field)
@@ -1215,6 +1531,77 @@ pub(crate) fn refresh_seed_preview(
             .map_err(|fault| fault.to_string())
     });
     commands.entity(seed_field).insert(SeedDraw { seed, task });
+}
+
+/// Rebuild only the footer. Its swatches use the same tone pick as the cells
+/// and marks in the finished draw, not every cluster the generator reports.
+fn update_seed_chart_legend(commands: &mut Commands, legend: Entity, view: &ChartSceneView) {
+    let mut entries = Vec::new();
+    for cluster in ClusterType::ALL {
+        if view
+            .cells
+            .iter()
+            .any(|cell| chart_cell_tone(&cell.clusters) == Some(cluster))
+        {
+            entries.push((cluster.label(), chart_cluster_color(cluster), false));
+        }
+    }
+    for (dead, text) in [(false, "station"), (true, "derelict station")] {
+        if view.marks.iter().any(|mark| {
+            matches!(mark.kind,
+                ChartSceneMarkType::Station { dead: actual, .. } if actual == dead
+            )
+        }) {
+            entries.push((text, chart_station_color(dead, false), false));
+        }
+    }
+    if view.you.is_some() {
+        entries.push(("you", CHART_YOU_COLOR, true));
+    }
+    commands
+        .entity(legend)
+        .despawn_related::<Children>()
+        .with_children(|line| {
+            for (text, tone, round) in entries {
+                line.spawn((
+                    Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(4.0),
+                        margin: UiRect::left(px(4.0)),
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                ))
+                .with_children(|entry| {
+                    entry.spawn((
+                        Node {
+                            width: px(8.0),
+                            height: px(8.0),
+                            border_radius: if round {
+                                BorderRadius::MAX
+                            } else {
+                                BorderRadius::ZERO
+                            },
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                        ThemedFill::new(tone),
+                        Pickable::IGNORE,
+                    ));
+                    entry.spawn((
+                        UiText,
+                        Text::new(text),
+                        TextFont {
+                            font_size: FontSize::Px(11.0),
+                            ..default()
+                        },
+                        TextColor(Color::NONE),
+                        ThemedText::new(UiColorType::TextMuted),
+                        Pickable::IGNORE,
+                    ));
+                });
+            }
+        });
 }
 
 /// The chart a landed draw of `seed` shows, and the start it found: an empty

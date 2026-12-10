@@ -449,9 +449,8 @@ fn row_values(app: &mut App, name: &str) -> Vec<String> {
 }
 
 /// Step 1 draws the typed seed's chart: the cells round its starting
-/// station with the station marked and the start inside its cell, and no
-/// caption: the marks are the count. Step 2 draws each role row with its role's
-/// icon, lists every goal step as what its predicate counts with its reward,
+/// station with the station marked and the start inside its cell. Step 2
+/// draws each role row with its role's icon, lists every goal without reward amounts,
 /// and shows no hull view when the catalog lacks the hull.
 #[test]
 fn new_game_previews_the_seed_s_start_and_lists_the_role_s_objectives() {
@@ -526,8 +525,8 @@ fn new_game_previews_the_seed_s_start_and_lists_the_role_s_objectives() {
     assert_eq!(
         row_values(&mut app, "Start Role Details Objective"),
         vec![
-            "1. Hand in Neutralize jobs on 6 different ships (3,000 cr)".to_string(),
-            "2. Own a station (10,000 cr)".to_string(),
+            "1. Hand in bounties on 6 distinct ships".to_string(),
+            "2. Own a station".to_string(),
         ]
     );
     let mut hulls = app.world_mut().query::<&MenuHullPreview>();
