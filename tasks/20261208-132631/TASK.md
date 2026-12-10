@@ -1,7 +1,7 @@
 # Simplify Production status, recipes, and slot purchase
 
-- STATUS: OPEN
-- PRIORITY: 0
+- STATUS: CLOSED
+- PRIORITY: 80
 - TAGS: v0.19.0
 
 ## User facts
@@ -23,6 +23,17 @@
 Consider sharing the inline confirmation pattern with Buy Station and Hire.
 Review fit in those contexts before reusing it. It is an implementation hint,
 not a requirement to add a common widget or replace their other UI rules.
+
+## Implementation and proof
+
+Production shows missing items as a continuation of State, right-aligns the
+status chip, lists only station-supported recipes, and confirms slot purchase
+in the price row. The separate Stations pane is unchanged.
+
+Local proof: `/tmp/claude-1000/s648/proof-648.html`. Two private-display
+walks verified both themes and the purchase flow, including unaffordable and
+stale quotes in a disposable fixture. Twelve focused tests passed. Workspace
+tests and Clippy were not run.
 
 ## Done when
 

@@ -11,57 +11,61 @@
 //!   its hold has no Steel, so it is Blocked), slot 3 is empty;
 //! - OUTPOST, a station you own 7 km off, takes [`OUTPOST_IRON`] Iron ore
 //!   into its hold and its one slot makes Iron plate. Its research drops to
-//!   the tree's root and its advancement to 0, so it is T1 and its recipe
-//!   table shows every T2 and T3 recipe muted with its tier chip.
+//!   the tree's root and its advancement to 0, so it is T1.
 //!
 //! What to try:
 //!
 //! 1. `Tab`, then the Production tab: one row per slot, station then slot.
-//!    A Running slot fills its bar and counts down; Torpedo is Blocked with
-//!    Steel in red; slot 3 reads Empty and Idle;
+//!    A Running slot fills its bar and counts down; Torpedo is Blocked, with
+//!    Steel in red after its state; slot 3 reads Empty and Idle;
 //! 2. the Station select and the State filter narrow the rows; the columns
 //!    stay;
-//! 3. pick a row: above the slot's recipe card, which counts what HOME
-//!    holds against what a batch needs, an empty slot shows the recipe
-//!    table and a slot that runs a recipe, Running or Blocked, its name and
-//!    Stop. Click a recipe row for the empty slot: its name and Stop take the
-//!    table's place; Stop empties the slot and the table comes back. Stop
-//!    OUTPOST's slot: its table lists Steel and the other T2 and T3 recipes
-//!    muted, with the tier chip, and they take no click;
+//! 3. pick a row: the detail names the slot's recipe and its state. Above
+//!    the slot's recipe card, which counts what HOME holds against what a
+//!    batch needs, an empty slot shows the recipe table and a slot that runs
+//!    a recipe, Running or Blocked, its name and Stop. The table lists only
+//!    the recipes the station can run, Torpedo too while HOME is short of
+//!    Steel. Click a recipe row for the empty slot: its name and Stop take
+//!    the table's place; Stop empties the slot and the table comes back. Stop
+//!    OUTPOST's slot: its table lists Iron plate and no Steel, which a T1
+//!    station cannot make;
 //! 4. on the Stations tab HOME's Production block lists the slots, Show in
 //!    Production comes back with HOME's slots only, and the `+` row buys
 //!    slot 4 on one press and stays up for slot 5 at 35,000 cr;
 //! 5. in Production the `+` row under HOME's slots arms the buy of slot 5:
-//!    the detail shows its price, your balance, Cancel and Confirm, and
-//!    nothing is spent. `Esc`, Cancel or any other button cancels it;
-//!    Confirm, or a second press on the `+` row, buys the slot.
+//!    the row shows a check and an X, and nothing is spent. The X, `Esc` or
+//!    any other button cancels it; the check, or a second press on the `+`
+//!    row, buys the slot. While your balance is short of the price the row is
+//!    dim and takes no press.
 //!
 //! ```text
 //! nix develop --command cargo run --example production_sandbox --features debug
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk waits for the slots, checks the rows and the filters, picks a recipe
-//! for the empty slot and checks that its name and Stop replace the table,
-//! Stops it and checks that the table comes back, checks that the Blocked
-//! slot shows its name and Stop and no table. On the Stations tab it checks
-//! that HOME's Production block lists Running Graphite, Blocked Torpedo with
-//! its missing Steel, Empty slot 3 and the `+` row at slot 4's price, and
-//! shoots `production-stations.png`; with the balance one credit short it
-//! checks that the `+` row takes no press and shoots
-//! `production-stations-short.png`; with the balance back it buys HOME's
-//! fourth slot from the `+` row, checks
-//! that the `+` row stays up for the fifth at the list's last step on, clicks
-//! HOME's `+` row and checks that it arms the buy and spends nothing
-//! (`production-buy-armed.png`), cancels it with `Esc`, arms it again and
-//! Confirms, checks that HOME has five slots, then double-presses the `+`
-//! row and checks that the first press spends nothing and the pair buys one
-//! slot at its quote. Before the Stations tab it shoots
+//! walk waits for the slots, checks that the empty slot's recipe table lists
+//! Torpedo live, picks a recipe for that slot and checks that its name and
+//! Stop replace the table, Stops it and checks that the table comes back.
+//! It checks and shoots the detail head in both themes, then checks the
+//! filters, the rows with Torpedo's missing Steel in its own column, and
+//! that the Blocked slot shows its name and Stop and no table. It shoots
 //! `production-game.png` and, in the Hardware theme,
-//! `production-game-hardware.png` with `NOVA_CAPTURE=1`. Then it stops
-//! OUTPOST's slot, checks that its recipe table holds Steel muted and disabled, and
-//! shoots `production-picker-hardware.png` and `production-picker.png`, and
-//! exits.
+//! `production-game-hardware.png` with `NOVA_CAPTURE=1`. On the Stations tab
+//! it checks that HOME's Production block lists Running Graphite, Blocked
+//! Torpedo with its missing Steel, Empty slot 3 and the `+` row at slot 4's
+//! price, and shoots `production-stations.png`; with the balance one credit
+//! short it checks that the `+` row takes no press and shoots
+//! `production-stations-short.png`; with the balance back it buys HOME's
+//! fourth slot from the `+` row and checks that the `+` row stays up for the
+//! fifth at the list's last step on. In Production it clicks HOME's `+` row
+//! and checks that it arms the buy, spends nothing and puts the check and the
+//! X in the row, with no buy in the detail (`production-buy-armed.png`). It
+//! cancels with the X, arms again and cancels with `Esc`, arms again and
+//! buys with the check, checks that HOME has five slots, then double-presses
+//! the `+` row and checks that the first press spends nothing and the pair
+//! buys one slot at its quote. Then it stops OUTPOST's slot, checks that its
+//! recipe table lists Iron plate and no Steel, shoots
+//! `production-picker-hardware.png` and `production-picker.png`, and exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -227,10 +231,10 @@ mod smoke {
         nova_interface::{
             pane::InterfacePaneType,
             production::prelude::{
-                ProductionRuntime, SlotKey, PRODUCTION_ADD_SLOT_PREFIX, PRODUCTION_BUY_CONFIRM,
-                PRODUCTION_DETAIL, PRODUCTION_HEAD_STATE, PRODUCTION_HEAD_STATION,
+                ProductionRuntime, SlotKey, PRODUCTION_ADD_SLOT_PREFIX, PRODUCTION_BUY_CANCEL,
+                PRODUCTION_BUY_CONFIRM, PRODUCTION_DETAIL, PRODUCTION_HEAD_STATE,
                 PRODUCTION_RECIPE_NAME, PRODUCTION_RECIPE_ROW_PREFIX, PRODUCTION_ROW_PREFIX,
-                PRODUCTION_STATE_PREFIX, PRODUCTION_STOP,
+                PRODUCTION_STATE_PREFIX, PRODUCTION_STOP, PRODUCTION_TABLE,
             },
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_BUY_SLOT, STATIONS_DETAIL,
@@ -239,7 +243,7 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{EllipsisText, RecipeNeedTile, RecipeOutTile, TableRow, Tooltip, TooltipPanel},
+        prelude::{EllipsisText, RecipeNeedTile, RecipeOutTile, Tooltip, TooltipPanel},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -267,17 +271,18 @@ mod smoke {
     /// and by id.
     const LONG_RECIPE: &str = "Research pack";
     const LONG_RECIPE_ID: &str = "base/research_pack";
-    /// The T2 recipe that T1 OUTPOST, with no research for it, leaves locked.
+    /// The T2 recipe that T1 OUTPOST, with no research for it, cannot make.
     const LOCKED_RECIPE: &str = "base/steel";
 
-    /// The player's balance while the walk sets it short.
+    /// The player's balance to compare with or set back: from before the walk
+    /// sets it short, or before it arms a slot buy.
     #[derive(Resource)]
     struct HeldCredits(u32);
 
-    /// The left edges of the detail head's station cell, its tag, the state
-    /// cell and its chip, by theme, as the theme's first head laid them out.
+    /// The right edges of the detail head's recipe track and of its state
+    /// chip, by theme, as the theme's first head laid them out.
     #[derive(Resource, Default, Debug)]
-    struct HeadAnchors(Vec<(String, [f32; 4])>);
+    struct HeadAnchors(Vec<(String, [f32; 2])>);
 
     fn when(check: impl Fn(&World) -> bool + Send + Sync + 'static) -> Arc<Predicate> {
         Arc::new(check)
@@ -490,32 +495,58 @@ mod smoke {
         info!("production_sandbox: PASS a double press on + buys one slot at {quote_cr} cr");
     }
 
-    /// The armed `+` row bought nothing: HOME keeps four slots, and the
-    /// detail shows slot 5's price, the balance, Cancel and Confirm.
+    /// The armed `+` row bought nothing: HOME keeps four slots and the held
+    /// balance, the row holds the check and the X, and the detail shows no
+    /// buy.
     fn assert_the_armed_buy(world: &mut World) {
         assert_eq!(
             books(world, HOME_ID).map(|books| books.slots.len()),
             Some(4),
             "production_sandbox: the first press on + buys nothing"
         );
+        assert_eq!(
+            ships_stations_void::player_credits(world),
+            world.resource::<HeldCredits>().0,
+            "production_sandbox: the first press on + spends nothing"
+        );
+        let row = add_row();
+        for control in [PRODUCTION_BUY_CONFIRM, PRODUCTION_BUY_CANCEL] {
+            let entity = world
+                .query::<(Entity, &Name)>()
+                .iter(world)
+                .find(|(_, name)| name.as_str() == control)
+                .map(|(entity, _)| entity)
+                .unwrap_or_else(|| panic!("production_sandbox: the armed buy shows {control}"));
+            let in_the_row = std::iter::successors(Some(entity), |at| {
+                world.get::<ChildOf>(*at).map(ChildOf::parent)
+            })
+            .any(|at| {
+                world
+                    .get::<Name>(at)
+                    .is_some_and(|name| name.as_str() == row)
+            });
+            assert!(in_the_row, "production_sandbox: {control} is in {row}");
+        }
         let detail = texts_under(world, PRODUCTION_DETAIL);
-        for word in ["Slot 5", "Price", "35,000", "You have", "Cancel", "Confirm"] {
+        for word in ["Price", "You have", "35,000", "Confirm", "Cancel"] {
             assert!(
-                detail.iter().any(|text| text == word),
-                "production_sandbox: the armed buy reads {word}: {detail:?}"
+                !detail.iter().any(|text| text.contains(word)),
+                "production_sandbox: the detail shows no buy, so no {word}: {detail:?}"
             );
         }
         assert!(
-            detail
-                .iter()
-                .any(|text| text.starts_with("Buy slot 5 at ") && text.ends_with(" for 35,000 cr?")),
-            "production_sandbox: the armed buy asks before it spends: {detail:?}"
+            !detail.iter().any(|text| text.starts_with("Buy slot")),
+            "production_sandbox: the detail asks no buy question: {detail:?}"
         );
-        info!("production_sandbox: PASS the first press on + arms the buy and spends nothing");
+        info!(
+            "production_sandbox: PASS the first press on + arms the buy in its row and spends \
+             nothing, and the detail shows no buy"
+        );
     }
 
     /// The rows read HOME's three slots then OUTPOST's one, Torpedo
-    /// Blocked on Steel and slot 3 Empty and Idle.
+    /// Blocked on Steel and slot 3 Empty and Idle. The unlabeled column after
+    /// State holds Torpedo's missing Steel and is empty on the other rows.
     fn assert_the_rows(world: &mut World) {
         let rows = rows_named(world, PRODUCTION_ROW_PREFIX);
         assert_eq!(
@@ -542,7 +573,66 @@ mod smoke {
             plate.iter().any(|text| text == "Running"),
             "production_sandbox: OUTPOST's Iron plate runs: {plate:?}"
         );
-        info!("production_sandbox: PASS one row per slot with its state and missing input");
+        // The direct texts of each cell of the table row named `name`, or of
+        // the head row for the table's own name, in column order.
+        let mut cells = |name: &str| -> Vec<Vec<String>> {
+            let entity = world
+                .query::<(Entity, &Name)>()
+                .iter(world)
+                .find(|(_, each)| each.as_str() == name)
+                .map(|(entity, _)| entity)
+                .unwrap_or_else(|| panic!("production_sandbox: {name} is up"));
+            let children = |of: Entity| {
+                world
+                    .get::<Children>(of)
+                    .map_or_else(Vec::new, |children| children.to_vec())
+            };
+            let row = if name == PRODUCTION_TABLE {
+                children(entity)[0]
+            } else {
+                entity
+            };
+            children(row)
+                .into_iter()
+                .map(|cell| {
+                    children(cell)
+                        .into_iter()
+                        .filter_map(|child| world.get::<Text>(child).map(|text| text.0.clone()))
+                        .collect()
+                })
+                .collect()
+        };
+        let columns = cells(PRODUCTION_TABLE).concat();
+        assert_eq!(
+            columns,
+            [
+                "Station",
+                "#",
+                "Recipe",
+                "State",
+                "",
+                "Progress",
+                "Time left"
+            ],
+            "production_sandbox: the missing input's column follows State and has no label"
+        );
+        for (row, missing) in [
+            ("HOME-1", None),
+            ("HOME-2", Some("Steel")),
+            ("HOME-3", None),
+            ("OUTPOST-1", None),
+        ] {
+            let cell = cells(&format!("{PRODUCTION_ROW_PREFIX}{row}")).swap_remove(4);
+            assert_eq!(
+                cell,
+                missing.into_iter().collect::<Vec<_>>(),
+                "production_sandbox: {row}'s missing input cell"
+            );
+        }
+        info!(
+            "production_sandbox: PASS one row per slot with its state, and Steel in the unlabeled \
+             column of the Blocked row only"
+        );
     }
 
     /// The recipe name reads `recipe` and no recipe table is up.
@@ -629,19 +719,10 @@ mod smoke {
         rect
     }
 
-    /// The hover hint of the node named `name`.
-    fn hint(world: &mut World, name: &str) -> Option<String> {
-        let mut hints = world.query::<(&Name, &Tooltip)>();
-        hints
-            .iter(world)
-            .find(|(each, _)| each.as_str() == name)
-            .map(|(_, tooltip)| tooltip.0.clone())
-    }
-
     /// The detail head reads `recipe` and `state` on a 1920x1080 window at
-    /// scale 1.0. The tag and the chip fit their tracks, the recipe ends
-    /// before the station, and the station cell, its tag, the state cell and
-    /// its chip stand where the theme's first head put them.
+    /// scale 1.0. The chip ends at the head's right edge, the recipe's track
+    /// ends before the state cell, and the track and the chip end where the
+    /// theme's first head put them.
     fn assert_head(world: &mut World, recipe: &str, state: &str) {
         let window = world
             .query_filtered::<&Window, With<bevy::window::PrimaryWindow>>()
@@ -663,36 +744,37 @@ mod smoke {
             detail.iter().any(|text| text == recipe) && detail.iter().any(|text| text == state),
             "production_sandbox: the head reads {recipe} and {state}: {detail:?}"
         );
-        let station = ui_node_rect(world, PRODUCTION_HEAD_STATION).expect("the station cell");
         let state_cell = ui_node_rect(world, PRODUCTION_HEAD_STATE).expect("the state cell");
-        let tag = content_rect(world, PRODUCTION_HEAD_STATION);
         let chip = content_rect(world, PRODUCTION_HEAD_STATE);
-        assert!(
-            tag.max.x <= station.max.x + 0.5 && chip.max.x <= state_cell.max.x + 0.5,
-            "production_sandbox: {recipe} {state}: the tag {tag:?} and the chip {chip:?} fit \
-             their tracks {station:?} {state_cell:?}"
-        );
-        assert_eq!(
-            hint(world, PRODUCTION_HEAD_STATION).as_deref(),
-            Some("HOME"),
-            "production_sandbox: the station cell's hover reads the whole name"
-        );
+        let head = world
+            .query::<(&Name, &ChildOf)>()
+            .iter(world)
+            .find(|(name, _)| name.as_str() == PRODUCTION_HEAD_STATE)
+            .map(|(_, parent)| parent.parent())
+            .expect("production_sandbox: the head row");
         let mut title = world.query::<(&ChildOf, &EllipsisText)>();
         let title_cell = title
             .iter(world)
             .find(|(_, text)| text.0 == recipe)
             .map(|(parent, _)| parent.parent())
             .expect("production_sandbox: the head's title cell");
-        let title_rect = {
-            let node = world.get::<ComputedNode>(title_cell).expect("laid out");
-            let at = world.get::<UiGlobalTransform>(title_cell).expect("placed");
+        let rect_of = |entity: Entity| {
+            let node = world.get::<ComputedNode>(entity).expect("laid out");
+            let at = world.get::<UiGlobalTransform>(entity).expect("placed");
             let scale = node.inverse_scale_factor() * ui_scale;
             Rect::from_center_size(at.translation * scale, node.size() * scale)
         };
+        let head_rect = rect_of(head);
+        let title_rect = rect_of(title_cell);
         assert!(
-            title_rect.max.x <= station.min.x + 0.5,
-            "production_sandbox: the recipe track {title_rect:?} ends before the station \
-             {station:?}"
+            (chip.max.x - head_rect.max.x).abs() <= 0.5,
+            "production_sandbox: {recipe} {state}: the chip {chip:?} ends at the right edge of \
+             the head {head_rect:?}"
+        );
+        assert!(
+            title_rect.max.x <= state_cell.min.x + 0.5,
+            "production_sandbox: the recipe track {title_rect:?} ends before the state cell \
+             {state_cell:?}"
         );
         if recipe != "Empty" {
             let full = world.get::<Tooltip>(title_cell).map(|hint| hint.0.clone());
@@ -703,7 +785,7 @@ mod smoke {
             );
         }
         let theme = world.resource::<SelectedUiTheme>().0.clone();
-        let anchors = [station.min.x, tag.min.x, state_cell.min.x, chip.min.x];
+        let anchors = [title_rect.max.x, chip.max.x];
         let known = world
             .get_resource_or_init::<HeadAnchors>()
             .0
@@ -722,12 +804,9 @@ mod smoke {
             ),
         }
         info!(
-            "production_sandbox: PASS {theme} head of {recipe} {state}: station cell, tag, state \
-             cell, chip at x {anchors:?}; tag {:.1} of {:.1} px, chip {:.1} of {:.1} px",
-            tag.width(),
-            station.width(),
-            chip.width(),
-            state_cell.width()
+            "production_sandbox: PASS {theme} head of {recipe} {state}: chip right edge {:.1} \
+             at head right edge {:.1}, recipe track ends at {:.1} before the state cell at {:.1}",
+            chip.max.x, head_rect.max.x, title_rect.max.x, state_cell.min.x
         );
     }
 
@@ -820,8 +899,8 @@ mod smoke {
 
     /// The head round, in Phosphor then in Hardware: Running Graphite,
     /// Blocked Torpedo, the Idle empty slot, then the longer Research pack in
-    /// it, which Stop empties again. Each head keeps its station and state
-    /// where the theme's first put them; each is shot as
+    /// it, which Stop empties again. Each head keeps its recipe track and
+    /// state chip where the theme's first put them; each is shot as
     /// `production-head-<state>-<theme>.png`.
     fn head_round(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let mut script = script;
@@ -862,41 +941,18 @@ mod smoke {
         station_void::open_pane(world, InterfacePaneType::Production);
     }
 
-    /// OUTPOST's recipe table at the T1 floor: Iron plate is live, Steel is
-    /// muted with its T2 chip and its row takes no click.
-    fn assert_the_dim_options(world: &mut World) {
+    /// OUTPOST's recipe table at the T1 floor: Iron plate is live, and
+    /// Steel, which OUTPOST cannot make, is not listed.
+    fn assert_the_t1_picker(world: &mut World) {
         assert!(
             live(world, &recipe_row(OUTPOST_RECIPE)),
             "production_sandbox: OUTPOST's table offers Iron plate"
         );
-        let steel = recipe_row(LOCKED_RECIPE);
-        let disabled = world
-            .query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
-            .iter(world)
-            .find(|(name, _)| name.as_str() == steel)
-            .map(|(_, disabled)| disabled);
-        assert_eq!(
-            disabled,
-            Some(true),
-            "production_sandbox: OUTPOST's table lists Steel, disabled"
+        assert!(
+            rows_named(world, &recipe_row(LOCKED_RECIPE)).is_empty(),
+            "production_sandbox: OUTPOST's table does not list Steel"
         );
-        let muted = world
-            .query::<(&Name, &TableRow)>()
-            .iter(world)
-            .find(|(name, _)| name.as_str() == steel)
-            .map(|(_, row)| row.muted);
-        assert_eq!(
-            muted,
-            Some(true),
-            "production_sandbox: OUTPOST's Steel row is muted"
-        );
-        let texts = texts_under(world, &steel);
-        assert_eq!(
-            texts,
-            ["Steel", "T2"],
-            "production_sandbox: the muted Steel row carries its tier chip"
-        );
-        info!("production_sandbox: PASS OUTPOST's table lists Steel muted with {texts:?}");
+        info!("production_sandbox: PASS OUTPOST's table lists Iron plate and no Steel");
     }
 
     /// The smoke walk. Inert unless `NOVA_AUTOPILOT` is set.
@@ -919,6 +975,16 @@ mod smoke {
             .on_enter(|world: &mut World| pick(world, HOME_ID, 2))
             .until(ui_node_present(recipe_row(PICKED_RECIPE)))
             .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: check HOME's recipe table")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    live(world, &recipe_row(HOME_BLOCKED_RECIPE)),
+                    "production_sandbox: HOME's table offers Torpedo while HOME is short of Steel"
+                );
+                info!("production_sandbox: PASS HOME's table lists Torpedo, short of Steel, live");
+            })
+            .until(frames(1))
             .add()
             .click_named(
                 "production sandbox: run Frame in slot 3",
@@ -1140,6 +1206,13 @@ mod smoke {
             })
             .until(frames(1))
             .add()
+            .step("production sandbox: hold the balance before the arm")
+            .on_enter(|world: &mut World| {
+                let credits_cr = ships_stations_void::player_credits(world);
+                world.insert_resource(HeldCredits(credits_cr));
+            })
+            .until(frames(1))
+            .add()
             .click_named(
                 "production sandbox: arm HOME's + row",
                 &add_row(),
@@ -1156,6 +1229,49 @@ mod smoke {
             })
             .until(shot_written(ARMED_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .click_named(
+                "production sandbox: cancel the armed buy with its X",
+                PRODUCTION_BUY_CANCEL,
+                nova_autopilot::prelude::not(ui_node_present(PRODUCTION_BUY_CONFIRM)),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the X")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the X cancel")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    books(world, HOME_ID).map(|books| books.slots.len()),
+                    Some(4),
+                    "production_sandbox: the X buys nothing"
+                );
+                let held = world
+                    .remove_resource::<HeldCredits>()
+                    .expect("production_sandbox: the balance was held");
+                assert_eq!(
+                    ships_stations_void::player_credits(world),
+                    held.0,
+                    "production_sandbox: the X spends nothing"
+                );
+                assert!(
+                    rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
+                    "production_sandbox: the X disarms the buy"
+                );
+                info!(
+                    "production_sandbox: PASS the X cancels an armed slot buy and spends nothing"
+                );
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "production sandbox: arm HOME's + row for Esc",
+                &add_row(),
+                ui_node_present(PRODUCTION_BUY_CONFIRM),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the arm for Esc")
+            .until(frames(SETTLE_FRAMES))
             .add()
             .step("production sandbox: Esc cancels the armed buy")
             .on_enter(press_key(KeyCode::Escape))
@@ -1177,7 +1293,7 @@ mod smoke {
                 );
                 assert!(
                     rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
-                    "production_sandbox: Esc takes Confirm down"
+                    "production_sandbox: Esc takes the check down"
                 );
                 info!("production_sandbox: PASS Esc cancels an armed slot buy and spends nothing");
             })
@@ -1189,11 +1305,11 @@ mod smoke {
                 ui_node_present(PRODUCTION_BUY_CONFIRM),
                 BEAT_SECS,
             )
-            .step("production sandbox: settle the second arm")
+            .step("production sandbox: settle the third arm")
             .until(frames(SETTLE_FRAMES))
             .add()
             .click_named(
-                "production sandbox: Confirm the slot buy",
+                "production sandbox: buy the slot with the check",
                 PRODUCTION_BUY_CONFIRM,
                 when(|world| books(world, HOME_ID).is_some_and(|books| books.slots.len() == 5)),
                 BEAT_SECS,
@@ -1206,14 +1322,14 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 assert!(
                     rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
-                    "production_sandbox: Confirm disarms the buy"
+                    "production_sandbox: the check disarms the buy"
                 );
                 assert_eq!(
                     rows_named(world, PRODUCTION_ROW_PREFIX),
                     ["HOME-1", "HOME-2", "HOME-3", "HOME-4", "HOME-5"],
-                    "production_sandbox: Confirm adds HOME's fifth slot"
+                    "production_sandbox: the check adds HOME's fifth slot"
                 );
-                info!("production_sandbox: PASS Confirm buys the armed slot once");
+                info!("production_sandbox: PASS the check buys the armed slot once");
             })
             .until(frames(1))
             .add()
@@ -1248,7 +1364,7 @@ mod smoke {
                     1 => release_mouse(MouseButton::Left)(world),
                     2 => {
                         info!(
-                            "production_sandbox: the second press lands with Confirm {}",
+                            "production_sandbox: the second press lands with the check {}",
                             if rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty() {
                                 "not up"
                             } else {
@@ -1294,14 +1410,14 @@ mod smoke {
                 BEAT_SECS,
             )
             .step("production sandbox: OUTPOST's table comes back")
-            .until(ui_node_present(recipe_row(LOCKED_RECIPE)))
+            .until(ui_node_present(recipe_row(OUTPOST_RECIPE)))
             .deadline(BEAT_SECS)
             .add()
             .step("production sandbox: settle OUTPOST's slot")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("production sandbox: check the dim options")
-            .on_enter(assert_the_dim_options)
+            .step("production sandbox: check OUTPOST's recipe table")
+            .on_enter(assert_the_t1_picker)
             .until(frames(1))
             .add()
             .step("production sandbox: shoot the picker in Hardware")

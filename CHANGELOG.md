@@ -240,8 +240,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours, by name and tags. An owned one moves credits In or Out, buys a slot from its `+` row, lists slots, stock and ships, and Shows on map.
 - Stations pane: the docked station you do not own shows Buy station and its price. The first press puts a red Cancel in its place and a green Confirm beside it.
-- Production pane: every slot of your stations on one table, with state, progress, missing input, time left. An empty slot lists recipes as icon rows, locked dim; a set one shows its name and Stop.
-- Production pane: a `+` row arms a slot buy; Confirm or a second click buys it if slot, price and balance still match. Esc, Cancel, another button, pane switch or close cancels it.
+- Production pane: every slot of your stations on one table: state with any missing input beside it, progress, time left. An empty slot lists only recipes its station runs; a set one has Stop.
+- Production pane: a `+` row arms a slot buy with accept and X in the row; accept or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
 - Research pane: your tree, a separate line per need, panned by drag or scrollbar; a Queue overlay in node style. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
 - Factions pane, the 8th tab: each civilization you have met with its relation, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.

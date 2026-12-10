@@ -297,7 +297,7 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
 
 /// Owner report 2026-11-27: the Production selects made no sound when they
 /// opened. The Station select of the head clicks as it opens, as every kit
-/// select does, and a live recipe row of the detail clicks as it is picked.
+/// select does, and a recipe row of the detail clicks as it is picked.
 #[test]
 fn the_station_select_and_a_recipe_row_click() {
     use bevy::{ecs::system::RunSystemOnce, ui_widgets::Activate};
@@ -341,7 +341,6 @@ fn the_station_select_and_a_recipe_row_click() {
             rounds_recipe().id,
             "PDC round".to_string(),
             ItemCategoryType::Ammo,
-            None,
         )],
         needs: Vec::new(),
         makes: None,

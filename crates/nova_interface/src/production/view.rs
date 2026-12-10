@@ -94,8 +94,8 @@ pub(crate) struct SlotRun {
     pub(crate) duration_secs: Option<f32>,
 }
 
-/// The word a Blocked slot's Missing cell reads when every input is on
-/// hand and the output has no room.
+/// What a Blocked slot reads beside its State when every input is on hand
+/// and the output has no room.
 pub(crate) const HOLD_FULL: &str = "Cargo full";
 
 /// The table's add-slot row of one owned station: the slot it buys next at
@@ -281,15 +281,9 @@ pub(crate) struct NeedView {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SlotDetail {
     pub(crate) row: SlotRow,
-    /// Every recipe, by output name and output category: the ones the
-    /// station runs first, then the ones above its tier that its research
-    /// does not open, each with its tier.
-    pub(crate) recipes: Vec<(
-        RecipeDesignId,
-        String,
-        ItemCategoryType,
-        Option<CraftTierType>,
-    )>,
+    /// The recipes the station runs, by output name: each one's id, output
+    /// name and output category.
+    pub(crate) recipes: Vec<(RecipeDesignId, String, ItemCategoryType)>,
     pub(crate) needs: Vec<NeedView>,
     /// What one batch makes.
     pub(crate) makes: Option<(String, ItemCategoryType, u32)>,
@@ -383,10 +377,9 @@ impl StationsReads<'_, '_> {
             .collect()
     }
 
-    /// Every recipe for an owned station that holds `research` at
-    /// `advancement`, by output name: the ones it runs first, then the ones
-    /// above its tier that its research and the player's do not open, each
-    /// with its tier.
+    /// The recipes an owned station that holds `research` at `advancement`
+    /// runs with its research and the player's, by output name. Its stock
+    /// does not matter: a recipe it is short of inputs for is listed.
     ///
     /// # Panics
     ///
@@ -396,12 +389,7 @@ impl StationsReads<'_, '_> {
         &self,
         research: &StationResearch,
         advancement: StationAdvancement,
-    ) -> Vec<(
-        RecipeDesignId,
-        String,
-        ItemCategoryType,
-        Option<CraftTierType>,
-    )> {
+    ) -> Vec<(RecipeDesignId, String, ItemCategoryType)> {
         let (Some(recipes), Some(items)) = (self.recipes.as_deref(), self.items.as_deref()) else {
             return Vec::new();
         };
@@ -410,15 +398,10 @@ impl StationsReads<'_, '_> {
         let no_player = PlayerResearch::default();
         let player = self.player_research.as_deref().unwrap_or(&no_player);
         let station = CraftStationAt::new(tree, research, advancement, true, Some(player));
-        let mut list: Vec<(
-            RecipeDesignId,
-            String,
-            ItemCategoryType,
-            Option<CraftTierType>,
-        )> = recipes
+        let mut list: Vec<(RecipeDesignId, String, ItemCategoryType)> = recipes
             .iter()
+            .filter(|recipe| recipe.runs_at(&station))
             .map(|recipe| {
-                let locked = (!recipe.runs_at(&station)).then_some(recipe.tier);
                 let output = recipe.output_item();
                 (
                     recipe.id.clone(),
@@ -426,11 +409,10 @@ impl StationsReads<'_, '_> {
                     items
                         .get(output)
                         .map_or(ItemCategoryType::Raw, |design| design.category),
-                    locked,
                 )
             })
             .collect();
-        list.sort_by(|a, b| (a.3.is_some(), &a.1).cmp(&(b.3.is_some(), &b.1)));
+        list.sort_by(|a, b| a.1.cmp(&b.1));
         list
     }
 

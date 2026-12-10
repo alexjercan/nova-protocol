@@ -3,32 +3,31 @@
 //!
 //! The page splits into the table panel and the detail panel of the picked
 //! row. The table lists one row per slot, station then slot order, under the
-//! same columns for every filter (Station, #, Recipe, State, Progress,
-//! Missing, Time left), then a `+` row per station the Station select shows:
-//! the station, the slot it buys next and its price. A press arms the buy
-//! and spends nothing: the detail panel shows the station, the slot, the
-//! price and the balance, with Cancel and Confirm, and only Confirm or a
-//! second press on the armed row buys the slot
-//! ([`StationLedgerCommand::BuySlot`] at the armed price, which the ledger
-//! refuses if the price has changed), after it reads the station's next
-//! slot, its price and the balance again and finds them as armed. Esc,
-//! Cancel, any other press, a pane switch, closing the interface, a change
-//! of the slot or the price and a balance short of it disarm it
-//! ([`ProductionRuntime::armed`]). The row is dim and takes no press while
-//! the player's balance is short of the price, and a station whose next
-//! price does not fit in a `u32` of credits has none. The `+` rows stay
-//! last under every sort and State filter. A Running slot fills its bar and counts down its
-//! batch; a Blocked slot names in red the first input its station's cargo is
-//! short of, or full cargo; an Empty slot reads Idle. The section head holds
-//! the Station select and the State filter. One row is picked at a time
-//! ([`ProductionRuntime::picked`]); a row no longer shown hands the pick to
-//! the first.
+//! same columns for every filter (Station, #, Recipe, State, an unlabeled
+//! column that continues the State, Progress, Time left), then a `+` row per
+//! station the Station select shows: the station, the slot it buys next and
+//! its price. A press arms the buy and spends nothing: the end of the row
+//! then holds an accept and an X, and only the accept or a second press on
+//! the armed row buys the slot ([`StationLedgerCommand::BuySlot`] at the
+//! armed price, which the ledger refuses if the price has changed), after it
+//! reads the station's next slot, its price and the balance again and finds
+//! them as armed. Esc, the X, any other button, a pane switch, closing the
+//! interface, a change of the slot or the price and a balance short of it
+//! disarm it ([`ProductionRuntime::armed`]). The row is dim and takes no
+//! press while the player's balance is short of the price, and a station
+//! whose next price does not fit in a `u32` of credits has none. The `+`
+//! rows stay last under every sort and State filter. A Running slot fills its
+//! bar and counts down its batch; a Blocked slot names in red, beside its
+//! State, the first input its station's cargo is short of, or full cargo; an
+//! Empty slot reads Idle. The section head holds the Station select and the
+//! State filter. One row is picked at a time ([`ProductionRuntime::picked`]);
+//! a row no longer shown hands the pick to the first.
 //!
 //! Every slot verb is in the detail panel (`detail`), above the slot's recipe
-//! card: the recipe table on an empty slot, else the recipe's name and Stop
-//! ([`StationLedgerCommand::Make`]), so a recipe changes only by Stop and a
-//! new pick. A slot takes its station's stock only and never uses the ship's
-//! Craft queue.
+//! card: on an empty slot the table of the recipes its station runs, else the
+//! recipe's name and Stop ([`StationLedgerCommand::Make`]), so a recipe
+//! changes only by Stop and a new pick. A slot takes its station's stock only
+//! and never uses the ship's Craft queue.
 //!
 //! The books of every owned station settle each time the pane opens. Each
 //! frame [`update_production_view`] reads the slots and rebuilds the head,
@@ -41,7 +40,7 @@
 //! | Module | Concern |
 //! | --- | --- |
 //! | `view` | The rows, read live or frozen, the filter, the sort and the pick. |
-//! | `detail` | The picked slot's detail panel and its verbs. |
+//! | `detail` | The picked slot's detail panel and its verbs, and the slot buy. |
 
 mod detail;
 #[cfg(test)]
@@ -74,8 +73,7 @@ pub mod prelude {
     pub use super::{
         detail::{
             PRODUCTION_BUY_CANCEL, PRODUCTION_BUY_CONFIRM, PRODUCTION_HEAD_STATE,
-            PRODUCTION_HEAD_STATION, PRODUCTION_RECIPE_NAME, PRODUCTION_RECIPE_ROW_PREFIX,
-            PRODUCTION_STOP,
+            PRODUCTION_RECIPE_NAME, PRODUCTION_RECIPE_ROW_PREFIX, PRODUCTION_STOP,
         },
         view::{SlotKey, SlotStateType},
         ProductionRuntime, PRODUCTION_ADD_SLOT_PREFIX, PRODUCTION_DETAIL, PRODUCTION_PANE,
@@ -111,9 +109,10 @@ pub(crate) const SLOT_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Station", ColumnWidthType::Share(11.0)).sortable(),
     TableColumn::new("#", ColumnWidthType::Px(36.0)),
     TableColumn::new("Recipe", ColumnWidthType::Share(30.0)).sortable(),
-    TableColumn::new("State", ColumnWidthType::Px(120.0)).sortable(),
+    TableColumn::new("State", ColumnWidthType::Px(90.0)).sortable(),
+    // A Blocked slot's missing input, unlabeled so it reads on from State.
+    TableColumn::new("", ColumnWidthType::Share(16.0)),
     TableColumn::new("Progress", ColumnWidthType::Px(150.0)),
-    TableColumn::new("Missing", ColumnWidthType::Share(16.0)),
     TableColumn::new("Time left", ColumnWidthType::Px(90.0)).end(),
 ];
 
@@ -126,8 +125,8 @@ pub struct ProductionRuntime {
     pub(crate) filter: ProductionFilter,
     /// The table's sort.
     pub(crate) sort: Option<TableSort>,
-    /// The slot buy a `+` row's press armed, as that row read: Confirm buys
-    /// it only while the station's live row still reads the same.
+    /// The slot buy a `+` row's press armed, as that row read: the accept
+    /// buys it only while the station's live row still reads the same.
     pub(crate) armed: Option<AddSlotRow>,
     /// The parts last built.
     pub(crate) view: ProductionView,
@@ -180,9 +179,6 @@ pub(crate) struct ProductionView {
         Option<GeneratedBodyId>,
     )>,
     pub(crate) detail: Option<SlotDetail>,
-    /// The armed slot buy the detail shows in place of the slot, and the
-    /// player's balance.
-    pub(crate) armed: Option<(AddSlotRow, u32)>,
 }
 
 /// The Production pane's body.
@@ -372,11 +368,7 @@ pub(crate) fn update_production_view(
                 spawn_table(
                     scroll,
                     (&table.0, &table.3),
-                    // While a buy is armed its `+` row is the one selected.
-                    (
-                        table.1.as_ref().filter(|_| table.4.is_none()),
-                        table.4.as_ref(),
-                    ),
+                    (table.1.as_ref(), table.4.as_ref()),
                     table.2,
                     &run_of,
                     &icons,
@@ -385,19 +377,10 @@ pub(crate) fn update_production_view(
         }
         runtime.view.table = Some(table);
     }
-    let armed = runtime
-        .armed
-        .clone()
-        .map(|armed| (armed, reads.player_cr()));
-    if runtime.view.detail != detail || runtime.view.armed != armed {
+    if runtime.view.detail != detail {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
-            if let Some((add, player_cr)) = &armed {
-                commands.entity(panel).remove::<SlotCard>();
-                commands
-                    .entity(panel)
-                    .with_children(|panel| spawn_buy_slot(panel, add, *player_cr));
-            } else if let Some(detail) = &detail {
+            if let Some(detail) = &detail {
                 let key = detail.row.key.clone();
                 let run = run_of(&key);
                 commands.entity(panel).insert(SlotCard(key));
@@ -407,7 +390,6 @@ pub(crate) fn update_production_view(
             }
         }
         runtime.view.detail = detail;
-        runtime.view.armed = armed;
     }
 }
 
@@ -481,8 +463,9 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
     });
 }
 
-/// Spawn the table into its scroll container: the head, then `rows`, then
-/// the `+` rows `adds`, the row of the `armed` station's buy selected.
+/// Spawn the table into its scroll container: the head, then `rows` with the
+/// `picked` one selected, then the `+` rows `adds`, the `armed` station's one
+/// with its accept and X.
 fn spawn_table(
     scroll: &mut ChildSpawnerCommands,
     (rows, adds): (&[SlotRow], &[AddSlotRow]),
@@ -515,18 +498,15 @@ fn spawn_table(
 }
 
 /// One station's `+` row: the station, `+`, and Buy slot at its price. A
-/// press arms the buy, which the detail panel confirms, and spends nothing;
-/// the row stays selected while armed, and a second press on it buys as
-/// Confirm does. A row the balance does not cover is dim and takes no press.
+/// press arms the buy and spends nothing; while `armed`, the row ends in an
+/// accept, lit at rest, and an X, and a second press on the row buys as the
+/// accept does. A row the balance does not cover is dim and takes no press.
 fn spawn_add_slot_row(table: &mut ChildSpawnerCommands, add: &AddSlotRow, armed: bool) {
     let mut entity = table.spawn((
         Name::new(format!("{PRODUCTION_ADD_SLOT_PREFIX}{}", add.station)),
         table_row(),
         ButtonCueType::Owned,
     ));
-    if armed {
-        entity.insert(Selected);
-    }
     entity.with_children(|cells| {
         let cols = SLOT_COLUMNS;
         cells
@@ -543,9 +523,28 @@ fn spawn_add_slot_row(table: &mut ChildSpawnerCommands, add: &AddSlotRow, armed:
             ),
             CellInkType::Body,
         ));
-        for col in &cols[3..] {
+        for col in &cols[3..6] {
             cells.spawn(table_cell(col));
         }
+        cells.spawn(table_cell(&cols[6])).with_children(|cell| {
+            if !armed {
+                return;
+            }
+            cell.spawn((
+                Name::new(PRODUCTION_BUY_CONFIRM),
+                icon_button(IconButtonType::Confirm, CHECK_GLYPH, "Confirm"),
+                ButtonCueType::Owned,
+                IconButtonArmed,
+            ))
+            .observe(on_buy_slot_confirm);
+            // Any press but the accept or a `+` row disarms, so the X needs
+            // no handler of its own.
+            cell.spawn((
+                Name::new(PRODUCTION_BUY_CANCEL),
+                icon_button(IconButtonType::Dismiss, CLOSE_GLYPH, "Cancel"),
+                ButtonCueType::Back,
+            ));
+        });
     });
     if !add.affordable {
         entity.insert((TableRow { muted: true }, InteractionDisabled));
@@ -559,8 +558,8 @@ fn spawn_add_slot_row(table: &mut ChildSpawnerCommands, add: &AddSlotRow, armed:
               mut writer: MessageWriter<StationLedgerCommand>,
               bank: Option<Res<SoundBank<UiSfx>>>,
               mut commands: Commands| {
-            // The second press confirms here, not through the Confirm
-            // button: a quick double press can land before Confirm spawns.
+            // The second press confirms here, not only through the accept:
+            // a quick double press can land before the accept spawns.
             if runtime
                 .armed
                 .as_ref()
@@ -581,7 +580,7 @@ fn spawn_add_slot_row(table: &mut ChildSpawnerCommands, add: &AddSlotRow, armed:
     );
 }
 
-/// Disarm the slot buy when the player presses any button but its Confirm
+/// Disarm the slot buy when the player presses any button but its accept
 /// or a `+` row, which arms its own station's buy.
 pub(crate) fn disarm_slot_buy_on_other_press(
     activate: On<Activate>,
@@ -656,6 +655,15 @@ fn spawn_table_row(
             .spawn(table_cell(&cols[3]))
             .with_child(state_chip(row.state.word(), row.state.chip()));
         cells.spawn(table_cell(&cols[4])).with_children(|cell| {
+            if let Some(item) = &row.missing {
+                cell.spawn((
+                    text_toned(item.clone(), TextRole::Body, UiColorType::Danger),
+                    TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                    Pickable::IGNORE,
+                ));
+            }
+        });
+        cells.spawn(table_cell(&cols[5])).with_children(|cell| {
             if !empty {
                 cell.spawn((
                     SlotBar(row.key.clone()),
@@ -663,20 +671,6 @@ fn spawn_table_row(
                 ));
             }
         });
-        cells
-            .spawn(table_cell(&cols[5]))
-            .with_children(|cell| match &row.missing {
-                Some(item) => {
-                    cell.spawn((
-                        text_toned(item.clone(), TextRole::Body, UiColorType::Danger),
-                        TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                        Pickable::IGNORE,
-                    ));
-                }
-                None => {
-                    cell.spawn(cell_text("-", CellInkType::Dim));
-                }
-            });
         cells
             .spawn(table_cell(&cols[6]))
             .with_children(|cell| match run.left_secs {

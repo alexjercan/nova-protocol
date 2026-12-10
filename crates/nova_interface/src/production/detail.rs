@@ -1,21 +1,18 @@
-//! The Production pane's detail panel: the picked slot's head on three
-//! fixed tracks (recipe, station, state), then its
-//! Recipe block: the recipe table on an empty slot, or the recipe's name
-//! and Stop on a slot that runs one, above the slot's recipe card. While a
-//! `+` row's buy is armed, the panel shows that buy in place of the slot:
-//! the slot and its station, Price and You have, then Cancel and Confirm.
-//! Confirm, or a second press on the armed row, buys it.
+//! The Production pane's detail panel: the picked slot's head on two fixed
+//! tracks (recipe, state), then its Recipe block: the recipe table on an
+//! empty slot, or the recipe's name and Stop on a slot that runs one, above
+//! the slot's recipe card. Also the buy of a station's next slot, which the
+//! accept of an armed `+` row runs.
 
-use bevy::{prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
+use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
-use super::{AddSlotRow, ProductionRuntime, SlotDetail, SlotKey, SlotRun};
+use super::{ProductionRuntime, SlotDetail, SlotKey, SlotRun};
 use crate::{
-    deals::BUY_BOX_PX, icons::InterfaceIcons, inventory::category_color, pane::gated_verb,
-    stations::StationsReads,
+    icons::InterfaceIcons, inventory::category_color, pane::gated_verb, stations::StationsReads,
 };
 
 /// The name prefix of a row of the detail's recipe table; the recipe id
@@ -26,25 +23,20 @@ pub const PRODUCTION_RECIPE_ROW_PREFIX: &str = "ProductionRecipeRow-";
 pub const PRODUCTION_RECIPE_NAME: &str = "ProductionRecipeName";
 /// The name of the detail's Stop.
 pub const PRODUCTION_STOP: &str = "ProductionStop";
-/// The name of the detail head's station cell.
-pub const PRODUCTION_HEAD_STATION: &str = "ProductionHeadStation";
 /// The name of the detail head's state cell.
 pub const PRODUCTION_HEAD_STATE: &str = "ProductionHeadState";
-/// The name of the armed slot buy's Confirm, the press that buys.
+/// The name of the accept in an armed `+` row, the press that buys.
 pub const PRODUCTION_BUY_CONFIRM: &str = "ProductionBuyConfirm";
-/// The name of the armed slot buy's Cancel.
+/// The name of the X in an armed `+` row, which disarms the buy.
 pub const PRODUCTION_BUY_CANCEL: &str = "ProductionBuyCancel";
 
 /// The head's state track: wider than the widest state chip, its pip and
-/// `Running` or `Blocked`, so no chip sizes its track.
+/// `Running` or `Blocked`, so no chip sizes its track. The chip ends at the
+/// track's right edge.
 const STATE_TRACK_W: f32 = 80.0;
 
-/// The recipe table's columns: the output, then the tier a locked recipe
-/// needs.
-const RECIPE_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Item", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Tier", ColumnWidthType::Px(56.0)).end(),
-];
+/// The recipe table's one column: the output.
+const RECIPE_COLUMNS: &[TableColumn] = &[TableColumn::new("Item", ColumnWidthType::Share(1.0))];
 
 /// The word an empty slot's head and row read.
 pub(crate) const EMPTY: &str = "Empty";
@@ -63,16 +55,14 @@ fn secs(duration: f32) -> u32 {
     duration.round().max(0.0) as u32
 }
 
-/// The detail's head: three tracks on one line, sized by the panel only.
-/// The recipe takes three parts and the station two of what the state
-/// track leaves, so the station and the state stand at the same place
-/// whatever the recipe, the station or the state is.
+/// The detail's head: two tracks on one line, sized by the panel only. The
+/// recipe takes what the state track leaves, so the state stands at the same
+/// place whatever the recipe or the state is.
 fn head_tracks() -> Node {
     Node {
         display: Display::Grid,
         grid_template_columns: vec![
-            RepeatedGridTrack::flex(1, 3.0),
-            RepeatedGridTrack::flex(1, 2.0),
+            RepeatedGridTrack::flex(1, 1.0),
             RepeatedGridTrack::px(1, STATE_TRACK_W),
         ],
         align_items: AlignItems::Center,
@@ -126,82 +116,16 @@ pub(crate) fn spawn_detail(
             TextLayout::new(Justify::Left, LineBreak::NoWrap),
             EllipsisText(name.to_string()),
         ));
-        // The tag keeps its look and is cut at its track, so its hover
-        // reads the whole station name.
-        head.spawn((
-            Name::new(PRODUCTION_HEAD_STATION),
-            head_cell(Some(row.station.clone())),
-        ))
-        .with_child(tag(&row.station, UiColorType::Nav));
         head.spawn((Name::new(PRODUCTION_HEAD_STATE), head_cell(None)))
-            .with_child(state_chip(row.state.word(), row.state.chip()));
+            .with_child(state_chip(row.state.word(), row.state.chip()))
+            .entry::<Node>()
+            .and_modify(|mut node| node.justify_self = JustifySelf::End);
     });
     spawn_recipe(panel, view, run, icons);
 }
 
-/// Spawn the armed buy of `add` into the panel: the slot and its station,
-/// the Price and You have (`player_cr`), then Cancel and Confirm, as Buy
-/// station's armed buy draws them, and the question under them. A buy the
-/// balance no longer covers is disarmed before it draws.
-pub(crate) fn spawn_buy_slot(panel: &mut ChildSpawnerCommands, add: &AddSlotRow, player_cr: u32) {
-    let slot = add.slot + 1;
-    panel
-        .spawn(detail_head(&format!("Slot {slot}"), ""))
-        .with_children(|head| {
-            head.spawn(tag(&add.name, UiColorType::Nav))
-                .entry::<Node>()
-                .and_modify(|mut node| node.margin.left = Val::Auto);
-        });
-    panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Buy slot", ""));
-        spawn_kv(
-            block,
-            "Price",
-            value_unit(cr_digits(u64::from(add.price_cr)), "cr"),
-        );
-        spawn_kv(
-            block,
-            "You have",
-            value_unit(cr_digits(u64::from(player_cr)), "cr"),
-        );
-        block
-            .spawn(control_row(JustifyContent::FlexStart))
-            .with_children(|line| {
-                // Cancel keeps the station buy's box width, so both confirm
-                // rows read alike. Any press but Confirm disarms, so Cancel
-                // needs no handler of its own.
-                line.spawn(Node {
-                    width: px(BUY_BOX_PX),
-                    flex_shrink: 0.0,
-                    ..default()
-                })
-                .with_children(|slot| {
-                    slot.spawn((
-                        Name::new(PRODUCTION_BUY_CANCEL),
-                        button(ButtonSpec::control("Cancel").fill()),
-                        ButtonCueType::Back,
-                    ));
-                });
-                line.spawn((
-                    Name::new(PRODUCTION_BUY_CONFIRM),
-                    button(ButtonSpec::control("Confirm").danger()),
-                    ButtonCueType::Owned,
-                ))
-                .observe(on_buy_slot_confirm);
-            });
-        block.spawn(text(
-            format!(
-                "Buy slot {slot} at {} for {} cr?",
-                add.name,
-                cr_digits(u64::from(add.price_cr))
-            ),
-            TextRole::Body,
-        ));
-    });
-}
-
 /// Confirm buys the armed slot ([`buy_armed_slot`]).
-fn on_buy_slot_confirm(
+pub(crate) fn on_buy_slot_confirm(
     _activate: On<Activate>,
     reads: StationsReads,
     mut runtime: ResMut<ProductionRuntime>,
@@ -344,9 +268,8 @@ fn make(key: &SlotKey, recipe: Option<RecipeDesignId>) -> StationLedgerCommand {
 }
 
 /// The recipe table of empty slot `key`, in the Inventory row look: every
-/// recipe for its station, each with its output's category icon. A locked
-/// one is muted with its tier, disabled, and raises nothing; a click on a
-/// live one raises the [`StationLedgerCommand::Make`] that runs it.
+/// recipe its station runs, each with its output's category icon. A click on
+/// one raises the [`StationLedgerCommand::Make`] that runs it.
 fn spawn_recipe_table(
     block: &mut ChildSpawnerCommands,
     view: &SlotDetail,
@@ -356,7 +279,7 @@ fn spawn_recipe_table(
     block
         .spawn(data_table(RECIPE_COLUMNS, None))
         .with_children(|table| {
-            for (id, label, category, locked) in &view.recipes {
+            for (id, label, category) in &view.recipes {
                 let mut row = table.spawn((
                     Name::new(format!("{PRODUCTION_RECIPE_ROW_PREFIX}{id}")),
                     table_row(),
@@ -371,15 +294,7 @@ fn spawn_recipe_table(
                             ));
                             cell.spawn(cell_text(label.clone(), CellInkType::Body));
                         });
-                    let mut tier = cells.spawn(table_cell(&RECIPE_COLUMNS[1]));
-                    if let Some(locked) = locked {
-                        tier.with_child(tag(locked.tag(), UiColorType::Accent));
-                    }
                 });
-                if locked.is_some() {
-                    row.insert((TableRow { muted: true }, InteractionDisabled));
-                    continue;
-                }
                 let key = key.clone();
                 let recipe = id.clone();
                 row.observe(
