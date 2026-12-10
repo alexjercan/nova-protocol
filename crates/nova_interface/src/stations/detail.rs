@@ -20,7 +20,7 @@ use crate::{
     inventory::category_color,
     map::{MapChartMarkType, MapRuntime},
     pane::{gated_verb, InterfacePaneType},
-    production::{ProductionRuntime, SlotStateType},
+    production::{missing_input, ProductionRuntime, SlotStateType},
     rename::{rename_title, RenamePlaceType},
     research::{percent_text, stat_word},
     ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
@@ -85,10 +85,6 @@ pub(crate) struct CreditsRow;
 /// Marks the Credits head's station balance, red while it is short.
 #[derive(Component)]
 pub(crate) struct CreditsStationFigure;
-
-/// Marks the Credits head's player balance, red while it is short.
-#[derive(Component)]
-pub(crate) struct CreditsPlayerFigure;
 
 /// Marks a Credits verb: In (true) or Out (false).
 #[derive(Component)]
@@ -247,7 +243,8 @@ fn production_bonus_tip(view: &OwnedView) -> String {
         .join("\n")
 }
 
-/// Credits: both balances in the head, the amount row, In and Out.
+/// Credits: the station's balance in the head, the amount row, In and Out.
+/// The player's balance is the interface title row's.
 fn spawn_credits(panel: &mut ChildSpawnerCommands, view: &OwnedView, amount: u32) {
     let picker = CreditPicker {
         station_cr: view.credits_cr,
@@ -260,12 +257,6 @@ fn spawn_credits(panel: &mut ChildSpawnerCommands, view: &OwnedView, amount: u32
                 CreditsStationFigure,
                 value_unit(cr_digits(u64::from(view.credits_cr)), "cr"),
                 Short(picker.station_short(amount)),
-            ));
-            slot.spawn(head_label("You"));
-            slot.spawn((
-                CreditsPlayerFigure,
-                value_unit(cr_digits(u64::from(view.player_cr)), "cr"),
-                Short(picker.player_short(amount)),
             ));
         });
         let station = view.id.clone();
@@ -324,18 +315,14 @@ fn spawn_credits(panel: &mut ChildSpawnerCommands, view: &OwnedView, amount: u32
 }
 
 /// Keep the Credits row in step with the balances and its amount: the top
-/// at the larger balance, each side red while it cannot pay the amount, each
-/// verb disabled while it cannot move it. The amount itself is the row's: a
-/// typed value or Max moves it, never this system, past the clamp to a new
-/// top.
-#[expect(clippy::type_complexity, reason = "the picker's parts in one set")]
+/// at the larger balance, the station's balance red while it cannot pay the
+/// amount, each verb disabled while it cannot move it. The amount itself is
+/// the row's: a typed value or Max moves it, never this system, past the
+/// clamp to a new top.
 pub(crate) fn sync_station_credits(
     runtime: Res<StationsRuntime>,
     mut q_row: Query<&mut Amount, With<CreditsRow>>,
-    mut q_figures: Query<
-        (&mut Short, Has<CreditsStationFigure>),
-        Or<(With<CreditsStationFigure>, With<CreditsPlayerFigure>)>,
-    >,
+    mut q_figure: Query<&mut Short, With<CreditsStationFigure>>,
     mut q_verbs: Query<(&mut VerbGate, &CreditsVerb)>,
 ) {
     let Some(DetailView::Owned(view)) = runtime.view.detail.as_ref() else {
@@ -353,12 +340,8 @@ pub(crate) fn sync_station_credits(
         row.value = row.value.min(row.max);
     }
     let amount = row.value;
-    for (mut short, station) in &mut q_figures {
-        let want = Short(if station {
-            picker.station_short(amount)
-        } else {
-            picker.player_short(amount)
-        });
+    for mut short in &mut q_figure {
+        let want = Short(picker.station_short(amount));
         if *short != want {
             *short = want;
         }
@@ -449,10 +432,11 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                     cells
                         .spawn(table_cell(&cols[2]))
                         .with_child(state_chip(row.state.word(), row.state.chip()));
-                    cells.spawn(table_cell(&cols[3])).with_child(cell_text(
-                        row.missing.clone().unwrap_or_default(),
-                        CellInkType::Dim,
-                    ));
+                    cells.spawn(table_cell(&cols[3])).with_children(|cell| {
+                        if let Some(item) = &row.missing {
+                            cell.spawn(missing_input(item));
+                        }
+                    });
                 });
             }
             if let Some(price) = view.next_slot_cr {

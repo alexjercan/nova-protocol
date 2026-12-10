@@ -607,6 +607,16 @@ pub(crate) fn row_name(row: &SlotRow) -> String {
     )
 }
 
+/// A Blocked slot's missing input, or full cargo, in red on one line: the
+/// cell that continues its State, here and in the Stations pane.
+pub(crate) fn missing_input(item: &str) -> impl Bundle {
+    (
+        text_toned(item.to_owned(), TextRole::Body, UiColorType::Danger),
+        TextLayout::new(Justify::Left, LineBreak::NoWrap),
+        Pickable::IGNORE,
+    )
+}
+
 /// One table row: a cell per column.
 fn spawn_table_row(
     table: &mut ChildSpawnerCommands,
@@ -656,11 +666,7 @@ fn spawn_table_row(
             .with_child(state_chip(row.state.word(), row.state.chip()));
         cells.spawn(table_cell(&cols[4])).with_children(|cell| {
             if let Some(item) = &row.missing {
-                cell.spawn((
-                    text_toned(item.clone(), TextRole::Body, UiColorType::Danger),
-                    TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                    Pickable::IGNORE,
-                ));
+                cell.spawn(missing_input(item));
             }
         });
         cells.spawn(table_cell(&cols[5])).with_children(|cell| {

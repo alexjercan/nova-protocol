@@ -2,9 +2,9 @@
 //!
 //! The amount runs from 0 to the larger balance, so Max fills to the side
 //! that holds more. In moves the amount from the player to the station, Out
-//! from the station to the player. A side that cannot pay the amount turns
-//! red and its verb disables; a verb whose receiving side would overflow
-//! disables too.
+//! from the station to the player. The verb of a side that cannot pay the
+//! amount disables, and the station's balance turns red while it cannot; a
+//! verb whose receiving side would overflow disables too.
 
 /// The two balances the picker moves credits between.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,7 +71,7 @@ mod tests {
     }
 
     #[test]
-    fn an_amount_the_player_cannot_pay_reddens_it_and_disables_in() {
+    fn an_amount_the_player_cannot_pay_disables_in() {
         let picker = CreditPicker {
             station_cr: 80_000,
             player_cr: 12_000,

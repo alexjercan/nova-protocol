@@ -16,13 +16,14 @@
 //!   hull the player controls: the control moves to it
 //!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)) and the ship
 //!   left parks in place at it.
-//! - Credits: both balances, one amount and In / Out
+//! - Credits: the station's balance, one amount and In / Out
 //!   ([`StationLedgerCommand::Transfer`]), which works from anywhere. The
-//!   amount's top is the larger balance; a side that cannot pay turns red
-//!   and its verb disables (`credits`).
+//!   player's balance is the title row's only. The amount's top is the
+//!   larger balance; the verb of a side that cannot pay disables, and the
+//!   station's balance turns red while it cannot (`credits`).
 //! - Production: the Production pane's `#`, `Recipe` and `State` columns,
-//!   with a Blocked slot's missing input as an unlabeled continuation of
-//!   its State. The header counts the running slots, and its tooltip names
+//!   with a Blocked slot's missing input in red as an unlabeled
+//!   continuation of its State, as there. The header counts the running slots, and its tooltip names
 //!   each research bonus that changes a slot's batch time. Show in
 //!   Production opens the Production pane on the station's slots, where a slot's recipe is picked. The `+` row
 //!   under the slots buys one more at the price table's next price from the
