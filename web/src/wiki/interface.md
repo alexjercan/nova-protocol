@@ -194,7 +194,7 @@ Select a section by clicking its block or badge, or with <kbd>[</kbd> / <kbd>]</
 | <kbd>Delete</kbd> | **Remove** | [Remove](#deleting-a-section) the section, its parts back in your cargo. It sits at the bottom right of the Remove block, under the parts you get back, if any. For a live section, shown only docked at a station that refits. A [lost section](#removing-a-lost-section) has the button anywhere, and no key. |
 | <kbd>G</kbd> (gamepad <kbd>A</kbd>) | - | Overlay the structural mates: which sections hold which. |
 | - | **Fit** | Frame the whole ship at its current angle. |
-| right-drag (gamepad D-pad), <kbd>T</kbd> | **Reset** | Turn and tilt the view, as the editor's camera looks; drag down past the hull to see its underside. The wheel zooms. Reset restores the opening angle, zoom and centre. |
+| right-drag (gamepad D-pad), <kbd>T</kbd> | **Reset** | Turn and tilt the view, as the editor's camera orbits; drag down past the hull to see its underside. The wheel zooms. Reset restores the opening angle, zoom and centre. |
 | <kbd>Q</kbd> | - | Pick: take the part the section under the pointer was built from in hand, as the editor's pipette does, if you hold its blueprint and the Refit fits its tier. Over empty space, put the part in hand away. Docked at a Refit station only. |
 
 <details class="explain">

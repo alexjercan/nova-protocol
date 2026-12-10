@@ -2340,7 +2340,7 @@ pub(crate) fn sync_key_legend(
                     ("LMB x2", "enter"),
                     ("drag", "move it"),
                     ("QWER", tool),
-                    ("MMB", "orbit"),
+                    ("RMB", "orbit"),
                     ("Wheel", "dolly"),
                 ],
             ),
@@ -2349,7 +2349,7 @@ pub(crate) fn sync_key_legend(
                 vec![
                     ("LMB", "select"),
                     ("Q", "pick a part"),
-                    ("MMB", "orbit"),
+                    ("RMB", "orbit"),
                     ("Wheel", "dolly"),
                 ],
             ),
@@ -2360,7 +2360,7 @@ pub(crate) fn sync_key_legend(
                     ("R", "roll it"),
                     ("F", "socket"),
                     ("Q", "pick a part"),
-                    ("MMB", "orbit"),
+                    ("RMB", "orbit"),
                     ("Wheel", "dolly"),
                 ],
             ),
@@ -3849,7 +3849,7 @@ mod tests {
             ("LMB x2", "enter"),
             ("drag", "move it"),
             ("QWER", "tool: move"),
-            ("MMB", "orbit"),
+            ("RMB", "orbit"),
         ];
         let escape = ("Esc", "pause");
         let budget = |room: f32| {

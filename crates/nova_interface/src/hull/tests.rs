@@ -549,7 +549,7 @@ fn ship_orbit_drag_is_rmb_only() {
     );
 }
 
-/// The Hull view turns as the editor's camera looks, by the right-button
+/// The Hull view turns as the editor's camera orbits, by the right-button
 /// drag: Q, E, R and F pick, roll and mate parts there, so held at the desk
 /// they leave the orbit alone.
 #[test]

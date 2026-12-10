@@ -96,7 +96,7 @@ impl OrbitGesture {
     }
 
     /// Read this frame's gesture for the Hull view, which turns as the
-    /// editor's camera looks: the right-button drag at the desk, where Q
+    /// editor's camera orbits: the right-button drag at the desk, where Q
     /// picks a part and R and F roll and mate it. The pad keeps its D-pad
     /// orbit.
     pub(crate) fn read_ship(input: &NovaOsAppInput<'_, '_>, motion_delta: Vec2) -> Self {

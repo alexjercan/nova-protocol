@@ -502,9 +502,9 @@ scenario made is listed under that scenario. A file the package leaves out wears
   <kbd>Shift</kbd>+click a range, and **Copy** copies the marked rows as text, or
   every shown row when none is marked. Drag the strip's top edge to resize it.
 
-The stage camera has no fly keys: in a scenario the letters are the tools. Hold
-right mouse to look about, and orbit, pan and dolly to move. The wheel always
-dollies. A right click without a drag opens the stage menu: the Add menu,
+The stage camera has no fly keys: in a scenario the letters are the tools.
+Orbit, pan and dolly to move; a right drag orbits, as in the Hull pane. The
+wheel always dollies. A right click without a drag opens the stage menu: the Add menu,
 Paste, and Frame and Delete on a node.
 
 **Add** holds what the open document takes, in groups: a scenario has Ship (New
@@ -538,13 +538,9 @@ pending rebind.
 
 <table class="controls">
     <tr>
-        <td>Look about</td>
-        <td>hold right mouse and move the mouse</td>
-    </tr>
-    <tr>
         <td>Orbit the pivot; pan; dolly</td>
         <td>
-            middle drag or <kbd>Alt</kbd>+left drag;
+            right drag or <kbd>Alt</kbd>+left drag;
             <kbd>Shift</kbd>+middle drag; wheel or <kbd>Alt</kbd>+right drag
         </td>
     </tr>

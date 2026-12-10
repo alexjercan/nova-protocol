@@ -39,8 +39,7 @@ such as the one on a Hierarchy row, lights red.
 | --- | --- |
 | <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> | Select, Move, Turn, Scale. Scenario only. |
 | <kbd>X</kbd> | Swap the handles between world and local axes. Scenario only. |
-| right mouse held | Look about |
-| middle drag, or <kbd>Alt</kbd> + left drag | Orbit the pivot |
+| right drag, or <kbd>Alt</kbd> + left drag | Orbit the pivot |
 | <kbd>Shift</kbd> + middle drag | Pan |
 | wheel | Dolly, always |
 | double click, or <kbd>Enter</kbd> on the stage | Open the selected ship alone in the Ship editor |

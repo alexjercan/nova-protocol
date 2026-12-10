@@ -1,4 +1,4 @@
-//! The viewport camera: look, orbit, dolly, pan.
+//! The viewport camera: orbit, dolly, pan.
 //!
 //! Editor-only, because the shared `WASDCamera` in `nova_ship` flies on keys,
 //! and the editor gives its letter keys to the tools.
@@ -8,8 +8,7 @@
 //! the gallery's park are plain `Transform` writes. The rig writes only while a
 //! gesture moves the camera.
 //!
-//! - RMB held: look about the eye.
-//! - MMB or Alt+LMB held: orbit the pivot.
+//! - RMB or Alt+LMB held: orbit the pivot, as the Hull view's right drag does.
 //! - Shift+MMB held: pan.
 //! - Alt+RMB held, or the wheel with no gesture: dolly toward the pivot.
 //!
@@ -23,7 +22,6 @@ use bevy::{
     input::mouse::{AccumulatedMouseMotion, MouseWheel},
     picking::pointer::{PointerId, PointerInteraction, PointerLocation},
     prelude::*,
-    window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{subtree_bounding_sphere, PauseStates};
@@ -36,11 +34,11 @@ use crate::{
     frame::CameraFraming,
 };
 
-/// Radians of turn per raw look unit. The gain the free camera slider in the
+/// Radians of orbit per raw sensitivity unit. The gain the free camera slider in the
 /// settings is measured against, so the slider means the same here as in flight.
 const LOOK_GAIN: f32 = 0.1;
 
-/// How close to straight up or down the camera may look, in radians. A pitch of
+/// How close to straight up or down the camera may face, in radians. A pitch of
 /// exactly a quarter turn has no yaw left to read back off the pose.
 const PITCH_LIMIT: f32 = std::f32::consts::FRAC_PI_2 - 0.001;
 
@@ -65,9 +63,7 @@ pub enum CameraGestureType {
     /// Nothing is held.
     #[default]
     Idle,
-    /// RMB: turning the view about the eye.
-    Look,
-    /// MMB or Alt+LMB: turning about the pivot.
+    /// RMB or Alt+LMB: turning about the pivot.
     Orbit,
     /// Alt+RMB: closing on the pivot.
     Dolly,
@@ -150,15 +146,11 @@ impl RigControls<'_> {
             return Some(if self.alt() {
                 CameraGestureType::Dolly
             } else {
-                CameraGestureType::Look
-            });
-        }
-        if self.mouse.just_pressed(MouseButton::Middle) {
-            return Some(if self.shift() {
-                CameraGestureType::Pan
-            } else {
                 CameraGestureType::Orbit
             });
+        }
+        if self.mouse.just_pressed(MouseButton::Middle) && self.shift() {
+            return Some(CameraGestureType::Pan);
         }
         (self.mouse.just_pressed(MouseButton::Left) && self.alt())
             .then_some(CameraGestureType::Orbit)
@@ -168,12 +160,10 @@ impl RigControls<'_> {
     fn holds(&self, gesture: CameraGestureType) -> bool {
         match gesture {
             CameraGestureType::Idle => false,
-            CameraGestureType::Look | CameraGestureType::Dolly => {
-                self.mouse.pressed(MouseButton::Right)
-            }
+            CameraGestureType::Dolly => self.mouse.pressed(MouseButton::Right),
             CameraGestureType::Orbit => self
                 .mouse
-                .any_pressed([MouseButton::Left, MouseButton::Middle]),
+                .any_pressed([MouseButton::Left, MouseButton::Right]),
             CameraGestureType::Pan => self.mouse.pressed(MouseButton::Middle),
         }
     }
@@ -183,8 +173,8 @@ impl RigControls<'_> {
         self.motion.delta
     }
 
-    /// The frame's mouse travel as a look step.
-    fn look(&self) -> Vec2 {
+    /// The frame's mouse travel as an orbit step.
+    fn orbit_step(&self) -> Vec2 {
         let raw = self.sensitivity.as_deref().map_or_else(
             || MousePath::FreeCamera.default_raw(),
             |sensitivity| sensitivity.raw(MousePath::FreeCamera),
@@ -250,7 +240,7 @@ impl RigAim<'_, '_> {
         pose.translation + pose.forward() * self.framing.distance.to_engine()
     }
 
-    /// Remember where a gesture left the eye, so the next one and the distance
+    /// Remember where a gesture put the eye, so the next one and the distance
     /// gestures of the inspector read the new reach.
     fn record(&mut self, pivot: Vec3, eye: Vec3) {
         let wanted = CameraFraming::on(pivot, eye);
@@ -260,24 +250,24 @@ impl RigAim<'_, '_> {
     }
 }
 
-/// `rotation` turned by a look step, with no roll and the pitch held short of
+/// `rotation` turned by an orbit step, with no roll and the pitch held short of
 /// straight up or down.
-fn turned(rotation: Quat, look: Vec2) -> Quat {
+fn turned(rotation: Quat, step: Vec2) -> Quat {
     let (yaw, pitch, _) = rotation.to_euler(EulerRot::YXZ);
     Quat::from_euler(
         EulerRot::YXZ,
-        yaw - look.x,
-        (pitch - look.y).clamp(-PITCH_LIMIT, PITCH_LIMIT),
+        yaw - step.x,
+        (pitch - step.y).clamp(-PITCH_LIMIT, PITCH_LIMIT),
         0.0,
     )
 }
 
-/// `pose` swung about `pivot` by a look step.
+/// `pose` swung about `pivot` by an orbit step.
 ///
 /// The eye goes round by the same rotation the view does, so the distance to the
 /// pivot and the pivot's place on screen both hold.
-fn orbited(pose: &Transform, pivot: Vec3, look: Vec2) -> Transform {
-    let rotation = turned(pose.rotation, look);
+fn orbited(pose: &Transform, pivot: Vec3, step: Vec2) -> Transform {
+    let rotation = turned(pose.rotation, step);
     let swing = rotation * pose.rotation.inverse();
     Transform {
         translation: pivot + swing * (pose.translation - pivot),
@@ -314,21 +304,6 @@ fn notches(wheel: &mut MessageReader<MouseWheel>) -> i32 {
         .sum()
 }
 
-/// Show or free the cursor for a gesture change. Look owns the mouse, so the
-/// cursor is locked for it; the other gestures leave it where the pointer is.
-fn sync_cursor(cursor: Option<Single<&mut CursorOptions, With<PrimaryWindow>>>, looking: bool) {
-    let Some(cursor) = cursor else {
-        return;
-    };
-    let mut cursor = cursor.into_inner();
-    cursor.grab_mode = if looking {
-        CursorGrabMode::Locked
-    } else {
-        CursorGrabMode::None
-    };
-    cursor.visible = !looking;
-}
-
 /// Move the camera for the frame's input.
 pub(crate) fn drive_editor_camera(
     controls: RigControls,
@@ -337,7 +312,6 @@ pub(crate) fn drive_editor_camera(
     mut aim: RigAim,
     mut wheel: MessageReader<MouseWheel>,
     camera: Option<Single<(&mut Transform, &mut EditorRig), With<EditorCamera>>>,
-    cursor: Option<Single<&mut CursorOptions, With<PrimaryWindow>>>,
 ) {
     let notches = notches(&mut wheel);
     let Some(camera) = camera else {
@@ -348,9 +322,6 @@ pub(crate) fn drive_editor_camera(
 
     let open = gate.open();
     if was != CameraGestureType::Idle && !(open && controls.holds(was)) {
-        if was != CameraGestureType::Look {
-            aim.record(rig.pivot, pose.translation);
-        }
         rig.gesture = CameraGestureType::Idle;
     }
     let free = open && !pointer.over_ui;
@@ -363,8 +334,13 @@ pub(crate) fn drive_editor_camera(
 
     let mut wanted = *pose;
     match rig.gesture {
-        CameraGestureType::Look => wanted.rotation = turned(wanted.rotation, controls.look()),
-        CameraGestureType::Orbit => wanted = orbited(&wanted, rig.pivot, controls.look()),
+        // A held button with no travel leaves the eye and its recorded reach
+        // alone, as the Hull drag does: a motionless RMB click opens the stage
+        // menu, whose Add drop reads that reach. A zero orbit step still
+        // rewrites the rotation by a rounding error.
+        CameraGestureType::Orbit | CameraGestureType::Dolly | CameraGestureType::Pan
+            if controls.travel() == Vec2::ZERO => {}
+        CameraGestureType::Orbit => wanted = orbited(&wanted, rig.pivot, controls.orbit_step()),
         CameraGestureType::Dolly => {
             let pulled = -controls.travel().y * DOLLY_PER_PIXEL;
             wanted.translation = dollied(wanted.translation, rig.pivot, pulled);
@@ -384,12 +360,10 @@ pub(crate) fn drive_editor_camera(
         CameraGestureType::Idle => {}
     }
     if *pose != wanted {
+        if rig.gesture != CameraGestureType::Idle {
+            aim.record(rig.pivot, wanted.translation);
+        }
         *pose = wanted;
-    }
-
-    let looking = rig.gesture == CameraGestureType::Look;
-    if looking != (was == CameraGestureType::Look) {
-        sync_cursor(cursor, looking);
     }
 }
 

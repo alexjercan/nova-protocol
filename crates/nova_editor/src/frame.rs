@@ -48,9 +48,7 @@ pub(crate) struct FrameRequest {
 /// range. Both read this instead, so the gesture follows what is on screen.
 ///
 /// Written wherever the camera is PUT on something - context focus, F, Frame
-/// Selection, a view preset, the end of an orbit, a dolly or a pan - and never
-/// while the builder looks about. A turn in place has no target to measure
-/// against.
+/// Selection, a view preset, or an orbit, a dolly or a pan that moves it.
 ///
 /// [`crate::camera`] reads it as the pivot's distance when nothing is selected.
 #[derive(Resource, Debug, Clone, Copy, PartialEq)]

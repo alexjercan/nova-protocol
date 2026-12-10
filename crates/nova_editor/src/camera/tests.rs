@@ -85,10 +85,12 @@ fn mouse_travel(app: &mut App, delta: Vec2) {
 }
 
 #[test]
-fn rmb_turns_the_view_and_the_letter_keys_never_move_the_eye() {
+fn rmb_orbits_and_the_letter_keys_never_fly_the_eye() {
     let (mut app, eye) = rig_app();
     let start = Transform::from_xyz(4.0, 2.0, 30.0);
     *app.world_mut().get_mut::<Transform>(eye).expect("a pose") = start;
+    let reach = app.world().resource::<CameraFraming>().distance.to_engine();
+    let pivot = start.translation + start.forward() * reach;
 
     press_mouse(&mut app, MouseButton::Right);
     for key in [
@@ -108,13 +110,13 @@ fn rmb_turns_the_view_and_the_letter_keys_never_move_the_eye() {
         app.update();
     }
 
-    assert_eq!(rig(&app, eye).gesture, CameraGestureType::Look);
-    let looked = pose(&app, eye);
-    assert_eq!(
-        looked.translation, start.translation,
-        "nothing flies the eye"
+    assert_eq!(rig(&app, eye).gesture, CameraGestureType::Orbit);
+    let swung = pose(&app, eye);
+    assert!(
+        (swung.translation.distance(pivot) - reach).abs() < 1e-2,
+        "nothing flies the eye off its orbit"
     );
-    assert_ne!(looked.rotation, start.rotation, "the view turned");
+    assert_ne!(swung.rotation, start.rotation, "the view turned");
 }
 
 #[test]
@@ -141,7 +143,7 @@ fn orbit_keeps_the_pivot_in_the_middle_of_the_view() {
 }
 
 #[test]
-fn looking_never_rolls_or_flips_the_camera() {
+fn turning_never_rolls_or_flips_the_camera() {
     let mut rotation = Quat::IDENTITY;
     for _ in 0..100 {
         rotation = turned(rotation, Vec2::new(0.1, -0.2));
@@ -209,7 +211,7 @@ fn no_gesture_starts_over_a_panel() {
 #[test]
 fn a_gesture_carries_on_when_the_pointer_crosses_a_panel() {
     let (mut app, eye) = rig_app();
-    press_mouse(&mut app, MouseButton::Middle);
+    press_mouse(&mut app, MouseButton::Right);
     step(&mut app);
     app.world_mut().resource_mut::<ViewportPointer>().over_ui = true;
     step(&mut app);
@@ -224,7 +226,7 @@ fn a_mode_above_normal_ends_the_gesture() {
         app.insert_resource(InputMode::Normal);
         press_mouse(&mut app, MouseButton::Right);
         step(&mut app);
-        assert_eq!(rig(&app, eye).gesture, CameraGestureType::Look);
+        assert_eq!(rig(&app, eye).gesture, CameraGestureType::Orbit);
 
         *app.world_mut().resource_mut::<InputMode>() = mode;
         mouse_travel(&mut app, Vec2::new(30.0, 0.0));
@@ -239,13 +241,13 @@ fn a_mode_above_normal_ends_the_gesture() {
 #[test]
 fn each_button_starts_its_own_gesture() {
     let cases: [(&[KeyCode], MouseButton, CameraGestureType); 5] = [
-        (&[], MouseButton::Right, CameraGestureType::Look),
+        (&[], MouseButton::Right, CameraGestureType::Orbit),
         (
             &[KeyCode::AltLeft],
             MouseButton::Right,
             CameraGestureType::Dolly,
         ),
-        (&[], MouseButton::Middle, CameraGestureType::Orbit),
+        (&[], MouseButton::Middle, CameraGestureType::Idle),
         (
             &[KeyCode::ShiftLeft],
             MouseButton::Middle,
@@ -290,7 +292,7 @@ fn the_pivot_is_the_selection_then_a_point_ahead() {
         .translation
         .distance(Vec3::new(50.0, 0.0, 0.0));
 
-    press_mouse(&mut app, MouseButton::Middle);
+    press_mouse(&mut app, MouseButton::Right);
     mouse_travel(&mut app, Vec2::new(40.0, 0.0));
     step(&mut app);
     let after = pose(&app, eye)
@@ -301,7 +303,7 @@ fn the_pivot_is_the_selection_then_a_point_ahead() {
         "orbit went round the selection"
     );
 
-    release_mouse(&mut app, MouseButton::Middle);
+    release_mouse(&mut app, MouseButton::Right);
     mouse_travel(&mut app, Vec2::ZERO);
     step(&mut app);
     app.world_mut().resource_mut::<SelectedNode>().set(None);
@@ -310,7 +312,7 @@ fn the_pivot_is_the_selection_then_a_point_ahead() {
 
     let start = pose(&app, eye);
     let ahead = start.translation + start.forward() * framing.to_engine();
-    press_mouse(&mut app, MouseButton::Middle);
+    press_mouse(&mut app, MouseButton::Right);
     mouse_travel(&mut app, Vec2::new(40.0, 0.0));
     step(&mut app);
     let swung = pose(&app, eye).translation.distance(ahead);
