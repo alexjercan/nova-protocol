@@ -134,7 +134,7 @@ pub mod live {
     /// turns the noun into the actual set.
     pub fn noun(token: &str) -> &'static str {
         match token {
-            SHIP => "a live ship id",
+            SHIP => "a live ship id, or @player for the hull you control",
             SECTION => "a section id on that ship",
             SCENARIO => "a scenario id",
             VARIABLE => "a scenario variable name",
@@ -277,7 +277,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         arity: CommandArity::Between(1, 1),
         arg_hint: Some("<id>"),
         args: &[CommandArg::Live(live::SHIP)],
-        examples: &["ship player_spaceship"],
+        examples: &["ship @player"],
     },
     CommandSpec {
         name: "sections",
@@ -287,7 +287,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         arity: CommandArity::Between(1, 1),
         arg_hint: Some("<ship-id>"),
         args: &[CommandArg::Live(live::SHIP)],
-        examples: &["sections player_spaceship"],
+        examples: &["sections @player"],
     },
     CommandSpec {
         name: "section",
@@ -302,7 +302,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandArg::Live(live::SHIP),
             CommandArg::Live(live::SECTION),
         ],
-        examples: &["section player_spaceship turret_port"],
+        examples: &["section @player turret_port"],
     },
     CommandSpec {
         name: "objectives",
@@ -456,10 +456,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandArg::Live(live::SHIP),
             CommandArg::Words(&["on", "off"]),
         ],
-        examples: &[
-            "ammo infinite player_spaceship on",
-            "ammo infinite player_spaceship off",
-        ],
+        examples: &["ammo infinite @player on", "ammo infinite @player off"],
     },
     CommandSpec {
         name: "ammo refill",
@@ -469,7 +466,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         arity: CommandArity::Between(1, 1),
         arg_hint: Some("<ship-id>"),
         args: &[CommandArg::Live(live::SHIP)],
-        examples: &["ammo refill player_spaceship"],
+        examples: &["ammo refill @player"],
     },
     CommandSpec {
         name: "ammo refill section",
@@ -482,7 +479,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandArg::Live(live::SHIP),
             CommandArg::Live(live::SECTION),
         ],
-        examples: &["ammo refill section player_spaceship turret_port"],
+        examples: &["ammo refill section @player turret_port"],
     },
     CommandSpec {
         name: "item give",
@@ -496,7 +493,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandArg::Live(live::ITEM),
             CommandArg::Free,
         ],
-        examples: &["item give player_spaceship HullPlate 12"],
+        examples: &["item give @player HullPlate 12"],
     },
     CommandSpec {
         name: "credits give",
@@ -506,10 +503,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         arity: CommandArity::Between(2, 2),
         arg_hint: Some("<ship-id> <amount>"),
         args: &[CommandArg::Live(live::SHIP), CommandArg::Free],
-        examples: &[
-            "credits give player_spaceship 5000",
-            "credits give player_spaceship -500",
-        ],
+        examples: &["credits give @player 5000", "credits give @player -500"],
     },
     CommandSpec {
         name: "credits set",
@@ -519,7 +513,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         arity: CommandArity::Between(2, 2),
         arg_hint: Some("<ship-id> <amount>"),
         args: &[CommandArg::Live(live::SHIP), CommandArg::Free],
-        examples: &["credits set player_spaceship 0"],
+        examples: &["credits set @player 0"],
     },
     CommandSpec {
         name: "encounter",

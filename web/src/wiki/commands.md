@@ -68,7 +68,7 @@ While the monitor is open, nothing you type reaches flight or the pane behind it
 | <kbd>PgUp</kbd> / <kbd>PgDn</kbd>, or the wheel | Scroll the scrollback (it keeps 500 rows). |
 | <kbd>Esc</kbd> | Close the monitor. |
 
-The prompt reads `cmd>`. As you type, a dim ghost continues the line toward the nearest command, and a hint line under the prompt tracks what you have: an unknown word turns the input red and offers a `did you mean` suggestion, and a wrong argument shows the command's usage. <kbd>Tab</kbd> completes command names, subcommands, and the live ship and section ids an argument wants.
+The prompt reads `cmd>`. As you type, a dim ghost continues the line toward the nearest command, and a hint line under the prompt tracks what you have: an unknown word turns the input red and offers a `did you mean` suggestion, and a wrong argument shows the command's usage. <kbd>Tab</kbd> completes command names, subcommands, the live ship and section ids an argument wants, and `@player` where a ship is wanted.
 
 ## What the introduction tells you
 
@@ -94,6 +94,8 @@ Every command belongs to one of four classes, and the class is the whole permiss
 | readonly | look at the world and never touch it | no |
 | setting | change the same saved settings the menu changes | no |
 | cheat | change the live world; refused until armed | arming does, once |
+
+A `<ship-id>` (and the `<id>` of `ship`) is a live ship's id, as `ships` lists it, or `@player`: the hull you control now. `@player` follows a Switch and a Load; it is no id, and an answer names the hull by its real id. A bare `player` is an ordinary id. <kbd>Tab</kbd> completes `@player` beside the live ids, and `section @player <TAB>` offers the sections of the hull you control. With nothing under your control, `@player` is refused.
 
 ### Utility
 
@@ -163,9 +165,9 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | `ammo infinite <ship-id> <on\|off>` | unlimited ammunition on one ship's weapons |
 | `ammo refill <ship-id>` | top up every finite magazine on a ship |
 | `ammo refill section <ship-id> <section-id>` | top up one magazine |
-| `item give <ship-id> <item-id> <quantity>` | add items to one ship's inventory, e.g. `item give player_spaceship HullPlate 12` |
-| `credits give <ship-id> <amount>` | add a signed amount to one ship's credits, e.g. `credits give player_spaceship -500` |
-| `credits set <ship-id> <amount>` | set one ship's credits, e.g. `credits set player_spaceship 5000` |
+| `item give <ship-id> <item-id> <quantity>` | add items to one ship's inventory, e.g. `item give @player HullPlate 12` |
+| `credits give <ship-id> <amount>` | add a signed amount to one ship's credits, e.g. `credits give @player -500` |
+| `credits set <ship-id> <amount>` | set one ship's credits, e.g. `credits set @player 5000` |
 | `encounter [encounter-id]` | list the loaded [encounters](../ships/#encounters), or put one ahead of your ship at once, e.g. `encounter base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
 
 <details class="explain">
@@ -192,7 +194,7 @@ Every one of these is refused until you run `cheats enable`. That command is the
 
 **`item give` fills the cargo instead.** The item id is any id in the loaded catalog, in the exact case the content authored it, mod items included - Tab completes it for you. An unknown id lists every id the catalog holds. The quantity is a whole number above zero, and each item weighs what the loaded catalog says: in base content a hull plate 10 kg, a PDC round 0.2 kg, a rail slug 20 kg, a torpedo 150 kg, and a mod that replaces an item can change its mass. The whole quantity fits the ship's free cargo space or none of it is added: with 280 kg free, 29 base hull plates are refused whole. An unknown ship or quantity adds nothing either. The idle reload then loads from the new stock as usual.
 
-**`credits give` and `credits set` change the purse.** The amount is a whole number: `give` adds it, and a negative amount takes credits away; `set` replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so `credits give player_spaceship -500` on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown ship or a ship without a purse changes nothing either. Each change raises `OnCreditsChanged` with `cause: Cheat`, so a scenario that watches the purse sees it.
+**`credits give` and `credits set` change the purse.** The amount is a whole number: `give` adds it, and a negative amount takes credits away; `set` replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so `credits give @player -500` on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown ship or a ship without a purse changes nothing either. Each change raises `OnCreditsChanged` with `cause: Cheat`, so a scenario that watches the purse sees it.
 
 **This is not the scenario language.** A scenario author has a much larger vocabulary (spawning, despawning, allegiance, forced launches, outcomes). None of it is reachable from this prompt. The catalog above is the whole public surface, and a new scenario action does not appear here unless somebody deliberately adds it.
 

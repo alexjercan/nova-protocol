@@ -567,9 +567,9 @@ mod tests {
         thumbnail: None,
         {world_line}
         events: [
-            (name: OnStart, once: true, actions: [SpawnStartRole((id: "player"))]),
-            (name: OnResume, once: true, actions: [SpawnStartRole((id: "player"))]),
-            (name: OnJobHandedIn, once: false, actions: [GrantCredits((ship: "player", amount: 50))]),
+            (name: OnStart, once: true, actions: [SpawnStartRole(())]),
+            (name: OnResume, once: true, actions: [SpawnStartRole(())]),
+            (name: OnJobHandedIn, once: false, actions: [GrantCredits((ship: "$other_id", amount: 50))]),
             (
                 name: OnDocked,
                 once: true,

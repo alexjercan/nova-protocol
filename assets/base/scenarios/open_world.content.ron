@@ -14,9 +14,7 @@
                 name: OnStart,
                 once: true,
                 actions: [
-                    SpawnStartRole((
-                        id: "player",
-                    )),
+                    SpawnStartRole(()),
                     SpawnScenarioObject((
                         base: (
                             id: "open_world_key",
@@ -111,9 +109,7 @@
                 name: OnResume,
                 once: true,
                 actions: [
-                    SpawnStartRole((
-                        id: "player",
-                    )),
+                    SpawnStartRole(()),
                     SpawnScenarioObject((
                         base: (
                             id: "open_world_key",

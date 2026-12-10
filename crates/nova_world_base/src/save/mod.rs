@@ -2041,8 +2041,9 @@ impl std::fmt::Display for SavedIdFault {
     }
 }
 
-/// Every saved body id is well formed and names one body, every saved
-/// canister id names one canister below the saved next canister id, every
+/// Every saved body id, a parked hull's included, is well formed and names
+/// one body, every saved canister id names one canister below the saved next
+/// canister id, every
 /// owned hull id of the player, a saved body or a station's worker is below
 /// the saved next owned hull id, every saved reference names a body, bay or
 /// canister the save keeps, a torpedo that tracks a transient names another
@@ -2173,13 +2174,24 @@ fn check_saved_ids(state: &WorldSaveState) -> Result<(), SavedIdFault> {
             }
         }
     }
+    // A parked hull keeps its id inside its station's record.
+    let parked_ids: Vec<String> = bodies
+        .iter()
+        .filter_map(|body| match body.body() {
+            FrozenBodyType::Station(frozen, _) => Some(frozen.parked()),
+            _ => None,
+        })
+        .flatten()
+        .map(|parked| parked.id().to_string())
+        .collect();
     let ids_saved = state
         .player
         .controlled_ship()
         .map(|(id, _)| id)
         .into_iter()
         .chain(state.player.fleet.iter().map(|escort| escort.id.0.as_str()))
-        .chain(bodies.iter().filter_map(|body| body.id()));
+        .chain(bodies.iter().filter_map(|body| body.id()))
+        .chain(parked_ids.iter().map(String::as_str));
     let owned_hull_minted = |id: &GeneratedBodyId| {
         if id.stem == OWNED_HULL_STEM && id.index >= state.owned_hull_ids_next {
             return Err(SavedIdFault::OwnedHullUnminted {

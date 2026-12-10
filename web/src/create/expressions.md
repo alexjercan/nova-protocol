@@ -158,9 +158,9 @@ and `Items` make the query unavailable. Expressions fail closed. Missing is
 not zero.
 
 `content lint` refuses `Credits` and `Items` on an id the scenario spawns as
-neither a ship nor a station (`"player"` from `SpawnStartRole` is a ship), an
-`Items` id no loaded bundle defines, and `Sector` on a scenario with no
-generated `world`: a `Void` world has no sectors.
+neither a ship nor a station, an `Items` id no loaded bundle defines, and
+`Sector` on a scenario with no generated `world`: a `Void` world has no
+sectors.
 
 ## Event fields
 

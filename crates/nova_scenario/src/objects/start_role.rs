@@ -19,7 +19,7 @@
 use std::collections::BTreeMap;
 
 use bevy::prelude::*;
-use nova_events::prelude::{GeneratedBodyId, Meters3};
+use nova_events::prelude::{GeneratedBodyId, Meters3, SectorCoord, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     JobMixType, ResearchNodeDesignId, RoleIconType, SectionClass, ShipInventoryStock,
 };
@@ -34,10 +34,43 @@ use crate::objects::{
 /// Glob-import surface for the start role content kind.
 pub mod prelude {
     pub use super::{
-        section_start_bindings, start_role_bindings, GameStartRoles, OpenWorldSession, RoleGoal,
-        RoleGoalStep, RoleGoalType, StartKit, StartRole, StartRoleDesignId, StartingStation,
-        StationBerth, StationBerthType,
+        section_start_bindings, start_role_bindings, GameStartRoles, OpenWorldSession,
+        OwnedHullIdAllocator, RoleGoal, RoleGoalStep, RoleGoalType, StartKit, StartRole,
+        StartRoleDesignId, StartingStation, StationBerth, StationBerthType,
     };
+}
+
+/// Mints the permanent [`GeneratedBodyId`] of a player hull that has none,
+/// under [`OWNED_HULL_STEM`]: the start ship's, once at New Game. Every
+/// other hull of your own was generated with its cell and keeps that id.
+/// Within one world the counter only grows, so an id a job, lock, mark,
+/// worker or frozen record still holds is never minted again. New Game's
+/// Create starts it at zero before the start ship mints. A saved world
+/// stores [`Self::next_unminted`], and loading it puts back
+/// [`Self::restored`] before any mint.
+#[derive(Resource, Default, Debug)]
+pub struct OwnedHullIdAllocator(u32);
+
+impl OwnedHullIdAllocator {
+    /// A new id in the cell `origin`, or `None` when every `u32` index was
+    /// minted: the index after the last could not be saved as the next.
+    pub fn mint(&mut self, origin: SectorCoord) -> Option<GeneratedBodyId> {
+        let index = self.0;
+        self.0 = self.0.checked_add(1)?;
+        Some(GeneratedBodyId::new(origin, OWNED_HULL_STEM, index))
+    }
+
+    /// The index the next [`Self::mint`] takes. Every minted index is below
+    /// it; at `u32::MAX` no mint is left.
+    pub fn next_unminted(&self) -> u32 {
+        self.0
+    }
+
+    /// The counter of a loaded world: `saved_next`, the
+    /// [`Self::next_unminted`] it stored.
+    pub fn restored(saved_next: u32) -> Self {
+        Self(saved_next)
+    }
 }
 
 /// The world and the start the player asked for on the New Game screen.

@@ -2433,7 +2433,6 @@ fn a_start_role_grant_is_held_alone_from_the_new_game() {
             spawn: nova_events::prelude::Meters3::ZERO,
         },
     });
-    app.init_resource::<OwnedHullIdAllocator>();
     app.world_mut()
         .run_system_once(clear_station_ledgers)
         .expect("the cleanup runs");

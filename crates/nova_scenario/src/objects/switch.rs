@@ -22,22 +22,24 @@
 //! - a ship of your own with no other terms, docked at the station taken,
 //!   becomes a worker of that station on Idle, as an Assign makes one. It
 //!   keeps its hold and balance until the player gives it work
-//!   ([`SwitchWorkerLeft`]). A hull with no generated id takes one from
-//!   [`OwnedHullIdAllocator`]; when none is left the Switch is refused
-//!   ([`SwitchRefusalType::IdsExhausted`]);
+//!   ([`SwitchWorkerLeft`]);
 //! - a ship of your own with no other terms parks where it lies at the
 //!   station it is docked at when another hull there is taken, or, docked
 //!   to the target ship, joins the fleet. The fleet has [`FLEET_SIDES`] slots: a Switch that would need a
 //!   slot and finds none is refused ([`SwitchRefusalType::FleetFull`]).
+//!
+//! A Switch never changes a hull's id. Every hull of your own carries a
+//! generated id: the start ship's is minted once at New Game
+//! ([`OwnedHullIdAllocator`]), and every other one was generated with its
+//! cell. A station's books key a worker by that id, and a parked hull keeps
+//! it.
 
 use avian3d::prelude::*;
 use bevy::{
     ecs::system::{SystemParam, SystemState},
     prelude::*,
 };
-use nova_events::prelude::{
-    EntityId, GeneratedBodyId, ScenarioAddressableMarker, SectorCoord, OWNED_HULL_STEM,
-};
+use nova_events::prelude::{EntityId, GeneratedBodyId, ScenarioAddressableMarker};
 use nova_gameplay::{
     prelude::*,
     transform::prelude::{PointRotation, PointRotationOutput},
@@ -45,7 +47,7 @@ use nova_gameplay::{
 use nova_ship::prelude::*;
 
 use crate::{
-    loader::{prelude::ScenarioScopedMarker, DockEcho, LockEcho, OrbitEcho},
+    loader::{prelude::ScenarioScopedMarker, LockEcho, OrbitEcho},
     objects::{
         fleet::ESCORT_LEASH,
         parked_hulls::ParkedHullBerth,
@@ -61,9 +63,9 @@ use crate::{
 /// The Switch rule, its reading, the request and the terms.
 pub mod prelude {
     pub use super::{
-        plan_switch, switch_control, FlownTerms, FlownTermsType, OwnedHullIdAllocator,
-        ResumedStationControl, ShipSwitchRequest, SwitchPlaceType, SwitchPlugin, SwitchRefusalType,
-        SwitchTargetFacts, SwitchTargets, SwitchWorkerLeft,
+        plan_switch, switch_control, FlownTerms, FlownTermsType, ResumedStationControl,
+        ShipSwitchRequest, SwitchPlaceType, SwitchPlugin, SwitchRefusalType, SwitchTargetFacts,
+        SwitchTargets, SwitchWorkerLeft,
     };
 }
 
@@ -88,42 +90,6 @@ pub enum SwitchRefusalType {
     Apart,
     /// The ship left would join the fleet, and every fleet slot is taken.
     FleetFull,
-    /// The ship left would become a worker of the station taken, it has no
-    /// generated id, and [`OwnedHullIdAllocator`] has none left to mint.
-    IdsExhausted,
-}
-
-/// Mints the [`GeneratedBodyId`]s of player hulls a Switch leaves as
-/// station workers with no generated id, under [`OWNED_HULL_STEM`].
-/// Initialized by [`SwitchPlugin`]. Within one world the counter only
-/// grows, so an id a job, lock, mark or frozen record still holds is never
-/// minted again. A new world starts it at zero: the open world's cleanup
-/// resets it with the world's records. A saved world stores
-/// [`Self::next_unminted`], and loading it calls [`Self::resume_after`].
-#[derive(Resource, Default, Debug)]
-pub struct OwnedHullIdAllocator(u32);
-
-impl OwnedHullIdAllocator {
-    /// A new id in the cell `origin`, or `None` when every `u32` index was
-    /// minted: the index after the last could not be saved as the next.
-    pub fn mint(&mut self, origin: SectorCoord) -> Option<GeneratedBodyId> {
-        let index = self.0;
-        self.0 = self.0.checked_add(1)?;
-        Some(GeneratedBodyId::new(origin, OWNED_HULL_STEM, index))
-    }
-
-    /// The index the next [`Self::mint`] takes. Every minted index is below
-    /// it; at `u32::MAX` no mint is left.
-    pub fn next_unminted(&self) -> u32 {
-        self.0
-    }
-
-    /// Never mint below `saved_next`, the [`Self::next_unminted`] a saved
-    /// world stored. Keeps the higher counter; the open world's cleanup
-    /// started the loaded world at zero, so that is `saved_next`.
-    pub fn resume_after(&mut self, saved_next: u32) {
-        self.0 = self.0.max(saved_next);
-    }
 }
 
 /// A Switch left the player's own ship `entity` as a worker on Idle of the
@@ -204,9 +170,7 @@ pub enum FlownTermsType {
 /// a station. `target_partners` are the roots `target` is docked with.
 /// `left_fleet_full` says the controlled root would join the fleet when it
 /// is left docked to a ship (a ship of your own with no other terms) and no
-/// fleet slot is free for it. `left_ids_exhausted` says the controlled root
-/// would become a worker of a station target (a ship of your own with no
-/// other terms) and needs an id no allocator has left.
+/// fleet slot is free for it.
 ///
 /// # Errors
 ///
@@ -218,7 +182,6 @@ pub fn plan_switch(
     target_partners: &[Entity],
     facts: SwitchTargetFacts,
     left_fleet_full: bool,
-    left_ids_exhausted: bool,
 ) -> Result<SwitchPlaceType, SwitchRefusalType> {
     if target == controlled {
         return Err(SwitchRefusalType::Apart);
@@ -245,9 +208,6 @@ pub fn plan_switch(
     if place == SwitchPlaceType::DockedPair && !facts.station && left_fleet_full {
         return Err(SwitchRefusalType::FleetFull);
     }
-    if place == SwitchPlaceType::DockedPair && facts.station && left_ids_exhausted {
-        return Err(SwitchRefusalType::IdsExhausted);
-    }
     Ok(place)
 }
 
@@ -268,7 +228,6 @@ pub struct SwitchTargets<'w, 's> {
             Has<StationMarker>,
             Has<DerelictShipMarker>,
             Option<&'static FlownTerms>,
-            Has<GeneratedBodyId>,
         ),
         With<SpaceshipRootMarker>,
     >,
@@ -285,7 +244,6 @@ pub struct SwitchTargets<'w, 's> {
     >,
     connections: Query<'w, 's, &'static DockingConnection>,
     fleet: Query<'w, 's, (Entity, &'static AIFollow), With<PlayerFleetMarker>>,
-    owned_hull_ids: Res<'w, OwnedHullIdAllocator>,
 }
 
 impl SwitchTargets<'_, '_> {
@@ -359,15 +317,10 @@ impl SwitchTargets<'_, '_> {
                 (partner, station)
             })
             .collect();
-        let (left_own, left_id) =
-            self.roots
-                .get(controlled)
-                .map_or((false, false), |(.., terms, id)| {
-                    (
-                        terms.is_some_and(|terms| terms.0 == FlownTermsType::Own),
-                        id,
-                    )
-                });
+        let left_own = self
+            .roots
+            .get(controlled)
+            .is_ok_and(|(.., terms)| terms.is_some_and(|terms| terms.0 == FlownTermsType::Own));
         plan_switch(
             controlled,
             &controlled_partners,
@@ -379,7 +332,6 @@ impl SwitchTargets<'_, '_> {
                 station,
             },
             left_own && self.fleet_full(target),
-            left_own && !left_id && self.owned_hull_ids.next_unminted() == u32::MAX,
         )
     }
 }
@@ -402,8 +354,7 @@ pub struct SwitchPlugin;
 
 impl Plugin for SwitchPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<OwnedHullIdAllocator>()
-            .add_observer(on_ship_switch);
+        app.add_observer(on_ship_switch);
     }
 }
 
@@ -428,15 +379,15 @@ enum TakenType {
 /// start-role bindings for its sections, the capabilities its parts allow,
 /// the player's side, and the player marker last, so every observer of the
 /// marker sees the finished root. Every escort that followed the root left
-/// follows the target. Both hulls keep their names, holds and balances,
-/// and their ids, but a ship left as a worker with no generated id takes a
-/// minted one.
+/// follows the target. Both hulls keep their names, holds, balances and
+/// ids.
 ///
 /// # Panics
 ///
 /// On a target that is not yours, or a request [`SwitchTargets::plan`]
 /// would refuse: a pane raises a Switch only for an allowed target. On a
-/// root left that is no station and carries no [`FlownTerms`].
+/// root left that is no station and carries no [`FlownTerms`], and on a
+/// ship taken with no id or a ship left as a worker with no generated id.
 pub fn switch_control(world: &mut World, request: ShipSwitchRequest) {
     let ShipSwitchRequest {
         entity: left,
@@ -627,9 +578,6 @@ fn take_control(world: &mut World, target: Entity, taken: TakenType) {
         }
     }
 
-    let id = (matches!(taken, TakenType::Terms(FlownTermsType::Own))
-        && world.get::<EntityId>(target).is_none())
-    .then(|| unique_player_id(world, target));
     let mut root = world.entity_mut(target);
     root.insert((
         SpaceshipController::Player(PlayerControllerConfig {
@@ -646,10 +594,11 @@ fn take_control(world: &mut World, target: Entity, taken: TakenType) {
     match taken {
         TakenType::Station => {}
         TakenType::Terms(terms) => {
-            // A parked hull has no id: the controlled ship is saved by one.
-            if let Some(id) = id {
-                root.insert(EntityId::new(id));
-            }
+            // The save keeps the controlled ship by its id.
+            assert!(
+                root.contains::<EntityId>(),
+                "switch_control: the ship taken {target:?} has no id"
+            );
             // A controlled ship belongs to no cell: the world streams around
             // it, and the save keeps it in the player's record.
             root.remove::<ChildOf>();
@@ -661,20 +610,6 @@ fn take_control(world: &mut World, target: Entity, taken: TakenType) {
         }
     }
     world.entity_mut(target).insert(PlayerSpaceshipMarker);
-}
-
-/// An id no live root carries: `player`, else `player-2`, `player-3`, ...
-fn unique_player_id(world: &mut World, except: Entity) -> String {
-    let taken: Vec<String> = world
-        .query::<(Entity, &EntityId)>()
-        .iter(world)
-        .filter(|(entity, _)| *entity != except)
-        .map(|(_, id)| id.0.clone())
-        .collect();
-    std::iter::once("player".to_string())
-        .chain((2..).map(|n| format!("player-{n}")))
-        .find(|id| !taken.contains(id))
-        .expect("an unbounded id sequence has a free id")
 }
 
 /// Whether a live weapon section stands on `root`.
@@ -820,46 +755,24 @@ fn join_fleet(
 
 /// `ship` becomes a worker of `station` on Idle, as an Assign of a fleet
 /// ship makes one: the escort's AI, the player's side, no
-/// [`OwnedShipMarker`], a body of the station's cell. A hull with no
-/// generated id takes one minted in the station's cell. The station's books
-/// take it through [`SwitchWorkerLeft`] before this returns.
+/// [`OwnedShipMarker`], a body of the station's cell, under the generated
+/// id it already carries. The station's books take it through
+/// [`SwitchWorkerLeft`] before this returns.
 ///
 /// # Panics
 ///
-/// On a station with no generated id, or a mint [`SwitchTargets::plan`]
-/// would have refused.
+/// On a station or a ship with no generated id.
 fn work_for(world: &mut World, ship: Entity, station: Entity) {
     let home = world
         .get::<GeneratedBodyId>(station)
         .cloned()
         .unwrap_or_else(|| panic!("switch_control: station {station:?} has no generated id"));
-    let worker = match world.get::<GeneratedBodyId>(ship).cloned() {
-        Some(id) => id,
-        None => {
-            let id = world
-                .resource_mut::<OwnedHullIdAllocator>()
-                .mint(home.origin)
-                .unwrap_or_else(|| panic!("switch_control: no owned hull id is left for {ship:?}"));
-            // The dock echo names the pair by id: it names the new one, so
-            // the release reports the worker and no second dock fires.
-            let old = world.get::<EntityId>(ship).map(|old| old.0.clone());
-            let new = id.to_string();
-            for hull in [ship, station] {
-                if let Some(mut echo) = world.get_mut::<DockEcho>(hull) {
-                    let info = &mut echo.info;
-                    for named in [&mut info.id, &mut info.other_id] {
-                        if Some(&*named) == old.as_ref() {
-                            named.clone_from(&new);
-                        }
-                    }
-                }
-            }
-            world
-                .entity_mut(ship)
-                .insert((id.clone(), EntityId::from(id.clone())));
-            id
-        }
-    };
+    // Every hull of your own carries a generated id, and the books key a
+    // worker by it: a Switch never mints or changes one.
+    let worker = world
+        .get::<GeneratedBodyId>(ship)
+        .cloned()
+        .unwrap_or_else(|| panic!("switch_control: own ship {ship:?} has no generated id"));
     cancel_ship_order(world, ship);
     world
         .entity_mut(ship)
@@ -896,27 +809,17 @@ fn work_for(world: &mut World, ship: Entity, station: Entity) {
 
 /// `ship` parks where it lies at `station`, as a parked hull is: nobody
 /// drives it, it is Neutral, every capability is off, and it is no body of
-/// any cell and has no id. Its hold, balance and jobs stay.
+/// any cell. Its id, hold, balance and jobs stay.
+///
+/// The dock it lies in stays reported: both hulls keep their dock echo, so
+/// the park fires no new `OnDocked`.
 fn park(world: &mut World, ship: Entity, station: Entity) {
-    // A dock event names both hulls by id, and a parked hull has none.
-    let connection = world
-        .get::<DockedShip>(ship)
-        .map(|docked| docked.connection);
-    if world
-        .get::<DockEcho>(station)
-        .is_some_and(|echo| Some(echo.connection) == connection)
-    {
-        world.entity_mut(station).remove::<DockEcho>();
-    }
     world.entity_mut(ship).remove::<(
-        EntityId,
-        GeneratedBodyId,
         ScenarioScopedMarker,
         ShipHelmOrder,
         ShipOrderHelmAuthority,
         Autopilot,
         OrbitEcho,
-        DockEcho,
         FlightCruiseCap,
     )>();
     // Nobody aims a parked hull's guns.
@@ -975,21 +878,12 @@ mod tests {
                 station,
                 &[ship],
                 station_facts,
-                false,
                 false
             ),
             Ok(SwitchPlaceType::DockedPair)
         );
         assert_eq!(
-            plan_switch(
-                station,
-                &[(ship, false)],
-                ship,
-                &[station],
-                yours(),
-                false,
-                false
-            ),
+            plan_switch(station, &[(ship, false)], ship, &[station], yours(), false),
             Ok(SwitchPlaceType::DockedPair)
         );
     }
@@ -999,15 +893,7 @@ mod tests {
     fn two_ships_at_one_station_switch_at_that_station() {
         let (ship, station, other) = entities();
         assert_eq!(
-            plan_switch(
-                ship,
-                &[(station, true)],
-                other,
-                &[station],
-                yours(),
-                false,
-                false
-            ),
+            plan_switch(ship, &[(station, true)], other, &[station], yours(), false),
             Ok(SwitchPlaceType::Station(station))
         );
     }
@@ -1018,19 +904,11 @@ mod tests {
     fn a_switch_is_refused_in_check_order() {
         let (ship, station, other) = entities();
         assert_eq!(
-            plan_switch(ship, &[(other, false)], ship, &[], yours(), false, false),
+            plan_switch(ship, &[(other, false)], ship, &[], yours(), false),
             Err(SwitchRefusalType::Apart)
         );
         assert_eq!(
-            plan_switch(
-                ship,
-                &[(other, false)],
-                other,
-                &[ship],
-                default(),
-                false,
-                false
-            ),
+            plan_switch(ship, &[(other, false)], other, &[ship], default(), false),
             Err(SwitchRefusalType::NotYours)
         );
         let dead = SwitchTargetFacts {
@@ -1038,36 +916,20 @@ mod tests {
             ..yours()
         };
         assert_eq!(
-            plan_switch(ship, &[(other, false)], other, &[ship], dead, false, false),
+            plan_switch(ship, &[(other, false)], other, &[ship], dead, false),
             Err(SwitchRefusalType::Derelict)
         );
         assert_eq!(
-            plan_switch(ship, &[(station, true)], other, &[], yours(), false, false),
+            plan_switch(ship, &[(station, true)], other, &[], yours(), false),
             Err(SwitchRefusalType::Apart)
         );
         assert_eq!(
-            plan_switch(
-                ship,
-                &[(other, false)],
-                other,
-                &[ship],
-                yours(),
-                true,
-                false
-            ),
+            plan_switch(ship, &[(other, false)], other, &[ship], yours(), true),
             Err(SwitchRefusalType::FleetFull)
         );
         // Left at a station, the ship parks: no slot is needed.
         assert_eq!(
-            plan_switch(
-                ship,
-                &[(station, true)],
-                other,
-                &[station],
-                yours(),
-                true,
-                false
-            ),
+            plan_switch(ship, &[(station, true)], other, &[station], yours(), true),
             Ok(SwitchPlaceType::Station(station))
         );
     }

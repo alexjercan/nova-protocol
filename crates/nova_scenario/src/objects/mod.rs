@@ -80,8 +80,10 @@ impl Plugin for ScenarioObjectsPlugin {
         trace!("ScenarioObjectsPlugin: build");
 
         // The merge replaces it with the loaded roles, and `SpawnStartRole`
-        // reads it. It has no systems, so it has no plugin of its own.
+        // reads both. They have no systems, so they have no plugin of their
+        // own.
         app.init_resource::<start_role::GameStartRoles>();
+        app.init_resource::<start_role::OwnedHullIdAllocator>();
         app.add_plugins(anchor::AnchorPlugin);
         app.add_plugins(asteroid::AsteroidPlugin {
             render: self.render,

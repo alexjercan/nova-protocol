@@ -155,6 +155,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** UiTheme palettes add `research`, the violet of research packs. A root theme sets it.
 - **(breaking)** Each section `base` needs `density`, in t per cubic cell: mass is collider volume times it. Lint and load refuse a bad value or mass. `density: 1.0` keeps a part's old mass.
 - **(breaking)** The Hull Catalogue drops Swap; Remove a section, then Place the new part. The `OnSwapped` event and the `Swap` credit cause are gone.
+- **(breaking)** `SpawnStartRole` takes no `id`: write `SpawnStartRole(())`. The start ship gets a generated id at New Game and keeps it through every Switch and Load.
+- **(breaking)** Lint and the editor's id field refuse the object id `@player`: the terminal reserves it for the hull you control.
 
 ### Interface & HUD
 
@@ -262,6 +264,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
 - Map Local detail reads Distance, a station's Relation and `NEUTRALIZED` on a neutralized ship, not Bearing. Key hints list Turn, Tilt and Reframe from your bindings.
+- Terminal ship commands take `@player` for the hull you control, e.g. `item give @player HullPlate 12`; Tab completes it. It follows a Switch and a Load; the answer names the real id.
 
 ### Audio & Visuals
 

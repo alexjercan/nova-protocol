@@ -18,7 +18,7 @@
 //! payout sound plays, the balance counts up by 3,000 and step 1 reads dim
 //! with how long ago it was paid. TAB: the HUD notice
 //! reads `GOAL-1 PAID 3,000 CR`. Step 2 needs a station: dock again, `;` for
-//! the shell, `cheats enable`, `credits give player 100000`, TAB > Station >
+//! the shell, `cheats enable`, `credits give @player 100000`, TAB > Station >
 //! Buy station twice; the HUD notice reads `GOAL-2 done: hand in` once the
 //! interface shuts. TAB > Jobs, step 2's claim pays 10,000 cr. The
 //! diagnostics panel (`F3`) lists each step, the record's stamps and the

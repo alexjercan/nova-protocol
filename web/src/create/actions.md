@@ -110,7 +110,8 @@ The `base` block:
 | `rotation` | 4-tuple | required | world rotation quaternion `(x, y, z, w)` |
 
 The same spawn id twice in ONE handler is a lint Error; the same id across
-two handlers (an either-or fork) is a Warn.
+two handlers (an either-or fork) is a Warn. The id `@player` is a lint Error:
+the terminal reserves it for the hull the player controls.
 
 </details>
 
@@ -146,15 +147,17 @@ the left bumper, the first mining beam to <kbd>V</kbd> and the right trigger
 and a second to <kbd>B</kbd>. The ship takes the hull's design name.
 
 ```ron
-SpawnStartRole((id: "player")),
+SpawnStartRole(()),
 ```
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-| field | type | default | meaning |
-|---|---|---|---|
-| `id` | string | required | the ship's scenario id |
+It takes no fields. The ship has no authored id: a New Game gives it a
+generated id, which it keeps through every Switch and Load, and a Load
+spawns the hull you controlled under its saved id. A handler names it
+through the event that names it, such as `$other_id`; an `OnDestroyed`
+handler reads its `controlled` field.
 
 It takes no position: the ship spawns at the session's starting station,
 the nearest station of a civilization whose seeded stance is Ally, one

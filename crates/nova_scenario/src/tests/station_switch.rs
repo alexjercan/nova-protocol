@@ -340,9 +340,15 @@ fn player_at_an_owned_yard(app: &mut App) -> (Entity, Entity) {
     app.world_mut()
         .entity_mut(gun)
         .insert(PointDefenseMount::default());
-    app.world_mut()
-        .entity_mut(ship)
-        .insert((FlownTerms(FlownTermsType::Own), RcsIntent(Vec3::X)));
+    // Every hull of your own carries a generated id: the start ship's is
+    // minted at New Game.
+    let id = GeneratedBodyId::new(SectorCoord::ORIGIN, OWNED_HULL_STEM, 0);
+    app.world_mut().entity_mut(ship).insert((
+        EntityId::from(id.clone()),
+        id,
+        FlownTerms(FlownTermsType::Own),
+        RcsIntent(Vec3::X),
+    ));
     assert!(
         app.world()
             .get::<SpaceshipTurretInputBinding>(gun)
@@ -356,7 +362,7 @@ fn player_at_an_owned_yard(app: &mut App) -> (Entity, Entity) {
 /// takes the marker, the player controller and its gun's binding; the ship
 /// left keeps no binding, no point-defense mount and no RCS command, and
 /// stays where it lies at the station, docked, as its worker on Idle under
-/// the first owned hull id.
+/// the id it carries.
 #[test]
 fn a_switch_onto_a_station_moves_the_control_and_leaves_the_ship_no_input() {
     let mut app = app();
@@ -585,6 +591,11 @@ fn a_ship_left_docked_to_its_target_joins_the_fleet() {
                     lootable: false,
                     credits: 500,
                 }),
+                EntityId::from(GeneratedBodyId::new(
+                    SectorCoord::ORIGIN,
+                    OWNED_HULL_STEM,
+                    0,
+                )),
                 FlownTerms(FlownTermsType::Own),
             ))
             .id();
@@ -606,6 +617,7 @@ fn a_ship_left_docked_to_its_target_joins_the_fleet() {
     );
     let contract = HireContract::first_shift(10, 60.0, 0.0);
     app.world_mut().entity_mut(escort).insert((
+        EntityId::from(GeneratedBodyId::new(SectorCoord::ORIGIN, "escort", 0)),
         PlayerFleetMarker,
         AIFollow {
             leader: ship,

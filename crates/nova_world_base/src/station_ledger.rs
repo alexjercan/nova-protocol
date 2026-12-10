@@ -109,7 +109,7 @@ use nova_gameplay::prelude::{
 use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, GameStartRoles, OpenWorldSession,
-    OwnedHullIdAllocator, SwitchWorkerLeft,
+    SwitchWorkerLeft,
 };
 use nova_ship::prelude::{
     cancel_ship_order, AIFollow, AISpaceshipMarker, DockedShip, DockingReleaseRequest,
@@ -2585,18 +2585,21 @@ pub(crate) fn close_ledgers_on_loss(event: On<GameEvent>, mut ledgers: ResMut<St
     }
 }
 
-/// Forget every ledger, start the player's research again at the root with
-/// the session's start role grants, and the owned hull ids again at zero,
-/// on every frame `Cleanup` drops the frozen ledger: a new world holds no
-/// minted id and no done research, and a Load resumes the saved ones after
-/// this. A frame with no session (the world closing) grants nothing.
+/// Forget every ledger and start the player's research again at the root
+/// with the session's start role grants, on every frame `Cleanup` drops the
+/// frozen ledger: a new world holds no done research, and a Load resumes the
+/// saved one after this. A frame with no session (the world closing) grants
+/// nothing.
+///
+/// The owned hull id counter is not reset here: New Game's Create starts it
+/// at zero before the start ship mints, and a Load restores the saved one.
+/// This frame runs after the start ship spawns.
 pub(crate) fn clear_station_ledgers(
     mut ledgers: ResMut<StationLedgers>,
     mut research: ResMut<PlayerResearch>,
     tree: Option<Res<GameResearchTree>>,
     session: Option<Res<OpenWorldSession>>,
     roles: Res<GameStartRoles>,
-    mut owned_hull_ids: ResMut<OwnedHullIdAllocator>,
 ) {
     if !ledgers.is_empty() {
         ledgers.clear();
@@ -2615,7 +2618,6 @@ pub(crate) fn clear_station_ledgers(
         tree.as_deref().unwrap_or(&no_tree),
         grants,
     ));
-    *owned_hull_ids = OwnedHullIdAllocator::default();
 }
 
 #[cfg(test)]

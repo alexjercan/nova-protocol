@@ -3,10 +3,15 @@
 //! Every id-bearing command shares one rule: an id either resolves to exactly
 //! one thing, or the shell says so in the same words. An unknown id and an
 //! ambiguous one are different failures and read differently.
+//!
+//! A ship-target command also takes [`PLAYER_ALIAS`] (`@player`): the hull
+//! the player controls now. The alias is no id: every saved, docked or worker
+//! record names a hull by its real id, and an answer echoes that id. A bare
+//! `player` is an ordinary id.
 
 use bevy::prelude::*;
 use nova_command::prelude::{CommandClass, CommandResult};
-use nova_events::prelude::EntityId;
+use nova_events::prelude::{EntityId, PLAYER_ALIAS};
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::live_ship_sections;
 
@@ -55,9 +60,38 @@ pub fn ships(world: &mut World) -> Vec<(Entity, String)> {
     found
 }
 
-/// The one live ship with this id.
+/// The ship roots [`PLAYER_ALIAS`] reads: the hull the player controls. Tab
+/// completion reads the same filter, so `section @player <TAB>` offers the
+/// sections of the hull a command acts on.
+pub(crate) type Controlled = (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>);
+
+/// The one live ship with this id, or the hull the player controls for
+/// [`PLAYER_ALIAS`]. No real id is the alias: content lint refuses it.
 pub fn ship(world: &mut World, id: &str) -> Found {
+    if id == PLAYER_ALIAS {
+        let mut query = world.query_filtered::<Entity, Controlled>();
+        let controlled: Vec<Entity> = query.iter(world).collect();
+        return match controlled[..] {
+            [entity] => Found::One(entity),
+            [] => Found::Missing(format!(
+                "'{PLAYER_ALIAS}' names the hull you control, and you control none"
+            )),
+            _ => Found::Ambiguous(format!(
+                "'{PLAYER_ALIAS}' names {} controlled hulls; the world is inconsistent",
+                controlled.len()
+            )),
+        };
+    }
     resolve(ships(world), id, "ship", "live")
+}
+
+/// The real id of the live ship `ship`, which an answer echoes in place of
+/// [`PLAYER_ALIAS`].
+pub fn ship_id(world: &World, ship: Entity) -> String {
+    world
+        .entity(ship)
+        .get::<EntityId>()
+        .map_or_else(|| format!("{ship}"), |id| id.0.clone())
 }
 
 /// Every live section of one ship, as `(entity, id)`, in id order.
@@ -82,10 +116,7 @@ pub fn sections(world: &mut World, ship: Entity) -> Vec<(Entity, String)> {
 /// both carry `pdc_aft_port`. The ship is therefore part of the address, and
 /// this never has to answer "which one".
 pub fn section(world: &mut World, ship: Entity, id: &str) -> Found {
-    let ship_id = world
-        .entity(ship)
-        .get::<EntityId>()
-        .map_or_else(|| format!("{ship}"), |id| id.0.clone());
+    let ship_id = ship_id(world, ship);
     resolve(
         sections(world, ship),
         id,

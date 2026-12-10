@@ -481,10 +481,9 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
     *world.resource_mut::<StationVisits>() = station_visits;
     world.resource_mut::<StationLedgers>().restore(ledgers);
     *world.resource_mut::<PlayerResearch>() = research;
-    // `Cleanup` started the counter at zero for the new world this frame.
-    world
-        .resource_mut::<OwnedHullIdAllocator>()
-        .resume_after(owned_hull_ids_next);
+    // Before any mint: a Load mints no start ship id.
+    *world.resource_mut::<OwnedHullIdAllocator>() =
+        OwnedHullIdAllocator::restored(owned_hull_ids_next);
     *world.resource_mut::<WorldClock>() = clock;
     *world.resource_mut::<CivilizationStances>() = stances;
     *world.resource_mut::<GoalRecord>() = goal;

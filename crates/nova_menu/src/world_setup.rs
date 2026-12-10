@@ -34,8 +34,8 @@ use nova_hud::prelude::{
 };
 use nova_interface::prelude::{category_color, icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
-    resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, RoleGoalType,
-    ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId, StartingStation,
+    resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, OwnedHullIdAllocator,
+    RoleGoalType, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId, StartingStation,
 };
 use nova_ship::prelude::{DesignSection, GameSections, GameStyles, ShipStyle};
 use nova_sound::prelude::*;
@@ -1814,6 +1814,8 @@ pub(crate) fn on_create_world(
         ));
     }
     commands.insert_resource(OpenWorldSession { seed, role, start });
+    // A new world mints from zero; `SpawnStartRole` mints the start ship's id.
+    commands.insert_resource(OwnedHullIdAllocator::default());
     pick.0 = None;
     *mode = GameMode::NewGame;
     state.set(GameStates::Playing);

@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use bevy::prelude::Alpha;
-use nova_events::prelude::GeneratedBodyId;
+use nova_events::prelude::{GeneratedBodyId, PLAYER_ALIAS};
 use nova_gameplay::prelude::{
     is_job_post_key, GameItems, GameTradeProfiles, GravitySettings, GravityWell, ItemDesignId,
     SectionClass,
@@ -37,8 +37,8 @@ struct Declared {
     /// static can resolve one.
     spawned_ships: HashMap<String, SpawnedShip>,
     /// Every id this scenario gives BY NAME to a ship root: the keys of
-    /// `spawned_ships`, each spawned station and the id of each
-    /// `SpawnStartRole`. A station is a ship root with a purse and a hold. A
+    /// `spawned_ships` and each spawned station. The `SpawnStartRole` ship
+    /// has no authored id. A station is a ship root with a purse and a hold. A
     /// named spawn absent from here is an asteroid, an area or another body
     /// with neither.
     ship_ids: HashSet<String>,
@@ -416,9 +416,6 @@ pub fn lint_scenario(
                 match action {
                     EventActionConfig::SpawnScenarioObject(config) => {
                         event_spawns.push(config.base.id.clone());
-                    }
-                    EventActionConfig::SpawnStartRole(config) => {
-                        event_spawns.push(config.id.clone());
                     }
                     EventActionConfig::CreateScenarioArea(config) => {
                         event_spawns.push(config.id.clone());
@@ -1079,13 +1076,6 @@ fn collect_declared(action: &EventActionConfig, declared: &mut Declared) {
                 );
             }
         }
-        // Its design is the session's role, unknown until New Game: the
-        // mining bindings are derived from the hull, so nothing is left for
-        // `spawned_ships` to check.
-        EventActionConfig::SpawnStartRole(config) => {
-            declared.spawn_ids.push(config.id.clone());
-            declared.ship_ids.insert(config.id.clone());
-        }
         EventActionConfig::ScatterObjects(config) => {
             declared.scatter_prefixes.push(config.id_prefix.clone());
         }
@@ -1732,8 +1722,9 @@ fn check_target(
 /// A [`Names::NewObject`] field is checked too, but for a different fault: it
 /// MINTS an id rather than resolving one, so what can be wrong with it here is
 /// the character `/`, reserved for the ids a sever mints (D-T7 second
-/// amendment), or a spelling that parses as a [`GeneratedBodyId`], reserved
-/// for the ids the world generator mints. A duplicate `NewObject` id is caught
+/// amendment), [`PLAYER_ALIAS`], reserved for the terminal's controlled hull,
+/// or a spelling that parses as a [`GeneratedBodyId`], reserved for the ids
+/// the world generator mints. A duplicate `NewObject` id is caught
 /// separately by the per-handler and cross-handler spawn-id passes above.
 ///
 /// A GENERATED id is refused in a reference too, and ahead of the resolve: a
@@ -1803,6 +1794,16 @@ fn check_object_names(
                 scenario,
                 format!(
                     "object '{}' field '{}': '/' is reserved for minted ids",
+                    named.text, named.field
+                ),
+            ));
+        }
+        Names::NewObject if named.text == PLAYER_ALIAS => {
+            issues.push(LintIssue::error(
+                scenario,
+                format!(
+                    "object '{}' field '{}': '{PLAYER_ALIAS}' is reserved for the hull the \
+                     player controls",
                     named.text, named.field
                 ),
             ));
@@ -6547,33 +6548,11 @@ mod tests {
             .collect()
     }
 
-    /// `GrantCredits` moves a real amount on a ship or a station. The
-    /// player's ship is one however it was spawned: `SpawnStartRole` declares
-    /// its id like any other spawn.
+    /// `GrantCredits` moves a real amount on a ship or a station.
     #[test]
     fn a_credit_grant_names_a_purse_holder_and_a_real_amount() {
         let found = purse_action_errors(vec![grant("freighter", 50), grant("freighter", -50)]);
         assert!(found.is_empty(), "{found:?}");
-
-        let start_role = || {
-            EventActionConfig::SpawnStartRole(StartRoleSpawnConfig {
-                id: "player".to_string(),
-            })
-        };
-        let mut open_world = scenario(vec![start_role(), grant("player", 50)], vec![]);
-        open_world.world = generated(None);
-        open_world.events.push(on_resume(vec![start_role()]));
-        let issues = lint_scenario(
-            &open_world,
-            &sections(&[]),
-            &ships(&[]),
-            &stations(&[]),
-            &known(&["test_scenario"]),
-            &GameItems::default(),
-            &GameStyles::default(),
-            &GameTradeProfiles::default(),
-        );
-        assert!(errors(&issues).is_empty(), "{issues:?}");
 
         for (action, reason) in [
             (grant("freighter", 0), "moves 0 credits"),
@@ -6599,11 +6578,7 @@ mod tests {
     /// The error messages of `actions` run by an `event` handler on a
     /// generated world, beside a start handler that spawns a freighter.
     fn generated_world_errors(event: EventConfig, actions: Vec<EventActionConfig>) -> Vec<String> {
-        let start_role = || {
-            EventActionConfig::SpawnStartRole(StartRoleSpawnConfig {
-                id: "player".to_string(),
-            })
-        };
+        let start_role = || EventActionConfig::SpawnStartRole(StartRoleSpawnConfig);
         let mut s = scenario(vec![start_role(), spawn_ship("freighter", "hull")], vec![]);
         s.world = generated(None);
         s.events.push(on_resume(vec![start_role()]));

@@ -689,8 +689,9 @@ the port the player's ship held. It carries `ParkedHull(station)`
 (`nova_ship/src/sections/parked_hull.rs`) and `OwnedShipMarker`; the
 station's `ParkedHulls` despawns them with it. A parked hull is no
 persistent body of its own: `freeze_station` records each in
-`FrozenStation.parked` (`FrozenParkedHull`: name, pose relative to the
-station, ship), and a thaw parks them again where they froze
+`FrozenStation.parked` (`FrozenParkedHull`: its permanent id, name, pose
+relative to the station, ship), and a thaw parks them again under that id
+where they froze
 (`park_pending_hulls`, `nova_scenario/src/objects/parked_hulls.rs`) and
 docks each with the port it lies on (`dock_parked_hulls`). A station whose
 only docks are its own parked hulls retires.
@@ -739,17 +740,19 @@ moves the control in place:
   while controlled: a worker flies its run again; a fleet ship returns to
   its slot and hire. A ship of your own docked at the station taken becomes
   its worker on Idle as an Assign makes one (`StationAssignment`, the
-  escort's AI, no `OwnedShipMarker`, a body of the station's cell); with no
-  `GeneratedBodyId` it takes one under `OWNED_HULL_STEM` from
-  `OwnedHullIdAllocator`, or the Switch is refused (`IdsExhausted`). Inside
-  the Switch, `SwitchWorkerLeft` books it with `hand_in_held`, so Idle hands
-  in nothing until a Job other than Idle. A ship of your own docked at a
+  escort's AI, no `OwnedShipMarker`, a body of the station's cell), booked
+  under the `GeneratedBodyId` it already carries. Inside the Switch,
+  `SwitchWorkerLeft` books it with `hand_in_held`, so Idle hands in nothing
+  until a Job other than Idle. A ship of your own docked at a
   station when another hull there is taken parks where it lies
   (`ParkedHull`); docked to the target, it joins the fleet. A Switch that
   needs a fleet slot and finds none is refused (`FleetFull`).
 
-Each hull keeps its name, id, cargo, balance, craft queue and jobs; a ship
-left as a worker with no `GeneratedBodyId` takes a minted one. A
+Each hull keeps its name, id, cargo, balance, craft queue and jobs. Every
+hull of your own carries a `GeneratedBodyId`: the start ship's is minted once
+at New Game under `OWNED_HULL_STEM` (`OwnedHullIdAllocator`), and a Switch
+never mints or changes one. A parked hull keeps its id in its station's
+record (`FrozenParkedHull`). A
 controlled ship belongs to no cell: the save keeps it in the player's record
 (`SavedControlledType::Ship`, with its `FlownTermsType`). A controlled
 station stays a body of its cell: the save keeps it in its cell's record

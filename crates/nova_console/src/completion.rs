@@ -4,14 +4,18 @@
 //! ([`CommandArg::Live`](nova_command::prelude::CommandArg::Live)); only the world
 //! knows which ones exist. This publishes the values under the tokens the
 //! catalog names, and the terminal's Tab does the rest - so a new arg-bearing
-//! command completes the moment it declares what its argument is.
+//! command completes the moment it declares what its argument is. A ship
+//! argument also completes the [`PLAYER_ALIAS`] keyword, and the sections
+//! after it are the controlled hull's.
 
 use bevy::prelude::*;
 use nova_command::prelude::*;
-use nova_events::prelude::EntityId;
+use nova_events::prelude::{EntityId, PLAYER_ALIAS};
 use nova_gameplay::prelude::*;
 use nova_input::prelude::*;
 use nova_scenario::prelude::*;
+
+use crate::lookup::Controlled;
 
 /// Publish every live set the command catalog can complete against.
 ///
@@ -22,6 +26,7 @@ pub(crate) fn publish_live_values(
     mut terminal: ResMut<CommandTerminal>,
     mut published_ships: Local<Vec<String>>,
     q_ships: Query<(Entity, &EntityId), With<SpaceshipRootMarker>>,
+    q_controlled: Query<Entity, Controlled>,
     q_sections: Query<(&ChildOf, &EntityId), With<SectionMarker>>,
     scenarios: Option<Res<GameScenarios>>,
     items: Option<Res<GameItems>>,
@@ -37,20 +42,38 @@ pub(crate) fn publish_live_values(
 
     let mut entries: Vec<(String, Vec<String>)> = vec![(
         live::SHIP.to_string(),
-        ships.iter().map(|(_, id)| id.clone()).collect(),
+        ships
+            .iter()
+            .map(|(_, id)| id.clone())
+            .chain([PLAYER_ALIAS.to_string()])
+            .collect(),
     )];
     // Section ids are per hull, so they are published UNDER their ship: two
     // gunships both carry `pdc_aft_port`, and `section <gunship id> <TAB>` has
     // to offer that hull's, not the union.
-    for (entity, id) in &ships {
+    let sections_of = |ship: Entity| {
         let mut codes: Vec<String> = q_sections
             .iter()
-            .filter(|(child_of, _)| child_of.parent() == *entity)
+            .filter(|(child_of, _)| child_of.parent() == ship)
             .map(|(_, code)| code.0.clone())
             .collect();
         codes.sort_unstable();
-        entries.push((format!("{}:{id}", live::SECTION), codes));
+        codes
+    };
+    for (entity, id) in &ships {
+        entries.push((format!("{}:{id}", live::SECTION), sections_of(*entity)));
     }
+    // `@player` is no hull of its own: it offers the sections of the hull
+    // `lookup::ship` resolves it to, and none while that is not one hull.
+    let controlled: Vec<Entity> = q_controlled.iter().collect();
+    let controlled_sections = match controlled[..] {
+        [hull] => sections_of(hull),
+        _ => Vec::new(),
+    };
+    entries.push((
+        format!("{}:{PLAYER_ALIAS}", live::SECTION),
+        controlled_sections,
+    ));
     // A ship that died keeps its key, so empty it: `merge_live_values` only
     // ever adds, and a dead hull must stop completing.
     let live_ids: Vec<String> = ships.into_iter().map(|(_, id)| id).collect();

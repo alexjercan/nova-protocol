@@ -60,6 +60,7 @@ pub fn ammo_infinite(world: &mut World, ship_id: &str, state: &str) -> Resolved 
         }
     };
     let ship = lookup::ship(world, ship_id).or_error("ammo infinite", CLASS)?;
+    let ship_id = &lookup::ship_id(world, ship);
     let changed = lookup::sections(world, ship)
         .into_iter()
         .filter(|(section, _)| apply_infinite_ammo(world, *section, enabled))
@@ -86,6 +87,7 @@ pub fn ammo_infinite(world: &mut World, ship_id: &str, state: &str) -> Resolved 
 /// `ammo refill <ship-id>`.
 pub fn ammo_refill(world: &mut World, ship_id: &str) -> Resolved {
     let ship = lookup::ship(world, ship_id).or_error("ammo refill", CLASS)?;
+    let ship_id = &lookup::ship_id(world, ship);
     let refilled = lookup::sections(world, ship)
         .into_iter()
         .filter(|(section, _)| refill_section(world, *section))
@@ -114,6 +116,7 @@ pub fn ammo_refill(world: &mut World, ship_id: &str) -> Resolved {
 pub fn ammo_refill_section(world: &mut World, ship_id: &str, section_id: &str) -> Resolved {
     const NAME: &str = "ammo refill section";
     let ship = lookup::ship(world, ship_id).or_error(NAME, CLASS)?;
+    let ship_id = &lookup::ship_id(world, ship);
     let section = lookup::section(world, ship, section_id).or_error(NAME, CLASS)?;
     if !refill_section(world, section) {
         return Ok(
@@ -162,6 +165,7 @@ pub fn item_give(world: &mut World, ship_id: &str, item_id: &str, quantity: &str
         ));
     };
     let ship = lookup::ship(world, ship_id).or_error(NAME, CLASS)?;
+    let ship_id = &lookup::ship_id(world, ship);
     // Every ship root requires a `ShipInventory`, so a ship without one is a
     // broken world, not a ship with an empty hold.
     let Some(mut inventory) = world.get_mut::<ShipInventory>(ship) else {
@@ -239,6 +243,7 @@ fn credits_write(
         ));
     };
     let ship = lookup::ship(world, ship_id).or_error(name, CLASS)?;
+    let ship_id = &lookup::ship_id(world, ship);
     // Every ship root requires `ShipCredits` and `ShipInventoryReports`, so a
     // ship without them is a broken world, not a ship with an empty purse.
     let mut query = world.query::<(&mut ShipCredits, &mut ShipInventoryReports)>();

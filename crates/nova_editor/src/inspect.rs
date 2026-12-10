@@ -26,9 +26,10 @@ use bevy::{
     },
 };
 use nova_events::{
-    prelude::GeneratedBodyId, units::prelude::*, ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME,
-    BEACON_TYPE_NAME, DERELICT_STATION_TYPE_NAME, LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME,
-    PLANET_TYPE_NAME, SPACESHIP_TYPE_NAME,
+    prelude::{GeneratedBodyId, PLAYER_ALIAS},
+    units::prelude::*,
+    ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME, DERELICT_STATION_TYPE_NAME,
+    LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME, PLANET_TYPE_NAME, SPACESHIP_TYPE_NAME,
 };
 use nova_gameplay::prelude::AssetRef;
 use nova_hud::prelude::DOCK_VERBS;
@@ -2598,6 +2599,9 @@ fn check_minted(root: &dyn PartialReflect, path: &[PathStep], text: &str) -> Res
         (Some(Names::NewObject), ..) if text.contains('/') => {
             Err("'/' is reserved for minted ids".to_string())
         }
+        (Some(Names::NewObject), ..) if text == PLAYER_ALIAS => Err(format!(
+            "'{PLAYER_ALIAS}' is reserved for the hull the player controls"
+        )),
         (Some(Names::NewObject), ..) if text.parse::<GeneratedBodyId>().is_ok() => {
             Err("that spells a generated body id, which only the world generator mints".to_string())
         }

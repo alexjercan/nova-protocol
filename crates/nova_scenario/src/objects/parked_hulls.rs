@@ -17,7 +17,7 @@
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
-use nova_events::prelude::EntityId;
+use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 
@@ -39,7 +39,7 @@ pub mod prelude {
 /// pass them by waiting.
 const BERTH_FRAMES: u32 = 30;
 
-/// A parked hull frozen with its station: its name, the station root's
+/// A parked hull frozen with its station: its id, its name, the station root's
 /// pose and the hull's own pose and motion at the freeze, its ship record,
 /// already parked ([`FrozenShip::parked`]), and its berth.
 ///
@@ -51,6 +51,7 @@ const BERTH_FRAMES: u32 = 30;
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct FrozenParkedHull {
+    id: GeneratedBodyId,
     name: String,
     station_pose: Transform,
     pose: Transform,
@@ -60,6 +61,11 @@ pub struct FrozenParkedHull {
 }
 
 impl FrozenParkedHull {
+    /// The hull's permanent id.
+    pub fn id(&self) -> &GeneratedBodyId {
+        &self.id
+    }
+
     /// The name the list shows.
     pub fn name(&self) -> &str {
         &self.name
@@ -173,7 +179,8 @@ fn body_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
 ///
 /// # Panics
 ///
-/// On a parked hull with no name: the park names it. On a parked hull
+/// On a parked hull with no name or no generated id: the park names it and
+/// keeps the id every hull of your own carries. On a parked hull
 /// docked to a ship other than its station, through a connection with no
 /// fixed joint, on a port with no section id, and on a helm a ship holds:
 /// only the capture with its station docks a parked hull, and nobody flies
@@ -210,6 +217,10 @@ pub fn freeze_parked_hulls(
                 (None, None) => FrozenParkedBerthType::Adrift,
             };
             Ok(FrozenParkedHull {
+                id: body
+                    .get::<GeneratedBodyId>()
+                    .cloned()
+                    .unwrap_or_else(|| panic!("freeze_parked_hulls: hull {hull} has no id")),
                 name: body
                     .get::<Name>()
                     .unwrap_or_else(|| panic!("freeze_parked_hulls: hull {hull} has no name"))
@@ -288,16 +299,19 @@ fn freeze_parked_dock(
     }
 }
 
-/// Spawn one parked hull of `station` at `pose`, the player's own, with
-/// the berth that docks it. The caller builds the ship and sets its motion
-/// on the returned commands.
+/// Spawn one parked hull of `station` at `pose`, the player's own, under
+/// its permanent `id`, with the berth that docks it. The caller builds the
+/// ship and sets its motion on the returned commands.
 pub(crate) fn spawn_parked_hull<'a>(
     commands: &'a mut Commands,
     station: Entity,
+    id: &GeneratedBodyId,
     name: &str,
     pose: Transform,
 ) -> EntityCommands<'a> {
     commands.spawn((
+        EntityId::new(id.to_string()),
+        id.clone(),
         Name::new(name.to_string()),
         pose,
         GlobalTransform::from(pose),
@@ -346,7 +360,8 @@ fn park_pending_hulls(
                     (rotation * frozen.motion.0, rotation * frozen.motion.1),
                 )
             };
-            let mut hull = spawn_parked_hull(&mut commands, station, &frozen.name, pose);
+            let mut hull =
+                spawn_parked_hull(&mut commands, station, &frozen.id, &frozen.name, pose);
             thaw_ship(&mut hull, frozen.ship.clone());
             hull.insert((LinearVelocity(motion.0), AngularVelocity(motion.1)));
             match &frozen.berth {

@@ -33,10 +33,6 @@ use nova_world_base::prelude::OPEN_WORLD_SCENARIO_ID;
 
 use crate::{base_content::assets::BaseContentAssets, scenario_helpers::prelude::comms};
 
-/// The id `SpawnStartRole` gives the ship the player starts in. A Switch
-/// moves the control to other hulls and leaves this id on the start ship.
-const PLAYER_ID: &str = "player";
-
 /// A filter that passes a balance a scenario action moved:
 /// `event.cause == "Scenario"`. The first-delivery bonus is this scenario's
 /// one `GrantCredits`, so the filter passes only a bonus that was paid.
@@ -87,9 +83,7 @@ fn controlled_hull() -> EventFilterConfig {
 
 /// The open-world bootstrap scenario.
 pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
-    let mut start = vec![EventActionConfig::SpawnStartRole(StartRoleSpawnConfig {
-        id: PLAYER_ID.to_string(),
-    })];
+    let mut start = vec![EventActionConfig::SpawnStartRole(StartRoleSpawnConfig)];
     // Directional: the rig lights the whole world, wherever the start is.
     start.extend(ThreePointRig::around(OPEN_WORLD_SCENARIO_ID, Meters3::ZERO, 25.0).actions());
     let hold = EventActionConfig::ObjectiveChipHold(ObjectiveChipHoldActionConfig {

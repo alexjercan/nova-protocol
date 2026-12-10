@@ -260,64 +260,69 @@ impl EventAction<NovaEventWorld> for ScenarioObjectConfig {
 /// where it was and without the marker; the Load restores its saved dock
 /// once the window is back. The lint refuses it outside
 /// a `Generated((seed: None))` world, the one world the session seeds.
-#[derive(Clone, Debug, Reflect)]
+/// Strict RON: `SpawnStartRole(())`.
+///
+/// The ship's id is no authored name. A New Game mints its permanent
+/// generated id in the start station's cell ([`OwnedHullIdAllocator`]); a
+/// Load thaws the controlled ship under its saved id.
+#[derive(Clone, Debug, Default, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct StartRoleSpawnConfig {
-    /// The player ship's scenario `EntityId`.
-    #[reflect(@Names::NewObject)]
-    pub id: String,
-}
+pub struct StartRoleSpawnConfig;
 
 impl EventAction<NovaEventWorld> for StartRoleSpawnConfig {
     fn action(&self, world: &mut NovaEventWorld, _info: &GameEventInfo) {
-        let config = self.clone();
-        trace!("SpawnStartRole: spawning '{}'", config.id);
+        trace!("SpawnStartRole: spawning the start ship");
         // Queued with world access: the session and the catalogs are
         // resources, which a `Commands` closure cannot read.
         world.push_command(move |commands| {
-            commands.queue(
-                move |world: &mut World| match start_role_ship(world, &config) {
-                    // A Load of a world where the player controls a station:
-                    // the station thaws with its cell and takes the control.
-                    Ok(_) if world.contains_resource::<ResumedStationControl>() => {
-                        debug!("SpawnStartRole: the player controls a station; no ship spawns");
-                    }
-                    Ok((mut base, ship)) => {
-                        // A Load thaws the ship the player controlled, under
-                        // its own id: a Switch moves control between hulls.
-                        let resumed = world
-                            .get_resource::<ResumedSpaceship>()
-                            .map(|resumed| resumed.id.0.clone());
-                        let fresh = resumed.is_none();
-                        if let Some(id) = resumed {
+            commands.queue(move |world: &mut World| match start_role_ship(world) {
+                // A Load of a world where the player controls a station:
+                // the station thaws with its cell and takes the control.
+                Ok(_) if world.contains_resource::<ResumedStationControl>() => {
+                    debug!("SpawnStartRole: the player controls a station; no ship spawns");
+                }
+                Ok((mut base, ship, station)) => {
+                    // A Load thaws the ship the player controlled, under
+                    // its own id: a Switch moves control between hulls.
+                    let resumed = world
+                        .get_resource::<ResumedSpaceship>()
+                        .map(|resumed| resumed.id.0.clone());
+                    let minted = match resumed {
+                        Some(id) => {
                             base.id = id;
+                            None
                         }
-                        let station = world
-                            .get_resource::<OpenWorldSession>()
-                            .map(|session| session.start.id.clone());
-                        let id = base.id.clone();
-                        let root = spawn_scenario_spaceship(world, &base, &id, ship);
-                        if let (true, Some(station)) = (fresh, station) {
-                            world.entity_mut(root).insert(StationBerth {
+                        None => {
+                            let id = world
+                                .resource_mut::<OwnedHullIdAllocator>()
+                                .mint(station.origin)
+                                .expect("a new world has owned hull ids left to mint");
+                            base.id = id.to_string();
+                            Some(id)
+                        }
+                    };
+                    let id = base.id.clone();
+                    let root = spawn_scenario_spaceship(world, &base, &id, ship);
+                    if let Some(minted) = minted {
+                        world.entity_mut(root).insert((
+                            minted,
+                            StationBerth {
                                 station,
                                 purpose: StationBerthType::Start,
-                            });
-                        }
+                            },
+                        ));
                     }
-                    Err(cause) => {
-                        error!(
-                            "SpawnStartRole: player ship '{}' not spawned: {cause}",
-                            config.id
-                        );
-                    }
-                },
-            );
+                }
+                Err(cause) => {
+                    error!("SpawnStartRole: the start ship not spawned: {cause}");
+                }
+            });
         });
     }
 }
 
-/// The player ship `config` spawns: the session's role, its hull and its kit.
+/// The start ship: the session's role, its hull and its kit, with an empty
+/// id the caller fills, and the session's start station.
 ///
 /// # Errors
 ///
@@ -325,8 +330,7 @@ impl EventAction<NovaEventWorld> for StartRoleSpawnConfig {
 /// the ship catalog does not hold, or no catalog at all.
 fn start_role_ship(
     world: &World,
-    config: &StartRoleSpawnConfig,
-) -> Result<(BaseScenarioObjectConfig, SpaceshipConfig), String> {
+) -> Result<(BaseScenarioObjectConfig, SpaceshipConfig, GeneratedBodyId), String> {
     let session = world.get_resource::<OpenWorldSession>().ok_or_else(|| {
         "no OpenWorldSession names a start role; start the world through New Game or Load"
             .to_string()
@@ -355,7 +359,7 @@ fn start_role_ship(
     let start = &session.start;
     let facing = (start.position.get() - start.spawn.get()).normalize_or(Vec3::NEG_Z);
     let base = BaseScenarioObjectConfig {
-        id: config.id.clone(),
+        id: String::new(),
         name: prototype.name.clone(),
         position: start.spawn,
         rotation: Quat::from_rotation_arc(Vec3::NEG_Z, facing),
@@ -372,7 +376,7 @@ fn start_role_ship(
         lootable: false,
         credits: role.kit.credits,
     };
-    Ok((base, ship))
+    Ok((base, ship, start.id.clone()))
 }
 
 /// Build the scenario station `id` on a fresh root spawned from `base`, from

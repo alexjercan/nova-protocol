@@ -82,6 +82,7 @@ pub fn ships(world: &mut World) -> CommandResult {
 /// `ship <id>`: one ship's identity, allegiance, hull and magazines.
 pub fn ship(world: &mut World, id: &str) -> Resolved {
     let entity = lookup::ship(world, id).or_error("ship", CLASS)?;
+    let id = &lookup::ship_id(world, entity);
     let sections = lookup::sections(world, entity).len();
     let entity_ref = world.entity(entity);
     let name = entity_ref
@@ -106,6 +107,7 @@ pub fn ship(world: &mut World, id: &str) -> Resolved {
 /// `sections <ship-id>`: one ship's sections, one line each.
 pub fn sections(world: &mut World, ship_id: &str) -> Resolved {
     let entity = lookup::ship(world, ship_id).or_error("sections", CLASS)?;
+    let ship_id = &lookup::ship_id(world, entity);
     let sections = lookup::sections(world, entity);
     if sections.is_empty() {
         return Ok(
@@ -138,6 +140,7 @@ pub fn sections(world: &mut World, ship_id: &str) -> Resolved {
 /// two gunships in one scenario both carry `pdc_aft_port`.
 pub fn section(world: &mut World, ship_id: &str, id: &str) -> Resolved {
     let ship = lookup::ship(world, ship_id).or_error("section", CLASS)?;
+    let ship_id = &lookup::ship_id(world, ship);
     let entity = lookup::section(world, ship, id).or_error("section", CLASS)?;
     let entity_ref = world.entity(entity);
     let health = entity_ref.get::<Health>().cloned();
