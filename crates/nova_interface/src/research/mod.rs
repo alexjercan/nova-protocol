@@ -196,10 +196,6 @@ pub(crate) struct ResearchBar(pub(crate) ResearchNodeDesignId);
 #[derive(Component, Clone, Debug)]
 pub(crate) struct ResearchPercent(pub(crate) ResearchNodeDesignId);
 
-/// A node's work left, written in place by [`sync_research_runs`].
-#[derive(Component, Clone, Debug)]
-pub(crate) struct ResearchLeft(pub(crate) ResearchNodeDesignId);
-
 /// The whole queue's time left, written in place by
 /// [`sync_research_runs`].
 #[derive(Component, Clone, Debug)]
@@ -710,7 +706,6 @@ pub(crate) fn sync_research_runs(
     mut q_bars: Query<(&ResearchBar, &mut Bar)>,
     mut q_texts: ParamSet<(
         Query<(&ResearchPercent, &mut Text)>,
-        Query<(&ResearchLeft, &mut Text)>,
         Query<(&ResearchQueueTime, &mut Text)>,
         Query<&mut Text, With<RecipeArrowOver>>,
         Query<&mut Text, With<RecipeArrowUnder>>,
@@ -741,12 +736,7 @@ pub(crate) fn sync_research_runs(
             set_text(&mut text, percent_done(row.fraction(progress)));
         }
     }
-    for (ResearchLeft(node), mut text) in &mut q_texts.p1() {
-        if let Some(row) = view.node(node) {
-            set_text(&mut text, clock_text(row.left_secs(progress)));
-        }
-    }
-    for (_, mut text) in &mut q_texts.p2() {
+    for (_, mut text) in &mut q_texts.p1() {
         set_text(&mut text, clock_text(view.queue_secs(progress)));
     }
     let Some(row) = q_card
@@ -762,10 +752,10 @@ pub(crate) fn sync_research_runs(
             each.progress = arrow;
         }
     }
-    for mut text in &mut q_texts.p3() {
+    for mut text in &mut q_texts.p2() {
         set_text(&mut text, over.clone());
     }
-    for mut text in &mut q_texts.p4() {
+    for mut text in &mut q_texts.p3() {
         set_text(&mut text, under.clone());
     }
 }

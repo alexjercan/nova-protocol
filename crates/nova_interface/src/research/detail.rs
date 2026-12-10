@@ -1,9 +1,9 @@
 //! The Research pane's detail panel. With nothing picked it is the
 //! player's research: the Bonuses the held nodes give, and the Packs, one
-//! `xN` need tile per pack for what the queue still spends, short where the
-//! controlled hull's hold, the hold every unit pays from, has less. A
-//! picked node shows its name with its state at the head's right end, its
-//! level and time left, its Effects, and, while not Done, the Research
+//! full-width `xN` need row per pack for what the queue still spends, short
+//! where the controlled hull's hold, the hold every unit pays from, has
+//! less. A picked node shows its name with its state at the head's right
+//! end, its level, its Effects, and, while not Done, the Research
 //! section: the share bar with Research or Cancel, First, Up and Down for a
 //! queued node, and the pack card of its units not done.
 
@@ -13,8 +13,8 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::ResearchCommand;
 
 use super::{
-    clock_text, percent_done, percent_text, stat_word, NodeRow, NodeStateType, PackNeed,
-    PlayerResearchView, ResearchLeft, ResearchPercent, ResearchReads,
+    percent_done, percent_text, stat_word, NodeRow, NodeStateType, PackNeed, PlayerResearchView,
+    ResearchPercent, ResearchReads,
 };
 use crate::{icons::InterfaceIcons, inventory::category_color, pane::gated_verb};
 
@@ -105,8 +105,8 @@ pub(crate) fn spawn_research_detail(
     }
 }
 
-/// The player's research: the Bonuses and the Packs, the Packs header
-/// naming the hold they pay from.
+/// The player's research: the Bonuses and the Packs, one need row per
+/// pack, under a warning while no hull is controlled.
 fn spawn_player(
     panel: &mut ChildSpawnerCommands,
     view: &PlayerResearchView,
@@ -130,32 +130,25 @@ fn spawn_player(
     });
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Packs", ""));
-        block.spawn(if view.controlled {
-            text_toned(
-                "Each unit pays from the controlled hull's cargo.",
-                TextRole::Label,
-                UiColorType::TextMuted,
-            )
-        } else {
-            text_toned(
+        if !view.controlled {
+            block.spawn(text_toned(
                 "No controlled hull: research pauses.",
                 TextRole::Label,
                 UiColorType::Danger,
-            )
-        });
-        block.spawn(recipe_need_tiles(
-            view.packs
-                .iter()
-                .map(|pack| RecipeNeed {
-                    name: pack.name.clone(),
-                    icon: icons.category(pack.category),
-                    tone: category_color(pack.category),
-                    need: pack.queue,
-                    tally: RecipeTallyType::Have(pack.have),
-                    bought: false,
-                })
-                .collect(),
-        ));
+            ));
+        }
+        // One tile per wrap row stretches each pack across the panel, so
+        // its whole name reads.
+        for pack in &view.packs {
+            block.spawn(recipe_need_tiles(vec![RecipeNeed {
+                name: pack.name.clone(),
+                icon: icons.category(pack.category),
+                tone: category_color(pack.category),
+                need: pack.queue,
+                tally: RecipeTallyType::Have(pack.have),
+                bought: false,
+            }]));
+        }
     });
 }
 
@@ -170,8 +163,8 @@ fn pack_tally(have: u32, need: u32) -> RecipeTallyType {
     }
 }
 
-/// A picked node: its head, level and time left, Effects, and the Research
-/// section while it is not Done.
+/// A picked node: its head, its level, Effects, and the Research section
+/// while it is not Done.
 fn spawn_node(
     panel: &mut ChildSpawnerCommands,
     view: &NodeDetail,
@@ -186,11 +179,9 @@ fn spawn_node(
                 .entry::<Node>()
                 .and_modify(|mut node| node.margin.left = Val::Auto);
         });
-    let leveled = row.repeats && row.level >= 1;
-    let queued = row.state.place().is_some();
-    // A node with neither a level nor a place in the queue has no facts: an
-    // empty block would add a second panel gap under the head.
-    if leveled || queued {
+    // Only a repeating node with a level has a fact: an empty block would
+    // add a second panel gap under the head.
+    if row.repeats && row.level >= 1 {
         panel
             .spawn(Node {
                 flex_direction: FlexDirection::Column,
@@ -198,19 +189,7 @@ fn spawn_node(
                 ..default()
             })
             .with_children(|kv| {
-                if leveled {
-                    spawn_kv(kv, "Level", text(row.level.to_string(), TextRole::Value));
-                }
-                if queued {
-                    spawn_kv(
-                        kv,
-                        "Time left",
-                        (
-                            ResearchLeft(row.id.clone()),
-                            text(clock_text(row.left_secs(progress)), TextRole::Value),
-                        ),
-                    );
-                }
+                spawn_kv(kv, "Level", text(row.level.to_string(), TextRole::Value));
             });
     }
     panel.spawn(block()).with_children(|block| {
