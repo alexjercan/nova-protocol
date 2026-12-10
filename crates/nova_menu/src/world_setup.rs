@@ -47,10 +47,9 @@ use nova_ui::{
     widget::{
         action_row, button_stack, control_row, divider, group_stack, list_row,
         metrics::{GAP_S, GAP_XL, PANEL_PAD_MENU},
-        panel, panel_head, state_chip, text_field, ButtonCueType, ButtonSpec, ButtonVariant,
-        PanelHeadTag, PanelHeadTitle, PanelHeadType, Selected, StateChipType, TextFieldError,
-        TextFieldSpec, TextFieldValue, ThemedBorder, ThemedFill, ThemedRadius, ThemedSurface,
-        ThemedText, Tooltip, UiText,
+        panel, panel_head, text_field, ButtonCueType, ButtonSpec, ButtonVariant, PanelHeadTag,
+        PanelHeadTitle, PanelHeadType, Selected, TextFieldError, TextFieldSpec, TextFieldValue,
+        ThemedBorder, ThemedFill, ThemedRadius, ThemedSurface, ThemedText, Tooltip, UiText,
     },
 };
 #[cfg(not(target_arch = "wasm32"))]
@@ -1158,18 +1157,14 @@ fn role_bonuses(
     let grants = role.research_grants.iter().filter_map(|id| {
         let node = research.get(id)?;
         Some((
-            node.name.as_str(),
-            "Research",
-            StateChipType::Working,
+            format!("{} (Research)", node.name),
             format!("Unlocked at the start. {}", node.about),
         ))
     });
     let perks = role.fitted_section_perks.iter().filter_map(|id| {
         let section = sections.get_section(id)?;
         Some((
-            section.base.name.as_str(),
-            "Fitted",
-            StateChipType::Nav,
+            format!("{} (Section)", section.base.name),
             format!(
                 "{} Already fitted. You still need research to fit another.",
                 section.base.description
@@ -1193,11 +1188,10 @@ fn role_bonuses(
                 ..default()
             })
             .with_children(|chips| {
-                for (name, kind, tone, prose) in bonuses {
+                for (label, prose) in bonuses {
                     chips
                         .spawn((
                             Node {
-                                flex_direction: FlexDirection::Column,
                                 padding: UiRect::axes(px(GAP_S), px(2.0)),
                                 max_width: percent(100),
                                 border: UiRect::all(px(theme::BORDER_W)),
@@ -1212,7 +1206,7 @@ fn role_bonuses(
                         .with_children(|chip| {
                             chip.spawn((
                                 UiText,
-                                Text::new(name),
+                                Text::new(label),
                                 TextFont {
                                     font_size: FontSize::Px(12.0),
                                     ..default()
@@ -1221,7 +1215,6 @@ fn role_bonuses(
                                 ThemedText::new(UiColorType::TextBody),
                                 Pickable::IGNORE,
                             ));
-                            chip.spawn(state_chip(kind, tone));
                         });
                 }
             });
