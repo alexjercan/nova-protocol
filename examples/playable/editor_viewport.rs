@@ -3,9 +3,8 @@
 //! Boots the shipped app and opens a scratch mod past the Mod Hub, on a
 //! profile folder of its own.
 //!
-//! Try: hold RMB and move the mouse to look about. Hold MMB or Alt+LMB to orbit
-//! the selection, Alt+RMB or the wheel to dolly, Shift+MMB to pan. `F` frames
-//! the selection.
+//! Try: hold RMB or Alt+LMB and move the mouse to orbit the selection. Alt+RMB
+//! or the wheel dollies, and Shift+MMB pans. `F` frames the selection.
 //!
 //! `Q` `W` `E` `R` pick select, move, turn and scale, and `X` swaps world and
 //! local axes. Hold Ctrl on a handle to snap. Click empty space to
@@ -36,7 +35,7 @@ mod open_world_stage;
 )]
 struct Cli;
 
-const INTRO: &str = "RMB looks, MMB orbits, Q W E R pick a tool, Ctrl snaps.";
+const INTRO: &str = "RMB orbits, Shift+MMB pans, Q W E R pick a tool, Ctrl snaps.";
 
 fn main() -> bevy::app::AppExit {
     let _ = Cli::parse();
@@ -497,18 +496,21 @@ mod smoke {
             .add()
             .step("editor viewport: hold RMB")
             .on_enter(|world: &mut World| {
-                world.resource_mut::<Walk>().eye = camera(world).translation;
+                let (pose, held) = (camera(world), reach(world));
+                let mut walk = world.resource_mut::<Walk>();
+                walk.eye = pose.translation;
+                walk.turn = pose.rotation;
+                walk.reach = held;
                 press_mouse(MouseButton::Right)(world);
             })
             .until(editor(|probe| {
-                probe.camera_gesture == CameraGestureType::Look
+                probe.camera_gesture == CameraGestureType::Orbit
             }))
             .diagnose(readout)
             .deadline(BEAT_SECS)
             .add()
             .step("editor viewport: E and a swing with RMB held")
             .on_enter(|world: &mut World| {
-                world.resource_mut::<Walk>().turn = camera(world).rotation;
                 press_key(KeyCode::KeyE)(world);
                 world.write_message(MouseMotion {
                     delta: Vec2::new(40.0, 10.0),
@@ -516,14 +518,19 @@ mod smoke {
             })
             .until(frames(6))
             .add()
-            .step("editor viewport: the view turned in place and E took the turn tool")
+            .step("editor viewport: the eye orbited the rock and E took the turn tool")
             .on_enter(|world: &mut World| {
                 release_key(KeyCode::KeyE)(world);
                 let walk = world.resource::<Walk>();
-                let (eye, turn) = (walk.eye, walk.turn);
-                let now = camera(world);
-                assert_eq!(now.translation, eye, "nothing flies the eye");
+                let (eye, turn, held) = (walk.eye, walk.turn, walk.reach);
+                let (now, kept) = (camera(world), reach(world));
+                assert!(
+                    now.translation.distance(eye) > 0.01,
+                    "the eye swung: {now:?}"
+                );
                 assert_ne!(now.rotation, turn, "the view turned");
+                assert!((kept - held).abs() < held * 0.01, "{held} -> {kept}");
+                info!("editor viewport: orbit held {held} as {kept}");
                 assert_eq!(probe(world).stage_tool, StageToolType::Turn);
             })
             .add()
@@ -533,63 +540,9 @@ mod smoke {
             .diagnose(readout)
             .deadline(BEAT_SECS)
             .add()
-            .step("editor viewport: let RMB go")
-            .on_enter(|world: &mut World| {
-                release_key(KeyCode::KeyW)(world);
-                release_mouse(MouseButton::Right)(world);
-            })
-            .until(editor(|probe| {
-                probe.camera_gesture == CameraGestureType::Idle
-            }))
-            .diagnose(readout)
-            .deadline(BEAT_SECS)
-            .add()
-            .step("editor viewport: hold MMB")
-            .on_enter(|world: &mut World| {
-                let held = reach(world);
-                world.resource_mut::<Walk>().reach = held;
-                press_mouse(MouseButton::Middle)(world);
-            })
-            .until(editor(|probe| {
-                probe.camera_gesture == CameraGestureType::Orbit
-            }))
-            .diagnose(readout)
-            .deadline(BEAT_SECS)
-            .add()
-            .step("editor viewport: swing the mouse")
-            .on_enter(|world: &mut World| {
-                world.resource_mut::<Walk>().eye = camera(world).translation;
-                world.write_message(MouseMotion {
-                    delta: Vec2::new(40.0, 10.0),
-                });
-            })
-            .until(frames(4))
-            .add()
-            .step("editor viewport: the orbit moved the eye and kept the reach")
-            .on_enter(|world: &mut World| {
-                let walk = world.resource::<Walk>();
-                let (before, held) = (walk.eye, walk.reach);
-                let (now, kept) = (camera(world).translation, reach(world));
-                assert!(now.distance(before) > 0.01, "the eye swung: {now:?}");
-                assert!((kept - held).abs() < held * 0.01, "{held} -> {kept}");
-                info!("editor viewport: orbit held {held} as {kept}");
-                release_mouse(MouseButton::Middle)(world);
-            })
-            .until(editor(|probe| {
-                probe.camera_gesture == CameraGestureType::Idle
-            }))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("editor viewport: hold MMB for the trace")
-            .on_enter(press_mouse(MouseButton::Middle))
-            .until(editor(|probe| {
-                probe.camera_gesture == CameraGestureType::Orbit
-            }))
-            .diagnose(readout)
-            .deadline(BEAT_SECS)
-            .add()
             .step("editor viewport: trace an orbit")
             .on_enter(|world: &mut World| {
+                release_key(KeyCode::KeyW)(world);
                 world.insert_resource(StageTrace {
                     sway: Vec2::new(14.0, 5.0),
                     ..StageTrace::new("orbit", 12)
@@ -602,7 +555,7 @@ mod smoke {
             .on_enter(the_overlays_held)
             .add()
             .step("editor viewport: let the orbit go")
-            .on_enter(release_mouse(MouseButton::Middle))
+            .on_enter(release_mouse(MouseButton::Right))
             .until(editor(|probe| {
                 probe.camera_gesture == CameraGestureType::Idle
             }))
