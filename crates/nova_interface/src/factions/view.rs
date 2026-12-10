@@ -1,5 +1,5 @@
 //! The Factions rows: every civilization the player has met, where it stands,
-//! what moves it next and what a Ceasefire with it costs and where.
+//! when that clears and what a Ceasefire with it costs and where.
 //!
 //! The values are pure functions of the chart, the stance table, the play
 //! clock, the dock and the balance ([`FactionsFacts`]), so a Load that
@@ -10,9 +10,7 @@ use std::collections::BTreeMap;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::{TableSort, VerbGate};
-use nova_world_base::prelude::{
-    ceasefire_cr, enemy_neighbours, seeded_lawful, standing, CivilizationField,
-};
+use nova_world_base::prelude::{ceasefire_cr, enemy_neighbours, standing, CivilizationField};
 
 /// What the Clears column reads: when the standing changes on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,12 +68,6 @@ pub(crate) struct FactionRow {
     pub(crate) hostile: bool,
     /// When it changes on its own.
     pub(crate) clears: ClearsType,
-    /// Offences in the window toward the next step down.
-    pub(crate) offences: u32,
-    /// Merits toward the next step up.
-    pub(crate) merits: u32,
-    /// Its charted, living stations the player does not own.
-    pub(crate) stations: u32,
     /// Its seeded advancement, in whole percent.
     pub(crate) advancement: u32,
     /// The Ceasefire, for a table Enemy only.
@@ -89,8 +81,6 @@ pub(crate) struct NeighbourRow {
     pub(crate) name: String,
     /// The seeded edge between it and the picked civilization.
     pub(crate) edge: StanceType,
-    /// Its table stance and Hostile flag, once met; `None` reads `-`.
-    pub(crate) standing: Option<(StanceType, bool)>,
 }
 
 /// The picked civilization's detail.
@@ -98,8 +88,6 @@ pub(crate) struct NeighbourRow {
 pub(crate) struct FactionDetail {
     /// Its row.
     pub(crate) row: FactionRow,
-    /// Its markets refuse contraband.
-    pub(crate) lawful: bool,
     /// Its living neighbours, in node order.
     pub(crate) neighbours: Vec<NeighbourRow>,
 }
@@ -215,23 +203,12 @@ impl FactionsFacts<'_> {
                 .provoked_left
                 .map_or(ClearsType::Nothing, |left| ClearsType::Left(left as u64))
         };
-        let stations = self
-            .chart
-            .stations()
-            .iter()
-            .filter(|station| {
-                !station.derelict && !station.owned && station.civilization == Some(civilization)
-            })
-            .count() as u32;
         FactionRow {
             civilization,
             name: civilization.name(),
             table: standing.table,
             hostile: !enemy && standing.provoked_left.is_some(),
             clears,
-            offences: standing.offences,
-            merits: standing.merits,
-            stations,
             advancement: advancement_percent(&civilization),
             ceasefire: enemy.then(|| {
                 self.ceasefire(
@@ -252,10 +229,9 @@ impl FactionsFacts<'_> {
             .collect()
     }
 
-    /// The detail of `row`: its law and its neighbours.
+    /// The detail of `row`: its neighbours.
     pub(crate) fn detail(&self, row: &FactionRow) -> FactionDetail {
         let field = CivilizationField::new(row.civilization.world_seed);
-        let met = self.stances.met();
         let neighbours = field
             .neighbours(row.civilization.node)
             .into_iter()
@@ -263,23 +239,14 @@ impl FactionsFacts<'_> {
                 let edge = field
                     .edge(row.civilization.node, neighbour.id.node)
                     .expect("a living neighbour holds an edge");
-                let standing = met.contains(&neighbour.id).then(|| {
-                    let standing = standing(self.stances, &neighbour.id, self.now);
-                    (
-                        standing.table,
-                        standing.table != StanceType::Enemy && standing.provoked_left.is_some(),
-                    )
-                });
                 NeighbourRow {
                     name: neighbour.id.name(),
                     edge,
-                    standing,
                 }
             })
             .collect();
         FactionDetail {
             row: row.clone(),
-            lawful: seeded_lawful(&row.civilization),
             neighbours,
         }
     }
@@ -308,7 +275,7 @@ pub(crate) fn shown_rows(
 fn sort_key(row: &FactionRow, column: usize) -> (u32, String) {
     let figure = match column {
         1 => row.table as u32,
-        6 => row.advancement,
+        3 => row.advancement,
         _ => 0,
     };
     (figure, row.name.clone())

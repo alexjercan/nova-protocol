@@ -24,15 +24,17 @@
 //! What to try:
 //!
 //! 1. `Tab`, then the Factions tab: K, W, P and B, each with its Relation,
-//!    Clears, Offences, Merits, Stations, Adv and, for W and B, the
-//!    Ceasefire price. The Relation filter narrows the rows;
-//! 2. pick W: the head reads its name and `Adv n %` only. Neighbours lists
-//!    K with its standing and the neighbours you never met muted. Ceasefire
+//!    Clears, Adv and, for W and B, the Ceasefire price. The Relation filter
+//!    narrows the rows;
+//! 2. pick K: Neighbours reads W and P `Neutral`, their seeded edges with K,
+//!    while the table reads W `Enemy` and P `Neutral` `Hostile` toward you;
+//! 3. pick W: the head reads its name and `Adv n %` only. Neighbours lists
+//!    K and W's other living neighbours, each with its edge to W. Ceasefire
 //!    names SHOP with `here`, and the button is live: press it, W turns
 //!    Neutral and its price moves to SHOP;
-//! 3. pick B: Ceasefire reads `-` at At and the button is tagged
+//! 4. pick B: Ceasefire reads `-` at At and the button is tagged
 //!    `NO SELLER`;
-//! 4. undock and open Factions again: W's Ceasefire is tagged `DOCK`; B's
+//! 5. undock and open Factions again: W's Ceasefire is tagged `DOCK`; B's
 //!    reads `NO SELLER`.
 //!
 //! ```text
@@ -543,15 +545,7 @@ mod smoke {
                         .any(|text| text.starts_with("Adv ") && text.ends_with(" %")),
                     "factions_sandbox: the head reads its advancement: {detail:?}"
                 );
-                for gone in [
-                    "Clears",
-                    "Offences",
-                    "Merits",
-                    "Stations",
-                    "You have",
-                    "Open in",
-                    "Ceasefire at",
-                ] {
+                for gone in ["Clears", "You have", "Open in", "Ceasefire at"] {
                     assert!(
                         !detail.iter().any(|text| text == gone),
                         "factions_sandbox: the detail shows no {gone}: {detail:?}"

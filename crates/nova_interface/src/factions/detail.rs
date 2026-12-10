@@ -1,6 +1,7 @@
 //! The Factions pane's detail panel: the picked civilization's head, its
-//! contraband law, its Neighbours, and for a table Enemy the Ceasefire
-//! section. The table owns every other figure.
+//! Neighbours, and for a table Enemy the Ceasefire section. The table owns
+//! every other figure, the player's own relation with each civilization
+//! included.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -20,12 +21,11 @@ pub const FACTIONS_CEASEFIRE_PRICE: &str = "FactionsCeasefirePrice";
 /// The name of the Ceasefire At value.
 pub const FACTIONS_CEASEFIRE_AT: &str = "FactionsCeasefireAt";
 
-/// The Neighbours table's columns: the neighbour, the seeded edge between
-/// it and the picked civilization, and its own standing toward the player.
+/// The Neighbours table's columns: the neighbour and the seeded edge
+/// between it and the picked civilization.
 const NEIGHBOUR_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Name", ColumnWidthType::Share(1.0)),
-    TableColumn::new("With them", ColumnWidthType::Px(84.0)),
-    TableColumn::new("With you", ColumnWidthType::Px(132.0)),
+    TableColumn::new("Relation", ColumnWidthType::Px(84.0)),
 ];
 
 /// The column the detail's key values stack in.
@@ -62,19 +62,14 @@ pub(crate) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &FactionDetai
                 .entry::<Node>()
                 .and_modify(|mut node| node.margin.left = Val::Auto);
         });
-    if view.lawful {
-        panel.spawn(kv_list()).with_children(|kv| {
-            spawn_kv(kv, "Contraband", text("Refused", TextRole::Value));
-        });
-    }
     spawn_neighbours(panel, &view.neighbours);
     if let Some(ceasefire) = &row.ceasefire {
         spawn_ceasefire(panel, row.civilization, ceasefire);
     }
 }
 
-/// Neighbours: each living neighbour with its seeded edge and, once met, its
-/// standing. One not met is muted and reads `-`.
+/// Neighbours: each living neighbour with its seeded edge to the picked
+/// civilization.
 fn spawn_neighbours(panel: &mut ChildSpawnerCommands, neighbours: &[NeighbourRow]) {
     if neighbours.is_empty() {
         return;
@@ -82,35 +77,24 @@ fn spawn_neighbours(panel: &mut ChildSpawnerCommands, neighbours: &[NeighbourRow
     panel
         .spawn((Name::new(FACTIONS_NEIGHBOURS), block()))
         .with_children(|block| {
-            block.spawn(block_header("Neighbours", neighbours.len().to_string()));
+            block.spawn(block_header("Neighbours", ""));
             block
                 .spawn(data_table(NEIGHBOUR_COLUMNS, None))
                 .with_children(|table| {
                     for neighbour in neighbours {
-                        let mut line = table.spawn((table_row(), Pickable::IGNORE));
-                        if neighbour.standing.is_none() {
-                            line.insert(TableRow { muted: true });
-                        }
-                        line.with_children(|cells| {
-                            let cols = NEIGHBOUR_COLUMNS;
-                            cells
-                                .spawn(table_cell(&cols[0]))
-                                .with_child(cell_text(neighbour.name.clone(), CellInkType::Body));
-                            cells.spawn(table_cell(&cols[1])).with_children(|cell| {
-                                let (word, tone) = stance_tag(neighbour.edge);
-                                cell.spawn(tag(word, tone));
-                            });
-                            cells
-                                .spawn(table_cell(&cols[2]))
-                                .with_children(|cell| match neighbour.standing {
-                                    Some((table, hostile)) => {
-                                        spawn_standing_tags(cell, table, hostile);
-                                    }
-                                    None => {
-                                        cell.spawn(cell_text("-", CellInkType::Dim));
-                                    }
+                        table
+                            .spawn((table_row(), Pickable::IGNORE))
+                            .with_children(|cells| {
+                                let cols = NEIGHBOUR_COLUMNS;
+                                cells.spawn(table_cell(&cols[0])).with_child(cell_text(
+                                    neighbour.name.clone(),
+                                    CellInkType::Body,
+                                ));
+                                cells.spawn(table_cell(&cols[1])).with_children(|cell| {
+                                    let (word, tone) = stance_tag(neighbour.edge);
+                                    cell.spawn(tag(word, tone));
                                 });
-                        });
+                            });
                     }
                 });
         });

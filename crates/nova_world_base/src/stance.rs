@@ -51,7 +51,7 @@ use nova_gameplay::prelude::{
     Allegiance, CivilizationHostility, CivilizationId, CivilizationStances, DerelictShipMarker,
     LawfulStationMarker, NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker,
     PlayerSpaceshipMarker, SetStanceRequest, StanceChanged, StanceStep, StanceType, StationMarker,
-    TraderMarket, ENEMY_DECAY_SECONDS, OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
+    TraderMarket, ENEMY_DECAY_SECONDS, PROVOKED_WINDOW_SECONDS,
 };
 use nova_ship::prelude::{LastAttacker, ShipProvoked};
 use nova_world::prelude::WorldClock;
@@ -72,7 +72,7 @@ pub fn seeded_stance(civilization: &CivilizationId) -> StanceType {
 
 /// Whether the seed drew `civilization` lawful: the markets of its living
 /// stations do not deal in contraband.
-pub fn seeded_lawful(civilization: &CivilizationId) -> bool {
+fn seeded_lawful(civilization: &CivilizationId) -> bool {
     CivilizationField::new(civilization.world_seed)
         .civilization(civilization.node)
         .lawful
@@ -152,18 +152,14 @@ pub fn ceasefire(
     stances.ceasefire(civilization, seeded_stance(&civilization), now)
 }
 
-/// Where one civilization stands with the player at a play time, and what
-/// moves it next, as the Factions pane shows it.
+/// Where one civilization stands with the player at a play time, and when
+/// that clears, as the Factions pane shows it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StanceStanding {
     /// The table stance: the seed's, moved by the player's events.
     pub table: StanceType,
     /// The stance its bodies act on: Enemy while a provocation holds.
     pub effective: StanceType,
-    /// Offences inside [`OFFENCE_WINDOW_SECONDS`] toward the next step down.
-    pub offences: u32,
-    /// Jobs handed in toward the next step up.
-    pub merits: u32,
     /// Play seconds until a provocation stops reading Enemy, while one holds.
     pub provoked_left: Option<f64>,
     /// Play seconds with no new offence until an Enemy by events returns to
@@ -184,14 +180,6 @@ pub fn standing(
     StanceStanding {
         table,
         effective: stances.effective(civilization, seeded, now),
-        offences: record.map_or(0, |record| {
-            record
-                .offences
-                .iter()
-                .filter(|at| now - **at < OFFENCE_WINDOW_SECONDS)
-                .count() as u32
-        }),
-        merits: record.map_or(0, |record| record.merits),
         provoked_left: record
             .and_then(|record| record.provoked_at)
             .map(|at| PROVOKED_WINDOW_SECONDS - (now - at))
@@ -760,7 +748,10 @@ mod tests {
         let flipped_at = 10.0 * f64::from(OFFENCE_STEP - 1);
         let read = standing(&stances, &neutral, flipped_at + 600.0);
         assert_eq!(read.table, StanceType::Enemy);
-        assert_eq!(read.offences, 0, "the step clears the window's tally");
+        assert!(
+            stances.record(&neutral).unwrap().offences.is_empty(),
+            "the step clears the window's tally"
+        );
         assert_eq!(
             read.decay_left,
             Some(ENEMY_DECAY_SECONDS - 600.0),

@@ -1,18 +1,18 @@
 //! The TAB interface's Factions pane: every civilization the player has met,
-//! where it stands, what moves it next, and the Ceasefire that ends a war.
+//! where it stands, when that clears, and the Ceasefire that ends a war.
 //!
 //! The page splits into the table panel and the detail panel of the picked
 //! row. The table lists one row per met civilization
 //! ([`CivilizationStances::met`]: one that ever held a stance record, or the
 //! keeper of a living station the player found; met stays met) under the
-//! columns Name, Relation, Clears, Offences, Merits, Stations, Adv and
-//! Ceasefire. The Relation filter in the section head changes rows only. One
-//! row is picked at a time ([`FactionsRuntime::picked`]); a row no longer
-//! shown hands the pick to the first.
+//! columns Name, Relation, Clears, Adv and Ceasefire. The Relation filter in
+//! the section head changes rows only. One row is picked at a time
+//! ([`FactionsRuntime::picked`]); a row no longer shown hands the pick to the
+//! first.
 //!
 //! The detail reads the head (name, advancement at the right end), the
-//! contraband law of a lawful civilization, the Neighbours with their seeded
-//! edges, and for a table Enemy the Ceasefire section. Ceasefire is the
+//! Neighbours with their seeded edges to the picked civilization, and for a
+//! table Enemy the Ceasefire section. Ceasefire is the
 //! pane's one verb ([`CeasefireCommand`]): not hidden, and live only while
 //! the player is docked at a station that takes it with the price in hand.
 //! Its result plays one cue and shows as the changed row; the press is
@@ -82,9 +82,6 @@ pub(crate) const FACTION_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Name", ColumnWidthType::Share(1.0)).sortable(),
     TableColumn::new("Relation", ColumnWidthType::Px(170.0)).sortable(),
     TableColumn::new("Clears", ColumnWidthType::Px(110.0)).end(),
-    TableColumn::new("Offences", ColumnWidthType::Px(90.0)).end(),
-    TableColumn::new("Merits", ColumnWidthType::Px(90.0)).end(),
-    TableColumn::new("Stations", ColumnWidthType::Px(90.0)).end(),
     TableColumn::new("Adv", ColumnWidthType::Px(80.0))
         .end()
         .sortable(),
@@ -383,15 +380,6 @@ fn cell_figure(value: String, unit: &str) -> impl Bundle {
     )
 }
 
-/// A count toward the next step: `2 / 3`, all dim at zero.
-fn spawn_step_cell(cell: &mut ChildSpawnerCommands, count: u32, step: u32) {
-    if count == 0 {
-        cell.spawn(cell_text(format!("0 / {step}"), CellInkType::Dim));
-    } else {
-        cell.spawn(cell_figure(count.to_string(), &format!("/ {step}")));
-    }
-}
-
 /// One table row: a cell per column.
 fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &FactionRow, picked: bool) {
     let mut entity = table.spawn((
@@ -424,18 +412,9 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &FactionRow, picked: b
             });
         cells
             .spawn(table_cell(&cols[3]))
-            .with_children(|cell| spawn_step_cell(cell, row.offences, OFFENCE_STEP));
-        cells
-            .spawn(table_cell(&cols[4]))
-            .with_children(|cell| spawn_step_cell(cell, row.merits, MERIT_STEP));
-        cells
-            .spawn(table_cell(&cols[5]))
-            .with_child(cell_text(row.stations.to_string(), CellInkType::Body));
-        cells
-            .spawn(table_cell(&cols[6]))
             .with_child(cell_figure(row.advancement.to_string(), "%"));
         cells
-            .spawn(table_cell(&cols[7]))
+            .spawn(table_cell(&cols[4]))
             .with_children(|cell| match &row.ceasefire {
                 Some(ceasefire) => {
                     if ceasefire.here {

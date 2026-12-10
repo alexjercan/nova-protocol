@@ -307,8 +307,8 @@ required-features = ["debug"]
 
 # The Factions tab by hand: the met civilizations, the picked one's detail
 # and the Ceasefire with an Enemy, docked at SHOP and away. Nothing ends it;
-# under NOVA_AUTOPILOT a smoke walk reads the Ceasefire undocked, follows its
-# Map link and back, reads it docked short and ready, presses it, and shoots
+# under NOVA_AUTOPILOT a smoke walk reads the Ceasefire undocked, reads it
+# docked short and ready, presses it, and shoots
 # each step in both themes.
 [[example]]
 name = "factions_sandbox"

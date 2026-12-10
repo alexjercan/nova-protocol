@@ -2600,12 +2600,23 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
         (standings, enemy_neighbours(keeper, stances))
     };
     let (before, takes) = read(&world, now);
+    let offences = |world: &World, civilization: &CivilizationId| {
+        world
+            .resource::<CivilizationStances>()
+            .record(civilization)
+            .map_or(0, |record| record.offences.len())
+    };
     assert_eq!(
-        before[0].offences, 1,
-        "the keeper's offence is in the window"
+        offences(&world, &keeper),
+        1,
+        "the keeper's offence is recorded"
     );
     assert_eq!(before[1].table, StanceType::Enemy);
-    assert_eq!(before[1].offences, 1, "the war's offence is in the window");
+    assert_eq!(
+        offences(&world, &warring),
+        1,
+        "the war's offence is recorded"
+    );
     assert!(before[1].decay_left.is_some(), "the war's decay is running");
     assert!(
         before[2].provoked_left.is_some(),
@@ -9412,7 +9423,7 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
         factions: SavedFactionsPane {
             picked: Some(civilization),
             standing: Some(StanceType::Enemy),
-            sort: sort(6),
+            sort: sort(3),
         },
     }
 }

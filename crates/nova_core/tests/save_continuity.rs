@@ -477,7 +477,7 @@ fn stage_interface(app: &mut App) {
             factions: SavedFactionsPane {
                 picked: met,
                 standing: Some(nova_gameplay::prelude::StanceType::Neutral),
-                sort: sort(5),
+                sort: sort(0),
             },
         }));
     app.update();

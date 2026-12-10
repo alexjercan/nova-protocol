@@ -1,7 +1,7 @@
 # Simplify Factions details and neighbor relations
 
-- STATUS: OPEN
-- PRIORITY: 0
+- STATUS: CLOSED
+- PRIORITY: 70
 - TAGS: v0.19.0
 
 ## User facts
@@ -13,6 +13,15 @@
 - Use `NEIGHBORS` without a count. In this list show only each neighbor's
   relation with the selected civilization. Do not show a second `with you`
   value there; the main Factions table already shows the player's relation.
+
+## Implementation and proof
+
+Local report: `/tmp/claude-1000/nova-650-report/report.html`. The isolated
+walk shows that an Enemy to the player can be Neutral to the selected
+civilization. Focused stance and Factions tests and the Ceasefire sandbox
+passed. Three broader Save/Load comparisons failed on state outside the
+Factions comparison; two have prior failure records. This run did not
+establish baseline parity for all three.
 
 ## Done when
 

@@ -421,7 +421,7 @@ Under them, the pack card shows what the units not done spend. Hover a pack tile
      takers: crates/nova_world_base/src/stance.rs (`standing`,
      `enemy_neighbours`, `CEASEFIRE_CR`). -->
 
-The **Factions** pane lists every civilization you have met: each one with a stance record, and the keeper of each living station you charted. A neighbour you never met is not listed. Each row is one civilization: its **Name**, its **Relation** tag, **Clears**, **Offences** and **Merits** toward the next step, its charted **Stations**, its seeded **Adv** and, for an Enemy, the **Ceasefire** price. The head's **Relation** filter (All, Ally, Neutral, Enemy) narrows the rows; the columns stay.
+The **Factions** pane lists every civilization you have met: each one with a stance record, and the keeper of each living station you charted. A neighbour you never met is not listed. Each row is one civilization: its **Name**, its **Relation** tag, **Clears**, its seeded **Adv** and, for an Enemy, the **Ceasefire** price. The head's **Relation** filter (All, Ally, Neutral, Enemy) narrows the rows; the columns stay.
 
 | Relation | Clears |
 | --- | --- |
@@ -429,7 +429,7 @@ The **Factions** pane lists every civilization you have met: each one with a sta
 | `Neutral` `Hostile` | The time left of a provocation. Its ships and stations act Enemy until then. It has no Ceasefire: it clears on its own. |
 | `Enemy` | The time left until a war you made returns to Neutral with no new offence. `Never` for an Enemy from the start. |
 
-Click a row to pick it. Its detail shows the name with its advancement, as `Adv 40 %`, at the right end, then **Contraband** `Refused` for a lawful civilization. The other figures stay in the table. **Neighbours** lists each living neighbour. **With them** is the seeded edge between it and the picked civilization: when your offence moves the picked one a step, an `Ally` neighbour steps the same way and an `Enemy` neighbour the other way. **With you** is the neighbour's own standing toward you, once you have met it; one you never met is muted and reads `-`. A neighbour can be the picked civilization's ally and your enemy at once.
+Click a row to pick it. Its detail shows the name with its advancement, as `Adv 40 %`, at the right end. The other figures stay in the table. **Neighbours** lists each living neighbour. Its **Relation** is the seeded edge between it and the picked civilization, not your relation with it: when your offence moves the picked one a step, an `Ally` neighbour steps the same way and an `Enemy` neighbour the other way. Your own relation with a civilization you have met is in its table row. A neighbour can be the picked civilization's ally and your enemy at once.
 
 An Enemy also shows **Ceasefire**: the **Price**, red while your balance is short of it; **At**, the codes of the charted stations that take it, with a dim `here` while you are docked at one, or `-` when none does. A station takes it when its civilization neighbours the Enemy and does not stand Enemy to you. The **Ceasefire** button is live only docked at such a station with the price in hand. Docked there but short, it is disabled and the price reads red. Away from such a station it reads `DOCK`, or `NO SELLER` when you have charted none. It moves the price to that station and returns the civilization to Neutral, and every offence and provocation of it clears. Each result plays one sound: the interface click, or the deny buzz for a refusal.
 
