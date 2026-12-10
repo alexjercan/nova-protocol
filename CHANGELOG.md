@@ -128,7 +128,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each Station recipe batch.
 - **(breaking)** Station designs lose `services`: every living station trades, stores, rebuilds, refits, crafts and posts jobs. Lint refuses `services` and a `storage_cap_g` of 0.
 - **(breaking)** UI themes gain the role `button_nominal`, the green go-ahead button. A root theme must declare it; a derived one inherits it.
-- **(breaking)** The `OnCreditsChanged` cause `Settle` is now `Ceasefire`: one per party when you buy a Ceasefire with an Enemy civilization.
+- **(breaking)** The `OnCreditsChanged` cause `Settle` is now `Ceasefire`: one on your ship when you buy a Ceasefire with an Enemy civilization.
 - New content kind `Encounter`: `id`, `weight`, `player` (`Any` or `Armed`) and `kind` (`Hail` with `job` and `line`, `Ambush` or `Derelict`). A mod adds one or replaces a base one by id.
 - A job hailed in space fires no job events: `OnJobAccepted`, `OnJobDone`, `OnJobHandedIn` and `OnJobDropped` follow station board and `PostJob` jobs only.
 - `OnDestroyed` carries `controlled`: true when the player controlled the destroyed ship or station. The Open World's Defeat reads it, so it follows the hull you control after a Switch.
@@ -248,7 +248,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Production pane: a `+` row arms a slot buy with accept and X in the row; accept or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
 - Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.
 - Research: each node or level that completes posts one `RESEARCHED <NAME>` HUD notice.
-- Factions pane, the 8th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, docked at a station that takes it.
+- Factions pane, the 8th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, paid anywhere with the price in hand.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
 - Inventory rows read icon, name and count; hover reads weight and prices. A narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.

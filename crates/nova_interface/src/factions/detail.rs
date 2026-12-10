@@ -18,8 +18,6 @@ pub const FACTIONS_CEASEFIRE: &str = "FactionsCeasefire";
 pub const FACTIONS_CEASEFIRE_BUTTON: &str = "FactionsCeasefireButton";
 /// The name of the Ceasefire Price value.
 pub const FACTIONS_CEASEFIRE_PRICE: &str = "FactionsCeasefirePrice";
-/// The name of the Ceasefire At value.
-pub const FACTIONS_CEASEFIRE_AT: &str = "FactionsCeasefireAt";
 
 /// The Neighbours table's columns: the neighbour and the seeded edge
 /// between it and the picked civilization.
@@ -100,8 +98,7 @@ fn spawn_neighbours(panel: &mut ChildSpawnerCommands, neighbours: &[NeighbourRow
         });
 }
 
-/// Ceasefire: the price, red while short; the stations that take it, with
-/// `here` while docked at one; and the verb, gated as
+/// Ceasefire: the price, red while short, and the verb, gated as
 /// [`CeasefireView::gate`] says.
 fn spawn_ceasefire(
     panel: &mut ChildSpawnerCommands,
@@ -122,24 +119,6 @@ fn spawn_ceasefire(
                     ),
                 )
                 .insert(Short(view.short));
-                spawn_kv(
-                    kv,
-                    "At",
-                    (
-                        Name::new(FACTIONS_CEASEFIRE_AT),
-                        control_row(JustifyContent::FlexEnd),
-                    ),
-                )
-                .with_children(|at| {
-                    if view.at.is_empty() {
-                        at.spawn(text_toned("-", TextRole::Value, UiColorType::TextSecondary));
-                        return;
-                    }
-                    if view.here {
-                        at.spawn(tag("here", UiColorType::TextSecondary));
-                    }
-                    at.spawn(text(view.at.join(", "), TextRole::Value));
-                });
             });
             block
                 .spawn(control_row(JustifyContent::FlexEnd))

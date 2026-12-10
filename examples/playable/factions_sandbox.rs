@@ -1,6 +1,6 @@
 //! factions_sandbox: the Factions tab by hand, its table of met
 //! civilizations, the picked civilization's detail and the Ceasefire with an
-//! Enemy, docked at SHOP and away from it.
+//! Enemy, paid docked or in flight.
 //!
 //! The void is `shared/ships_stations_void.rs`'s base cast, whose module doc
 //! lists its DISCLOSED FIXTURE STATE, with this example's chart and stances
@@ -18,7 +18,7 @@
 //! - the stance table holds one offence against K, W made Enemy
 //!   [`WAR_AGE`] seconds ago (it clears on the decay), and P provoked
 //!   [`PROVOKED_AGE`] seconds ago (Hostile, no Ceasefire). B is Enemy by its
-//!   seed (it never clears) and no charted station takes its Ceasefire;
+//!   seed (it never clears);
 //! - [`ChartSectorEdge`] is [`SECTOR_EDGE`], as a streamed world sets it.
 //!
 //! What to try:
@@ -30,24 +30,21 @@
 //!    while the table reads W `Enemy` and P `Neutral` `Hostile` toward you;
 //! 3. pick W: the head reads its name and `Adv n %` only. Neighbours lists
 //!    K and W's other living neighbours, each with its edge to W. Ceasefire
-//!    names SHOP with `here`, and the button is live: press it, W turns
-//!    Neutral and its price moves to SHOP;
-//! 4. pick B: Ceasefire reads `-` at At and the button is tagged
-//!    `NO SELLER`;
-//! 5. undock and open Factions again: W's Ceasefire is tagged `DOCK`; B's
-//!    reads `NO SELLER`.
+//!    reads the price, and the button is live: press it, W turns Neutral and
+//!    the price leaves the player's balance;
+//! 4. pick B: its Ceasefire is live too, docked or not;
+//! 5. undock, fly off and open Factions again: B's Ceasefire still works.
 //!
 //! ```text
 //! nix develop --command cargo run --example factions_sandbox --features debug
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk undocks and reads W's Ceasefire tagged `DOCK` with no `here` and a detail
-//! without the table's figures, You have or Open in, docks again, reads W's
-//! Ceasefire short (price red, disabled, `here`) and then ready, presses it
-//! and reads W Neutral, the player's balance down by the price and SHOP's up
-//! by it. With `NOVA_CAPTURE=1` it shoots `factions-undocked`,
-//! `factions-docked-short`, `factions-docked` and `factions-ceasefire`, each
+//! walk undocks, reads W's Ceasefire short (price red, disabled) with a
+//! detail without the table's figures, You have, Open in or At, then ready,
+//! presses it and reads W Neutral, the player's balance down by the price
+//! once and SHOP's unchanged. With `NOVA_CAPTURE=1` it shoots
+//! `factions-short`, `factions-ready` and `factions-ceasefire`, each
 //! `-phosphor.png` and `-hardware.png`, then exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -78,16 +75,15 @@ struct Cli;
 
 /// The cell edge the chart reads, as a streamed world's config sets it.
 const SECTOR_EDGE: Meters = Meters(32_000.0);
-/// The chart-only station of B, the seeded Enemy no charted station takes
-/// the Ceasefire with.
+/// The chart-only station of B, the seeded Enemy.
 const YARD_ID: &str = "enemy_yard";
-/// The chart-only station of W, the Enemy SHOP takes the Ceasefire with.
+/// The chart-only station of W, the Enemy made by events.
 const WAR_YARD_ID: &str = "war_yard";
 /// Play seconds since W was made Enemy, so its Clears reads the decay left.
 const WAR_AGE: f64 = 1_800.0;
 /// Play seconds since P was provoked, so it reads Hostile with time left.
 const PROVOKED_AGE: f64 = 140.0;
-/// What the player holds over W's price once docked and ready.
+/// What the player holds over W's price once ready.
 const SPARE_CR: u32 = 8_250;
 
 /// The civilizations the example stages, picked from the seeds alone.
@@ -95,8 +91,7 @@ const SPARE_CR: u32 = 8_250;
 struct Cast {
     /// SHOP's keeper.
     keeper: CivilizationId,
-    /// A Neutral neighbour of the keeper's, made Enemy: the Ceasefire SHOP
-    /// takes.
+    /// A Neutral neighbour of the keeper's, made Enemy.
     war: CivilizationId,
     /// A Neutral neighbour of the keeper's, provoked: Hostile.
     provoked: CivilizationId,
@@ -182,7 +177,7 @@ fn main() -> bevy::app::AppExit {
     if std::env::var_os("NOVA_AUTOPILOT").is_none() {
         app.add_plugins(
             nova_protocol::nova_debug::diagnostics::DiagnosticsHintPlugin::new(
-                "Tab, then Factions: pick the Enemy, Ceasefire. Undock to see it disabled.",
+                "Tab, then Factions: pick an Enemy, Ceasefire, docked or in flight.",
             ),
         );
     } else {
@@ -394,19 +389,16 @@ mod smoke {
         })
     }
 
-    /// Assert the Ceasefire section as [`the_ceasefire_reads`] and that it
-    /// shows `here` exactly when `here`.
-    fn assert_the_ceasefire(world: &World, what: &str, disabled: bool, short: bool, here: bool) {
-        let shown = texts_under(world, FACTIONS_CEASEFIRE_AT);
-        assert_eq!(
-            shown.iter().any(|text| text.eq_ignore_ascii_case("here")),
-            here,
-            "factions_sandbox: {what}: At shows here only docked at a taker: {shown:?}"
-        );
-        assert!(
-            shown.iter().any(|text| text == "SHOP"),
-            "factions_sandbox: {what}: At names SHOP: {shown:?}"
-        );
+    /// Assert the Ceasefire section as [`the_ceasefire_reads`], with no
+    /// seller row or tag.
+    fn assert_the_ceasefire(world: &World, what: &str, disabled: bool, short: bool) {
+        let shown = texts_under(world, FACTIONS_CEASEFIRE);
+        for gone in ["At", "here", "DOCK", "NO SELLER"] {
+            assert!(
+                !shown.iter().any(|text| text == gone),
+                "factions_sandbox: {what}: the Ceasefire shows no {gone}: {shown:?}"
+            );
+        }
         assert!(
             the_ceasefire_reads(Vec::new(), disabled, short)(world),
             "factions_sandbox: {what}: the button is disabled {disabled}, the price short \
@@ -502,16 +494,19 @@ mod smoke {
             .until(and(when(|world| !docked()(world)), frames(SETTLE_FRAMES)))
             .deadline(BEAT_SECS)
             .add()
-            .step("factions sandbox: open Factions on the war, undocked")
-            .on_enter(open_the_war)
+            .step("factions sandbox: hold one short of the price and open the war, undocked")
+            .on_enter(move |world: &mut World| {
+                hold(price - 1)(world);
+                open_the_war(world);
+            })
             .until(and(
-                the_ceasefire_reads(vec![price_text.clone()], true, false),
+                the_ceasefire_reads(vec![price_text.clone()], true, true),
                 frames(SETTLE_FRAMES),
             ))
             .diagnose(|world| format!("{:?}", texts_under(world, FACTIONS_DETAIL)))
             .deadline(BEAT_SECS)
             .add()
-            .step("factions sandbox: check the table and the war undocked")
+            .step("factions sandbox: check the table and the war undocked and short")
             .on_enter(move |world: &mut World| {
                 let table = texts_under(world, FACTIONS_TABLE);
                 for civilization in [cast.keeper, cast.war, cast.provoked, cast.seeded_enemy] {
@@ -531,12 +526,12 @@ mod smoke {
                     table.iter().any(|text| text == "Never"),
                     "factions_sandbox: the seeded Enemy never clears: {table:?}"
                 );
-                assert_the_ceasefire(world, "the war, undocked", true, false, false);
+                assert_the_ceasefire(world, "the war, undocked, short", true, true);
                 assert_eq!(
                     named(world, FACTIONS_CEASEFIRE_BUTTON)
                         .and_then(|button| world.get::<VerbGate>(button)),
-                    Some(&VerbGate::Tagged("DOCK")),
-                    "factions_sandbox: away from SHOP the Ceasefire is tagged DOCK"
+                    Some(&VerbGate::Disabled),
+                    "factions_sandbox: one short, the Ceasefire is disabled with no tag"
                 );
                 let detail = texts_under(world, FACTIONS_DETAIL);
                 assert!(
@@ -552,49 +547,14 @@ mod smoke {
                     );
                 }
                 info!(
-                    "factions_sandbox: PASS undocked, the table lists the met civilizations, the \
-                     detail holds no table figure, You have or Open in, and the war's Ceasefire \
-                     names SHOP, disabled, with no here"
+                    "factions_sandbox: PASS undocked one short, the table lists the met \
+                     civilizations, the detail holds no table figure, You have, Open in or At, \
+                     the price reads red and the button is disabled"
                 );
             })
             .until(frames(1))
             .add();
-        let script = shoot_both(script, "factions-undocked")
-            .step("factions sandbox: close the interface and dock at SHOP again")
-            .on_enter(|world: &mut World| {
-                world
-                    .resource_mut::<NextState<PauseStates>>()
-                    .set(PauseStates::Unpaused);
-            })
-            .each(|world: &mut World, _, _| {
-                station_void::berth_and_dock_at(world, SHOP_ID);
-            })
-            .until(and(docked(), frames(SETTLE_FRAMES)))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("factions sandbox: hold one short of the price and open the war")
-            .on_enter(move |world: &mut World| {
-                hold(price - 1)(world);
-                open_the_war(world);
-            })
-            .until(and(
-                the_ceasefire_reads(vec![price_text.clone()], true, true),
-                frames(SETTLE_FRAMES),
-            ))
-            .diagnose(|world| format!("{:?}", texts_under(world, FACTIONS_DETAIL)))
-            .deadline(BEAT_SECS)
-            .add()
-            .step("factions sandbox: check the war docked and short")
-            .on_enter(|world: &mut World| {
-                assert_the_ceasefire(world, "the war, docked, short", true, true, true);
-                info!(
-                    "factions_sandbox: PASS docked one short, the price reads red, the button is \
-                     disabled and At shows here"
-                );
-            })
-            .until(frames(1))
-            .add();
-        let script = shoot_both(script, "factions-docked-short")
+        let script = shoot_both(script, "factions-short")
             .step("factions sandbox: hold the price and some")
             .on_enter(hold(price + SPARE_CR))
             .until(and(
@@ -604,14 +564,15 @@ mod smoke {
             .diagnose(|world| format!("{:?}", texts_under(world, FACTIONS_DETAIL)))
             .deadline(BEAT_SECS)
             .add()
-            .step("factions sandbox: check the war docked and ready")
+            .step("factions sandbox: check the war undocked and ready")
             .on_enter(|world: &mut World| {
-                assert_the_ceasefire(world, "the war, docked, ready", false, false, true);
-                info!("factions_sandbox: PASS docked with the price, the button is live");
+                assert!(!docked()(world), "factions_sandbox: the player is undocked");
+                assert_the_ceasefire(world, "the war, undocked, ready", false, false);
+                info!("factions_sandbox: PASS undocked with the price, the button is live");
             })
             .until(frames(1))
             .add();
-        let script = shoot_both(script, "factions-docked");
+        let script = shoot_both(script, "factions-ready");
         let shop_before = Arc::new(std::sync::Mutex::new(0u32));
         let (record, read) = (shop_before.clone(), shop_before);
         let script = script
@@ -630,7 +591,7 @@ mod smoke {
             .step("factions sandbox: settle the Ceasefire")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("factions sandbox: check the Ceasefire moved the price")
+            .step("factions sandbox: check the Ceasefire took the price")
             .on_enter(move |world: &mut World| {
                 let seen = world.resource::<CeasefireSeen>();
                 assert_eq!(
@@ -638,12 +599,15 @@ mod smoke {
                     Some((price + SPARE_CR, SPARE_CR)),
                     "factions_sandbox: the player pays the price once"
                 );
-                let before = *read.lock().unwrap();
-                let shop = seen.shop.expect("factions_sandbox: SHOP takes the price");
                 assert_eq!(
-                    shop.1 - shop.0,
-                    price,
-                    "factions_sandbox: SHOP's balance rises by the price"
+                    seen.shop, None,
+                    "factions_sandbox: SHOP sees no Ceasefire credit change"
+                );
+                let before = *read.lock().unwrap();
+                assert_eq!(
+                    ships_stations_void::credits_of(world, SHOP_ID),
+                    before,
+                    "factions_sandbox: SHOP's balance does not move"
                 );
                 assert_eq!(
                     ships_stations_void::player_credits(world),
@@ -656,8 +620,8 @@ mod smoke {
                     "factions_sandbox: a Neutral has no Ceasefire section"
                 );
                 info!(
-                    "factions_sandbox: PASS Ceasefire: {} reads Neutral, {price} cr moved from \
-                     the player to SHOP ({before} cr before the press), the row stays picked",
+                    "factions_sandbox: PASS Ceasefire undocked: {} reads Neutral, {price} cr left \
+                     the player once, SHOP holds {before} cr as before, the row stays picked",
                     cast.war.name()
                 );
             })

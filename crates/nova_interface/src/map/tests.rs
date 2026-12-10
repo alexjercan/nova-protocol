@@ -19,7 +19,7 @@ use nova_ui::{
     theme::{ActiveUiTheme, UiColorType},
     widget::ThemedFill,
 };
-use nova_world_base::prelude::{enemy_neighbours, CivilizationField, CivilizationStatusType};
+use nova_world_base::prelude::{CivilizationField, CivilizationStatusType};
 
 use super::{app::*, contacts::*, scene::*, *};
 use crate::{
@@ -1388,8 +1388,13 @@ fn the_map_shows_no_diplomacy_verb() {
             let field = CivilizationField::new(seed);
             let civilization = field.civilization([0, 0, 0]);
             (civilization.status == CivilizationStatusType::Living)
-                .then(|| enemy_neighbours(civilization.id, &CivilizationStances::default()))
-                .and_then(|enemies| enemies.first().map(|(enemy, _)| (civilization.id, *enemy)))
+                .then(|| field.neighbours([0, 0, 0]))
+                .and_then(|neighbours| {
+                    neighbours
+                        .into_iter()
+                        .find(|neighbour| neighbour.stance == StanceType::Enemy)
+                })
+                .map(|enemy| (civilization.id, enemy.id))
         })
         .expect("a seed in [0, 64) holds a living origin with an Enemy neighbour");
 

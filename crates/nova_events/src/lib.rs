@@ -1006,8 +1006,8 @@ pub enum CreditChangeCauseType {
     /// A paid replacement of an unheld job offer at its issuing station:
     /// the fee moves from the player to the station.
     JobRefresh,
-    /// A ceasefire bought at a docked station from a civilization that
-    /// stood Enemy to the player: its price moves to the station.
+    /// A ceasefire bought from a civilization that stood Enemy to the
+    /// player: its price, paid by the player to no one.
     Ceasefire,
     /// A station recipe's batch finished at a docked station and paid its
     /// fee: it moves from the ship to the station.

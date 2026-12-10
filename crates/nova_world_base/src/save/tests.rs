@@ -2535,14 +2535,13 @@ fn a_saved_stance_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
 
 /// A save mid-war resumes the Factions pane exactly: an Enemy by events with
 /// its decay running, offences in the window, a provocation running, and a
-/// charted station whose keeper takes the Ceasefire all come back on a Load,
-/// so every standing, Clears time, price and taker reads the same, and the
-/// times keep running from the saved clock.
+/// charted station of the keeper all come back on a Load, so every standing,
+/// Clears time and Ceasefire gate reads the same, and the times keep running
+/// from the saved clock.
 #[test]
 fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
     use crate::prelude::{
-        apply_offence, ceasefire_cr, enemy_neighbours, seeded_stance, standing, CivilizationField,
-        CivilizationStatusType,
+        apply_offence, seeded_stance, standing, CivilizationField, CivilizationStatusType,
     };
 
     // A living keeper at the origin of a seed, with a seeded-Neutral living
@@ -2572,11 +2571,11 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
     run_until_idle(&mut world);
 
     let now = 500.0;
-    let taker = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
+    let station = GeneratedBodyId::new(SectorCoord::ORIGIN, "cluster_0_0_0_station", 0);
     world.insert_resource(WorldClock { play_seconds: now });
     world
         .resource_mut::<Chart>()
-        .find_station(&taker, false, false, Some(keeper), 120.0);
+        .find_station(&station, false, false, Some(keeper), 120.0);
     {
         let mut stances = world.resource_mut::<CivilizationStances>();
         stances.set(warring, seeded_stance(&warring), StanceType::Enemy, 300.0);
@@ -2593,13 +2592,12 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
     let civilizations = [keeper, warring, provoked];
     let read = |world: &World, at: f64| {
         let stances = world.resource::<CivilizationStances>();
-        let standings: Vec<_> = civilizations
+        civilizations
             .iter()
             .map(|civilization| standing(stances, civilization, at))
-            .collect();
-        (standings, enemy_neighbours(keeper, stances))
+            .collect::<Vec<_>>()
     };
-    let (before, takes) = read(&world, now);
+    let before = read(&world, now);
     let offences = |world: &World, civilization: &CivilizationId| {
         world
             .resource::<CivilizationStances>()
@@ -2621,12 +2619,6 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
     assert!(
         before[2].provoked_left.is_some(),
         "the provocation is running"
-    );
-    assert!(
-        takes
-            .iter()
-            .any(|(enemy, price)| *enemy == warring && u64::from(*price) == ceasefire_cr(&warring)),
-        "the keeper takes the Ceasefire with the war at its price"
     );
     let saved_stances = world.resource::<CivilizationStances>().clone();
     let saved_chart = world.resource::<Chart>().clone();
@@ -2671,8 +2663,8 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
     );
     assert_eq!(
         read(&resumed, now),
-        (before.clone(), takes.clone()),
-        "every standing and Ceasefire taker reads as before the save"
+        before,
+        "every standing reads as before the save"
     );
 
     // The times keep running from the saved clock: both worlds a minute on
@@ -2684,7 +2676,7 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
     resumed.insert_resource(WorldClock {
         play_seconds: later,
     });
-    let (after, _) = read(&resumed, later);
+    let after = read(&resumed, later);
     assert_eq!(read(&resumed, later), read(&world, later));
     assert_eq!(
         after[1].decay_left,

@@ -1463,9 +1463,9 @@
         title: "Civilization stance",
         media: Image(
             image: "self://training/world_stance.webp",
-            alt: "the Factions pane: one civilization Enemy, its detail with the Ceasefire price and the stations that take it",
+            alt: "the Factions pane: one civilization Enemy, its detail with the Ceasefire price",
         ),
-        body: "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a step. Jobs handed in at its stations raise it. Docked at a neighbour\'s station, Ceasefire in the Factions pane ends a war. Rival civilizations fight each other.",
+        body: "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a step. Jobs handed in at its stations raise it. Ceasefire in the Factions pane ends a war, paid anywhere. Rival civilizations fight each other.",
         actions: [
             "interface_toggle",
         ],

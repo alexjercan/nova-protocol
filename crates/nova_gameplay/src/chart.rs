@@ -107,8 +107,7 @@ pub struct ChartStation {
     /// (`OwnedStationMarker`).
     pub owned: bool,
     /// The civilization that keeps it, read off its market when found.
-    /// `None` on a station dead when found: it keeps no book and sells no
-    /// ceasefire.
+    /// `None` on a station dead when found: it keeps no book.
     pub civilization: Option<CivilizationId>,
     /// What the player saw there on the last dock. `None` until the player
     /// docks: a station seen on sensors only shows no stock.

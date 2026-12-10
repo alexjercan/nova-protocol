@@ -1155,7 +1155,7 @@ generated world.
 | the same step, reaching a living neighbour | an Ally of that civilization one down, an Enemy of it one up: one event each |
 | the third job handed in at a civilization's stations | one up |
 | two hours with no new offence against a civilization the player's kills made Enemy | `Enemy` to `Neutral` |
-| a Ceasefire bought at a station | `Enemy` to `Neutral` |
+| a Ceasefire bought on the Factions pane | `Enemy` to `Neutral` |
 | a [`SetStance`](../actions/#setstance) action that names another stance | to that stance, one event |
 
 ```ron

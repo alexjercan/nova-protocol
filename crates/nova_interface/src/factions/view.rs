@@ -1,16 +1,13 @@
 //! The Factions rows: every civilization the player has met, where it stands,
-//! when that clears and what a Ceasefire with it costs and where.
+//! when that clears and what a Ceasefire with it costs.
 //!
-//! The values are pure functions of the chart, the stance table, the play
-//! clock, the dock and the balance ([`FactionsFacts`]), so a Load that
-//! restores those restores every row.
+//! The values are pure functions of the stance table, the play clock and
+//! the balance ([`FactionsFacts`]), so a Load that restores those restores
+//! every row.
 
-use std::collections::BTreeMap;
-
-use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::{TableSort, VerbGate};
-use nova_world_base::prelude::{ceasefire_cr, enemy_neighbours, standing, CivilizationField};
+use nova_world_base::prelude::{ceasefire_cr, standing, CivilizationField};
 
 /// What the Clears column reads: when the standing changes on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,23 +32,16 @@ impl ClearsType {
     }
 }
 
-/// The Ceasefire with one table Enemy: its price and the charted stations
-/// that take it.
+/// The Ceasefire with one table Enemy: its price and whether the balance
+/// holds it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CeasefireView {
     /// The price, in credits ([`ceasefire_cr`]).
     pub(crate) price: u32,
-    /// The charted stations that take it, in found order: each by the name
-    /// seen on a dock, else by its chart code.
-    pub(crate) at: Vec<String>,
-    /// The player is docked at one of them.
-    pub(crate) here: bool,
     /// The player's balance is short of the price.
     pub(crate) short: bool,
-    /// The Ceasefire button's gate: ready docked at a station that takes it
-    /// with the price in hand; disabled there while short, as the red Price
-    /// shows; tagged `DOCK` away from the charted stations that take it,
-    /// and `NO SELLER` with none charted.
+    /// The Ceasefire button's gate: ready with the price in hand, docked or
+    /// not; disabled while short, as the red Price shows.
     pub(crate) gate: VerbGate,
 }
 
@@ -113,11 +103,8 @@ impl FactionsFilter {
 
 /// What the rows read.
 pub(crate) struct FactionsFacts<'a> {
-    pub(crate) chart: &'a Chart,
     pub(crate) stances: &'a CivilizationStances,
     pub(crate) now: f64,
-    /// The station the player is docked at.
-    pub(crate) docked_at: Option<&'a GeneratedBodyId>,
     /// The player's balance.
     pub(crate) own_credits: u32,
 }
@@ -132,66 +119,20 @@ pub(crate) fn advancement_percent(civilization: &CivilizationId) -> u32 {
 }
 
 impl FactionsFacts<'_> {
-    /// The charted stations that take a Ceasefire, by the Enemy it ends:
-    /// living, not owned, kept by a civilization that does not read Enemy
-    /// (it would refuse the dock) and has that Enemy as a neighbour.
-    fn takers(&self) -> BTreeMap<CivilizationId, Vec<&ChartStation>> {
-        let mut takers: BTreeMap<CivilizationId, Vec<&ChartStation>> = BTreeMap::new();
-        for station in self.chart.stations() {
-            if station.derelict || station.owned {
-                continue;
-            }
-            let Some(keeper) = station.civilization else {
-                continue;
-            };
-            if standing(self.stances, &keeper, self.now).effective == StanceType::Enemy {
-                continue;
-            }
-            for (enemy, _) in enemy_neighbours(keeper, self.stances) {
-                takers.entry(enemy).or_default().push(station);
-            }
-        }
-        takers
-    }
-
-    /// The Ceasefire with `enemy` from the stations that take it.
-    fn ceasefire(&self, enemy: &CivilizationId, takers: &[&ChartStation]) -> CeasefireView {
+    /// The Ceasefire with `enemy`.
+    fn ceasefire(&self, enemy: &CivilizationId) -> CeasefireView {
         let price = u32::try_from(ceasefire_cr(enemy)).expect("CEASEFIRE_CR's ends fit a balance");
-        let code = |station: &ChartStation| {
-            station.summary.as_ref().map_or_else(
-                || {
-                    self.chart
-                        .station_code(&station.id)
-                        .expect("a charted station has a code")
-                },
-                |summary| summary.name.clone(),
-            )
-        };
-        let here = takers
-            .iter()
-            .any(|station| Some(&station.id) == self.docked_at);
         let short = self.own_credits < price;
-        let gate = match (here, short) {
-            (true, false) => VerbGate::Ready,
-            (true, true) => VerbGate::Disabled,
-            (false, _) if takers.is_empty() => VerbGate::Tagged("NO SELLER"),
-            (false, _) => VerbGate::Tagged("DOCK"),
+        let gate = if short {
+            VerbGate::Disabled
+        } else {
+            VerbGate::Ready
         };
-        CeasefireView {
-            price,
-            at: takers.iter().map(|station| code(station)).collect(),
-            here,
-            short,
-            gate,
-        }
+        CeasefireView { price, short, gate }
     }
 
     /// `civilization`'s row.
-    fn row(
-        &self,
-        civilization: CivilizationId,
-        takers: &BTreeMap<CivilizationId, Vec<&ChartStation>>,
-    ) -> FactionRow {
+    fn row(&self, civilization: CivilizationId) -> FactionRow {
         let standing = standing(self.stances, &civilization, self.now);
         let enemy = standing.table == StanceType::Enemy;
         let clears = if enemy {
@@ -210,22 +151,16 @@ impl FactionsFacts<'_> {
             hostile: !enemy && standing.provoked_left.is_some(),
             clears,
             advancement: advancement_percent(&civilization),
-            ceasefire: enemy.then(|| {
-                self.ceasefire(
-                    &civilization,
-                    takers.get(&civilization).map_or(&[][..], Vec::as_slice),
-                )
-            }),
+            ceasefire: enemy.then(|| self.ceasefire(&civilization)),
         }
     }
 
     /// Every met civilization's row, in [`CivilizationId`] order.
     pub(crate) fn rows(&self) -> Vec<FactionRow> {
-        let takers = self.takers();
         self.stances
             .met()
             .iter()
-            .map(|civilization| self.row(*civilization, &takers))
+            .map(|civilization| self.row(*civilization))
             .collect()
     }
 

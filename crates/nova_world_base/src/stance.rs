@@ -39,8 +39,8 @@
 //! a thaw and a Load restore it with no saved field. An authored station has
 //! no civilization and is never lawful.
 //!
-//! The price a station of a neighbour takes for a ceasefire with an Enemy
-//! ([`ceasefire_cr`]) is flat by that civilization's advancement, between
+//! The price of a ceasefire with an Enemy ([`ceasefire_cr`]) is flat by
+//! that civilization's advancement, between
 //! [`CEASEFIRE_CR`]'s ends: a backwater forgives for about a start kit's
 //! third, a core world for several.
 
@@ -96,8 +96,8 @@ pub fn civilization_hostility(civilization: CivilizationId) -> CivilizationHosti
     }
 }
 
-/// The price a station takes for the player's ceasefire with
-/// `civilization`: [`CEASEFIRE_CR`] read at its advancement.
+/// The price of the player's ceasefire with `civilization`: [`CEASEFIRE_CR`]
+/// read at its advancement.
 pub fn ceasefire_cr(civilization: &CivilizationId) -> u64 {
     let advancement = CivilizationField::new(civilization.world_seed)
         .civilization(civilization.node)
@@ -189,28 +189,6 @@ pub fn standing(
             .and_then(|record| record.enemy_since)
             .map(|since| (ENEMY_DECAY_SECONDS - (now - since)).max(0.0)),
     }
-}
-
-/// The living neighbours of `civilization` whose table stance is Enemy,
-/// each with its ceasefire price ([`ceasefire_cr`]) in the balance's unit:
-/// the ceasefires a station of `civilization` sells. The table stance, not
-/// the effective one: a provocation reads Enemy for its window but
-/// [`ceasefire`] steps only a true Enemy, and a price must never move without
-/// a step.
-pub fn enemy_neighbours(
-    civilization: CivilizationId,
-    stances: &CivilizationStances,
-) -> Vec<(CivilizationId, u32)> {
-    CivilizationField::new(civilization.world_seed)
-        .neighbours(civilization.node)
-        .into_iter()
-        .filter(|neighbour| stances.stance(&neighbour.id, neighbour.stance) == StanceType::Enemy)
-        .map(|neighbour| {
-            let price = u32::try_from(ceasefire_cr(&neighbour.id))
-                .expect("CEASEFIRE_CR's ends fit a balance");
-            (neighbour.id, price)
-        })
-        .collect()
 }
 
 /// Who took a hull out, for every rule that credits the player with one:

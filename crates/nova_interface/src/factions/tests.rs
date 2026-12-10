@@ -1,14 +1,13 @@
 //! Tests for the Factions pane: which civilizations it lists, the Ceasefire
-//! section's states, and the Ceasefire gate on the live tree.
+//! section's states, and the Ceasefire payment on the live tree.
 
 use bevy::ui::{ComputedNode, InteractionDisabled, UiGlobalTransform};
-use nova_events::prelude::{CreditChangeCauseType, GeneratedBodyId, SectorCoord};
+use nova_events::prelude::CreditChangeCauseType;
 use nova_gameplay::prelude::*;
-use nova_ship::prelude::*;
 use nova_sound::prelude::UiSfx;
 use nova_ui::{prelude::VerbGate, theme::UiColorType, widget::ThemedText};
 use nova_world_base::prelude::{
-    enemy_neighbours, seeded_stance, standing, CivilizationField, CivilizationStatusType,
+    ceasefire_cr, seeded_stance, standing, CivilizationField, CivilizationStatusType,
 };
 
 use super::*;
@@ -18,7 +17,7 @@ use crate::{
 };
 
 /// A living civilization with a living neighbour its own seed drew Enemy,
-/// and the Ceasefire price [`enemy_neighbours`] reads for it.
+/// and that Enemy's Ceasefire price.
 fn civilization_with_enemy_neighbour() -> (CivilizationId, CivilizationId, u32) {
     for seed in 0..64u32 {
         let field = CivilizationField::new(seed);
@@ -39,10 +38,8 @@ fn civilization_with_enemy_neighbour() -> (CivilizationId, CivilizationId, u32) 
                     else {
                         continue;
                     };
-                    let price = enemy_neighbours(civilization.id, &CivilizationStances::default())
-                        .into_iter()
-                        .find_map(|(id, price)| (id == enemy.id).then_some(price))
-                        .expect("a found Enemy neighbour reads back from its own civilization");
+                    let price = u32::try_from(ceasefire_cr(&enemy.id))
+                        .expect("CEASEFIRE_CR's ends fit a balance");
                     return (civilization.id, enemy.id, price);
                 }
             }
@@ -62,25 +59,11 @@ fn seeded(stance: StanceType) -> CivilizationId {
         .expect("seed 0 draws every stance within 64 nodes")
 }
 
-/// A living station of `civilization`, by its `stem`.
-fn station_id(stem: &str) -> GeneratedBodyId {
-    GeneratedBodyId::new(SectorCoord::ORIGIN, stem, 0)
-}
-
-/// The rows the chart and the table give at `now`, docked at `docked_at`
-/// with `own_credits`.
-fn rows(
-    chart: &Chart,
-    stances: &CivilizationStances,
-    now: f64,
-    docked_at: Option<&GeneratedBodyId>,
-    own_credits: u32,
-) -> Vec<FactionRow> {
+/// The rows the table gives at `now` with `own_credits`.
+fn rows(stances: &CivilizationStances, now: f64, own_credits: u32) -> Vec<FactionRow> {
     FactionsFacts {
-        chart,
         stances,
         now,
-        docked_at,
         own_credits,
     }
     .rows()
@@ -93,23 +76,17 @@ fn row_of(rows: &[FactionRow], civilization: CivilizationId) -> &FactionRow {
 }
 
 /// The table lists a civilization with a stance record and the keeper of a
-/// living station the player found, and nothing else: not the keeper of a
-/// station only charted, not a neighbour the player never met.
+/// living station the player found, and nothing else: not a neighbour the
+/// player never met.
 #[test]
 fn the_table_lists_met_civilizations_only() {
     let (keeper, enemy, _) = civilization_with_enemy_neighbour();
     let recorded = seeded(StanceType::Neutral);
-    let charted = CivilizationId {
-        world_seed: 7,
-        node: [3, 3, 3],
-    };
-    let mut chart = Chart::default();
-    chart.find_station(&station_id("charted"), false, false, Some(charted), 0.0);
     let mut stances = CivilizationStances::default();
     stances.meet(keeper);
     stances.provoke(recorded, StanceType::Neutral, 0.0);
 
-    let listed: Vec<CivilizationId> = rows(&chart, &stances, 0.0, None, 0)
+    let listed: Vec<CivilizationId> = rows(&stances, 0.0, 0)
         .into_iter()
         .map(|row| row.civilization)
         .collect();
@@ -120,10 +97,6 @@ fn the_table_lists_met_civilizations_only() {
         !listed.contains(&enemy),
         "a neighbour of a met civilization is not met"
     );
-    assert!(
-        !listed.contains(&charted),
-        "the chart alone meets no one; the world meets a found keeper"
-    );
 }
 
 /// A civilization met only by a provocation stays on the table after the
@@ -131,77 +104,45 @@ fn the_table_lists_met_civilizations_only() {
 #[test]
 fn a_civilization_met_by_a_provocation_stays_listed_after_the_window() {
     let provoked = seeded(StanceType::Neutral);
-    let chart = Chart::default();
     let mut stances = CivilizationStances::default();
     stances.provoke(provoked, StanceType::Neutral, 0.0);
     stances.expire(PROVOKED_WINDOW_SECONDS, |_| StanceType::Neutral);
 
-    let listed: Vec<CivilizationId> = rows(&chart, &stances, PROVOKED_WINDOW_SECONDS, None, 0)
+    let listed: Vec<CivilizationId> = rows(&stances, PROVOKED_WINDOW_SECONDS, 0)
         .into_iter()
         .map(|row| row.civilization)
         .collect();
     assert_eq!(listed, [provoked], "met stays met");
 }
 
-/// The Ceasefire section's five states: not docked at a taker, docked with
-/// the price, docked short, no charted taker, and not Enemy.
+/// The Ceasefire section's three states: the price in hand, short, and not
+/// Enemy. No dock or station enters it.
 #[test]
-fn the_ceasefire_section_reads_each_of_its_five_states() {
+fn the_ceasefire_section_reads_each_of_its_three_states() {
     let (keeper, enemy, price) = civilization_with_enemy_neighbour();
-    let taker = station_id("taker");
-    let own = station_id("enemy_own");
-    let mut chart = Chart::default();
-    chart.find_station(&taker, false, false, Some(keeper), 0.0);
-    chart.find_station(&own, false, false, Some(enemy), 0.0);
     let mut stances = CivilizationStances::default();
     stances.meet(keeper);
     stances.meet(enemy);
-    let ceasefire = |docked_at: Option<&GeneratedBodyId>, credits: u32| {
-        row_of(&rows(&chart, &stances, 0.0, docked_at, credits), enemy)
+    let ceasefire = |credits: u32| {
+        row_of(&rows(&stances, 0.0, credits), enemy)
             .ceasefire
             .clone()
             .expect("a table Enemy has a Ceasefire")
     };
 
-    // Not docked at a station that takes it: At names it, the verb is
-    // tagged DOCK, not hidden.
-    let undocked = ceasefire(None, price);
-    assert_eq!(undocked.price, price);
-    assert_eq!(undocked.at, ["STN-1"], "the Enemy's own station takes none");
-    assert!(!undocked.here);
-    assert!(!undocked.short);
-    assert_eq!(undocked.gate, VerbGate::Tagged("DOCK"));
-
-    // Docked at it with the price in hand: here, and ready.
-    let ready = ceasefire(Some(&taker), price);
-    assert!(ready.here);
+    // The price in hand: ready.
+    let ready = ceasefire(price);
+    assert_eq!(ready.price, price);
     assert!(!ready.short);
     assert_eq!(ready.gate, VerbGate::Ready);
 
-    // Docked at it one short: here, short, disabled.
-    let short = ceasefire(Some(&taker), price - 1);
-    assert!(short.here);
+    // One short: short, disabled.
+    let short = ceasefire(price - 1);
     assert!(short.short);
     assert_eq!(short.gate, VerbGate::Disabled);
 
-    // Docked at the Enemy's own station, which never admits it, reads as
-    // not here.
-    assert!(!ceasefire(Some(&own), price).here);
-
-    // No charted station takes it: At is empty, tagged NO SELLER.
-    let mut alone = Chart::default();
-    alone.find_station(&own, false, false, Some(enemy), 0.0);
-    let none = row_of(&rows(&alone, &stances, 0.0, None, price), enemy)
-        .ceasefire
-        .clone()
-        .expect("a table Enemy has a Ceasefire");
-    assert!(none.at.is_empty());
-    assert_eq!(none.gate, VerbGate::Tagged("NO SELLER"));
-    assert_eq!(none.price, price, "the price shows with no taker");
-
     // Not Enemy: no Ceasefire.
-    let keeper_row = rows(&chart, &stances, 0.0, Some(&taker), price);
-    assert_eq!(row_of(&keeper_row, keeper).ceasefire, None);
+    assert_eq!(row_of(&rows(&stances, 0.0, price), keeper).ceasefire, None);
 }
 
 /// A provoked Neutral reads Hostile with the provocation's time left in
@@ -212,7 +153,7 @@ fn a_hostile_neutral_has_no_ceasefire() {
     let neutral = seeded(StanceType::Neutral);
     let mut stances = CivilizationStances::default();
     stances.provoke(neutral, StanceType::Neutral, 100.0);
-    let rows = rows(&Chart::default(), &stances, 160.0, None, u32::MAX);
+    let rows = rows(&stances, 160.0, u32::MAX);
     let row = row_of(&rows, neutral);
     assert_eq!(row.table, StanceType::Neutral);
     assert!(row.hostile, "a live provocation reads Hostile");
@@ -237,11 +178,11 @@ fn clears_reads_never_for_a_seeded_enemy_and_the_decay_for_a_made_one() {
     let mut stances = CivilizationStances::default();
     stances.set(enemy, StanceType::Enemy, StanceType::Enemy, 0.0);
     stances.set(neutral, StanceType::Neutral, StanceType::Enemy, 10.0);
-    let rows = rows(&Chart::default(), &stances, 70.0, None, 0);
+    let rows = rows(&stances, 70.0, 0);
     assert_eq!(row_of(&rows, neutral).clears, ClearsType::Left(7_140));
     let mut seeded_only = CivilizationStances::default();
     seeded_only.provoke(enemy, StanceType::Enemy, 0.0);
-    let rows = self::rows(&Chart::default(), &seeded_only, 0.0, None, 0);
+    let rows = self::rows(&seeded_only, 0.0, 0);
     assert_eq!(row_of(&rows, enemy).clears, ClearsType::Never);
 }
 
@@ -250,13 +191,10 @@ fn clears_reads_never_for_a_seeded_enemy_and_the_decay_for_a_made_one() {
 #[test]
 fn the_standing_filter_only_filters_rows() {
     let (keeper, enemy, _) = civilization_with_enemy_neighbour();
-    let mut chart = Chart::default();
-    chart.find_station(&station_id("taker"), false, false, Some(keeper), 0.0);
-    chart.find_station(&station_id("enemy_own"), false, false, Some(enemy), 0.0);
     let mut stances = CivilizationStances::default();
     stances.meet(keeper);
     stances.meet(enemy);
-    let all = rows(&chart, &stances, 0.0, None, 0);
+    let all = rows(&stances, 0.0, 0);
     assert_eq!(all.len(), 2);
     for (stance, _) in FactionsFilter::OPTIONS {
         let shown = shown_rows(&all, FactionsFilter(stance), None);
@@ -299,15 +237,14 @@ fn named(rig: &mut PanePointerRig, name: &str) -> Entity {
         .unwrap_or_else(|| panic!("{name} spawned"))
 }
 
-/// The Ceasefire button only moves the price while the ship is docked at a
-/// station that takes it, and each result plays one cue: undocked, the button
-/// is disabled; docked with the balance short, the button is disabled, the
-/// price reads red, and a Ceasefire command is refused with one deny buzz and
-/// moves nothing; docked with the price in hand, a click pays it both ways,
-/// reports a Ceasefire credit change on each ship's reports, returns the
-/// civilization to Neutral and clicks once.
+/// The Ceasefire button pays the price from an undocked ship with no station
+/// in the world, and each result plays one cue: with the balance short, the
+/// button is disabled, the price reads red, and a Ceasefire command is
+/// refused with one deny buzz and moves nothing; with the price in hand, a
+/// click takes it from the ship once, reports one Ceasefire credit change,
+/// returns the civilization to Neutral and clicks once.
 #[test]
-fn the_ceasefire_pays_only_while_docked_at_a_station_that_takes_it() {
+fn the_ceasefire_pays_undocked_with_no_station() {
     let (civilization, enemy, price) = civilization_with_enemy_neighbour();
     assert!(
         price > 0,
@@ -320,7 +257,6 @@ fn the_ceasefire_pays_only_while_docked_at_a_station_that_takes_it() {
     app.add_plugins(nova_ui::NovaUiPlugin);
     app.insert_resource(InterfaceIcons::blank());
     app.init_resource::<FactionsRuntime>();
-    app.init_resource::<Chart>();
     app.init_resource::<WorldClock>();
     app.init_resource::<CivilizationStances>();
     app.add_message::<CeasefireCommand>();
@@ -343,11 +279,7 @@ fn the_ceasefire_pays_only_while_docked_at_a_station_that_takes_it() {
         },
     );
 
-    let taker = station_id("cluster_0_0_0_station");
     {
-        let mut chart = app.world_mut().resource_mut::<Chart>();
-        chart.find_station(&taker, false, false, Some(civilization), 0.0);
-        chart.find_station(&station_id("enemy_own"), false, false, Some(enemy), 0.0);
         let mut stances = app.world_mut().resource_mut::<CivilizationStances>();
         stances.meet(civilization);
         stances.meet(enemy);
@@ -369,24 +301,6 @@ fn the_ceasefire_pays_only_while_docked_at_a_station_that_takes_it() {
             Name::new("NOVA"),
             ShipCredits(price),
             ShipInventoryReports::default(),
-        ))
-        .id();
-    let station = app
-        .world_mut()
-        .spawn((
-            StationMarker,
-            TraderMarket {
-                profile: None,
-                cluster: ClusterType::AsteroidRich,
-                civilization,
-                role_preference: [0.0; 4],
-                target: std::collections::BTreeMap::new(),
-            },
-            taker.clone(),
-            GlobalTransform::default(),
-            ShipCredits(0),
-            ShipInventoryReports::default(),
-            Name::new("STATION"),
         ))
         .id();
     settle(&mut rig.app);
@@ -444,37 +358,12 @@ fn the_ceasefire_pays_only_while_docked_at_a_station_that_takes_it() {
 
     assert_eq!(
         gate(&mut rig),
-        (Display::Flex, true),
-        "undocked: the Ceasefire button shows, disabled"
-    );
-
-    // Dock the player at the station, as `CeasefireDock` reads it.
-    let connection = rig
-        .app
-        .world_mut()
-        .spawn(DockingConnection {
-            first_ship: player,
-            first_section: Entity::PLACEHOLDER,
-            second_ship: station,
-            second_section: Entity::PLACEHOLDER,
-            helm: DockedHelmType::Neutral,
-            measurement_fault: false,
-        })
-        .id();
-    rig.app.world_mut().entity_mut(player).insert(DockedShip {
-        connection,
-        helm: Quat::IDENTITY,
-        drives: false,
-    });
-    settle(&mut rig.app);
-    assert_eq!(
-        gate(&mut rig),
         (Display::Flex, false),
-        "docked at a station that takes it with the price in hand: the button is live"
+        "undocked with the price in hand: the button is live"
     );
 
-    // Docked with the balance one short, the button is disabled with the
-    // price in red, and a Ceasefire command raised past it is refused.
+    // With the balance one short, the button is disabled with the price in
+    // red, and a Ceasefire command raised past it is refused.
     rig.app
         .world_mut()
         .get_mut::<ShipCredits>(player)
@@ -511,14 +400,8 @@ fn the_ceasefire_pays_only_while_docked_at_a_station_that_takes_it() {
         price - 1,
         "a refusal moves no credits"
     );
-    assert_eq!(credits(&rig, station), 0, "a refusal moves no credits");
     assert_eq!(
         ceasefire_reports(&rig, player),
-        0,
-        "a refusal reports no change"
-    );
-    assert_eq!(
-        ceasefire_reports(&rig, station),
         0,
         "a refusal reports no change"
     );
@@ -552,14 +435,11 @@ fn the_ceasefire_pays_only_while_docked_at_a_station_that_takes_it() {
     settle(&mut rig.app);
 
     assert_eq!(credits(&rig, player), 0, "the ship pays the whole price");
-    assert_eq!(credits(&rig, station), price, "the station takes the price");
-    for entity in [player, station] {
-        assert_eq!(
-            ceasefire_reports(&rig, entity),
-            1,
-            "{entity:?} carries one Ceasefire credit change"
-        );
-    }
+    assert_eq!(
+        ceasefire_reports(&rig, player),
+        1,
+        "the ship carries one Ceasefire credit change"
+    );
     assert_eq!(
         standing_table(&rig, enemy),
         StanceType::Neutral,

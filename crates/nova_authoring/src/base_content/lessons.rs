@@ -282,12 +282,11 @@ fn open_world_lessons() -> Vec<Lesson> {
             "Civilization stance",
             still(
                 "world_stance",
-                "the Factions pane: one civilization Enemy, its detail with the Ceasefire price \
-                 and the stations that take it",
+                "the Factions pane: one civilization Enemy, its detail with the Ceasefire price",
             ),
             "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a \
-             step. Jobs handed in at its stations raise it. Docked at a neighbour's station, \
-             Ceasefire in the Factions pane ends a war. Rival civilizations fight each other.",
+             step. Jobs handed in at its stations raise it. Ceasefire in the Factions pane ends \
+             a war, paid anywhere. Rival civilizations fight each other.",
             &["interface_toggle"],
             "wiki/interface#factions",
             &["Jobs handed in at a civilization's stations raise its stance."],

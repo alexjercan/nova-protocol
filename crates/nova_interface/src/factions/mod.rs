@@ -13,10 +13,9 @@
 //! The detail reads the head (name, advancement at the right end), the
 //! Neighbours with their seeded edges to the picked civilization, and for a
 //! table Enemy the Ceasefire section. Ceasefire is the
-//! pane's one verb ([`CeasefireCommand`]): not hidden, and live only while
-//! the player is docked at a station that takes it with the price in hand.
-//! Its result plays one cue and shows as the changed row; the press is
-//! silent.
+//! pane's one verb ([`CeasefireCommand`]): not hidden, and live wherever the
+//! ship is while the balance holds the price. Its result plays one cue and
+//! shows as the changed row; the press is silent.
 //!
 //! Each frame [`update_factions_view`] reads the rows and rebuilds the head,
 //! the table or the detail only where its part changed.
@@ -27,7 +26,7 @@
 //! | --- | --- |
 //! | `view` | The rows, the filter, the sort, the pick and the detail values. |
 //! | `detail` | The picked civilization's detail panel and its verb. |
-//! | `ceasefire` | The Ceasefire action, at the docked station. |
+//! | `ceasefire` | The Ceasefire action. |
 
 mod ceasefire;
 mod detail;
@@ -39,9 +38,7 @@ use bevy::{
     ecs::system::SystemParam, input::mouse::MouseWheel, picking::hover::Hovered, prelude::*,
     ui_widgets::Activate,
 };
-use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
-use nova_ship::prelude::{DockedShip, DockingConnection};
 use nova_sound::prelude::*;
 use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
 
@@ -54,8 +51,8 @@ pub mod prelude {
     pub use super::{
         ceasefire::CeasefireCommand,
         detail::{
-            FACTIONS_CEASEFIRE, FACTIONS_CEASEFIRE_AT, FACTIONS_CEASEFIRE_BUTTON,
-            FACTIONS_CEASEFIRE_PRICE, FACTIONS_NEIGHBOURS,
+            FACTIONS_CEASEFIRE, FACTIONS_CEASEFIRE_BUTTON, FACTIONS_CEASEFIRE_PRICE,
+            FACTIONS_NEIGHBOURS,
         },
         FactionsRuntime, FACTIONS_DETAIL, FACTIONS_PANE, FACTIONS_ROW_PREFIX,
         FACTIONS_STANDING_PREFIX, FACTIONS_TABLE,
@@ -201,25 +198,18 @@ pub(crate) fn factions_body(body: &mut ChildSpawnerCommands) {
         });
 }
 
-/// What the Factions pane reads off the world: the chart, the stance table,
-/// the clock, the player's dock and balance, and the live stations.
+/// What the Factions pane reads off the world: the stance table, the clock
+/// and the player's balance.
 #[derive(SystemParam)]
 pub(crate) struct FactionsReads<'w, 's> {
-    chart: Res<'w, Chart>,
     stances: Res<'w, CivilizationStances>,
     clock: Res<'w, WorldClock>,
     player: Query<
         'w,
         's,
-        (
-            Entity,
-            Option<&'static ShipCredits>,
-            Option<&'static DockedShip>,
-        ),
+        Option<&'static ShipCredits>,
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
-    connections: Query<'w, 's, &'static DockingConnection>,
-    stations: Query<'w, 's, &'static GeneratedBodyId, With<StationMarker>>,
 }
 
 impl FactionsReads<'_, '_> {
@@ -233,25 +223,14 @@ impl FactionsReads<'_, '_> {
         Option<CivilizationId>,
         Option<FactionDetail>,
     ) {
-        let player = self.player.single().ok();
-        let docked_at = player
-            .and_then(|(entity, _, docked)| {
-                let connection = self.connections.get(docked?.connection).ok()?;
-                Some(if connection.first_ship == entity {
-                    connection.second_ship
-                } else {
-                    connection.first_ship
-                })
-            })
-            .and_then(|station| self.stations.get(station).ok())
-            .cloned();
         let facts = FactionsFacts {
-            chart: &self.chart,
             stances: &self.stances,
             now: self.clock.play_seconds,
-            docked_at: docked_at.as_ref(),
-            own_credits: player
-                .and_then(|(_, credits, _)| credits)
+            own_credits: self
+                .player
+                .single()
+                .ok()
+                .flatten()
                 .map_or(0, |credits| credits.0),
         };
         let rows = facts.rows();
@@ -417,9 +396,6 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &FactionRow, picked: b
             .spawn(table_cell(&cols[4]))
             .with_children(|cell| match &row.ceasefire {
                 Some(ceasefire) => {
-                    if ceasefire.here {
-                        cell.spawn(tag("here", UiColorType::TextSecondary));
-                    }
                     cell.spawn(cell_figure(cr_digits(u64::from(ceasefire.price)), "cr"));
                 }
                 None => {
@@ -480,7 +456,6 @@ pub(crate) struct FactionsPanePlugin;
 impl Plugin for FactionsPanePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<FactionsRuntime>();
-        app.init_resource::<Chart>();
         app.init_resource::<WorldClock>();
         app.init_resource::<CivilizationStances>();
         app.add_message::<CeasefireCommand>();
