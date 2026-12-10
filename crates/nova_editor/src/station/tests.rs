@@ -80,7 +80,7 @@ fn marked(parts: &[&str]) -> LoweredShip {
 }
 
 /// A port, a computer and two plates make a station with the sandbox
-/// defaults: the four dock services, the waystation's cap and credits, the
+/// defaults: the waystation's cap and credits, the
 /// station collapse share, and the role goods cut to the 200 kg hold - eight
 /// plates and twenty rations fit whole, three of ten salvage crates fit the
 /// 80 kg left.
@@ -113,7 +113,6 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
         "a save writes the design under its scenario and the node's own id"
     );
     assert_eq!(design.name, "Outpost");
-    assert_eq!(design.design.services, SERVICES.to_vec());
     assert_eq!(design.design.storage_cap_g, STORAGE_CAP_G);
     assert_eq!(design.design.credits, CREDITS);
     assert_eq!(

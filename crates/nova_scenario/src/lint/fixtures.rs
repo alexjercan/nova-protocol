@@ -143,7 +143,6 @@ pub(crate) fn stations(ids: &[&str]) -> KnownStationDesigns {
                     }],
                     ..default()
                 },
-                services: vec![StationServiceType::Trade],
                 research: Vec::new(),
                 advancement: 0.0,
                 storage_cap_g: 0,

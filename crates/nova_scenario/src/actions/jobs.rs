@@ -27,7 +27,7 @@ use crate::prelude::*;
 ///
 /// Refused with `unknown_station` when the event carries no such field or no
 /// live body wears the id, with `no_job_board` when the body is no living
-/// station that offers jobs, and with `duplicate_job` when the station
+/// station, and with `duplicate_job` when the station
 /// offers the key or the player holds, handed in or dropped the job under
 /// it. A refused action posts nothing.
 #[derive(Clone, Debug, Reflect)]
@@ -106,19 +106,14 @@ fn post_job(world: &mut World, config: &PostJobActionConfig, bound: Option<Strin
         return;
     };
     let body = world.entity(station);
-    let posts = body.contains::<StationMarker>()
-        && station_offers(
-            body.get::<StationServices>(),
-            body.contains::<DerelictShipMarker>(),
-            StationServiceType::Jobs,
-        );
+    let posts = body.contains::<StationMarker>() && !body.contains::<DerelictShipMarker>();
     if !posts {
         refuse_action(
             world,
             ACTION,
             &id,
             ActionRefusalType::NoJobBoard,
-            "the body is no living station that offers jobs",
+            "the body is no living station",
         );
         return;
     }
@@ -198,8 +193,8 @@ mod tests {
     }
 
     /// A world that records refusals, at 40 s of play, with a generated
-    /// station that offers jobs, a generated outpost that offers none, a
-    /// derelict generated station and an authored station `dock`.
+    /// station, a generated body that is no station, a derelict generated
+    /// station and an authored station `dock`.
     fn world_with_stations() -> World {
         let mut world = World::new();
         world.init_resource::<NovaEventWorld>();
@@ -221,19 +216,12 @@ mod tests {
                 text(REFUSAL_REASON_FIELD_NAME),
             ));
         });
-        let jobs = || StationServices(vec![StationServiceType::Jobs]);
-        world.spawn((ScenarioScopedMarker, station_id(), StationMarker, jobs()));
-        world.spawn((
-            ScenarioScopedMarker,
-            outpost_id(),
-            StationMarker,
-            StationServices(vec![StationServiceType::Trade]),
-        ));
+        world.spawn((ScenarioScopedMarker, station_id(), StationMarker));
+        world.spawn((ScenarioScopedMarker, outpost_id()));
         world.spawn((
             ScenarioScopedMarker,
             husk_id(),
             StationMarker,
-            jobs(),
             DerelictShipMarker,
         ));
         world.spawn((
@@ -241,7 +229,6 @@ mod tests {
             ScenarioAddressableMarker,
             EntityId::new("dock".to_string()),
             StationMarker,
-            jobs(),
         ));
         world
     }

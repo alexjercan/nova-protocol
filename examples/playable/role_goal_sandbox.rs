@@ -340,7 +340,7 @@ mod smoke {
         nova_debug::harness::{press_action, release_action, shoot, AutopilotPlugin, Predicate},
         nova_events::engine::GameEvent,
         nova_interface::{
-            deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
+            deals::prelude::{STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON},
             jobs::prelude::{GOAL_HAND_IN, JOBS_GOAL_STEP_PREFIX},
             stations::prelude::STATIONS_DETAIL,
         },
@@ -1085,7 +1085,7 @@ mod smoke {
         .click_named(
             "role goal sandbox: ask to buy the station",
             STATION_BUY_BUTTON,
-            ui_node_present(STATION_BUY_ASK),
+            ui_node_present(STATION_BUY_CANCEL_BUTTON),
             BEAT_SECS,
         )
         .click_named(

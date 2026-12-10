@@ -3,8 +3,8 @@
 //!
 //! The builder authors only the hull and the mark. Everything else a
 //! [`StationDesignPrototype`] states is a sandbox default, chosen to match what the
-//! generated stations offer: the four dock services, every node of the
-//! research tree, so it builds every part a node opens, the waystation's storage cap and credits,
+//! generated stations hold: every node of the research tree, so it builds
+//! every part a node opens, the waystation's storage cap and credits,
 //! the waystation's role goods cut to the hull's hold, and the hull's first
 //! docking port, in design order, as the port it keeps for the player. The
 //! editor has no panel for those; a save rewrites them from these defaults
@@ -21,7 +21,7 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
     ShipDesign, ShipDesignSource, ShipIntegrityConfig, StationDesign, StationDesignId,
-    StationDesignPrototype, StationServiceType, STATION_COLLAPSE_THRESHOLD,
+    StationDesignPrototype, STATION_COLLAPSE_THRESHOLD,
 };
 use nova_ship::prelude::{GameSections, GameStyles, SectionKind};
 
@@ -29,15 +29,6 @@ use crate::{
     project::ids::design_id,
     scenario::{ship_design, HullForm, LoweredFleet, LoweredShip, SANDBOX_ID},
 };
-
-/// The services a sandbox station offers: the four every generated station
-/// docks a ship for.
-const SERVICES: [StationServiceType; 4] = [
-    StationServiceType::Rebuild,
-    StationServiceType::Refit,
-    StationServiceType::Trade,
-    StationServiceType::Storage,
-];
 
 /// Grams a sandbox station stores for a docked ship: the base waystation's
 /// cap, so a docked ship reads the same store here as at a shipped station.
@@ -107,7 +98,6 @@ pub(crate) fn station_design(
         about: ABOUT.to_string(),
         design: StationDesign {
             hull,
-            services: SERVICES.to_vec(),
             // The whole tree: a station built here has no civilization to
             // draw a subset, and it builds every part a node opens.
             research: research.iter().map(|node| node.id.clone()).collect(),
@@ -142,7 +132,6 @@ pub(crate) fn is_stock_station(held: &StationDesignPrototype, ship: &LoweredShip
     };
     held.name == ship.station_name()
         && held.about == ABOUT
-        && held.design.services == SERVICES
         && held.design.storage_cap_g == STORAGE_CAP_G
         && held.design.credits == CREDITS
         && format!("{:?}", held.design.hull) == format!("{hull:?}")

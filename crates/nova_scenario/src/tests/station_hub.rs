@@ -110,7 +110,6 @@ fn station_design() -> StationDesign {
             },
             ..default()
         },
-        services: vec![StationServiceType::Trade],
         research: Vec::new(),
         advancement: 0.0,
         storage_cap_g: 0,

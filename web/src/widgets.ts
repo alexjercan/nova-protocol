@@ -13643,7 +13643,7 @@ function initStanceLedger(host: HTMLElement): void {
 // Game starts at a station of the 3x3x3 block of civilizations round the
 // origin (start.rs:48 START_CIVILIZATION_SEARCH). A station offered Refine
 // from REFINE_ADVANCEMENT (station_layout.rs:143 at tag v0.18.0; every
-// living station offers Craft since) and builds the parts
+// living station crafts since) and builds the parts
 // its civilization knows: the parts its generated research set opens, each
 // `Drawn` node on one KNOWN_CHANCE draw (nova_gameplay research.rs
 // `GameResearchTree::generated`).

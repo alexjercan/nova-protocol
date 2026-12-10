@@ -1,4 +1,4 @@
-//! craft_sandbox: start docked at a station that offers Craft, with
+//! craft_sandbox: start docked at a living station, with
 //! materials and credits aboard, and run recipes from the Craft list of the Inventory tab.
 //!
 //! The shipped waystation (`block_waystation`) stands in a void; Craft is
@@ -630,21 +630,14 @@ mod smoke {
             .collect()
     }
 
-    /// The staging: docked at the waystation, which offers Craft, with the
-    /// fixture hold and balance and no job.
+    /// The staging: docked at the waystation with the fixture hold and
+    /// balance and no job.
     fn assert_the_staging(world: &mut World) {
         let station = station_void::station_root(world, STATION_ID)
             .expect("craft_sandbox: the waystation is up");
         assert!(
             station_void::docked_at(world, STATION_ID),
             "craft_sandbox: the player starts docked at the waystation"
-        );
-        let services = world
-            .get::<StationServices>(station)
-            .expect("craft_sandbox: a station root carries its services");
-        assert!(
-            services.0.contains(&StationServiceType::Craft),
-            "craft_sandbox: the waystation must offer Craft: {services:?}"
         );
         for (id, count) in HOLD {
             assert_eq!(held(world, id), count, "craft_sandbox: {id} aboard");

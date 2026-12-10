@@ -141,7 +141,6 @@ fn hand_in_fixture(app: &mut App, civilization: CivilizationId) -> (Entity, Job)
         .spawn((
             StationMarker,
             station_id,
-            StationServices(vec![StationServiceType::Jobs]),
             StationBuilds(Vec::new()),
             JobBoard(Vec::new()),
             TraderMarket {
@@ -270,7 +269,6 @@ fn drop_fixture(
         .spawn((
             StationMarker,
             station_id,
-            StationServices(vec![StationServiceType::Jobs]),
             StationBuilds(Vec::new()),
             JobBoard(Vec::new()),
             ShipCredits(station_cr),
@@ -323,7 +321,6 @@ fn offer_fixture(app: &mut App, own_cr: u32, station_cr: u32) -> (Entity, Entity
         .spawn((
             StationMarker,
             station_id,
-            StationServices(vec![StationServiceType::Jobs]),
             StationBuilds(Vec::new()),
             JobBoard(Vec::new()),
             ShipCredits(station_cr),
@@ -890,7 +887,6 @@ fn pane_station(app: &mut App) -> Entity {
         .spawn((
             StationMarker,
             station_id,
-            StationServices(vec![StationServiceType::Jobs]),
             StationBuilds(Vec::new()),
             JobBoard(vec![job]),
             ShipCredits(10_000),

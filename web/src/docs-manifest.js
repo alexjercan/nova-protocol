@@ -710,7 +710,7 @@ const CREATE_PAGES = [
         toc: true,
         tags: ["modding", "reference", "ships"],
         summary:
-            "Author a hull that never flies as content and park it by id: a docking port and a flight computer with no thruster, the services it offers, its storage cap, stock and credits.",
+            "Author a hull that never flies as content and park it by id: a docking port and a flight computer with no thruster, its storage cap, stock and credits.",
         related: ["ships", "objects", "base-content"],
         headings: [
             "Why a station is its own kind",

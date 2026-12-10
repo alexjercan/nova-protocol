@@ -1344,8 +1344,7 @@ pub(crate) fn frozen_cell(
     workers: &[(GeneratedBodyId, StationAssignment)],
 ) -> FrozenSectors {
     use nova_gameplay::prelude::{
-        DamageMarks, StationAdvancement, StationKeptPort, StationResearch, StationServices,
-        StationStorage,
+        DamageMarks, StationAdvancement, StationKeptPort, StationResearch, StationStorage,
     };
     use nova_scenario::prelude::{
         freeze_ship, freeze_station, spaceship_scenario_object, SpaceshipConfig,
@@ -1370,7 +1369,6 @@ pub(crate) fn frozen_cell(
         StationPost::Fixed {
             position: Vec3::ZERO,
         },
-        StationServices(Vec::new()),
         StationResearch::default(),
         StationAdvancement(0.0),
         StationKeptPort("port".to_string()),

@@ -53,8 +53,8 @@ A craft queues the whole chain of what you lack, one step for each recipe in it.
 <!-- Gate: crates/nova_gameplay/src/crafting.rs `RecipeDesign::runs_at`
      and `CraftStationAt::new`. Nodes: crates/nova_authoring/src/base_content/research.rs.
      Fees: crates/nova_authoring/src/base_content/recipes.rs T1_FEE_CR,
-     T2_FEE_CR, T3_FEE_CR. Craft at every station: crates/nova_world_base/src/station_layout.rs
-     SERVICES. Stock: station_layout.rs `generated_station` (the build
+     T2_FEE_CR, T3_FEE_CR. Craft at every living station: crates/nova_ship/src/sections/craft_job.rs
+     `CraftStations::site`. Stock: station_layout.rs `generated_station` (the build
      parts of the sections its research opens, and the Material and Parts
      outputs of each recipe `RecipeDesign::runs_at` runs there). Base waystation: assets/base/stations/base.content.ron
      (advancement 0.25). Tier: crates/nova_gameplay/src/crafting.rs

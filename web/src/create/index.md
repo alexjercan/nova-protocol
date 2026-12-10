@@ -65,8 +65,8 @@ The [modding reference](reference/) is the exhaustive catalog:
 - [Scenario files](scenarios/) - scenario metadata and handler shape.
 - [Ship sections for mods](sections/) - every section kind and field.
 - [Ships for mods](ships/) - whole hulls authored once and spawned by id.
-- [Stations for mods](stations/) - parked hulls with a docking port, the
-  services they offer and what they hold.
+- [Stations for mods](stations/) - parked hulls with a docking port, what
+  they hold and what a docked ship does there.
 - [Start roles for mods](start-roles/) - New Game starts: a hull and a kit.
 - [Price tables for mods](prices/) - the factors a generated trader prices by.
 - [Research for mods](research/) - research nodes and packs, the merged-tree

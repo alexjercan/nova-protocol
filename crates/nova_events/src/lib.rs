@@ -174,8 +174,8 @@ pub const LIGHT_TYPE_NAME: &str = "light";
 pub const PLANET_TYPE_NAME: &str = "planet";
 /// [`EntityTypeName`] value for an authored spaceship.
 pub const SPACESHIP_TYPE_NAME: &str = "spaceship";
-/// [`EntityTypeName`] value for a station that lives: it offers its services
-/// and defends itself. A station is a hull with a post, so a filter on
+/// [`EntityTypeName`] value for a station that lives: it trades, stores,
+/// refits and defends itself. A station is a hull with a post, so a filter on
 /// `spaceship` never sees one.
 pub const LIVING_STATION_TYPE_NAME: &str = "living_station";
 /// [`EntityTypeName`] value for a dead station: spawned derelict, or a living

@@ -26,14 +26,13 @@ use crate::{
 /// The whole module - every marker is part of the shared vocabulary.
 pub mod prelude {
     pub use super::{
-        station_offers, ControllerSectionMarker, DerelictShipMarker, GunRoundMarker,
-        LawfulStationMarker, OwnedShipMarker, OwnedStationMarker, PlayerControlSwitch,
-        PlayerFleetMarker, PlayerSpaceshipMarker, RailgunSectionMarker,
-        RailgunSlugProjectileMarker, SectionInactiveMarker, SectionMarker, SpaceshipRootMarker,
-        StationAdvancement, StationBuilds, StationDesignId, StationKeptPort, StationMarker,
-        StationServiceType, StationServices, SwitchedHulls, ThrusterSectionMarker,
-        TorpedoProjectileMarker, TorpedoSectionMarker, TurretBulletProjectileMarker,
-        TurretSectionMarker,
+        ControllerSectionMarker, DerelictShipMarker, GunRoundMarker, LawfulStationMarker,
+        OwnedShipMarker, OwnedStationMarker, PlayerControlSwitch, PlayerFleetMarker,
+        PlayerSpaceshipMarker, RailgunSectionMarker, RailgunSlugProjectileMarker,
+        SectionInactiveMarker, SectionMarker, SpaceshipRootMarker, StationAdvancement,
+        StationBuilds, StationDesignId, StationKeptPort, StationMarker, SwitchedHulls,
+        ThrusterSectionMarker, TorpedoProjectileMarker, TorpedoSectionMarker,
+        TurretBulletProjectileMarker, TurretSectionMarker,
     };
 }
 
@@ -205,47 +204,6 @@ pub struct OwnedStationMarker;
 #[reflect(Component)]
 pub struct LawfulStationMarker;
 
-/// What a docked ship can do at a station. The closed set the game knows; a
-/// station design lists the ones it offers.
-///
-/// Here rather than beside the station design so the interface can read a
-/// docked station's [`StationServices`] without the scenario crate.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum StationServiceType {
-    /// Rebuild destroyed sections of the docked ship.
-    Rebuild,
-    /// Add a part at a free socket of a docked ship, paid in parts and
-    /// credits by the part's build recipe, or take a section off it.
-    Refit,
-    /// Buy from and sell to the station's stock.
-    Trade,
-    /// Leave items in the station's own storage, up to its cap.
-    Storage,
-    /// Run the docked ship's station recipes
-    /// ([`CraftSiteType::Station`](crate::crafting::CraftSiteType::Station))
-    /// for their fees.
-    Craft,
-    /// Take contracts posted at the station.
-    Jobs,
-    /// Hire and drop crew.
-    Roster,
-}
-
-/// The services a station root offers, inserted beside its
-/// [`StationMarker`] by the spawn from its design and by the thaw from its
-/// frozen record. A derelict station keeps the list; a service reader asks
-/// [`station_offers`], which checks [`DerelictShipMarker`] too.
-#[derive(Component, Clone, Debug, Default, PartialEq, Eq, Reflect)]
-pub struct StationServices(pub Vec<StationServiceType>);
-
-impl StationServices {
-    /// Whether the design offers `service`.
-    pub fn offers(&self, service: StationServiceType) -> bool {
-        self.0.contains(&service)
-    }
-}
-
 /// The section prototype ids a station knows how to build: what a rebuild
 /// of a lost section may craft there. A Place reads the player's blueprints
 /// instead ([`SectionFitting`](crate::research::prelude::SectionFitting)).
@@ -286,21 +244,6 @@ pub struct StationAdvancement(pub f32);
 /// fixture) keeps no port either.
 #[derive(Component, Clone, Debug, PartialEq, Eq, Reflect)]
 pub struct StationKeptPort(pub String);
-
-/// Whether a docked partner offers `service` now: it is a living station
-/// whose design lists it. `services` is the partner's [`StationServices`],
-/// `None` for a partner that is not a station, and `derelict` is whether it
-/// carries [`DerelictShipMarker`].
-///
-/// The one gate every station service reads (Rebuild, Trade, Storage), so a
-/// dead station offers none: a docked ship only loots it.
-pub fn station_offers(
-    services: Option<&StationServices>,
-    derelict: bool,
-    service: StationServiceType,
-) -> bool {
-    !derelict && services.is_some_and(|services| services.offers(service))
-}
 
 /// Marks a live section entity in a ship tree. Present on every spawned section
 /// (added by `base_section`); its absence marks the editor preview

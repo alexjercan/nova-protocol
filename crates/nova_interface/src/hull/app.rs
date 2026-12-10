@@ -29,7 +29,7 @@ use super::{
     held::{spawn_hull_held_block, HullSelectionBlock},
     panel::{spawn_hull_section_panel, spawn_hull_summary},
     queue::{HullQueueHead, HullQueuePanel, HullQueueRows, HULL_QUEUE_PANEL},
-    rebuild::StationSite,
+    rebuild::{StationSite, StationSiteType},
     scene::*,
     sections::*,
 };
@@ -329,9 +329,8 @@ pub(crate) fn update_hull_view(
     >,
     mut q_camera: Query<&mut Camera, With<HullCameraMarker>>,
 ) {
-    let refits = runtime.active
-        && subject.0 == HullSubjectType::Player
-        && site.gate(StationServiceType::Refit);
+    let refits =
+        runtime.active && subject.0 == HullSubjectType::Player && site.gate(StationSiteType::Refit);
     if runtime.refits != refits {
         runtime.refits = refits;
     }

@@ -5,9 +5,9 @@
 //!
 //! The world starts the way the Create World modal starts it, on
 //! [`WORLD_SEED`] as `industrial`, with no save folder, and the start docks
-//! the tug at its starting station: on this seed a Refit station
+//! the tug at its starting station: on this seed a living station
 //! (`news_0160_station_pane` pins the same start). The walk asserts the
-//! station offers Refit and builds the kinetic PDC. A seed that gives either
+//! station is living and builds the kinetic PDC. A seed that gives either
 //! up stops the run, naming it.
 //!
 //! THE PLAYER'S RESEARCH IS DISCLOSED FIXTURE STATE: `base/pdc_ammo`, closed
@@ -363,21 +363,13 @@ fn record_the_dock(world: &mut World) {
 ///
 /// # Panics
 ///
-/// When the station offers no Refit or does not build the kinetic PDC: the
+/// When the station is derelict or does not build the kinetic PDC: the
 /// seed no longer gives the loop its subject.
 fn assert_the_station(world: &mut World) {
     let station = station(world);
     let name = world
         .get::<Name>(station)
         .map_or_else(String::new, ToString::to_string);
-    let services = world
-        .get::<StationServices>(station)
-        .unwrap_or_else(|| panic!("refit catalogue: '{name}' carries no station services"));
-    assert!(
-        services.offers(StationServiceType::Refit),
-        "refit catalogue: '{name}' offers {:?}, no Refit",
-        services.0
-    );
     assert!(
         world.get::<DerelictShipMarker>(station).is_none(),
         "refit catalogue: '{name}' is derelict"

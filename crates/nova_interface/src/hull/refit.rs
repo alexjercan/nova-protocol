@@ -23,7 +23,7 @@ use nova_world_base::prelude::largest_visitor;
 
 use super::{
     delete::build_fault_tag,
-    rebuild::{ResolvedSite, StationSite},
+    rebuild::{ResolvedSite, StationSite, StationSiteType},
     scene::HullRuntime,
 };
 
@@ -148,7 +148,7 @@ pub(crate) fn live_bindings(
 /// The word for a refused add, on the placement ghost's callout.
 pub(crate) fn add_refusal_tag(refusal: &SectionAddRefusalType) -> String {
     match refusal {
-        SectionAddRefusalType::NotDocked | SectionAddRefusalType::NoRefitService => {
+        SectionAddRefusalType::NotDocked | SectionAddRefusalType::NoRefitSite => {
             "NO REFIT".to_string()
         }
         SectionAddRefusalType::Blueprint(SectionFitRefusalType::NotResearched) => {
@@ -248,7 +248,7 @@ impl ResolvedSite<'_> {
         // before it reads one.
         let Some(fitting) = self.fitting.as_deref() else {
             return Err(match partner {
-                Some(_) => SectionAddRefusalType::NoRefitService,
+                Some(_) => SectionAddRefusalType::NoRefitSite,
                 None => SectionAddRefusalType::NotDocked,
             });
         };
@@ -291,7 +291,7 @@ pub(crate) fn apply_hull_add_commands(
         return;
     }
     let (Some(resolved), Some(items), Some(sections)) =
-        (site.resolve(StationServiceType::Refit), items, sections)
+        (site.resolve(StationSiteType::Refit), items, sections)
     else {
         messages.clear();
         return;

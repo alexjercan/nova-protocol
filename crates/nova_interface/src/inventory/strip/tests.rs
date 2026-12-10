@@ -544,7 +544,6 @@ fn a_strip_takes_a_dead_stations_storage_first_or_does_nothing() {
         world.entity_mut(wreck.root).insert((
             StationMarker,
             DerelictShipMarker,
-            StationServices(vec![StationServiceType::Storage]),
             StationBuilds(vec![]),
             storage,
         ));
@@ -759,7 +758,6 @@ fn a_strip_refuses_while_your_ship_is_parked_there_and_at_your_own_station() {
         app.world_mut().entity_mut(wreck.root).insert((
             StationMarker,
             DerelictShipMarker,
-            StationServices(vec![]),
             StationBuilds(vec![]),
             StationStorage::new(100_000),
         ));

@@ -18,7 +18,7 @@ use nova_ui::{
 
 use super::{
     ghost::HullPlacementPreview,
-    rebuild::StationSite,
+    rebuild::{StationSite, StationSiteType},
     refit::payment_refusal_tag,
     scene::HullRuntime,
     sections::{HullSubjectType, HullViewSubject},
@@ -153,7 +153,7 @@ pub(crate) fn update_hull_held_block(
         .and_then(|placement| placement.payment.clone());
     let payment = aimed.map(Ok).or_else(|| {
         let items = items.as_ref()?;
-        let resolved = site.resolve(StationServiceType::Refit)?;
+        let resolved = site.resolve(StationSiteType::Refit)?;
         let (own, own_cr) = q_holds.get(resolved.player).ok()?;
         let (stock, stock_cr) = resolved.site_stock(|site| {
             q_holds

@@ -433,7 +433,7 @@ mod walk {
     fn the_station_stands() -> Arc<Predicate> {
         when(|world| {
             stands(world, station_root(world))
-                && world.get::<StationServices>(station(world)).is_some()
+                && world.get::<StationBuilds>(station(world)).is_some()
         })
     }
 

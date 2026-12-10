@@ -100,7 +100,7 @@ mod walk {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
-            deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
+            deals::prelude::{STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON},
             pane::InterfacePaneType,
             production::prelude::{PRODUCTION_RECIPE_ROW_PREFIX, PRODUCTION_STOP},
             ships::prelude::{SHIPS_ORDER_PREFIX, SHIPS_ROW_PREFIX, SHIPS_WORKER_JOB_PREFIX},
@@ -811,7 +811,7 @@ mod walk {
             .click_named(
                 "ships stations: ask to buy SHOP",
                 STATION_BUY_BUTTON,
-                ui_node_present(STATION_BUY_ASK),
+                ui_node_present(STATION_BUY_CANCEL_BUTTON),
                 BEAT_SECS,
             )
             .click_named(

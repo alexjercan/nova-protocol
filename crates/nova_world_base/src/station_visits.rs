@@ -8,7 +8,7 @@
 //! - an intact AI generated ship with a profile, no helm order, no dock, no
 //!   pending visit and no station run (an Idle station worker counts as free
 //!   traffic), whose wait has passed, binds the nearest live living
-//!   station within [`VISIT_RANGE`] that offers Trade or Jobs, is not the
+//!   station within [`VISIT_RANGE`] that is not the
 //!   player's, admits it (an AI ship is admitted only while two ports are
 //!   free: the last one stays the player's) and has no other visitor, and
 //!   takes a Dock order to it. One visitor per station bounds the traffic by
@@ -62,13 +62,13 @@ use nova_events::prelude::{
     EventKind, GameEvent, GeneratedBodyId, Meters, Meters3, OnDestroyedEvent,
 };
 use nova_gameplay::prelude::{
-    apply_visit_trades, market_deals_in, station_offers, DerelictShipMarker, Fnv32, GameItems,
-    GamePriceTable, GameTradeProfiles, Job, JobId, JobPostings, JobReward, JobSourceType, JobType,
-    Jobs, LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker,
-    PlayerFleetMarker, PlayerSpaceshipMarker, SeedStream, ShipCredits, ShipInventory,
-    SpaceshipRootMarker, StationAssignment, StationMarker, StationServiceType, StationServices,
-    StationVisit, StationVisitId, StationVisitPhaseType, StationVisitReceipt, StationVisits,
-    TraderMarket, VisitJobType, WorkerRunType, WorldClock, VISIT_EXTRAS_MAX,
+    apply_visit_trades, market_deals_in, DerelictShipMarker, Fnv32, GameItems, GamePriceTable,
+    GameTradeProfiles, Job, JobId, JobPostings, JobReward, JobSourceType, JobType, Jobs,
+    LawfulStationMarker, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker, PlayerFleetMarker,
+    PlayerSpaceshipMarker, SeedStream, ShipCredits, ShipInventory, SpaceshipRootMarker,
+    StationAssignment, StationMarker, StationVisit, StationVisitId, StationVisitPhaseType,
+    StationVisitReceipt, StationVisits, TraderMarket, VisitJobType, WorkerRunType, WorldClock,
+    VISIT_EXTRAS_MAX,
 };
 use nova_ship::prelude::{
     cancel_ship_order, AISpaceshipMarker, DockAdmission, DockedShip, DockingConnection,
@@ -155,8 +155,6 @@ struct LiveStation<'w> {
     settled: bool,
     /// Intact, not derelict and not the player's.
     living: bool,
-    trades: bool,
-    posts: bool,
     /// Its market does not deal in contraband ([`LawfulStationMarker`]).
     lawful: bool,
     market: Option<&'w TraderMarket>,
@@ -248,7 +246,6 @@ pub(crate) fn drive_station_visits(
                 Entity,
                 &GeneratedBodyId,
                 &GlobalTransform,
-                Option<&StationServices>,
                 Option<&TraderMarket>,
             ),
             (
@@ -273,10 +270,7 @@ pub(crate) fn drive_station_visits(
     let live_stations: BTreeMap<&GeneratedBodyId, LiveStation> = stations
         .iter()
         .map(
-            |(
-                (entity, id, at, services, market),
-                (settled, derelict, neutralized, owned, lawful),
-            )| {
+            |((entity, id, at, market), (settled, derelict, neutralized, owned, lawful))| {
                 (
                     id,
                     LiveStation {
@@ -284,8 +278,6 @@ pub(crate) fn drive_station_visits(
                         at: Meters3::from_engine(at.translation()),
                         settled,
                         living: !(derelict || neutralized || owned),
-                        trades: station_offers(services, false, StationServiceType::Trade),
-                        posts: station_offers(services, false, StationServiceType::Jobs),
                         lawful,
                         market,
                     },
@@ -546,7 +538,6 @@ pub(crate) fn drive_station_visits(
             .filter(|(station_id, station)| {
                 station.settled
                     && station.living
-                    && (station.trades || station.posts)
                     && !taken.contains(**station_id)
                     && from.distance(station.at).get() <= VISIT_RANGE.get()
                     && admission.admits(ship, station.entity)
@@ -589,16 +580,17 @@ pub(crate) fn drive_station_visits(
 }
 
 /// Run `visit`'s profile at `station` on the frame its ship stands docked
-/// there: its trades, when the station offers Trade, and its jobs, when it
-/// offers Jobs, each in list order, and give back the receipt. A lawful
+/// there: its trades, then its jobs, each in list order, and give back the receipt. A lawful
 /// station trades no contraband intention (its line reads a count of zero)
 /// and posts no job that asks for a contraband item.
 ///
 /// # Panics
 ///
-/// When the profile is no longer in the catalog, or the ship or the station
-/// has no hold or balance: a Load checks the profile, and a docked station
-/// and a settled ship carry both.
+/// When the profile is no longer in the catalog, the station prices by no
+/// market, or the ship or the station has no hold or balance: a Load checks
+/// the profile and that every living station keeps a market, generation
+/// gives every living station one, and a docked station and a settled ship
+/// carry a hold and a balance.
 #[expect(
     clippy::too_many_arguments,
     reason = "the visit, both holds, the catalogs and the postings, changed in one frame"
@@ -622,12 +614,9 @@ fn dock_visit(
         )
     });
     let mut receipt = StationVisitReceipt::default();
-    if station.trades && !profile.trades.is_empty() {
+    if !profile.trades.is_empty() {
         let market = station.market.unwrap_or_else(|| {
-            panic!(
-                "the trading station '{}' prices by no market",
-                visit.station
-            )
+            panic!("the living station '{}' prices by no market", visit.station)
         });
         let Ok([(mut ship_hold, mut ship_cr), (mut station_hold, mut station_cr)]) =
             holds.get_many_mut([ship, station.entity])
@@ -649,51 +638,49 @@ fn dock_visit(
             &mut station_cr.0,
         );
     }
-    if station.posts {
-        for (index, template) in profile.jobs.iter().enumerate() {
-            if postings.open_visit_postings(&visit.station, jobs) >= VISIT_EXTRAS_MAX {
-                info!(
-                    "nova_world_base: the visit '{}' skips {} job(s): '{}' holds {VISIT_EXTRAS_MAX} \
-                     open visit postings",
-                    visit.id,
-                    profile.jobs.len() - index,
-                    visit.station
-                );
-                break;
-            }
-            let VisitJobType::Procure {
-                item,
-                count,
-                reward_cr,
-            } = template;
-            if !market_deals_in(items.design(item), station.lawful) {
-                info!(
-                    "nova_world_base: the visit '{}' posts no job for '{item}': '{}' is lawful \
-                     and does not deal in contraband",
-                    visit.id, visit.station
-                );
-                continue;
-            }
-            let job = Job {
-                id: JobId {
-                    poster: visit.station.clone(),
-                    source: JobSourceType::Visit {
-                        visit: visit.id.clone(),
-                        index: index as u32,
-                    },
-                },
-                kind: JobType::Procure {
-                    item: item.clone(),
-                    count: *count,
-                },
-                target: visit.station.clone(),
-                leg_m: 0,
-                threat: 0,
-                reward: JobReward::flat(*reward_cr),
-            };
-            receipt.jobs.push(job.id.clone());
-            postings.post_visit(job, now);
+    for (index, template) in profile.jobs.iter().enumerate() {
+        if postings.open_visit_postings(&visit.station, jobs) >= VISIT_EXTRAS_MAX {
+            info!(
+                "nova_world_base: the visit '{}' skips {} job(s): '{}' holds {VISIT_EXTRAS_MAX} \
+                 open visit postings",
+                visit.id,
+                profile.jobs.len() - index,
+                visit.station
+            );
+            break;
         }
+        let VisitJobType::Procure {
+            item,
+            count,
+            reward_cr,
+        } = template;
+        if !market_deals_in(items.design(item), station.lawful) {
+            info!(
+                "nova_world_base: the visit '{}' posts no job for '{item}': '{}' is lawful \
+                 and does not deal in contraband",
+                visit.id, visit.station
+            );
+            continue;
+        }
+        let job = Job {
+            id: JobId {
+                poster: visit.station.clone(),
+                source: JobSourceType::Visit {
+                    visit: visit.id.clone(),
+                    index: index as u32,
+                },
+            },
+            kind: JobType::Procure {
+                item: item.clone(),
+                count: *count,
+            },
+            target: visit.station.clone(),
+            leg_m: 0,
+            threat: 0,
+            reward: JobReward::flat(*reward_cr),
+        };
+        receipt.jobs.push(job.id.clone());
+        postings.post_visit(job, now);
     }
     receipt
 }
@@ -912,7 +899,6 @@ mod tests {
                     station_id.clone(),
                     GlobalTransform::from_xyz(100.0, 0.0, 0.0),
                     Allegiance::Neutral,
-                    StationServices(vec![StationServiceType::Trade, StationServiceType::Jobs]),
                     market(None),
                     ShipInventory::new(&items, 1_000_000, [(rations(), 3)]),
                     ShipCredits(START_CR),

@@ -47,6 +47,8 @@ pub enum ThemeButton {
     Primary,
     /// The destructive button.
     Danger,
+    /// The go-ahead button.
+    Nominal,
     /// The border-only button.
     Ghost,
 }
@@ -352,6 +354,7 @@ struct ResolvedButtons {
     default: [ResolvedState; 6],
     primary: [ResolvedState; 6],
     danger: [ResolvedState; 6],
+    nominal: [ResolvedState; 6],
     ghost: [ResolvedState; 6],
 }
 
@@ -538,6 +541,7 @@ impl ActiveUiTheme {
             ThemeButton::Default => &self.button.default,
             ThemeButton::Primary => &self.button.primary,
             ThemeButton::Danger => &self.button.danger,
+            ThemeButton::Nominal => &self.button.nominal,
             ThemeButton::Ghost => &self.button.ghost,
         };
         &table[state as usize]
@@ -811,6 +815,7 @@ pub fn resolve_theme(id: &str, themes: &[UiThemeConfig]) -> Result<ActiveUiTheme
             default: ctx.button(role!(button))?,
             primary: ctx.button(role!(button_primary))?,
             danger: ctx.button(role!(button_danger))?,
+            nominal: ctx.button(role!(button_nominal))?,
             ghost: ctx.button(role!(button_ghost))?,
         },
         panel: ctx.surface(role!(panel), metrics.panel_radius)?,
@@ -934,6 +939,7 @@ fn disabled_issues(theme: &ActiveUiTheme) -> Vec<ThemeIssue> {
         (ThemeButton::Default, "button"),
         (ThemeButton::Primary, "button_primary"),
         (ThemeButton::Danger, "button_danger"),
+        (ThemeButton::Nominal, "button_nominal"),
         (ThemeButton::Ghost, "button_ghost"),
     ]
     .into_iter()

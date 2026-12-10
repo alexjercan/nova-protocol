@@ -430,8 +430,8 @@ pub fn added_section_id(design: &ShipDesignSections, class: SectionClass) -> Str
 pub enum SectionAddRefusalType {
     /// The ship has no docked partner.
     NotDocked,
-    /// The partner is not a living station that offers Refit.
-    NoRefitService,
+    /// The partner is not a living station, or this run hides Refit.
+    NoRefitSite,
     /// The player may not fit the part here, see [`SectionFitting::allows`],
     /// whatever parts the holds carry.
     Blueprint(SectionFitRefusalType),
@@ -466,8 +466,8 @@ pub struct SectionAddPlan {
 /// `fit` is [`section_add_fit`] for the chosen point, computed by the caller
 /// so a list can keep it while only the holds change. `bound` is the ship's
 /// live bindings, as [`added_section_binds`] reads them. `partner` is `None`
-/// while the ship is not docked; its `offers` is whether it is a living
-/// station that offers Refit. `fitting` is what the player may fit there;
+/// while the ship is not docked; its `living` is whether it is a living
+/// station. `fitting` is what the player may fit there;
 /// the partner's `builds` are not read. The recipe is paid by
 /// [`plan_recipe_payment`]: hold parts first, the rest bought at ask. Checks
 /// run in [`SectionAddRefusalType`] order. A refusal changes nothing.
@@ -486,8 +486,8 @@ pub fn plan_section_add<'a>(
     own_cr: u32,
 ) -> Result<SectionAddPlan, SectionAddRefusalType> {
     let partner = partner.ok_or(SectionAddRefusalType::NotDocked)?;
-    if !partner.offers {
-        return Err(SectionAddRefusalType::NoRefitService);
+    if !partner.living {
+        return Err(SectionAddRefusalType::NoRefitSite);
     }
     fitting
         .allows(&offered.base.id)
@@ -987,7 +987,7 @@ mod tests {
                 [],
                 Some(StationPartner {
                     station_hull: false,
-                    offers: true,
+                    living: true,
                     builds: &built,
                     stock,
                     credits_cr: 0,
@@ -1050,7 +1050,7 @@ mod tests {
             [],
             Some(StationPartner {
                 station_hull: false,
-                offers: true,
+                living: true,
                 builds: &built,
                 stock: &stocked,
                 credits_cr: 0,
@@ -1097,7 +1097,7 @@ mod tests {
                 Err(SectionAddFaultType::Occupied),
                 [],
                 Some(StationPartner {
-                    offers: true,
+                    living: true,
                     builds: &builds,
                     stock: &stocked,
                     credits_cr: 0,

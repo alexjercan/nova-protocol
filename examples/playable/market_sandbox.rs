@@ -244,17 +244,14 @@ fn choose_the_station(world: &mut World) -> ChosenStation {
     let mut q_stations = world.query_filtered::<(
         &GeneratedBodyId,
         &Position,
-        Option<&StationServices>,
         Has<DerelictShipMarker>,
         Option<&Allegiance>,
         &TraderMarket,
     ), With<StationMarker>>();
     let mut stations: Vec<(f32, GeneratedBodyId, Vec3)> = q_stations
         .iter(world)
-        .filter(|(_, _, services, derelict, allegiance, market)| {
-            station_offers(*services, *derelict, StationServiceType::Trade)
-                && *allegiance != Some(&Allegiance::Enemy)
-                && market.cluster == cluster
+        .filter(|(_, _, derelict, allegiance, market)| {
+            !*derelict && *allegiance != Some(&Allegiance::Enemy) && market.cluster == cluster
         })
         .map(|(id, position, ..)| {
             (

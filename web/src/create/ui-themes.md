@@ -250,6 +250,7 @@ every one.
 | `button` | The neutral button. | `normal`, `hovered`, `pressed`, `selected`, `selected_pressed`, `disabled` |
 | `button_primary` | The call-to-action button. | the same six |
 | `button_danger` | The destructive button. | the same six |
+| `button_nominal` | The go-ahead button, such as an armed Confirm. | the same six |
 | `button_ghost` | The border-only button. | the same six |
 | `panel` | A bordered panel surface. | one surface |
 | `panel_head` | A panel's header band: `border`, `title`, `rule`, `tag`, `tag_border`. | one band |

@@ -1317,7 +1317,7 @@ const ENTITY_TYPES: [(&str, &str); 8] = [
     (SPACESHIP_TYPE_NAME, "A ship. Never a station."),
     (
         LIVING_STATION_TYPE_NAME,
-        "A station that offers services and defends itself.",
+        "A station that trades, stores, refits and defends itself.",
     ),
     (
         DERELICT_STATION_TYPE_NAME,

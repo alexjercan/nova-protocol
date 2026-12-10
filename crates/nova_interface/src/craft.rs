@@ -8,9 +8,8 @@
 //!
 //! - The list holds only the recipes that run where the ship is
 //!   ([`runs_here`]): every ship recipe, and a station recipe only while the
-//!   ship is docked at a living station that offers Craft and crafts the
-//!   recipe: one of its tier or above, or one whose research opens it. A
-//!   row is dense: the output's icon and name, then `xN`, the output units
+//!   ship is docked at a living station that crafts the recipe: one of
+//!   its tier or above, or one whose research opens it. A row is dense: the output's icon and name, then `xN`, the output units
 //!   of [`craft_most`] batches, dim at `x0`. Its hover holds each input of
 //!   one batch, Time, Tier and Cost (the fee of a batch, `-` for a ship
 //!   recipe or where the station waives the fee: one the player owns, or a
@@ -22,7 +21,7 @@
 //!   and only while the queue holds a step: the craft queue in run order,
 //!   any number of steps, a step that feeds another indented under the
 //!   steps before it. The front step shows its bar; a step behind it is
-//!   Waiting, and a station step away from a Craft station whose research
+//!   Waiting, and a station step away from a living station whose research
 //!   opens it shows Dock. A step the player asked for carries Cancel, disabled
 //!   while what it holds would not fit the hold. The head shows Done in. A
 //!   long queue scrolls under its head. The Inventory pane mounts it once,
@@ -520,7 +519,7 @@ enum StepStateType {
     Run,
     /// A step behind the front.
     Waiting,
-    /// A station step away from a Craft station that crafts its recipe.
+    /// A station step away from a living station that crafts its recipe.
     Dock,
 }
 
@@ -709,7 +708,7 @@ pub(crate) struct CraftStartButton;
 /// Whether `recipe` runs where the ship is, so the Craft list lists it
 /// ([`RecipeDesign::mode_at`]): on board, a ship recipe the player's
 /// research runs there; at the station, while the ship is docked at, or
-/// is, a living station that offers Craft and crafts the recipe. A missing
+/// is, a living station that crafts the recipe. A missing
 /// input leaves a listed recipe at `0 / 0`.
 pub(crate) fn runs_here(recipe: &RecipeDesign, site: &CraftSite) -> bool {
     site.mode(recipe).is_some()
@@ -3082,10 +3081,10 @@ pub(crate) fn section_parts_build<'r>(
     place: &crate::hull::StationSite,
     site: &CraftSite,
 ) -> Option<PartsBuild<'r>> {
-    if !place.gate(StationServiceType::Refit) {
+    if !place.gate(crate::hull::StationSiteType::Refit) {
         return None;
     }
-    let resolved = place.resolve(StationServiceType::Refit)?;
+    let resolved = place.resolve(crate::hull::StationSiteType::Refit)?;
     resolved.fitting.as_deref()?.allows(prototype).ok()?;
     let offered = sections.get_section(prototype)?;
     let (_, own, ..) = ships.ship(resolved.player);

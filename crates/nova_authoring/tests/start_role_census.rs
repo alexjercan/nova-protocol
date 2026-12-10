@@ -48,13 +48,13 @@ use nova_authoring::{
 use nova_events::prelude::{Meters, WorldExtentType};
 use nova_gameplay::prelude::{
     market_deals_in, plan_board_accept, plan_item_trade, plan_job_hand_in, plan_job_hull_fit,
-    price, station_offers, BoardAcceptRefusalType, ClusterType, DerelictShipMarker, Encounters,
-    GameConsumables, GameItems, GamePriceTable, GameRecipes, GameResearchTree, GameTradeProfiles,
-    ItemDesignId, ItemTradeType, ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit,
-    JobId, JobKindType, JobPostings, JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker,
-    PriceTable, RailgunSectionMarker, SectionMarker, ShipInventory, SlotDraw, SpaceshipRootMarker,
-    StanceType, StationMarker, StationServiceType, StationServices, TorpedoSectionMarker,
-    TradePriceType, TraderMarket, TurretSectionMarker, WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
+    price, BoardAcceptRefusalType, ClusterType, DerelictShipMarker, Encounters, GameConsumables,
+    GameItems, GamePriceTable, GameRecipes, GameResearchTree, GameTradeProfiles, ItemDesignId,
+    ItemTradeType, ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit, JobId,
+    JobKindType, JobPostings, JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker, PriceTable,
+    RailgunSectionMarker, SectionMarker, ShipInventory, SlotDraw, SpaceshipRootMarker, StanceType,
+    StationMarker, TorpedoSectionMarker, TradePriceType, TraderMarket, TurretSectionMarker,
+    WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession,
@@ -787,9 +787,6 @@ fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
             .iter()
             .flat_map(|manifest| &manifest.stations)
     };
-    let services = |station: &nova_world::prelude::SectorStation| {
-        StationServices(station.design().services.clone())
-    };
     StartFacts {
         station: station.id.clone(),
         spawns_in_station_cell: SectorCoord::containing(world.start.spawn, OPEN_WORLD_SECTOR_EDGE)
@@ -798,11 +795,7 @@ fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
         advancement: civilization.advancement,
         design_advancement: design.advancement,
         credits: design.credits,
-        trades: station_offers(
-            Some(&services(station)),
-            station.spawn.derelict,
-            StationServiceType::Trade,
-        ),
+        trades: !station.spawn.derelict,
         lawful: civilization.lawful,
         stock_stacks: design.stock.stacks().count(),
         stock_cr: design
@@ -811,15 +804,7 @@ fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
             .map(|(item, count)| catalog.items.design(item).traded_price().buy_cr(count))
             .sum(),
         window_stations: stations().count(),
-        window_board_stations: stations()
-            .filter(|station| {
-                station_offers(
-                    Some(&services(station)),
-                    station.spawn.derelict,
-                    StationServiceType::Jobs,
-                )
-            })
-            .count(),
+        window_board_stations: stations().filter(|station| !station.spawn.derelict).count(),
         window_ships: world.manifests.iter().map(|m| m.ships.len()).sum(),
     }
 }
@@ -852,11 +837,7 @@ fn opening(catalog: &Catalog, world: &SeedWorld, role: usize) -> (Purse, Counter
         },
         Counter {
             id: station.id.clone(),
-            trades: station_offers(
-                Some(&StationServices(design.services.clone())),
-                station.spawn.derelict,
-                StationServiceType::Trade,
-            ),
+            trades: !station.spawn.derelict,
             lawful: civilization.lawful,
             stock: ShipInventory::new(&catalog.items, world.station_hold_g, stacks(&design.stock)),
             credits: design.credits,
@@ -938,15 +919,7 @@ fn spawn_cell(catalog: &Catalog, world: &SeedWorld, cell: usize, mirror: &mut Mi
         ))
         .id();
     for station in &manifest.stations {
-        let design = station.design();
-        let services = StationServices(design.services.clone());
-        if station.id < world.start.id
-            && station_offers(
-                Some(&services),
-                station.spawn.derelict,
-                StationServiceType::Jobs,
-            )
-        {
+        if station.id < world.start.id && !station.spawn.derelict {
             mirror.earlier.push(station.id.clone());
         }
         let mut entity = app.world_mut().spawn((
@@ -954,7 +927,6 @@ fn spawn_cell(catalog: &Catalog, world: &SeedWorld, cell: usize, mirror: &mut Mi
             station.id.clone(),
             Transform::from_translation(station.position.to_engine()),
             ChildOf(root),
-            services,
         ));
         if station.spawn.derelict {
             entity.insert(DerelictShipMarker);
@@ -1986,7 +1958,7 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          `cargo_capacity_g`, item reference prices.\n\n\
          Modelled:\n\n\
          - No game runs. Each cell of the 125-cell window around the player's spawn is \
-         mirrored from its real manifest: a root, each station (services, market, dead or \
+         mirrored from its real manifest: a root, each station (market, dead or \
          living) and each ship (hold, side, derelict or intact, live weapon sections). Rocks, \
          planets and parked sale hulls are not mirrored; the board pass reads none of them.\n\
          - Streaming: one cell a frame, nearest to the spawn cell first. The game prepares \

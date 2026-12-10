@@ -11,7 +11,7 @@
 //! docked start: stations are a civilization apart, so the station it wants
 //! never streams in round the start. Once the window stands round the origin
 //! it picks the nearest generated station that is living, not on the Enemy
-//! side, offers Rebuild, and stands outside the origin's cell. The walk picks
+//! side, and stands outside the origin's cell. The walk picks
 //! the scavenger start role. THE LOSS AND THE PARTS ARE DISCLOSED FIXTURE
 //! STATE: the salvage hauler's `mining_beam` is set
 //! to zero health with the depletion marker, the state the damage path leaves
@@ -731,8 +731,8 @@ mod walk {
             .add()
     }
 
-    /// Pick the nearest station that is living, not on the Enemy side,
-    /// offers Rebuild, and stands outside the origin's cell, where the walk
+    /// Pick the nearest station that is living, not on the Enemy side, and
+    /// stands outside the origin's cell, where the walk
     /// stands after its jump; choose the retire jump.
     fn choose_the_station(world: &mut World) {
         let (edge, radius) = world_shape(world);
@@ -741,13 +741,12 @@ mod walk {
                 Entity,
                 &GeneratedBodyId,
                 &Position,
-                Option<&StationServices>,
                 Has<DerelictShipMarker>,
                 Option<&Allegiance>,
             ), With<StationMarker>>()
             .iter(world)
-            .filter(|(_, _, position, services, derelict, allegiance)| {
-                station_offers(*services, *derelict, StationServiceType::Rebuild)
+            .filter(|(_, _, position, derelict, allegiance)| {
+                !*derelict
                     && *allegiance != Some(&Allegiance::Enemy)
                     && SectorCoord::containing(Meters3::from_engine(position.0), edge)
                         != SectorCoord::ORIGIN
@@ -766,7 +765,7 @@ mod walk {
         let Some((distance, id, entity)) = stations.into_iter().next() else {
             panic!(
                 "station round trip: the window on seed {STATION_SEED} holds no living, non-Enemy \
-                 station with Rebuild outside the origin's cell"
+                 station outside the origin's cell"
             );
         };
         let pose = pose_of(world, entity);

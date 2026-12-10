@@ -38,7 +38,7 @@ pub enum ActionRefusalType {
     /// No live body carries the station id, or the reference binds a
     /// payload field the event does not carry.
     UnknownStation,
-    /// The body is no living generated station that offers jobs.
+    /// The body is no living generated station.
     NoJobBoard,
     /// The station offers a job under the key, or the player holds, handed
     /// in or dropped one.

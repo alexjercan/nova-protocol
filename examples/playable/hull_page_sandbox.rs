@@ -441,7 +441,7 @@ mod smoke {
         }
     }
 
-    /// Docked at the waystation, which refits, both plates hurt, no plates
+    /// Docked at the waystation, both plates hurt, no plates
     /// aboard and no job.
     fn assert_the_staging(world: &mut World) {
         let station = station_void::station_root(world, STATION_ID)
@@ -449,13 +449,6 @@ mod smoke {
         assert!(
             station_void::docked_at(world, STATION_ID),
             "hull_page_sandbox: the player starts docked"
-        );
-        let services = world
-            .get::<StationServices>(station)
-            .expect("hull_page_sandbox: a station root carries its services");
-        assert!(
-            services.0.contains(&StationServiceType::Refit),
-            "hull_page_sandbox: the waystation must refit: {services:?}"
         );
         let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
         for id in HURT_SECTIONS {

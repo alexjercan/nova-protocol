@@ -23,7 +23,7 @@ use crate::{
         deal_gate, held_sides, hull_length_text, plan_worker_offer, FleetQuery, WorkerQuery,
         ALLIES_ONLY_TAG,
     },
-    hull::StationSite,
+    hull::{StationSite, StationSiteType},
     inventory::category_color,
     jobs::range_text,
 };
@@ -1485,9 +1485,9 @@ impl ShipsReads<'_, '_> {
 impl OfferReads<'_, '_> {
     /// The player ship docked at a living station that refits, resolved.
     fn resolved(&self) -> Option<crate::hull::ResolvedSite<'_>> {
-        if !self.site.gate(StationServiceType::Refit) {
+        if !self.site.gate(StationSiteType::Refit) {
             return None;
         }
-        self.site.resolve(StationServiceType::Refit)
+        self.site.resolve(StationSiteType::Refit)
     }
 }

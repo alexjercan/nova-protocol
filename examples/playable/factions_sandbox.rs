@@ -231,7 +231,6 @@ fn stage_the_factions(world: &mut World) {
             civilization,
             StationSummary {
                 name: name.to_string(),
-                services: vec![StationServiceType::Jobs],
                 stock: Vec::new(),
                 stored: Vec::new(),
             },

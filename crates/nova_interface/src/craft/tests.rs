@@ -40,7 +40,7 @@ fn station_slug() -> RecipeDesign {
 
 /// Craft lists only the recipes that run where the ship is (owner,
 /// 2026-11-30): a ship recipe always; a station recipe only docked at a
-/// Craft station whose research opens it. Unopened or undocked it is not
+/// living station whose research opens it. Unopened or undocked it is not
 /// listed, and its category is not a filter.
 #[test]
 fn a_station_recipe_its_research_does_not_open_is_not_listed() {
@@ -265,14 +265,13 @@ fn station_steel() -> RecipeDesign {
     }
 }
 
-/// Dock `ship` at a station that offers Craft at the advancement floor of
-/// `tier` and holds the research spine to it.
+/// Dock `ship` at a living station at the advancement floor of `tier` that
+/// holds the research spine to it.
 fn dock_at_craft_station(world: &mut World, ship: Entity, tier: CraftTierType) -> Entity {
     let station = world
         .spawn((
             SpaceshipRootMarker,
             StationMarker,
-            StationServices(vec![StationServiceType::Craft]),
             test_spine_research(tier),
             StationAdvancement(tier.floor()),
             StationStorage::new(0),
@@ -463,8 +462,9 @@ fn cost_and_credits(world: &mut World) -> (Option<String>, Option<Vec<String>>) 
 /// Owner direction, 2026-12-09: the Cost and the Raw Credits row follow
 /// the craft's mode, not the dock. A free ship-mode craft shows neither,
 /// undocked or docked. A station-mode craft shows both: the fee it pays,
-/// or a neutral 0 where the player's research waives it, with no Buy word
-/// where no market sells. A short unit leaves no quote: both read `-`.
+/// or a neutral 0 where the player's research waives it, beside the Buy
+/// word of the docked station's market. A short unit leaves no quote: both
+/// read `-`, with no Buy word.
 #[test]
 fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
     let mut app = craft_app();
@@ -489,7 +489,13 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
         app.update();
         cost_and_credits(app.world_mut())
     };
-    let credits = |figure: &str| Some(vec!["Credits".to_string(), figure.to_string()]);
+    let credits = |figure: &str| {
+        Some(
+            ["Credits", "Buy", figure, figure]
+                .map(str::to_string)
+                .to_vec(),
+        )
+    };
 
     assert_eq!(
         shown(&mut app, &ship_rounds()),
@@ -523,7 +529,10 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
     ));
     assert_eq!(
         shown(&mut app, &station_steel()),
-        (Some("-".to_string()), credits("-")),
+        (
+            Some("-".to_string()),
+            Some(vec!["Credits".to_string(), "-".to_string()])
+        ),
         "unknown station quote"
     );
 }
@@ -791,7 +800,7 @@ fn a_merged_step_reads_once_in_the_raw_table_with_its_summed_make() {
     );
 }
 
-/// Docked at a trader that offers Craft, a craft buys what the own stocks
+/// Docked at a living station, a craft buys what the own stocks
 /// lack at the trader's quote with no confirm: the items leave the trader's
 /// hold into the queue, and the price moves from the ship to the trader.
 #[test]
@@ -808,7 +817,6 @@ fn a_craft_buys_what_the_stocks_lack_from_the_docked_market_at_its_quote() {
         .spawn((
             SpaceshipRootMarker,
             StationMarker,
-            StationServices(vec![StationServiceType::Trade, StationServiceType::Craft]),
             test_spine_research(CraftTierType::T1),
             StationAdvancement(0.0),
             StationStorage::new(0),

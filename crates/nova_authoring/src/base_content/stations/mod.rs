@@ -11,7 +11,7 @@ use nova_gameplay::prelude::{
     CraftTierType, ItemRoleType, ResearchNodeDesignId, ShipInventoryStock,
 };
 use nova_scenario::prelude::{
-    ShipDesign, ShipIntegrityConfig, StationDesign, StationDesignPrototype, StationServiceType,
+    ShipDesign, ShipIntegrityConfig, StationDesign, StationDesignPrototype,
     STATION_COLLAPSE_THRESHOLD,
 };
 use nova_world_base::prelude::BLOCK_WAYSTATION_STATION_ID;
@@ -67,7 +67,7 @@ fn waystation(assets: &BaseContentAssets) -> StationDesignPrototype {
     }
 }
 
-/// The waystation's design: the block hull, the five dock services, the
+/// The waystation's design: the block hull, the
 /// T2 spine it holds and a repair and trade stock. It stands
 /// at the [`CraftTierType::T2`] floor: it crafts steel, armor plate and
 /// torpedoes, and no T3 recipe such as rail slugs, as it builds no railgun.
@@ -79,13 +79,6 @@ fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
             },
             ..ships::waystation_hull(assets)
         },
-        services: vec![
-            StationServiceType::Rebuild,
-            StationServiceType::Refit,
-            StationServiceType::Trade,
-            StationServiceType::Storage,
-            StationServiceType::Craft,
-        ],
         research: WAYSTATION_RESEARCH
             .into_iter()
             .map(ResearchNodeDesignId::from)

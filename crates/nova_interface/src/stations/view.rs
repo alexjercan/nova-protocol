@@ -17,7 +17,7 @@ use nova_world_base::prelude::{standing, StationLedger, StationLedgers};
 use crate::{
     deals::{station_gate, StationDock, StationSale},
     production::{slot_rows, SlotRow, StationSlots},
-    ships::{ShipRow, ShipRowKindType, ShipsReads, PLAYER_STATE},
+    ships::{ShipRow, ShipRowKindType, ShipsReads},
 };
 
 /// What a list row stands for.
@@ -29,23 +29,12 @@ pub enum StationPickType {
     Owned(GeneratedBodyId),
 }
 
-/// One list row.
+/// One list row: the name, with Docked or Owned.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct StationRowView {
     pub(crate) pick: StationPickType,
     pub(crate) name: String,
     pub(crate) docked: bool,
-    /// The second line: groups of `(text, tone)` spans.
-    pub(crate) line: Vec<Vec<(String, UiColorType)>>,
-}
-
-/// The Totals block under the list.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct TotalsView {
-    pub(crate) stations: usize,
-    pub(crate) working: usize,
-    pub(crate) ships: usize,
-    pub(crate) credits_cr: u64,
 }
 
 /// One item of an owned station's Inventory summary.
@@ -85,9 +74,6 @@ pub(crate) struct OwnedView {
     /// The price of its next slot; `None` once it does not fit in a `u32`
     /// of credits.
     pub(crate) next_slot_cr: Option<u32>,
-    /// Its own craft tier, from its advancement: the player's research
-    /// never moves it.
-    pub(crate) tier: CraftTierType,
 }
 
 /// The docked station the player does not own.
@@ -96,18 +82,13 @@ pub(crate) struct DockedView {
     pub(crate) name: String,
     pub(crate) civilization: String,
     pub(crate) stance: Option<StanceType>,
-    pub(crate) services: String,
     /// The price while a civilization sells it.
     pub(crate) price_cr: Option<u64>,
     pub(crate) buy: VerbGate,
+    /// The player is short of the price: it shows red.
     pub(crate) short: bool,
+    /// Buy station was pressed once: Cancel and Confirm stand in its place.
     pub(crate) confirming: bool,
-    pub(crate) stock_g: u64,
-    pub(crate) player_cr: u32,
-    pub(crate) market: usize,
-    pub(crate) jobs: usize,
-    pub(crate) for_hire: usize,
-    pub(crate) yours: usize,
 }
 
 /// What the detail shows.
@@ -137,8 +118,6 @@ pub(crate) struct StationsReads<'w, 's> {
     sectors: Option<Res<'w, FrozenSectors>>,
     clock: Option<Res<'w, WorldClock>>,
     stances: Option<Res<'w, CivilizationStances>>,
-    jobs: Option<Res<'w, Jobs>>,
-    postings: Option<Res<'w, JobPostings>>,
     dock: StationDock<'w, 's>,
     sale: StationSale<'w, 's>,
     player: Query<'w, 's, &'static ShipCredits, With<PlayerSpaceshipMarker>>,
@@ -163,9 +142,6 @@ pub(crate) struct StationsReads<'w, 's> {
             Option<&'static Name>,
             Option<&'static GeneratedBodyId>,
             Option<&'static TraderMarket>,
-            Option<&'static StationServices>,
-            &'static ShipInventory,
-            Option<&'static JobBoard>,
         ),
         With<StationMarker>,
     >,
@@ -194,28 +170,6 @@ pub(crate) const fn stance_tag(stance: StanceType) -> (&'static str, UiColorType
         StanceType::Ally => ("Ally", UiColorType::Info),
         StanceType::Neutral => ("Neutral", UiColorType::TextSecondary),
         StanceType::Enemy => ("Enemy", UiColorType::Danger),
-    }
-}
-
-/// Services as the detail lists them: `Trade, Refit, Jobs`.
-fn services_text(services: &[StationServiceType]) -> String {
-    services
-        .iter()
-        .map(|each| service_word(*each))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-/// A station service's word.
-fn service_word(service: StationServiceType) -> &'static str {
-    match service {
-        StationServiceType::Rebuild => "Rebuild",
-        StationServiceType::Refit => "Refit",
-        StationServiceType::Trade => "Trade",
-        StationServiceType::Storage => "Storage",
-        StationServiceType::Craft => "Craft",
-        StationServiceType::Jobs => "Jobs",
-        StationServiceType::Roster => "Ships",
     }
 }
 
@@ -276,28 +230,6 @@ impl StationsReads<'_, '_> {
         Some((station, owned))
     }
 
-    /// The jobs `board` offers the player: posted now, not held, completed
-    /// or dropped.
-    fn open_jobs(&self, board: Option<&JobBoard>) -> usize {
-        let now = self.now();
-        match (
-            board,
-            self.jobs.as_deref(),
-            self.postings.as_deref(),
-            self.table.as_deref(),
-        ) {
-            (Some(board), Some(jobs), Some(postings), Some(table)) => board
-                .0
-                .iter()
-                .filter(|job| {
-                    !jobs.holds(&job.id) && !jobs.is_completed(&job.id) && !jobs.is_dropped(&job.id)
-                })
-                .filter(|job| postings.offers(&job.id, table.0.jobs, now))
-                .count(),
-            _ => 0,
-        }
-    }
-
     /// The owned station `id`'s rows on the Ships table: its workers.
     fn workers<'r>(&self, rows: &'r [ShipRow], id: &GeneratedBodyId) -> Vec<&'r ShipRow> {
         rows.iter()
@@ -307,51 +239,23 @@ impl StationsReads<'_, '_> {
             .collect()
     }
 
-    /// Whether a ship row's ship is out on its work: the ship the player
-    /// controls flies no run.
-    fn at_work(row: &ShipRow) -> bool {
-        !matches!(row.state, "Docked" | "Waiting" | "Gone" | PLAYER_STATE)
-    }
-
-    /// Whether the owned station `id` is short of a fee: any of its worker
-    /// rows on the Ships table shows a short fee.
-    fn short(&self, rows: &[ShipRow], id: &GeneratedBodyId) -> bool {
-        self.workers(rows, id)
-            .iter()
-            .any(|row| row.fee.is_some_and(|(_, short)| short))
-    }
-
     /// The list rows, in order: the docked station, then every other owned
-    /// one. `ships` are the Ships table's rows, which say whether a
-    /// station's balance is short of a fee.
-    pub(crate) fn rows(&self, ships: &[ShipRow]) -> Vec<StationRowView> {
+    /// one.
+    pub(crate) fn rows(&self) -> Vec<StationRowView> {
         let mut rows = Vec::new();
         let docked = self.docked();
         if let Some((station, None)) = &docked {
-            if let Ok((name, _, market, services, ..)) = self.facts.get(*station) {
-                let mut line = Vec::new();
-                if let Some(market) = market {
-                    line.push(vec![(
-                        market.civilization.name(),
-                        UiColorType::TextSecondary,
-                    )]);
-                }
-                if let Some(services) = services {
-                    let words: Vec<&str> =
-                        services.0.iter().map(|each| service_word(*each)).collect();
-                    line.push(vec![(words.join(" "), UiColorType::TextSecondary)]);
-                }
+            if let Ok((name, ..)) = self.facts.get(*station) {
                 rows.push(StationRowView {
                     pick: StationPickType::Docked,
                     name: name.map_or_else(|| "Station".to_string(), ToString::to_string),
                     docked: true,
-                    line,
                 });
             }
         }
         let docked_id = docked.and_then(|(_, id)| id);
         let mut owned: Vec<StationRowView> = Vec::new();
-        for (id, ledger) in self
+        for (id, _) in self
             .ledgers
             .as_deref()
             .into_iter()
@@ -360,42 +264,10 @@ impl StationsReads<'_, '_> {
             let Some(station) = self.owned_station(id) else {
                 continue;
             };
-            let count = ledger.workers.len();
-            let fill = self.items.as_deref().map_or(0, |items| {
-                let capacity = u64::from(station.hold.capacity_g()).max(1);
-                u64::from(station.hold.used_g(items)) * 100 / capacity
-            });
-            let credits_tone = if self.short(ships, id) {
-                UiColorType::Danger
-            } else {
-                UiColorType::TextBody
-            };
-            let word_tone = if credits_tone == UiColorType::Danger {
-                UiColorType::Danger
-            } else {
-                UiColorType::TextSecondary
-            };
             let row = StationRowView {
                 pick: StationPickType::Owned(id.clone()),
                 name: station.name,
                 docked: docked_id.as_ref() == Some(id),
-                line: vec![
-                    vec![
-                        (count.to_string(), UiColorType::TextBody),
-                        (
-                            if count == 1 { " ship" } else { " ships" }.to_string(),
-                            UiColorType::TextSecondary,
-                        ),
-                    ],
-                    vec![
-                        ("cargo ".to_string(), UiColorType::TextSecondary),
-                        (format!("{fill}%"), UiColorType::TextBody),
-                    ],
-                    vec![
-                        (cr_digits(u64::from(station.credits_cr)), credits_tone),
-                        (" cr".to_string(), word_tone),
-                    ],
-                ],
             };
             if row.docked {
                 rows.insert(0, row);
@@ -414,28 +286,6 @@ impl StationsReads<'_, '_> {
             .map_or(0.0, |clock| clock.play_seconds)
     }
 
-    /// The Totals block: owned stations, their ships at work and their
-    /// credits.
-    pub(crate) fn totals(&self, ships: &[ShipRow]) -> TotalsView {
-        let mut totals = TotalsView::default();
-        for (id, _) in self
-            .ledgers
-            .as_deref()
-            .into_iter()
-            .flat_map(StationLedgers::iter)
-        {
-            let Some(station) = self.owned_station(id) else {
-                continue;
-            };
-            totals.stations += 1;
-            totals.credits_cr += u64::from(station.credits_cr);
-            let workers = self.workers(ships, id);
-            totals.ships += workers.len();
-            totals.working += workers.iter().filter(|row| Self::at_work(row)).count();
-        }
-        totals
-    }
-
     /// The detail of `pick`.
     pub(crate) fn detail(
         &self,
@@ -446,7 +296,7 @@ impl StationsReads<'_, '_> {
         match pick {
             None => DetailView::Empty,
             Some(StationPickType::Docked) => self
-                .docked_view(ships, confirming)
+                .docked_view(confirming)
                 .map_or(DetailView::Empty, |view| DetailView::Docked(Box::new(view))),
             Some(StationPickType::Owned(id)) => self
                 .owned_view(id, ships)
@@ -536,14 +386,13 @@ impl StationsReads<'_, '_> {
             slots,
             production_bonuses,
             next_slot_cr,
-            tier: CraftTierType::at_advancement(station.advancement.0),
         })
     }
 
     /// The detail of the docked station the player does not own.
-    fn docked_view(&self, ships: &[ShipRow], confirming: bool) -> Option<DockedView> {
+    fn docked_view(&self, confirming: bool) -> Option<DockedView> {
         let (station, _) = self.docked()?;
-        let (name, _, market, services, stock, board) = self.facts.get(station).ok()?;
+        let (name, _, market) = self.facts.get(station).ok()?;
         let name = name.map_or_else(|| "Station".to_string(), ToString::to_string);
         let now = self.now();
         let stance = match (market, self.stances.as_deref()) {
@@ -579,35 +428,13 @@ impl StationsReads<'_, '_> {
             },
             None => (None, VerbGate::Hidden, false),
         };
-        let jobs = self.open_jobs(board);
-        let yours = ships
-            .iter()
-            .filter(|row| {
-                matches!(
-                    row.kind,
-                    ShipRowKindType::Fleet { .. } | ShipRowKindType::Parked { .. }
-                ) && !row.controlled()
-                    && row.place == name
-                    && row.range.is_empty()
-            })
-            .count();
         Some(DockedView {
             civilization: market.map_or_else(String::new, |market| market.civilization.name()),
             stance,
-            services: services.map_or_else(String::new, |services| services_text(&services.0)),
             price_cr,
             buy: buy.clone(),
             short,
             confirming: confirming && buy == VerbGate::Ready,
-            stock_g: self
-                .items
-                .as_deref()
-                .map_or(0, |items| u64::from(stock.used_g(items))),
-            player_cr,
-            market: stock.stacks().count(),
-            jobs,
-            for_hire: ships.iter().filter(|row| row.job.is_offer()).count(),
-            yours,
             name,
         })
     }

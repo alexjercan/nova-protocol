@@ -48,7 +48,7 @@
 //! | `ammo economics: done` | the same snapshot when the world marks the job done or lost |
 //! | `ammo economics: fight ledger` | per ammo item: start and end pool, rounds consumed, turret rounds fired, rounds lost with a section, rounds stranded in a disabled one, and the unexplained residual |
 //! | `ammo economics: hand-in` | the reward, the credits the player gained and the station paid |
-//! | `ammo economics: market` | the posting station's Trade service, PDC round stock, ask, bid, factors, the pane row's text, the derived replacement cost and the Buy plan |
+//! | `ammo economics: market` | whether the posting station lives, PDC round stock, ask, bid, factors, the pane row's text, the derived replacement cost and the Buy plan |
 //! | `ammo economics: buy` | the Buy's quantity, quoted ask, balances and holds before and after, and the price paid |
 //! | `ammo economics: net` | reward credited, buy paid, rounds bought against rounds consumed, derived full replacement cost |
 //!
@@ -665,11 +665,7 @@ mod economics {
         let station = docked_partner(world, player)
             .expect("ammo economics: the player is docked at the posting station");
         let consumed = world.resource::<AmmoLedger>().consumed_pdc;
-        let trades = station_offers(
-            world.get::<StationServices>(station),
-            world.get::<DerelictShipMarker>(station).is_some(),
-            StationServiceType::Trade,
-        );
+        let trades = world.get::<DerelictShipMarker>(station).is_none();
         let (quote, stock) = quote(world, station);
         let ask = quote.price.ask_cr;
         let items = world.resource::<GameItems>().clone();

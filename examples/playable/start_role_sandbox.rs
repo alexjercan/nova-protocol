@@ -1064,10 +1064,6 @@ mod smoke {
             .expect("start role sandbox: the start station carries its builds")
             .0
             .clone();
-        let offers = world
-            .get::<StationServices>(station)
-            .expect("start role sandbox: the start station carries its services")
-            .offers(StationServiceType::Refit);
         let stock = world
             .get::<ShipInventory>(station)
             .expect("start role sandbox: the start station carries a hold")
@@ -1102,7 +1098,7 @@ mod smoke {
             Ok(pose),
             std::iter::empty(),
             Some(StationPartner {
-                offers,
+                living: true,
                 builds: &builds,
                 stock: &stock,
                 credits_cr: station_cr,

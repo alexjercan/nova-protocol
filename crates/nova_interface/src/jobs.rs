@@ -6,7 +6,7 @@
 //! both.
 //!
 //! - Available: the standing hail offer ([`Encounters::offer`]) first, then,
-//!   docked at a living station that offers Jobs, each offer of its board
+//!   docked at a living station, each offer of its board
 //!   the player neither holds nor completed and whose window has not passed.
 //!   The head names the board's station. Columns: Type (kind icon and name),
 //!   Job, Time left (bar and minutes), Reward.
@@ -140,7 +140,7 @@ use nova_world_base::prelude::{record_merit, PlayerHull};
 
 use self::page::spawn_sections;
 use crate::{
-    hull::StationSite,
+    hull::{StationSite, StationSiteType},
     icons::{InterfaceIcons, JobIconType},
     map::{MapChartMarkType, MapRuntime},
     pane::{ActionCue, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
@@ -423,7 +423,7 @@ fn jobs_partner(
     site: &StationSite,
     q_ids: &Query<&GeneratedBodyId>,
 ) -> Option<(Entity, Entity, GeneratedBodyId)> {
-    let resolved = site.resolve(StationServiceType::Jobs)?;
+    let resolved = site.resolve(StationSiteType::Docked)?;
     let (station, true, _) = resolved.partner? else {
         return None;
     };

@@ -78,7 +78,7 @@ use nova_gameplay::prelude::{
 };
 use nova_scenario::prelude::{
     SectionSource, ShipDesign, ShipIntegrityConfig, ShipPresentationConfig, SpaceshipSectionConfig,
-    StationDesign, StationServiceType, HULL_SECTION_CARGO_G, STATION_COLLAPSE_THRESHOLD,
+    StationDesign, HULL_SECTION_CARGO_G, STATION_COLLAPSE_THRESHOLD,
 };
 use nova_ship::prelude::{
     blocked_exits, box_corners, cube_rotations, derive_link_point_graph, design_envelope,
@@ -209,18 +209,6 @@ const STORAGE_CAP_G: (f32, f32) = (1_000_000.0, 4_000_000.0);
 /// The credits a station trades with at spawn, at advancement 0 and at
 /// advancement 1.
 const CREDITS: (f32, f32) = (10_000.0, 40_000.0);
-
-/// The services every generated station offers. Craft is one at every
-/// advancement: the station's research, not the service, sets what it
-/// crafts.
-const SERVICES: [StationServiceType; 6] = [
-    StationServiceType::Rebuild,
-    StationServiceType::Refit,
-    StationServiceType::Trade,
-    StationServiceType::Storage,
-    StationServiceType::Jobs,
-    StationServiceType::Craft,
-];
 
 /// The shape a generated station is built in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -661,9 +649,9 @@ pub fn generate_station(
     ))
 }
 
-/// The station design `civilization` keeps, built on `layout`: the dock
-/// services with Craft, the research set its civilization generates at its
-/// advancement ([`ShipPartSnapshot::generated_research`]), its advancement
+/// The station design `civilization` keeps, built on `layout`: the
+/// research set its civilization generates at its advancement
+/// ([`ShipPartSnapshot::generated_research`]), its advancement
 /// as the station's, storage and credits that rise with advancement, and an
 /// opening stock that fills a share of the hold, half goods and half the
 /// parts every section the set opens is built from. The parts hold at least
@@ -819,7 +807,6 @@ pub fn generated_station(
     }
     Ok(StationDesign {
         hull: layout.design.clone(),
-        services: SERVICES.to_vec(),
         research: research.0.into_iter().collect(),
         advancement,
         storage_cap_g: lerp(STORAGE_CAP_G, advancement).round() as u32,
@@ -2961,22 +2948,6 @@ mod tests {
             &living,
         )
         .expect("the stock fits")
-    }
-
-    /// Every living station offers Craft with the five dock services, at
-    /// every advancement: the station's research, not the service, gates a
-    /// recipe.
-    #[test]
-    fn every_living_station_offers_craft() {
-        let parts = snapshot();
-        for advancement in [0.0, 0.1, 0.25, 0.5, 1.0] {
-            let offered = tier_station(&parts, advancement, &[], &GameRecipes::default()).services;
-            assert_eq!(offered, SERVICES, "{advancement}");
-            assert!(
-                offered.contains(&StationServiceType::Craft),
-                "{advancement}"
-            );
-        }
     }
 
     /// A station stocks the materials whose recipe it crafts at its tier:

@@ -389,9 +389,7 @@ fn drive_the_second_dock(world: &mut World) {
             &mut second.dock,
             "living, non-Enemy station whose board posts three offers with an Escort",
             |candidate| {
-                eligible.contains(candidate.id)
-                    && candidate.offers_service(StationServiceType::Jobs)
-                    && candidate.not_enemy()
+                eligible.contains(candidate.id) && candidate.living() && candidate.not_enemy()
             },
         ) {
             second.docked = Some(station);

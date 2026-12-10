@@ -3,7 +3,7 @@
 //! A lost section is a section of the player ship's design with no live
 //! section of that id. The Hull view draws it as a dark, see-through block, and its
 //! badge's click picks it: the Section panel shows its head and, only while
-//! the ship is docked with a station that offers Rebuild, the Rebuild block.
+//! the ship is docked with a living station, the Rebuild block.
 //! Away from one, nothing rebuilds the section and no part of it is planned.
 //!
 //! The block is Rebuild over a recipe card of what a rebuild takes (the
@@ -96,6 +96,19 @@ pub(crate) struct LiveSection {
 /// of the player's research.
 pub(crate) type FittingKey = (Entity, CraftTierType, bool, Tick, Tick);
 
+/// Which site a station service reads. Every living station offers every
+/// service; the site rule differs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StationSiteType {
+    /// The root the controlled hull is docked with: Rebuild and Jobs. Never
+    /// the hull itself, so an undocked station rebuilds nothing.
+    Docked,
+    /// The docked root, else the controlled hull itself while it is an
+    /// owned, living station: Refit and Hire. Only in a run that shows
+    /// Refit; it also builds the [`SectionFitting`].
+    Refit,
+}
+
 /// The read-only facts a station service (a rebuild or a refit) is planned
 /// from: the player ship's design and live sections, and the station it is
 /// docked with.
@@ -122,7 +135,6 @@ pub(crate) struct StationSite<'w, 's> {
         'w,
         's,
         (
-            Option<&'static StationServices>,
             Option<&'static StationBuilds>,
             Option<&'static StationAdvancement>,
             Has<DerelictShipMarker>,
@@ -173,9 +185,9 @@ pub(crate) const PARTNER_REACH_MARGIN: f32 = 4.0;
 /// What [`StationSite::resolve`] found: the controlled hull, its design,
 /// its live sections, and its site: the root it is docked with, or for a
 /// refit the hull itself while it is an owned, living station, with whether
-/// that site is a living station offering the service asked about, the
-/// section prototypes it builds and, at a site that offers Refit, what the
-/// player may fit there.
+/// that site is a living station that offers the service asked about, the
+/// section prototypes it builds and, at a Refit site that offers it, what
+/// the player may fit there.
 pub(crate) struct ResolvedSite<'a> {
     pub(crate) player: Entity,
     pub(crate) design: &'a ShipDesignSections,
@@ -183,8 +195,7 @@ pub(crate) struct ResolvedSite<'a> {
     held_codes: Option<&'a ShipSectionCodes>,
     pub(crate) live: Vec<LiveSection>,
     pub(crate) partner: Option<(Entity, bool, &'a [String])>,
-    /// `Some` only when the service asked about is Refit and the site offers
-    /// it.
+    /// `Some` only for a [`StationSiteType::Refit`] site that offers it.
     pub(crate) fitting: Option<Arc<SectionFitting>>,
     /// The controlled hull's port the dock holds by, while it is docked.
     pub(crate) port: Option<Entity>,
@@ -226,8 +237,8 @@ impl ResolvedSite<'_> {
     ) -> Option<StationPartner<'a>> {
         let station_hull = self.own_site();
         self.partner.zip(stock).map(
-            |((_, offers, builds), (stock, credits_cr))| StationPartner {
-                offers,
+            |((_, living, builds), (stock, credits_cr))| StationPartner {
+                living,
                 builds,
                 stock,
                 credits_cr,
@@ -244,33 +255,33 @@ impl StationSite<'_, '_> {
         InterfaceFeatures::shown(self.features.as_deref(), InterfaceFeatureType::Refit)
     }
 
-    /// Whether `site` is a living station that offers `service`
-    /// ([`site_offers`]) in this run, and the section prototypes it builds;
+    /// Whether `site` is a living station ([`site_offers`]) that offers the
+    /// `kind` service in this run, and the section prototypes it builds;
     /// none for a site that is no station.
-    fn offers(&self, site: Entity, service: StationServiceType) -> (bool, &[String]) {
+    fn offers(&self, site: Entity, kind: StationSiteType) -> (bool, &[String]) {
         match self.stations.get(site) {
-            Ok((services, builds, _, derelict, _)) => {
-                let (offers, builds) = site_offers(site, services, builds, derelict, service);
-                let shown = service != StationServiceType::Refit || self.refit_shown();
-                (shown && offers, builds)
+            Ok((builds, _, derelict, _)) => {
+                let (living, builds) = site_offers(site, builds, derelict);
+                let shown = kind != StationSiteType::Refit || self.refit_shown();
+                (shown && living, builds)
             }
             Err(_) => (false, &[][..]),
         }
     }
 
-    /// The site of the controlled hull `player` for `service`: the root it
-    /// is docked with through `docked`, else, for a refit, the hull itself
+    /// The `kind` site of the controlled hull `player`: the root it is
+    /// docked with through `docked`, else, for a refit, the hull itself
     /// while it is an owned, living station.
     fn site(
         &self,
         player: Entity,
         docked: Option<&DockedShip>,
-        service: StationServiceType,
+        kind: StationSiteType,
     ) -> Option<(Entity, bool, &[String])> {
         let site = match docked {
             Some(docked) => docked_site(&self.connections, player, docked),
             None => {
-                let own = service == StationServiceType::Refit
+                let own = kind == StationSiteType::Refit
                     && self
                         .stations
                         .get(player)
@@ -281,32 +292,32 @@ impl StationSite<'_, '_> {
                 player
             }
         };
-        let (offers, builds) = self.offers(site, service);
+        let (offers, builds) = self.offers(site, kind);
         Some((site, offers, builds))
     }
 
-    /// Whether the `service` gate holds: the controlled hull has a design
-    /// and its site is a living station that offers `service`. Reads no
-    /// sections, so a list can ask every frame.
-    pub(crate) fn gate(&self, service: StationServiceType) -> bool {
+    /// Whether the `kind` gate holds: the controlled hull has a design and
+    /// its `kind` site is a living station that offers the service. Reads
+    /// no sections, so a list can ask every frame.
+    pub(crate) fn gate(&self, kind: StationSiteType) -> bool {
         self.player
             .single()
             .ok()
             .filter(|(_, design, ..)| design.is_some())
-            .and_then(|(player, _, docked, ..)| self.site(player, docked, service))
+            .and_then(|(player, _, docked, ..)| self.site(player, docked, kind))
             .is_some_and(|(_, offers, _)| offers)
     }
 
-    /// The controlled hull and its facts for `service`, or `None` when there
-    /// is no controlled hull or it has no design to plan from.
+    /// The controlled hull and its facts at its `kind` site, or `None` when
+    /// there is no controlled hull or it has no design to plan from.
     ///
     /// # Panics
     ///
-    /// For a Refit the site offers, on a station with no
+    /// At a Refit site that offers it, on a station with no
     /// [`StationAdvancement`], which every station root spawns and thaws
     /// with, or with no [`GameResearchTree`] or [`PlayerResearch`]: a
     /// missing one would read as an empty catalogue.
-    pub(crate) fn resolve(&self, service: StationServiceType) -> Option<ResolvedSite<'_>> {
+    pub(crate) fn resolve(&self, kind: StationSiteType) -> Option<ResolvedSite<'_>> {
         let (player, design, docked, children, held_codes) = self.player.single().ok()?;
         let design = design?;
         let live = children
@@ -322,21 +333,21 @@ impl StationSite<'_, '_> {
                 working: !inactive,
             })
             .collect();
-        let partner = self.site(player, docked, service);
+        let partner = self.site(player, docked, kind);
         let fitting = partner
-            .filter(|&(_, offers, _)| offers && service == StationServiceType::Refit)
+            .filter(|&(_, offers, _)| offers && kind == StationSiteType::Refit)
             .map(|(site, ..)| {
-                let Ok((_, _, advancement, _, owned)) = self.stations.get(site) else {
-                    panic!("site {site:?} offers Refit but is no station");
+                let Ok((_, advancement, _, owned)) = self.stations.get(site) else {
+                    panic!("Refit site {site:?} is no station");
                 };
                 let Some(advancement) = advancement else {
-                    panic!("station {site:?} offers Refit but carries no StationAdvancement");
+                    panic!("Refit station {site:?} carries no StationAdvancement");
                 };
                 let Some(tree) = self.tree.as_ref() else {
-                    panic!("station {site:?} offers Refit but there is no GameResearchTree");
+                    panic!("Refit station {site:?} has no GameResearchTree");
                 };
                 let Some(research) = self.research.as_ref() else {
-                    panic!("station {site:?} offers Refit but there is no PlayerResearch");
+                    panic!("Refit station {site:?} has no PlayerResearch");
                 };
                 let tier = CraftTierType::at_advancement(advancement.0);
                 let key = (
@@ -455,7 +466,7 @@ pub(crate) fn rebuild_refusal(
     items: &GameItems,
 ) -> (VerbGate, String) {
     let reason = match refusal {
-        SectionRebuildRefusalType::NoRebuildService
+        SectionRebuildRefusalType::NoRebuildSite
         | SectionRebuildRefusalType::NotBuilt
         | SectionRebuildRefusalType::SectionNotLost => return (VerbGate::Hidden, String::new()),
         SectionRebuildRefusalType::Unanchored => "No mount".to_string(),
@@ -539,7 +550,7 @@ pub(crate) fn update_hull_rebuild_card(
         return;
     }
     let resolved = site
-        .resolve(StationServiceType::Rebuild)
+        .resolve(StationSiteType::Docked)
         .filter(|_| subject.0 == HullSubjectType::Player);
     if let Some(picked) = runtime.selected_lost.as_deref() {
         let lost = resolved

@@ -3,11 +3,9 @@
 //!
 //! The page splits into the list panel and the detail of its picked row.
 //! The list holds the docked station first, owned or not, with a `Docked`
-//! tag, then every other owned station with an `Owned` tag: its ships, its
-//! cargo fill and its balance, red while it is short of a fee it owes. Under
-//! the list, Totals sum the owned stations. A click picks a row
-//! ([`StationsRuntime::picked`]); a row no longer listed hands the pick to
-//! the first.
+//! tag, then every other owned station with an `Owned` tag: the name and its
+//! tags only. A click picks a row ([`StationsRuntime::picked`]); a row no
+//! longer listed hands the pick to the first.
 //!
 //! An owned station's detail is a hub (`detail`):
 //!
@@ -17,30 +15,32 @@
 //!   Beside it, Switch, while the station lives and is together with the
 //!   hull the player controls: the control moves to it
 //!   ([`ShipSwitchCommand`](crate::deals::ShipSwitchCommand)) and the ship
-//!   left parks in place at it. Under them, its Credits, Cargo, Ships,
-//!   Production running and its own Craft tier, from its advancement; the
-//!   Production figure's tooltip names each research bonus that changes a
-//!   slot's batch time.
+//!   left parks in place at it.
 //! - Credits: both balances, one amount and In / Out
 //!   ([`StationLedgerCommand::Transfer`]), which works from anywhere. The
 //!   amount's top is the larger balance; a side that cannot pay turns red
 //!   and its verb disables (`credits`).
-//! - Production: each slot's number, recipe, state and a Blocked slot's
-//!   missing input; Show in Production opens the Production pane on the
-//!   station's slots, where a slot's recipe is picked. Buy slot buys one
-//!   more at the price table's next price from the player ship's balance
-//!   ([`StationLedgerCommand::BuySlot`]), from anywhere, with no limit on
-//!   the count; it disables while the player is short and hides once the
-//!   price does not fit in a `u32` of credits.
+//! - Production: the Production pane's `#`, `Recipe` and `State` columns,
+//!   with a Blocked slot's missing input as an unlabeled continuation of
+//!   its State. The header counts the running slots, and its tooltip names
+//!   each research bonus that changes a slot's batch time. Show in
+//!   Production opens the Production pane on the station's slots, where a slot's recipe is picked. The `+` row
+//!   under the slots buys one more at the price table's next price from the
+//!   player ship's balance ([`StationLedgerCommand::BuySlot`]), from
+//!   anywhere, with no limit on the count; it disables with its price red
+//!   while the player is short and hides once the price does not fit in a
+//!   `u32` of credits.
 //! - Inventory: the cargo fill and the heaviest stacks; Show in Inventory
 //!   opens the Inventory pane while docked there.
 //! - Ships: each of its workers with its state and fee per run; Show in
 //!   Ships opens the Ships pane with the station picked.
 //!
-//! The docked station the player does not own shows its civilization and
-//! services, Buy station while a civilization sells it, and Open in: its
-//! market, its jobs, its offers and the player's ships there, each opening
-//! the pane that owns it.
+//! The docked station the player does not own shows its name, Docked, its
+//! civilization and stance, and while a civilization sells it, Buy station
+//! with the price beside it, red while the player is short. Buy station
+//! asks in place: Cancel, red, takes its box and Confirm, green, stands
+//! beside it, with the price kept (`crate::deals::station_buy`). Every
+//! living station offers every service, so the detail lists none.
 //!
 //! The books of every owned station settle on read: each time the pane
 //! opens and each time the pick changes.
@@ -85,8 +85,7 @@ use crate::{
 pub mod prelude {
     pub use super::{
         detail::{
-            STATIONS_BUY_SLOT, STATIONS_CREDITS, STATIONS_IN, STATIONS_OPEN_FOR_HIRE,
-            STATIONS_OPEN_JOBS, STATIONS_OPEN_MARKET, STATIONS_OPEN_YOURS, STATIONS_OUT,
+            STATIONS_BUY_SLOT, STATIONS_CREDITS, STATIONS_IN, STATIONS_OUT,
             STATIONS_SHOW_INVENTORY, STATIONS_SHOW_ON_MAP, STATIONS_SHOW_PRODUCTION,
             STATIONS_SHOW_SHIPS, STATIONS_SWITCH,
         },
@@ -115,14 +114,13 @@ pub struct StationsRuntime {
     pub(crate) view: StationsView,
 }
 
-/// The list, the totals and the detail, as last built.
+/// The list and the detail, as last built.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct StationsView {
     /// The body the parts were built into: a body rebuilt in one frame
     /// (a pane set again) holds none of them.
     pub(crate) body: Option<Entity>,
     pub(crate) rows: Option<(Vec<StationRowView>, Option<StationPickType>)>,
-    pub(crate) totals: Option<TotalsView>,
     pub(crate) detail: Option<DetailView>,
 }
 
@@ -137,10 +135,6 @@ pub(crate) struct StationsHead;
 /// The list's rows container.
 #[derive(Component)]
 pub(crate) struct StationsList;
-
-/// The Totals block's rows.
-#[derive(Component)]
-pub(crate) struct StationsTotals;
 
 /// The detail panel.
 #[derive(Component)]
@@ -188,16 +182,6 @@ pub(crate) fn stations_body(body: &mut ChildSpawnerCommands) {
                         ScrollPosition::default(),
                         Hovered::default(),
                     ));
-                    panel.spawn(block()).with_children(|block| {
-                        block.spawn(block_header("Totals", ""));
-                        block.spawn((
-                            StationsTotals,
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                ..default()
-                            },
-                        ));
-                    });
                 });
             split.spawn((
                 StationsDetail,
@@ -232,7 +216,6 @@ pub(crate) fn update_stations_view(
     mut q_parts: ParamSet<(
         Query<Entity, With<StationsHead>>,
         Query<Entity, With<StationsList>>,
-        Query<Entity, With<StationsTotals>>,
         Query<Entity, With<StationsDetail>>,
     )>,
     mut was_open: Local<bool>,
@@ -251,7 +234,7 @@ pub(crate) fn update_stations_view(
         };
     }
     let ships = reads.ships.rows();
-    let rows = reads.rows(&ships);
+    let rows = reads.rows();
     let picked = runtime
         .picked
         .clone()
@@ -269,7 +252,6 @@ pub(crate) fn update_stations_view(
     }
     *was_open = open;
     runtime.picked.clone_from(&picked);
-    let totals = reads.totals(&ships);
     let detail = reads.detail(picked.as_ref(), &ships, deals.confirm_buy);
     let listed = (rows, picked);
     if runtime.view.rows.as_ref() != Some(&listed) {
@@ -282,15 +264,6 @@ pub(crate) fn update_stations_view(
             });
         }
         runtime.view.rows = Some(listed);
-    }
-    if runtime.view.totals.as_ref() != Some(&totals) {
-        if let Ok(container) = q_parts.p2().single() {
-            commands.entity(container).despawn_children();
-            commands
-                .entity(container)
-                .with_children(|kv| spawn_totals(kv, &totals));
-        }
-        runtime.view.totals = Some(totals);
     }
     // A rebuild would drop a name typed into the shown station's title.
     let same_station = match (runtime.view.detail.as_ref(), &detail) {
@@ -306,7 +279,7 @@ pub(crate) fn update_stations_view(
             };
             runtime.amount = runtime.amount.min(picker.max());
         }
-        if let Ok(panel) = q_parts.p3().single() {
+        if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
             let amount = runtime.amount;
             commands
@@ -317,7 +290,7 @@ pub(crate) fn update_stations_view(
     }
 }
 
-/// One list row: the name and its tags, then its figures.
+/// One list row: the name and its tags.
 fn spawn_station_row(list: &mut ChildSpawnerCommands, row: &StationRowView, picked: bool) {
     let mut tags = Vec::new();
     if row.docked {
@@ -344,28 +317,8 @@ fn spawn_station_row(list: &mut ChildSpawnerCommands, row: &StationRowView, pick
     entity.with_children(|cells| {
         cells.spawn(list_row_lines()).with_children(|lines| {
             lines.spawn(list_row_title(&row.name, tags));
-            lines.spawn(list_row_figures(row.line.clone()));
         });
     });
-}
-
-/// The Totals rows.
-fn spawn_totals(kv: &mut ChildSpawnerCommands, totals: &TotalsView) {
-    spawn_kv(
-        kv,
-        "Stations",
-        text(totals.stations.to_string(), TextRole::Value),
-    );
-    spawn_kv(
-        kv,
-        "Ships at work",
-        value_unit(totals.working.to_string(), &format!("/ {}", totals.ships)),
-    );
-    spawn_kv(
-        kv,
-        "Station credits",
-        value_unit(cr_digits(totals.credits_cr), "cr"),
-    );
 }
 
 /// Pick the clicked row.

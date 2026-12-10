@@ -366,7 +366,7 @@ mod tests {
     use nova_events::prelude::{Meters, SectorCoord};
     use nova_gameplay::prelude::{
         DamageMarks, ShipInventory, StationAdvancement, StationKeptPort, StationResearch,
-        StationServices, StationStorage,
+        StationStorage,
     };
     use nova_scenario::prelude::{freeze_station, spaceship_scenario_object, SpaceshipConfig};
     use nova_ship::prelude::{RcsBudget, StationPdcReserve, StationPost};
@@ -418,7 +418,6 @@ mod tests {
                 StationPost::Fixed {
                     position: Vec3::ZERO,
                 },
-                StationServices(Vec::new()),
                 StationResearch::default(),
                 StationAdvancement(0.0),
                 StationKeptPort("port".to_string()),

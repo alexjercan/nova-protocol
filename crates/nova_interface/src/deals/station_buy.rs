@@ -6,9 +6,9 @@
 //! button, disabled with the price painted Danger while the balance is
 //! short. A station a civilization sells to its allies only shows a
 //! disabled Buy station beside an `ALLIES ONLY` tag. A click raises a
-//! [`StationBuyCommand`] on the second press: the first arms the buy, the
-//! button reads `Confirm` in the danger variant beside Cancel, and a line
-//! under them reads `Buy station?` (see [`DealsRuntime::confirm_buy`]).
+//! [`StationBuyCommand`] on the second press: the first arms the buy, a red
+//! Cancel takes Buy's box and a green Confirm stands beside it (see
+//! [`DealsRuntime::confirm_buy`]).
 //! [`apply_station_buy_commands`] plans it with [`plan_station_buy`],
 //! charges the price as a `StationBuy` credit change, queues one
 //! `StationBought` report and makes the station the player's
@@ -31,14 +31,11 @@ use crate::pane::{ActionOutcomeType, InterfacePaneType};
 pub const STATION_BUY_BUTTON: &str = "StationBuy";
 
 /// The name of the Cancel button the armed Buy draws where Buy was.
-pub(crate) const STATION_BUY_CANCEL_BUTTON: &str = "StationBuyCancel";
+pub const STATION_BUY_CANCEL_BUTTON: &str = "StationBuyCancel";
 
 /// The width of the box Buy station stands in; Cancel fills it while the
 /// buy is armed, so the second press of a double click lands on Cancel.
 pub(crate) const BUY_BOX_PX: f32 = 96.0;
-
-/// The name of the question line the armed Buy button draws under it.
-pub const STATION_BUY_ASK: &str = "StationBuyAsk";
 
 /// A request to buy the docked station, raised by the Stations pane's Buy
 /// station button.

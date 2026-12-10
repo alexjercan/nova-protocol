@@ -29,8 +29,8 @@
 //!    OUTPOST's slot: its table lists Steel and the other T2 and T3 recipes
 //!    muted, with the tier chip, and they take no click;
 //! 4. on the Stations tab HOME's Production block lists the slots, Show in
-//!    Production comes back with HOME's slots only, and Buy slot buys slot 4
-//!    and stays up for slot 5 at 35,000 cr;
+//!    Production comes back with HOME's slots only, and the `+` row buys
+//!    slot 4 on one press and stays up for slot 5 at 35,000 cr;
 //! 5. in Production the `+` row under HOME's slots arms the buy of slot 5:
 //!    the detail shows its price, your balance, Cancel and Confirm, and
 //!    nothing is spent. `Esc`, Cancel or any other button cancels it;
@@ -44,8 +44,14 @@
 //! walk waits for the slots, checks the rows and the filters, picks a recipe
 //! for the empty slot and checks that its name and Stop replace the table,
 //! Stops it and checks that the table comes back, checks that the Blocked
-//! slot shows its name and Stop and no table, buys HOME's fourth slot from the Stations tab, checks
-//! that Buy slot stays up for the fifth at the list's last step on, clicks
+//! slot shows its name and Stop and no table. On the Stations tab it checks
+//! that HOME's Production block lists Running Graphite, Blocked Torpedo with
+//! its missing Steel, Empty slot 3 and the `+` row at slot 4's price, and
+//! shoots `production-stations.png`; with the balance one credit short it
+//! checks that the `+` row takes no press and shoots
+//! `production-stations-short.png`; with the balance back it buys HOME's
+//! fourth slot from the `+` row, checks
+//! that the `+` row stays up for the fifth at the list's last step on, clicks
 //! HOME's `+` row and checks that it arms the buy and spends nothing
 //! (`production-buy-armed.png`), cancels it with `Esc`, arms it again and
 //! Confirms, checks that HOME has five slots, then double-presses the `+`
@@ -227,7 +233,8 @@ mod smoke {
                 PRODUCTION_STATE_PREFIX, PRODUCTION_STOP,
             },
             stations::prelude::{
-                StationPickType, StationsRuntime, STATIONS_BUY_SLOT, STATIONS_SHOW_PRODUCTION,
+                StationPickType, StationsRuntime, STATIONS_BUY_SLOT, STATIONS_DETAIL,
+                STATIONS_SHOW_PRODUCTION,
             },
         },
     };
@@ -254,12 +261,18 @@ mod smoke {
     const PICKER_HARDWARE_SHOT: &str = "production-picker-hardware.png";
     const PICKER_PHOSPHOR_SHOT: &str = "production-picker.png";
     const ARMED_SHOT: &str = "production-buy-armed.png";
+    const STATIONS_SHOT: &str = "production-stations.png";
+    const STATIONS_SHORT_SHOT: &str = "production-stations-short.png";
     /// The longer recipe the head round runs in HOME's empty slot, by name
     /// and by id.
     const LONG_RECIPE: &str = "Research pack";
     const LONG_RECIPE_ID: &str = "base/research_pack";
     /// The T2 recipe that T1 OUTPOST, with no research for it, leaves locked.
     const LOCKED_RECIPE: &str = "base/steel";
+
+    /// The player's balance while the walk sets it short.
+    #[derive(Resource)]
+    struct HeldCredits(u32);
 
     /// The left edges of the detail head's station cell, its tag, the state
     /// cell and its chip, by theme, as the theme's first head laid them out.
@@ -332,6 +345,60 @@ mod smoke {
             }
         }
         out
+    }
+
+    /// Set the player's balance to `credits_cr`.
+    fn set_player_credits(world: &mut World, credits_cr: u32) {
+        let player = staged(world, station_void::PLAYER_ID)
+            .expect("production_sandbox: the player is staged");
+        world
+            .get_mut::<ShipCredits>(player)
+            .expect("production_sandbox: the player has a balance")
+            .0 = credits_cr;
+    }
+
+    /// The Stations detail of HOME: the Production pane's columns, Running
+    /// Graphite, Blocked Torpedo with Steel beside its state, Empty slot 3,
+    /// then the `+` row for slot 4 at its price.
+    fn assert_the_stations_production(world: &mut World) {
+        let texts = texts_under(world, STATIONS_DETAIL);
+        let price = world
+            .resource::<GamePriceTable>()
+            .0
+            .stations
+            .next_slot_price_cr(3)
+            .expect("production_sandbox: slot 4 has a price");
+        for word in [
+            "#",
+            "Recipe",
+            "State",
+            "Graphite",
+            "Running",
+            "Torpedo",
+            "Blocked",
+            "Empty",
+            "+",
+            "Buy slot 4",
+        ] {
+            assert!(
+                texts.iter().any(|text| text == word),
+                "production_sandbox: the Stations Production block shows '{word}': {texts:?}"
+            );
+        }
+        assert!(
+            texts.iter().any(|text| text.contains("Steel")),
+            "production_sandbox: the Blocked row names its missing Steel: {texts:?}"
+        );
+        assert!(
+            texts
+                .iter()
+                .any(|text| text == &cr_digits(u64::from(price))),
+            "production_sandbox: the + row shows the {price} cr price: {texts:?}"
+        );
+        info!(
+            "production_sandbox: PASS the Stations Production block lists Running, Blocked and \
+             the + row at {price} cr"
+        );
     }
 
     /// The button named `name` is up and live.
@@ -958,13 +1025,82 @@ mod smoke {
             .until(ui_node_present(STATIONS_BUY_SLOT))
             .deadline(BEAT_SECS)
             .add()
+            .step("production sandbox: Stations in the Phosphor theme")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = PHOSPHOR_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+            .step("production sandbox: check HOME's Stations Production block and shoot")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    live(world, STATIONS_BUY_SLOT),
+                    "production_sandbox: the + row takes a press while the player can pay"
+                );
+                assert_the_stations_production(world);
+                shoot(world, STATIONS_SHOT);
+            })
+            .until(shot_written(STATIONS_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("production sandbox: set the balance one credit short of slot 4")
+            .on_enter(|world: &mut World| {
+                let credits_cr = ships_stations_void::player_credits(world);
+                world.insert_resource(HeldCredits(credits_cr));
+                let price = world
+                    .resource::<GamePriceTable>()
+                    .0
+                    .stations
+                    .next_slot_price_cr(3)
+                    .expect("production_sandbox: slot 4 has a price");
+                set_player_credits(world, price - 1);
+            })
+            .until(when(|world| {
+                world
+                    .try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
+                    .is_some_and(|mut rows| {
+                        rows.iter(world)
+                            .any(|(name, disabled)| name.as_str() == STATIONS_BUY_SLOT && disabled)
+                    })
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: settle the short + row")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: shoot the short + row")
+            .on_enter(|world: &mut World| shoot(world, STATIONS_SHORT_SHOT))
+            .until(shot_written(STATIONS_SHORT_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("production sandbox: set the balance back and the Hardware theme")
+            .on_enter(|world: &mut World| {
+                let held = world
+                    .remove_resource::<HeldCredits>()
+                    .expect("production_sandbox: the balance was held");
+                set_player_credits(world, held.0);
+                world.resource_mut::<SelectedUiTheme>().0 = HARDWARE_THEME_ID.to_string();
+            })
+            .until(when(|world| {
+                world
+                    .try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()
+                    .is_some_and(|mut rows| {
+                        rows.iter(world)
+                            .any(|(name, disabled)| name.as_str() == STATIONS_BUY_SLOT && !disabled)
+                    })
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: settle the Hardware theme")
+            .until(frames(THEME_FRAMES))
+            .add()
             .click_named(
                 "production sandbox: buy HOME's fourth slot",
                 STATIONS_BUY_SLOT,
                 when(|world| books(world, HOME_ID).is_some_and(|books| books.slots.len() == 4)),
                 BEAT_SECS,
             )
-            .step("production sandbox: Buy slot stays past the list")
+            .step("production sandbox: the + row stays past the list")
             .until(ui_node_present(STATIONS_BUY_SLOT))
             .deadline(BEAT_SECS)
             .add()
@@ -976,7 +1112,7 @@ mod smoke {
                     Some(35_000),
                     "production_sandbox: past the list a slot adds the last step"
                 );
-                info!("production_sandbox: PASS Buy slot stays up for slot 5 at 35,000 cr");
+                info!("production_sandbox: PASS the + row stays up for slot 5 at 35,000 cr");
             })
             .until(frames(1))
             .add()
@@ -998,7 +1134,7 @@ mod smoke {
                     "production_sandbox: Show in Production lists HOME's four slots only"
                 );
                 info!(
-                    "production_sandbox: PASS Buy slot buys slot 4 and Show in Production lists \
+                    "production_sandbox: PASS the + row buys slot 4 and Show in Production lists \
                      HOME's slots"
                 );
             })

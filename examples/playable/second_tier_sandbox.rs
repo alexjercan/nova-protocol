@@ -505,13 +505,6 @@ mod smoke {
             "second_tier_sandbox: the player starts docked at the yard"
         );
         station_void::assert_at_rest(world, player, yard);
-        let services = world
-            .get::<StationServices>(yard)
-            .expect("second_tier_sandbox: a station root carries its services");
-        assert!(
-            services.0.contains(&StationServiceType::Refit),
-            "second_tier_sandbox: the yard must offer Refit: {services:?}"
-        );
         let builds = world
             .get::<StationBuilds>(yard)
             .expect("second_tier_sandbox: a station root carries its build list")

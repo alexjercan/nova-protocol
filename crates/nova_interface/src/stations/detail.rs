@@ -1,7 +1,8 @@
 //! The Stations pane's detail panel: an owned station's hub, or the docked
 //! station the player does not own, and their verbs.
 
-use bevy::{prelude::*, ui_widgets::Activate};
+use bevy::{prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
+use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{prelude::*, theme::UiColorType};
@@ -12,7 +13,7 @@ use super::{
 };
 use crate::{
     deals::{
-        on_station_buy_button, ShipSwitchCommand, BUY_BOX_PX, STATION_BUY_ASK, STATION_BUY_BUTTON,
+        on_station_buy_button, ShipSwitchCommand, BUY_BOX_PX, STATION_BUY_BUTTON,
         STATION_BUY_CANCEL_BUTTON,
     },
     icons::InterfaceIcons,
@@ -33,7 +34,7 @@ pub const STATIONS_IN: &str = "StationsIn";
 pub const STATIONS_OUT: &str = "StationsOut";
 /// The name of the Production block's Show in Production.
 pub const STATIONS_SHOW_PRODUCTION: &str = "StationsShowProduction";
-/// The name of the Production block's Buy slot.
+/// The name of the Production table's `+` row, which buys the next slot.
 pub const STATIONS_BUY_SLOT: &str = "StationsBuySlot";
 /// The name of the Inventory block's Show in Inventory.
 pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
@@ -43,14 +44,6 @@ pub const STATIONS_SHOW_SHIPS: &str = "StationsShowShips";
 pub const STATIONS_SHOW_ON_MAP: &str = "StationsShowOnMap";
 /// The name of the head's Switch to the station's helm.
 pub const STATIONS_SWITCH: &str = "StationsSwitch";
-/// The name of the Open in Market row's verb.
-pub const STATIONS_OPEN_MARKET: &str = "StationsOpenMarket";
-/// The name of the Open in Jobs here row's verb.
-pub const STATIONS_OPEN_JOBS: &str = "StationsOpenJobs";
-/// The name of the Open in For hire row's verb.
-pub const STATIONS_OPEN_FOR_HIRE: &str = "StationsOpenForHire";
-/// The name of the Open in Your ships here row's verb.
-pub const STATIONS_OPEN_YOURS: &str = "StationsOpenYours";
 
 /// The width of a Credits amount field: a balance runs to eight figures.
 const CREDITS_FIELD_W: f32 = 96.0;
@@ -62,12 +55,13 @@ const FILL_BAR_W: f32 = 90.0;
 /// name ends in an ellipsis.
 const HEAD_NAME_W: f32 = 320.0;
 
-/// The Production rows' columns: slot, item, state, a Blocked slot's cause.
+/// The Production rows' columns: slot, recipe, state, a Blocked slot's
+/// cause. The `+` row puts the next slot's price in State.
 const PRODUCTION_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("", ColumnWidthType::Px(22.0)),
-    TableColumn::new("Item", ColumnWidthType::Share(1.0)),
+    TableColumn::new("#", ColumnWidthType::Px(22.0)),
+    TableColumn::new("Recipe", ColumnWidthType::Share(1.0)),
     TableColumn::new("State", ColumnWidthType::Px(90.0)),
-    TableColumn::new("Missing", ColumnWidthType::Px(110.0)),
+    TableColumn::new("", ColumnWidthType::Px(110.0)),
 ];
 
 /// The Ships rows' columns: ship, state, fee per run.
@@ -82,13 +76,6 @@ const STOCK_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Item", ColumnWidthType::Share(1.0)),
     TableColumn::new("Have", ColumnWidthType::Px(64.0)).end(),
     TableColumn::new("Weight", ColumnWidthType::Px(84.0)).end(),
-];
-
-/// The Open in rows' columns: what, how many, the verb.
-const OPEN_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("", ColumnWidthType::Share(1.0)),
-    TableColumn::new("", ColumnWidthType::Px(64.0)).end(),
-    TableColumn::new("", ColumnWidthType::Px(110.0)).end(),
 ];
 
 /// Marks the Credits amount row.
@@ -122,15 +109,6 @@ pub(crate) fn spawn_detail(
     }
 }
 
-/// The column the detail's key values stack in.
-fn kv_list() -> Node {
-    Node {
-        flex_direction: FlexDirection::Column,
-        flex_shrink: 0.0,
-        ..default()
-    }
-}
-
 /// The press cue of a verb whose action reports no result: the interface
 /// click. [`gated_verb`] leaves the cue to the handler.
 type Click<'w, 's> = (Option<Res<'w, SoundBank<UiSfx>>>, Commands<'w, 's>);
@@ -150,8 +128,8 @@ fn open_pane(
     }
 }
 
-/// An owned station's hub: the head, the stats, then Credits, Production,
-/// Inventory and Ships.
+/// An owned station's hub: the head, then Credits, Production, Inventory
+/// and Ships.
 fn spawn_owned(
     panel: &mut ChildSpawnerCommands,
     view: &OwnedView,
@@ -159,36 +137,6 @@ fn spawn_owned(
     icons: &InterfaceIcons,
 ) {
     spawn_owned_head(panel, view);
-    let running = view
-        .slots
-        .iter()
-        .filter(|row| row.state == SlotStateType::Running)
-        .count();
-    let (used, capacity) = view.hold_g;
-    panel.spawn(stat_row()).with_children(|stats| {
-        stats.spawn(stat(
-            "Credits",
-            cr_digits(u64::from(view.credits_cr)),
-            "cr",
-            false,
-        ));
-        stats.spawn(stat(
-            "Cargo",
-            tonnes(used),
-            &format!("/ {} t", tonnes(capacity)),
-            false,
-        ));
-        stats.spawn(stat("Ships", view.ships.len().to_string(), "", false));
-        stats
-            .spawn(stat(
-                "Production",
-                running.to_string(),
-                &format!("/ {} running", view.slots.len()),
-                false,
-            ))
-            .insert(hint(production_bonus_tip(view)));
-        stats.spawn(stat("Craft tier", view.tier.tag(), "", false));
-    });
     spawn_credits(panel, view, amount);
     spawn_production(panel, view, icons);
     spawn_inventory(panel, view, icons);
@@ -289,7 +237,7 @@ fn hint(text: String) -> (Tooltip, Pickable) {
     )
 }
 
-/// The Production stat's tooltip: each research bonus that changes a
+/// The Production running count's tooltip: each research bonus that changes a
 /// slot's batch time, or none.
 fn production_bonus_tip(view: &OwnedView) -> String {
     view.production_bonuses
@@ -432,12 +380,29 @@ pub(crate) fn sync_station_credits(
     }
 }
 
-/// Production: each slot's recipe and state, Show in Production, and the
-/// next slot's Buy while its price fits in a `u32` of credits.
+/// Production: how many slots run, Show in Production, each slot's recipe
+/// and state, and the next slot's `+` row while its price fits in a `u32` of
+/// credits.
 fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &InterfaceIcons) {
     let station = view.id.clone();
+    let running = view
+        .slots
+        .iter()
+        .filter(|row| row.state == SlotStateType::Running)
+        .count();
     panel.spawn(block()).with_children(|block| {
         spawn_block_header(block, "Production", "", |slot| {
+            slot.spawn((
+                Node {
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                hint(production_bonus_tip(view)),
+            ))
+            .with_child(dim_line(format!(
+                "{running} / {} running",
+                view.slots.len()
+            )));
             let station = station.clone();
             gated_verb(
                 slot,
@@ -490,45 +455,61 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                     ));
                 });
             }
+            if let Some(price) = view.next_slot_cr {
+                spawn_buy_slot_row(table, view, station.clone(), price);
+            }
         });
-        let Some(price) = view.next_slot_cr else {
-            return;
-        };
-        block
-            .spawn(Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                column_gap: px(metrics::GAP),
-                flex_shrink: 0.0,
-                ..default()
-            })
-            .with_children(|line| {
-                line.spawn(head_label(&format!("Slot {}", view.slots.len() + 1)));
-                let gate = if view.player_cr >= price {
-                    VerbGate::Ready
-                } else {
-                    VerbGate::Disabled
-                };
-                gated_verb(
-                    line,
-                    STATIONS_BUY_SLOT.to_string(),
-                    ButtonSpec::row(format!("Buy slot {} cr", cr_digits(u64::from(price)))),
-                    gate,
-                )
-                .observe(
-                    move |_activate: On<Activate>,
-                          mut writer: MessageWriter<StationLedgerCommand>,
-                          cue: Click| {
-                        writer.write(StationLedgerCommand::BuySlot {
-                            station: station.clone(),
-                            price_cr: price,
-                        });
-                        click(cue);
-                    },
-                );
-            });
     });
+}
+
+/// The `+` row: the next slot's number and its price, which one press buys.
+/// A price the player cannot pay is red, and the row is dim and takes no
+/// press.
+fn spawn_buy_slot_row(
+    table: &mut ChildSpawnerCommands,
+    view: &OwnedView,
+    station: GeneratedBodyId,
+    price: u32,
+) {
+    let cols = PRODUCTION_COLUMNS;
+    let short = view.player_cr < price;
+    let mut entity = table.spawn((Name::new(STATIONS_BUY_SLOT), table_row()));
+    entity.with_children(|cells| {
+        cells
+            .spawn(table_cell(&cols[0]))
+            .with_child(cell_text("+", CellInkType::Body));
+        cells.spawn(table_cell(&cols[1])).with_child(cell_text(
+            format!("Buy slot {}", view.slots.len() + 1),
+            CellInkType::Body,
+        ));
+        cells
+            .spawn(table_cell(&cols[2]))
+            .with_child(value_unit_toned(
+                cr_digits(u64::from(price)),
+                "cr",
+                if short {
+                    UiColorType::Danger
+                } else {
+                    UiColorType::TextBody
+                },
+            ));
+        cells.spawn(table_cell(&cols[3]));
+    });
+    if short {
+        entity.insert((TableRow { muted: true }, InteractionDisabled));
+        return;
+    }
+    entity.observe(
+        move |_activate: On<Activate>,
+              mut writer: MessageWriter<StationLedgerCommand>,
+              cue: Click| {
+            writer.write(StationLedgerCommand::BuySlot {
+                station: station.clone(),
+                price_cr: price,
+            });
+            click(cue);
+        },
+    );
 }
 
 /// Inventory: the cargo fill and the heaviest stacks.
@@ -673,8 +654,9 @@ fn spawn_ships(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
     });
 }
 
-/// The docked station the player does not own: the head, its stats, Buy
-/// station and Open in.
+/// The docked station the player does not own: the head, then Buy station
+/// at its price while a civilization sells it. The first press arms the buy:
+/// Cancel takes Buy's box, and Confirm stands beside it.
 fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
     panel
         .spawn(detail_head(&view.name, ""))
@@ -688,129 +670,43 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
                 head.spawn(tag(word, tone));
             }
         });
-    panel.spawn(stat_row()).with_children(|stats| {
-        stats.spawn(stat("Services", view.services.clone(), "", false));
-        if let Some(price) = view.price_cr {
-            stats.spawn(stat("Station price", cr_digits(price), "cr", view.short));
-        }
-    });
-    if let Some(price) = view.price_cr {
-        panel.spawn(block()).with_children(|block| {
-            block.spawn(block_header("Buy station", ""));
-            block.spawn(kv_list()).with_children(|kv| {
-                spawn_kv(kv, "Price", value_unit(cr_digits(price), "cr")).insert(Short(view.short));
-                spawn_kv(
-                    kv,
-                    "Comes with",
-                    value_unit(tonnes(view.stock_g), "t stock"),
-                );
-                spawn_kv(
-                    kv,
-                    "You have",
-                    value_unit(cr_digits(u64::from(view.player_cr)), "cr"),
-                );
-            });
-            block
-                .spawn(control_row(JustifyContent::FlexStart))
-                .with_children(|line| {
-                    if view.confirming {
-                        // Cancel takes the whole box Buy had, so the second
-                        // press of a double click lands on it, not on
-                        // Confirm. Any button but Buy disarms, so it needs no
-                        // handler of its own.
-                        line.spawn(Node {
-                            width: px(BUY_BOX_PX),
-                            flex_shrink: 0.0,
-                            ..default()
-                        })
-                        .with_children(|slot| {
-                            slot.spawn((
-                                Name::new(STATION_BUY_CANCEL_BUTTON),
-                                button(ButtonSpec::control("Cancel").fill()),
-                                ButtonCueType::Back,
-                            ));
-                        });
-                        line.spawn((
-                            Name::new(STATION_BUY_BUTTON),
-                            button(ButtonSpec::control("Confirm").danger()),
-                            ButtonCueType::Owned,
-                        ))
-                        .observe(on_station_buy_button);
-                    } else {
-                        gated_verb(
-                            line,
-                            STATION_BUY_BUTTON.to_string(),
-                            ButtonSpec::control("Buy station").primary(),
-                            view.buy.clone(),
-                        )
-                        .observe(on_station_buy_button);
-                    }
-                });
+    let Some(price) = view.price_cr else {
+        return;
+    };
+    panel
+        .spawn(control_row(JustifyContent::FlexStart))
+        .with_children(|line| {
             if view.confirming {
-                block.spawn((
-                    Name::new(STATION_BUY_ASK),
-                    text("Buy station?", TextRole::Body),
-                ));
-            }
-        });
-    }
-    panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Open in", ""));
-        let cols = OPEN_COLUMNS;
-        let rows: [(&str, usize, &str, &str); 4] = [
-            ("Market", view.market, "Inventory", STATIONS_OPEN_MARKET),
-            ("Jobs here", view.jobs, "Jobs", STATIONS_OPEN_JOBS),
-            ("For hire", view.for_hire, "Ships", STATIONS_OPEN_FOR_HIRE),
-            ("Your ships here", view.yours, "Ships", STATIONS_OPEN_YOURS),
-        ];
-        for (label, count, verb, name) in rows {
-            let mut row = block.spawn(table_row());
-            if count == 0 {
-                row.insert(TableRow { muted: true });
-            }
-            row.with_children(|cells| {
-                cells
-                    .spawn(table_cell(&cols[0]))
-                    .with_child(cell_text(label, CellInkType::Body));
-                cells
-                    .spawn(table_cell(&cols[1]))
-                    .with_child(cell_text(count.to_string(), CellInkType::Body));
-                cells.spawn(table_cell(&cols[2])).with_children(|cell| {
-                    let gate = if count == 0 {
-                        VerbGate::Disabled
-                    } else {
-                        VerbGate::Ready
-                    };
-                    let mut verb = gated_verb(cell, name.to_string(), ButtonSpec::row(verb), gate);
-                    match name {
-                        STATIONS_OPEN_MARKET => {
-                            verb.observe(open_pane(InterfacePaneType::Inventory));
-                        }
-                        STATIONS_OPEN_JOBS => {
-                            verb.observe(open_pane(InterfacePaneType::Jobs));
-                        }
-                        _ => {
-                            // Your ships here counts fleet ships and parked
-                            // hulls, and a parked hull has no job: All shows both.
-                            let job = if name == STATIONS_OPEN_FOR_HIRE {
-                                ShipJobFilterType::ForHire
-                            } else {
-                                ShipJobFilterType::All
-                            };
-                            verb.observe(
-                                move |_activate: On<Activate>,
-                                      mut ships: ResMut<ShipsRuntime>,
-                                      mut pane: ResMut<InterfacePaneType>,
-                                      cue: Click| {
-                                    ships.show(job, None);
-                                    *pane = InterfacePaneType::Ships;
-                                    click(cue);
-                                },
-                            );
-                        }
-                    }
+                // Cancel takes the whole box Buy had, so the second press of
+                // a double click lands on it, not on Confirm. Any button but
+                // Buy disarms, so it needs no handler of its own.
+                line.spawn(Node {
+                    width: px(BUY_BOX_PX),
+                    flex_shrink: 0.0,
+                    ..default()
+                })
+                .with_children(|slot| {
+                    slot.spawn((
+                        Name::new(STATION_BUY_CANCEL_BUTTON),
+                        button(ButtonSpec::control("Cancel").danger().fill()),
+                        ButtonCueType::Back,
+                    ));
                 });
-            });
-        }
-    });
+                line.spawn((
+                    Name::new(STATION_BUY_BUTTON),
+                    button(ButtonSpec::control("Confirm").nominal()),
+                    ButtonCueType::Owned,
+                ))
+                .observe(on_station_buy_button);
+            } else {
+                gated_verb(
+                    line,
+                    STATION_BUY_BUTTON.to_string(),
+                    ButtonSpec::control("Buy station").primary(),
+                    view.buy.clone(),
+                )
+                .observe(on_station_buy_button);
+            }
+            line.spawn((value_unit(cr_digits(price), "cr"), Short(view.short)));
+        });
 }

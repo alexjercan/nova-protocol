@@ -30,9 +30,9 @@ use nova_gameplay::prelude::{
     PlayerResearch, PlayerSpaceshipMarker, PointRotationOutput, PresentationClock,
     ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, RunCheats,
     SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker,
-    ShipCredits, ShipInventory, SpaceshipRootMarker, StanceType, StationResearch,
-    StationServiceType, StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker,
-    TradeProfileDesign, TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
+    ShipCredits, ShipInventory, SpaceshipRootMarker, StanceType, StationResearch, StationSummary,
+    StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign, TraderMarket,
+    TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
@@ -40,7 +40,7 @@ use nova_scenario::prelude::{
     AsteroidRadius, AsteroidSeed, AsteroidTexture, CurrentScenario, FlownTermsType,
     GameShipDesigns, GameStartRoles, MinedCanisterQueue, MinedOre, MinedOreDrop, SavedMusic,
     SpaceshipConfig, StartingStation, StationAdvancement, StationKeptPort, StationMarker,
-    StationServices, StationStorage,
+    StationStorage,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, freeze_canister, freeze_wreck_fragment,
@@ -1998,12 +1998,11 @@ fn a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load() {
         "the queue resumed as it was saved"
     );
 
-    // The tender stands in for a living Craft station of the station
+    // The tender stands in for a living station of the station
     // recipe's tier, under the fixture spine.
     world.insert_resource(nova_gameplay::test_support::test_spine_tree());
     world.entity_mut(tender).insert((
         StationMarker,
-        StationServices(vec![StationServiceType::Craft]),
         nova_gameplay::test_support::test_spine_research(nova_gameplay::prelude::CraftTierType::T2),
         StationAdvancement(0.25),
         StationKeptPort("port".to_string()),
@@ -6053,10 +6052,10 @@ fn frozen_item_holders(item: &ItemDesignId) -> Vec<(Option<&'static str>, Frozen
             StationPost::Fixed {
                 position: Vec3::ZERO,
             },
-            StationServices(vec![StationServiceType::Storage]),
             rooted(),
             StationAdvancement(0.0),
             StationKeptPort("port".to_string()),
+            station_market(),
             StationPdcReserve::full(),
             ron::from_str::<StationStorage>(&format!(
                 "(cap_g: 10000, bonus_percent: 0, items: {{{}: 1}})",
@@ -6231,7 +6230,6 @@ fn a_world_holding_an_item_the_catalog_lacks_is_refused_by_check_and_open() {
         None,
         StationSummary {
             name: "Test station".to_string(),
-            services: vec![StationServiceType::Trade],
             stock: vec![(item.clone(), 2)],
             stored: Vec::new(),
         },
@@ -6404,10 +6402,10 @@ fn an_owned_stations_books_resume_and_a_ledger_without_its_station_or_catalog_is
                 StationPost::Fixed {
                     position: Vec3::ZERO,
                 },
-                StationServices(vec![StationServiceType::Storage]),
                 rooted(),
                 StationAdvancement(0.0),
                 StationKeptPort("port".to_string()),
+                station_market(),
                 StationPdcReserve::full(),
                 StationStorage::default(),
             ))
@@ -6552,10 +6550,10 @@ fn a_kept_ore_on_idle_resumes_and_one_the_catalog_lacks_is_refused_on_open() {
                 StationPost::Fixed {
                     position: Vec3::ZERO,
                 },
-                StationServices(vec![StationServiceType::Storage]),
                 rooted(),
                 StationAdvancement(0.0),
                 StationKeptPort("port".to_string()),
+                station_market(),
                 StationPdcReserve::full(),
                 StationStorage::default(),
                 OwnedStationMarker,
@@ -6714,10 +6712,10 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
                 StationPost::Fixed {
                     position: Vec3::ZERO,
                 },
-                StationServices(vec![StationServiceType::Storage]),
                 rooted(),
                 StationAdvancement(0.0),
                 StationKeptPort("port".to_string()),
+                station_market(),
                 StationPdcReserve::full(),
                 ron::from_str::<StationStorage>(&format!(
                     "(cap_g: {cap_g}, bonus_percent: 0, items: {{{iron}: {ore}}})"
@@ -6799,33 +6797,16 @@ fn a_world_whose_saved_stock_is_over_its_hold_or_storage_cap_is_refused_on_open(
         )
         .unwrap();
         assert_eq!(saved.generation, generation, "stock within its caps opens");
-        // A saved station keeps the services it was built with: nothing
-        // looks them up again on load.
-        let services: Vec<&[StationServiceType]> = saved
-            .sectors
-            .iter()
-            .flat_map(|(_, sector)| sector.bodies())
-            .filter_map(|body| match body.body() {
-                FrozenBodyType::Station(station, _) => Some(station.services()),
-                _ => None,
-            })
-            .collect();
-        let expected: &[&[StationServiceType]] = if generation == 5 {
-            &[&[StationServiceType::Storage]]
-        } else {
-            &[]
-        };
-        assert_eq!(services, expected, "generation {generation}");
         drop(lock);
     }
 }
 
-/// A living saved station that offers Trade prices a visit by its market,
-/// so a Load refuses one with no market, or with role preferences that
+/// Every living saved station prices a visit by its market, so a Load
+/// refuses one with no market, or with role preferences that
 /// price nothing, before a visit could dock there; the same station with a
 /// valid market opens.
 #[test]
-fn a_load_refuses_a_living_trade_station_with_no_market_or_an_unpriceable_one() {
+fn a_load_refuses_a_living_station_with_no_market_or_an_unpriceable_one() {
     let root = tempfile::tempdir().unwrap();
     let (folder, lock) = create_world(root.path(), "Market").unwrap();
     drop(lock);
@@ -6842,7 +6823,6 @@ fn a_load_refuses_a_living_trade_station_with_no_market_or_an_unpriceable_one() 
                 StationPost::Fixed {
                     position: Vec3::ZERO,
                 },
-                StationServices(vec![StationServiceType::Trade]),
                 rooted(),
                 StationAdvancement(0.0),
                 StationKeptPort("port".to_string()),
@@ -6889,7 +6869,7 @@ fn a_load_refuses_a_living_trade_station_with_no_market_or_an_unpriceable_one() 
     let cases = [
         (
             trading_station(None),
-            "the station 'post' offers Trade but prices by no market",
+            "the living station 'post' prices by no market",
         ),
         (
             trading_station(Some(market([0.0; 4]))),
@@ -7138,10 +7118,10 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
                 StationPost::Fixed {
                     position: Vec3::ZERO,
                 },
-                StationServices(Vec::new()),
                 rooted(),
                 StationAdvancement(0.0),
                 StationKeptPort("port".to_string()),
+                station_market(),
                 StationStorage::new(0),
                 reserve,
             ))
@@ -7844,10 +7824,10 @@ fn a_load_restores_a_real_station_dock_through_a_real_physics_tick() {
                 // refuses a living station with no post, so the fixture
                 // supplies the one that pass would derive for a parked hull.
                 StationPost::Fixed { position },
-                StationServices(Vec::new()),
                 rooted(),
                 StationAdvancement(0.0),
                 StationKeptPort("port".to_string()),
+                station_market(),
                 StationStorage::new(0),
                 StationPdcReserve::full(),
             ))
@@ -8151,10 +8131,10 @@ fn a_load_refuses_a_station_dock_that_names_a_port_its_ship_lacks() {
             StationPost::Fixed {
                 position: station_position,
             },
-            StationServices(Vec::new()),
             rooted(),
             StationAdvancement(0.0),
             StationKeptPort("port".to_string()),
+            station_market(),
             StationStorage::new(0),
             StationPdcReserve::full(),
             ChildOf(home),
@@ -8380,10 +8360,10 @@ fn spawn_owned_station(
     world.entity_mut(station).insert((
         // What the section-build pass this fixture does not run derives.
         StationPost::Fixed { position },
-        StationServices(Vec::new()),
         rooted(),
         StationAdvancement(0.0),
         StationKeptPort("port".to_string()),
+        station_market(),
         StationStorage::new(0),
         StationPdcReserve::full(),
         ChildOf(cell),
@@ -9752,10 +9732,10 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
                 StationPost::Fixed {
                     position: Vec3::ZERO,
                 },
-                StationServices(vec![StationServiceType::Storage]),
                 held.clone(),
                 StationAdvancement(0.3),
                 StationKeptPort("port".to_string()),
+                station_market(),
                 StationPdcReserve::full(),
                 StationStorage::new(10_000),
             ))
@@ -10065,6 +10045,21 @@ fn a_saved_start_grant_is_held_alone_and_must_be_the_start_role_grant() {
         &|state| state.research.queue = vec![id("base/t3")],
         "queues the research node 'base/t3', which it holds",
     );
+}
+
+/// The market every living station carries: a Load refuses a living station
+/// that prices by none.
+fn station_market() -> TraderMarket {
+    TraderMarket {
+        cluster: ClusterType::RockOnly,
+        civilization: CivilizationId {
+            world_seed: 1,
+            node: [0, 0, 0],
+        },
+        role_preference: [1.0; 4],
+        target: BTreeMap::new(),
+        profile: None,
+    }
 }
 
 /// The research set every fixture station holds: the root of

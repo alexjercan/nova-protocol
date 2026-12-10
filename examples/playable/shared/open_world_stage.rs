@@ -193,8 +193,6 @@ pub struct StationCandidate<'a> {
     pub id: &'a GeneratedBodyId,
     /// Where it stands, engine units.
     pub position: Vec3,
-    /// What it offers, if anything.
-    pub services: Option<&'a StationServices>,
     /// It is a dead station.
     pub derelict: bool,
     /// Its side.
@@ -204,9 +202,9 @@ pub struct StationCandidate<'a> {
 }
 
 impl StationCandidate<'_> {
-    /// A living station that offers `service`.
-    pub fn offers_service(&self, service: StationServiceType) -> bool {
-        station_offers(self.services, self.derelict, service)
+    /// A living station: it offers every station service.
+    pub fn living(&self) -> bool {
+        !self.derelict
     }
 
     /// Not on the Enemy side.
@@ -255,18 +253,16 @@ pub fn nearest_station(
         Entity,
         &GeneratedBodyId,
         &Position,
-        Option<&StationServices>,
         Has<DerelictShipMarker>,
         Option<&Allegiance>,
     ), With<StationMarker>>();
     let world: &World = world;
     let mut stations: Vec<(f32, GeneratedBodyId, Vec3)> = q_stations
         .iter(world)
-        .filter(|(_, id, position, services, derelict, allegiance)| {
+        .filter(|(_, id, position, derelict, allegiance)| {
             accept(&StationCandidate {
                 id,
                 position: position.0,
-                services: *services,
                 derelict: *derelict,
                 allegiance: *allegiance,
                 keeps_workers: workers.contains(id),

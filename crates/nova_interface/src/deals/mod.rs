@@ -29,7 +29,7 @@ use nova_sound::prelude::*;
 
 pub(crate) use self::{station_buy::*, switch::*, worker_deal::*};
 pub use self::{
-    station_buy::{StationBuyCommand, STATION_BUY_ASK, STATION_BUY_BUTTON},
+    station_buy::{StationBuyCommand, STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON},
     switch::ShipSwitchCommand,
     worker_deal::WorkerDealCommand,
 };
@@ -39,7 +39,7 @@ use crate::pane::ActionCue;
 pub mod prelude {
     pub use super::{
         DealsRuntime, ShipSwitchCommand, StationBuyCommand, StationDealSystems, WorkerDealCommand,
-        STATION_BUY_ASK, STATION_BUY_BUTTON,
+        STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON,
     };
 }
 

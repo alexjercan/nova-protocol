@@ -2,7 +2,7 @@
 //! jobs that wait for one.
 //!
 //! [`RebuildSite`] resolves where the player ship rebuilds: the station it
-//! is docked with, whether that station offers Rebuild, and the section
+//! is docked with, whether that station is living, and the section
 //! prototypes it builds. [`ResolvedRebuildSite::plan`] plans a lost
 //! section's rebuild there and [`ResolvedRebuildSite::rebuild`] pays it and
 //! raises the [`SectionRebuildRequest`]. The Hull pane's Rebuild press and
@@ -12,7 +12,7 @@
 //! service shares.
 //!
 //! [`rebuild_pending_sections`] checks the rebuild jobs every frame, in
-//! press order: the dock, the service, the lost section, its mount and the
+//! press order: the dock, the living station, the lost section, its mount and the
 //! payment from the job's held claim and the live station stock. The first
 //! job that passes rebuilds at once and ends; its crafts left in the queue
 //! lose their label. A job that fails a check waits. Nothing at the station
@@ -26,10 +26,10 @@ use std::collections::BTreeMap;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{CreditChangeCauseType, EntityId};
 use nova_gameplay::prelude::{
-    plan_section_rebuild, station_offers, DerelictShipMarker, GameItems, ItemDesignId,
-    PlayerSpaceshipMarker, RecipePayment, SectionMarker, SectionRebuildRefusalType, ShipCredits,
-    ShipInventory, ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationBuilds,
-    StationMarker, StationPartner, StationServiceType, StationServices,
+    plan_section_rebuild, DerelictShipMarker, GameItems, ItemDesignId, PlayerSpaceshipMarker,
+    RecipePayment, SectionMarker, SectionRebuildRefusalType, ShipCredits, ShipInventory,
+    ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationBuilds, StationMarker,
+    StationPartner,
 };
 
 use super::prelude::{
@@ -82,30 +82,24 @@ pub fn docked_site(
     }
 }
 
-/// Whether station `site`, with `services`, `builds` and whether it is
-/// `derelict`, offers `service` ([`station_offers`]), and the section
-/// prototypes it builds: its [`StationBuilds`], none for a site with
-/// neither.
+/// Whether the station root `site`, with `builds` and whether it is
+/// `derelict`, offers its services, and the section prototypes it builds.
+/// Every living station offers every station service; a dead one offers
+/// none, as a docked ship only loots it.
 ///
 /// # Panics
 ///
-/// On a station that carries [`StationServices`] without
-/// [`StationBuilds`]: every station root spawns and thaws with both.
-pub fn site_offers<'a>(
+/// On a station without [`StationBuilds`]: every station root spawns and
+/// thaws with it.
+pub fn site_offers(
     site: Entity,
-    services: Option<&StationServices>,
-    builds: Option<&'a StationBuilds>,
+    builds: Option<&StationBuilds>,
     derelict: bool,
-    service: StationServiceType,
-) -> (bool, &'a [String]) {
-    let builds = match (services, builds) {
-        (Some(_), None) => {
-            panic!("station {site:?} carries StationServices but no StationBuilds")
-        }
-        (_, Some(builds)) => builds.0.as_slice(),
-        (None, None) => &[],
+) -> (bool, &[String]) {
+    let Some(builds) = builds else {
+        panic!("station {site:?} carries no StationBuilds");
     };
-    (station_offers(services, derelict, service), builds)
+    (!derelict, builds.0.as_slice())
 }
 
 /// Pay a planned `payment` for hull `ship` at `site`: the parts from the
@@ -173,11 +167,7 @@ pub struct RebuildSite<'w, 's> {
     stations: Query<
         'w,
         's,
-        (
-            Option<&'static StationServices>,
-            Option<&'static StationBuilds>,
-            Has<DerelictShipMarker>,
-        ),
+        (Option<&'static StationBuilds>, Has<DerelictShipMarker>),
         With<StationMarker>,
     >,
     /// Every section, a collapse-disabled one included: it stays live, so
@@ -200,8 +190,8 @@ pub struct ResolvedRebuildSite<'a> {
     pub player: Entity,
     /// Its design.
     pub design: &'a ShipDesignSections,
-    /// The root it is docked with, whether that is a living station that
-    /// offers Rebuild, and the section prototypes it builds. `None` while
+    /// The root it is docked with, whether that is a living station, and
+    /// the section prototypes it builds. `None` while
     /// the ship is not docked.
     pub station: Option<(Entity, bool, &'a [String])>,
     /// Each live section's id, ship-root position, rotation and link points.
@@ -229,17 +219,11 @@ impl RebuildSite<'_, '_> {
             .collect();
         let station = docked.map(|docked| {
             let site = docked_site(&self.connections, player, docked);
-            let (offers, builds) = match self.stations.get(site) {
-                Ok((services, builds, derelict)) => site_offers(
-                    site,
-                    services,
-                    builds,
-                    derelict,
-                    StationServiceType::Rebuild,
-                ),
+            let (living, builds) = match self.stations.get(site) {
+                Ok((builds, derelict)) => site_offers(site, builds, derelict),
                 Err(_) => (false, &[][..]),
             };
-            (site, offers, builds)
+            (site, living, builds)
         });
         Some(ResolvedRebuildSite {
             player,
@@ -296,8 +280,8 @@ impl ResolvedRebuildSite<'_> {
             self.station
                 .zip(stock)
                 .map(
-                    |((_, offers, builds), (stock, credits_cr))| StationPartner {
-                        offers,
+                    |((_, living, builds), (stock, credits_cr))| StationPartner {
+                        living,
                         builds,
                         stock,
                         credits_cr,
@@ -309,7 +293,7 @@ impl ResolvedRebuildSite<'_> {
                 self.station.is_none(),
                 "a site carries a ShipInventory and ShipCredits"
             );
-            return Err(SectionRebuildRefusalType::NoRebuildService);
+            return Err(SectionRebuildRefusalType::NoRebuildSite);
         };
         plan_section_rebuild(
             items,
@@ -374,7 +358,7 @@ pub fn claimed_hold(hold: &ShipInventory, claim: &BTreeMap<ItemDesignId, u32>) -
 }
 
 /// Rebuild the first pending rebuild job, in press order, whose checks pass
-/// now: a dock at a living station that offers Rebuild and builds the part,
+/// now: a dock at a living station that builds the part,
 /// a lost section with a mount, and a payment from the job's held claim and
 /// the live station stock. The job ends, and its crafts left in the queue
 /// lose their label. Every other job waits. One rebuild a frame: a rebuilt

@@ -17,7 +17,7 @@
 //! report.
 //!
 //! A rebuild job waits for a lost section's parts. The Hull pane starts one
-//! only at a station that offers Rebuild, when the parts are short, and
+//! only docked at a living station, when the parts are short, and
 //! rebuilds the section at once when the job's claimed parts and the live
 //! station can pay; the pane runs that check, not the tick here.
 //!
@@ -93,7 +93,7 @@ pub enum RepairWorkType {
         /// Game seconds run in the current interval.
         elapsed_secs: f32,
     },
-    /// Rebuild the lost section at a station that offers Rebuild once the
+    /// Rebuild the lost section docked at a living station once the
     /// job's parts are held.
     Rebuild {
         /// The section's build parts, copied from the ship's design at the

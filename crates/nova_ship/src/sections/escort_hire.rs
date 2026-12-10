@@ -3,7 +3,7 @@
 //! A living generated station the player does not own offers its own
 //! workers (`nova_gameplay::station_fleet`): a worker of the station that
 //! stands by it, docked there or flying no order close by
-//! ([`StationWorkersOnOffer`]). At a docked station that offers Refit and is
+//! ([`StationWorkersOnOffer`]). At a docked living station, in a run that shows Refit,
 //! allied with the player ([`WorkerDealPartner::allied`]), while the fleet
 //! has a free slot ([`FLEET_SIDES`]), the player may hire it for one
 //! shift's job fee ([`worker_hire_fee_cr`]), paid by the player to no one: it
@@ -184,7 +184,7 @@ pub fn worker_hire_fee_cr(
 /// Ally civilization's station.
 #[derive(Clone, Copy, Debug)]
 pub struct WorkerDealPartner {
-    /// The partner is a living station whose design offers Refit.
+    /// The partner is a living station and this run shows Refit.
     pub offers: bool,
     /// The partner's civilization is an Ally of the player.
     pub allied: bool,
@@ -195,8 +195,8 @@ pub struct WorkerDealPartner {
 pub enum WorkerDealRefusalType {
     /// The ship has no docked partner.
     NotDocked,
-    /// The partner is not a living station that offers Refit.
-    NoRefitService,
+    /// The partner is not a living station, or this run hides Refit.
+    NoRefitSite,
     /// The partner's civilization is not an Ally of the player: only an
     /// allied station offers its workers.
     NotAllied,
@@ -242,7 +242,7 @@ pub fn plan_worker_deal(
 ) -> Result<WorkerDealPlan, WorkerDealRefusalType> {
     let partner = partner.ok_or(WorkerDealRefusalType::NotDocked)?;
     if !partner.offers {
-        return Err(WorkerDealRefusalType::NoRefitService);
+        return Err(WorkerDealRefusalType::NoRefitSite);
     }
     if !partner.allied {
         return Err(WorkerDealRefusalType::NotAllied);

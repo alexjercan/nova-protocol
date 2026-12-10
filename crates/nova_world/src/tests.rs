@@ -35,7 +35,7 @@ use nova_scenario::prelude::{
     AIControllerConfig, AsteroidConfig, AsteroidMarker, AsteroidPlugin, PlanetConfig, PlanetMarker,
     PlanetType, PlayerControllerConfig, SectionSource, ShipDesign, ShipDesignSource,
     ShipIntegrityConfig, SpaceshipConfig, SpaceshipController, SpaceshipPlugin,
-    SpaceshipSectionConfig, StationConfig, StationDesign, StationDesignSource, StationServiceType,
+    SpaceshipSectionConfig, StationConfig, StationDesign, StationDesignSource,
     ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_ROCK,
 };
 use nova_ship::prelude::{
@@ -228,7 +228,6 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
             },
             ..default()
         },
-        services: vec![StationServiceType::Trade, StationServiceType::Refit],
         research: vec![TEST_RESEARCH_ROOT.into()],
         advancement: 0.0,
         storage_cap_g: 0,

@@ -19,8 +19,8 @@
 //! ([`CraftQueueStep::mode`]). A ship-mode step runs only while the
 //! player's research lets the hull run its recipe on board
 //! ([`CraftStations::ship_recipes`]). A station-mode step runs only while
-//! the hull is docked at, or is, a living station that offers Craft and
-//! crafts the recipe ([`CraftStations::site`], `RecipeDesign::runs_at`).
+//! the hull is docked at, or is, a living station that crafts the recipe
+//! ([`CraftStations::site`], `RecipeDesign::runs_at`).
 //! At any other time the step waits, and the steps behind it wait with it.
 //! A Load spawns the ship before it rebuilds the dock, so a station step
 //! waits over those frames and runs on once the dock is back.
@@ -41,11 +41,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    ship_recipes, station_offers, CraftModeType, CraftPlanStep, CraftSiteType, CraftStationAt,
-    DerelictShipMarker, GameItems, GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker,
-    PlayerResearch, RecipeDesign, RecipeDesignId, ShipInventory, SpaceshipRootMarker,
-    StationAdvancement, StationMarker, StationResearch, StationServiceType, StationServices,
-    CRAFT_BATCHES_MAX,
+    ship_recipes, CraftModeType, CraftPlanStep, CraftSiteType, CraftStationAt, DerelictShipMarker,
+    GameItems, GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch,
+    RecipeDesign, RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationAdvancement,
+    StationMarker, StationResearch, CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -357,7 +356,6 @@ pub struct CraftStations<'w, 's> {
         'w,
         's,
         (
-            &'static StationServices,
             Option<&'static StationResearch>,
             Option<&'static StationAdvancement>,
             Has<DerelictShipMarker>,
@@ -370,7 +368,7 @@ pub struct CraftStations<'w, 's> {
 impl CraftStations<'_, '_> {
     /// The craft site of the hull `ship`, with its tier, what its own
     /// research opens and whether the player owns it, when it is a living
-    /// station that offers Craft: the root it is docked at, or the hull
+    /// station: the root it is docked at, or the hull
     /// itself while it is a station. The player's research adds no recipe
     /// here, owned or not. `docked` is the hull's [`DockedShip`].
     /// The site waives its fee for each recipe the player's research opens
@@ -391,15 +389,15 @@ impl CraftStations<'_, '_> {
             Some(docked) => self.partner(ship, docked)?,
             None => ship,
         };
-        let (services, research, advancement, derelict, owned) = self.stations.get(partner).ok()?;
-        if !station_offers(Some(services), derelict, StationServiceType::Craft) {
+        let (research, advancement, derelict, owned) = self.stations.get(partner).ok()?;
+        if derelict {
             return None;
         }
         let Some(research) = research else {
-            panic!("station {partner:?} offers Craft but carries no StationResearch");
+            panic!("living station {partner:?} carries no StationResearch");
         };
         let Some(advancement) = advancement else {
-            panic!("station {partner:?} offers Craft but carries no StationAdvancement");
+            panic!("living station {partner:?} carries no StationAdvancement");
         };
         let no_tree = GameResearchTree::default();
         let tree = self.tree.as_deref().unwrap_or(&no_tree);
@@ -1020,7 +1018,7 @@ mod tests {
         );
     }
 
-    /// Docks `ship` at a new living Craft station at the advancement floor
+    /// Docks `ship` at a new living station at the advancement floor
     /// of `tier` that holds the research spine to it; returns the station.
     fn dock_at_craft_station(app: &mut App, ship: Entity, tier: CraftTierType) -> Entity {
         let station = app
@@ -1028,7 +1026,6 @@ mod tests {
             .spawn((
                 SpaceshipRootMarker,
                 StationMarker,
-                StationServices(vec![StationServiceType::Craft]),
                 test_spine_research(tier),
                 StationAdvancement(tier.floor()),
                 ShipCredits(1_000),
@@ -1055,7 +1052,7 @@ mod tests {
 
     /// A station step waits while the ship is undocked, docked at a station
     /// below its recipe's tier or docked at a derelict, and runs on from
-    /// where it was once it is docked at a living Craft station of its tier.
+    /// where it was once it is docked at a living station of its tier.
     #[test]
     fn a_station_step_waits_until_docked_at_a_craft_station_that_crafts_it() {
         let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);

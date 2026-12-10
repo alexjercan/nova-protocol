@@ -3202,7 +3202,7 @@ fn a_run_that_hides_refit_shows_no_catalogue_switch_or_refit_while_docked_at_a_r
             (
                 update_hull_view,
                 |site: StationSite, mut offered: ResMut<RefitOffered>| {
-                    offered.0 = site.gate(StationServiceType::Refit);
+                    offered.0 = site.gate(StationSiteType::Refit);
                 },
             ),
         );
@@ -3419,7 +3419,6 @@ fn dock_to_rebuild(app: &mut App, ship: Entity, builds: &str) {
         .spawn((
             SpaceshipRootMarker,
             StationMarker,
-            StationServices(vec![StationServiceType::Rebuild]),
             StationBuilds(vec![builds.to_string()]),
             ShipInventory::new(&test_items(), 1_000_000, []),
             ShipCredits(1_000),
@@ -3453,8 +3452,8 @@ fn dock_at_refit(app: &mut App, ship: Entity, advancement: f32, owned: bool) -> 
         .spawn((
             SpaceshipRootMarker,
             StationMarker,
-            StationServices(vec![StationServiceType::Refit]),
             StationBuilds(Vec::new()),
+            StationResearch::default(),
             StationAdvancement(advancement),
             ShipInventory::new(&test_items(), 1_000_000, []),
             ShipCredits(1_000),
@@ -3891,4 +3890,46 @@ fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
     assert_eq!(cancel(&mut app, "HullRepairCancel-THR-3"), "thr_c");
     assert_eq!(cancel(&mut app, "HullRepairCancel-THR-2"), "thr_b");
     assert!(cancel_buttons(&mut app).is_empty());
+}
+
+/// Rebuild runs only at a station the hull is docked with: a controlled,
+/// owned, living station that builds its own lost section rebuilds it only
+/// after it docks with one.
+#[test]
+fn an_owned_station_rebuilds_its_lost_section_only_through_a_dock() {
+    let (mut app, ship) = thruster_trio_app();
+    app.world_mut().entity_mut(ship).insert((
+        StationMarker,
+        OwnedStationMarker,
+        StationBuilds(vec!["thr_c".to_string()]),
+        StationResearch::default(),
+        StationAdvancement(0.5),
+    ));
+    lose(&mut app, ship, &["thr_c"]);
+    let rebuild = |app: &mut App| {
+        app.world_mut().write_message(SectionRecoveryCommand {
+            section: "thr_c".to_string(),
+            ask: RecoveryAskType::Rebuild,
+        });
+        frames(app);
+    };
+    let live = |app: &mut App| {
+        app.world_mut()
+            .query_filtered::<(&EntityId, &ChildOf), With<SectionMarker>>()
+            .iter(app.world())
+            .any(|(found, child)| found.0 == "thr_c" && child.parent() == ship)
+    };
+
+    rebuild(&mut app);
+    assert!(
+        !live(&mut app),
+        "an undocked station rebuilds nothing on itself"
+    );
+
+    dock_to_rebuild(&mut app, ship, "thr_c");
+    rebuild(&mut app);
+    assert!(
+        live(&mut app),
+        "docked, the station rebuilds its lost section"
+    );
 }

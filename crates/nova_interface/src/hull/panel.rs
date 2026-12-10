@@ -49,7 +49,7 @@ use nova_world_base::prelude::{HullRenameTargetType, OwnedHulls};
 
 use super::{
     delete::{lost_remove_cancel_refusal, lost_remove_reason, on_hull_delete_button},
-    rebuild::{HullRebuildCard, StationSite},
+    rebuild::{HullRebuildCard, StationSite, StationSiteType},
     scene::*,
     sections::*,
 };
@@ -837,8 +837,7 @@ pub(crate) fn update_hull_panel(
         view.binding_chips(&input_bindings)
             .map(|chips| (SectionIconType::of(view.kind), chips))
     });
-    let lost =
-        !read_only && runtime.selected_lost.is_some() && site.gate(StationServiceType::Rebuild);
+    let lost = !read_only && runtime.selected_lost.is_some() && site.gate(StationSiteType::Docked);
     runtime.panel_repair_enabled = actions.repair_enabled;
     runtime.panel_repairable = repairable;
     runtime.panel_rebind_enabled = rebind;
@@ -849,7 +848,7 @@ pub(crate) fn update_hull_panel(
         .as_deref()
         .filter(|_| !read_only && held.0.is_none() && site.refit_shown())
         .and_then(|picked| {
-            let resolved = site.resolve(StationServiceType::Refit)?;
+            let resolved = site.resolve(StationSiteType::Refit)?;
             let still_lost = resolved.lost().any(|section| section.id == picked);
             still_lost.then(|| {
                 let call = inventory.and_then(|(_, _, call, _)| call);
@@ -983,13 +982,13 @@ pub(crate) fn update_hull_section_views(
         .and_then(|sel| sections.collect().into_iter().find(|v| v.entity == sel));
     let head = match (&selected, runtime.selected_lost.as_deref()) {
         (Some(view), _) => Some(live_head(view)),
-        (None, Some(lost)) if !sections.read_only() => site
-            .resolve(StationServiceType::Rebuild)
-            .and_then(|resolved| {
+        (None, Some(lost)) if !sections.read_only() => {
+            site.resolve(StationSiteType::Docked).and_then(|resolved| {
                 let section = resolved.design.get(lost)?;
                 let code = resolved.codes().get(lost)?.to_string();
                 Some(lost_head(code, section))
-            }),
+            })
+        }
         _ => None,
     };
     for (entity, mut shown) in &mut q_head {

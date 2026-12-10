@@ -42,7 +42,7 @@ use nova_ui::{
 use nova_world_base::prelude::largest_visitor;
 
 use super::{
-    rebuild::StationSite,
+    rebuild::{StationSite, StationSiteType},
     refit::{add_refusal_tag, live_bindings, SectionAddCommand, SectionBindingRow},
     scene::{
         pick_lost_section, HullBlock, HullCameraMarker, HullLostBlock, HullRuntime, HullTargetFace,
@@ -382,8 +382,8 @@ pub(crate) fn update_hull_placement(
     }
     if let Some((entity, hit)) = hit {
         hovered = Some(entity);
-        let resolved = if site.gate(StationServiceType::Refit) {
-            site.resolve(StationServiceType::Refit)
+        let resolved = if site.gate(StationSiteType::Refit) {
+            site.resolve(StationSiteType::Refit)
         } else {
             None
         };
@@ -535,8 +535,8 @@ pub(crate) fn pick_hull_part(
         }
         return;
     };
-    let resolved = if site.gate(StationServiceType::Refit) {
-        site.resolve(StationServiceType::Refit)
+    let resolved = if site.gate(StationSiteType::Refit) {
+        site.resolve(StationSiteType::Refit)
     } else {
         None
     };

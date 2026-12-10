@@ -659,11 +659,6 @@ mod walk {
             .expect("world chart: a station root has a name")
             .as_str()
             .to_string();
-        let services = world
-            .get::<StationServices>(station)
-            .expect("world chart: a station root carries its services")
-            .0
-            .clone();
         let stock: Vec<(ItemDesignId, u32)> = world
             .get::<ShipInventory>(station)
             .expect("world chart: a station carries a hold")
@@ -687,10 +682,6 @@ mod walk {
             "world chart: the summary names the station"
         );
         assert_eq!(
-            summary.services, services,
-            "world chart: the summary lists the services"
-        );
-        assert_eq!(
             summary.stock, stock,
             "world chart: the summary holds the stock"
         );
@@ -708,15 +699,13 @@ mod walk {
             serde_json::json!({
                 "station": id.to_string(),
                 "name": summary.name,
-                "services": format!("{:?}", summary.services),
                 "stock": summary.stock.len(),
             }),
         );
         info!(
-            "world chart: the chart holds '{id}' as '{}', {} stock stack(s), services {:?}",
+            "world chart: the chart holds '{id}' as '{}', {} stock stack(s)",
             summary.name,
-            summary.stock.len(),
-            summary.services
+            summary.stock.len()
         );
         world.resource_mut::<ChartWatch>().summary = Some(summary);
     }

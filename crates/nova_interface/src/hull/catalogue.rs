@@ -101,7 +101,7 @@ use nova_ui::{
 use super::{
     app::{spawn_hull_view_switch, HullCataloguePage, HullScrollMarker},
     panel::{mass_text, size_text, MASS_UNIT},
-    rebuild::StationSite,
+    rebuild::{StationSite, StationSiteType},
     scene::{HullCameraMarker, HullRuntime, HullViewType},
 };
 use crate::{
@@ -431,10 +431,10 @@ fn station_rows(
     queue: Option<&ShipCraftQueue>,
     cache: &mut CatalogueRowsCache,
 ) -> Option<Vec<PartRow>> {
-    if !site.gate(StationServiceType::Refit) {
+    if !site.gate(StationSiteType::Refit) {
         return None;
     }
-    let resolved = site.resolve(StationServiceType::Refit)?;
+    let resolved = site.resolve(StationSiteType::Refit)?;
     let (_, own, _, own_cr) = ships.ship(resolved.player);
     let (partner, ..) = resolved.partner?;
     let fitting = resolved

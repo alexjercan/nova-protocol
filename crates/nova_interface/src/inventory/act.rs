@@ -51,7 +51,6 @@ pub(crate) struct InventoryShips<'w, 's> {
         'w,
         's,
         (
-            Option<&'static StationServices>,
             Has<DerelictShipMarker>,
             &'static mut StationStorage,
             Has<OwnedStationMarker>,
@@ -207,20 +206,18 @@ impl InventoryShips<'_, '_> {
     }
 
     /// What the docked partner lets the player ship do; `None` while
-    /// undocked. A station's Trade and Storage go through
-    /// [`station_offers`], the same gate the Rebuild form reads.
+    /// undocked. A living station offers Trade, unless the player owns it,
+    /// and Storage; a dead one offers neither, as the Rebuild form reads.
     pub(crate) fn partner_terms(&self, pair: InventoryPair) -> Option<PartnerTerms> {
         let partner = pair.partner?;
         let lootable = self.ship(partner).2;
         let own = self.fleet.contains(partner);
         let holds = self.own_holds(pair);
         Some(match self.stations.get(partner) {
-            Ok((services, derelict, _, owned)) => PartnerTerms {
+            Ok((derelict, _, owned)) => PartnerTerms {
                 lootable,
-                trades: !lootable
-                    && !owned
-                    && station_offers(services, derelict, StationServiceType::Trade),
-                stores: station_offers(services, derelict, StationServiceType::Storage),
+                trades: !lootable && !owned && !derelict,
+                stores: !derelict,
                 owned,
                 own,
                 holds,
@@ -312,14 +309,14 @@ impl InventoryShips<'_, '_> {
             .map(|quote| TradePriceType::Market(quote.price))
     }
 
-    /// The docked partner's storage while it is a living station that offers
-    /// Storage, else `None`.
+    /// The docked partner's storage while it is a living station, else
+    /// `None`.
     pub(crate) fn storage(&self, pair: InventoryPair) -> Option<&StationStorage> {
         let partner = pair.partner?;
         self.partner_terms(pair)
             .filter(|terms| terms.stores)
             .and_then(|_| self.stations.get(partner).ok())
-            .map(|(_, _, storage, _)| storage)
+            .map(|(_, storage, _)| storage)
     }
 
     /// Every stack one side shows, or `None` for a partner or a storage that
@@ -376,7 +373,7 @@ impl InventoryShips<'_, '_> {
         let (_, hold, _, own_cr) = self.ship(own);
         let (_, theirs, lootable, partner_cr) = self.ship(partner);
         let storage = self.station_roots.contains(partner).then(|| {
-            let (_, derelict, storage, _) = self
+            let (derelict, storage, _) = self
                 .stations
                 .get(partner)
                 .expect("a station root carries StationStorage");
@@ -426,7 +423,7 @@ impl InventoryShips<'_, '_> {
     /// On an entity that is not a station root: callers pass the partner
     /// [`storage`](Self::storage) resolved.
     pub(crate) fn storage_mut(&mut self, station: Entity) -> Mut<'_, StationStorage> {
-        let (_, _, storage, _) = self
+        let (_, storage, _) = self
             .stations
             .get_mut(station)
             .expect("InventoryShips::storage_mut takes a resolved station root");
@@ -718,7 +715,7 @@ pub(crate) fn take_loot(
                 .ships
                 .get_mut(pair.own)
                 .expect("InventoryShips::pair checked the player ship");
-            let (_, _, mut storage, _) = ships
+            let (_, mut storage, _) = ships
                 .stations
                 .get_mut(partner)
                 .expect("a stored take was planned from a station's storage");
@@ -898,7 +895,7 @@ fn store_items(
         .ships
         .get_mut(pair.own)
         .expect("InventoryShips::pair checked the player ship");
-    let (_, _, mut storage, _) = ships
+    let (_, mut storage, _) = ships
         .stations
         .get_mut(station)
         .expect("plan_item_storage refuses a partner without station storage");
@@ -1225,7 +1222,7 @@ impl DraftBlockType {
     fn of_storage(refusal: ItemStorageRefusalType) -> Self {
         match refusal {
             ItemStorageRefusalType::NotDocked
-            | ItemStorageRefusalType::NoStorageService
+            | ItemStorageRefusalType::NoStorageSite
             | ItemStorageRefusalType::UnknownItem => Self::Other,
             ItemStorageRefusalType::NoQuantity | ItemStorageRefusalType::ZeroQuantity => {
                 Self::Quantity

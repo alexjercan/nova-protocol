@@ -440,8 +440,8 @@ impl SectorDescription {
             let spawn = &station.spawn;
             let design = station.design();
             out.push_str(&format!(
-                "station {} {} {} velocity {:?} c{:.2} {} {} side {:?} services {:?} \
-                 storage_cap_g {} stock {:?} credits {} integrity {:?} presentation {:?}\n",
+                "station {} {} {} velocity {:?} c{:.2} {} {} side {:?} storage_cap_g {} \
+                 stock {:?} credits {} integrity {:?} presentation {:?}\n",
                 station.id,
                 point(station.position),
                 canonical_rotation(station.rotation),
@@ -450,7 +450,6 @@ impl SectorDescription {
                 station.condition_label(),
                 station.civilization,
                 spawn.allegiance,
-                design.services,
                 design.storage_cap_g,
                 design.stock.stacks().collect::<Vec<_>>(),
                 design.credits,

@@ -212,6 +212,28 @@ pub fn phosphor_theme() -> UiThemeConfig {
                 ),
                 danger_disabled(0.5, 0.35),
             )),
+            // The danger shape in the nominal green: a go-ahead reads apart
+            // from the neutral wash before the pointer reaches it.
+            button_nominal: Some(phosphor_button(
+                state(
+                    solid(va(C::Nominal, 0.06)),
+                    va(C::Nominal, 0.5),
+                    var(C::Nominal),
+                    None,
+                ),
+                state(
+                    solid(va(C::Nominal, 0.16)),
+                    var(C::Nominal),
+                    var(C::NominalLight),
+                    None,
+                ),
+                state(
+                    solid(va(C::Nominal, 0.24)),
+                    var(C::Nominal),
+                    var(C::Nominal),
+                    None,
+                ),
+            )),
             // A live ghost's frame is near three times the disabled one's
             // (0.15), so a ghost verb never reads as a dead one. A selected
             // ghost is a segment in its well, and the well frames the choice,
@@ -730,6 +752,28 @@ pub fn hardware_theme() -> UiThemeConfig {
                     ),
                 ),
                 danger_disabled(0.5, 0.35),
+            )),
+            // A lit green face with dark glyphs, the lamp that is ON: an armed
+            // Confirm reads apart from the rimmed primary face at rest.
+            button_nominal: Some(hardware_button(
+                state(
+                    bevel3(C::Nominal, C::NominalLight, C::Nominal, C::NominalDark),
+                    var(C::Border),
+                    var(C::TextInverse),
+                    Some(drop_shadow()),
+                ),
+                state(
+                    bevel2(C::NominalLight, C::NominalLight, C::Nominal),
+                    var(C::Border),
+                    var(C::TextInverse),
+                    Some(drop_shadow()),
+                ),
+                state(
+                    bevel2(C::Nominal, C::NominalDark, C::Nominal),
+                    var(C::Border),
+                    var(C::TextInverse),
+                    None,
+                ),
             )),
             // Ghost stays fill-less by contract, so its press cannot be a
             // bevel: it is a dark wash under a brightening border instead.

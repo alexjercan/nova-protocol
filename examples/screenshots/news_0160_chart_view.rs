@@ -281,7 +281,7 @@ fn drive_the_second_dock(world: &mut World) {
         &format!("living, non-Enemy station '{SECOND_STATION}' that posts jobs"),
         |candidate| {
             candidate.id.to_string() == SECOND_STATION
-                && candidate.offers_service(StationServiceType::Jobs)
+                && candidate.living()
                 && candidate.not_enemy()
         },
     ) {

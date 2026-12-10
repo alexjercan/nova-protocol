@@ -19,10 +19,7 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, Meters, SectorCoord, WorldExtentType};
 
-use crate::{
-    civilization::CivilizationId, inventory::prelude::ItemDesignId,
-    markers::prelude::StationServiceType,
-};
+use crate::{civilization::CivilizationId, inventory::prelude::ItemDesignId};
 
 /// Glob-import surface: `use nova_gameplay::chart::prelude::*`.
 pub mod prelude {
@@ -91,8 +88,6 @@ impl ClusterType {
 pub struct StationSummary {
     /// The station's descriptive name, as its contact panel shows it.
     pub name: String,
-    /// The services its design offers. A dead station offers none of them.
-    pub services: Vec<StationServiceType>,
     /// Its trade stock: the stacks in its hull's hold, in id order.
     pub stock: Vec<(ItemDesignId, u32)>,
     /// What the player stored there, in id order.

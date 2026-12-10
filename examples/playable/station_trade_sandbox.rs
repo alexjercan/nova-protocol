@@ -413,7 +413,6 @@ fn describe_the_stations(world: &mut World) -> String {
     let mut q_stations = world.query_filtered::<(
         &GeneratedBodyId,
         &Position,
-        Option<&StationServices>,
         Option<&Allegiance>,
         Has<DerelictShipMarker>,
         Has<ShipInventory>,
@@ -426,19 +425,17 @@ fn describe_the_stations(world: &mut World) -> String {
         .collect();
     q_stations
         .iter(world)
-        .map(
-            |(id, position, services, side, derelict, settled, market)| {
-                let traders = workers
-                    .iter()
-                    .filter(|(station, run)| station == id && *run == WorkerRunType::Trade)
-                    .count();
-                format!(
-                    "'{id}' at {:?} side {side:?} derelict {derelict} settled {settled} market \
-                 {market} services {services:?} traders {traders}",
-                    Meters3::from_engine(position.0)
-                )
-            },
-        )
+        .map(|(id, position, side, derelict, settled, market)| {
+            let traders = workers
+                .iter()
+                .filter(|(station, run)| station == id && *run == WorkerRunType::Trade)
+                .count();
+            format!(
+                "'{id}' at {:?} side {side:?} derelict {derelict} settled {settled} market \
+                 {market} traders {traders}",
+                Meters3::from_engine(position.0)
+            )
+        })
         .collect::<Vec<_>>()
         .join("; ")
 }
@@ -448,7 +445,6 @@ struct Candidate {
     entity: Entity,
     id: GeneratedBodyId,
     at: Vec3,
-    trades: bool,
 }
 
 /// The undocked trader nearest `player` on a trade run at a living,
@@ -460,7 +456,6 @@ fn pick_the_trader(world: &mut World, player: Entity) -> Option<Watched> {
         Entity,
         &GeneratedBodyId,
         &Position,
-        Option<&StationServices>,
         Option<&Allegiance>,
         Has<DerelictShipMarker>,
         Has<ShipInventory>,
@@ -471,14 +466,11 @@ fn pick_the_trader(world: &mut World, player: Entity) -> Option<Watched> {
         .filter(|(.., side, derelict, settled, market)| {
             *settled && *market && !derelict && *side != Some(&Allegiance::Enemy)
         })
-        .map(
-            |(entity, id, position, services, _, derelict, ..)| Candidate {
-                entity,
-                id: id.clone(),
-                at: position.0,
-                trades: station_offers(services, derelict, StationServiceType::Trade),
-            },
-        )
+        .map(|(entity, id, position, ..)| Candidate {
+            entity,
+            id: id.clone(),
+            at: position.0,
+        })
         .collect();
     let mut q_traders = world.query_filtered::<(
         Entity,
@@ -504,7 +496,6 @@ fn pick_the_trader(world: &mut World, player: Entity) -> Option<Watched> {
             .iter()
             .filter(|market| {
                 market.entity != home
-                    && market.trades
                     && Meters::from_engine(market.at.distance(home_at)).get() <= TRADE_REACH.get()
             })
             .collect();

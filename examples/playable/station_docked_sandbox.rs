@@ -6,7 +6,7 @@
 //! saved. When the window has streamed in, the player lets go of the
 //! starting station and jumps to the origin. When the origin's window has
 //! streamed in, it picks the nearest generated station that is living, not
-//! on the Enemy side and offers Refit. The player jumps beside it and is
+//! not on the Enemy side. The player jumps beside it and is
 //! put on a berth at its collar each frame until the dock takes.
 //! Then the fixture lands, once:
 //!
@@ -407,14 +407,13 @@ fn choose_the_station(world: &mut World) {
         .query_filtered::<(
             &GeneratedBodyId,
             &Position,
-            Option<&StationServices>,
             Has<DerelictShipMarker>,
             Option<&Allegiance>,
             Option<&StationBuilds>,
         ), With<StationMarker>>()
         .iter(world)
-        .filter(|(id, position, services, derelict, allegiance, builds)| {
-            let passes = station_offers(*services, *derelict, StationServiceType::Refit)
+        .filter(|(id, position, derelict, allegiance, builds)| {
+            let passes = !*derelict
                 && *allegiance != Some(&Allegiance::Enemy)
                 && SectorCoord::containing(Meters3::from_engine(position.0), edge) != home
                 && start.as_ref() != Some(*id);
@@ -435,7 +434,7 @@ fn choose_the_station(world: &mut World) {
             }
             builds_every_part
         })
-        .map(|(id, position, _, _, _, builds)| {
+        .map(|(id, position, _, _, builds)| {
             (
                 Meters3::from_engine(position.0)
                     .distance(Meters3::ZERO)

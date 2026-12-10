@@ -21,9 +21,9 @@ pub(crate) struct PartnerTerms {
     pub(crate) lootable: bool,
     /// It trades: Buy from it and Sell to it. A ship trades unless it is
     /// lootable or one of the player's own; a station trades only while it is
-    /// living, offers Trade and is not the player's.
+    /// living and is not the player's.
     pub(crate) trades: bool,
-    /// It is a living station that offers Storage.
+    /// It is a living station.
     pub(crate) stores: bool,
     /// The player owns it: a station the player bought, or an own ship.
     /// Its stock moves by Give and Take.

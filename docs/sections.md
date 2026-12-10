@@ -115,11 +115,9 @@ The Hull pane draws each lost section as a dark, see-through block at its design
 as for a live pick: `HullOrbit::centered_on` holds the pick as a
 `HullPickType`, a lost one by its design section id. The Rebuild
 block (`nova_interface/src/hull/rebuild.rs`) shows only while the ship is
-docked with a station that offers `Rebuild`, by `station_offers`
-(`nova_gameplay::markers`), the one gate the Inventory pane's Trade and Storage
-also read. Undocked, or docked at a hull without `Rebuild`, there is no block
-and no part is planned. A controlled owned station has no site of its own for
-Rebuild, only for Refit.
+docked with a living station, the `StationSiteType::Docked` site. Undocked,
+or docked at a derelict, there is no block and no part is planned. A
+controlled owned station has no site of its own for Rebuild, only for Refit.
 
 The block is Rebuild, then the recipe card with the price. It plans the
 rebuild by `plan_section_rebuild` (`nova_gameplay::inventory`) over
@@ -146,7 +144,7 @@ it refuses, nothing changes and the deny cue plays. Nothing at the station is
 reserved. `rebuild_pending_sections`
 (`nova_ship/src/sections/station_rebuild.rs`, `SpaceshipSectionPlugin`, in
 `Update` after `RepairJobSystems` and `CraftJobSystems`) checks the rebuild
-jobs every frame in press order: dock, service, build list, lost section,
+jobs every frame in press order: dock at a living station, build list, lost section,
 mount, and payment from the job's held claim and the live station stock. The
 first that passes rebuilds as a press does; its labels clear, so crafts left
 in the queue feed the cargo. The others wait. The press, the Rebuild card and
@@ -302,7 +300,7 @@ so the TAB interface holds it. A step turns its held inputs into output per
 batch; the output gives each step it feeds (`CraftQueueStep::feeds`) the
 units it owes, the earliest queued first, and the rest enters the cargo. A
 batch whose output does not fit waits at its end. A `Station` step waits
-while the ship has no dock at a Craft station that crafts its recipe
+while the ship has no dock at a living station that crafts its recipe
 (`CraftStations::site`); a Load thaws the ship before it rebuilds the
 dock, so a waiting step resumes. The step the player asked for writes one
 `CraftJobEnded` (the HUD notice reads it); `CraftJobCancelRequest` names a
@@ -456,7 +454,7 @@ only the keys that apply now (`show_pane_input_hints`).
 
 ### Deleting a section
 
-While docked to a station that offers `Refit`, the Hull pane's `hull_delete`
+While docked to a living station, the Hull pane's `hull_delete`
 key (Delete) and the panel's Delete button raise `SectionDeleteCommand` for
 the selected live section (`nova_interface/src/hull/delete.rs`).
 `ResolvedSite::plan_delete` refuses, in order: no dock, a dock with no
@@ -910,10 +908,9 @@ locks it, until the leader locks something else. A neutralized escort leaves
 the fleet.
 
 Docked at a living generated station (it wears a `GeneratedBodyId` and is not
-derelict), the Stations pane's Buy station block
+derelict), the Stations pane's Buy station row
 (`nova_interface/src/stations/detail.rs`, the deal in
-`deals/station_buy.rs`) offers the station itself. No
-authored service gates it: every such station is
+`deals/station_buy.rs`) offers the station itself: every such station is
 for sale. The price is `station_price_cr`
 (`nova_ship/src/sections/station_buy.rs`): every live section's recipe at ask
 (`hull_price_cr`), the station's cargo at ask and its credits, times
@@ -929,12 +926,12 @@ relation model, the HUD and the Map read it as the player's side, and its
 name no longer carries the civilization's; the player may rename it, as any
 owned hull (`HullRenameCommand` in `nova_world_base::hull_names`), and an
 owned station keeps its name when it dies. The price goes to the
-civilization, so the station keeps its balance, stock and services. An owned
+civilization, so the station keeps its balance and stock. An owned
 station admits the player whatever the player's side (see "Who lets a dock
 in"), and its cargo is the player's: a trade with it is free on both sides
 (`TradePriceType::Owned` in `plan_item_trade`) and a station recipe crafted
 there pays no fee (`CraftStationAt::owned`); storage withdraw was already
-free. Its other services still price at ask. Its credits and its
+free. Rebuild and Refit there still price at ask. Its credits and its
 production slots are the station's books (`StationLedgers` in `nova_world_base::station_ledger`):
 the player moves credits in and out with `StationLedgerCommand::Transfer`,
 and its workers' run fees come out of them. The buy hands the station's

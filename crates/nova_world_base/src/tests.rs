@@ -474,7 +474,7 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0x343a_fa9c_d1e5_e4e6,
+        0x0eb7_1cc5_11c5_fee4,
         "the pinned window's bodies changed"
     );
 }

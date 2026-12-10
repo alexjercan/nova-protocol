@@ -193,7 +193,7 @@ pub enum Content {
     TradeProfile(TradeProfileDesign),
     /// A [`RecipeDesign`] - registers into `GameRecipes` keyed by its id.
     /// What one craft batch takes from the hold, what it makes, how long it
-    /// runs and where: on the ship, or docked at a station that offers Craft
+    /// runs and where: on the ship, or docked at a living station
     /// for a fee.
     ///
     /// A mod adds a recipe by declaring a new id and replaces a base one by

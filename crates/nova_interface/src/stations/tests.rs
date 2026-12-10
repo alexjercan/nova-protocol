@@ -17,7 +17,7 @@ struct Seen {
 
 /// Read the list as the pane does.
 fn read_stations(reads: StationsReads, mut seen: ResMut<Seen>) {
-    seen.rows = reads.rows(&reads.ships.rows());
+    seen.rows = reads.rows();
 }
 
 fn body(name: &str) -> GeneratedBodyId {
@@ -141,7 +141,6 @@ fn home_view() -> OwnedView {
         production_bonuses: Vec::new(),
         next_slot_cr: None,
         switch: None,
-        tier: CraftTierType::T1,
     }
 }
 

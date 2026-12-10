@@ -412,13 +412,6 @@ mod walk {
         );
         let (lawful, free) = (station(world, LAWFUL_ID), station(world, FREE_ID));
         for station in [lawful, free] {
-            let services = world
-                .get::<StationServices>(station)
-                .expect("contraband trade probe: a station root carries its services");
-            assert!(
-                services.0.contains(&StationServiceType::Trade),
-                "contraband trade probe: the base waystation must offer Trade: {services:?}"
-            );
             assert_eq!(
                 cores_held(world, station),
                 0,

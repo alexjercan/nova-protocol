@@ -8,7 +8,7 @@
 //!
 //! A Repair press starts a timed plate job by [`start_plate_repair`] from
 //! the plates no job claims. A Rebuild press needs a dock at a living
-//! station that offers Rebuild and builds the part, a lost section, a
+//! station that builds the part, a lost section, a
 //! mount and no job on the section, as [`RebuildSite`] plans it. When the
 //! free hold and the station can pay, the station rebuilds at once
 //! ([`ResolvedRebuildSite::rebuild`]). When only parts are short, the press

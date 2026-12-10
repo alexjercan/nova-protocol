@@ -16,13 +16,13 @@
 //! receipt can be checked against what moved on the capture frame.
 //!
 //! The seed holds a profiled generated ship within the writer's reach of a
-//! living station that offers Trade or Jobs (`NOVA_VISIT_SCAN=1` prints that
+//! living station (`NOVA_VISIT_SCAN=1` prints that
 //! census for a seed and ends the run, to scan seeds; `NOVA_VISIT_SEED`
 //! overrides the pinned seed).
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a profiled ship binds a visit to a living station` | within the bounded play time a visit is pending whose ship carries a trade profile and whose station is a live, living one that offers Trade or Jobs |
+//! | 1 | `outcome: a profiled ship binds a visit to a living station` | within the bounded play time a visit is pending whose ship carries a trade profile and whose station is a live, living one |
 //! | 2 | `outcome: a docked visit's receipt conserves credits and goods` | the visit is Docked with a receipt, its ship stands docked at its station, and across the capture frame the ship's and the station's balances and holds moved by exactly the receipt's lines, nothing created or lost |
 //! | 3 | `outcome: a docked visit posts its jobs under visit ids` | every receipt job is a valid [`JobSourceType::Visit`] job of this visit and index, posted at this station, and stands in [`JobPostings`] stamped at the capture |
 //! | 4 | `outcome: a visit ends with its ship released` | after the dwell the visit departs, then is no longer pending; it was let go between its capture and its end, the ship is undocked and holds no order of the visit, its next visit is later than the end, and the posted jobs still stand |
@@ -534,10 +534,10 @@ mod walk {
         std::env::var_os("NOVA_VISIT_SCAN").is_some()
     }
 
-    /// A live station that offers Trade or Jobs, with where it stands.
-    fn offering_stations(world: &mut World) -> Vec<(GeneratedBodyId, Meters3, bool, bool)> {
+    /// A live station, which trades and posts jobs, with where it stands.
+    fn offering_stations(world: &mut World) -> Vec<(GeneratedBodyId, Meters3)> {
         world
-            .query_filtered::<(&GeneratedBodyId, &GlobalTransform, Option<&StationServices>), (
+            .query_filtered::<(&GeneratedBodyId, &GlobalTransform), (
                 With<StationMarker>,
                 With<ShipInventory>,
                 Without<DerelictShipMarker>,
@@ -545,18 +545,7 @@ mod walk {
                 Without<OwnedStationMarker>,
             )>()
             .iter(world)
-            .filter_map(|(id, at, services)| {
-                let trades = station_offers(services, false, StationServiceType::Trade);
-                let posts = station_offers(services, false, StationServiceType::Jobs);
-                (trades || posts).then(|| {
-                    (
-                        id.clone(),
-                        Meters3::from_engine(at.translation()),
-                        trades,
-                        posts,
-                    )
-                })
-            })
+            .map(|(id, at)| (id.clone(), Meters3::from_engine(at.translation())))
             .collect()
     }
 
@@ -592,8 +581,8 @@ mod walk {
             stations.len(),
             ships.len()
         );
-        for (id, trades, posts) in stations.iter().map(|(id, _, t, p)| (id, t, p)) {
-            info!("station visits: census station '{id}' trades={trades} posts={posts}");
+        for (id, _) in &stations {
+            info!("station visits: census station '{id}'");
         }
         // Why the dock rule would refuse each ship at each station right now.
         let refusals: Vec<(GeneratedBodyId, GeneratedBodyId, Option<DockRefusalType>)> = world
@@ -676,7 +665,7 @@ mod walk {
             return;
         }
         let stations = offering_stations(world);
-        let (station_id, hub, ..) = stations
+        let (station_id, hub) = stations
             .first()
             .cloned()
             .expect("station visits: an offering station stands");
@@ -862,12 +851,12 @@ mod walk {
             "station visits: the visitor carries the profile its visit runs"
         );
         let offering = offering_stations(world);
-        let (_, position, trades, posts) = offering
+        let (_, position) = offering
             .iter()
             .find(|(id, ..)| *id == visit.station)
             .unwrap_or_else(|| {
                 panic!(
-                    "station visits: '{}' is no live station that offers Trade or Jobs: {offering:?}",
+                    "station visits: '{}' is no live station: {offering:?}",
                     visit.station
                 )
             });
@@ -887,8 +876,6 @@ mod walk {
                 "station": visit.station.to_string(),
                 "profile": visit.profile.to_string(),
                 "bound_at_s": visit.bound_at_s,
-                "station_trades": trades,
-                "station_posts": posts,
                 "distance_m_now": distance,
             }),
         );

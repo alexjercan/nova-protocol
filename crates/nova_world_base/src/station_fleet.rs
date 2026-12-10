@@ -103,13 +103,13 @@ use nova_events::prelude::{
 #[cfg(doc)]
 use nova_gameplay::prelude::StationEconomyRule;
 use nova_gameplay::prelude::{
-    apply_visit_trades, job_fee_cr, keep_shortfall, market_demand, station_offers, trade_load,
-    DerelictShipMarker, GameItems, GamePriceTable, HireContract, HireDismissCommand, ItemDesignId,
-    ItemTradeType, LawfulStationMarker, MineOreType, NeutralizedMarker, OwnedShipMarker,
-    OwnedStationMarker, PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits,
-    ShipInventory, SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker,
-    StationServiceType, StationServices, TradeIntent, TradeKeepType, TraderMarket,
-    WorkerRunProgress, WorkerRunType, WorkerTradeType, WorkerTraded, WorldClock,
+    apply_visit_trades, job_fee_cr, keep_shortfall, market_demand, trade_load, DerelictShipMarker,
+    GameItems, GamePriceTable, HireContract, HireDismissCommand, ItemDesignId, ItemTradeType,
+    LawfulStationMarker, MineOreType, NeutralizedMarker, OwnedShipMarker, OwnedStationMarker,
+    PlayerFleetMarker, PlayerSpaceshipMarker, PriceTable, ShipCredits, ShipInventory,
+    SpaceshipRootMarker, StationAssignment, StationDelivered, StationMarker, TradeIntent,
+    TradeKeepType, TraderMarket, WorkerRunProgress, WorkerRunType, WorkerTradeType, WorkerTraded,
+    WorldClock,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, AsteroidKind, AsteroidMarker, SpaceshipController,
@@ -183,8 +183,6 @@ struct LiveStation<'a> {
     /// The player owns it: its workers run on its books, and it is no
     /// worker's market.
     owned: bool,
-    /// It offers trade.
-    trades: bool,
     /// Its market does not deal in contraband.
     lawful: bool,
     /// What it keeps and prices by.
@@ -313,7 +311,6 @@ pub(crate) fn drive_worker_runs(
                 Entity,
                 &GeneratedBodyId,
                 &GlobalTransform,
-                Option<&StationServices>,
                 Option<&TraderMarket>,
             ),
             (
@@ -337,10 +334,7 @@ pub(crate) fn drive_worker_runs(
     let live_stations: BTreeMap<&GeneratedBodyId, LiveStation> = stations
         .iter()
         .map(
-            |(
-                (entity, id, at, services, market),
-                (settled, derelict, neutralized, owned, lawful),
-            )| {
+            |((entity, id, at, market), (settled, derelict, neutralized, owned, lawful))| {
                 (
                     id,
                     LiveStation {
@@ -349,7 +343,6 @@ pub(crate) fn drive_worker_runs(
                         settled,
                         living: !(derelict || neutralized),
                         owned,
-                        trades: station_offers(services, false, StationServiceType::Trade),
                         lawful,
                         market,
                     },
@@ -500,7 +493,6 @@ pub(crate) fn drive_worker_runs(
                         && market.settled
                         && market.living
                         && !market.owned
-                        && market.trades
                         && market.market.is_some()
                         && market.at.distance(station.at).get() <= TRADE_REACH.get()
                         && !admission.turns_away(worker, market.entity)
@@ -618,7 +610,7 @@ pub(crate) fn drive_worker_runs(
                     let market = live_stations
                         .values()
                         .find(|market| market.entity == host)
-                        .filter(|market| market.living && market.trades && market.settled);
+                        .filter(|market| market.living && market.settled);
                     if let Some(market) = market {
                         let keep_buy = station
                             .owned
@@ -1554,7 +1546,6 @@ mod tests {
                 hold,
                 ShipCredits(credits),
                 market,
-                StationServices(vec![StationServiceType::Trade]),
             ))
             .id();
         app.world_mut()

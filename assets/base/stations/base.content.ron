@@ -350,13 +350,6 @@
                     rcs_loop_sound: Some("self://sounds/rcs_loop.wav"),
                 ),
             ),
-            services: [
-                Rebuild,
-                Refit,
-                Trade,
-                Storage,
-                Craft,
-            ],
             research: [
                 "base/t1_core",
                 "base/pdc_ammo",

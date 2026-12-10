@@ -352,6 +352,105 @@
                     effect: None,
                 ),
             )),
+            button_nominal: Some((
+                normal: (
+                    fill: Solid((
+                        value: Variable(nominal),
+                        alpha: 0.06,
+                    )),
+                    border: (
+                        value: Variable(nominal),
+                        alpha: 0.5,
+                    ),
+                    text: (
+                        value: Variable(nominal),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                ),
+                hovered: (
+                    fill: Solid((
+                        value: Variable(nominal),
+                        alpha: 0.16,
+                    )),
+                    border: (
+                        value: Variable(nominal),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(nominal_light),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                ),
+                pressed: (
+                    fill: Solid((
+                        value: Variable(nominal),
+                        alpha: 0.24,
+                    )),
+                    border: (
+                        value: Variable(nominal),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(nominal),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                ),
+                selected: (
+                    fill: Solid((
+                        value: Variable(text),
+                        alpha: 1.0,
+                    )),
+                    border: (
+                        value: Variable(text),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(text_inverse),
+                        alpha: 1.0,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(text),
+                            alpha: 0.45,
+                        ),
+                        offset_y: 0.0,
+                        blur: 7.0,
+                    )),
+                ),
+                selected_pressed: (
+                    fill: Solid((
+                        value: Variable(nominal_dark),
+                        alpha: 1.0,
+                    )),
+                    border: (
+                        value: Variable(text),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(text_inverse),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                ),
+                disabled: (
+                    fill: Solid((
+                        value: Literal("#000000"),
+                        alpha: 0.0,
+                    )),
+                    border: (
+                        value: Variable(text),
+                        alpha: 0.15,
+                    ),
+                    text: (
+                        value: Variable(text),
+                        alpha: 0.35,
+                    ),
+                    effect: None,
+                ),
+            )),
             button_ghost: Some((
                 normal: (
                     fill: Solid((
@@ -1747,6 +1846,235 @@
                     border: (
                         value: Variable(danger),
                         alpha: 0.5,
+                    ),
+                    text: (
+                        value: Variable(text),
+                        alpha: 0.35,
+                    ),
+                    effect: None,
+                ),
+            )),
+            button_nominal: Some((
+                normal: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(nominal),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(nominal_light),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(nominal),
+                                    alpha: 1.0,
+                                ),
+                                percent: 55.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(nominal_dark),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(text_inverse),
+                        alpha: 1.0,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                ),
+                hovered: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(nominal_light),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(nominal_light),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(nominal),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(text_inverse),
+                        alpha: 1.0,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(shadow),
+                            alpha: 0.77,
+                        ),
+                        offset_y: 2.0,
+                        blur: 8.0,
+                    )),
+                ),
+                pressed: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(nominal),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(nominal_dark),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(nominal),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(text_inverse),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                ),
+                selected: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(accent),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(accent_light),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(accent),
+                                    alpha: 1.0,
+                                ),
+                                percent: 55.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(accent_dark),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(text_inverse),
+                        alpha: 1.0,
+                    ),
+                    effect: Some((
+                        color: (
+                            value: Variable(accent),
+                            alpha: 0.51,
+                        ),
+                        offset_y: 0.0,
+                        blur: 7.0,
+                    )),
+                ),
+                selected_pressed: (
+                    fill: Linear(
+                        base: (
+                            value: Variable(accent),
+                            alpha: 1.0,
+                        ),
+                        degrees: 180.0,
+                        stops: [
+                            (
+                                color: (
+                                    value: Variable(accent_dark),
+                                    alpha: 1.0,
+                                ),
+                                percent: 0.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(accent),
+                                    alpha: 1.0,
+                                ),
+                                percent: 55.0,
+                            ),
+                            (
+                                color: (
+                                    value: Variable(accent_light),
+                                    alpha: 1.0,
+                                ),
+                                percent: 100.0,
+                            ),
+                        ],
+                    ),
+                    border: (
+                        value: Variable(border),
+                        alpha: 1.0,
+                    ),
+                    text: (
+                        value: Variable(text_inverse),
+                        alpha: 1.0,
+                    ),
+                    effect: None,
+                ),
+                disabled: (
+                    fill: Solid((
+                        value: Literal("#000000"),
+                        alpha: 0.0,
+                    )),
+                    border: (
+                        value: Variable(text),
+                        alpha: 0.15,
                     ),
                     text: (
                         value: Variable(text),

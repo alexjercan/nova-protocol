@@ -10,7 +10,7 @@
 //! docked start: stations are a civilization apart, so the station it wants
 //! never streams in round the start. Once the window stands round the origin
 //! it picks the nearest generated station that is living, not on the Enemy
-//! side, offers Refit, keeps two workers or more, and stands outside the
+//! side, keeps two workers or more, and stands outside the
 //! origin's cell. The walk then warms the station's civilization to Ally
 //! by merits, the way a player who hands in its jobs would, since the hire
 //! gate needs an Ally. The player jumps beside it and is put on
@@ -950,23 +950,22 @@ mod walk {
     }
 
     /// Pick the nearest station that is living, not on the Enemy side,
-    /// offers Refit, keeps [`HIRES_WANTED`] live workers or more, and stands
-    /// outside the origin's cell, where the walk stands after its jump.
+    /// keeps [`HIRES_WANTED`] live workers or more, and stands outside the
+    /// origin's cell, where the walk stands after its jump.
     fn choose_the_station(world: &mut World) {
         let (edge, _) = world_shape(world);
         let mut q_stations = world.query_filtered::<(
             Entity,
             &GeneratedBodyId,
             &Position,
-            Option<&StationServices>,
             Has<DerelictShipMarker>,
             Option<&Allegiance>,
         ), With<StationMarker>>();
         let view: &World = world;
         let mut stations: Vec<(f32, GeneratedBodyId, Entity, Vec3)> = q_stations
             .iter(view)
-            .filter(|(_, id, position, services, derelict, allegiance)| {
-                station_offers(*services, *derelict, StationServiceType::Refit)
+            .filter(|(_, id, position, derelict, allegiance)| {
+                !*derelict
                     && roster_of(view, id).len() >= HIRES_WANTED
                     && *allegiance != Some(&Allegiance::Enemy)
                     && SectorCoord::containing(Meters3::from_engine(position.0), edge)
@@ -987,10 +986,9 @@ mod walk {
         let Some((distance, id, _, at)) = stations.into_iter().next() else {
             let seen: Vec<String> = q_stations
                 .iter(world)
-                .map(|(_, id, position, services, derelict, allegiance)| {
+                .map(|(_, id, position, derelict, allegiance)| {
                     format!(
-                        "'{id}' in {} derelict {derelict} side {allegiance:?} services \
-                         {services:?} workers {}",
+                        "'{id}' in {} derelict {derelict} side {allegiance:?} workers {}",
                         SectorCoord::containing(Meters3::from_engine(position.0), edge),
                         roster_of(world, id).len()
                     )
@@ -998,7 +996,7 @@ mod walk {
                 .collect();
             panic!(
                 "station hire: the window on seed {STATION_SEED} holds no living, non-Enemy \
-                 station with Refit and {HIRES_WANTED} workers outside the origin's cell: {}",
+                 station with {HIRES_WANTED} workers outside the origin's cell: {}",
                 seen.join("; ")
             );
         };

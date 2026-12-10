@@ -1,9 +1,9 @@
 # Stations for mods
 
 A `Station` is a hull that never flies, authored once and parked by id. It
-owns a [ship design](../ships/) for its hull, the services a docked ship may
-use, a storage cap, the stock its cargo opens with and the credits it trades
-with. A [Station](../objects/#station) spawn names it and adds what differs
+owns a [ship design](../ships/) for its hull, a storage cap, the stock its
+cargo opens with and the credits it trades with. Every living station trades,
+stores, rebuilds, refits, crafts and posts jobs; no field turns one off. A [Station](../objects/#station) spawn names it and adds what differs
 per spawn: where it sits, which side it is on, whether it is a derelict.
 
 Stations are content like ships and sections. Create a new id to add a
@@ -49,7 +49,6 @@ capability set) off it.
                 ],
                 integrity: (collapse_threshold: Some(0.5)),
             ),
-            services: [Trade, Storage],
             research: ["base/t1_core"],
             advancement: 0.0,
             storage_cap_g: 50000,
@@ -69,12 +68,11 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `id` | string | what a spawn names this design by. A mod reusing a base id REPLACES that station everywhere |
 | `name` | string | the name a picker shows. A parked station is named by the scenario object that placed it |
 | `about` | string | what this station is, for a reader |
-| `design` | station | the station itself: the eight fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
+| `design` | station | the station itself: the seven fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
 | `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
-| `services` | list | what a docked ship may do here, from the closed set `Rebuild`, `Refit`, `Trade`, `Storage`, `Craft`, `Jobs`, `Roster`. At least one |
 | `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it rebuilds, and the `Station` recipes they open it crafts above its tier (see [Craft](#craft)) |
 | `advancement` | number | the station's advancement, in [0, 1]. Its tier, stock and credit refill read it: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25 |
-| `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero exactly when `services` lists `Storage` |
+| `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero: lint refuses 0 |
 | `stock` | stock | what the hull's own cargo opens with, in the [stock format](../objects/#inventory). It must fit the hull's cargo (100 kg per hull section) and list no `Research` item |
 | `credits` | whole number | the credits the station trades with at spawn |
 | `kept_port` | string | the id of the hull's `Docking` section the station keeps for the player. No AI ship docks there, or where its hull would stand in that port's DOCK corridor, so the player always finds a way in. Lint refuses an id that names no `Docking` section |
@@ -82,13 +80,13 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 The `Docking` section is what a ship docks to. The `Controller` section is
 what levels the station, see below.
 
-A docked ship trades with a living station that offers `Trade` as it trades
-with a ship, and keeps items in the storage of one that offers `Storage` (see
-[Trade and storage](#trade-and-storage)). `Craft` runs the `Station`
-recipes for their fee (see [Craft](#craft)). `Rebuild` and `Refit` are in play
-too (see [Rebuild](#rebuild), [Add](#add), [Switch](#switch) and [Hire a worker](#hire-a-worker)). `Jobs` posts the
-station's job board (see [Jobs](#jobs)); `Roster` is checked and carried, and
-the Stations pane lists it as **Ships**.
+Every living station does the same things; a derelict does none of them. A
+docked ship trades with a living station as it trades with a ship and keeps
+items in its storage (see [Trade and storage](#trade-and-storage)). It runs
+the `Station` recipes for their fee (see [Craft](#craft)), rebuilds and
+refits (see [Rebuild](#rebuild), [Add](#add), [Switch](#switch) and
+[Hire a worker](#hire-a-worker)) and posts a job board (see [Jobs](#jobs)).
+The Stations pane lists its roster as **Ships**.
 
 ## How a station behaves
 
@@ -139,14 +137,14 @@ the HUD notice shows the refusal and the DOCK chip draws dim.
 ## Trade and storage
 
 A ship docked to a living station uses the station from the Inventory pane.
-Every service below reads one gate: the partner is the docked station, it is
-not a derelict, and its `services` list the service.
+Every rule below reads one gate: the partner is the docked station and it is
+not a derelict.
 
 | rule | what happens |
 |---|---|
-| trade | with `Trade`, the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Price tables](../prices/). No market deals in a `CraftOnly` item. Without `Trade`, the select offers no market |
+| trade | the Inventory pane's Target select offers the station's market: its cargo, with Buy and Sell against both purses. A station a scenario places deals at the item's reference `ask_cr` and `bid_cr`; a generated one at its computed price, see [Price tables](../prices/). No market deals in a `CraftOnly` item. A station you own offers no market: its rows read Give and Take |
 | a lawful market | the seed draws half the civilizations of a generated world lawful. The market of a living generated station of a lawful civilization does not deal in an item of category `Contraband`: Buy and Sell are disabled and the item shows no price, the station stocks none, and a visiting trader trades none there and posts no job for it. Storage takes the item. A station a scenario places, a derelict and a station you own are never lawful |
-| storage | with `Storage`, the Target select offers **Storage**: the station's storage and its used mass against `storage_cap_g`. **Give** stores an item, **Take** withdraws one. No credits move |
+| storage | the Target select offers **Storage**: the station's storage and its used mass against `storage_cap_g`. **Give** stores an item, **Take** withdraws one. No credits move |
 | one store | a station keeps one storage, for the player alone. Nothing else stores or takes from it |
 | refusals | a move that does not fit, storage full for a Give or cargo full for a Take, disables the verb and shows the weight red, as the room left over the weight |
 | persistence | the storage freezes with the station when its cell retires, thaws with it, and is in the world save; a save checks it against `storage_cap_g`. A destroyed station drops it as cargo canisters with its cargo. A Take all or a strip at a dead station takes it |
@@ -166,8 +164,7 @@ pane. A recipe is content, see [Content files](../mod-files/#recipes). A
 no research node opens it or the player holds the node that does. Otherwise
 it runs as a `T1` station recipe that pays its `station_fee_cr`. A
 `Station` recipe runs only while
-the ship is docked to a living station whose `services` list `Craft` and
-whose tier, from its `advancement`, is at least the recipe's `tier`, or whose
+the ship is docked to a living station whose tier, from its `advancement`, is at least the recipe's `tier`, or whose
 `research` opens the recipe, and pays that station its fee a batch, none
 while a node of the player's research opens the recipe; the buys still
 cost. A
@@ -207,11 +204,11 @@ no `Steel`.
 
 | rule | what happens |
 |---|---|
-| a Craft | the pane plans the chain and checks, in this order: batches outside 1 to 999, a recipe that runs neither on board nor at the docked Craft station (a ship recipe runs on board while no node opens it or the player holds the node that does, else as a `T1` station recipe for its `station_fee_cr`), an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Craft is disabled. A Craft takes every input and pays every fee and buy at once |
+| a Craft | the pane plans the chain and checks, in this order: batches outside 1 to 999, a recipe that runs neither on board nor at the docked station (a ship recipe runs on board while no node opens it or the player holds the node that does, else as a `T1` station recipe for its `station_fee_cr`), an input no stock, recipe or market covers, too few credits for the fees and the buys. A refused Craft is disabled. A Craft takes every input and pays every fee and buy at once |
 | sources | each input comes first from the ship's cargo, the docked station's Storage, the cargo of a docked station you own and own ships docked there, in that order; then from the one recipe that makes it where the ship is, queued first; then bought from the docked market at its quote. The chain holds one step per recipe, so one torpedo from ore at a station that holds `base/torpedo_bays` is 10 steps |
 | the queue | any number of steps a ship. It runs on the game clock, so it stands still while the TAB interface or the menu is open. Only the front step runs. The flight HUD shows `CRAFT <output> <share>%` |
 | a batch | at the end of each batch the step turns its held inputs into its output. The output feeds the step that asked for it; the rest enters the cargo. A batch whose output does not fit the cargo waits at its end |
-| a Station step | it waits while the ship is not docked at a Craft station that crafts it |
+| a Station step | it waits while the ship is not docked at a living station that crafts it |
 | a cancel | Cancel on a step the player asked for removes it and the steps that feed it, keeps finished batches and refunds the items they hold, not the fees or the buys |
 | cargo use | inputs that running repair jobs hold back are not counted |
 | events | a fee raises one `OnCreditsChanged` per party with `cause: Craft`, see [Hold events](../events/#hold-events) |
@@ -223,8 +220,7 @@ a `Station` recipe is refused undocked and its step waits, and the
 
 ## Rebuild
 
-A ship docked to a living station that offers `Rebuild` can rebuild a section
-it lost. The Hull pane shows each lost section on its view; picked, it reads
+A ship docked to a living station can rebuild a section it lost. The Hull pane shows each lost section on its view; picked, it reads
 its old code (`PDC-1`) with a price or the reason it cannot be built. A lost section is one the
 ship's design places and the ship no longer has. A station crafts only the
 sections its `research` opens, whatever is in its cargo: a generated station
@@ -234,7 +230,7 @@ holds the root, so any station rebuilds a start hull's parts.
 
 | rule | what happens |
 |---|---|
-| the gate | docked to a living station whose `services` list `Rebuild`. A dead station and a ship offer no rebuild |
+| the gate | docked to a living station. A dead station and a ship offer no rebuild, and a station you control rebuilds nothing on itself: Rebuild needs a dock |
 | the recipe | the section's [build recipe](../sections/#build-recipe): its `credits` plus every part |
 | parts | taken from the ship's cargo first; the rest are bought from the station's stock at ask |
 | credits | the ship pays the recipe's `credits` plus the bought parts. The station receives all of it |
@@ -257,7 +253,7 @@ a freeze and thaw.
 
 ## Add
 
-A ship docked to a living station that offers `Refit` can add a part at a
+A ship docked to a living station can add a part at a
 free attachment point. A free point is any socket of a live section that no
 section of the ship's design mates, so every hull has them and no content
 marks them. Select the section in the Hull pane: the panel shows its free
@@ -266,14 +262,14 @@ chosen point with a price or the reason it cannot be added.
 
 | rule | what happens |
 |---|---|
-| the gate | docked to a living station whose `services` list `Refit`, or the controlled station you own refitting itself |
+| the gate | docked to a living station, or the controlled station you own refitting itself, in a run that shows Refit |
 | the blueprint | the player holds a node that opens the part. The part's tier, its node's `tier`, is at most the lower of the player's research tier and the station's own tier, or the player's research tier at a station the player owns |
 | the point | a socket no design section mates. A lost section's socket stays reserved for its rebuild |
 | the fit | the part mates the point with the socket that keeps it as drawn, and must not overlap a section it does not mate. Parts marked `hide_in_editor` are not offered. The catalogue lists only the player's blueprints; one above the tier, or one that neither cargo nor stock can cover, is dimmed with Place off |
 | the recipe | the part's [build recipe](../sections/#build-recipe), paid as a rebuild pays it |
 | the build checks | the ship the add leaves must still join into one ship, keep every firing and exhaust lane clear, and keep enough thrust and flight computers for its mass. Only a check the add breaks refuses it |
 | the binding | the key of the first live section of its kind that has one. With none, a weapon takes an empty binding to set with Rebind and a thruster none. A mining emitter takes the first free key of `V`, `B`, `N`, `C`, refused when all are held |
-| refusals | in this order: not docked, no `Refit` service, no blueprint (`NO BLUEPRINT`), a part above the tier (`NEEDS T2 REFIT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
+| refusals | in this order: not docked at a living station or Refit hidden in the run, no blueprint (`NO BLUEPRINT`), a part above the tier (`NEEDS T2 REFIT`), a thruster on a station, a taken point, a part with no socket, an overlap, a build check, no free mining key, a part neither cargo nor stock can cover, too few credits |
 | the result | the part spawns at full health under the next code of its kind. The ship keeps it across a save |
 | events | `OnAdded` and one `OnCreditsChanged` per party with `cause: Add`, see [Hold events](../events/#hold-events) |
 
@@ -292,7 +288,7 @@ joins your fleet, and a Switch is the one way you control another hull. The
 player controls one hull at a time, ship or station. A Switch moves that
 control, whole, to another hull of yours, and the hull left keeps none of
 it. It shows in the Ships pane detail of a ship and the Stations pane detail
-of a station. No `services` entry is needed.
+of a station.
 
 | rule | what happens |
 |---|---|
@@ -323,17 +319,17 @@ scenario places keeps no workers, and a station you own offers none: its
 workers are yours. The Ships pane lists them at the end of its table, with
 Job `For hire` and the shift fee under Fee. A picked one shows **Hire** with
 the fee per shift, the shift and an **Info** button that shows
-the hull in the Hull pane, read-only. Hire is hidden at a station with no
-`Refit`, greyed behind an `ALLIES ONLY` or `FLEET FULL` tag, and greyed with
+the hull in the Hull pane, read-only. Hire is hidden in a run that hides
+Refit, greyed behind an `ALLIES ONLY` or `FLEET FULL` tag, and greyed with
 the fee red while the balance is short.
 
 | rule | what happens |
 |---|---|
-| the gate | docked to a living station whose `services` list `Refit`, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization stances](#civilization-stances) |
+| the gate | docked to a living station, in a run that shows Refit, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization stances](#civilization-stances) |
 | hire | one shift's job fee: `fee_share_per_run` times the hull's price, for `patrol_shift_seconds` of play, see [Prices](../prices/#the-pricetable-item). The ship pays it to no one. The worker stays on the station's roster |
 | renewal | a hired escort's Ships pane detail shows **From**, **Shift left** and a Hire block with **Dismiss**. A hire renews by itself: each shift's end pays the next fee from your ship, and a short balance ends the hire with one HUD notice, such as `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`. Dismiss ends it at once, with no notice. A hire that ends sends the worker back to its run |
 | the fleet | two slots, starboard then port. A third escort is refused |
-| refusals | in this order: not docked, no `Refit` service, not an ally, a full fleet, too few credits |
+| refusals | in this order: not docked at a living station or Refit hidden in the run, not an ally, a full fleet, too few credits |
 | the result | the worker joins your fleet where it stood, under its own name and id. It flies on its own drive to its place off your side and behind your travel, matches your speed, holds where it is while you stop, and fights what attacks you |
 | sectors and saves | an escort flies with you across sectors and the world save keeps it in your fleet, a hired one with its shift. A neutralized escort leaves the fleet and stays in its sector as a wreck |
 | events | a hire, and each next shift, `OnEscortHired` and one `OnCreditsChanged` for your ship with `cause: EscortHire`, see [Hold events](../events/#hold-events) |
@@ -357,12 +353,12 @@ scenario places and a derelict are not for sale.
 
 | rule | what happens |
 |---|---|
-| the gate | docked to a living station a generated world placed, whose civilization is your Ally, see [Civilization stances](#civilization-stances). No `services` entry is needed |
+| the gate | docked to a living station a generated world placed, whose civilization is your Ally, see [Civilization stances](#civilization-stances) |
 | the price | twice what the station is worth at ask: every live section's [build recipe](../sections/#build-recipe), every stack of its cargo at the item's ask, rounded up per lot, and its credits. Your storage there is already yours and is not priced |
-| the credits | the ship pays the price to the civilization. The station keeps its own credits, stock and services |
+| the credits | the ship pays the price to the civilization. The station keeps its own credits and stock |
 | refusals | in this order: not docked, not for sale, already yours, not an ally, too few credits |
-| what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station` until you rename it; it keeps its name when it dies. It admits you whatever your side. Its cargo is yours: a trade with it is free on both sides, and a station recipe crafted there pays no fee. Storage withdraw stays free. Its other services still price at ask. Its credits move only by a transfer, see [Owned station books](#owned-station-books) |
-| what stays | the station keeps its stock, credits and services. Its Trade target list starts empty: you add items from a trader's Trade detail |
+| what becomes yours | the station leaves its civilization: it takes the Player side, so its guns fire on your foes, and it is named `Owned station` until you rename it; it keeps its name when it dies. It admits you whatever your side. Its cargo is yours: a trade with it is free on both sides, and a station recipe crafted there pays no fee. Storage withdraw stays free. Rebuild and Refit there still price at ask. Its credits move only by a transfer, see [Owned station books](#owned-station-books) |
+| what stays | the station keeps its stock and credits. Its Trade target list starts empty: you add items from a trader's Trade detail |
 | its workers | every worker of the station joins its books, takes your side and leaves its civilization's market. A worker of it you hired stays in your fleet as your own ship, with no fee |
 | its civilization | a job handed in there earns its old civilization no merit, and taking it out is no offence. Its job board posts, renews and refreshes as any living station's does |
 | the Map | the chart holds it as yours: the Map draws it in your colour |
@@ -421,7 +417,7 @@ SpawnScenarioObject((
 )),
 ```
 
-Or it carries a one-off station whole with `Inline((hull: .., services: ..,
+Or it carries a one-off station whole with `Inline((hull: .., research: ..,
 storage_cap_g: .., stock: .., credits: ..))`, the fields of `design` above.
 The lint checks an inline station as it checks a `Station` item. A station
 spawn takes no section patches.
@@ -429,7 +425,7 @@ spawn takes no section patches.
 The editor writes the same pair. A ship marked **Station** in its
 inspector saves as a `Station` item under the ship's node id and a `Station`
 object that spawns it. The editor writes the hull and its side and fills the
-rest: the four services, a 100 kg storage cap, 5000 credits, and the base
+rest: every research node, a 100 kg storage cap, 5000 credits, and the base
 waystation's hull plates, rations and salvaged parts cut to fit the hull's
 cargo. Driver **None** saves `derelict: true`. The content lint checks the
 saved station like any other.
@@ -514,8 +510,8 @@ nothing of the station, no rim, deck, turret or hull plate, stands in that
 hull's way in: no port sits in a recess. A layout that breaks either rule
 is drawn again.
 
-Every generated station offers Rebuild, Refit, Trade, Storage, Jobs and
-Craft. Its stock is half goods and half parts: the recipe parts of every
+Every living generated station trades, stores, rebuilds, refits, crafts and
+posts jobs. Its stock is half goods and half parts: the recipe parts of every
 section its civilization builds, and every `Material` and `Parts` item that a
 `Ship` recipe, or a `Station` recipe it crafts, makes. It crafts the
 `Station` recipes of its tier and below, and those its research set opens.
@@ -609,7 +605,7 @@ one.
 
 <!-- Board and postings: crates/nova_gameplay/src/jobs.rs (`station_job_offers`, `JobPostings`). Renewal: crates/nova_world_base/src/jobs.rs. -->
 
-A living station that offers `Jobs` posts a board of three jobs
+A living station posts a board of three jobs
 (`JOBS_PER_BOARD`), put on its root as `JobBoard` once every sector in the
 cube of 27 around its own is live and settled. The station the player began
 docked at - the session's starting station, the nearest station of a
@@ -729,8 +725,8 @@ boards never pay for one target; a slot with no candidate left names its
 own target, which the accept spawns. A `Supply` drawn while its item pool is
 empty posts a `Procure` instead.
 
-The player accepts and hands in only while docked at a living station that
-offers `Jobs` (`plan_job_accept`, `plan_job_hand_in`). An accept is refused
+The player accepts and hands in only while docked at a living station
+(`plan_job_accept`, `plan_job_hand_in`). An accept is refused
 while the job is held or completed, while its offer's window has passed
 (`Expired`: the station no longer offers it), and for a `Recover` or
 `Neutralize` whose target is gone. An accept raises `JobAccepted`: an `Escort`
@@ -765,8 +761,7 @@ board could post. A held job is checked by its own rules, not against its
 slot. A frozen sector keeps a spawned hauler, caller, wreck or raider as any ship,
 but not the hauler's helm order or its cruise cap: the jobs keep the hauler's
 mark and whether it left, so a thawed or loaded hauler that left flies to its
-mark again under the same cap. Authored `Station` content with `Jobs` in its
-services posts no board: only generated stations have the id and sector the
+mark again under the same cap. Authored `Station` content posts no board: only generated stations have the id and sector the
 board is seeded from.
 
 ## Base stations

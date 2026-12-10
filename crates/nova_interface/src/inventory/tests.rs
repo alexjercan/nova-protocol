@@ -385,7 +385,7 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
     assert_eq!(state(&app), (11, 110, 9, 990));
 }
 
-/// At a living station that offers Storage, the player's row opens Store and
+/// At a living station, the player's row opens Store and
 /// the storage row Withdraw; Confirm moves items between the hold and the
 /// station's storage with no credits and reports each move on the player; a
 /// store past the cap and a withdraw past the hold refuse with no change. A
@@ -410,7 +410,6 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
     app.world_mut().entity_mut(station).insert((
         ShipCredits(1_000),
         StationMarker,
-        StationServices(vec![StationServiceType::Storage]),
         StationBuilds(Vec::new()),
         StationStorage::new(100_000),
     ));
@@ -472,8 +471,7 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
 
     assert_eq!(
         offers(&mut app),
-        [Some(station_store), None, Some(station_withdraw)],
-        "a station without Trade sells nothing"
+        [Some(station_store), Some(Buy), Some(station_withdraw)]
     );
     assert_eq!(confirm(&mut app, station_store, 5), moved());
     assert_eq!((plates(app.world(), player), stored(&app)), (7, 5));
@@ -500,7 +498,6 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
     // 3 plates stored leave 70 kg of the 100 kg cap: 8 plates are 80 kg.
     assert_eq!(confirm(&mut app, station_store, 8), refused());
     assert_eq!(confirm(&mut app, station_withdraw, 4), refused());
-    assert_eq!(confirm(&mut app, Buy, 1), refused());
     // The hold binds a withdraw: 9 plates in a 95 kg hold leave 5 kg.
     app.world_mut()
         .entity_mut(player)
@@ -512,7 +509,7 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
     assert_eq!(confirm(&mut app, station_withdraw, 1), refused());
     assert_eq!((plates(app.world(), player), stored(&app)), (9, 3));
 
-    // A dead station keeps its services list but offers none: it is loot.
+    // A dead station offers nothing: it is loot.
     app.world_mut()
         .entity_mut(station)
         .insert((DerelictShipMarker, LootableShipMarker));
@@ -528,21 +525,15 @@ fn a_living_station_stores_and_withdraws_and_a_derelict_one_only_loots() {
     assert_eq!((plates(app.world(), player), stored(&app)), (9, 3));
 }
 
-/// Dock the rig's player at a living station named Waystation that offers
-/// `services`, with `cap_g` of storage and one hull plate of stock.
-fn dock_station(
-    rig: &mut PanePointerRig,
-    player: Entity,
-    services: Vec<StationServiceType>,
-    cap_g: u32,
-) -> Entity {
+/// Dock the rig's player at a living station named Waystation, with `cap_g`
+/// of storage and one hull plate of stock.
+fn dock_station(rig: &mut PanePointerRig, player: Entity, cap_g: u32) -> Entity {
     let world = rig.app.world_mut();
     let station = dock_partner(world, player, "Waystation", 1);
     world.entity_mut(player).insert(ShipCredits(100));
     world.entity_mut(station).insert((
         ShipCredits(1_000),
         StationMarker,
-        StationServices(services),
         StationBuilds(Vec::new()),
         StationStorage::new(cap_g),
     ));
@@ -1568,12 +1559,7 @@ fn an_owned_station_shows_give_and_take_and_never_sell_or_buy() {
 
     let (mut rig, player) = inventory_rig();
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let station = dock_station(
-        &mut rig,
-        player,
-        vec![StationServiceType::Trade, StationServiceType::Storage],
-        100_000,
-    );
+    let station = dock_station(&mut rig, player, 100_000);
     assert_eq!(
         target_options(rig.app.world_mut()),
         ["Waystation Market", "Waystation Storage"]
@@ -1636,7 +1622,7 @@ fn the_verb_is_disabled_while_the_move_would_be_refused() {
 
     let (mut rig, player) = inventory_rig();
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let station = dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
+    let station = dock_station(&mut rig, player, 100_000);
     rig.app.world_mut().entity_mut(station).insert(hold(30));
     settle(&mut rig.app);
     pick(&mut rig, Partner, &plate);
@@ -1691,14 +1677,17 @@ fn a_station_the_player_owns_away_is_a_read_only_source() {
         StationAdvancement(0.0),
         GlobalTransform::default(),
     ));
-    dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
+    dock_station(&mut rig, player, 100_000);
     rig.app
         .world_mut()
         .resource_mut::<InventoryRuntime>()
         .show_station(home.clone());
     settle(&mut rig.app);
     let world = rig.app.world_mut();
-    assert_eq!(target_options(world), ["Waystation Market", "HOME"]);
+    assert_eq!(
+        target_options(world),
+        ["Waystation Market", "Waystation Storage", "HOME"]
+    );
     let rows = table_rows(world, TableSideType::Partner);
     assert_eq!(rows[0], ["Hull plate".to_string(), "x7".to_string()]);
     pick(&mut rig, InventorySideType::Station(home), &plate);
@@ -1716,12 +1705,12 @@ fn an_own_ship_docked_beside_the_player_gives_and_takes() {
 
     let (mut rig, player) = inventory_rig();
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    let station = dock_station(&mut rig, player, vec![StationServiceType::Trade], 0);
+    let station = dock_station(&mut rig, player, 100_000);
     let mule = dock_own_ship_at(rig.app.world_mut(), station, "Mule-3", OwnedShipMarker, 4);
     settle(&mut rig.app);
     assert_eq!(
         target_options(rig.app.world_mut()),
-        ["Waystation Market", "Mule-3"]
+        ["Waystation Market", "Waystation Storage", "Mule-3"]
     );
     choose_target(&mut rig, "Mule-3");
     pick(&mut rig, Own, &plate);
@@ -1785,12 +1774,7 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
     rig.app.init_resource::<DraftMeterFrames>();
     rig.app.add_systems(Last, record_draft_meter);
     let plate = ItemDesignId::from(ItemRoleType::HullPlate);
-    dock_station(
-        &mut rig,
-        player,
-        vec![StationServiceType::Trade, StationServiceType::Storage],
-        100_000,
-    );
+    dock_station(&mut rig, player, 100_000);
     pick(&mut rig, Own, &plate);
     settle(&mut rig.app);
     let steady = rig

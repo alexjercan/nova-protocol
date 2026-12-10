@@ -6,6 +6,9 @@
   z: 0)])` on seed 1701, so only cell (0, 0, 0) holds bodies.
   `example_survey` writes `extent: Unbounded`. Needs a base game whose
   `Generated` world reads `extent`.
+- `example_outpost` drops `services`: every living station now trades,
+  stores, rebuilds, refits, crafts and posts jobs. Needs a base game whose
+  `Station` design has no `services` field.
 
 ## 1.9.0
 

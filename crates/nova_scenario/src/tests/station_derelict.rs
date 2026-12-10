@@ -66,7 +66,6 @@ pub(super) fn design() -> StationDesign {
             },
             ..default()
         },
-        services: vec![StationServiceType::Trade],
         research: Vec::new(),
         advancement: 0.0,
         storage_cap_g: 0,
@@ -141,12 +140,8 @@ fn assert_dead(app: &App, station: Entity, context: &str) {
         "{context}: typed derelict_station for event filters"
     );
     assert!(
-        !station_offers(
-            root.get::<StationServices>(),
-            true,
-            StationServiceType::Trade
-        ) && root.contains::<DerelictShipMarker>(),
-        "{context}: services refused"
+        root.contains::<DerelictShipMarker>(),
+        "{context}: dead, so it offers no service"
     );
 }
 
@@ -183,11 +178,6 @@ fn a_station_that_loses_its_last_turret_turns_into_a_dead_station() {
             Some(LIVING_STATION_TYPE_NAME),
             "a living station is typed living_station for event filters"
         );
-        assert!(station_offers(
-            root.get::<StationServices>(),
-            false,
-            StationServiceType::Trade
-        ));
         assert_eq!(
             root.get::<Children>().unwrap().len(),
             4,

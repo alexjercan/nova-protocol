@@ -360,16 +360,14 @@ fn choose_the_station(world: &mut World) {
         .query_filtered::<(
             &GeneratedBodyId,
             &Position,
-            Option<&StationServices>,
             Has<DerelictShipMarker>,
             Option<&Allegiance>,
         ), With<StationMarker>>()
         .iter(world)
-        .map(|(id, position, services, derelict, allegiance)| {
+        .map(|(id, position, derelict, allegiance)| {
             format!(
-                "{id} in {} jobs {} derelict {derelict} {allegiance:?}",
+                "{id} in {} derelict {derelict} {allegiance:?}",
                 SectorCoord::containing(Meters3::from_engine(position.0), edge),
-                station_offers(services, derelict, StationServiceType::Jobs)
             )
         })
         .collect();
@@ -377,13 +375,12 @@ fn choose_the_station(world: &mut World) {
         .query_filtered::<(
             &GeneratedBodyId,
             &Position,
-            Option<&StationServices>,
             Has<DerelictShipMarker>,
             Option<&Allegiance>,
         ), With<StationMarker>>()
         .iter(world)
-        .filter(|(id, position, services, derelict, allegiance)| {
-            station_offers(*services, *derelict, StationServiceType::Jobs)
+        .filter(|(id, position, derelict, allegiance)| {
+            !*derelict
                 && *allegiance != Some(&Allegiance::Enemy)
                 && SectorCoord::containing(Meters3::from_engine(position.0), edge) != home
                 && start.as_ref() != Some(*id)

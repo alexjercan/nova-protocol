@@ -201,7 +201,7 @@ fn drive_the_stage(world: &mut World) {
     }
 }
 
-/// The nearest living station to the origin that trades, is not on the
+/// The nearest living station to the origin that is not on the
 /// Enemy side and prices by a [`CLUSTER`] market, ties broken by id.
 ///
 /// # Panics
@@ -212,17 +212,14 @@ fn choose_the_station(world: &mut World) -> ChosenStation {
     let mut q_stations = world.query_filtered::<(
         &GeneratedBodyId,
         &Position,
-        Option<&StationServices>,
         Has<DerelictShipMarker>,
         Option<&Allegiance>,
         &TraderMarket,
     ), With<StationMarker>>();
     let mut stations: Vec<(f32, GeneratedBodyId, Vec3)> = q_stations
         .iter(world)
-        .filter(|(_, _, services, derelict, allegiance, market)| {
-            station_offers(*services, *derelict, StationServiceType::Trade)
-                && *allegiance != Some(&Allegiance::Enemy)
-                && market.cluster == CLUSTER
+        .filter(|(_, _, derelict, allegiance, market)| {
+            !*derelict && *allegiance != Some(&Allegiance::Enemy) && market.cluster == CLUSTER
         })
         .map(|(id, position, ..)| {
             (

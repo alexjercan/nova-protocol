@@ -23,7 +23,7 @@
 //! over a timed craft job.
 //! Every section config carries a [`BuildRecipe`]; a Hull pane rebuild or
 //! add at a docked station pays it by the [`plan_recipe_payment`] rule. A
-//! living station that offers Storage keeps a capped [`StationStorage`]
+//! living station keeps a capped [`StationStorage`]
 //! beside its hold, and a Store or Withdraw moves items between it and the
 //! docked ship by the [`plan_item_storage`] rule, with no credits.
 //! A saved world keeps stock and credits across a Load; any other scenario
@@ -1040,7 +1040,7 @@ pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType, quantity: u3
 /// holding `own_cr`) and its docked `partner` (holding `partner_cr`).
 ///
 /// `prices` is `None` when the partner does not trade: it is neutralized or
-/// carries [`LootableShipMarker`], or it is a station that offers no Trade.
+/// carries [`LootableShipMarker`], or it is a dead station.
 /// `lawful` is true while the partner is a lawful station: it trades no
 /// contraband item either way, and no market trades a craft-only item
 /// ([`market_deals_in`]), whatever the quantity.
@@ -1244,8 +1244,8 @@ pub enum ItemStorageType {
 pub enum ItemStorageRefusalType {
     /// The ship has no docked partner.
     NotDocked,
-    /// The partner is not a living station that offers Storage.
-    NoStorageService,
+    /// The partner is not a living station.
+    NoStorageSite,
     /// No loaded item carries the id.
     UnknownItem,
     /// The quantity text is not a whole number.
@@ -1274,8 +1274,8 @@ pub enum ItemStorageRefusalType {
 /// `own` hold and its docked station's storage.
 ///
 /// `docked` is true while the ship has a docked partner. `storage` is that
-/// partner's [`StationStorage`] when the partner is a living station that
-/// offers Storage, and `None` otherwise. Returns the count to remove from
+/// partner's [`StationStorage`] when the partner is a living station, and
+/// `None` otherwise. Returns the count to remove from
 /// the source and add to the target; no credits move. Checks run in
 /// [`ItemStorageRefusalType`] order, and a refusal changes nothing.
 /// `quantity` is `None` when the typed text is not a whole number.
@@ -1291,7 +1291,7 @@ pub fn plan_item_storage(
     if !docked {
         return Err(ItemStorageRefusalType::NotDocked);
     }
-    let storage = storage.ok_or(ItemStorageRefusalType::NoStorageService)?;
+    let storage = storage.ok_or(ItemStorageRefusalType::NoStorageSite)?;
     let design = items.get(item).ok_or(ItemStorageRefusalType::UnknownItem)?;
     let quantity = quantity.ok_or(ItemStorageRefusalType::NoQuantity)?;
     if quantity == 0 {
@@ -2302,16 +2302,17 @@ fn fit_strip_yield(
     Ok(parts)
 }
 
-/// The docked partner a station service reads: whether it offers the
-/// service, which section prototypes it builds (a Rebuild reads them, a
+/// The docked partner a station service reads: whether it is a living
+/// station, which section prototypes it builds (a Rebuild reads them, a
 /// Place does not), the stock missing parts are bought from and its
 /// balance.
 #[derive(Clone, Copy, Debug)]
 pub struct StationPartner<'a> {
-    /// The partner is a living station whose design offers the service.
-    pub offers: bool,
+    /// The partner is a living station: every living station offers every
+    /// service.
+    pub living: bool,
     /// The section prototype ids the partner builds (its `StationBuilds`);
-    /// empty for a partner that is no station, which `offers` nothing.
+    /// empty for a partner that is no station, which is not `living`.
     pub builds: &'a [String],
     /// The partner's hold.
     pub stock: &'a ShipInventory,
@@ -2415,8 +2416,8 @@ pub fn plan_recipe_payment(
 /// Why a rebuild changes nothing, in check order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SectionRebuildRefusalType {
-    /// The docked partner is not a living station that offers Rebuild.
-    NoRebuildService,
+    /// The docked partner is not a living station.
+    NoRebuildSite,
     /// The station does not build the section's prototype, whatever parts
     /// the holds carry.
     NotBuilt,
@@ -2432,8 +2433,7 @@ pub enum SectionRebuildRefusalType {
 /// by its `recipe`, at the docked `partner`, paid from the ship's hold `own`
 /// and balance `own_cr`. The station builds the section at once.
 ///
-/// The partner's `offers` is whether it is a living station that offers
-/// Rebuild, and its `builds` must name `prototype`: a lost section is crafted
+/// The partner must be `living`, and its `builds` must name `prototype`: a lost section is crafted
 /// again, and a station crafts only what it builds. The recipe is paid by
 /// [`plan_recipe_payment`].
 ///
@@ -2455,8 +2455,8 @@ pub fn plan_section_rebuild(
     anchored: bool,
     own: &ShipInventory,
 ) -> Result<RecipePayment, SectionRebuildRefusalType> {
-    if !partner.offers {
-        return Err(SectionRebuildRefusalType::NoRebuildService);
+    if !partner.living {
+        return Err(SectionRebuildRefusalType::NoRebuildSite);
     }
     if !partner.builds.iter().any(|known| known == prototype) {
         return Err(SectionRebuildRefusalType::NotBuilt);
@@ -2597,7 +2597,7 @@ mod tests {
         );
         assert_eq!(
             plan(Store, true, None, &circuit, Some(1), &own),
-            Err(NoStorageService)
+            Err(NoStorageSite)
         );
         assert_eq!(
             plan(
@@ -3561,7 +3561,7 @@ mod rebuild_tests {
         let built = vec!["pdc".to_string()];
         let partner = StationPartner {
             station_hull: false,
-            offers: true,
+            living: true,
             builds: &built,
             stock: &station,
             credits_cr: 1_000,
@@ -3590,9 +3590,9 @@ mod rebuild_tests {
         let stocked = hold(&items, &[("Frame", 1), ("Mechanism", 2), ("Panel", 1)]);
         let built = vec!["pdc".to_string()];
         let other: Vec<String> = vec!["hull".to_string()];
-        let station = |offers, builds, stock, credits_cr| StationPartner {
+        let station = |living, builds, stock, credits_cr| StationPartner {
             station_hull: false,
-            offers,
+            living,
             builds,
             stock,
             credits_cr,
@@ -3605,7 +3605,7 @@ mod rebuild_tests {
 
         assert_eq!(
             plan(station(false, &built, &stocked, 0), false, false, 0),
-            Err(NoRebuildService)
+            Err(NoRebuildSite)
         );
         // Knowledge before materials: the stock covers the whole recipe and
         // the section is lost and anchored, and the station still refuses.

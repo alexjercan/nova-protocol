@@ -236,7 +236,7 @@ pub(crate) struct ShipNode {
     /// unless `driver` is [`ShipDriver::Ai`].
     pub(crate) pilot: AIControllerConfig,
     /// Whether the range spawns this hull as a STATION rather than a ship: a
-    /// parked, docked-with hull that offers services (see
+    /// parked, docked-with hull that a docked ship trades and refits at (see
     /// [`crate::station`]). Never set on the ship the player flies; the
     /// inspector refuses both ways round. An AI driver makes it a living
     /// station, no driver a dead one.

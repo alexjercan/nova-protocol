@@ -1,7 +1,7 @@
 //! Structural checks over one station design: a parked hull that can be
-//! docked with, offers something, and holds only what fits.
+//! docked with, keeps storage, and holds only what fits.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use nova_gameplay::prelude::{kg_text, GameItems, GameResearchTree, ItemCategoryType};
 use nova_ship::prelude::{GameStyles, SectionKind};
@@ -25,15 +25,11 @@ use crate::prelude::*;
 /// - the hull has a Docking section but `kept_port` names none of them;
 /// - the hull authors no `integrity.collapse_threshold` in `0..=1`: a
 ///   station states the share of its hull it collapses at;
-/// - `services` is empty;
 /// - `research` names a node the merged `research` tree lacks, lists one
 ///   twice, lacks the tree's root or holds a node without one it needs;
 /// - `stock` names an item `items` does not hold or a Research item, which
 ///   no station stock lists, or weighs more than the hull's hold;
-/// - `storage_cap_g` is above zero without a Storage service, or zero with
-///   one.
-///
-/// Warns on a service listed twice.
+/// - `storage_cap_g` is zero: every living station offers storage.
 pub fn lint_station_design(
     id: &str,
     design: &StationDesign,
@@ -117,12 +113,6 @@ pub fn lint_station_design(
         )),
     }
 
-    if design.services.is_empty() {
-        issues.push(LintIssue::error(
-            source,
-            format!("station '{id}': services is empty; a station offers at least one"),
-        ));
-    }
     if !(0.0..=1.0).contains(&design.advancement) {
         issues.push(LintIssue::error(
             source,
@@ -131,15 +121,6 @@ pub fn lint_station_design(
                 design.advancement
             ),
         ));
-    }
-    let mut seen = HashSet::new();
-    for service in &design.services {
-        if !seen.insert(service) {
-            issues.push(LintIssue::warn(
-                source,
-                format!("station '{id}': service {service:?} is listed more than once"),
-            ));
-        }
     }
     let mut held = BTreeSet::new();
     for node in &design.research {
@@ -167,20 +148,10 @@ pub fn lint_station_design(
             format!("station '{id}': research {fault}"),
         ));
     }
-    let offers_storage = design.services.contains(&StationServiceType::Storage);
-    if design.storage_cap_g > 0 && !offers_storage {
+    if design.storage_cap_g == 0 {
         issues.push(LintIssue::error(
             source,
-            format!(
-                "station '{id}': storage_cap_g is {} but services lists no Storage",
-                design.storage_cap_g
-            ),
-        ));
-    }
-    if design.storage_cap_g == 0 && offers_storage {
-        issues.push(LintIssue::error(
-            source,
-            format!("station '{id}': services lists Storage but storage_cap_g is 0"),
+            format!("station '{id}': storage_cap_g is 0; every living station offers storage"),
         ));
     }
 
@@ -330,8 +301,8 @@ mod tests {
         }
     }
 
-    /// A station that passes every rule: dock, bridge, two plates, Trade and
-    /// Storage with a cap, one crate in a 200 kg hold.
+    /// A station that passes every rule: dock, bridge, two plates, a storage
+    /// cap, one crate in a 200 kg hold.
     fn sound() -> StationDesign {
         StationDesign {
             hull: ShipDesign {
@@ -346,7 +317,6 @@ mod tests {
                 },
                 ..default()
             },
-            services: vec![StationServiceType::Trade, StationServiceType::Storage],
             research: vec![ResearchNodeDesignId::from(CORE)],
             advancement: 0.0,
             storage_cap_g: 100_000,
@@ -432,20 +402,6 @@ mod tests {
     }
 
     #[test]
-    fn a_station_offering_no_service_is_refused() {
-        let mut design = sound();
-        design.services.clear();
-        design.storage_cap_g = 0;
-        let found = errors(&design);
-        assert!(
-            found
-                .iter()
-                .any(|message| message.contains("services is empty")),
-            "{found:?}"
-        );
-    }
-
-    #[test]
     fn a_station_with_a_thruster_or_no_controller_is_refused() {
         let mut design = sound();
         design.hull.sections[1] = placed("bridge", DRIVE, 1.0);
@@ -486,12 +442,7 @@ mod tests {
     }
 
     #[test]
-    fn a_storage_cap_disagreeing_with_the_storage_service_is_refused() {
-        let mut capped = sound();
-        capped.services = vec![StationServiceType::Trade];
-        assert!(errors(&capped)
-            .iter()
-            .any(|message| message.contains("lists no Storage")),);
+    fn a_station_with_no_storage_cap_is_refused() {
         let mut uncapped = sound();
         uncapped.storage_cap_g = 0;
         assert!(errors(&uncapped)
@@ -613,24 +564,5 @@ mod tests {
         let mut closed = sound();
         closed.research = [CORE, PLATING].map(ResearchNodeDesignId::from).to_vec();
         assert_eq!(errors(&closed), Vec::<String>::new());
-    }
-
-    #[test]
-    fn a_service_listed_twice_warns_without_refusing() {
-        let mut design = sound();
-        design.services.push(StationServiceType::Trade);
-        let issues = lint_station_design(
-            "post",
-            &design,
-            &sections(),
-            &items(),
-            &GameStyles::default(),
-            &tree(),
-            "test",
-        );
-        assert!(issues
-            .iter()
-            .all(|issue| issue.severity == LintSeverity::Warn));
-        assert_eq!(issues.len(), 1, "{issues:?}");
     }
 }

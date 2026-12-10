@@ -6,7 +6,7 @@
 //! once the player docks at SHOP:
 //!
 //! - SHOP and HOME are on the chart with their names; HOME's chart entry
-//!   lists [`HOME_HULL_PLATE`] Hull plate in stock. SHOP offers Jobs;
+//!   lists [`HOME_HULL_PLATE`] Hull plate in stock. SHOP is living;
 //! - SHOP's board posts three offers: Rations for SHOP, an Escort (the
 //!   unarmed tender lacks the weapon it needs) and a recovery of
 //!   [`RECOVER_COUNT`] Hull plate from the Drifting spar, a lootable,
@@ -226,7 +226,6 @@ fn stage_the_jobs(world: &mut World) {
                 None,
                 StationSummary {
                     name: name.to_string(),
-                    services: vec![StationServiceType::Jobs],
                     stock,
                     stored: Vec::new(),
                 },
@@ -234,13 +233,6 @@ fn stage_the_jobs(world: &mut World) {
             );
         }
     }
-    let mut services = world
-        .get::<StationServices>(shop)
-        .map_or_else(Vec::new, |services| services.0.clone());
-    if !services.contains(&StationServiceType::Jobs) {
-        services.push(StationServiceType::Jobs);
-    }
-    world.entity_mut(shop).insert(StationServices(services));
 
     // Slot 0's first posting is the held procurement; the board shows the
     // slot's second posting in its place.

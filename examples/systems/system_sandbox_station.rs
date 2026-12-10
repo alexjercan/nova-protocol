@@ -15,7 +15,7 @@
 //! | 1 | `outcome: a marked hull with no port reads as no station` | the Station box takes the mark and the Station Check row names the missing Docking section |
 //! | 2 | `outcome: Play refuses a hull the station lint refuses` | Play leaves the editor up and the status line says the hull cannot be a station, naming the missing port and the thruster |
 //! | 3 | `outcome: a marked hull with a port and a controller reads ready` | the Station Check row reads `ready` once the thruster is off and the port is on |
-//! | 4 | `outcome: the marked hull spawns as a station` | the root carries the station marker, services, a port, a controller and no thruster, on the pose it was authored with |
+//! | 4 | `outcome: the marked hull spawns as a station` | the root carries the station marker, a port, a controller and no thruster, on the pose it was authored with |
 //! | 5 | `outcome: the sandbox station holds still with no thrust` | no throttle under the root, and it stands at rest where it spawned |
 //! | 6 | `outcome: the sandbox station levels` | nudged off its attitude, its own computer turns it back within the station tolerance |
 //! | 7 | `outcome: the sandbox station admits a dock` | the flown ship docks at its port and the living station holds the helm |
@@ -833,7 +833,7 @@ fn section_kinds(world: &World, root: Entity) -> (bool, bool, bool) {
     found
 }
 
-/// Claim 4: the root is a station with services, on the pose the hull was
+/// Claim 4: the root is a station, on the pose the hull was
 /// authored with.
 #[cfg(feature = "debug")]
 fn assert_spawned_as_station(world: &mut World) {
@@ -841,15 +841,6 @@ fn assert_spawned_as_station(world: &mut World) {
     assert!(
         world.get::<StationMarker>(station).is_some(),
         "sandbox station: the root carries its marker"
-    );
-    let services = world
-        .get::<StationServices>(station)
-        .expect("sandbox station: the station offers services")
-        .0
-        .clone();
-    assert!(
-        !services.is_empty(),
-        "sandbox station: the station offers no service"
     );
     let (docking, controller, thruster) = section_kinds(world, station);
     assert!(docking, "sandbox station: the station has no port");
@@ -875,13 +866,13 @@ fn assert_spawned_as_station(world: &mut World) {
     );
     let elapsed = world.resource::<Time>().elapsed_secs();
     info!(
-        "sandbox station: {} spawned as a station at {position}, services {services:?}",
+        "sandbox station: {} spawned as a station at {position}",
         station_node(world)
     );
     nova_probe::probe_marker(
         world,
         "outcome: the marked hull spawns as a station",
-        serde_json::json!({ "t": elapsed, "services": services.len() }),
+        serde_json::json!({ "t": elapsed }),
     );
     let mut epoch = world.resource_mut::<StationEpoch>();
     epoch.station = Some(station);

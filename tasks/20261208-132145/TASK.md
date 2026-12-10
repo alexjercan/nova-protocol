@@ -1,7 +1,7 @@
 # Simplify Stations UI and remove station service gating
 
-- STATUS: OPEN
-- PRIORITY: 0
+- STATUS: CLOSED
+- PRIORITY: 85
 - TAGS: v0.19.0
 
 ## User facts
@@ -39,6 +39,21 @@ Stations Cancel/Confirm color treatment. Review fit before sharing code.
   compatibility impact before changing any format.
 - Review a compact purchase confirmation and Production row layout before
   implementation. Preserve final affordability and payment checks.
+
+## Implementation and proof
+
+The station `services` field is removed. Bundled content and authoring docs
+are updated. Living stations use the same service rules, with docking,
+ownership, tier and payment checks intact. Rebuild still requires a real
+dock link. Incompatible mod content and saves refuse without rewriting.
+Root themes must now declare `button_nominal`.
+
+Local proof: `/tmp/claude-1000/s647/proof-647.html`. The private-display
+walks cover station states, purchase confirmation, and running, blocked
+and purchase rows. The workspace compile and content lint passed. The
+world-base Craft queue round-trip test also fails on the previous HEAD;
+this work does not fix that failure. Old mod lint reports a parse panic;
+normal startup disables the incompatible mod through safe mode.
 
 ## Done when
 

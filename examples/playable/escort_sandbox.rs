@@ -4,7 +4,7 @@
 //! Boots the shipped app and starts New Game on a pinned seed as the bounty
 //! hunter, as the Create World modal does, but without a save folder. When
 //! the origin's window has streamed in, it picks the nearest generated
-//! station that is living, not on the Enemy side, offers Refit and keeps
+//! station that is living, not on the Enemy side and keeps
 //! workers, and berths the player at it until the dock takes. Then the
 //! fixture lands, once:
 //!
@@ -258,9 +258,7 @@ fn drive_the_sandbox(world: &mut World) {
                 &mut dock,
                 "living, non-Enemy station with Refit that keeps workers",
                 |station: &StationCandidate<'_>| {
-                    station.offers_service(StationServiceType::Refit)
-                        && station.not_enemy()
-                        && station.keeps_workers
+                    station.living() && station.not_enemy() && station.keeps_workers
                 },
             );
             let phase = dock.phase;

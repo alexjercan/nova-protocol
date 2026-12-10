@@ -851,6 +851,8 @@ pub struct UiRoles {
     pub button_primary: Option<ButtonRole>,
     /// The destructive button.
     pub button_danger: Option<ButtonRole>,
+    /// The go-ahead button, in the nominal family.
+    pub button_nominal: Option<ButtonRole>,
     /// The border-only button.
     pub button_ghost: Option<ButtonRole>,
     /// A bordered panel surface.

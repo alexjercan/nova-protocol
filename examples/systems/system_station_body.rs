@@ -12,8 +12,8 @@
 //! | 1 | `outcome: station spawns from content` | the catalog station is up with a Docking and a Controller section and no Thruster |
 //! | 2 | `outcome: station stands and is seen` | it stands at rest where it was placed, posted there, and the player's sensors hold it |
 //! | 3 | `outcome: station holds its attitude` | a nudged hull comes to rest back on its spawn attitude |
-//! | 4 | `outcome: station freezes as a station` | `freeze_body` on the shoved station yields `FrozenBodyType::Station` carrying the catalog design's services and the post |
-//! | 5 | `outcome: station thaws whole` | the thawed station keeps its services, pose, motion, section set, storage and post |
+//! | 4 | `outcome: station freezes as a station` | `freeze_body` on the shoved station yields `FrozenBodyType::Station` carrying the catalog design's research and the post |
+//! | 5 | `outcome: station thaws whole` | the thawed station keeps its research, pose, motion, section set, storage and post |
 //! | 6 | `outcome: station rides back onto its post` | the thawed station comes to rest inside the post and hold deadbands of where it was placed, with its RCS magazine not emptied |
 //!
 //! The settle beat waits on the angular SPEED alone; whether the hull came
@@ -359,16 +359,20 @@ fn section_kinds(world: &World, root: Entity) -> (bool, bool, bool) {
     found
 }
 
-/// The services the catalog waystation design offers.
+/// The research nodes the catalog waystation design holds.
 #[cfg(feature = "debug")]
-fn waystation_services(world: &World) -> Vec<StationServiceType> {
-    world
-        .resource::<GameStationDesigns>()
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("station probe: the catalog holds the waystation")
-        .design
-        .services
-        .clone()
+fn waystation_research(world: &World) -> StationResearch {
+    StationResearch(
+        world
+            .resource::<GameStationDesigns>()
+            .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
+            .expect("station probe: the catalog holds the waystation")
+            .design
+            .research
+            .iter()
+            .cloned()
+            .collect(),
+    )
 }
 
 /// Invariants 1 and 2: the catalog station is up with the right section
@@ -377,12 +381,9 @@ fn waystation_services(world: &World) -> Vec<StationServiceType> {
 fn assert_station_stands(world: &mut World) {
     let station = live_station(world).expect("station probe: the station must be up");
     assert_eq!(
-        world
-            .entity(station)
-            .get::<StationServices>()
-            .map(|services| services.0.clone()),
-        Some(waystation_services(world)),
-        "station probe: the spawned station carries the catalog design's services"
+        world.entity(station).get::<StationResearch>().cloned(),
+        Some(waystation_research(world)),
+        "station probe: the spawned station carries the catalog design's research"
     );
     let (docking, controller, thruster) = section_kinds(world, station);
     assert!(
@@ -610,7 +611,7 @@ fn assert_station_holds_post(world: &mut World) {
 }
 
 /// Invariant 4, then the thaw: freeze the live station mid-return as a
-/// retiring cell would, check the record is a station carrying the services
+/// retiring cell would, check the record is a station carrying the research
 /// and the post, despawn the live one and thaw the record under a fresh root.
 #[cfg(feature = "debug")]
 fn freeze_and_thaw_station(world: &mut World) {
@@ -629,9 +630,9 @@ fn freeze_and_thaw_station(world: &mut World) {
         );
     };
     assert_eq!(
-        record.services(),
-        waystation_services(world).as_slice(),
-        "station probe: the frozen record carries the design's services"
+        record.research(),
+        &waystation_research(world),
+        "station probe: the frozen record carries the design's research"
     );
     assert_eq!(
         frozen.id(),
@@ -666,7 +667,7 @@ fn freeze_and_thaw_station(world: &mut World) {
     nova_probe::probe_marker(
         world,
         "outcome: station freezes as a station",
-        serde_json::json!({ "t": elapsed, "services": record.services().len() }),
+        serde_json::json!({ "t": elapsed, "research": record.research().0.len() }),
     );
 
     world.entity_mut(station).despawn();
@@ -764,10 +765,9 @@ fn assert_thawed_station(world: &mut World) {
     );
     let root = world.entity(station);
     assert_eq!(
-        root.get::<StationServices>()
-            .map(|services| services.0.clone()),
-        Some(waystation_services(world)),
-        "station probe: the thawed station carries the design's services"
+        root.get::<StationResearch>().cloned(),
+        Some(waystation_research(world)),
+        "station probe: the thawed station carries the design's research"
     );
     assert_eq!(
         root.get::<EntityId>().map(|id| id.0.as_str()),

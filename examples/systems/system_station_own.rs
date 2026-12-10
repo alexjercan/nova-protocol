@@ -120,7 +120,7 @@ mod walk {
         },
         nova_events::engine::GameEvent,
         nova_interface::{
-            deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
+            deals::prelude::{STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON},
             pane::InterfacePaneType,
             stations::prelude::{STATIONS_DETAIL, STATIONS_IN, STATIONS_SHOW_ON_MAP},
         },
@@ -477,7 +477,7 @@ mod walk {
         when(|world| {
             station_root(world).is_some_and(|station| {
                 world.get::<Position>(station).is_some()
-                    && world.get::<StationServices>(station).is_some()
+                    && world.get::<StationBuilds>(station).is_some()
             })
         })
     }
@@ -1474,7 +1474,7 @@ mod walk {
             .click_named(
                 "station own: ask to buy the station",
                 STATION_BUY_BUTTON,
-                ui_node_present(STATION_BUY_ASK),
+                ui_node_present(STATION_BUY_CANCEL_BUTTON),
                 SESSION_SECS,
             )
             .step("station own: settle the armed buy")

@@ -1,6 +1,6 @@
 //! Hire a worker the docked station offers.
 //!
-//! While the ship is docked at a living station that offers Refit, the Ships
+//! While the ship is docked at a living station and the run shows Refit, the Ships
 //! pane lists each worker standing by ([`StationWorkersOnOffer`]: docked
 //! there, or flying no order close by) as an offer with one shift's fee.
 //! Hire is disabled while the fleet is full or the balance is short of the
@@ -20,7 +20,7 @@ use nova_ui::prelude::VerbGate;
 
 use super::DealsRuntime;
 use crate::{
-    hull::{ResolvedSite, StationSite},
+    hull::{ResolvedSite, StationSite, StationSiteType},
     pane::ActionOutcomeType,
 };
 
@@ -45,7 +45,7 @@ pub(crate) const FLEET_FULL_TAG: &str = "FLEET FULL";
 pub(crate) fn deal_gate(refusal: Option<&WorkerDealRefusalType>) -> VerbGate {
     match refusal {
         None => VerbGate::Ready,
-        Some(WorkerDealRefusalType::NotDocked | WorkerDealRefusalType::NoRefitService) => {
+        Some(WorkerDealRefusalType::NotDocked | WorkerDealRefusalType::NoRefitSite) => {
             VerbGate::Hidden
         }
         Some(WorkerDealRefusalType::NotAllied) => VerbGate::Tagged(ALLIES_ONLY_TAG),
@@ -151,7 +151,7 @@ pub(crate) fn apply_station_worker_deal_commands(
         return;
     }
     let (Some(resolved), Some(items), Some(table)) =
-        (site.resolve(StationServiceType::Refit), items, table)
+        (site.resolve(StationSiteType::Refit), items, table)
     else {
         messages.clear();
         return;

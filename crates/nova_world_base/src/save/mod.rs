@@ -76,8 +76,7 @@ use nova_gameplay::prelude::{
     Encounters, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
     GameTradeProfiles, GoalRecord, ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType,
     PlayerResearch, RecipeDesignId, ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner,
-    SavedSectionRef, SavedTargetRef, StationServiceType, StationVisits, PLATE_REPAIR_SECS,
-    RESCUE_SECS,
+    SavedSectionRef, SavedTargetRef, StationVisits, PLATE_REPAIR_SECS, RESCUE_SECS,
 };
 use nova_scenario::prelude::{
     FleetEscort, FlownTermsType, FrozenParkedBerthType, FrozenShip, GameScenarios, GameShipDesigns,
@@ -1355,11 +1354,11 @@ fn check_saved_ledger_catalogs(
 
 /// Every saved market can drive a visit: each pending visit's trade profile
 /// and each saved trader ship's is in `profiles`, a station runs no
-/// profile, and a living station that offers Trade carries a market
+/// profile, and every living station carries a market
 /// (`check_saved_clock` already refused one that prices nothing). A profile
-/// the catalog lost is a save this build cannot drive, and a living Trade
-/// station with no market has no prices for a visit to trade at, so the
-/// Load refuses either rather than fail in play.
+/// the catalog lost is a save this build cannot drive, and a living station
+/// with no market has no prices for a visit to trade at, so the Load
+/// refuses either rather than fail in play.
 pub(crate) fn check_saved_markets(
     state: &WorldSaveState,
     profiles: &GameTradeProfiles,
@@ -1390,13 +1389,10 @@ pub(crate) fn check_saved_markets(
                     }
                 }
                 FrozenBodyType::Station(station, _) => {
-                    let trades = !station.ship().is_derelict()
-                        && station.services().contains(&StationServiceType::Trade);
+                    let living = !station.ship().is_derelict();
                     match station.ship().market() {
-                        None if trades => {
-                            return Err(format!(
-                                "the station '{id}' offers Trade but prices by no market"
-                            ));
+                        None if living => {
+                            return Err(format!("the living station '{id}' prices by no market"));
                         }
                         None => {}
                         Some(market) => {

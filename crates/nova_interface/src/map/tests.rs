@@ -3194,7 +3194,6 @@ fn a_job_marked_pick_heads_with_its_job() {
         None,
         StationSummary {
             name: "SHOP".to_string(),
-            services: Vec::new(),
             stock: Vec::new(),
             stored: Vec::new(),
         },
@@ -3402,7 +3401,6 @@ fn frozen_station_ledger(id: &GeneratedBodyId, at: Vec3) -> nova_world::prelude:
             StationPost::Fixed {
                 position: Vec3::ZERO,
             },
-            StationServices(Vec::new()),
             StationResearch::default(),
             StationAdvancement(0.0),
             StationKeptPort("port".to_string()),

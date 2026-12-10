@@ -29,7 +29,7 @@
 //                                  the body's sector)
 //   9. ADD a station            - `example_outpost` (a parked hull with a
 //                                  collar and a bridge, no drive; what it
-//                                  offers, stores and trades)
+//                                  stores and trades)
 //  10. ADD a start role         - `example_surveyor` (a New Game start on
 //                                  a base hull, its kit carrying this mod's
 //                                  survey cores)
@@ -969,8 +969,8 @@
     // batch runs, above 0. `site: Ship(station_fee_cr: n)` runs on board,
     // anywhere, in flight too, for no fee, unless a research node opens it:
     // then only once the player holds that node. Without the node it runs at
-    // a Craft station for n cr a batch. `site: Station(fee_cr: n)` runs only
-    // docked at a living station that offers Craft and pays it n cr a batch. `tier` is T1, T2 or T3: a
+    // a living station for n cr a batch. `site: Station(fee_cr: n)` runs only
+    // docked at a living station and pays it n cr a batch. `tier` is T1, T2 or T3: a
     // station crafts the recipe only when its advancement reaches 0, 0.25 or
     // 0.5. A Ship recipe is T1 and may take Raw items. Lint refuses a recipe whose inputs at ask plus the fee cost
     // less than its output sells for at bid, whose output weighs more than
@@ -1688,8 +1688,9 @@
     // computer and plating, NO thruster (lint refuses one), authored once and
     // spawned by id with `kind: Station((design: Prototype("example_outpost"),
     // ..))`. `design` holds the station, and every field is required.
-    // `services` is the closed set Rebuild, Refit, Trade, Storage, Craft,
-    // Jobs, Roster; at least one, each once. Craft runs the Station recipes. `research` lists the research
+    // Every living station trades, stores, rebuilds, refits, crafts the
+    // Station recipes and posts jobs; a station has no `services` field, and
+    // lint refuses one. `research` lists the research
     // nodes the station holds: known ids, each once, the root
     // `base/t1_core` among them, and every node a held one needs. The
     // sections those nodes open are what it rebuilds. The player places a
@@ -1697,7 +1698,7 @@
     // `advancement`
     // is in [0, 1]: it runs a Station recipe only when it reaches the floor
     // of the recipe's tier (T1 0, T2 0.25, T3 0.5). `storage_cap_g`
-    // is above zero exactly when Storage is listed. `stock` seeds the hull's
+    // is above zero. `stock` seeds the hull's
     // own cargo (four plates here = 400 kg) and `credits` is what it trades
     // with. `kept_port` names the hull's docking section the station keeps
     // for the player: no AI ship docks there, or where its hull stands in
@@ -1752,7 +1753,6 @@
                 ],
                 integrity: (collapse_threshold: Some(0.5)),
             ),
-            services: [Trade, Storage],
             research: ["base/t1_core"],
             advancement: 0.0,
             storage_cap_g: 50000,

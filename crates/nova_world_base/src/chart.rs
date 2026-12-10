@@ -15,8 +15,8 @@ use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
     Chart, ChartExtent, ChartSectorEdge, CivilizationId, CivilizationStances, DerelictShipMarker,
     Encounters, GoalProgress, GoalRecord, JobPostings, Jobs, OwnedStationMarker,
-    PlayerSpaceshipMarker, ShipInventory, StationMarker, StationServices, StationStorage,
-    StationSummary, StationVisits, TraderMarket, WorldClock,
+    PlayerSpaceshipMarker, ShipInventory, StationMarker, StationStorage, StationSummary,
+    StationVisits, TraderMarket, WorldClock,
 };
 use nova_ship::prelude::{DockedShip, DockingConnection, SensorContacts};
 use nova_world::prelude::{CurrentSector, SectorClusterTypes, SectorRoot, WorldConfig};
@@ -174,7 +174,7 @@ pub(crate) struct LastDockedStation(Option<Entity>);
 /// living station meets its keeper.
 #[expect(
     clippy::type_complexity,
-    reason = "a station's identity, services, ownership, hold and storage in one query"
+    reason = "a station's identity, ownership, hold and storage in one query"
 )]
 pub(crate) fn chart_docked_station(
     player: Query<Option<&DockedShip>, With<PlayerSpaceshipMarker>>,
@@ -183,7 +183,6 @@ pub(crate) fn chart_docked_station(
         (
             &GeneratedBodyId,
             Option<&Name>,
-            Option<&StationServices>,
             Has<DerelictShipMarker>,
             Has<OwnedStationMarker>,
             Option<&TraderMarket>,
@@ -218,7 +217,7 @@ pub(crate) fn chart_docked_station(
         (None, None) => (None, false),
     };
     last.0 = partner;
-    let Some(Ok((id, name, services, derelict, owned, market, hold, storage))) =
+    let Some(Ok((id, name, derelict, owned, market, hold, storage))) =
         station.map(|station| stations.get(station))
     else {
         return;
@@ -234,10 +233,6 @@ pub(crate) fn chart_docked_station(
     }
     let summary = StationSummary {
         name: name.map_or_else(|| id.to_string(), |name| name.as_str().to_string()),
-        services: services
-            .filter(|_| !derelict)
-            .map(|services| services.0.clone())
-            .unwrap_or_default(),
         stock: hold
             .stacks()
             .map(|(item, count)| (item.clone(), count))

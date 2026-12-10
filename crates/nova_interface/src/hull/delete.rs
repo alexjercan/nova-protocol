@@ -41,7 +41,7 @@ use nova_ship::prelude::*;
 use nova_ui::prelude::VerbGate;
 
 use super::{
-    rebuild::{ResolvedSite, StationSite},
+    rebuild::{ResolvedSite, StationSite, StationSiteType},
     scene::HullRuntime,
 };
 
@@ -66,8 +66,8 @@ pub struct LostSectionRemoveCommand {
 pub(crate) enum SectionDeleteRefusalType {
     /// The ship is not docked.
     NotDocked,
-    /// The dock does not offer Refit.
-    NoRefitService,
+    /// The site is not a living station, or this run hides Refit.
+    NoRefitSite,
     /// The section is the port the dock holds by.
     DockedPort,
     /// The ship left would fail a post-build check it passed before.
@@ -161,7 +161,7 @@ impl ResolvedSite<'_> {
     ) -> Result<SectionDelete, SectionDeleteRefusalType> {
         match self.partner {
             None => return Err(SectionDeleteRefusalType::NotDocked),
-            Some((_, false, _)) => return Err(SectionDeleteRefusalType::NoRefitService),
+            Some((_, false, _)) => return Err(SectionDeleteRefusalType::NoRefitSite),
             Some((_, true, _)) => {}
         }
         if self.port == Some(self.live[index].entity) {
@@ -187,7 +187,7 @@ impl ResolvedSite<'_> {
 /// refits Remove has no place: hidden. Every other cause disables it.
 pub(crate) fn delete_gate(refusal: &SectionDeleteRefusalType) -> VerbGate {
     match refusal {
-        SectionDeleteRefusalType::NotDocked | SectionDeleteRefusalType::NoRefitService => {
+        SectionDeleteRefusalType::NotDocked | SectionDeleteRefusalType::NoRefitSite => {
             VerbGate::Hidden
         }
         SectionDeleteRefusalType::DockedPort
@@ -370,7 +370,7 @@ pub(crate) fn plan_hull_delete(
             _ => Vec::new(),
         };
         let reason = match &refusal {
-            SectionDeleteRefusalType::NotDocked | SectionDeleteRefusalType::NoRefitService => {
+            SectionDeleteRefusalType::NotDocked | SectionDeleteRefusalType::NoRefitSite => {
                 String::new()
             }
             SectionDeleteRefusalType::DockedPort => "Docked port".to_string(),
@@ -440,7 +440,7 @@ pub(crate) fn update_hull_delete_verdict(
         if !runtime.active || held.0.is_some() {
             return None;
         }
-        let resolved = site.resolve(StationServiceType::Refit)?;
+        let resolved = site.resolve(StationSiteType::Refit)?;
         let items = items.as_deref()?;
         let own = q_hold.get(resolved.player).ok()?;
         let (_, planned) =
@@ -477,7 +477,7 @@ pub(crate) fn apply_hull_delete_commands(
     if messages.is_empty() {
         return;
     }
-    let (Some(resolved), Some(items)) = (site.resolve(StationServiceType::Refit), items) else {
+    let (Some(resolved), Some(items)) = (site.resolve(StationSiteType::Refit), items) else {
         messages.clear();
         return;
     };
@@ -564,7 +564,7 @@ pub(crate) fn apply_hull_lost_remove_commands(
         return;
     }
     let Some(resolved) = site
-        .resolve(StationServiceType::Refit)
+        .resolve(StationSiteType::Refit)
         .filter(|_| site.refit_shown())
     else {
         messages.clear();
@@ -664,8 +664,8 @@ mod tests {
     }
 
     /// The delete app with the player ship holding `capacity_g`, docked port
-    /// to port with a living station offering `services`.
-    fn docked_app(capacity_g: u32, services: Vec<StationServiceType>) -> (App, Ship) {
+    /// to port with a living station.
+    fn docked_app(capacity_g: u32) -> (App, Ship) {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.init_resource::<GameResearchTree>();
@@ -794,7 +794,6 @@ mod tests {
             .spawn((
                 SpaceshipRootMarker,
                 StationMarker,
-                StationServices(services),
                 StationAdvancement(0.0),
                 StationBuilds(
                     sections
@@ -886,7 +885,7 @@ mod tests {
     /// the key and the button do nothing. An empty hand gives it back.
     #[test]
     fn a_part_in_hand_takes_delete_away() {
-        let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
+        let (mut app, ship) = docked_app(1_000_000);
         app.insert_resource(HeldPart(Some("pdc".to_string())));
         assert_eq!(verdict(&mut app, ship.gun), None);
         app.insert_resource(HeldPart(None));
@@ -898,7 +897,7 @@ mod tests {
     /// asks for its removal and clears the selection.
     #[test]
     fn a_deleted_section_puts_its_strip_yield_in_the_hold_and_reports_it_stripped() {
-        let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
+        let (mut app, ship) = docked_app(1_000_000);
         app.world_mut().resource_mut::<HullRuntime>().selected = Some(ship.gun);
         app.update();
         assert_eq!(
@@ -933,7 +932,7 @@ mod tests {
     /// the same health.
     #[test]
     fn a_refused_delete_carries_the_parts_an_allowed_one_gives_at_the_same_health() {
-        let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
+        let (mut app, ship) = docked_app(1_000_000);
         let damage = |app: &mut App, section: Entity| {
             app.world_mut().get_mut::<Health>(section).unwrap().current = 70.0;
         };
@@ -952,7 +951,7 @@ mod tests {
         assert_eq!((last.reason.as_str(), &last.parts), ("Last weapon", &gun));
 
         // 20 kg of circuits, with room for 15.
-        let (mut small, small_ship) = docked_app(15_000, vec![StationServiceType::Refit]);
+        let (mut small, small_ship) = docked_app(15_000);
         damage(&mut small, small_ship.gun);
         let full = refusal(&mut small, small_ship.gun);
         assert_eq!(
@@ -982,14 +981,13 @@ mod tests {
 
     /// A delete that would split the ship, take its last working computer,
     /// its last working weapon or its last working drive, let go of the
-    /// dock, overfill the hold or happen away from a refit is refused before
-    /// any press: hidden away from a refit, else disabled with its cause as
-    /// the tooltip words. A split names every section off the port's piece as
+    /// dock or overfill the hold is refused before any press: disabled with
+    /// its cause as the tooltip words. A split names every section off the port's piece as
     /// severed. A command raised for it anyway changes nothing. A dead gun
     /// comes off while a working one stays.
     #[test]
     fn a_delete_is_refused_by_its_gate_and_changes_nothing() {
-        let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
+        let (mut app, ship) = docked_app(1_000_000);
         let refused = |app: &mut App, target: Entity| {
             let refusal = refusal(app, target);
             assert_eq!(refusal.gate, VerbGate::Disabled);
@@ -1030,25 +1028,14 @@ mod tests {
         );
 
         // 30 kg of circuits and 40 kg of mechanism, with room for 50.
-        let (mut small, small_ship) = docked_app(50_000, vec![StationServiceType::Refit]);
+        let (mut small, small_ship) = docked_app(50_000);
         assert_eq!(
             refused(&mut small, small_ship.gun),
             "Cargo: 50 kg free / 70 kg"
         );
         delete(&mut small, small_ship.gun);
 
-        let (mut storage, storage_ship) = docked_app(1_000_000, vec![StationServiceType::Storage]);
-        assert_eq!(
-            verdict(&mut storage, storage_ship.gun),
-            Some(Err(VerbGate::Hidden))
-        );
-        delete(&mut storage, storage_ship.gun);
-
-        for (app, player) in [
-            (&app, ship.player),
-            (&small, small_ship.player),
-            (&storage, storage_ship.player),
-        ] {
+        for (app, player) in [(&app, ship.player), (&small, small_ship.player)] {
             assert!(reports(app, player).is_empty());
             assert!(app.world().resource::<Removed>().0.is_empty());
             assert!(
@@ -1066,7 +1053,7 @@ mod tests {
     /// outlined as severed.
     #[test]
     fn a_split_of_an_owned_station_refitting_itself_is_refused_with_nothing_severed() {
-        let (mut app, ship) = docked_app(1_000_000, vec![StationServiceType::Refit]);
+        let (mut app, ship) = docked_app(1_000_000);
         let world = app.world_mut();
         world
             .entity_mut(ship.player)
@@ -1074,7 +1061,6 @@ mod tests {
             .insert((
                 StationMarker,
                 OwnedStationMarker,
-                StationServices(vec![StationServiceType::Refit]),
                 StationBuilds(Vec::new()),
                 StationAdvancement(0.0),
             ));
@@ -1205,7 +1191,7 @@ mod tests {
                 move |site: StationSite,
                       q_call: Query<&ShipRescueCall, With<PlayerSpaceshipMarker>>| {
                     let resolved = site
-                        .resolve(StationServiceType::Refit)
+                        .resolve(StationSiteType::Refit)
                         .expect("the player ship resolves");
                     resolved.lost_remove_refusal(q_call.get(resolved.player).ok(), None, &section)
                 },

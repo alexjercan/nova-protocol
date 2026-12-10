@@ -76,15 +76,15 @@ use nova_events::prelude::{
     OnShipOrderCompleteEvent, OnShipOrderFailedEvent, SectorCoord, WorldExtentType,
 };
 use nova_gameplay::prelude::{
-    escort_raider_size, plan_job_supply, station_job_offers, station_offers, unit_sphere_point,
-    Allegiance, ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable,
+    escort_raider_size, plan_job_supply, station_job_offers, unit_sphere_point, Allegiance,
+    ClockFreeze, DerelictShipMarker, Encounters, Fnv32, GameItems, GamePriceTable,
     ItemsTransferred, Job, JobAccepted, JobBoard, JobDone, JobDropped, JobField, JobHull,
     JobHullFit, JobId, JobMixType, JobOfferRule, JobPostings, JobSpawns, JobType, JobWreck, Jobs,
     NeutralizedMarker, ObjectiveMarkerTarget, PlayerSpaceshipMarker, RailgunSectionMarker,
     SectionInactiveMarker, SectionMarker, SeedStream, ShipInventory, ShipInventoryStock,
     ShipRoleType, ShipSizeType, SlotPosting, SpaceshipRootMarker, StarterBoardMarker,
-    StationMarker, StationServiceType, StationServices, SupplyRefused, TorpedoSectionMarker,
-    TraderMarket, TurretSectionMarker, JOBS_PER_BOARD,
+    StationMarker, SupplyRefused, TorpedoSectionMarker, TraderMarket, TurretSectionMarker,
+    JOBS_PER_BOARD,
 };
 use nova_scenario::prelude::{
     base_scenario_object, spaceship_scenario_object, AIControllerConfig, BaseScenarioObjectConfig,
@@ -257,8 +257,7 @@ impl PlayerHull<'_, '_> {
     }
 }
 
-/// Post the board on every generated station that offers
-/// [`StationServiceType::Jobs`], once the station's cell and the 26 cells
+/// Post the board on every living generated station, once the station's cell and the 26 cells
 /// around it are live and settled: every root stands, no ship of theirs is
 /// still held as a [`PendingSectorShip`], and every ship root of theirs
 /// carries its hold. A station with no board yet draws its first offers
@@ -316,7 +315,6 @@ pub fn post_station_boards(
             Entity,
             &GeneratedBodyId,
             &ChildOf,
-            Option<&StationServices>,
             Has<DerelictShipMarker>,
             Option<&JobBoard>,
             Option<&TraderMarket>,
@@ -399,8 +397,8 @@ pub fn post_station_boards(
     // body a board later in id order takes out on the same frame.
     let mut retired: BTreeSet<GeneratedBodyId> = BTreeSet::new();
     let mut passes = Vec::new();
-    for (entity, id, parent, services, derelict, posted, market, at) in ordered {
-        if !station_offers(services, derelict, StationServiceType::Jobs) {
+    for (entity, id, parent, derelict, posted, market, at) in ordered {
+        if derelict {
             continue;
         }
         let Ok((_, root, clusters)) = roots.get(parent.parent()) else {
@@ -4007,7 +4005,6 @@ mod tests {
             StationMarker,
             id,
             Transform::default(),
-            StationServices(vec![StationServiceType::Jobs]),
             TraderMarket {
                 cluster: ClusterType::RockOnly,
                 civilization: CivilizationId {

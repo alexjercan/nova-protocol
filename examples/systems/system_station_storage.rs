@@ -9,7 +9,7 @@
 //! docked start: stations are a civilization apart, so the station it wants
 //! never streams in round the start. Once the window stands round the origin
 //! it picks the nearest generated station that is living, not on the Enemy
-//! side, offers Trade and Storage, and stands outside the origin's cell. THE
+//! side, and stands outside the origin's cell. THE
 //! HOLD AND THE BALANCE ARE DISCLOSED FIXTURE STATE: the player's hold is set
 //! to one section panel more than the station's storage cap takes, plus 3
 //! rations, and its balance to 1,000 cr, so the walk does not depend on what
@@ -605,22 +605,21 @@ mod walk {
             .expect("station storage: the form has a Confirm")
     }
 
-    /// Pick the nearest station that is living, not on the Enemy side, offers
-    /// Trade and Storage, and stands outside the origin's cell, where the walk
-    /// stands after its jump; choose the
-    /// retire jump; set the disclosed fixture hold and balance.
+    /// Pick the nearest station that is living, not on the Enemy side, and
+    /// stands outside the origin's cell, where the walk stands after its
+    /// jump; choose the retire jump; set the disclosed fixture hold and
+    /// balance.
     fn choose_the_station(world: &mut World) {
         let (edge, radius) = world_shape(world);
         let seen: Vec<String> = world
             .query_filtered::<(
                 &GeneratedBodyId,
-                Option<&StationServices>,
                 Has<DerelictShipMarker>,
                 Option<&Allegiance>,
             ), With<StationMarker>>()
             .iter(world)
-            .map(|(id, services, derelict, allegiance)| {
-                format!("{id} derelict={derelict} side={allegiance:?} services={services:?}")
+            .map(|(id, derelict, allegiance)| {
+                format!("{id} derelict={derelict} side={allegiance:?}")
             })
             .collect();
         info!(
@@ -632,14 +631,12 @@ mod walk {
                 Entity,
                 &GeneratedBodyId,
                 &Position,
-                Option<&StationServices>,
                 Has<DerelictShipMarker>,
                 Option<&Allegiance>,
             ), With<StationMarker>>()
             .iter(world)
-            .filter(|(_, _, position, services, derelict, allegiance)| {
-                station_offers(*services, *derelict, StationServiceType::Storage)
-                    && station_offers(*services, *derelict, StationServiceType::Trade)
+            .filter(|(_, _, position, derelict, allegiance)| {
+                !*derelict
                     && *allegiance != Some(&Allegiance::Enemy)
                     && SectorCoord::containing(Meters3::from_engine(position.0), edge)
                         != SectorCoord::ORIGIN
@@ -658,7 +655,7 @@ mod walk {
         let Some((distance, id, entity)) = stations.into_iter().next() else {
             panic!(
                 "station storage: the window on seed {STATION_SEED} holds no living, non-Enemy \
-                 station with Trade and Storage outside the origin's cell"
+                 station outside the origin's cell"
             );
         };
         let position = Meters3::from_engine(world.get::<Position>(entity).expect("a body").0);

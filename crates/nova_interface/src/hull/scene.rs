@@ -785,7 +785,7 @@ fn lost_sections(sections: &HullSections, site: &StationSite) -> Vec<HullLostBlo
         return Vec::new();
     }
     // Any service resolves the same design and live sections.
-    let Some(resolved) = site.resolve(StationServiceType::Rebuild) else {
+    let Some(resolved) = site.resolve(StationSiteType::Docked) else {
         return Vec::new();
     };
     let codes = resolved.codes();
@@ -882,7 +882,7 @@ pub(crate) fn sync_hull_station_blocks(
     let Some(root) = runtime.scene_root else {
         return;
     };
-    let resolved = site.resolve(StationServiceType::Refit);
+    let resolved = site.resolve(StationSiteType::Refit);
     let partner = resolved
         .as_ref()
         .and_then(|resolved| resolved.partner)

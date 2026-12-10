@@ -14,7 +14,7 @@
 //!
 //! With `NOVA_AUTOPILOT=1` a smoke walk waits for the window, checks that no
 //! root outside the extent holds a body, reports what the cell holds, waits
-//! for a Jobs station's board when the cell holds one and checks that every
+//! for a living station's board when the cell holds one and checks that every
 //! job of it stays in the cell, then opens the Map and the Sectors view and
 //! checks the view draws the one cell with no layer stepper.
 //! `NOVA_CAPTURE=1` shoots `one-sector-map-phosphor.png`,
@@ -153,23 +153,20 @@ mod smoke {
         cells
     }
 
-    /// The Jobs stations the one cell generated.
+    /// The living stations the one cell generated: each posts jobs.
     fn jobs_stations(world: &World) -> Vec<Entity> {
         world
-            .try_query_filtered::<(Entity, &GeneratedBodyId, &StationServices), With<StationMarker>>()
+            .try_query_filtered::<(Entity, &GeneratedBodyId, Has<DerelictShipMarker>), With<StationMarker>>()
             .map_or_else(Vec::new, |mut stations| {
                 stations
                     .iter(world)
-                    .filter(|(_, id, services)| {
-                        id.origin == SectorCoord::ORIGIN
-                            && services.0.contains(&StationServiceType::Jobs)
-                    })
+                    .filter(|(_, id, derelict)| id.origin == SectorCoord::ORIGIN && !derelict)
                     .map(|(entity, _, _)| entity)
                     .collect()
             })
     }
 
-    /// Every Jobs station of the cell has posted its board.
+    /// Every living station of the cell has posted its board.
     fn the_boards_posted(world: &World) -> bool {
         jobs_stations(world)
             .into_iter()
@@ -344,12 +341,12 @@ mod smoke {
         info!("one_sector: PASS no root outside the extent holds a body");
     }
 
-    /// Every Jobs station of the cell posted a full board, and every job of
+    /// Every living station of the cell posted a full board, and every job of
     /// it names bodies of the cell only.
     fn assert_the_boards(world: &mut World) {
         let stations = jobs_stations(world);
         if stations.is_empty() {
-            info!("one_sector: the cell holds no Jobs station; no board to check");
+            info!("one_sector: the cell holds no living station; no board to check");
             return;
         }
         for station in stations {

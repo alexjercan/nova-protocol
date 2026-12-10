@@ -44,6 +44,8 @@ pub enum ButtonVariant {
     Primary,
     /// Destructive action: red family.
     Danger,
+    /// A go-ahead that commits a choice: green family.
+    Nominal,
     /// Border-only, transparent fill.
     Ghost,
 }
@@ -110,6 +112,7 @@ fn table(variant: ButtonVariant) -> ThemeButton {
         ButtonVariant::Default => ThemeButton::Default,
         ButtonVariant::Primary => ThemeButton::Primary,
         ButtonVariant::Danger => ThemeButton::Danger,
+        ButtonVariant::Nominal => ThemeButton::Nominal,
         ButtonVariant::Ghost => ThemeButton::Ghost,
     }
 }
@@ -542,6 +545,12 @@ impl ButtonSpec {
         self
     }
 
+    /// Go-ahead that commits a choice, such as an armed Confirm.
+    pub fn nominal(mut self) -> Self {
+        self.variant = ButtonVariant::Nominal;
+        self
+    }
+
     /// Border-only ghost.
     pub fn ghost(mut self) -> Self {
         self.variant = ButtonVariant::Ghost;
@@ -943,6 +952,7 @@ mod tests {
             ButtonVariant::Default,
             ButtonVariant::Primary,
             ButtonVariant::Danger,
+            ButtonVariant::Nominal,
             ButtonVariant::Ghost,
         ] {
             for theme in [&phosphor, &hardware] {

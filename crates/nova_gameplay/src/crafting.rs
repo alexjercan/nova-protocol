@@ -10,9 +10,7 @@
 //!   [`CraftSiteType::Ship`] recipe that no research node opens, or one a
 //!   node the player holds opens ([`ship_recipes`]).
 //! - At the station, while the ship is docked at, or is, a living station
-//!   that offers
-//!   [`StationServiceType::Craft`](crate::markers::StationServiceType::Craft)
-//!   and crafts the recipe ([`RecipeDesign::runs_at`]): the recipe's tier
+//!   that crafts the recipe ([`RecipeDesign::runs_at`]): the recipe's tier
 //!   is at most the station's tier, or the station's own
 //!   [`StationResearch`] opens it. A station the player owns adds no
 //!   [`PlayerResearch`] to a craft; only its Production does
@@ -169,7 +167,7 @@ pub enum CraftSiteType {
         /// there ([`CraftModeType::Station`]).
         station_fee_cr: u32,
     },
-    /// Docked at a living station that offers Craft and crafts the recipe
+    /// Docked at a living station that crafts the recipe
     /// ([`RecipeDesign::runs_at`]); the station takes `fee_cr` from the ship
     /// per batch.
     Station {
@@ -214,7 +212,7 @@ pub enum CraftModeType {
     /// [`ship_recipes`]. It runs only while the recipe stays there.
     Ship,
     /// At the station: it runs only while the hull is docked at, or is, a
-    /// living Craft station that [`RecipeDesign::runs_at`]. The fee left at
+    /// living station that [`RecipeDesign::runs_at`]. The fee left at
     /// Craft.
     Station,
 }
@@ -266,17 +264,17 @@ pub struct RecipeDesign {
 }
 
 impl RecipeDesign {
-    /// Whether the recipe runs at the living Craft station `station`, the
+    /// Whether the recipe runs at the living station `station`, the
     /// one the ship is docked at or is: at a station of its tier or above
     /// with no research node, and at a station whose research opens it. A
-    /// ship recipe is T1, so every Craft station runs it.
+    /// ship recipe is T1, so every living station runs it.
     pub fn runs_at(&self, station: &CraftStationAt) -> bool {
         self.tier <= station.tier || station.recipes.contains(&self.id)
     }
 
     /// The mode a step of the recipe runs in: on the ship when `ship`, the
     /// [`ship_recipes`] the player may run on board, holds it; else at
-    /// `station`, the living Craft station the ship is docked at or is,
+    /// `station`, the living station the ship is docked at or is,
     /// when it [`Self::runs_at`] there. `None` when it runs in neither.
     pub fn mode_at(
         &self,
@@ -597,7 +595,7 @@ pub enum CraftRefusalType {
     /// The recipe runs neither on the ship nor at the station
     /// ([`RecipeDesign::mode_at`]): a station recipe, or a ship recipe whose
     /// node the player does not hold, and the ship is not docked at a living
-    /// station that offers Craft and crafts the recipe. The view shows such a
+    /// station that crafts the recipe. The view shows such a
     /// recipe dim, with Craft disabled.
     NotAtCraftStation,
     /// Neither the own stocks, nor a recipe that runs here, nor the docked
@@ -622,7 +620,7 @@ pub enum CraftRefusalType {
     CreditOverflow,
 }
 
-/// The living station that offers Craft a ship is docked at, or the
+/// The living station a ship is docked at, or the
 /// station the player controls, as a craft or Production reads it: its
 /// tier, the recipes research opens there and whether the player owns it
 /// ([`CraftStationAt::new`]).
@@ -699,7 +697,7 @@ pub struct CraftOffer {
 pub struct CraftStocks {
     /// The ship recipes the player's hull runs on board ([`ship_recipes`]).
     pub ship: BTreeSet<RecipeDesignId>,
-    /// The living Craft station the ship is docked at; `None` at none.
+    /// The living station the ship is docked at; `None` at none.
     pub station: Option<CraftStationAt>,
     /// Each own stock, in source order: the ship's hold less what running
     /// repair jobs hold back, then the docked station's Storage, then the
@@ -1126,7 +1124,7 @@ pub struct RecipeRequirements {
 }
 
 /// The full requirements of `parts` with the ship recipes `ship` and the
-/// Craft station `station`, independent of what any hold, queue or market
+/// living station `station`, independent of what any hold, queue or market
 /// has: [`plan_craft_short`] of one ask per part [`recipe_making`] makes
 /// there, over empty stocks and no market. Refuses
 /// as [`plan_craft_short`] does; with no stocks and no market only
@@ -1377,7 +1375,7 @@ mod tests {
         ])
     }
 
-    /// A living Craft station at `advancement` that holds the [`tree`]
+    /// A living station at `advancement` that holds the [`tree`]
     /// nodes `held`, as a craft reads it; the player owns it when `owned`.
     fn station_holding(held: &[&str], advancement: f32, owned: bool) -> CraftStationAt {
         let research = StationResearch(held.iter().map(|id| (*id).into()).collect());
@@ -1391,12 +1389,12 @@ mod tests {
         )
     }
 
-    /// A living T1 Craft station the player does not own.
+    /// A living T1 station the player does not own.
     fn t1_station() -> CraftStationAt {
         station_holding(&["t1"], 0.0, false)
     }
 
-    /// A living T2 Craft station the player does not own.
+    /// A living T2 station the player does not own.
     fn t2_station() -> CraftStationAt {
         station_holding(&["t1", "t2"], 0.25, false)
     }
@@ -1907,7 +1905,7 @@ mod tests {
     }
 
     /// A ship recipe a node opens runs free on board once the player holds
-    /// the node. Without it a step runs at a Craft station for the station
+    /// the node. Without it a step runs at a living station for the station
     /// fee, and away from one the craft is refused.
     #[test]
     fn a_gated_ship_recipe_runs_free_on_board_only_with_its_node() {

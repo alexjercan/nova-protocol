@@ -329,15 +329,6 @@ mod smoke {
                 free
             };
             station_void::assert_at_rest(world, player, start);
-            for station in [lawful, free] {
-                let services = world
-                    .get::<StationServices>(station)
-                    .expect("contraband_sandbox: a station root carries its services");
-                assert!(
-                    services.0.contains(&StationServiceType::Trade),
-                    "contraband_sandbox: the waystation must offer Trade: {services:?}"
-                );
-            }
             assert!(
                 world.get::<LawfulStationMarker>(lawful).is_some()
                     && world.get::<LawfulStationMarker>(free).is_none(),

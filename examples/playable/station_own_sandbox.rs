@@ -39,14 +39,29 @@
 //! the player and for an Enemy-flagged ship, and what a Buy of one unit of
 //! its first stock item pays.
 //!
-//! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the dock,
-//! buys the station from the Stations tab, checks it is owned, on the Player
-//! side and named as the player's, and shoots the panel after the buy as
-//! `station-own-sandbox-bought.png`. It then switches to the Hardware theme,
-//! checks Buy station is hidden for the owned station and shoots the panel as
-//! `station-own-sandbox-owned-hardware.png`.
-//! Last it closes the interface and shoots `station-own-sandbox.png`, all
-//! with `NOVA_CAPTURE=1`. Unset, no walk and no deadline run.
+//! Under `NOVA_AUTOPILOT=1` a smoke walk shoots each Stations state, all
+//! with `NOVA_CAPTURE=1`:
+//!
+//! - `station-own-sandbox-none.png`: undocked on the way, no station owned,
+//!   the list holds no row;
+//! - `station-own-sandbox-affordable.png`: docked, Buy station enabled with
+//!   the price beside it;
+//! - `station-own-sandbox-unaffordable.png`: the balance set one credit
+//!   short, Buy station disabled and the price red; the balance is then set
+//!   back;
+//! - `station-own-sandbox-armed.png`: after Buy station, red Cancel in its
+//!   box and green Confirm beside it;
+//! - `station-own-sandbox-cancelled.png`: Cancel puts Buy station back and
+//!   buys nothing;
+//! - `station-own-sandbox-bought.png`: Buy station, then Confirm: the
+//!   station is owned, on the Player side and named as the player's;
+//! - `station-own-sandbox-owned-hardware.png`: the Hardware theme, Buy
+//!   station hidden for the owned station;
+//! - `station-own-sandbox-owned-remote.png`: undocked beside it, the
+//!   station listed as owned with its hub, no Buy station;
+//! - `station-own-sandbox.png`: the interface closed.
+//!
+//! Unset, no walk and no deadline run.
 
 #[path = "shared/open_world_stage.rs"]
 mod open_world_stage;
@@ -55,7 +70,9 @@ use bevy::prelude::*;
 use clap::Parser;
 use diagnostics::{palette, DiagnosticsGizmos, DiagnosticsPanel, DiagnosticsSystems};
 use nova_protocol::{nova_debug::diagnostics, prelude::*};
-use open_world_stage::{advance_station_dock, warm_to_ally, OpenWorldStartPlugin, StationDock};
+use open_world_stage::{
+    advance_station_dock, warm_to_ally, OpenWorldStartPlugin, StationDock, StationDockPhaseType,
+};
 
 #[derive(Parser)]
 #[command(name = "station_own_sandbox")]
@@ -425,12 +442,12 @@ mod smoke {
     use nova_protocol::{
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
-            deals::prelude::{STATION_BUY_ASK, STATION_BUY_BUTTON},
+            deals::prelude::{STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON},
             pane::InterfacePaneType,
-            stations::prelude::STATIONS_DETAIL,
+            stations::prelude::{STATIONS_DETAIL, STATIONS_ROW_PREFIX, STATIONS_SHOW_ON_MAP},
         },
     };
-    use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID};
+    use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID};
 
     use super::*;
 
@@ -445,6 +462,18 @@ mod smoke {
     const STATION_PANEL: &str = STATIONS_DETAIL;
     /// The frame the walk shoots.
     const SHOT: &str = "station-own-sandbox.png";
+    /// The Stations pane undocked with no station owned: no row.
+    const NONE_SHOT: &str = "station-own-sandbox-none.png";
+    /// The docked public station, the player able to pay.
+    const AFFORDABLE_SHOT: &str = "station-own-sandbox-affordable.png";
+    /// The docked public station, the player one credit short.
+    const UNAFFORDABLE_SHOT: &str = "station-own-sandbox-unaffordable.png";
+    /// The armed buy: Cancel and Confirm.
+    const ARMED_SHOT: &str = "station-own-sandbox-armed.png";
+    /// Buy station back after Cancel.
+    const CANCELLED_SHOT: &str = "station-own-sandbox-cancelled.png";
+    /// The owned station from beside it, undocked.
+    const REMOTE_SHOT: &str = "station-own-sandbox-owned-remote.png";
     /// The Stations pane the frame after the buy, in the default Phosphor
     /// theme.
     const BOUGHT_SHOT: &str = "station-own-sandbox-bought.png";
@@ -512,6 +541,87 @@ mod smoke {
             .add()
     }
 
+    fn the_player(world: &World) -> Option<Entity> {
+        world
+            .try_query_filtered::<Entity, With<PlayerSpaceshipMarker>>()?
+            .single(world)
+            .ok()
+    }
+
+    fn player_docked(world: &World) -> bool {
+        the_player(world).is_some_and(|player| world.get::<DockedShip>(player).is_some())
+    }
+
+    /// Whether the named node is disabled; `None` while no node has it.
+    fn disabled(world: &World, name: &str) -> Option<bool> {
+        world
+            .try_query::<(&Name, Has<bevy::ui::InteractionDisabled>)>()?
+            .iter(world)
+            .find(|(found, _)| found.as_str() == name)
+            .map(|(_, disabled)| disabled)
+    }
+
+    /// Whether any Stations list row stands.
+    fn any_row(world: &World) -> bool {
+        world.try_query::<&Name>().is_some_and(|mut names| {
+            names
+                .iter(world)
+                .any(|name| name.as_str().starts_with(STATIONS_ROW_PREFIX))
+        })
+    }
+
+    /// Set the player's balance to the docked station's price plus `spare`.
+    fn set_the_balance(world: &mut World, spare: i64) {
+        let station = docked(world).expect("station own sandbox: docked");
+        let price = i64::try_from(station_price(world, station)).expect("a price fits an i64");
+        let credits = u32::try_from(price + spare).expect("the balance fits a u32");
+        let player = the_player(world).expect("station own sandbox: a player");
+        world
+            .get_mut::<ShipCredits>(player)
+            .expect("station own sandbox: the player has a balance")
+            .0 = credits;
+        info!("station own sandbox: the balance is {credits} cr ({price} cr price)");
+    }
+
+    fn not_owned(world: &World) -> bool {
+        docked(world).is_some_and(|station| world.get::<OwnedStationMarker>(station).is_none())
+    }
+
+    /// Shoot `name` after the scene settles.
+    fn shot(
+        script: AutopilotPlugin<GameStates>,
+        name: &'static str,
+    ) -> AutopilotPlugin<GameStates> {
+        script
+            .step(format!("station own sandbox: settle before {name}"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step(format!("station own sandbox: shoot {name}"))
+            .on_enter(move |world: &mut World| shoot(world, name))
+            .until(shot_written(name))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+    }
+
+    /// Open the interface on the Stations tab.
+    fn open_stations(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        tap(
+            script,
+            "the interface key",
+            "interface_toggle",
+            pause_is(PauseStates::Interface),
+        )
+        .click_named(
+            "station own sandbox: open the Stations tab",
+            "InterfaceTabStations",
+            the_interface_shows(InterfacePaneType::Stations),
+            BEAT_SECS,
+        )
+        .step("station own sandbox: settle the lists")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+    }
+
     /// The station is the player's: owned, on the Player side and named as
     /// the player's.
     fn assert_the_players(world: &mut World) {
@@ -533,91 +643,172 @@ mod smoke {
         info!("station own sandbox: PASS the bought station is the player's");
     }
 
-    /// The smoke walk: dock, buy the station from the Stations tab, check it
-    /// is the player's, close the interface and shoot the overlay.
+    /// The smoke walk: the empty list on the way, then dock, the affordable
+    /// and the unaffordable buy, Cancel, Confirm, the owned station docked
+    /// and from beside it, and the overlay.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let script = AutopilotPlugin::<GameStates>::new()
-            .step("station own sandbox: dock at the station")
-            .until(when(|world| docked(world).is_some()))
+            .step("station own sandbox: leave the starting station")
+            .until(when(|world| {
+                world.get_resource::<Sandbox>().is_some_and(|sandbox| {
+                    matches!(
+                        sandbox.dock.phase,
+                        StationDockPhaseType::Returning | StationDockPhaseType::Jumped
+                    )
+                }) && !player_docked(world)
+            }))
             .diagnose(|world| format!("{:?}", world.get_resource::<Sandbox>()))
             .deadline(SETUP_SECS)
+            .add();
+        let script = open_stations(script)
+            .step("station own sandbox: no station qualifies for the list")
+            .until(when(|world| !player_docked(world) && !any_row(world)))
+            .deadline(BEAT_SECS)
+            .add();
+        let script = shot(script, NONE_SHOT);
+        let script = tap(
+            script,
+            "the interface key to fly on",
+            "interface_toggle",
+            pause_is(PauseStates::Unpaused),
+        )
+        .step("station own sandbox: dock at the station")
+        .until(when(|world| docked(world).is_some()))
+        .diagnose(|world| format!("{:?}", world.get_resource::<Sandbox>()))
+        .deadline(SETUP_SECS)
+        .add()
+        .step("station own sandbox: settle the dock")
+        .until(frames(SETTLE_FRAMES))
+        .add();
+        let script = open_stations(script)
+            .step("station own sandbox: scroll the buy into view")
+            .each(|world, _, frame| {
+                keep_hovering_named(STATION_PANEL)(world);
+                if frame % 2 == 1 && !in_panel(world, STATION_BUY_BUTTON) {
+                    scroll_lines(-1.0)(world);
+                }
+            })
+            .until(when(|world| in_panel(world, STATION_BUY_BUTTON)))
+            .deadline(BEAT_SECS)
             .add()
-            .step("station own sandbox: settle the dock")
-            .until(frames(SETTLE_FRAMES))
+            .step("station own sandbox: Buy station is enabled while the player can pay")
+            .until(when(|world| {
+                disabled(world, STATION_BUY_BUTTON) == Some(false)
+            }))
+            .deadline(BEAT_SECS)
+            .add();
+        let script = shot(script, AFFORDABLE_SHOT)
+            .step("station own sandbox: set the balance one credit short")
+            .on_enter(|world: &mut World| set_the_balance(world, -1))
+            .until(when(|world| {
+                disabled(world, STATION_BUY_BUTTON) == Some(true)
+            }))
+            .deadline(BEAT_SECS)
+            .add();
+        let script = shot(script, UNAFFORDABLE_SHOT)
+            .step("station own sandbox: set the balance back")
+            .on_enter(|world: &mut World| {
+                set_the_balance(world, i64::from(SPARE_CREDITS));
+            })
+            .until(when(|world| {
+                disabled(world, STATION_BUY_BUTTON) == Some(false)
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .click_named(
+                "station own sandbox: ask to buy the station",
+                STATION_BUY_BUTTON,
+                ui_node_present(STATION_BUY_CANCEL_BUTTON),
+                BEAT_SECS,
+            );
+        let script = shot(script, ARMED_SHOT).click_named(
+            "station own sandbox: cancel the buy",
+            STATION_BUY_CANCEL_BUTTON,
+            when(|world| {
+                !ui_node_present(STATION_BUY_CANCEL_BUTTON)(world)
+                    && disabled(world, STATION_BUY_BUTTON) == Some(false)
+                    && not_owned(world)
+            }),
+            BEAT_SECS,
+        );
+        let script = shot(script, CANCELLED_SHOT)
+            .click_named(
+                "station own sandbox: ask to buy the station again",
+                STATION_BUY_BUTTON,
+                ui_node_present(STATION_BUY_CANCEL_BUTTON),
+                BEAT_SECS,
+            )
+            .click_named(
+                "station own sandbox: confirm the buy",
+                STATION_BUY_BUTTON,
+                when(|world| {
+                    docked(world)
+                        .is_some_and(|station| world.get::<OwnedStationMarker>(station).is_some())
+                }),
+                BEAT_SECS,
+            )
+            .step("station own sandbox: check the station is the player's")
+            .on_enter(assert_the_players)
+            .add()
+            .step("station own sandbox: shoot the panel after the buy")
+            .on_enter(|world: &mut World| shoot(world, BOUGHT_SHOT))
+            .until(shot_written(BOUGHT_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("station own sandbox: switch to the Hardware theme")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = HARDWARE_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
+            .add()
+            .step("station own sandbox: Buy station is hidden for the owned station")
+            .until(when(|world| {
+                world
+                    .try_query::<(&Name, &Node)>()
+                    .and_then(|mut query| {
+                        query
+                            .iter(world)
+                            .find(|(name, _)| name.as_str() == STATION_BUY_BUTTON)
+                            .map(|(_, node)| node.display == Display::None)
+                    })
+                    .unwrap_or(true)
+            }))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("station own sandbox: shoot the owned station")
+            .on_enter(|world: &mut World| shoot(world, OWNED_SHOT))
+            .until(shot_written(OWNED_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .step("station own sandbox: switch back to the Phosphor theme")
+            .on_enter(|world: &mut World| {
+                world.resource_mut::<SelectedUiTheme>().0 = PHOSPHOR_THEME_ID.to_string();
+            })
+            .until(frames(THEME_FRAMES))
             .add();
         let script = tap(
             script,
-            "the interface key",
+            "the interface key to undock",
             "interface_toggle",
-            pause_is(PauseStates::Interface),
-        )
-        .click_named(
-            "station own sandbox: open the Stations tab",
-            "InterfaceTabStations",
-            the_interface_shows(InterfacePaneType::Stations),
-            BEAT_SECS,
-        )
-        .step("station own sandbox: settle the lists")
-        .until(frames(SETTLE_FRAMES))
-        .add()
-        .step("station own sandbox: scroll the buy into view")
-        .each(|world, _, frame| {
-            keep_hovering_named(STATION_PANEL)(world);
-            if frame % 2 == 1 && !in_panel(world, STATION_BUY_BUTTON) {
-                scroll_lines(-1.0)(world);
-            }
-        })
-        .until(when(|world| in_panel(world, STATION_BUY_BUTTON)))
-        .deadline(BEAT_SECS)
-        .add()
-        .click_named(
-            "station own sandbox: ask to buy the station",
-            STATION_BUY_BUTTON,
-            ui_node_present(STATION_BUY_ASK),
-            BEAT_SECS,
-        )
-        .click_named(
-            "station own sandbox: confirm the buy",
-            STATION_BUY_BUTTON,
-            when(|world| {
-                docked(world)
-                    .is_some_and(|station| world.get::<OwnedStationMarker>(station).is_some())
-            }),
-            BEAT_SECS,
-        )
-        .step("station own sandbox: check the station is the player's")
-        .on_enter(assert_the_players)
-        .add()
-        .step("station own sandbox: shoot the panel after the buy")
-        .on_enter(|world: &mut World| shoot(world, BOUGHT_SHOT))
-        .until(shot_written(BOUGHT_SHOT))
-        .deadline(SHOT_DEADLINE_SECS)
-        .add()
-        .step("station own sandbox: switch to the Hardware theme")
-        .on_enter(|world: &mut World| {
-            world.resource_mut::<SelectedUiTheme>().0 = HARDWARE_THEME_ID.to_string();
-        })
-        .until(frames(THEME_FRAMES))
-        .add()
-        .step("station own sandbox: Buy station is hidden for the owned station")
-        .until(when(|world| {
-            world
-                .try_query::<(&Name, &Node)>()
-                .and_then(|mut query| {
-                    query
-                        .iter(world)
-                        .find(|(name, _)| name.as_str() == STATION_BUY_BUTTON)
-                        .map(|(_, node)| node.display == Display::None)
-                })
-                .unwrap_or(true)
-        }))
-        .deadline(BEAT_SECS)
-        .add()
-        .step("station own sandbox: shoot the owned station")
-        .on_enter(|world: &mut World| shoot(world, OWNED_SHOT))
-        .until(shot_written(OWNED_SHOT))
-        .deadline(SHOT_DEADLINE_SECS)
-        .add();
+            pause_is(PauseStates::Unpaused),
+        );
+        let script = tap(
+            script,
+            "the docking key",
+            "dock",
+            when(|world| !player_docked(world)),
+        );
+        let script = open_stations(script)
+            .step("station own sandbox: the owned station's hub from beside it")
+            .until(when(|world| {
+                !player_docked(world)
+                    && any_row(world)
+                    && ui_node_present(STATIONS_SHOW_ON_MAP)(world)
+                    && !ui_node_present(STATION_BUY_BUTTON)(world)
+            }))
+            .deadline(BEAT_SECS)
+            .add();
+        let script = shot(script, REMOTE_SHOT);
         tap(
             script,
             "the interface key again",
