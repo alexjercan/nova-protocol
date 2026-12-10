@@ -1,7 +1,7 @@
 # Redesign the Ships page and worker job controls
 
-- STATUS: OPEN
-- PRIORITY: 0
+- STATUS: CLOSED
+- PRIORITY: 95
 - TAGS: v0.19.0
 
 ## User facts
@@ -132,7 +132,18 @@ mock phase.
   640x600. The off Ore row is proven only by a unit test. A rebuild under an
   open popup is now skipped; the lost-pick race was not reproduced. No item
   swatches in the popup; the mock's "No trade items" hover is not built.
-- Open: the final layout and Save/Load proof.
+- Final acceptance: `/tmp/claude-1000/s645/ships-645-proof.html` (local,
+  self-contained). Private-display walkthroughs at 1920x1080 and 640x600
+  verified the scrollable Trade picker, the hire shift bar, and Waiting with
+  a no-free-port hint for Idle workers. The corridor fixture verifies that a
+  blocked approach with a free port does not emit that signal. Keyboard
+  selection works, but its highlight does not auto-scroll. The optional
+  swatches and trade-empty hover are not present.
+- Live worker Save/Load: a due worker paid one 375-credit fee on reaching
+  home with and without Load; a mid-dwell worker did not pay again. In the
+  disposable 60-second Patrol fixture, both arms paid once at the next
+  home gate after the mid-run checkpoint. This does not prove broad
+  Save/Load continuity or the cause of the earlier corridor wait.
 
 ## Done when
 

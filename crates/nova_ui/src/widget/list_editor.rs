@@ -18,8 +18,8 @@ use bevy::{
 };
 
 use super::{
-    button, close_popups, icon_button, spawn_cascade, text_field, ButtonSpec, CascadeItem,
-    IconButtonType, PopupRoot, TextFieldSpec, TextFieldSubmitted, CLOSE_GLYPH,
+    button, close_popups, icon_button, spawn_cascade, text_field, ButtonSpec, CascadeHeightType,
+    CascadeItem, IconButtonType, PopupRoot, TextFieldSpec, TextFieldSubmitted, CLOSE_GLYPH,
 };
 use crate::theme::density;
 
@@ -51,8 +51,8 @@ impl ListChoice {
     }
 }
 
-/// The list: what its dropdowns offer, and on which rung they open.
-#[derive(Component, Clone, Debug, Default)]
+/// The list: what its dropdowns offer, on which rung and how tall they open.
+#[derive(Component, Clone, Debug)]
 pub struct ListEditor {
     /// What the add dropdown and the row pickers offer.
     pub choices: Vec<ListChoice>,
@@ -60,6 +60,8 @@ pub struct ListEditor {
     pub empty_reason: String,
     /// The rung the dropdowns open on.
     pub z: i32,
+    /// How tall the dropdowns grow.
+    pub height: CascadeHeightType,
 }
 
 /// The add dropdown took `id`.
@@ -267,6 +269,7 @@ fn open_under(
         bottom_left * computed.inverse_scale_factor() * scale,
         editor.z,
         items,
+        editor.height,
     );
 }
 
@@ -378,8 +381,8 @@ mod tests {
     use bevy::{prelude::*, ui_widgets::Activate};
 
     use super::{
-        list_count, list_editor, list_remove, pick_items, ListChoice, ListEditor, ListEntryAdded,
-        ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListPick,
+        list_count, list_editor, list_remove, pick_items, CascadeHeightType, ListChoice,
+        ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListPick,
     };
     use crate::{
         prelude::{TextFieldSubmitted, TextFieldValue},
@@ -402,6 +405,7 @@ mod tests {
                 ],
                 empty_reason: "every item is listed".to_string(),
                 z: 1,
+                height: CascadeHeightType::Rows,
             }))
             .observe(|on: On<ListEntryAdded>, mut heard: ResMut<Heard>| {
                 heard.0.push(format!("add {}", on.id));
@@ -494,6 +498,7 @@ mod tests {
             choices: Vec::new(),
             empty_reason: "every item is listed".to_string(),
             z: 1,
+            height: CascadeHeightType::Rows,
         };
 
         let items = pick_items(&editor, Entity::PLACEHOLDER, None);

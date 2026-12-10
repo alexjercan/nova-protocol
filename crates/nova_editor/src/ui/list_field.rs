@@ -10,8 +10,9 @@ use bevy::{ecs::relationship::RelatedSpawnerCommands, prelude::*, ui_widgets::ob
 use nova_modding::prelude::Content;
 use nova_ui::{
     prelude::{
-        list_add, list_count, list_editor, list_entry_row, list_picker, list_remove, ListChoice,
-        ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked, ListEntryRemoved,
+        list_add, list_count, list_editor, list_entry_row, list_picker, list_remove,
+        CascadeHeightType, ListChoice, ListEditor, ListEntryAdded, ListEntryCounted,
+        ListEntryPicked, ListEntryRemoved,
     },
     theme::density,
 };
@@ -78,8 +79,10 @@ pub(super) fn spawn_list_row(
                     known: Vec::new(),
                 },
                 list_editor(ListEditor {
+                    choices: Vec::new(),
+                    empty_reason: String::new(),
                     z: layer::MENU_Z,
-                    ..default()
+                    height: CascadeHeightType::Rows,
                 }),
                 observe(on_list_added),
                 observe(on_list_removed),

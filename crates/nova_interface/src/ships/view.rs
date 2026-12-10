@@ -232,8 +232,16 @@ pub(crate) fn ore_choice(
 pub(crate) struct HireRead {
     /// The station it works for.
     pub(crate) from: String,
-    /// What is left of the paid shift.
+    /// What is left of the paid shift, up to the whole minute: an active
+    /// shift never reads 0 min.
     pub(crate) left: String,
+    /// The time left over the shift length, sampled with [`Self::left`]:
+    /// the detail rebuilds once a minute, not each frame.
+    pub(crate) fill: f32,
+    /// The shift length.
+    pub(crate) shift: String,
+    /// The fee each renewal charges.
+    pub(crate) fee_cr: u32,
 }
 
 /// What a row's detail shows and its verbs raise.
@@ -325,6 +333,9 @@ pub(crate) struct ShipRow {
     pub(crate) hired: bool,
     pub(crate) state: &'static str,
     pub(crate) chip: StateChipType,
+    /// The State chip's hover: why the state holds, while it says more than
+    /// the word.
+    pub(crate) state_hint: Option<String>,
     /// Where it is: a place's name and how far from it, empty when at it.
     pub(crate) place: String,
     pub(crate) range: String,
@@ -599,6 +610,8 @@ pub(crate) struct ShipsReads<'w, 's> {
     sectors: Option<Res<'w, FrozenSectors>>,
     clock: Option<Res<'w, WorldClock>>,
     hulls: ShipHulls<'w, 's>,
+    /// Whether a worker's home has a free port it may take.
+    admission: DockAdmission<'w, 's>,
     player: Query<'w, 's, (Entity, &'static GlobalTransform), With<PlayerSpaceshipMarker>>,
     fleet: Query<
         'w,
@@ -820,6 +833,7 @@ impl ShipsReads<'_, '_> {
                 hired: false,
                 state: PLAYER_STATE,
                 chip: StateChipType::Nav,
+                state_hint: None,
                 place: docked_at.map_or_else(String::new, |partner| self.partner_name(partner)),
                 range: String::new(),
                 from_you: String::new(),
@@ -1047,9 +1061,14 @@ impl ShipsReads<'_, '_> {
         from: Option<&GeneratedBodyId>,
         now: f64,
     ) -> HireRead {
+        let left = ((contract.ends_at - now).max(0.0) / 60.0).ceil() * 60.0;
+        let left = left.min(contract.shift_seconds);
         HireRead {
             from: from.map_or_else(String::new, |id| self.station_id_name(id)),
-            left: shift_text(contract.ends_at - now),
+            left: shift_text(left),
+            fill: (left / contract.shift_seconds) as f32,
+            shift: shift_text(contract.shift_seconds),
+            fee_cr: contract.fee_cr,
         }
     }
 
@@ -1071,6 +1090,15 @@ impl ShipsReads<'_, '_> {
         Some(targets_view(id.clone(), hold, &ledger.keep, items))
     }
 
+    /// Whether the Idle worker `worker`, flying home to `station`, waits
+    /// there because no free port is left it may take
+    /// ([`DockRefusalType::StationOccupied`]). A free port behind a blocked
+    /// approach is not this: the approach waits, and the row reads Returning.
+    fn home_full(&self, worker: Entity, station: Entity, assignment: &StationAssignment) -> bool {
+        assignment.run == WorkerRunType::Idle
+            && self.admission.refusal(worker, station) == Some(DockRefusalType::StationOccupied)
+    }
+
     /// A live worker's row: its state from its dock and its helm order.
     fn live_worker(
         &self,
@@ -1080,11 +1108,17 @@ impl ShipsReads<'_, '_> {
     ) -> ShipRow {
         let (worker, name, dock, helm, _, _, _, at, _) = *ship;
         let docked_at = self.hulls.docked_at(worker, dock);
+        let mut state_hint = None;
         let state = match (docked_at, helm.map(|helm| &helm.directive)) {
             (Some(at), _) if Some(at) == home => "Docked",
             (Some(_), _) => "Selling",
             (None, Some(ShipOrderDirective::Dock { station })) if Some(*station) == home => {
-                "Returning"
+                if self.home_full(worker, *station, assignment) {
+                    state_hint = Some(format!("{} has no free port", self.station_name(*station)));
+                    "Waiting"
+                } else {
+                    "Returning"
+                }
             }
             (None, Some(ShipOrderDirective::Dock { .. })) => "Flying out",
             (None, Some(ShipOrderDirective::Mine { .. })) => "Mining",
@@ -1111,6 +1145,7 @@ impl ShipsReads<'_, '_> {
             hired: false,
             state,
             chip: worker_chip(state),
+            state_hint,
             place,
             range,
             from_you: String::new(),
@@ -1200,6 +1235,7 @@ impl ShipsReads<'_, '_> {
             hired: false,
             state,
             chip: worker_chip(state),
+            state_hint: None,
             place: home.to_string(),
             range: String::new(),
             from_you: String::new(),
@@ -1262,6 +1298,7 @@ impl ShipsReads<'_, '_> {
                 hired: contract.is_some(),
                 state,
                 chip,
+                state_hint: None,
                 place,
                 range,
                 from_you: String::new(),
@@ -1299,6 +1336,7 @@ impl ShipsReads<'_, '_> {
                 hired: false,
                 state: "Docked",
                 chip: StateChipType::Off,
+                state_hint: None,
                 place: station.map_or_else(String::new, |station| self.station_name(station)),
                 range: String::new(),
                 from_you: String::new(),
@@ -1338,6 +1376,7 @@ impl ShipsReads<'_, '_> {
                     hired: false,
                     state: "Docked",
                     chip: StateChipType::Off,
+                    state_hint: None,
                     place: station_name.clone(),
                     range: String::new(),
                     from_you: String::new(),
@@ -1391,6 +1430,7 @@ impl ShipsReads<'_, '_> {
                 hired: false,
                 state: if docked { "Docked" } else { "Waiting" },
                 chip: StateChipType::Off,
+                state_hint: None,
                 place: shop.name.clone(),
                 range: String::new(),
                 from_you: String::new(),

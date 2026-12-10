@@ -200,7 +200,7 @@ fn the_keys_reach_a_leaf_in_a_submenu_and_run_it_once() {
     let world = app.world_mut();
     let mut queue = bevy::ecs::world::CommandQueue::default();
     let mut commands = Commands::new(&mut queue, world);
-    let root = spawn_cascade(&mut commands, Vec2::ZERO, 1, items);
+    let root = spawn_cascade(&mut commands, Vec2::ZERO, 1, items, CascadeHeightType::Rows);
     queue.apply(world);
     app.update();
 

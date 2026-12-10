@@ -11,9 +11,9 @@ use nova_assets::mod_cache::prelude::is_safe_id;
 use nova_modding::prelude::{ModMeta, BASE_MOD_ID};
 use nova_ui::{
     prelude::{
-        list_add, list_editor, list_entry_row, list_remove, select, text_field, ListChoice,
-        ListEditor, ListEntryAdded, ListEntryRemoved, Select, SelectChanged, SelectLabel,
-        TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldValue, UiText,
+        list_add, list_editor, list_entry_row, list_remove, select, text_field, CascadeHeightType,
+        ListChoice, ListEditor, ListEntryAdded, ListEntryRemoved, Select, SelectChanged,
+        SelectLabel, TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldValue, UiText,
     },
     theme::UiColorType,
     widget::{metrics::GAP, ThemedText},
@@ -248,8 +248,10 @@ fn spawn_body(body: &mut RelatedSpawnerCommands<ChildOf>, meta: &ModMeta, images
         Name::new("Screenshot List"),
         ScreenshotList,
         list_editor(ListEditor {
+            choices: Vec::new(),
+            empty_reason: String::new(),
             z: layer::WINDOW_MENU_Z,
-            ..default()
+            height: CascadeHeightType::Rows,
         }),
         observe(on_screenshot_added),
         observe(on_screenshot_removed),
@@ -259,8 +261,10 @@ fn spawn_body(body: &mut RelatedSpawnerCommands<ChildOf>, meta: &ModMeta, images
         Name::new("Dependency List"),
         DependencyList,
         list_editor(ListEditor {
+            choices: Vec::new(),
+            empty_reason: String::new(),
             z: layer::WINDOW_MENU_Z,
-            ..default()
+            height: CascadeHeightType::Rows,
         }),
         observe(on_dependency_added),
         observe(on_dependency_removed),

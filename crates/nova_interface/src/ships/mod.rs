@@ -562,9 +562,20 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &ShipRow, picked: bool
         cells.spawn(table_cell(&cols[2])).with_children(|cell| {
             cell.spawn(tag(row.job.word(), tag_tone(job_tone(row.job))));
         });
-        cells
-            .spawn(table_cell(&cols[3]))
-            .with_child(state_chip(row.state, row.chip));
+        cells.spawn(table_cell(&cols[3])).with_children(|cell| {
+            let mut chip = cell.spawn(state_chip(row.state, row.chip));
+            // The chip spawns unpickable; the hover takes it and lets the
+            // row press through.
+            if let Some(hint) = &row.state_hint {
+                chip.insert((
+                    Tooltip(hint.clone()),
+                    Pickable {
+                        should_block_lower: false,
+                        is_hoverable: true,
+                    },
+                ));
+            }
+        });
         cells.spawn(table_cell(&cols[4])).with_children(|cell| {
             if row.range.is_empty() {
                 cell.spawn(cell_text(dash(&row.place), CellInkType::Body));

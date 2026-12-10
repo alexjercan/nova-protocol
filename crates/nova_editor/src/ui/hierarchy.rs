@@ -161,6 +161,7 @@ pub(crate) fn on_scene_row_menu(
         click.pointer.position,
         layer::MENU_Z,
         row_items(&verbs, &facts.designs()),
+        CascadeHeightType::Rows,
     );
     commands
         .entity(popup)

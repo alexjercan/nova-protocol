@@ -191,7 +191,13 @@ pub(crate) fn on_asset_grid_menu(
         VerbState::Live => items.push(import_file_item()),
     }
     close_popups(&mut commands, &roots);
-    let root = spawn_cascade(&mut commands, click.pointer.position, layer::MENU_Z, items);
+    let root = spawn_cascade(
+        &mut commands,
+        click.pointer.position,
+        layer::MENU_Z,
+        items,
+        CascadeHeightType::Rows,
+    );
     commands
         .entity(root)
         .insert(DespawnOnExit(ExampleStates::Editor));

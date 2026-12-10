@@ -19,6 +19,7 @@ fn row(name: &str, job: ShipJobType, index: u32) -> ShipRow {
         hired: false,
         state: "Docked",
         chip: StateChipType::Off,
+        state_hint: None,
         place: String::new(),
         range: String::new(),
         from_you: String::new(),

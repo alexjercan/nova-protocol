@@ -9,7 +9,8 @@
 //! it, `Sell` the surplus or `Buy` the shortfall ([`keep_shortfall`]), and
 //! Remove ([`StationLedgerCommand::Ignore`]), which takes it off. The last
 //! row is Add item: the shared list editor's search of the items off the
-//! list, whose pick puts its item on the list at [`KEEP_ADD_COUNT`].
+//! list, at most the window tall with its rows scrolling, whose pick puts
+//! its item on the list at [`KEEP_ADD_COUNT`].
 
 use std::collections::BTreeMap;
 
@@ -176,6 +177,7 @@ pub(crate) fn spawn_targets(
                     choices,
                     empty_reason: NOTHING_TO_ADD.to_string(),
                     z: MENU_POPUP_Z,
+                    height: CascadeHeightType::Window,
                 },
             ))
             .observe(

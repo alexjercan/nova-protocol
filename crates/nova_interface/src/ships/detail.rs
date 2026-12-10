@@ -28,7 +28,8 @@
 //!   [`NEEDS_STATION`] while the player owns none. Order, Follow or Hold,
 //!   shows its fleet order lit ([`FleetOrderCommand`]): Hold stops it,
 //!   Follow ends a Hold.
-//! - A hired ship in the fleet: From and Shift left; Hire with Dismiss
+//! - A hired ship in the fleet: From and the Shift bar of the time left,
+//!   its hover the shift length and fee; Hire with Dismiss
 //!   ([`HireDismissCommand`]). A hire renews each shift while the player can
 //!   pay; a shift the player cannot pay ends it like Dismiss.
 //! - A worker for hire: Hire with the shift and its fee. Hire
@@ -227,7 +228,17 @@ pub(crate) fn spawn_detail(
             if row.hired {
                 status.spawn(tag("Hired", UiColorType::Accent));
             }
-            status.spawn(state_chip(row.state, row.chip));
+            let mut chip = status.spawn(state_chip(row.state, row.chip));
+            // The chip spawns unpickable; the hover takes it.
+            if let Some(hint) = &row.state_hint {
+                chip.insert((
+                    Tooltip(hint.clone()),
+                    Pickable {
+                        should_block_lower: false,
+                        is_hoverable: true,
+                    },
+                ));
+            }
         });
     });
     spawn_info_row(panel, row);
@@ -306,10 +317,43 @@ pub(crate) fn spawn_detail(
     }
 }
 
-/// From and Shift left of a hire.
+/// From and the Shift bar of a hire: it fills with the time left, and its
+/// hover gives the shift length and the renewal fee.
 fn spawn_hire_kv(kv: &mut ChildSpawnerCommands, hire: &HireRead) {
     spawn_kv(kv, "From", text(dash(&hire.from), TextRole::Value));
-    spawn_kv(kv, "Shift left", text(hire.left.clone(), TextRole::Value));
+    spawn_kv(
+        kv,
+        "Shift",
+        (
+            Node {
+                align_items: AlignItems::Center,
+                column_gap: px(8),
+                flex_grow: 1.0,
+                ..default()
+            },
+            Tooltip(format!(
+                "{} of {} left. Renews for {} cr.",
+                hire.left, hire.shift, hire.fee_cr
+            )),
+        ),
+    )
+    .with_children(|value| {
+        value
+            .spawn((
+                Node {
+                    flex_grow: 1.0,
+                    min_width: px(0),
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ))
+            .with_child(bar(hire.fill, UiColorType::Text));
+        value.spawn((
+            text(format!("{} left", hire.left), TextRole::Value),
+            TextLayout::new(Justify::Right, LineBreak::NoWrap),
+            Pickable::IGNORE,
+        ));
+    });
 }
 
 /// `value`, or `-` while it is empty.

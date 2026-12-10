@@ -613,7 +613,13 @@ fn on_asset_add(
         items.push(import_file_item());
     }
     close_popups(&mut commands, &roots);
-    let root = spawn_cascade(&mut commands, at, layer::MENU_Z, items);
+    let root = spawn_cascade(
+        &mut commands,
+        at,
+        layer::MENU_Z,
+        items,
+        CascadeHeightType::Rows,
+    );
     commands
         .entity(root)
         .insert(DespawnOnExit(ExampleStates::Editor));

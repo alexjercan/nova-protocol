@@ -247,7 +247,7 @@ pub(crate) fn open_add_menu(
     items: Vec<CascadeItem>,
 ) {
     close_popups(commands, roots);
-    let menu = spawn_cascade(commands, at, layer::MENU_Z, items);
+    let menu = spawn_cascade(commands, at, layer::MENU_Z, items, CascadeHeightType::Rows);
     commands
         .entity(menu)
         .insert(DespawnOnExit(ExampleStates::Editor));

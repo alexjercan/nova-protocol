@@ -28,6 +28,7 @@ use super::{
 };
 use crate::{
     input_mode::{ClaimKeyboard, InputMode},
+    screen::{scroll_bar, scroll_column, scroll_row, scroll_viewport},
     theme::{density, UiColorType, BORDER_W},
 };
 
@@ -443,11 +444,28 @@ const SUBMENU_MARK: &str = "\u{25b8}";
 /// The characters the search takes.
 const SEARCH_CHARS: usize = 40;
 
+/// How tall an open cascade's root column grows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CascadeHeightType {
+    /// As tall as its rows; it may run past the window edge.
+    Rows,
+    /// At most the window; the rows scroll under the search field, by the
+    /// wheel and the shared scroll bar. The keys move the highlight without
+    /// scrolling it into view.
+    Window,
+}
+
 /// Open a cascading menu of `items` at `at`, in logical window pixels, on rung
-/// `z`. The search field has the caret, so typing searches at once. The caller
-/// adds any cleanup marker to the returned catcher, and closes any popup open
-/// first.
-pub fn spawn_cascade(commands: &mut Commands, at: Vec2, z: i32, items: Vec<CascadeItem>) -> Entity {
+/// `z`, its root column `height` tall. The search field has the caret, so
+/// typing searches at once. The caller adds any cleanup marker to the returned
+/// catcher, and closes any popup open first.
+pub fn spawn_cascade(
+    commands: &mut Commands,
+    at: Vec2,
+    z: i32,
+    items: Vec<CascadeItem>,
+    height: CascadeHeightType,
+) -> Entity {
     let root = commands
         .spawn((
             Name::new("Cascade Menu"),
@@ -468,11 +486,18 @@ pub fn spawn_cascade(commands: &mut Commands, at: Vec2, z: i32, items: Vec<Casca
         ))
         .id();
     commands.entity(root).with_children(|catcher| {
+        let column_node = match height {
+            CascadeHeightType::Rows => column_node(),
+            CascadeHeightType::Window => Node {
+                max_height: percent(100),
+                ..column_node()
+            },
+        };
         catcher
             .spawn((
                 Name::new("Cascade Panel"),
                 PopupPanel(at),
-                column_node(),
+                column_node,
                 ThemedRadius::control(),
                 panel(),
             ))
@@ -490,19 +515,32 @@ pub fn spawn_cascade(commands: &mut Commands, at: Vec2, z: i32, items: Vec<Casca
                             .tool(),
                     ),
                 ));
-                column.spawn((
+                let rows = (
                     Name::new("Cascade Rows"),
                     CascadeColumn {
                         menu: root,
                         depth: 0,
                         filled: None,
                     },
-                    Node {
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(COLUMN_PAD),
-                        ..default()
-                    },
-                ));
+                );
+                match height {
+                    CascadeHeightType::Rows => {
+                        column.spawn((
+                            rows,
+                            Node {
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(COLUMN_PAD),
+                                ..default()
+                            },
+                        ));
+                    }
+                    CascadeHeightType::Window => {
+                        column.spawn(scroll_row()).with_children(|row| {
+                            row.spawn((rows, scroll_column(), scroll_viewport()));
+                            row.spawn(scroll_bar());
+                        });
+                    }
+                }
             });
     });
     root
