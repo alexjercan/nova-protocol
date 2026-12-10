@@ -253,7 +253,27 @@ pub(crate) fn detail_row(
     value: String,
     color: UiColorType,
 ) -> impl Bundle {
-    let label = label.to_uppercase();
+    (
+        detail_line(name),
+        children![
+            detail_label(label),
+            (
+                UiText,
+                Text::new(value),
+                TextFont {
+                    font_size: FontSize::Px(13.0),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(color),
+            ),
+        ],
+    )
+}
+
+/// The row of a [`detail_row`]: its label column, then its value. A caller
+/// whose value is no text spawns [`detail_label`] and its value into it.
+pub(crate) fn detail_line(name: &'static str) -> impl Bundle {
     (
         Name::new(name),
         Node {
@@ -267,38 +287,30 @@ pub(crate) fn detail_row(
             flex_shrink: 0.0,
             ..default()
         },
-        children![
-            (
-                UiText,
-                Text::new(label),
-                TextFont {
-                    font_size: FontSize::Px(11.0),
-                    ..default()
-                },
-                // One line: a two-word label measured as wrapped lifts
-                // itself above its value.
-                TextLayout {
-                    linebreak: LineBreak::NoWrap,
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::TextMuted),
-                Node {
-                    width: px(DETAIL_LABEL_W),
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-            ),
-            (
-                UiText,
-                Text::new(value),
-                TextFont {
-                    font_size: FontSize::Px(13.0),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(color),
-            ),
-        ],
+    )
+}
+
+/// The uppercase label column of a [`detail_line`].
+pub(crate) fn detail_label(label: &str) -> impl Bundle {
+    (
+        UiText,
+        Text::new(label.to_uppercase()),
+        TextFont {
+            font_size: FontSize::Px(11.0),
+            ..default()
+        },
+        // One line: a two-word label measured as wrapped lifts itself above
+        // its value.
+        TextLayout {
+            linebreak: LineBreak::NoWrap,
+            ..default()
+        },
+        TextColor(Color::NONE),
+        ThemedText::new(UiColorType::TextMuted),
+        Node {
+            width: px(DETAIL_LABEL_W),
+            flex_shrink: 0.0,
+            ..default()
+        },
     )
 }

@@ -1,10 +1,21 @@
 # Polish New Game World Setup and Role Selection
 
 - STATUS: OPEN
-- PRIORITY: 100
+- PRIORITY: 65
 - TAGS: v0.19.0
 
-Queued after existing work; session todo #491. No implementation started.
+Role Selection polish is implemented. The legend and expanded ship preview
+are design-only and still need review.
+
+## Verification
+
+Local report: `/tmp/claude-1000/nova-651/report.html`. All six roles and both
+setup steps were checked at 1920x1080 (100%) and 960x720 (150%) on isolated
+Xvfb. Seed edit, Randomize, chart controls, Back and Create worked. Create
+stayed visible while details scrolled. All 14 focused menu tests passed;
+base content lint found no issues and generated RON matched the builders.
+Objective wording was checked against the predicates, not by playing through
+payouts. The report includes the optional preview and legend mock.
 
 ## User facts
 

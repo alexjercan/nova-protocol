@@ -118,7 +118,7 @@ pub(crate) fn start_role_catalog() -> Vec<StartRole> {
             "transport",
             "Transport",
             RoleIconType::Container,
-            "A light freighter with a boxy cargo space, two drive pods and no weapons. Buy cargo at \
+            "A light freighter with a boxy cargo space, five thrusters and no weapons. Buy cargo at \
              one station and sell it at another.",
             LIGHT_FREIGHTER_SHIP_ID,
             2_200,

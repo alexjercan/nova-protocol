@@ -423,21 +423,26 @@ fn create_refuses_a_taken_world_name_inline_and_starts_nothing() {
     assert_eq!(files, ["world.lock"]);
 }
 
-/// The value texts of every `detail_row` named `name`, in spawn order.
+/// The value texts of the named detail rows, in UI child order.
 fn row_values(app: &mut App, name: &str) -> Vec<String> {
-    let mut rows = app.world_mut().query::<(&Name, &Children)>();
-    let children: Vec<Vec<Entity>> = rows
-        .iter(app.world())
-        .filter(|(found, _)| found.as_str() == name)
-        .map(|(_, children)| children.iter().collect())
-        .collect();
-    children
+    let rows = named(app, "Start Role Details Rows");
+    let world = app.world();
+    world
+        .get::<Children>(rows)
+        .expect("the details contain rows")
         .iter()
-        .map(|children| {
-            children
+        .filter(|row| {
+            world
+                .get::<Name>(*row)
+                .is_some_and(|found| found.as_str() == name)
+        })
+        .map(|row| {
+            world
+                .get::<Children>(row)
+                .expect("a detail row has children")
                 .iter()
                 .rev()
-                .find_map(|child| app.world().get::<Text>(*child).map(|text| text.0.clone()))
+                .find_map(|child| world.get::<Text>(child).map(|text| text.0.clone()))
                 .expect("a detail row holds a value text")
         })
         .collect()
@@ -446,10 +451,10 @@ fn row_values(app: &mut App, name: &str) -> Vec<String> {
 /// Step 1 draws the typed seed's chart: the cells round its starting
 /// station with the station marked and the start inside its cell, and no
 /// caption: the marks are the count. Step 2 draws each role row with its role's
-/// icon, lists the role's milestones as the game states them, and shows no
-/// hull view when the catalog lacks the hull.
+/// icon, lists every goal step as what its predicate counts with its reward,
+/// and shows no hull view when the catalog lacks the hull.
 #[test]
-fn new_game_previews_the_seed_s_start_and_lists_the_role_s_milestones() {
+fn new_game_previews_the_seed_s_start_and_lists_the_role_s_objectives() {
     let mut app = menu();
     press(&mut app, "New Game Button");
     type_seed(&mut app, "42");
@@ -519,8 +524,11 @@ fn new_game_previews_the_seed_s_start_and_lists_the_role_s_milestones() {
         &format!("Start Role Button: {}", TEST_ROLE_IDS[0]),
     );
     assert_eq!(
-        row_values(&mut app, "Start Role Details Milestone"),
-        vec!["1. A goal".to_string()]
+        row_values(&mut app, "Start Role Details Objective"),
+        vec![
+            "1. Hand in Neutralize jobs on 6 different ships (3,000 cr)".to_string(),
+            "2. Own a station (10,000 cr)".to_string(),
+        ]
     );
     let mut hulls = app.world_mut().query::<&MenuHullPreview>();
     assert_eq!(

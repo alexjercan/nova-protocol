@@ -5,10 +5,11 @@
 //! seed drawn from the game's entropy. The modal has two steps in one panel:
 //! the world step (name and seed over the seed's chart preview, then Next)
 //! and the role step (the start roles, the selected role's details with its
-//! hull turning and its milestones, then Create). Both steps stay spawned
-//! and only one is shown, so Back keeps what was typed. Only Create starts the
-//! world. On the desktop build the name field opens on `New World`, and Create
-//! first makes the world's folder under [`WorldsRoot`]; a name that is taken
+//! hull turning, its kit, its bonuses and its objectives, then Create). Both
+//! steps stay spawned and only one is shown, so Back keeps what was typed.
+//! Only Create starts the world. On the desktop build the name field opens
+//! on `New World`, and Create first makes the world's folder under
+//! [`WorldsRoot`]; a name that is taken
 //! or a folder that cannot be made is refused under the name field on the
 //! world step and starts nothing. The world then saves itself as it is played,
 //! and the Load screen brings it back. The web build saves nothing: the modal
@@ -23,20 +24,18 @@ use bevy::{
 };
 use bevy_rand::prelude::*;
 use nova_assets::prelude::LoadedSectionPacks;
-use nova_events::prelude::{Meters, SectorCoord, WorldExtentType};
+use nova_events::prelude::{SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView};
-use nova_interface::prelude::{icon_node, InterfaceIcons};
+use nova_interface::prelude::{category_color, icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
-    resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, SectionSource,
-    ShipDesignId, ShipDesignSource, StartRoleDesignId, StartingStation,
+    resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, RoleGoalType,
+    ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId, StartingStation,
 };
-use nova_ship::prelude::{
-    DesignSection, GameSections, GameStyles, SectionConfig, SectionKind, ShipStyle,
-};
+use nova_ship::prelude::{DesignSection, GameSections, GameStyles, ShipStyle};
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::REPORT_Z,
+    prelude::{UiSurfaceType, REPORT_Z},
     screen::{scroll_bar, scroll_column, scroll_row, scroll_viewport},
     theme,
     theme::UiColorType,
@@ -45,7 +44,7 @@ use nova_ui::{
         metrics::{GAP_S, GAP_XL, PANEL_PAD_MENU},
         panel, panel_head, text_field, ButtonCueType, ButtonVariant, PanelHeadTag, PanelHeadTitle,
         PanelHeadType, Selected, TextFieldError, TextFieldSpec, TextFieldValue, ThemedBorder,
-        ThemedRadius, ThemedText, UiText,
+        ThemedRadius, ThemedSurface, ThemedText, UiText,
     },
 };
 #[cfg(not(target_arch = "wasm32"))]
@@ -59,7 +58,8 @@ use crate::{
     preview::{preview_node, MenuChartPreview, MenuHullPreview},
     scenarios::NewGameScenario,
     widgets::{
-        back_button, button, button_slot, button_variant, detail_row, MAIN_SLOT_W, SIDE_SLOT_W,
+        back_button, button, button_slot, button_variant, detail_label, detail_line, detail_row,
+        MAIN_SLOT_W, SIDE_SLOT_W,
     },
 };
 
@@ -796,67 +796,14 @@ pub(crate) fn on_start_role_select(
     selection.0 = Some(button.0.clone());
 }
 
-/// What a role's hull adds up to, as `LABEL, value` lines: its catalog name,
-/// its length, its sections, its weapons and its drives.
+/// A role's hull as its catalog names it.
 ///
-/// The lint refuses a role whose hull is not in the catalog; the id alone
-/// stands in only if a mod reload dropped the hull since. A placed section
-/// whose prototype the catalog lacks is skipped the way the spawn skips it.
-fn hull_card(
-    hull: &ShipDesignId,
-    designs: &GameShipDesigns,
-    sections: &GameSections,
-) -> Vec<(&'static str, String)> {
-    let Some(design) = designs.get_design(hull) else {
-        return vec![("Hull", hull.to_string())];
-    };
-    let placed = &design.design.sections;
-    let configs: Vec<&SectionConfig> = placed
-        .iter()
-        .filter_map(|section| match &section.source {
-            SectionSource::Inline(config) => Some(config),
-            SectionSource::Prototype { id, .. } => sections.get_section(id),
-        })
-        .collect();
-    let (low, high) = placed.iter().fold(
-        (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
-        |(low, high), section| (low.min(section.position), high.max(section.position)),
-    );
-    // The span of the mount cells along the longest axis, plus the one cell
-    // the last section fills; a cell is one engine unit.
-    let span_cells = (high - low).max_element().max(0.0) + 1.0;
-    let length = Meters::from_engine(span_cells).0;
-    let count = |pick: fn(&SectionKind) -> bool| configs.iter().filter(|c| pick(&c.kind)).count();
-    let turrets = count(|kind| matches!(kind, SectionKind::Turret(_)));
-    let bays = count(|kind| matches!(kind, SectionKind::Torpedo(_)));
-    let railguns = count(|kind| matches!(kind, SectionKind::Railgun(_)));
-    let beams = count(|kind| matches!(kind, SectionKind::Mining(_)));
-    let drives = count(|kind| matches!(kind, SectionKind::Thruster(_)));
-    let mut arms: Vec<String> = Vec::new();
-    for (n, one, many) in [
-        (turrets, "turret", "turrets"),
-        (bays, "torpedo bay", "torpedo bays"),
-        (railguns, "railgun", "railguns"),
-        (beams, "mining beam", "mining beams"),
-    ] {
-        match n {
-            0 => {}
-            1 => arms.push(format!("1 {one}")),
-            n => arms.push(format!("{n} {many}")),
-        }
-    }
-    let weapons = if arms.is_empty() {
-        "unarmed".to_string()
-    } else {
-        arms.join(", ")
-    };
-    vec![
-        ("Hull", design.name.clone()),
-        ("Length", format!("{length:.0} m")),
-        ("Sections", placed.len().to_string()),
-        ("Weapons", weapons),
-        ("Drives", drives.to_string()),
-    ]
+/// The lint refuses a role whose hull is not in the catalog; the id stands
+/// in only if a mod reload dropped the hull since.
+fn hull_name(hull: &ShipDesignId, designs: &GameShipDesigns) -> String {
+    designs
+        .get_design(hull)
+        .map_or_else(|| hull.to_string(), |design| design.name.clone())
 }
 
 /// A role's hull for the hull view: the sections it places, resolved
@@ -893,14 +840,93 @@ fn role_hull_preview(
     })
 }
 
-/// The milestones a role step lists, in play order: the role's own goal.
-fn milestones(goal_title: &str) -> [String; 1] {
-    [format!("1. {goal_title}")]
+/// `n` of a thing: `1 ship`, `3 ships`.
+fn counted(n: u32, one: &str, many: &str) -> String {
+    if n == 1 {
+        format!("1 {one}")
+    } else {
+        format!("{n} {many}")
+    }
+}
+
+/// What one goal step asks of the player, as its predicate counts it in
+/// `nova_world_base::goal`: hand-ins by the job kinds the board names, ships
+/// neutralized, or stations owned at once.
+fn objective(kind: &RoleGoalType) -> String {
+    match *kind {
+        RoleGoalType::OreDeliveries { jobs } => {
+            format!(
+                "Hand in {} for raw materials",
+                counted(jobs, "Procure job", "Procure jobs")
+            )
+        }
+        RoleGoalType::Recoveries { jobs } => {
+            format!("Hand in {}", counted(jobs, "Recover job", "Recover jobs"))
+        }
+        RoleGoalType::CargoRuns { jobs } => format!(
+            "Hand in {}",
+            counted(
+                jobs,
+                "Procure, Supply or Escort job",
+                "Procure, Supply or Escort jobs"
+            )
+        ),
+        RoleGoalType::KillList { hulls } => {
+            format!(
+                "Hand in Neutralize jobs on {}",
+                counted(hulls, "ship", "different ships")
+            )
+        }
+        RoleGoalType::Patrols { jobs } => format!(
+            "Hand in {}",
+            counted(
+                jobs,
+                "Distress, Supply or Escort job",
+                "Distress, Supply or Escort jobs"
+            )
+        ),
+        RoleGoalType::Outlaw { hulls } => format!("Neutralize {}", counted(hulls, "ship", "ships")),
+        RoleGoalType::StationsOwned { stations: 1 } => "Own a station".to_string(),
+        RoleGoalType::StationsOwned { stations } => format!("Own {stations} stations"),
+    }
+}
+
+/// What a role starts with past its hull and kit, one line each: every
+/// research grant as `<node> research unlocked`, then every fitted perk as
+/// `<section> fitted ahead of its research`: a section its hull starts with
+/// that the player cannot fit again until the research that opens it is
+/// held. Empty for a role with neither.
+///
+/// The lint refuses an unknown node or section; the id stands in only if a
+/// mod reload dropped it since.
+fn role_bonuses(
+    role: &StartRole,
+    research: &GameResearchTree,
+    sections: &GameSections,
+) -> Vec<String> {
+    let grants = role.research_grants.iter().map(|grant| {
+        let name = research
+            .get(grant)
+            .map_or_else(|| grant.to_string(), |node| node.name.clone());
+        format!("{name} research unlocked")
+    });
+    let perks = role.fitted_section_perks.iter().map(|perk| {
+        let name = sections
+            .get_section(perk)
+            .map_or_else(|| perk.clone(), |section| section.base.name.clone());
+        format!("{name} fitted ahead of its research")
+    });
+    grants.chain(perks).collect()
 }
 
 /// Rebuild the details pane from the selected role: its name, how it plays,
-/// its hull turning in its view, its hull's card ([`hull_card`]), its kit,
-/// its milestones ([`milestones`]) and its lore.
+/// its hull turning in its view, then its hull's name, its credits, its
+/// cargo as item tiles, its bonuses ([`role_bonuses`]) when it has any, and
+/// every goal step in order with its reward ([`objective`]).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one Bevy system reads every catalog the details name"
+)]
 pub(crate) fn refresh_start_role_details(
     mut commands: Commands,
     selections: Query<&SelectedStartRole, Changed<SelectedStartRole>>,
@@ -909,6 +935,8 @@ pub(crate) fn refresh_start_role_details(
     designs: Res<GameShipDesigns>,
     sections: Res<GameSections>,
     items: Res<GameItems>,
+    research: Res<GameResearchTree>,
+    icons: Res<InterfaceIcons>,
 ) {
     let Some(selection) = selections.iter().next() else {
         return;
@@ -922,27 +950,22 @@ pub(crate) fn refresh_start_role_details(
     let Some(role) = selection.0.as_ref().and_then(|id| roles.get_role(id)) else {
         return;
     };
-    let card = hull_card(&role.hull, &designs, &sections);
     let hull = role_hull_preview(&role.hull, &designs, &sections);
-    let steps = milestones(&role.goal.title);
-    // The lint refuses a kit item the catalog lacks; the id stands in only
-    // if a mod reload dropped it since.
-    let stock: Vec<String> = role
+    let bonuses = role_bonuses(role, &research, &sections);
+    // The lint refuses a kit item the catalog lacks; only a mod reload that
+    // dropped it since leaves one with no name or icon to draw.
+    let cargo: Vec<_> = role
         .kit
         .stock
         .stacks()
-        .map(|(item, count)| {
-            let name = items
-                .get(item)
-                .map_or_else(|| item.to_string(), |design| design.name.clone());
-            format!("{count} {name}")
+        .filter_map(|(item, count)| {
+            let Some(design) = items.get(item) else {
+                warn!("start role '{}' carries unknown item '{item}'", role.id);
+                return None;
+            };
+            Some((design, count))
         })
         .collect();
-    let cargo = if stock.is_empty() {
-        "empty".to_string()
-    } else {
-        stock.join(", ")
-    };
     commands.entity(pane).with_children(|details| {
         details.spawn((
             Name::new("Start Role Details Name"),
@@ -995,46 +1018,101 @@ pub(crate) fn refresh_start_role_details(
                 },
             ))
             .with_children(|lines| {
-                for (label, value) in card {
-                    lines.spawn(detail_row(
-                        "Start Role Details Hull Line",
-                        label,
-                        value,
-                        UiColorType::TextBody,
-                    ));
-                }
+                lines.spawn(detail_row(
+                    "Start Role Details Hull",
+                    "Hull",
+                    hull_name(&role.hull, &designs),
+                    UiColorType::TextBody,
+                ));
                 lines.spawn(detail_row(
                     "Start Role Details Credits",
                     "Credits",
                     cr_text(role.kit.credits),
                     UiColorType::TextBody,
                 ));
-                lines.spawn(detail_row(
-                    "Start Role Details Kit",
-                    "Cargo",
-                    cargo,
-                    UiColorType::TextBody,
-                ));
-                for (index, step) in steps.into_iter().enumerate() {
+                if cargo.is_empty() {
                     lines.spawn(detail_row(
-                        "Start Role Details Milestone",
-                        if index == 0 { "Milestones" } else { "" },
-                        step,
+                        "Start Role Details Cargo",
+                        "Cargo",
+                        "Empty".to_string(),
+                        UiColorType::TextBody,
+                    ));
+                } else {
+                    lines
+                        .spawn(detail_line("Start Role Details Cargo"))
+                        .with_children(|line| {
+                            line.spawn(detail_label("Cargo"));
+                            line.spawn((
+                                Name::new("Start Role Details Cargo Tiles"),
+                                Node {
+                                    flex_grow: 1.0,
+                                    flex_basis: px(0),
+                                    min_width: px(0),
+                                    flex_wrap: FlexWrap::Wrap,
+                                    column_gap: px(GAP_S),
+                                    row_gap: px(GAP_S),
+                                    ..default()
+                                },
+                            ))
+                            .with_children(|tiles| {
+                                for (item, count) in cargo {
+                                    tiles
+                                        .spawn((
+                                            Node {
+                                                align_items: AlignItems::Center,
+                                                max_width: percent(100),
+                                                column_gap: px(4),
+                                                padding: UiRect::axes(px(4), px(2)),
+                                                border: UiRect::all(px(theme::BORDER_W)),
+                                                ..default()
+                                            },
+                                            BackgroundColor(Color::NONE),
+                                            BorderColor::all(Color::NONE),
+                                            ThemedSurface(UiSurfaceType::RecipeNeed),
+                                        ))
+                                        .with_children(|tile| {
+                                            tile.spawn(icon_node(
+                                                icons.category(item.category),
+                                                category_color(item.category),
+                                                14.0,
+                                            ));
+                                            tile.spawn((
+                                                UiText,
+                                                Text::new(format!("{} x{count}", item.name)),
+                                                TextFont {
+                                                    font_size: FontSize::Px(12.0),
+                                                    ..default()
+                                                },
+                                                TextColor(Color::NONE),
+                                                ThemedText::new(UiColorType::TextBody),
+                                            ));
+                                        });
+                                }
+                            });
+                        });
+                }
+                for (index, bonus) in bonuses.into_iter().enumerate() {
+                    lines.spawn(detail_row(
+                        "Start Role Details Bonus",
+                        if index == 0 { "Bonuses" } else { "" },
+                        bonus,
+                        UiColorType::TextBody,
+                    ));
+                }
+                for (index, step) in role.goal.steps.iter().enumerate() {
+                    lines.spawn(detail_row(
+                        "Start Role Details Objective",
+                        if index == 0 { "Objectives" } else { "" },
+                        format!(
+                            "{}. {} ({})",
+                            index + 1,
+                            objective(&step.kind),
+                            cr_text(step.reward_cr)
+                        ),
                         UiColorType::TextBody,
                     ));
                 }
             });
-        details.spawn((
-            Name::new("Start Role Details Lore"),
-            UiText,
-            Text::new(role.lore.clone()),
-            TextFont {
-                font_size: FontSize::Px(12.0),
-                ..default()
-            },
-            TextColor(Color::NONE),
-            ThemedText::new(UiColorType::TextMuted),
-        ));
     });
 }
 

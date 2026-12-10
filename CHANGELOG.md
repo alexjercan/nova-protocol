@@ -209,6 +209,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Controls: a refused key plays a deny buzz and turns its holder's chip red, and that group's tab when it is another. A failed UI theme is a greyed red choice. Reset Defaults greys until a row moves.
 - Reset Defaults, mod Uninstall and Load's Delete arm a Cancel in place beside a red Confirm and no sentence; Reset's reads `Reset 3`. Hardware danger buttons are red at rest.
 - New Game: the seed field takes digits only, and a seed with no start outlines it red and greys Next. Mods: an unreachable portal reads `OFFLINE`, and Install and Update grey.
+- New Game roles show cargo as item tiles, distinguish starting research from fitted equipment, and list objectives in order with rewards. Redundant ship stats and preview lore are gone.
 - HUD text draws in the same UI face as the menus and panes. Before, it drew in the engine default font.
 - Small UI text keeps its stems sharp: a glyph whose stems fall across pixel edges is drawn half a pixel over. Before, the 12 px `m` of "km" and "Home" was a solid block.
 - **(breaking)** UiTheme slider `meter: Fill` is `Fill(min_width: 4.0)`: any value above the start draws at least that wide. Before, a small credit transfer showed no hardware fill.

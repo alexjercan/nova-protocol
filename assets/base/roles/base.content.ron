@@ -83,7 +83,7 @@
         id: "transport",
         name: "Transport",
         icon: Container,
-        about: "A light freighter with a boxy cargo space, two drive pods and no weapons. Buy cargo at one station and sell it at another.",
+        about: "A light freighter with a boxy cargo space, five thrusters and no weapons. Buy cargo at one station and sell it at another.",
         hull: "light_freighter",
         kit: (
             credits: 2200,
