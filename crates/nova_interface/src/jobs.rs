@@ -551,7 +551,7 @@ const NO_WINDOW_TEXT: &str = "open";
 pub(crate) struct AvailableRow {
     pub(crate) id: JobId,
     pub(crate) icon: JobIconType,
-    /// The kind's name ([`JobType::name`]).
+    /// The kind's player-facing name ([`JobType::display_name`]).
     pub(crate) kind: &'static str,
     pub(crate) title: String,
     /// The window left: the share and the minutes. A scenario posting has
@@ -1013,7 +1013,7 @@ fn update_jobs_pane(
             AvailableRow {
                 id: job.id.clone(),
                 icon: JobIconType::of(&job.kind),
-                kind: job.kind.name(),
+                kind: job.kind.display_name(),
                 title: job.title(&items),
                 time_left: left.clone(),
                 reward_cr: job.reward.total_cr().into(),
@@ -1080,7 +1080,7 @@ fn update_jobs_pane(
                 id: job.id.clone(),
                 code: jobs.mark_code(&job.id).expect("a held job has a mark code"),
                 icon: JobIconType::of(&job.kind),
-                kind: job.kind.name(),
+                kind: job.kind.display_name(),
                 title: job.title(&items),
                 have,
                 need,

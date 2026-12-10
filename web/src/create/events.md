@@ -1000,7 +1000,7 @@ the player's ship.
 | field | type | value |
 |---|---|---|
 | `id` | text | the job's id: `<station id>#<slot>.<posting>` for a slot job, `<station id>#<visit id>.<index>` for a visit posting, `<station id>#<key>` for a `PostJob` job |
-| `kind` | text | `Procure`, `Recover`, `Escort`, `Distress`, `Neutralize` or `Supply` |
+| `kind` | text | `Procure`, `Recover`, `Escort`, `Distress`, `Neutralize` or `Supply`. The Jobs pane and the Map show `Procure` as `Delivery`, `Recover` as `Salvage` and `Neutralize` as `Bounty`; filters use the `kind` value |
 | `station` | text | the scenario id of the station that posted the job, the part of `id` before `#` |
 | `reward_cr` | number | the reward the hand-in pays, in credits |
 | `post_key` | text | the `key` of the [`PostJob`](../actions/#postjob) that posted the job; empty for a job a board or a visitor posted |

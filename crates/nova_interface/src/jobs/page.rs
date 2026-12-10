@@ -24,7 +24,7 @@ use crate::{
 };
 
 /// Width of the Type column: the kind icon and the widest name,
-/// `Neutralize`.
+/// `Delivery` or `Distress`.
 const TYPE_PX: f32 = 110.0;
 /// Width of the bar column: the bar and the widest figure beside it,
 /// `10 / 10` or `60 min`.

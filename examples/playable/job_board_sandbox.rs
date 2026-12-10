@@ -1376,7 +1376,7 @@ mod smoke {
                         .expect("job sandbox: the neutralize offer is on the starter board");
                     activate_named(world, &format!("{JOBS_AVAILABLE_ROW_PREFIX}{row}"));
                 })
-                // Nothing is held yet: a row's Neutralize type is an
+                // Nothing is held yet: a row's Bounty type is an
                 // offer's.
                 .until(or_no_own_target(
                     false,
@@ -1396,7 +1396,7 @@ mod smoke {
                                         )
                                     })
                             }),
-                            a_text_reads(|text| text == "Neutralize"),
+                            a_text_reads(|text| text == "Bounty"),
                         ),
                         frames(SETTLE_FRAMES),
                     ),

@@ -1199,7 +1199,8 @@ pub enum JobType {
 }
 
 impl JobType {
-    /// The verb a list calls the kind by.
+    /// The kind's verb: what its objective chip reads. A supply job's chip
+    /// uses its framing verb instead.
     pub const fn label(&self) -> &'static str {
         match self {
             JobType::Procure { .. } => "Bring",
@@ -1220,6 +1221,19 @@ impl JobType {
             JobType::Escort { .. } => "Escort",
             JobType::Distress { .. } => "Distress",
             JobType::Neutralize { .. } => "Neutralize",
+            JobType::Supply { .. } => "Supply",
+        }
+    }
+
+    /// The kind's player-facing name: the Jobs Type cell and the Map job
+    /// tag. It differs from [`JobType::name`], which scenario events key on.
+    pub const fn display_name(&self) -> &'static str {
+        match self {
+            JobType::Procure { .. } => "Delivery",
+            JobType::Recover { .. } => "Salvage",
+            JobType::Escort { .. } => "Escort",
+            JobType::Distress { .. } => "Distress",
+            JobType::Neutralize { .. } => "Bounty",
             JobType::Supply { .. } => "Supply",
         }
     }

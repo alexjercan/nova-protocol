@@ -1110,19 +1110,19 @@ fn objective(kind: &RoleGoalType) -> String {
             "Hand in {}",
             counted(
                 jobs,
-                "raw-material Procure job",
-                "raw-material Procure jobs"
+                "raw-material Delivery job",
+                "raw-material Delivery jobs"
             )
         ),
         RoleGoalType::Recoveries { jobs } => {
-            format!("Hand in {}", counted(jobs, "Recover job", "Recover jobs"))
+            format!("Hand in {}", counted(jobs, "Salvage job", "Salvage jobs"))
         }
         RoleGoalType::CargoRuns { jobs } => format!(
             "Hand in {}",
             counted(
                 jobs,
-                "Procure/Supply/Escort job",
-                "Procure/Supply/Escort jobs"
+                "Delivery/Supply/Escort job",
+                "Delivery/Supply/Escort jobs"
             )
         ),
         RoleGoalType::KillList { hulls } => {

@@ -1178,7 +1178,7 @@ mod smoke {
                     "the wreck a held recovery marks",
                     &[
                         "JOB-1",
-                        "RECOVER",
+                        "SALVAGE",
                         "Assigned",
                         "Target",
                         "Drifting spar",

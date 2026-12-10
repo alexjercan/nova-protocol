@@ -3280,7 +3280,7 @@ fn a_job_marked_pick_heads_with_its_job() {
     for want in [
         "JOB-1",
         "Recover 3 HullPlate from Drifting spar",
-        "RECOVER",
+        "SALVAGE",
         "Assigned",
         "Target",
         "Drifting spar",
@@ -3301,7 +3301,7 @@ fn a_job_marked_pick_heads_with_its_job() {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
     assert!(
-        !texts.iter().any(|text| text == "RECOVER"),
+        !texts.iter().any(|text| text == "SALVAGE"),
         "a charted station keeps its own head: {texts:?}"
     );
 }

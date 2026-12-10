@@ -329,7 +329,7 @@ impl DetailFacts<'_> {
                 icon: (PickIconType::Body(contact.body), contact.kind.color()),
                 code: self.code(&job.id),
                 name: job_title(job, self.items),
-                tag: Some((job.kind.name(), UiColorType::Accent)),
+                tag: Some((job.kind.display_name(), UiColorType::Accent)),
                 chip: Some(held_state(self.jobs, job, self.hold)),
                 facts: vec![
                     (
