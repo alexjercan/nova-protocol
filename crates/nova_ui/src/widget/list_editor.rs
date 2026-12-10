@@ -21,7 +21,7 @@ use super::{
     button, close_popups, icon_button, spawn_cascade, text_field, ButtonSpec, CascadeHeightType,
     CascadeItem, IconButtonType, PopupRoot, TextFieldSpec, TextFieldSubmitted, CLOSE_GLYPH,
 };
-use crate::theme::density;
+use crate::theme::{density, UiColorType};
 
 /// One choice of a list's add dropdown and of its row pickers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -32,6 +32,8 @@ pub struct ListChoice {
     pub label: String,
     /// A muted note at the right of the row.
     pub hint: String,
+    /// An icon before the label, tinted with its theme colour.
+    pub icon: Option<(Handle<Image>, UiColorType)>,
 }
 
 impl ListChoice {
@@ -41,12 +43,19 @@ impl ListChoice {
             id: id.into(),
             label: label.into(),
             hint: String::new(),
+            icon: None,
         }
     }
 
     /// The muted note at the right of the row.
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = hint.into();
+        self
+    }
+
+    /// The icon before the label, tinted `tone`.
+    pub fn icon(mut self, image: Handle<Image>, tone: UiColorType) -> Self {
+        self.icon = Some((image, tone));
         self
     }
 }
@@ -240,11 +249,14 @@ fn pick_items(editor: &ListEditor, list: Entity, index: Option<usize>) -> Vec<Ca
                 index,
                 id: choice.id.clone(),
             };
-            CascadeItem::leaf(format!("List Pick {}", choice.id), choice.label.clone())
-                .hint(choice.hint.clone())
-                .on_row(move |row: &mut EntityCommands| {
-                    row.insert((pick.clone(), observe(on_list_pick)));
-                })
+            CascadeItem {
+                icon: choice.icon.clone(),
+                ..CascadeItem::leaf(format!("List Pick {}", choice.id), choice.label.clone())
+            }
+            .hint(choice.hint.clone())
+            .on_row(move |row: &mut EntityCommands| {
+                row.insert((pick.clone(), observe(on_list_pick)));
+            })
         })
         .collect()
 }

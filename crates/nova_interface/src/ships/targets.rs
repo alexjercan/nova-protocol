@@ -9,8 +9,9 @@
 //! it, `Sell` the surplus or `Buy` the shortfall ([`keep_shortfall`]), and
 //! Remove ([`StationLedgerCommand::Ignore`]), which takes it off. The last
 //! row is Add item: the shared list editor's search of the items off the
-//! list, at most the window tall with its rows scrolling, whose pick puts
-//! its item on the list at [`KEEP_ADD_COUNT`].
+//! list, each row the item's category icon and name, at most ten rows tall
+//! with its rows scrolling, whose pick puts its item on the list at
+//! [`KEEP_ADD_COUNT`].
 
 use std::collections::BTreeMap;
 
@@ -96,7 +97,7 @@ pub(crate) struct TargetsView {
     /// The items on the list, by item name.
     pub(crate) rows: Vec<TargetRow>,
     /// The items off the list, which Add item offers, by name.
-    pub(crate) addable: Vec<(ItemDesignId, String)>,
+    pub(crate) addable: Vec<(ItemDesignId, String, ItemCategoryType)>,
 }
 
 /// The Trade targets of the station `station` that holds `hold` and keeps
@@ -135,10 +136,10 @@ pub(crate) fn targets_view(
         })
         .collect();
     rows.sort_by(|a, b| a.name.cmp(&b.name));
-    let mut addable: Vec<(ItemDesignId, String)> = items
+    let mut addable: Vec<(ItemDesignId, String, ItemCategoryType)> = items
         .iter()
         .filter(|design| !keep.contains_key(&design.id))
-        .map(|design| (design.id.clone(), design.name.clone()))
+        .map(|design| (design.id.clone(), design.name.clone(), design.category))
         .collect();
     addable.sort_by(|a, b| a.1.cmp(&b.1));
     TargetsView {
@@ -165,7 +166,10 @@ pub(crate) fn spawn_targets(
     let choices = view
         .addable
         .iter()
-        .map(|(item, name)| ListChoice::new(item.to_string(), name.clone()))
+        .map(|(item, name, category)| {
+            ListChoice::new(item.to_string(), name.clone())
+                .icon(icons.category(*category), category_color(*category))
+        })
         .collect();
     let station = view.station.clone();
     panel.spawn(block()).with_children(|block| {
@@ -177,7 +181,7 @@ pub(crate) fn spawn_targets(
                     choices,
                     empty_reason: NOTHING_TO_ADD.to_string(),
                     z: MENU_POPUP_Z,
-                    height: CascadeHeightType::Window,
+                    height: CascadeHeightType::Capped,
                 },
             ))
             .observe(
@@ -345,7 +349,11 @@ mod tests {
         );
         assert_eq!(
             view.addable,
-            [(ItemDesignId::from("Copper"), "Copper".to_string())]
+            [(
+                ItemDesignId::from("Copper"),
+                "Copper".to_string(),
+                ItemCategoryType::Raw
+            )]
         );
     }
 
@@ -361,7 +369,11 @@ mod tests {
             .map(|row| (row.name.as_str(), row.target, row.next))
             .collect();
         assert_eq!(rows, [("Copper", 0, NextRunType::Sell(7))]);
-        let addable: Vec<&str> = view.addable.iter().map(|(_, name)| name.as_str()).collect();
+        let addable: Vec<&str> = view
+            .addable
+            .iter()
+            .map(|(_, name, _)| name.as_str())
+            .collect();
         assert_eq!(
             addable,
             ["Fuel", "Ice", "Iron ore"],
@@ -385,8 +397,16 @@ mod tests {
         assert_eq!(
             view.addable,
             [
-                (ItemDesignId::from("Copper"), "Copper".to_string()),
-                (ItemDesignId::from("Fuel"), "Fuel".to_string()),
+                (
+                    ItemDesignId::from("Copper"),
+                    "Copper".to_string(),
+                    ItemCategoryType::Raw
+                ),
+                (
+                    ItemDesignId::from("Fuel"),
+                    "Fuel".to_string(),
+                    ItemCategoryType::Raw
+                ),
             ]
         );
         let panel = app.world_mut().spawn(Node::default()).id();

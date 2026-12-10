@@ -58,8 +58,8 @@
 //! both themes (`ships-polish-all-<theme>.png`,
 //! `ships-polish-forhire-<theme>.png`, `stations-polish-credits-<theme>.png`)
 //! and `ships-idle-game.png` with `NOVA_CAPTURE=1`, opens Add item and closes
-//! it with Escape (no change), puts Salvaged parts back with a pick (kept at
-//! 10), puts the Home Lighter back on Patrol and Moves it to OUTPOST. Then it
+//! it with Escape (no change), puts Salvaged parts back with a search and a
+//! pick (kept at 10), puts the Home Lighter back on Patrol and Moves it to OUTPOST. Then it
 //! walks Job by clicks: the Home Hauler to Fleet, Idle at HOME, onto Trade, and
 //! shoots each in both themes
 //! (`ships-assign-follow-<theme>.png`, `ships-assign-home-<theme>.png`,
@@ -502,6 +502,12 @@ mod smoke {
                 ui_node_present(pick.clone()),
                 BEAT_SECS,
             )
+            // Salvaged parts is past the list's first ten rows; the search
+            // brings it to the top.
+            .step("ships stations sandbox: search Salvaged parts")
+            .on_enter(type_text("Salvaged"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
             .click_named(
                 "ships stations sandbox: pick Salvaged parts",
                 &pick,

@@ -24,7 +24,8 @@ use bevy::{
 
 use super::{
     panel, text_field, ListRow, PopupPanel, PopupRoot, PopupRow, Selected, TextFieldFocused,
-    TextFieldSpec, TextFieldValue, ThemedRadius, ThemedSeparator, ThemedText, Tooltip, UiText,
+    TextFieldSpec, TextFieldValue, ThemedImageTint, ThemedRadius, ThemedSeparator, ThemedText,
+    Tooltip, UiText, POPUP_ICON_PX,
 };
 use crate::{
     input_mode::{ClaimKeyboard, InputMode},
@@ -50,6 +51,9 @@ pub struct CascadeItem {
     pub hint: String,
     /// A mark in the lead column.
     pub lead: String,
+    /// An icon in the lead column, tinted with its theme colour, in place of
+    /// the mark.
+    pub icon: Option<(Handle<Image>, UiColorType)>,
     /// Why the row cannot run now. A greyed row shows and does nothing.
     pub greyed: Option<String>,
     /// The rows of its submenu. A row with children is a submenu.
@@ -111,6 +115,12 @@ impl CascadeItem {
     /// The mark in the lead column.
     pub fn lead(mut self, lead: impl Into<String>) -> Self {
         self.lead = lead.into();
+        self
+    }
+
+    /// The icon in the lead column, tinted `tone`, in place of the mark.
+    pub fn icon(mut self, image: Handle<Image>, tone: UiColorType) -> Self {
+        self.icon = Some((image, tone));
         self
     }
 
@@ -449,11 +459,14 @@ const SEARCH_CHARS: usize = 40;
 pub enum CascadeHeightType {
     /// As tall as its rows; it may run past the window edge.
     Rows,
-    /// At most the window; the rows scroll under the search field, by the
-    /// wheel and the shared scroll bar. The keys move the highlight without
-    /// scrolling it into view.
-    Window,
+    /// At most [`CAPPED_ROWS`] rows, and at most the window; the rows scroll
+    /// under the search field, by the wheel and the shared scroll bar. The
+    /// keys move the highlight without scrolling it into view.
+    Capped,
 }
+
+/// The most rows a [`CascadeHeightType::Capped`] column shows at once.
+pub const CAPPED_ROWS: u16 = 10;
 
 /// Open a cascading menu of `items` at `at`, in logical window pixels, on rung
 /// `z`, its root column `height` tall. The search field has the caret, so
@@ -488,7 +501,7 @@ pub fn spawn_cascade(
     commands.entity(root).with_children(|catcher| {
         let column_node = match height {
             CascadeHeightType::Rows => column_node(),
-            CascadeHeightType::Window => Node {
+            CascadeHeightType::Capped => Node {
                 max_height: percent(100),
                 ..column_node()
             },
@@ -534,8 +547,14 @@ pub fn spawn_cascade(
                             },
                         ));
                     }
-                    CascadeHeightType::Window => {
-                        column.spawn(scroll_row()).with_children(|row| {
+                    CascadeHeightType::Capped => {
+                        let rows_h = f32::from(CAPPED_ROWS) * density::ROW_H
+                            + f32::from(CAPPED_ROWS - 1) * COLUMN_PAD;
+                        let cap = Node {
+                            max_height: px(rows_h),
+                            ..scroll_row()
+                        };
+                        column.spawn(cap).with_children(|row| {
                             row.spawn((rows, scroll_column(), scroll_viewport()));
                             row.spawn(scroll_bar());
                         });
@@ -640,34 +659,47 @@ fn spawn_rows(
             ThemedRadius::control(),
             BorderColor::all(Color::NONE),
             BackgroundColor(Color::NONE),
-            children![
-                // Body, not Label: the highlight's fill drowns a muted line.
-                (
-                    row_text(&item.lead, UiColorType::TextBody),
-                    Node {
-                        width: px(12),
-                        flex_shrink: 0.0,
-                        ..default()
-                    },
-                ),
-                (
-                    row_text(&item.label, label_colour),
-                    Node {
-                        flex_grow: 1.0,
-                        ..default()
-                    },
-                ),
-                row_text(&hint, UiColorType::TextBody),
-                (
-                    row_text(mark, UiColorType::TextBody),
-                    Node {
-                        width: px(10),
-                        flex_shrink: 0.0,
-                        ..default()
-                    },
-                ),
-            ],
         ));
+        row.with_children(|cells| {
+            let lead = Node {
+                width: px(12),
+                flex_shrink: 0.0,
+                ..default()
+            };
+            match &item.icon {
+                Some((image, tone)) => {
+                    cells.spawn((
+                        ImageNode::new(image.clone()),
+                        Node {
+                            height: px(POPUP_ICON_PX),
+                            ..lead
+                        },
+                        ThemedImageTint::new(*tone),
+                        Pickable::IGNORE,
+                    ));
+                }
+                // Body, not Label: the highlight's fill drowns a muted line.
+                None => {
+                    cells.spawn((row_text(&item.lead, UiColorType::TextBody), lead));
+                }
+            }
+            cells.spawn((
+                row_text(&item.label, label_colour),
+                Node {
+                    flex_grow: 1.0,
+                    ..default()
+                },
+            ));
+            cells.spawn(row_text(&hint, UiColorType::TextBody));
+            cells.spawn((
+                row_text(mark, UiColorType::TextBody),
+                Node {
+                    width: px(10),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+        });
         // A greyed row is no ListRow: it takes no hover fill, which would
         // drown its muted label. Its tooltip says why it cannot run.
         if let Some(reason) = &item.greyed {
