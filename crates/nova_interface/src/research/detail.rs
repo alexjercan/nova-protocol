@@ -1,11 +1,11 @@
 //! The Research pane's detail panel. With nothing picked it is the
-//! player's research: the Bonuses the held nodes give, and the Packs, each
-//! what the queue still spends as an `xN` need tile beside what the
-//! controlled hull's hold has, the hold every unit pays from. A picked node
-//! shows its name with its state at the head's right end, its level, place
-//! and time, its Effects, and, while not Done, the Research section: the
-//! share bar with Research or Cancel, First, Up and Down for a queued node,
-//! and the pack card of its units not done.
+//! player's research: the Bonuses the held nodes give, and the Packs, one
+//! `xN` need tile per pack for what the queue still spends, short where the
+//! controlled hull's hold, the hold every unit pays from, has less. A
+//! picked node shows its name with its state at the head's right end, its
+//! level and time left, its Effects, and, while not Done, the Research
+//! section: the share bar with Research or Cancel, First, Up and Down for a
+//! queued node, and the pack card of its units not done.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -35,9 +35,6 @@ const MOVES: [(ResearchMoveType, &str, &str); 3] = [
     (ResearchMoveType::Up, "Up", RESEARCH_UP),
     (ResearchMoveType::Down, "Down", RESEARCH_DOWN),
 ];
-
-/// The width of the Packs block's Have column.
-const PACK_HAVE_W: f32 = 64.0;
 
 /// A picked node.
 #[derive(Clone, Debug, PartialEq)]
@@ -146,41 +143,25 @@ fn spawn_player(
                 UiColorType::Danger,
             )
         });
-        block.spawn(pack_line()).with_children(|line| {
-            line.spawn(pack_grow())
-                .with_child(head_label("Queue needs"));
-            line.spawn(pack_have()).with_child(head_label("Have"));
-        });
-        for pack in &view.packs {
-            let need = RecipeNeed {
-                name: pack.name.clone(),
-                icon: icons.category(pack.category),
-                tone: category_color(pack.category),
-                need: pack.queue,
-                tally: pack_tally(pack.have, pack.queue),
-                bought: false,
-            };
-            let tone = if need.is_short() {
-                UiColorType::Danger
-            } else {
-                UiColorType::TextBody
-            };
-            block.spawn(pack_line()).with_children(|line| {
-                line.spawn(pack_grow())
-                    .with_child(recipe_need_tiles(vec![need]));
-                line.spawn(pack_have()).with_child(text_toned(
-                    pack.have.to_string(),
-                    TextRole::Value,
-                    tone,
-                ));
-            });
-        }
+        block.spawn(recipe_need_tiles(
+            view.packs
+                .iter()
+                .map(|pack| RecipeNeed {
+                    name: pack.name.clone(),
+                    icon: icons.category(pack.category),
+                    tone: category_color(pack.category),
+                    need: pack.queue,
+                    tally: RecipeTallyType::Have(pack.have),
+                    bought: false,
+                })
+                .collect(),
+        ));
     });
 }
 
-/// A pack tile's tally: its count alone, short while the hold's `have` is
-/// below `need`. Its tooltip names the pack and no held count; the Packs
-/// block's Have column shows that.
+/// A pack card tile's tally: its count alone, short while the hold's
+/// `have` is below `need`. Its tooltip names the pack and no held count;
+/// the Packs summary's tiles show that.
 fn pack_tally(have: u32, need: u32) -> RecipeTallyType {
     if have < need {
         RecipeTallyType::CountShort
@@ -189,39 +170,8 @@ fn pack_tally(have: u32, need: u32) -> RecipeTallyType {
     }
 }
 
-/// A Packs line: the need tile, then the held count at the right.
-fn pack_line() -> Node {
-    Node {
-        flex_direction: FlexDirection::Row,
-        align_items: AlignItems::Center,
-        column_gap: px(metrics::GAP),
-        flex_shrink: 0.0,
-        ..default()
-    }
-}
-
-/// The Packs line's need side, which takes the width left.
-fn pack_grow() -> Node {
-    Node {
-        flex_grow: 1.0,
-        flex_basis: px(0),
-        min_width: px(0),
-        ..default()
-    }
-}
-
-/// The Packs line's Have column, its figure at the right.
-fn pack_have() -> Node {
-    Node {
-        width: px(PACK_HAVE_W),
-        flex_shrink: 0.0,
-        justify_content: JustifyContent::FlexEnd,
-        ..default()
-    }
-}
-
-/// A picked node: its head, level, place and time, Effects, and the
-/// Research section while it is not Done.
+/// A picked node: its head, level and time left, Effects, and the Research
+/// section while it is not Done.
 fn spawn_node(
     panel: &mut ChildSpawnerCommands,
     view: &NodeDetail,
@@ -237,9 +187,10 @@ fn spawn_node(
                 .and_modify(|mut node| node.margin.left = Val::Auto);
         });
     let leveled = row.repeats && row.level >= 1;
-    // A Done node that does not repeat has no facts: an empty block would
-    // add a second panel gap under the head.
-    if leveled || row.state != NodeStateType::Done {
+    let queued = row.state.place().is_some();
+    // A node with neither a level nor a place in the queue has no facts: an
+    // empty block would add a second panel gap under the head.
+    if leveled || queued {
         panel
             .spawn(Node {
                 flex_direction: FlexDirection::Column,
@@ -250,10 +201,7 @@ fn spawn_node(
                 if leveled {
                     spawn_kv(kv, "Level", text(row.level.to_string(), TextRole::Value));
                 }
-                if let Some(place) = row.state.place() {
-                    spawn_kv(kv, "Place", text(place.to_string(), TextRole::Value));
-                }
-                if row.state.place().is_some() {
+                if queued {
                     spawn_kv(
                         kv,
                         "Time left",
@@ -261,12 +209,6 @@ fn spawn_node(
                             ResearchLeft(row.id.clone()),
                             text(clock_text(row.left_secs(progress)), TextRole::Value),
                         ),
-                    );
-                } else if row.state != NodeStateType::Done {
-                    spawn_kv(
-                        kv,
-                        "Unit time",
-                        text(clock_text(row.unit_secs), TextRole::Value),
                     );
                 }
             });

@@ -26,10 +26,13 @@
 //!    Up and Down move it one place, and a move with no place to go is
 //!    disabled. Cancel takes a node out and keeps its units;
 //! 4. click the picked node again: the panel shows your research, its
-//!    Bonuses and its Packs: what the queue needs as `xN` beside what the
-//!    tender has, red where the tender is short;
-//! 5. on the Stations tab, HOME's hub reads its own Craft tier, T1, and
-//!    has no Research section: your research is no station's.
+//!    Bonuses and its Packs: a tile per pack with what the queue needs as
+//!    `xN`, red where the tender is short, its hover reading what the
+//!    tender has;
+//! 5. on the Stations tab, HOME's hub lists its Credits, Production,
+//!    Inventory and Ships, with no Research section and no craft tier;
+//!    HOME still holds the tree's root alone at T1: your research is no
+//!    station's.
 //!
 //! ```text
 //! nix develop --command cargo run --example research_sandbox --features debug
@@ -41,8 +44,9 @@
 //! theme, `research-node-hardware.png` with `NOVA_CAPTURE=1`. Then it
 //! clears the pick, checks the research panel, shoots
 //! `research-panel-hardware.png` and `research-panel.png`, checks HOME's
-//! hub on Stations for its Craft tier and no Research section, shoots it
-//! as `research-hub.png`, and exits.
+//! hub on Stations for its sections and no Research section or craft tier,
+//! checks HOME's own research and tier, shoots the hub as
+//! `research-hub.png`, and exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
 #[path = "shared/docking_pair.rs"]
@@ -422,14 +426,7 @@ mod smoke {
             .add()
             .step("research sandbox: check the research panel and shoot Hardware")
             .on_enter(|world: &mut World| {
-                for word in [
-                    "Research",
-                    "Bonuses",
-                    "Packs",
-                    "Queue needs",
-                    "Have",
-                    "Research pack",
-                ] {
+                for word in ["Research", "Bonuses", "Packs", "Research pack"] {
                     assert!(
                         detail_reads(world, word),
                         "research_sandbox: the research panel reads {word}: {:?}",
@@ -475,19 +472,46 @@ mod smoke {
             .step("research sandbox: check HOME's hub and shoot")
             .on_enter(|world: &mut World| {
                 let hub = texts_under(world, STATIONS_DETAIL);
-                for word in ["Craft tier", "T1"] {
+                for word in ["HOME", "Credits", "Production", "Inventory", "Ships"] {
                     assert!(
                         hub.iter().any(|text| text.eq_ignore_ascii_case(word)),
                         "research_sandbox: HOME's hub reads {word}: {hub:?}"
                     );
                 }
-                for word in ["Research", "Show in Research"] {
+                for word in ["Research", "Show in Research", "Craft tier"] {
                     assert!(
                         !hub.iter().any(|text| text.eq_ignore_ascii_case(word)),
-                        "research_sandbox: HOME's hub has no Research section: {hub:?}"
+                        "research_sandbox: HOME's hub has no {word}: {hub:?}"
                     );
                 }
-                info!("research_sandbox: PASS HOME's hub reads its own Craft tier and no Research");
+                let home = staged(world, HOME_ID).expect("research_sandbox: HOME stands");
+                let root = world
+                    .resource::<GameResearchTree>()
+                    .root()
+                    .expect("research_sandbox: the merged tree has a root")
+                    .id
+                    .clone();
+                let held = &world
+                    .get::<StationResearch>(home)
+                    .expect("research_sandbox: HOME holds research")
+                    .0;
+                assert!(
+                    held.len() == 1 && held.contains(&root),
+                    "research_sandbox: HOME holds the root alone: {held:?}"
+                );
+                let advancement = world
+                    .get::<StationAdvancement>(home)
+                    .expect("research_sandbox: HOME has an advancement")
+                    .0;
+                assert_eq!(
+                    CraftTierType::at_advancement(advancement),
+                    CraftTierType::T1,
+                    "research_sandbox: HOME stays T1"
+                );
+                info!(
+                    "research_sandbox: PASS HOME's hub lists its sections with no Research or \
+                     craft tier, and HOME holds the root alone at T1"
+                );
                 shoot(world, HUB_SHOT);
             })
             .until(shot_written(HUB_SHOT))
