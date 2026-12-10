@@ -145,6 +145,13 @@ mock phase.
   home gate after the mid-run checkpoint. This does not prove broad
   Save/Load continuity or the cause of the earlier corridor wait.
 
+## Follow-up from final proof review
+
+The Trade Add item picker needs a capped height within the visible UI and a
+scrollable list at wide and narrow sizes. Each row must show the item's icon
+and name using item-list styling, not look like a text dropdown. Retain search,
+selection, and dismissal. Verify the last row is reachable with real input.
+
 ## Done when
 
 - The reviewed design is implemented with consistent table, filter and detail

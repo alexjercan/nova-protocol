@@ -1,7 +1,7 @@
 # Balance public station capacity and ore turnover
 
 - STATUS: OPEN
-- PRIORITY: 100
+- PRIORITY: 50
 - TAGS: v0.19.0
 
 ## User facts

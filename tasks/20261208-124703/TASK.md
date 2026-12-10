@@ -1,7 +1,7 @@
 # Simplify Jobs boards, hand-in actions, and Map links
 
 - STATUS: OPEN
-- PRIORITY: 0
+- PRIORITY: 90
 - TAGS: v0.19.0
 
 ## User facts
@@ -52,12 +52,40 @@ requirements); `crates/nova_authoring/src/base_content/start_roles.rs`
 by scenario event filters. If approved, change display labels only; preserve
 `JobType` variants, event kind strings, authored IDs, eligibility and rewards.
 
+The naming review is complete. Local report: `/tmp/claude-1000/n646/report/index.html`.
+It proposes Delivery, Salvage, Escort, Distress, Bounty, and Supply;
+Recover is the alternative if Salvage should remain specific to Strip.
+Transport's goal counts Escort, but its starting hull cannot accept it.
+The report uses authored draw weights, not a census of generated boards.
+The owner approved these display names. Implementation is queued; scenario
+kind strings, durable IDs and save data must stay unchanged.
+
 ## Accepted interaction proof
 
 The owner accepted `/tmp/claude-1000/n517/report/index.html`. The isolated
 fixture verified different Map destinations for the job sector and hand-in
 station, plus a disabled Accept refusal hover. Local commit `11fddb55b`
-contains the UI change. The job-type naming decision remains open.
+contains the UI change. The isolated fixture staged distinct destinations
+that normal posting rules would not produce in that form. It proves link
+routing, not that such an offer can occur. The `Cargo too small` refusal
+hover was not captured. The approved display labels are not implemented yet.
+
+## Follow-up: job balance after Research
+
+Audit posted offers and starter goals against player research and faction.
+Transport should not be pushed into Escort by a starter goal or forced
+starter offer. Check mining access against Mining Beam research, bounty
+access against PDC Turret research or a Pirate exception, and whether
+Distress, Supply and Salvage should remain broadly available. Separate ore
+deliveries from mining requirements and account for fitted equipment and
+role grants in the proposal. Supply requests must not depend on items the
+player cannot craft at that stage; audit recipe and station inputs as well.
+Compare representative early-game boards before implementing new rules.
+
+The owner approved the split in `/tmp/claude-1000/n660/report/index.html`:
+check whether the player is capable of doing the job separately from whether
+its requested goods are obtainable. This confirms the split, not the exact
+research, fitted equipment, faction, stock or recipe rules for either check.
 
 ## Done when
 

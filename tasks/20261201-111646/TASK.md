@@ -1,6 +1,6 @@
 # Switch to a station leaves the old ship assignable
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 100
 - TAGS: v0.19.0
 
@@ -106,7 +106,7 @@ Precedent: cargo canister ids. `CargoCanisterIdAllocator`
   is refused (unit); Switch from the start ship to its station leaves a
   worker on Idle under a minted id, assignable, and a save/Load keeps it a
   worker (ECS + one save round trip, disposable unless approved).
-## Open handoff decisions
+## Pre-implementation handoff notes
 
 - `Switch` lives in `nova_scenario`; `WorkerRecord` and its ledger live in
   `nova_world_base`, which depends on `nova_scenario`. Switch commands have
@@ -123,7 +123,21 @@ Precedent: cargo canister ids. `CargoCanisterIdAllocator`
   state is explicit but affects more consumers. Neither is approved. The
   exact worker AI configuration and registration handoff also remain open.
 
-## Verification plan
+## Verification
+
+- Implemented in `9b396f6f9`. Verified on `4bc61158e`: an isolated
+  Ships walk showed the former hull as Idle after Switch, then a real Patrol
+  click changed its job and its row to Patrol (16 checks passed).
+- A separate run verified that Idle preserves the former hull's cargo and
+  credits until assignment. Save/Load and retake kept the same ship ID,
+  Patrol assignment and Worker terms without a second ledger entry.
+- Save/Load was tested by command, not on screen. Saving during the brief
+  reparenting interval after Switch back and retaking while undocked were
+  not tested.
+- Local proof: `/tmp/claude-1000/p141/html/proof-141.html` and
+  `/tmp/claude-1000/p141/assign-retake.txt`.
+
+## Original verification plan
 
 - Disposable proof: Switch to the actual dock partner, verify no fleet slot,
   an Idle ledger entry before the worker tick, and a stable worker ID after

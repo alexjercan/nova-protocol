@@ -1,7 +1,7 @@
 # Replace Nova Commands and expand cheat tools
 
 - STATUS: OPEN
-- PRIORITY: 100
+- PRIORITY: 60
 - TAGS: v0.19.0
 
 ## User facts
@@ -78,8 +78,48 @@ encounter start <id>
 - Decide whether to offer both destruction through the normal game path and direct deletion. Define effects on jobs, loot, docking, controlled hulls, durable references and saved state before adding either. Names, defaults and refusals for these candidates are not final.
 
 ## Stable ship IDs and readable output
-- A control switch must not change the original ship's ID. `me` follows control. Verify exact-ID targeting before and after Switch, retake, and Save/Load.
+- In commands, `@player` is a reserved keyword for the currently controlled
+  hull. Offer it in Tab completion at ship-target arguments. Bare `player`
+  remains a legal authored ID and resolves by exact match. Switch must not
+  rename either hull. Verify keyword and exact-ID targeting before and after
+  Switch, retake and Save/Load. If no eligible hull is controlled, `@player`
+  must refuse rather than target another hull.
 - Audit command output for unclear fields and status values. Give `ships` a clear header and explain each column. Verify the terminal output before and after Switch.
+
+## Baseline findings
+
+Local report: `/tmp/claude-1000/nova-652-report/report.html`. A headless
+Switch to the starting station changed the starting hull ID from `player`
+to `sector_0_6_6_owned_hull_0`. Retake and real Save/Load retained the new
+ID. The current exact ID resolved throughout; the old ID stopped resolving.
+`me` and `lock` are not implemented. This is a reproduced failure, not a fix.
+
+The `ships` output has no headers, lists loaded hulls including stations,
+and has no controlled-hull marker. Its `player` value is a combat side, not
+an ownership label. The report proposes `ID KIND SIDE HULL CONTROL`.
+Use permanent ship IDs as station worker ledger keys. Do not retain a second
+worker identity. Mint the starter's permanent ID once at New Game with the
+existing allocator. Remove the authored `id` field from `SpawnStartRole`
+without an adapter. Parked hulls retain their IDs. Reserve `@player` for
+command lookup, not as an authored or saved hull ID. Keep existing assignment
+eligibility. Do not support or migrate the old development-save schema. The
+report's section 8 maps the docking, worker and save effects; its former
+proposal to keep `player` as the literal ID is superseded.
+
+## Verified identity slice
+
+Local commit `3f8d5401a` preserves permanent IDs across Switch and parking,
+uses those IDs for workers, and adds `@player` lookup and Tab completion.
+The real-app proofs cover Switch, retake, and Save/Load, including a parked
+hull that remains docked and keeps its ID. Old development saves tested
+were refused by the existing content-digest check without changing their
+files. See section 11 of `/tmp/claude-1000/nova-652-report/report.html` for
+current keyword proof and section 10 for the parked-hull Load proof.
+
+The `ships` column audit and redesign scope are complete; the wider command
+overhaul and new `ships` headers are not implemented. The Tatr task stays open.
+The craft-queue round-trip test and broader docked-save music parity check
+were not green in the mixed checkout.
 
 ## Delivery and verification
 - Map catalog/parser/help in `crates/nova_command/src/commands.rs`, dispatch and completions in `crates/nova_console/src/`, terminal UI and all adapters, callers, docs and web examples before replacing syntax.
