@@ -64,7 +64,7 @@ You have one research queue. It has no limit, and it takes no production slot. I
 - When a unit ends, it takes its packs from the cargo of the ship or station you control at that moment. Nothing is paid before a unit ends, and nothing comes back.
 - While that cargo has fewer packs than one unit takes, the head waits. The time it ran toward its unit stays, and the wait adds none.
 - A [Switch](../interface/#ships) keeps the queue, its order and its units. The next unit takes its packs from the hull you switched to.
-- When the last unit ends, the node joins your research at once, at every station you own. A [repeating node](#repeating-nodes) that you already have gains a level.
+- When the last unit ends, the node joins your research at once, at every station you own. A [repeating node](#repeating-nodes) that you already have gains a level. Each node or level done posts one [HUD notice](../hud/#flight-readouts), such as `RESEARCHED STEEL`; a unit, a Cancel or a Load posts none.
 - **Research** adds a node to the end of the queue. A `Locked` node adds each node it needs first.
 - **Cancel** takes a node out, with each queued node that needs it. Its units stay.
 - **First**, **Up** and **Down** change the order. A node never moves ahead of a node it needs.

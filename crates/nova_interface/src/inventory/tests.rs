@@ -1857,7 +1857,7 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
             (Food, 1, 10_000, 5 * 6),
             (Contraband, 0, 0, 0),
             // A craft-only pack has mass and no market value.
-            (Research, 1, 80_000, 0),
+            (Research, 1, 2_000, 0),
         ]
     );
 }

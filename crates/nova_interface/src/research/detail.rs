@@ -2,10 +2,10 @@
 //! player's research: the Bonuses the held nodes give, and the Packs, each
 //! what the queue still spends as an `xN` need tile beside what the
 //! controlled hull's hold has, the hold every unit pays from. A picked node
-//! shows its state, level, place, units
-//! and time, its Effects, and, while not Done, the Research section: the share bar with
-//! Research or Cancel, First, Up and Down for a queued node, and the pack
-//! card of its units not done.
+//! shows its name with its state at the head's right end, its level, place
+//! and time, its Effects, and, while not Done, the Research section: the
+//! share bar with Research or Cancel, First, Up and Down for a queued node,
+//! and the pack card of its units not done.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -157,7 +157,7 @@ fn spawn_player(
                 icon: icons.category(pack.category),
                 tone: category_color(pack.category),
                 need: pack.queue,
-                tally: RecipeTallyType::Have(pack.have),
+                tally: pack_tally(pack.have, pack.queue),
                 bought: false,
             };
             let tone = if need.is_short() {
@@ -176,6 +176,17 @@ fn spawn_player(
             });
         }
     });
+}
+
+/// A pack tile's tally: its count alone, short while the hold's `have` is
+/// below `need`. Its tooltip names the pack and no held count; the Packs
+/// block's Have column shows that.
+fn pack_tally(have: u32, need: u32) -> RecipeTallyType {
+    if have < need {
+        RecipeTallyType::CountShort
+    } else {
+        RecipeTallyType::Count
+    }
 }
 
 /// A Packs line: the need tile, then the held count at the right.
@@ -209,7 +220,7 @@ fn pack_have() -> Node {
     }
 }
 
-/// A picked node: its head, level, place, units and time, Effects, and the
+/// A picked node: its head, level, place and time, Effects, and the
 /// Research section while it is not Done.
 fn spawn_node(
     panel: &mut ChildSpawnerCommands,
@@ -221,44 +232,45 @@ fn spawn_node(
     panel
         .spawn(detail_head(&row.name, ""))
         .with_children(|head| {
-            head.spawn(tag(row.tier.tag(), UiColorType::Accent));
-            head.spawn(state_chip(&row.state.word(), row.state.chip()));
+            head.spawn(state_chip(&row.state.word(), row.state.chip()))
+                .entry::<Node>()
+                .and_modify(|mut node| node.margin.left = Val::Auto);
         });
-    panel
-        .spawn(Node {
-            flex_direction: FlexDirection::Column,
-            flex_shrink: 0.0,
-            ..default()
-        })
-        .with_children(|kv| {
-            if row.repeats && row.level >= 1 {
-                spawn_kv(kv, "Level", text(row.level.to_string(), TextRole::Value));
-            }
-            if let Some(place) = row.state.place() {
-                spawn_kv(kv, "Place", text(place.to_string(), TextRole::Value));
-            }
-            spawn_kv(
-                kv,
-                "Units",
-                value_unit(row.units.to_string(), &format!("/ {}", row.total)),
-            );
-            if row.state.place().is_some() {
-                spawn_kv(
-                    kv,
-                    "Time left",
-                    (
-                        ResearchLeft(row.id.clone()),
-                        text(clock_text(row.left_secs(progress)), TextRole::Value),
-                    ),
-                );
-            } else if row.state != NodeStateType::Done {
-                spawn_kv(
-                    kv,
-                    "Unit time",
-                    text(clock_text(row.unit_secs), TextRole::Value),
-                );
-            }
-        });
+    let leveled = row.repeats && row.level >= 1;
+    // A Done node that does not repeat has no facts: an empty block would
+    // add a second panel gap under the head.
+    if leveled || row.state != NodeStateType::Done {
+        panel
+            .spawn(Node {
+                flex_direction: FlexDirection::Column,
+                flex_shrink: 0.0,
+                ..default()
+            })
+            .with_children(|kv| {
+                if leveled {
+                    spawn_kv(kv, "Level", text(row.level.to_string(), TextRole::Value));
+                }
+                if let Some(place) = row.state.place() {
+                    spawn_kv(kv, "Place", text(place.to_string(), TextRole::Value));
+                }
+                if row.state.place().is_some() {
+                    spawn_kv(
+                        kv,
+                        "Time left",
+                        (
+                            ResearchLeft(row.id.clone()),
+                            text(clock_text(row.left_secs(progress)), TextRole::Value),
+                        ),
+                    );
+                } else if row.state != NodeStateType::Done {
+                    spawn_kv(
+                        kv,
+                        "Unit time",
+                        text(clock_text(row.unit_secs), TextRole::Value),
+                    );
+                }
+            });
+    }
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Effects", ""));
         for (effect, kind) in &view.effects {
@@ -402,7 +414,7 @@ fn spawn_research(
                     icon: icons.category(pack.category),
                     tone: category_color(pack.category),
                     need: pack.need,
-                    tally: RecipeTallyType::Have(pack.have),
+                    tally: pack_tally(pack.have, pack.need),
                     bought: false,
                 })
                 .collect(),

@@ -47,8 +47,8 @@ pub mod prelude {
         research_queue_move, research_tree_faults, research_unit_fits, GameResearchPacks,
         GameResearchTree, PlayerResearch, ResearchEffectType, ResearchFault,
         ResearchGenerationType, ResearchMoveType, ResearchNodeDesign, ResearchNodeDesignId,
-        ResearchNodePlace, ResearchPackDesign, ResearchSectionFacts, ResearchStatType,
-        SectionFitRefusalType, SectionFitting, StationResearch, KNOWN_CHANCE,
+        ResearchNodePlace, ResearchPackDesign, ResearchSectionFacts, ResearchSettle,
+        ResearchStatType, SectionFitRefusalType, SectionFitting, StationResearch, KNOWN_CHANCE,
     };
 }
 
@@ -792,6 +792,16 @@ fn research_draw(civilization: CivilizationId, id: &ResearchNodeDesignId) -> f32
 #[cfg_attr(feature = "serde", serde(transparent))]
 pub struct StationResearch(pub BTreeSet<ResearchNodeDesignId>);
 
+/// What one [`PlayerResearch::settle`] did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ResearchSettle {
+    /// The units done.
+    pub units: u32,
+    /// Each node that completed, or gained a repeat level, in completion
+    /// order.
+    pub completed: Vec<ResearchNodeDesignId>,
+}
+
 /// The player's research: one done set and one queue for the whole run,
 /// saved with the world.
 ///
@@ -1067,7 +1077,7 @@ impl PlayerResearch {
 
     /// Run the queue from [`Self::settled_at`] to play second `now`, paying
     /// each unit's packs from `hold`, the controlled hull's, when the unit
-    /// ends, and return the units done.
+    /// ends, and return the units done and the nodes completed.
     ///
     /// The head banks time only while `hold` is present and covers one
     /// unit's packs ([`research_unit_fits`]); otherwise it pauses and keeps
@@ -1087,7 +1097,7 @@ impl PlayerResearch {
         now: f64,
         tree: &GameResearchTree,
         mut hold: Option<&mut ShipInventory>,
-    ) -> u32 {
+    ) -> ResearchSettle {
         assert!(
             now >= self.settled_at,
             "player research: settling to {now} s, before its settle clock {} s",
@@ -1095,7 +1105,7 @@ impl PlayerResearch {
         );
         let mut left = now - self.settled_at;
         self.settled_at = now;
-        let mut done = 0;
+        let mut done = ResearchSettle::default();
         loop {
             let Some(id) = self.queue.first().cloned() else {
                 self.banked_seconds = 0.0;
@@ -1125,7 +1135,7 @@ impl PlayerResearch {
             for (item, count) in &node.packs {
                 hold.remove(item, *count);
             }
-            done += 1;
+            done.units += 1;
             let units = self.units.entry(id.clone()).or_insert(0);
             *units += 1;
             if *units >= target {
@@ -1134,8 +1144,9 @@ impl PlayerResearch {
                 if !self.done.insert(id.clone()) {
                     // Load and Research refuse a level past `next_units`, so
                     // the count fits.
-                    *self.levels.entry(id).or_insert(0) += 1;
+                    *self.levels.entry(id.clone()).or_insert(0) += 1;
                 }
+                done.completed.push(id);
             }
         }
     }
@@ -2484,27 +2495,27 @@ mod tests {
             ..PlayerResearch::default()
         };
 
-        assert_eq!(research.settle(0.5, &tree, Some(&mut hold)), 0);
+        assert_eq!(research.settle(0.5, &tree, Some(&mut hold)).units, 0);
         assert_eq!((research.banked_seconds, hold.count(&pack)), (0.5, 2));
-        assert_eq!(research.settle(1.0, &tree, None), 0);
+        assert_eq!(research.settle(1.0, &tree, None).units, 0);
         assert_eq!(
             research.banked_seconds, 0.5,
             "no hold: the head keeps its bank"
         );
         assert_eq!(research.progress(9.0, &tree, None), 0.5);
-        assert_eq!(research.settle(2.0, &tree, Some(&mut empty)), 0);
+        assert_eq!(research.settle(2.0, &tree, Some(&mut empty)).units, 0);
         assert_eq!(
             research.banked_seconds, 0.5,
             "no packs: the paused second banks nothing"
         );
 
-        assert_eq!(research.settle(2.75, &tree, Some(&mut hold)), 1);
+        assert_eq!(research.settle(2.75, &tree, Some(&mut hold)).units, 1);
         assert_eq!(
             (research.banked_seconds, hold.count(&pack)),
             (0.25, 1),
             "the unit ends at 2.5 s and pays one pack"
         );
-        assert_eq!(research.settle(10.0, &tree, Some(&mut hold)), 1);
+        assert_eq!(research.settle(10.0, &tree, Some(&mut hold)).units, 1);
         assert_eq!(
             (
                 research.units.get(&"base/a".into()),
@@ -2527,10 +2538,14 @@ mod tests {
         };
         let full = ShipInventory::new(&items, 1_000_000, [(pack, 4)]);
         let (mut jump, mut jump_hold) = (start.clone(), full.clone());
-        assert_eq!(jump.settle(3.625, &tree, Some(&mut jump_hold)), 3);
+        assert_eq!(jump.settle(3.625, &tree, Some(&mut jump_hold)).units, 3);
         let (mut frames, mut frames_hold) = (start, full);
         let done: u32 = (1..=58)
-            .map(|frame| frames.settle(f64::from(frame) / 16.0, &tree, Some(&mut frames_hold)))
+            .map(|frame| {
+                frames
+                    .settle(f64::from(frame) / 16.0, &tree, Some(&mut frames_hold))
+                    .units
+            })
             .sum();
         assert_eq!(done, 3);
         assert!(frames.done.contains(&ResearchNodeDesignId::from("base/a")));

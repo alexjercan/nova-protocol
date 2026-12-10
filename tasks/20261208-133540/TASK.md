@@ -1,7 +1,7 @@
 # Polish Research details and set research pack mass
 
-- STATUS: OPEN
-- PRIORITY: 0
+- STATUS: CLOSED
+- PRIORITY: 75
 - TAGS: v0.19.0
 
 ## User facts
@@ -22,6 +22,15 @@
 
 - Show a HUD notification when research completes, using the same notice
   pattern as Craft.
+
+## Verified delivery
+
+Local proof: `/tmp/claude-1000/nova-649/report.html`. Isolated game frames
+show the updated detail, pack tooltips, queue gesture and completion notice.
+All three authored packs are 1 kg; the Basic pack was also checked in game.
+The real save writer and Load path emitted one notice when Structural Parts
+completed and none after loading the completed node and advancing play.
+Repeat-level Load was not exercised. Effects icons remain a design proposal.
 
 ## Delivery and proof
 

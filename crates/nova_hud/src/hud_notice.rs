@@ -43,9 +43,11 @@
 //! own. A cancel posts nothing: the player pressed it in the Inventory pane,
 //! where its row goes. The player's hold reserve of an ammunition item
 //! crossing into LOW or DRY ([`AmmoReserveCrossed`]) posts `PDC ROUND LOW:
-//! 400` or `TORPEDO DRY`, once per crossing. Two posters live elsewhere and
-//! write the same message: a completed objective (`objective_feedback`) and
-//! a stack the intake took (`pickup_tick`).
+//! 400` or `TORPEDO DRY`, once per crossing. Other posters live elsewhere
+//! and write the same message, among them a completed objective
+//! (`objective_feedback`), a stack the intake took (`pickup_tick`) and a
+//! research node that completes (`nova_world_base`'s
+//! `settle_player_research`, `RESEARCHED STEEL`).
 //!
 //! The column holds at most [`NOTICE_LINES`] lines. A new line joins at the
 //! bottom, so the oldest is first and fades first; a line past the cap

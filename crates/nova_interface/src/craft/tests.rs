@@ -1076,29 +1076,30 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
     assert_eq!(craft_most(&recipes, &plate, &items, &from_hold, 0), 50);
 }
 
-/// Owner report, 2026-12-09: a full hold that a queued research pack owes
-/// 40 kg read `x0` and refused every craft, though five packs from the hold
-/// free 240 kg and leave it full. The row reads `x5` and Shift+click queues
-/// the five; a command for one, whose pack would not fit, is refused and
-/// changes nothing.
+/// Owner report, 2026-12-09: a full hold that owed 40 kg to a queued
+/// research pack read `x0` and refused every craft, though five crafts from
+/// the hold free 240 kg and leave it full. The fixture recipe makes Steel, a
+/// 40 kg item, as packs now weigh 1 kg. The row reads `x5` and Shift+click
+/// queues the five; a command for one, whose output would not fit, is
+/// refused and changes nothing.
 #[test]
-fn a_full_hold_owing_a_pack_offers_and_queues_the_five_packs_that_fit() {
+fn a_full_hold_owing_a_heavy_output_offers_and_queues_the_five_crafts_that_fit() {
     #[derive(Resource, Default)]
     struct Written(usize);
-    let pack = RecipeDesign {
-        id: RecipeDesignId::from("test/research_pack"),
+    let recipe = RecipeDesign {
+        id: RecipeDesignId::from("test/heavy_output"),
         inputs: vec![
             (ItemDesignId::from("IronPlate"), 1),
             (ItemDesignId::from("Ceramic"), 1),
             (ItemDesignId::from("Silicon"), 1),
         ],
-        output: (ItemDesignId::from("ResearchPack"), 1),
+        output: (ItemDesignId::from("Steel"), 1),
         duration_secs: 12.0,
         site: CraftSiteType::Ship { station_fee_cr: 2 },
         tier: CraftTierType::T1,
     };
     let mut app = craft_app();
-    app.insert_resource(GameRecipes::new([pack.clone()]));
+    app.insert_resource(GameRecipes::new([recipe.clone()]));
     app.init_resource::<Written>();
     app.add_systems(
         Update,
@@ -1111,7 +1112,7 @@ fn a_full_hold_owing_a_pack_offers_and_queues_the_five_packs_that_fit() {
     let hold = ShipInventory::new(
         &items,
         288_000,
-        pack.inputs.iter().map(|(item, _)| (item.clone(), 6)),
+        recipe.inputs.iter().map(|(item, _)| (item.clone(), 6)),
     );
     let ship = app
         .world_mut()
@@ -1124,7 +1125,7 @@ fn a_full_hold_owing_a_pack_offers_and_queues_the_five_packs_that_fit() {
         .id();
     let one = CraftStartCommand {
         ask: CraftAskType::Recipe {
-            recipe: pack.id.clone(),
+            recipe: recipe.id.clone(),
             batches: 1,
         },
     };
@@ -1142,8 +1143,8 @@ fn a_full_hold_owing_a_pack_offers_and_queues_the_five_packs_that_fit() {
         (hold.used_g(&items), hold.capacity_g())
     };
     assert_eq!(load(app.world()), (288_000, 288_000));
-    let row = named(app.world_mut(), &craft_row_name(&pack.id));
-    assert_eq!(texts_of(app.world_mut(), row), ["Research pack", "x5"]);
+    let row = named(app.world_mut(), &craft_row_name(&recipe.id));
+    assert_eq!(texts_of(app.world_mut(), row), ["Steel", "x5"]);
 
     let before = (steps(app.world(), ship), load(app.world()));
     app.world_mut().write_message(one);

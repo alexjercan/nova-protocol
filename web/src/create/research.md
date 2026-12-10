@@ -52,7 +52,7 @@ Item((
     name: "Advanced research pack",
     about: "Advanced research pack",
     category: Research,
-    mass_g: 70000,
+    mass_g: 1000,
     market: CraftOnly,
 )),
 Recipe((

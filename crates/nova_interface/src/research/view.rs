@@ -423,7 +423,7 @@ impl ResearchReads<'_, '_> {
             .iter()
             .map(|effect| match effect {
                 ResearchEffectType::ResearchTier(tier) => {
-                    (format!("Research {}", tier.tag()), "Band")
+                    (format!("Research {}", tier.tag()), "Tier")
                 }
                 ResearchEffectType::UnlockRecipe(recipe) => {
                     let name = recipes

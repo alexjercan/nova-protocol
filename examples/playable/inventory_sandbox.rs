@@ -78,7 +78,7 @@ use ships_stations_void::{staged, Staging, HOME_ID};
 struct Cli;
 
 /// The fixture hold, put aboard once docked, each stack as far as it fits:
-/// 256 kg of the tender's 300 kg, in every category but Food and
+/// 217 kg of the tender's 300 kg, in every category but Food and
 /// Contraband, so the hold summary's category table shows both counts and
 /// dim zero rows. The research pack is craft-only: its row shows no value.
 /// No Iron plate is aboard, so a Hull plate refines the Iron ore first: a

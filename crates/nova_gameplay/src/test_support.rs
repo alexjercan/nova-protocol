@@ -156,9 +156,9 @@ pub fn test_items() -> crate::inventory::GameItems {
             240,
         ),
         item("RepairKit", "Repair kit", Repair, 20_000, 1, 120, 90),
-        pack("ResearchPack", "Research pack", 40_000),
-        pack("AdvancedResearchPack", "Advanced research pack", 70_000),
-        pack("ExpertResearchPack", "Expert research pack", 90_000),
+        pack("ResearchPack", "Research pack", 1_000),
+        pack("AdvancedResearchPack", "Advanced research pack", 1_000),
+        pack("ExpertResearchPack", "Expert research pack", 1_000),
     ])
 }
 

@@ -383,23 +383,18 @@ pub(crate) fn item_catalog() -> Vec<ItemDesign> {
     );
     catalog.extend(
         [
-            (
-                RESEARCH_PACK,
-                "Research pack",
-                "Basic research pack",
-                40_000,
-            ),
+            (RESEARCH_PACK, "Research pack", "Basic research pack", 1_000),
             (
                 ADVANCED_RESEARCH_PACK,
                 "Advanced research pack",
                 "Advanced research pack",
-                70_000,
+                1_000,
             ),
             (
                 EXPERT_RESEARCH_PACK,
                 "Expert research pack",
                 "Expert research pack",
-                90_000,
+                1_000,
             ),
         ]
         .into_iter()

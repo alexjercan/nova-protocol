@@ -242,7 +242,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Stations pane: the docked station you do not own shows Buy station and its price. The first press puts a red Cancel in its place and a green Confirm beside it.
 - Production pane: every slot of your stations on one table: state with any missing input beside it, progress, time left. An empty slot lists only recipes its station runs; a set one has Stop.
 - Production pane: a `+` row arms a slot buy with accept and X in the row; accept or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
-- Research pane: your tree, a separate line per need, panned by drag or scrollbar; a Queue overlay in node style. Research or double-click queues a node and its needs; Cancel, First, Up, Down.
+- Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.
+- Research: each node or level that completes posts one `RESEARCHED <NAME>` HUD notice.
 - Factions pane, the 8th tab: each civilization you have met with its relation, Clears, offences, merits and neighbours. Pay fine is now its Ceasefire, docked at a station that takes it.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
 - Inventory rows read icon, name and count; hover reads weight and prices. A narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.

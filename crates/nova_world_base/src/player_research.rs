@@ -22,6 +22,7 @@ use nova_gameplay::prelude::{
     PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType, ResearchNodeDesignId, ShipInventory,
     WorldClock,
 };
+use nova_hud::prelude::HudNotice;
 
 /// A change to the player's research ([`PlayerResearch`]). The queue has
 /// already settled to this frame ([`settle_player_research`]) when one
@@ -57,9 +58,11 @@ pub enum ResearchCommand {
 }
 
 /// Settle the player's research to this frame over the controlled hull's
-/// hold. The research reads as changed only on a frame that did a unit, and
-/// the hold only on a frame that paid one, so their readers do not redo
-/// their work every frame.
+/// hold, and post one `RESEARCHED <NAME>` [`HudNotice`] for each node or
+/// repeat level that completes. The research reads as changed only on a
+/// frame that did a unit, and the hold only on a frame that paid one, so
+/// their readers do not redo their work every frame. Cancel and Load do not
+/// settle, so they post no notice.
 ///
 /// # Panics
 ///
@@ -70,6 +73,7 @@ pub(crate) fn settle_player_research(
     tree: Option<Res<GameResearchTree>>,
     mut research: ResMut<PlayerResearch>,
     mut controlled: Query<&mut ShipInventory, With<PlayerSpaceshipMarker>>,
+    mut notices: MessageWriter<HudNotice>,
 ) {
     let no_tree = GameResearchTree::default();
     let tree = tree.as_deref().unwrap_or(&no_tree);
@@ -78,11 +82,21 @@ pub(crate) fn settle_player_research(
         Err(bevy::ecs::query::QuerySingleError::NoEntities(_)) => None,
         Err(error) => panic!("player research: {error}"),
     };
-    let units = research.bypass_change_detection().settle(
+    let settled = research.bypass_change_detection().settle(
         clock.play_seconds,
         tree,
         hold.as_mut().map(Mut::bypass_change_detection),
     );
+    for node in &settled.completed {
+        // Settle panics on a queued node the tree lacks, so it holds this one.
+        let name = &tree.get(node).expect("a settled node is in the tree").name;
+        info!("player research: '{node}' completes");
+        notices.write(HudNotice::new(format!(
+            "RESEARCHED {}",
+            name.to_uppercase()
+        )));
+    }
+    let units = settled.units;
     if units > 0 {
         info!("player research: {units} units done");
         research.set_changed();

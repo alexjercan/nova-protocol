@@ -340,7 +340,7 @@
         name: "Research pack",
         about: "Basic research pack",
         category: Research,
-        mass_g: 40000,
+        mass_g: 1000,
         market: CraftOnly,
     )),
     Item((
@@ -348,7 +348,7 @@
         name: "Advanced research pack",
         about: "Advanced research pack",
         category: Research,
-        mass_g: 70000,
+        mass_g: 1000,
         market: CraftOnly,
     )),
     Item((
@@ -356,7 +356,7 @@
         name: "Expert research pack",
         about: "Expert research pack",
         category: Research,
-        mass_g: 90000,
+        mass_g: 1000,
         market: CraftOnly,
     )),
 ]

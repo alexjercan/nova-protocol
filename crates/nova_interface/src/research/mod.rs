@@ -21,9 +21,10 @@
 //! its last row pans clear of the overlay.
 //!
 //! A click on a node picks it ([`ResearchRuntime::picked`]); a click on the
-//! picked node clears the pick. A double click on a node picks it and starts
-//! it as its Research verb does, and does nothing more on a node whose
-//! detail offers no Research verb. The detail panel shows the player's
+//! picked node clears the pick. A double click on a tree node picks it and
+//! starts it as its Research verb does, and does nothing more on a node whose
+//! detail offers no Research verb. A double click on a Queue overlay chip
+//! picks the node and cancels it as its Cancel verb does. The detail panel shows the player's
 //! research: the Bonuses and the packs the queue needs against the
 //! controlled hull's hold. A picked node's detail holds the only verbs (`detail`):
 //! Research or Cancel at the end of the share bar, and First, Up and Down
@@ -107,8 +108,8 @@ const NODE_COLUMNS: &[TableColumn] = &[
 pub struct ResearchRuntime {
     /// The picked node; `None` shows the player's research.
     pub picked: Option<ResearchNodeDesignId>,
-    /// The node the last click landed on, for a double click.
-    pub(crate) click: DoubleClick<ResearchNodeDesignId>,
+    /// The node and chip the last click landed on, for a double click.
+    pub(crate) click: DoubleClick<(ResearchNodeDesignId, ResearchChipType)>,
     /// The parts last built.
     pub(crate) view: ResearchView,
 }
@@ -174,9 +175,18 @@ pub(crate) struct ResearchDetail;
 #[derive(Component)]
 pub(crate) struct ResearchScroll;
 
+/// Where a node chip stands, which decides what its double click does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ResearchChipType {
+    /// On the tree canvas: a double click starts the node.
+    Tree,
+    /// In the Queue overlay: a double click cancels the node.
+    Queue,
+}
+
 /// A node chip or a Queue overlay chip: a click picks the node.
 #[derive(Component, Clone, Debug)]
-struct ResearchNodeChip(ResearchNodeDesignId);
+struct ResearchNodeChip(ResearchNodeDesignId, ResearchChipType);
 
 /// A node's share bar, moved in place by [`sync_research_runs`].
 #[derive(Component, Clone, Debug)]
@@ -517,9 +527,19 @@ fn spawn_node_chip(
     picked: bool,
     progress: f32,
 ) {
-    let (position_type, left, top) = match at {
-        Some(at) => (PositionType::Absolute, px(at.x), px(at.y)),
-        None => (PositionType::Relative, Val::Auto, Val::Auto),
+    let (position_type, left, top, kind) = match at {
+        Some(at) => (
+            PositionType::Absolute,
+            px(at.x),
+            px(at.y),
+            ResearchChipType::Tree,
+        ),
+        None => (
+            PositionType::Relative,
+            Val::Auto,
+            Val::Auto,
+            ResearchChipType::Queue,
+        ),
     };
     parent
         .spawn((
@@ -543,7 +563,7 @@ fn spawn_node_chip(
         .with_children(|tile| {
             let mut chip = tile.spawn((
                 Name::new(format!("{prefix}{}", row.id)),
-                ResearchNodeChip(row.id.clone()),
+                ResearchNodeChip(row.id.clone(), kind),
                 table_row(),
                 ButtonCueType::Owned,
             ));
@@ -759,10 +779,13 @@ fn set_text(text: &mut Text, want: String) {
 }
 
 /// Pick the clicked node, or clear the pick on the picked one. The second
-/// click of a double click picks the node and starts it as the detail's
-/// Research verb does: the same [`ResearchCommand::Research`], only
-/// for a node that verb is offered on. The release of a press that panned
-/// the tree picks nothing and starts nothing.
+/// click of a double click picks the node. On a tree chip it starts the node
+/// as the detail's Research verb does: the same [`ResearchCommand::Research`],
+/// only for a node that verb is offered on. On a Queue overlay chip it
+/// cancels the node as the detail's Cancel verb does: the same
+/// [`ResearchCommand::Cancel`]. A click on a tree chip and then on the
+/// node's Queue chip is no double. The release of a press that panned the
+/// tree picks nothing and starts nothing.
 #[expect(
     clippy::too_many_arguments,
     reason = "the chip, the pan, the pane state, the click clock, the cue and the command"
@@ -777,7 +800,7 @@ fn on_research_node(
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
 ) {
-    let Ok(ResearchNodeChip(id)) = q_chip.get(activate.entity) else {
+    let Ok(ResearchNodeChip(id, kind)) = q_chip.get(activate.entity) else {
         return;
     };
     if q_drag.iter().any(|drag| drag.panning) {
@@ -785,12 +808,21 @@ fn on_research_node(
         runtime.click = DoubleClick::default();
         return;
     }
-    let double = runtime.click.press(id.clone(), time.elapsed_secs());
+    let double = runtime
+        .click
+        .press((id.clone(), *kind), time.elapsed_secs());
     if double {
         runtime.picked = Some(id.clone());
-        if let Some((Some(view), _)) = &runtime.view.tree {
-            if view.node(id).is_some_and(|row| row.state.startable()) {
-                writer.write(ResearchCommand::Research { node: id.clone() });
+        match kind {
+            ResearchChipType::Tree => {
+                if let Some((Some(view), _)) = &runtime.view.tree {
+                    if view.node(id).is_some_and(|row| row.state.startable()) {
+                        writer.write(ResearchCommand::Research { node: id.clone() });
+                    }
+                }
+            }
+            ResearchChipType::Queue => {
+                writer.write(ResearchCommand::Cancel { node: id.clone() });
             }
         }
     } else {
