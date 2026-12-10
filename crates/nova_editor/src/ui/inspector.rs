@@ -18,6 +18,7 @@ use bevy::{
     ecs::{component::Mutable, relationship::RelatedSpawnerCommands, system::SystemParam},
     picking::hover::Hovered,
     prelude::*,
+    ui::UiScale,
     ui_widgets::{observe, Activate, Button},
     window::PrimaryWindow,
 };
@@ -1096,8 +1097,12 @@ pub(crate) fn sync_inspector_tooltip(
     mut tooltips: Query<(&mut Node, &Children), With<InspectorTooltip>>,
     mut texts: Query<&mut Text>,
     window: Option<Single<&Window, With<PrimaryWindow>>>,
+    ui_scale: Option<Res<UiScale>>,
 ) {
-    let screen = window.map_or(0.0, |window| window.width());
+    // `Window::width` is before the UI scale and the row's box below is after
+    // it, so the width is divided to compare the two.
+    let screen =
+        window.map_or(0.0, |window| window.width()) / ui_scale.map_or(1.0, |scale| scale.0);
     let hovered = rows
         .iter()
         .find(|(hovered, _, computed, _)| hovered.get() && computed.size().x > 0.0);
