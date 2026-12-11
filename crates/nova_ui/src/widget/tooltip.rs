@@ -22,11 +22,10 @@ use bevy::{
 };
 
 use super::{
-    cell_icon,
-    metrics::{GAP, GAP_L, GAP_S},
+    metrics::{GAP, GAP_S},
     recipe::recipe_hover,
-    text, text_toned, value_unit_toned, RecipeChainStep, TextRole, ThemedRadius, ThemedRoleBorder,
-    UiPaintType,
+    spawn_item_head, text, text_toned, value_unit_toned, ItemHeadSpec, RecipeChainStep, TextRole,
+    ThemedRadius, ThemedRoleBorder, UiPaintType,
 };
 use crate::{
     layer::TOOLTIP_Z,
@@ -45,16 +44,8 @@ pub struct Tooltip(pub String);
 #[derive(Component, Clone, Debug, PartialEq)]
 #[require(Hovered)]
 pub struct TooltipCard {
-    /// The game's icon for the item (its category mask).
-    pub icon: Handle<Image>,
-    /// The icon's tint (the category colour).
-    pub tone: UiColorType,
-    /// The item's whole name; it wraps.
-    pub name: String,
-    /// The item's category.
-    pub category: String,
-    /// The mass of one unit, such as `0.2 kg`.
-    pub mass: String,
+    /// The item, as its detail shows it, with no place.
+    pub item: ItemHeadSpec,
     /// The blocks under the item, in order. A fact with no data has none.
     pub blocks: Vec<TooltipBlock>,
 }
@@ -171,12 +162,6 @@ const TOOLTIP_CHROME_W: f32 = 2.0 * (TOOLTIP_PAD.x + BORDER_W);
 /// Advance of the 12 px panel text, in logical px. The UI font is monospace
 /// (Iosevka Term), so a text's width is its length.
 const TOOLTIP_ADVANCE: f32 = 6.0;
-
-/// The gap between a card's icon and its name.
-const CARD_ICON_GAP: f32 = 6.0;
-
-/// The margin over a card's icon, which centres it on the name's first line.
-const CARD_ICON_DROP: f32 = 1.0;
 
 /// A hidden panel, `width` wide, for a node's child.
 fn tooltip_panel(edge: TooltipEdgeType, width: f32) -> impl Bundle {
@@ -304,39 +289,7 @@ pub(super) fn sync_tooltip_cards(
 
 /// Spawn a card's parts: the item, then its blocks.
 fn spawn_card(panel: &mut ChildSpawnerCommands, card: &TooltipCard) {
-    panel
-        .spawn(Node {
-            align_items: AlignItems::FlexStart,
-            column_gap: px(CARD_ICON_GAP),
-            ..default()
-        })
-        .with_children(|line| {
-            line.spawn(cell_icon(card.icon.clone(), card.tone))
-                .entry::<Node>()
-                .and_modify(|mut node| node.margin = UiRect::top(px(CARD_ICON_DROP)));
-            line.spawn((
-                text(&card.name, TextRole::Value),
-                TextLayout::new(Justify::Left, LineBreak::WordOrCharacter),
-                // Grows from a zero basis: a text that only shrinks wraps at
-                // its narrowest.
-                Node {
-                    flex_basis: px(0),
-                    flex_grow: 1.0,
-                    min_width: px(0),
-                    ..default()
-                },
-            ));
-        });
-    panel
-        .spawn(Node {
-            align_items: AlignItems::Center,
-            column_gap: px(GAP_L),
-            ..default()
-        })
-        .with_children(|line| {
-            line.spawn(text(&card.category, TextRole::Label));
-            line.spawn(text(&card.mass, TextRole::Value));
-        });
+    spawn_item_head(panel, &card.item, TextRole::Value);
     for block in &card.blocks {
         spawn_card_block(panel, block);
     }

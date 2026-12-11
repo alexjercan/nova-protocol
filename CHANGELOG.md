@@ -255,7 +255,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The target inset reads `ENEMY`, not `HOSTILE`, and `WRECK` for a neutralized or derelict hull, not `NEUTRALIZED`. Map enemies read `ENEMY-n`, not `HOST-n`.
 - Factions pane, the 8th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, paid anywhere with the price in hand.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
-- Inventory rows read icon, name and count. A hover is one item card in every list: mass, stacks held, live prices and, in Craft, the recipe.
+- Inventory rows read icon, name and count. A hover is one item card in every list: category, mass, description, count held, live prices and, in Craft, the recipe.
 - Inventory: a narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
 - Every tooltip wears one opaque framed panel that stays on screen, the editor's hints too.
 - The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, relations, SOS, crafting, stripping and docking.

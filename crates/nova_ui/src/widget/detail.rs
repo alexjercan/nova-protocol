@@ -3,13 +3,15 @@
 //! sub line, tags, a state chip), key values ([`spawn_kv`](super::spawn_kv),
 //! with [`value_unit`] for a figure and its unit), sections
 //! ([`spawn_block`](super::spawn_block)) and, last, the verbs in a
-//! [`detail_verbs`] row that sits at the panel's foot.
+//! [`detail_verbs`] row that sits at the panel's foot. An item's detail opens
+//! with a [`spawn_item_head`], which the item's hover card shares.
 
 use bevy::prelude::*;
 
 use super::{
-    metrics::{CONTROL_H, GAP, GAP_L, GAP_XL, SIDE_PANEL_W, TEXT, TEXT_TITLE},
-    panel, text, text_toned, TextRole, ThemedRadius, ThemedText, UiText,
+    cell_icon,
+    metrics::{CONTROL_H, GAP, GAP_L, GAP_S, GAP_XL, SIDE_PANEL_W, TEXT, TEXT_TITLE},
+    panel, spawn_kv, tag, text, text_toned, TextRole, ThemedRadius, ThemedText, UiText,
 };
 use crate::theme::{UiColorType, BORDER_W};
 
@@ -92,6 +94,105 @@ pub fn detail_sub(value: impl Into<String>) -> impl Bundle {
         text_toned(value, TextRole::Body, UiColorType::TextSecondary),
         TextLayout::new(Justify::Left, LineBreak::NoWrap),
     )
+}
+
+/// What an item is, as its detail and its hover card both show it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItemHeadSpec {
+    /// The game's icon for the item (its category mask).
+    pub icon: Handle<Image>,
+    /// The tint of the icon and the category tag (the category colour).
+    pub tone: UiColorType,
+    /// The item's whole name; it wraps.
+    pub name: String,
+    /// The item's category.
+    pub category: String,
+    /// Label, figure and unit rows; an empty unit shows the figure alone.
+    pub facts: Vec<(String, String, String)>,
+    /// The ship or the place that holds the item; empty in a hover.
+    pub place: String,
+    /// The item's description; empty for none.
+    pub about: String,
+}
+
+/// Spawn an item's head: the icon, the name in `name_role`, the place and, at
+/// the right end, the category tag; then the facts and the description. The
+/// caller owns the surface it stands on.
+pub fn spawn_item_head(
+    parent: &mut ChildSpawnerCommands,
+    spec: &ItemHeadSpec,
+    name_role: TextRole,
+) {
+    let icon_px = name_role.size();
+    parent
+        .spawn(Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: px(GAP_S),
+            flex_shrink: 0.0,
+            ..default()
+        })
+        .with_children(|head| {
+            head.spawn(Node {
+                align_items: AlignItems::FlexStart,
+                column_gap: px(GAP),
+                ..default()
+            })
+            .with_children(|line| {
+                line.spawn(cell_icon(spec.icon.clone(), spec.tone))
+                    .entry::<Node>()
+                    .and_modify(move |mut node| {
+                        node.width = px(icon_px);
+                        node.height = px(icon_px);
+                        // Centres the icon on the name's first line, which is
+                        // 1.2 times as high as its font.
+                        node.margin = UiRect::top(px(icon_px * 0.1));
+                    });
+                line.spawn(Node {
+                    flex_wrap: FlexWrap::Wrap,
+                    align_items: AlignItems::Center,
+                    column_gap: px(GAP),
+                    // Grows from a zero basis: a text that only shrinks wraps
+                    // at its narrowest.
+                    flex_basis: px(0),
+                    flex_grow: 1.0,
+                    min_width: px(0),
+                    ..default()
+                })
+                .with_children(|title| {
+                    title.spawn((
+                        text(&spec.name, name_role),
+                        TextLayout::new(Justify::Left, LineBreak::WordOrCharacter),
+                        Node {
+                            max_width: percent(100),
+                            ..default()
+                        },
+                    ));
+                    if !spec.place.is_empty() {
+                        title.spawn(detail_sub(&spec.place));
+                    }
+                });
+                line.spawn(tag(&spec.category, spec.tone));
+            });
+            head.spawn(Node {
+                flex_direction: FlexDirection::Column,
+                ..default()
+            })
+            .with_children(|facts| {
+                for (label, value, unit) in &spec.facts {
+                    if unit.is_empty() {
+                        spawn_kv(facts, label, text(value, TextRole::Value));
+                    } else {
+                        spawn_kv(facts, label, value_unit(value, unit));
+                    }
+                }
+            });
+            if !spec.about.is_empty() {
+                head.spawn((
+                    text(&spec.about, TextRole::Label),
+                    TextLayout::new(Justify::Left, LineBreak::WordBoundary),
+                ));
+            }
+        });
 }
 
 /// The verb row at a detail panel's foot: it takes the room left above it,

@@ -54,7 +54,7 @@ use crate::{
         over_job_panel, side_column, spawn_craft_card, spawn_craft_column, spawn_job_panel,
         CraftViewport, JobHead, JobPanel, JobRows,
     },
-    icons::{icon_node, InterfaceIcons},
+    icons::InterfaceIcons,
     pane::{gated_verb, interface_shown, InterfacePaneType},
     ships::{mass_pair, mass_text},
     stations::StationsReads,
@@ -85,9 +85,6 @@ pub const INVENTORY_DRAFT_PRICE: &str = "InventoryDraftPrice";
 const DRAFT: &str = "InventoryDraft";
 /// The name of the draft's verb at the end of the amount line.
 pub const INVENTORY_DRAFT_CONFIRM: &str = "InventoryDraftConfirm";
-
-/// The size of the category icon that leads a detail head, in logical px.
-const DETAIL_ICON_PX: f32 = 16.0;
 
 /// The width of a hold meter in its list head, in logical px.
 const METER_W: f32 = 110.0;
@@ -325,23 +322,8 @@ pub(crate) enum DetailView {
 pub(crate) struct ItemDetailView {
     side: InventorySideType,
     item: ItemDesignId,
-    identity: ItemIdentityView,
+    head: ItemHeadSpec,
     draft: Option<DraftShape>,
-}
-
-/// The identity box at the top of an item's or a recipe output's detail:
-/// the category icon, the name, a dim secondary line and the category tag,
-/// then its key values and its description. The action box stands under
-/// it.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ItemIdentityView {
-    pub(crate) name: String,
-    /// The secondary line: the ship or the place that holds the item.
-    pub(crate) sub: String,
-    pub(crate) category: ItemCategoryType,
-    /// Label, figure and unit rows; an empty unit shows the figure alone.
-    pub(crate) kv: Vec<(String, String, String)>,
-    pub(crate) about: String,
 }
 
 /// The item parts of the pane as last built.
@@ -1092,6 +1074,7 @@ pub(crate) fn update_inventory_view(
             terms.as_ref(),
             &stocks,
             &own_name,
+            &icons,
         )),
         None => DetailView::Hold(HoldView {
             name: own_name.clone(),
@@ -1118,7 +1101,7 @@ pub(crate) fn update_inventory_view(
                     );
                     commands
                         .entity(panel)
-                        .with_children(|panel| spawn_detail(panel, view, start, &icons));
+                        .with_children(|panel| spawn_detail(panel, view, start));
                 }
                 DetailView::Hold(view) => {
                     commands
@@ -1174,13 +1157,13 @@ fn detail_view(
     terms: Option<&PartnerTerms>,
     stocks: &OwnedStocks,
     own_name: &str,
+    icons: &InterfaceIcons,
 ) -> ItemDetailView {
     let items = ships.items();
     let design = items.design(item);
     let reference = design.reference_price();
     let own_row = *side == InventorySideType::Own;
-    let (each, each_unit) = mass_text(u64::from(design.mass_g));
-    let mut kv = vec![("Weight each".to_string(), each, each_unit.to_string())];
+    let mut head = item_head(design, icons);
     // A craft-only item has no reference price and shows no price row.
     if let Some(reference) = reference {
         let ref_cr = if own_row {
@@ -1193,9 +1176,10 @@ fn detail_view(
         } else {
             format!("cr / {}", cr_digits(reference.lot.into()))
         };
-        kv.push(("Ref price".to_string(), cr_digits(ref_cr.into()), unit));
+        head.facts
+            .push(("Ref price".to_string(), cr_digits(ref_cr.into()), unit));
     }
-    let sub = if own_row {
+    head.place = if own_row {
         own_name.to_string()
     } else {
         source_label(side, terms, pair, ships, stocks)
@@ -1215,13 +1199,7 @@ fn detail_view(
     ItemDetailView {
         side: side.clone(),
         item: item.clone(),
-        identity: ItemIdentityView {
-            name: design.name.clone(),
-            sub,
-            category: design.category,
-            kv,
-            about: design.about.clone(),
-        },
+        head,
         draft,
     }
 }
@@ -1470,19 +1448,31 @@ pub(crate) fn row_name(side: &InventorySideType, item: &ItemDesignId) -> String 
     format!("InventoryRow{side:?}{item}")
 }
 
-/// The hover of a row of `design`: what the item is, over `blocks`. The one
-/// place that reads the item, so every list shows the same facts of it.
+/// What `design` is. The one place that reads the item, so every list, hover
+/// and detail shows the same facts of it.
+pub(crate) fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHeadSpec {
+    // `mass_text` drops the part of a kilogram, so a round would weigh 0 kg.
+    let each = kg_text(design.mass_g.into());
+    let each = each.trim_end_matches(" kg").to_string();
+    ItemHeadSpec {
+        icon: icons.category(design.category),
+        tone: category_color(design.category),
+        name: design.name.clone(),
+        category: category_label(design.category).to_string(),
+        facts: vec![("Weight each".to_string(), each, "kg".to_string())],
+        place: String::new(),
+        about: design.about.clone(),
+    }
+}
+
+/// The hover of a row of `design`: what the item is, over `blocks`.
 pub(crate) fn item_card(
     design: &ItemDesign,
     icons: &InterfaceIcons,
     blocks: Vec<TooltipBlock>,
 ) -> TooltipCard {
     TooltipCard {
-        icon: icons.category(design.category),
-        tone: category_color(design.category),
-        name: design.name.clone(),
-        category: category_label(design.category).to_string(),
-        mass: kg_text(design.mass_g.into()),
+        item: item_head(design, icons),
         blocks,
     }
 }
@@ -1645,16 +1635,13 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
     }
 }
 
-/// Spawn the detail of `view` into the panel: the identity box, then the
+/// Spawn the detail of `view` into the panel: the item's head, then the
 /// action box with the move section, its amount row at `start`, and on
 /// the player's own row the Use verb.
-fn spawn_detail(
-    panel: &mut ChildSpawnerCommands,
-    view: &ItemDetailView,
-    start: Amount,
-    icons: &InterfaceIcons,
-) {
-    spawn_item_identity(panel, &view.identity, icons);
+fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
+    panel
+        .spawn(block())
+        .with_children(|block| spawn_item_head(block, &view.head, TextRole::Title));
     let own_row = view.side == InventorySideType::Own;
     if view.draft.is_none() && !own_row {
         return;
@@ -1667,62 +1654,6 @@ fn spawn_detail(
             block.spawn(detail_verbs()).with_children(|verbs| {
                 spawn_inventory_use_button(verbs);
             });
-        }
-    });
-}
-
-/// Spawn the identity box of `view` into the panel: the head (the category
-/// icon, the name, the secondary line and the category tag at the right),
-/// the key values, then the description. The Inventory item detail and the
-/// Craft card share it.
-pub(crate) fn spawn_item_identity(
-    panel: &mut ChildSpawnerCommands,
-    view: &ItemIdentityView,
-    icons: &InterfaceIcons,
-) {
-    panel.spawn(block()).with_children(|block| {
-        let mut head = block.spawn(detail_head(&view.name, &view.sub));
-        let icon = head
-            .commands()
-            .spawn(icon_node(
-                icons.category(view.category),
-                category_color(view.category),
-                DETAIL_ICON_PX,
-            ))
-            .id();
-        head.insert_children(0, &[icon]);
-        head.with_children(|head| {
-            head.spawn(tag(
-                category_label(view.category),
-                category_color(view.category),
-            ))
-            .entry::<Node>()
-            .and_modify(|mut node| node.margin.left = Val::Auto);
-        });
-        block
-            .spawn(Node {
-                flex_direction: FlexDirection::Column,
-                flex_shrink: 0.0,
-                ..default()
-            })
-            .with_children(|kv| {
-                for (label, value, unit) in &view.kv {
-                    if unit.is_empty() {
-                        spawn_kv(kv, label, text(value.clone(), TextRole::Value));
-                    } else {
-                        spawn_kv(kv, label, value_unit(value.clone(), unit));
-                    }
-                }
-            });
-        if !view.about.is_empty() {
-            block.spawn((
-                text(view.about.clone(), TextRole::Label),
-                TextLayout::new(Justify::Left, LineBreak::WordBoundary),
-                Node {
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-            ));
         }
     });
 }

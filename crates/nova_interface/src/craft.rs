@@ -28,8 +28,8 @@
 //!   and the Hull catalogue and Sections view show the same panel
 //!   ([`spawn_job_panel`]); the Sections view adds the ship's repair jobs.
 //! - The Craft panel over it, in place of the item detail: the output's
-//!   identity box, as the item detail draws it
-//!   ([`spawn_item_identity`]: icon, name, the crafting ship, category tag,
+//!   head, as the item detail draws it
+//!   ([`spawn_item_head`]: icon, name, the crafting ship, category tag,
 //!   Weight each and the description); then the Craft action box: the
 //!   amount row (field, "/ most", meter, Max) with Craft, Total time and
 //!   Cost (each non-zero part of fees and buys, red while Craft cannot
@@ -115,12 +115,11 @@ use nova_ui::{
 use crate::{
     icons::InterfaceIcons,
     inventory::{
-        category_color, clear_pick_under_rows, duration_text, item_card, list_column,
-        spawn_column_head, spawn_dense_cell, spawn_item_identity, InventoryListColumn,
-        InventoryListType, InventoryPickType, InventoryRuntime, InventoryShips, ItemIdentityView,
+        category_color, clear_pick_under_rows, duration_text, item_card, item_head, list_column,
+        spawn_column_head, spawn_dense_cell, InventoryListColumn, InventoryListType,
+        InventoryPickType, InventoryRuntime, InventoryShips,
     },
     pane::{gated_verb, play_outcome_cue, ActionOutcomeType},
-    ships::mass_text,
 };
 
 /// Glob-import surface: `use nova_interface::craft::prelude::*`.
@@ -617,8 +616,8 @@ pub(crate) struct RawView {
 /// The Craft panel as drawn; its amount and gate are written in place.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct CardView {
-    /// The output's identity box, as the item detail draws it.
-    identity: ItemIdentityView,
+    /// The output's head, as the item detail draws it.
+    head: ItemHeadSpec,
     /// The step chain in run order, the asked step last; the asked recipe
     /// alone while [`plan_craft_short`] refuses too.
     chain: Vec<ChainStepView>,
@@ -1560,6 +1559,7 @@ pub(crate) fn card_view(
     site: &CraftSite,
     (batches, actionable): (u32, bool),
     ship_name: &str,
+    icons: &InterfaceIcons,
 ) -> CardView {
     let output = items.design(recipe.output_item());
     let asks = [(recipe, batches)];
@@ -1581,14 +1581,11 @@ pub(crate) fn card_view(
         Some(plan) => charges(plan),
         None => site.mode(recipe) == Some(CraftModeType::Station),
     };
-    let (each, each_unit) = mass_text(u64::from(output.mass_g));
     CardView {
-        identity: ItemIdentityView {
+        head: ItemHeadSpec {
             name: makes_name(recipe, items),
-            sub: ship_name.to_string(),
-            category: output.category,
-            kv: vec![("Weight each".to_string(), each, each_unit.to_string())],
-            about: output.about.clone(),
+            place: ship_name.to_string(),
+            ..item_head(output, icons)
         },
         chain,
         raw,
@@ -1809,7 +1806,7 @@ pub(crate) fn spawn_craft_column(commands: &mut Commands, (heads, bodies): (Enti
 }
 
 /// Spawn the Craft panel into the Inventory pane's detail column: the
-/// output's identity box; the Craft action box with the amount row, Craft,
+/// output's head; the Craft action box with the amount row, Craft,
 /// Total time and Cost; then the step chain and the Raw table. The view
 /// fills it.
 pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
@@ -2820,15 +2817,18 @@ pub(crate) fn update_craft_view(
             &site,
             (runtime.batches.max(1), runtime.ready),
             &ship_name,
+            &icons,
         )
     });
     if runtime.view.card.as_ref() != Some(&card) {
         for entity in &parts.card {
             commands.entity(entity).despawn_children();
             if let Some(card) = &card {
-                commands
-                    .entity(entity)
-                    .with_children(|head| spawn_item_identity(head, &card.identity, &icons));
+                commands.entity(entity).with_children(|parts| {
+                    parts.spawn(block()).with_children(|block| {
+                        spawn_item_head(block, &card.head, TextRole::Title);
+                    });
+                });
             }
         }
         for entity in &parts.steps {

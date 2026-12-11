@@ -1253,7 +1253,15 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         free_g: 10_000_000,
         trades: true,
     };
-    let card = card_view(&recipes, &hull_plate, &items, &site, (23, true), "");
+    let card = card_view(
+        &recipes,
+        &hull_plate,
+        &items,
+        &site,
+        (23, true),
+        "",
+        &InterfaceIcons::blank(),
+    );
     let step = |input: &str, category, used, out: &str, out_category, made, secs| ChainStepView {
         ins: vec![(input.to_string(), category, used)],
         out: (out.to_string(), out_category, made),
@@ -1357,8 +1365,16 @@ fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
 fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
     let items = test_items();
     let names = |recipes: &GameRecipes, recipe: &RecipeDesign, site: &CraftSite| -> Vec<String> {
-        let Some(RawView { rows, .. }) =
-            card_view(recipes, recipe, &items, site, (1, true), "").raw
+        let Some(RawView { rows, .. }) = card_view(
+            recipes,
+            recipe,
+            &items,
+            site,
+            (1, true),
+            "",
+            &InterfaceIcons::blank(),
+        )
+        .raw
         else {
             panic!("the hold covers one craft");
         };
