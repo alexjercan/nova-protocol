@@ -8,9 +8,9 @@
 //! job of [`ShipRepairJobs`] in press order, its section's family icon, code
 //! and work (`Repair` or `Rebuild`), each followed by the steps its Rebuild
 //! queued, one level deeper. A step belongs to a job by its label, or by the
-//! labeled step it feeds. A plate job's Count is the plates fitted of those
+//! labeled step it feeds. A plate job's count is the plates fitted of those
 //! queued and its bar fills on the game clock; a rebuild job runs no clock,
-//! its Count is empty and its bar stays empty. The head is the Inventory
+//! its count is empty and its bar stays empty. The head is the Inventory
 //! pane's, with Done in for the craft steps, and the title alone while only
 //! jobs run.
 //!
@@ -247,21 +247,19 @@ pub(crate) fn update_hull_queue(
         commands.entity(entity).despawn_children();
         if let Some(view) = &view {
             commands.entity(entity).with_children(|rows| {
-                rows.spawn(data_table(JOB_COLUMNS, None))
-                    .with_children(|table| {
-                        for row in &view.rows {
-                            match row {
-                                QueueRowType::Step(step) => {
-                                    spawn_step_row(table, view.ship, step, &icons);
-                                }
-                                QueueRowType::Job(job) => {
-                                    let progress =
-                                        jobs.get(job.index).map_or(0.0, RepairJob::progress);
-                                    spawn_job_row(table, view.ship, job, progress, &icons);
-                                }
+                rows.spawn(table_rows()).with_children(|table| {
+                    for row in &view.rows {
+                        match row {
+                            QueueRowType::Step(step) => {
+                                spawn_step_row(table, view.ship, step, &icons);
+                            }
+                            QueueRowType::Job(job) => {
+                                let progress = jobs.get(job.index).map_or(0.0, RepairJob::progress);
+                                spawn_job_row(table, view.ship, job, progress, &icons);
                             }
                         }
-                    });
+                    }
+                });
             });
         }
         for head in &q_head {

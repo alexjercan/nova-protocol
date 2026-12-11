@@ -238,12 +238,7 @@ enum CellRowState {
 pub fn data_table(columns: &'static [TableColumn], sort: Option<TableSort>) -> impl Bundle {
     (
         DataTable { columns, sort },
-        Node {
-            width: percent(100),
-            flex_direction: FlexDirection::Column,
-            flex_shrink: 0.0,
-            ..default()
-        },
+        table_rows(),
         children![(
             TableHead,
             Node {
@@ -265,6 +260,17 @@ pub fn data_table(columns: &'static [TableColumn], sort: Option<TableSort>) -> i
             )),
         )],
     )
+}
+
+/// A table with no head row: a column the width of its parent. Spawn
+/// [`table_row`]s into it.
+pub fn table_rows() -> Node {
+    Node {
+        width: percent(100),
+        flex_direction: FlexDirection::Column,
+        flex_shrink: 0.0,
+        ..default()
+    }
 }
 
 /// The node of one cell of `column`.

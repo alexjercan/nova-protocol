@@ -179,11 +179,12 @@ const RECIPE_COLUMNS: &[TableColumn] =
 const CANCEL_COLUMN_PX: f32 = 72.0;
 
 /// An In progress row: output, Count (batches done of all), run state,
-/// Cancel. The Hull Sections view's job rows use the same columns.
+/// Cancel. The rows stand under no head, so no column has a word. The Hull
+/// Sections view's job rows use the same columns.
 pub(crate) const JOB_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Item", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Count", ColumnWidthType::Px(58.0)).end(),
-    TableColumn::new("Run", ColumnWidthType::Px(80.0)),
+    TableColumn::new("", ColumnWidthType::Share(1.0)),
+    TableColumn::new("", ColumnWidthType::Px(58.0)).end(),
+    TableColumn::new("", ColumnWidthType::Px(80.0)),
     TableColumn::new("", ColumnWidthType::Px(CANCEL_COLUMN_PX)).end(),
 ];
 
@@ -2062,17 +2063,16 @@ pub(crate) fn spawn_steps(
     queue: &QueueView,
     icons: &InterfaceIcons,
 ) {
-    rows.spawn(data_table(JOB_COLUMNS, None))
-        .with_children(|table| {
-            for step in &queue.steps {
-                spawn_step_row(table, queue.ship, step, icons);
-            }
-        });
+    rows.spawn(table_rows()).with_children(|table| {
+        for step in &queue.steps {
+            spawn_step_row(table, queue.ship, step, icons);
+        }
+    });
 }
 
-/// Spawn one In progress row of a step of `ship`'s queue under `table`, a
-/// [`JOB_COLUMNS`] table: its output indented by its depth, Count, its run
-/// state and, on a step the player asked for, Cancel.
+/// Spawn one In progress row of a step of `ship`'s queue under `table`, in
+/// [`JOB_COLUMNS`]: its output indented by its depth, the batches done of all,
+/// its run state and, on a step the player asked for, Cancel.
 pub(crate) fn spawn_step_row(
     table: &mut ChildSpawnerCommands,
     ship: Entity,
