@@ -39,9 +39,9 @@
 //! aboard. The rule is by ownership (`verbs`): a partner the player does not
 //! own trades, Sell and Buy; everything else, an owned station, an own ship,
 //! any Storage and a wreck, moves stock by Give and Take. The item detail
-//! is two boxes: the item's head (icon, name, holder, category tag, Weight
-//! each, Ref price, description), then the action box. The action box heads
-//! with the verb alone. Under it: one amount row (field, "/ stock", meter,
+//! is two boxes, each its own panel: the item's head (icon, name, holder,
+//! category tag, Weight each, Ref price, description), then, while the row
+//! offers a verb, the action box. The action box heads with the verb alone. Under it: one amount row (field, "/ stock", meter,
 //! Max, the verb), the price a trade moves and Weight; then Use for a
 //! consumable of your ship (`use_item`). The verb writes an [`InventoryActionCommand`];
 //! [`apply_inventory_action_commands`] moves the items, and for a trade the

@@ -28,10 +28,10 @@
 //!   and the Hull catalogue and Sections view show the same panel
 //!   ([`spawn_job_panel`]); the Sections view adds the ship's repair jobs.
 //! - The Craft panel over it, in place of the item detail: the output's
-//!   head, as the item detail draws it
+//!   head box, as the item detail draws it
 //!   ([`spawn_item_head`]: icon, name, the crafting ship, category tag,
-//!   Weight each and the description); then the Craft action box: the
-//!   amount row (field, "/ most", meter, Max) with Craft, Total time and
+//!   Weight each, Ref price and the description); then the Craft action box:
+//!   the amount row (field, "/ most", meter, Max) with Craft, Total time and
 //!   Cost (each non-zero part of fees and buys, red while Craft cannot
 //!   queue it and it is above 0, `-` while a unit is short) while the craft
 //!   can charge credits ([`charges`]); then the step chain and the Raw
@@ -116,8 +116,8 @@ use crate::{
     icons::InterfaceIcons,
     inventory::{
         category_color, clear_pick_under_rows, duration_text, item_card, item_head, list_column,
-        spawn_column_head, spawn_dense_cell, InventoryListColumn, InventoryListType,
-        InventoryPickType, InventoryRuntime, InventoryShips,
+        ref_price_fact, spawn_column_head, spawn_dense_cell, InventoryListColumn,
+        InventoryListType, InventoryPickType, InventoryRuntime, InventoryShips,
     },
     pane::{gated_verb, play_outcome_cue, ActionOutcomeType},
 };
@@ -683,7 +683,7 @@ pub(crate) enum JobFieldType {
     Run,
 }
 
-/// The Craft panel's rebuilt head.
+/// The Craft panel's head box, rebuilt.
 #[derive(Component)]
 pub(crate) struct CardHead;
 
@@ -1582,12 +1582,13 @@ pub(crate) fn card_view(
         Some(plan) => charges(plan),
         None => site.mode(recipe) == Some(CraftModeType::Station),
     };
+    let mut head = item_head(output, icons);
+    head.name = makes_name(recipe, items);
+    head.place = ship_name.to_string();
+    // The output lands in the ship's hold, as a row of it the player sells.
+    head.facts.push(ref_price_fact(output, ItemTradeType::Sell));
     CardView {
-        head: ItemHeadSpec {
-            name: makes_name(recipe, items),
-            place: ship_name.to_string(),
-            ..item_head(output, icons)
-        },
+        head,
         chain,
         raw,
         secs,
@@ -1806,32 +1807,25 @@ pub(crate) fn spawn_craft_column(commands: &mut Commands, (heads, bodies): (Enti
         });
 }
 
-/// Spawn the Craft panel into the Inventory pane's detail column: the
-/// output's head; the Craft action box with the amount row, Craft,
-/// Total time and Cost; then the step chain and the Raw table. The view
+/// Spawn the Craft panel into the Inventory pane's detail column, two boxes:
+/// the output's head; then the Craft action with the amount row, Craft,
+/// Total time and Cost over the step chain and the Raw table. The view
 /// fills it.
 pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
-    column
-        .spawn((CraftCard, Name::new("CraftCardPanel"), side_panel(true)))
-        .entry::<Node>()
-        .and_modify(|mut node| {
-            node.display = Display::None;
-            // The column sets the width; a zero basis keeps a long chain
-            // from squeezing the queue.
+    let mut card = column.spawn((CraftCard, Name::new("CraftCardPanel"), side_boxes()));
+    card.entry::<Node>()
+        .and_modify(|mut node| node.display = Display::None)
+        .and_modify(over_job_panel);
+    card.with_children(|card| {
+        card.spawn((CardHead, side_panel(false)));
+        let mut action = card.spawn(side_panel(true));
+        // The chain scrolls in what the head leaves of the column.
+        action.entry::<Node>().and_modify(|mut node| {
+            node.flex_shrink = 1.0;
             node.flex_basis = px(0);
-        })
-        .and_modify(over_job_panel)
-        .entity()
-        .with_children(|panel| {
-            panel.spawn((
-                CardHead,
-                Node {
-                    flex_direction: FlexDirection::Column,
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-            ));
-            panel.spawn(block()).with_children(|action| {
+        });
+        action.with_children(|panel| {
+            panel.spawn(box_rows()).with_children(|action| {
                 action.spawn(block_header("Craft", ""));
                 action
                     .spawn((
@@ -1885,6 +1879,30 @@ pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
                 Hovered::default(),
             ));
         });
+    });
+}
+
+/// A stack of [`side_panel`] boxes over a [`spawn_job_panel`]: it draws no
+/// surface, so no box stands on another panel. The zero basis keeps tall
+/// boxes from squeezing the queue.
+pub(crate) fn side_boxes() -> Node {
+    Node {
+        flex_grow: 1.0,
+        flex_basis: px(0),
+        flex_direction: FlexDirection::Column,
+        row_gap: px(metrics::GAP_L),
+        ..default()
+    }
+}
+
+/// The rows of one part of a [`side_panel`], [`metrics::GAP`] apart.
+pub(crate) fn box_rows() -> Node {
+    Node {
+        flex_direction: FlexDirection::Column,
+        row_gap: px(metrics::GAP),
+        flex_shrink: 0.0,
+        ..default()
+    }
 }
 
 /// The side column of a list-and-detail page whose detail stands over an In
@@ -1900,7 +1918,7 @@ pub(crate) fn side_column() -> Node {
     }
 }
 
-/// Make the [`side_panel`] over a [`spawn_job_panel`] give way when the
+/// Make the [`side_boxes`] or [`side_panel`] over a [`spawn_job_panel`] give way when the
 /// column overflows, and keep at least half the column. Both panels shrink:
 /// a long queue and a long detail scroll in their own viewports. An auto
 /// minimum would be the whole content's height, and a long detail would
@@ -2824,11 +2842,9 @@ pub(crate) fn update_craft_view(
         for entity in &parts.card {
             commands.entity(entity).despawn_children();
             if let Some(card) = &card {
-                commands.entity(entity).with_children(|parts| {
-                    parts.spawn(block()).with_children(|block| {
-                        spawn_item_head(block, &card.head, TextRole::Title);
-                    });
-                });
+                commands
+                    .entity(entity)
+                    .with_children(|head| spawn_item_head(head, &card.head, TextRole::Title));
             }
         }
         for entity in &parts.steps {

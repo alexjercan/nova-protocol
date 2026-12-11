@@ -1848,24 +1848,53 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
         ],
     );
     let tally = hold_tally(&items, hold.stacks());
-    let rows: Vec<(ItemCategoryType, usize, u64, u64)> = tally
+    let rows: Vec<(ItemCategoryType, usize, u64, Option<u64>)> = tally
         .iter()
         .map(|row| (row.category, row.items, row.grams, row.value_cr))
         .collect();
     assert_eq!(
         rows,
         [
-            (Raw, 2, 800_000, 60 * 12 + 20 * 6),
-            (Material, 0, 0, 0),
-            (Repair, 1, 120_000, 12 * 30),
-            (Parts, 0, 0, 0),
-            (Ammo, 1, 80_000, 400 * 7 / 100),
-            (Food, 1, 10_000, 5 * 6),
-            (Contraband, 0, 0, 0),
-            // A craft-only pack has mass and no market value.
-            (Research, 1, 2_000, 0),
+            (Raw, 2, 800_000, Some(60 * 12 + 20 * 6)),
+            (Material, 0, 0, Some(0)),
+            (Repair, 1, 120_000, Some(12 * 30)),
+            (Parts, 0, 0, Some(0)),
+            (Ammo, 1, 80_000, Some(400 * 7 / 100)),
+            (Food, 1, 10_000, Some(5 * 6)),
+            (Contraband, 0, 0, Some(0)),
+            // A craft-only pack has mass and no price, not a price of 0.
+            (Research, 1, 2_000, None),
         ]
     );
+}
+
+/// The Ref price row reads one lot: the bid to sell and the ask to buy, a
+/// price of 0 as `0 cr`, and a craft-only item as no price at all.
+#[test]
+fn the_ref_price_tells_a_craft_only_item_from_a_price_of_zero() {
+    let items = test_items();
+    let read = |design: &ItemDesign, trade: ItemTradeType| {
+        let (label, figure, unit) = ref_price_fact(design, trade);
+        assert_eq!(label, "Ref price");
+        format!("{figure} {unit}")
+    };
+    let rounds = items.design(&ItemDesignId::from(ItemRoleType::PdcRound));
+    assert_eq!(read(rounds, ItemTradeType::Sell), "7 cr / 100");
+    let mut plate = items
+        .design(&ItemDesignId::from(ItemRoleType::HullPlate))
+        .clone();
+    assert_eq!(read(&plate, ItemTradeType::Sell), "30 cr");
+    assert_eq!(read(&plate, ItemTradeType::Buy), "40 cr");
+    plate.market = ItemMarketType::Traded {
+        lot: 1,
+        ask_cr: 0,
+        bid_cr: 0,
+    };
+    assert_eq!(read(&plate, ItemTradeType::Sell), "0 cr");
+    let pack = items.design(&ItemDesignId::from("ResearchPack"));
+    for trade in [ItemTradeType::Sell, ItemTradeType::Buy] {
+        assert_eq!(read(pack, trade), "None (craft only)");
+    }
 }
 
 /// Decision 35: the view opens with nothing picked and the detail shows the

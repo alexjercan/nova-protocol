@@ -42,17 +42,17 @@ use nova_world_base::prelude::CivilizationField;
 
 use super::{
     action_word, confirm_inventory_draft, head_slot, offered_action, on_inventory_draft_amount,
-    partner_sources, spawn_column_head, spawn_inventory_use_button, spawn_strip_block,
-    CreditTakeCommand, DraftBlockType, InventoryActionCommand, InventoryActionType, InventoryDraft,
-    InventoryItemDetail, InventoryLayoutType, InventoryListColumn, InventoryListType,
-    InventoryListsPanel, InventoryPair, InventoryPickType, InventoryRuntime, InventoryShips,
-    InventorySideColumn, InventorySideType, InventorySplit, InventorySwitchBar, PartnerTerms,
-    SwitchView, TakeAllCommand,
+    partner_sources, selected_consumable, spawn_column_head, spawn_inventory_use_button,
+    spawn_strip_block, CreditTakeCommand, DraftBlockType, InventoryActionCommand,
+    InventoryActionType, InventoryDraft, InventoryItemDetail, InventoryLayoutType,
+    InventoryListColumn, InventoryListType, InventoryListsPanel, InventoryPair, InventoryPickType,
+    InventoryRuntime, InventoryShips, InventorySideColumn, InventorySideType, InventorySplit,
+    InventorySwitchBar, PartnerTerms, SwitchView, TakeAllCommand,
 };
 use crate::{
     craft::{
-        over_job_panel, side_column, spawn_craft_card, spawn_craft_column, spawn_job_panel,
-        CraftViewport, JobHead, JobPanel, JobRows,
+        box_rows, over_job_panel, side_boxes, side_column, side_panel, spawn_craft_card,
+        spawn_craft_column, spawn_job_panel, CraftViewport, JobHead, JobPanel, JobRows,
     },
     icons::InterfaceIcons,
     pane::{gated_verb, interface_shown, InterfacePaneType},
@@ -64,7 +64,7 @@ use crate::{
 
 /// The name of the Inventory pane's body.
 pub const INVENTORY_PANE: &str = "InventoryPane";
-/// The name of the item detail panel.
+/// The name of the item detail: its boxes' viewport.
 pub const INVENTORY_DETAIL: &str = "InventoryDetail";
 /// The name prefix of a category filter option; `All` or the category's
 /// word follows.
@@ -264,9 +264,9 @@ pub(crate) struct CategoryTally {
     pub(crate) items: usize,
     /// The mass of the stacks in grams.
     pub(crate) grams: u64,
-    /// The stacks at the reference bid, as Your ship's Value column reads
-    /// them.
-    pub(crate) value_cr: u64,
+    /// The stacks at the reference bid; `None` while the category holds only
+    /// craft-only items, which have no price to sum.
+    pub(crate) value_cr: Option<u64>,
 }
 
 /// The tally of `stacks` per category, in [`FILTER_ORDER`]: a category with
@@ -279,7 +279,7 @@ pub(crate) fn hold_tally<'a>(
         category,
         items: 0,
         grams: 0,
-        value_cr: 0,
+        value_cr: Some(0),
     });
     for (item, count) in stacks {
         let design = items.design(item);
@@ -287,12 +287,15 @@ pub(crate) fn hold_tally<'a>(
             .iter_mut()
             .filter(|row| row.category == design.category)
         {
+            let value = design.reference_price().map(|price| price.sell_cr(count));
+            row.value_cr = match (row.value_cr, value) {
+                // The first stack replaces the 0 of an empty category.
+                (_, value) if row.items == 0 => value,
+                (Some(sum), Some(value)) => Some(sum + value),
+                (sum, value) => sum.or(value),
+            };
             row.items += 1;
             row.grams += design.stack_mass_g(count);
-            // A craft-only item has no price, so it adds no value.
-            row.value_cr += design
-                .reference_price()
-                .map_or(0, |price| price.sell_cr(count));
         }
     }
     tally
@@ -324,6 +327,8 @@ pub(crate) struct ItemDetailView {
     item: ItemDesignId,
     head: ItemHeadSpec,
     draft: Option<DraftShape>,
+    /// The player's own row of an item Use takes.
+    usable: bool,
 }
 
 /// The item parts of the pane as last built.
@@ -384,7 +389,7 @@ pub(crate) enum LootPartType {
 #[derive(Component)]
 pub(crate) struct SectionScroll(pub(crate) TableSideType);
 
-/// The detail panel.
+/// The item detail's viewport, which holds its boxes.
 #[derive(Component)]
 pub(crate) struct ItemsDetail;
 
@@ -530,22 +535,14 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                             ItemsDetail,
                             ItemsScroll,
                             Name::new(INVENTORY_DETAIL),
-                            detail_panel(Overflow::scroll_y()),
+                            // The boxes take what the queue leaves, at
+                            // least half, and scroll the rest.
+                            side_boxes(),
                             ScrollPosition::default(),
                             Hovered::default(),
                         ))
                         .entry::<Node>()
-                        // The column sets the width: the preferred
-                        // width, narrower beside one list, the whole
-                        // pane alone. A zero basis keeps a tall detail
-                        // from squeezing the queue: the detail takes
-                        // what the queue leaves, at least half, and
-                        // scrolls the rest.
-                        .and_modify(|mut node| {
-                            node.width = Val::Auto;
-                            node.flex_grow = 1.0;
-                            node.flex_basis = px(0);
-                        })
+                        .and_modify(|mut node| node.overflow = Overflow::scroll_y())
                         .and_modify(over_job_panel);
                     spawn_craft_card(column);
                     spawn_job_panel(
@@ -769,10 +766,11 @@ pub(crate) fn update_inventory_view(
     stocks: Res<OwnedStocks>,
     mut runtime: ResMut<InventoryRuntime>,
     icons: Res<InterfaceIcons>,
-    (relations, clock, styles): (
+    (relations, clock, styles, consumables): (
         Option<Res<CivilizationRelations>>,
         Option<Res<WorldClock>>,
         Option<Res<GameStyles>>,
+        Option<Res<GameConsumables>>,
     ),
     q_style: Query<&ShipStyle>,
     mut q_parts: ParamSet<(
@@ -1075,6 +1073,7 @@ pub(crate) fn update_inventory_view(
             &stocks,
             &own_name,
             &icons,
+            consumables.as_deref(),
         )),
         None => DetailView::Hold(HoldView {
             name: own_name.clone(),
@@ -1101,12 +1100,14 @@ pub(crate) fn update_inventory_view(
                     );
                     commands
                         .entity(panel)
-                        .with_children(|panel| spawn_detail(panel, view, start));
+                        .with_children(|boxes| spawn_detail(boxes, view, start));
                 }
                 DetailView::Hold(view) => {
-                    commands
-                        .entity(panel)
-                        .with_children(|panel| spawn_hold(panel, view, &icons));
+                    commands.entity(panel).with_children(|boxes| {
+                        boxes
+                            .spawn(side_panel(true))
+                            .with_children(|panel| spawn_hold(panel, view, &icons));
+                    });
                 }
             }
         }
@@ -1158,27 +1159,20 @@ fn detail_view(
     stocks: &OwnedStocks,
     own_name: &str,
     icons: &InterfaceIcons,
+    consumables: Option<&GameConsumables>,
 ) -> ItemDetailView {
     let items = ships.items();
     let design = items.design(item);
-    let reference = design.reference_price();
     let own_row = *side == InventorySideType::Own;
     let mut head = item_head(design, icons);
-    // A craft-only item has no reference price and shows no price row.
-    if let Some(reference) = reference {
-        let ref_cr = if own_row {
-            reference.bid_cr
+    head.facts.push(ref_price_fact(
+        design,
+        if own_row {
+            ItemTradeType::Sell
         } else {
-            reference.ask_cr
-        };
-        let unit = if reference.lot == 1 {
-            "cr".to_string()
-        } else {
-            format!("cr / {}", cr_digits(reference.lot.into()))
-        };
-        head.facts
-            .push(("Ref price".to_string(), cr_digits(ref_cr.into()), unit));
-    }
+            ItemTradeType::Buy
+        },
+    ));
     head.place = if own_row {
         own_name.to_string()
     } else {
@@ -1201,7 +1195,35 @@ fn detail_view(
         item: item.clone(),
         head,
         draft,
+        usable: consumables
+            .is_some_and(|consumables| selected_consumable(runtime, consumables).is_some()),
     }
+}
+
+/// The Ref price row of `design`'s head: the credits of one lot at the
+/// reference, the bid where the player's trade is a Sell and the ask where it
+/// is a Buy. A craft-only item has no reference price and says so, so it
+/// never reads as a price of 0.
+pub(crate) fn ref_price_fact(
+    design: &ItemDesign,
+    trade: ItemTradeType,
+) -> (String, String, String) {
+    let (figure, unit) = match design.reference_price() {
+        Some(price) => {
+            let cr = match trade {
+                ItemTradeType::Sell => price.bid_cr,
+                ItemTradeType::Buy => price.ask_cr,
+            };
+            let unit = if price.lot == 1 {
+                "cr".to_string()
+            } else {
+                format!("cr / {}", cr_digits(price.lot.into()))
+            };
+            (cr_digits(cr.into()), unit)
+        }
+        None => ("None".to_string(), "(craft only)".to_string()),
+    };
+    ("Ref price".to_string(), figure, unit)
 }
 
 /// Empty a section's head and table.
@@ -1635,26 +1657,27 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
     }
 }
 
-/// Spawn the detail of `view` into the panel: the item's head, then the
-/// action box with the move section, its amount row at `start`, and on
-/// the player's own row the Use verb.
-fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
-    panel
-        .spawn(block())
-        .with_children(|block| spawn_item_head(block, &view.head, TextRole::Title));
-    let own_row = view.side == InventorySideType::Own;
-    if view.draft.is_none() && !own_row {
+/// Spawn the detail of `view` as two boxes: the item's head, then the action
+/// with the move section, its amount row at `start`, and the Use verb. A row
+/// with neither has the head's box alone. The last box fills the detail.
+fn spawn_detail(boxes: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
+    let acts = view.draft.is_some() || view.usable;
+    boxes
+        .spawn(side_panel(!acts))
+        .with_children(|head| spawn_item_head(head, &view.head, TextRole::Title));
+    if !acts {
         return;
     }
-    panel.spawn(block()).with_children(|block| {
-        if let Some(draft) = &view.draft {
-            spawn_draft(block, draft, start);
-        }
-        if own_row {
-            block.spawn(detail_verbs()).with_children(|verbs| {
-                spawn_inventory_use_button(verbs);
-            });
-        }
+    boxes.spawn(side_panel(true)).with_children(|action| {
+        action.spawn(box_rows()).with_children(|rows| {
+            if let Some(draft) = &view.draft {
+                spawn_draft(rows, draft, start);
+            }
+            if view.usable {
+                rows.spawn(detail_verbs())
+                    .with_children(spawn_inventory_use_button);
+            }
+        });
     });
 }
 
@@ -1696,14 +1719,14 @@ fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &Interfa
                                 value_unit_toned(grams, grams_unit, UiColorType::TextBody),
                                 ink,
                             ));
-                            cells.spawn(table_cell(&CATEGORY_COLUMNS[3])).with_child((
-                                value_unit_toned(
-                                    cr_digits(row.value_cr),
-                                    "cr",
-                                    UiColorType::TextBody,
-                                ),
-                                ink,
-                            ));
+                            let mut value = cells.spawn(table_cell(&CATEGORY_COLUMNS[3]));
+                            match row.value_cr {
+                                Some(cr) => value.with_child((
+                                    value_unit_toned(cr_digits(cr), "cr", UiColorType::TextBody),
+                                    ink,
+                                )),
+                                None => value.with_child(cell_text("-", CellInkType::Dim)),
+                            };
                         });
                 }
             });

@@ -2,11 +2,10 @@
 //! that has a `Consumable` uses one, docked or not.
 //!
 //! The click writes a [`ConsumableUseRequest`], which passes or refuses by
-//! `use_consumables`. The verb sits in the detail's verb row, hidden (and
-//! taking no space) unless the picked row is the player's own row of a
-//! consumable item, and disabled while that rule would refuse, read off the
-//! same facts ([`ConsumableFactsQuery`]), so a press never does nothing. The
-//! row's count drops by one on a use. The interface holds the game clock, so
+//! `use_consumables`. The verb sits in the detail's action box, only while the
+//! picked row is the player's own row of a consumable item, and is disabled
+//! while that rule would refuse, read off the same facts
+//! ([`ConsumableFactsQuery`]), so a press never does nothing. The row's count drops by one on a use. The interface holds the game clock, so
 //! a repair started here runs once the interface closes.
 
 use bevy::{prelude::*, ui_widgets::Activate};
@@ -26,8 +25,8 @@ pub const INVENTORY_USE_BUTTON: &str = "InventoryUse";
 #[derive(Component, Clone, Copy, Debug)]
 pub(crate) struct InventoryUseButton;
 
-/// Spawn the Use verb into the detail's verb row, hidden until
-/// [`update_inventory_use_button`] reads the picked row.
+/// Spawn the Use verb into the verb row of a [`selected_consumable`]'s
+/// detail, hidden until [`update_inventory_use_button`] reads the picked row.
 pub(crate) fn spawn_inventory_use_button(verbs: &mut ChildSpawnerCommands) {
     gated_verb(
         verbs,
@@ -41,7 +40,7 @@ pub(crate) fn spawn_inventory_use_button(verbs: &mut ChildSpawnerCommands) {
 
 /// The consumable item of the selected row, while it is the player's own row
 /// and the item has a consumable.
-fn selected_consumable<'a>(
+pub(crate) fn selected_consumable<'a>(
     runtime: &'a InventoryRuntime,
     consumables: &GameConsumables,
 ) -> Option<&'a ItemDesignId> {

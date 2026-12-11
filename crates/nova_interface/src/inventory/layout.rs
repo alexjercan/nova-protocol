@@ -123,7 +123,7 @@ pub(crate) struct InventoryListColumn(pub(crate) InventoryListType);
 #[derive(Component)]
 pub(crate) struct InventorySideColumn;
 
-/// The item detail and hold summary panel.
+/// The boxes of the item detail or the hold summary.
 #[derive(Component)]
 pub(crate) struct InventoryItemDetail;
 
