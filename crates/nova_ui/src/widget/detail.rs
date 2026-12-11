@@ -115,15 +115,20 @@ pub struct ItemHeadSpec {
     pub about: String,
 }
 
-/// Spawn an item's head: the icon, the name in `name_role`, the place and, at
-/// the right end, the category tag; then the facts and the description. The
-/// caller owns the surface it stands on.
+/// Spawn an item's head: the icon at `icon_px`, the name in `name_role`, the
+/// place and, at the right end, the category tag; then the facts and the
+/// description. A detail takes [`DETAIL_ICON`](super::metrics::DETAIL_ICON)
+/// and a hover card [`TABLE_ICON_PX`](super::TABLE_ICON_PX). The caller owns
+/// the surface it stands on.
 pub fn spawn_item_head(
     parent: &mut ChildSpawnerCommands,
     spec: &ItemHeadSpec,
     name_role: TextRole,
+    icon_px: f32,
 ) {
-    let icon_px = name_role.size();
+    // Centres the icon on the name's first line, which is 1.2 times as high
+    // as its font.
+    let icon_drop = (name_role.size() * 1.2 - icon_px).max(0.0) / 2.0;
     parent
         .spawn(Node {
             flex_direction: FlexDirection::Column,
@@ -143,9 +148,7 @@ pub fn spawn_item_head(
                     .and_modify(move |mut node| {
                         node.width = px(icon_px);
                         node.height = px(icon_px);
-                        // Centres the icon on the name's first line, which is
-                        // 1.2 times as high as its font.
-                        node.margin = UiRect::top(px(icon_px * 0.1));
+                        node.margin = UiRect::top(px(icon_drop));
                     });
                 line.spawn(Node {
                     flex_wrap: FlexWrap::Wrap,

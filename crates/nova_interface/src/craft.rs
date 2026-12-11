@@ -2856,9 +2856,9 @@ pub(crate) fn update_craft_view(
         for entity in &parts.card {
             commands.entity(entity).despawn_children();
             if let Some(card) = &card {
-                commands
-                    .entity(entity)
-                    .with_children(|head| spawn_item_head(head, &card.head, TextRole::Title));
+                commands.entity(entity).with_children(|head| {
+                    spawn_item_head(head, &card.head, TextRole::Title, metrics::DETAIL_ICON);
+                });
             }
         }
         for entity in &parts.steps {

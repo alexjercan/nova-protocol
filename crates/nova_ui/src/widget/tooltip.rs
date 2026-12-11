@@ -25,7 +25,7 @@ use super::{
     metrics::{GAP, GAP_S},
     recipe::recipe_hover,
     spawn_item_head, text, text_toned, value_unit_toned, ItemHeadSpec, RecipeChainStep, TextRole,
-    ThemedRadius, ThemedRoleBorder, UiPaintType,
+    ThemedRadius, ThemedRoleBorder, UiPaintType, TABLE_ICON_PX,
 };
 use crate::{
     layer::TOOLTIP_Z,
@@ -289,7 +289,7 @@ pub(super) fn sync_tooltip_cards(
 
 /// Spawn a card's parts: the item, then its blocks.
 fn spawn_card(panel: &mut ChildSpawnerCommands, card: &TooltipCard) {
-    spawn_item_head(panel, &card.item, TextRole::Value);
+    spawn_item_head(panel, &card.item, TextRole::Value, TABLE_ICON_PX);
     for block in &card.blocks {
         spawn_card_block(panel, block);
     }

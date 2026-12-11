@@ -128,6 +128,8 @@ pub mod metrics {
     pub const TEXT_CHIP: f32 = 14.0;
     /// An inspector title, a pane head title.
     pub const TEXT_TITLE: f32 = 14.0;
+    /// The category icon beside an item detail's [`TEXT_TITLE`] name.
+    pub const DETAIL_ICON: f32 = 16.0;
     /// A main-menu button's label.
     pub const TEXT_MENU: f32 = 16.0;
 }

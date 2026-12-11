@@ -1648,9 +1648,9 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
 /// with neither has the head's box alone. The last box fills the detail.
 fn spawn_detail(boxes: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
     let acts = view.draft.is_some() || view.usable;
-    boxes
-        .spawn(side_panel(!acts))
-        .with_children(|head| spawn_item_head(head, &view.head, TextRole::Title));
+    boxes.spawn(side_panel(!acts)).with_children(|head| {
+        spawn_item_head(head, &view.head, TextRole::Title, metrics::DETAIL_ICON);
+    });
     if !acts {
         return;
     }
