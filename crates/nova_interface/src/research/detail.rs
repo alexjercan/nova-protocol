@@ -16,7 +16,7 @@ use super::{
     percent_done, percent_text, stat_word, NodeRow, NodeStateType, PackNeed, PlayerResearchView,
     ResearchPercent, ResearchReads,
 };
-use crate::{icons::InterfaceIcons, inventory::category_color, pane::gated_verb};
+use crate::{icons::InterfaceIcons, pane::gated_verb};
 
 /// The name of the detail's Research.
 pub const RESEARCH_START: &str = "ResearchStart";
@@ -140,14 +140,12 @@ fn spawn_player(
         // One tile per wrap row stretches each pack across the panel, so
         // its whole name reads.
         for pack in &view.packs {
-            block.spawn(recipe_need_tiles(vec![RecipeNeed {
-                name: pack.name.clone(),
-                icon: icons.category(pack.category),
-                tone: category_color(pack.category),
-                need: pack.queue,
-                tally: RecipeTallyType::Have(pack.have),
-                bought: false,
-            }]));
+            block.spawn(recipe_need_tiles(vec![icons.recipe_need(
+                &pack.name,
+                pack.category,
+                pack.queue,
+                RecipeTallyType::Have(pack.have),
+            )]));
         }
     });
 }
@@ -330,13 +328,13 @@ fn spawn_research(
             needs: view
                 .packs
                 .iter()
-                .map(|pack| RecipeNeed {
-                    name: pack.name.clone(),
-                    icon: icons.category(pack.category),
-                    tone: category_color(pack.category),
-                    need: pack.need,
-                    tally: pack_tally(pack.have, pack.need),
-                    bought: false,
+                .map(|pack| {
+                    icons.recipe_need(
+                        &pack.name,
+                        pack.category,
+                        pack.need,
+                        pack_tally(pack.have, pack.need),
+                    )
                 })
                 .collect(),
             over,

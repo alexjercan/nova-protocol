@@ -114,7 +114,7 @@ use crate::{
         PartsRefusalType, PartsRowsView, PlayerCraftQuery, QueueView, RawView,
     },
     icons::{InterfaceIcons, SectionIconType},
-    inventory::{category_color, duration_text, InventoryShips},
+    inventory::{duration_text, InventoryShips},
     pane::{gated_verb, InterfacePaneType},
     terminal::NovaOsAppInput,
     viewer::{orbit_eye, OrbitGesture},
@@ -1333,20 +1333,19 @@ fn spawn_part_recipe(
                 needs: row
                     .needs
                     .iter()
-                    .map(|(item, name, category, need, short)| RecipeNeed {
-                        name: name.clone(),
-                        icon: icons.category(*category),
-                        tone: category_color(*category),
-                        need: *need,
-                        tally: if *short {
+                    .map(|(item, name, category, need, short)| {
+                        let tally = if *short {
                             RecipeTallyType::CountShort
                         } else {
                             RecipeTallyType::Count
-                        },
-                        bought: row
-                            .payment
-                            .as_ref()
-                            .is_some_and(|payment| payment.bought.contains_key(item)),
+                        };
+                        RecipeNeed {
+                            bought: row
+                                .payment
+                                .as_ref()
+                                .is_some_and(|payment| payment.bought.contains_key(item)),
+                            ..icons.recipe_need(name, *category, *need, tally)
+                        }
                     })
                     .collect(),
                 over: String::new(),

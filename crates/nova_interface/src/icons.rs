@@ -17,7 +17,13 @@ use bevy::{
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
 use nova_gameplay::prelude::{ItemCategoryType, JobType, RoleIconType, SectionClass};
-use nova_ui::{theme::UiColorType, widget::ThemedImageTint};
+use nova_ui::{
+    prelude::{RecipeNeed, RecipeOut, RecipeTallyType},
+    theme::UiColorType,
+    widget::ThemedImageTint,
+};
+
+use crate::inventory::category_color;
 
 /// How the panes draw a section kind: one icon, tint and legend word per
 /// family, so a weapon reads as a weapon whatever it fires.
@@ -95,6 +101,41 @@ impl InterfaceIcons {
     /// The mask of an item category.
     pub fn category(&self, category: ItemCategoryType) -> Handle<Image> {
         self.categories[category as usize].clone()
+    }
+
+    /// A recipe's need tile of `need` of an item of `category`, in the
+    /// category's icon and tone. The caller owns the `tally`.
+    pub(crate) fn recipe_need(
+        &self,
+        name: &str,
+        category: ItemCategoryType,
+        need: u32,
+        tally: RecipeTallyType,
+    ) -> RecipeNeed {
+        RecipeNeed {
+            name: name.to_string(),
+            icon: self.category(category),
+            tone: category_color(category),
+            need,
+            tally,
+            bought: false,
+        }
+    }
+
+    /// A recipe's output tile of `count` of an item of `category`, in the
+    /// category's icon and tone.
+    pub(crate) fn recipe_out(
+        &self,
+        name: &str,
+        category: ItemCategoryType,
+        count: u32,
+    ) -> RecipeOut {
+        RecipeOut::count(
+            name,
+            self.category(category),
+            category_color(category),
+            count,
+        )
     }
 
     /// The mask of a chart mark.

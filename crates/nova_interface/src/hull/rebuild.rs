@@ -54,7 +54,6 @@ use super::{
 use crate::{
     craft::{PartsRefusalType, PartsRowsView},
     icons::{InterfaceIcons, SectionIconType},
-    inventory::category_color,
     pane::gated_verb,
 };
 
@@ -770,14 +769,7 @@ fn spawn_rebuild_card(
         needs: view
             .needs
             .iter()
-            .map(|(name, category, need, tally)| RecipeNeed {
-                name: name.clone(),
-                icon: icons.category(*category),
-                tone: category_color(*category),
-                need: *need,
-                tally: *tally,
-                bought: false,
-            })
+            .map(|(name, category, need, tally)| icons.recipe_need(name, *category, *need, *tally))
             .collect(),
         over: String::new(),
         under: String::new(),

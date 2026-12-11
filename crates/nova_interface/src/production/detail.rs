@@ -235,25 +235,20 @@ fn spawn_recipe(
             needs: view
                 .needs
                 .iter()
-                .map(|need| RecipeNeed {
-                    name: need.name.clone(),
-                    icon: icons.category(need.category),
-                    tone: category_color(need.category),
-                    need: need.need,
-                    tally: RecipeTallyType::Have(need.have),
-                    bought: false,
+                .map(|need| {
+                    icons.recipe_need(
+                        &need.name,
+                        need.category,
+                        need.need,
+                        RecipeTallyType::Have(need.have),
+                    )
                 })
                 .collect(),
             over: arrow_words(run),
             under: String::new(),
             progress: run.left_secs.map(|_| run.progress),
             out_label: None,
-            outs: vec![RecipeOut::count(
-                out,
-                icons.category(*category),
-                category_color(*category),
-                *count,
-            )],
+            outs: vec![icons.recipe_out(out, *category, *count)],
         }));
     });
 }

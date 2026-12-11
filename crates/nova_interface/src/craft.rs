@@ -2150,26 +2150,17 @@ pub(crate) fn spawn_step_row(
 
 /// The tiles of one chain row.
 fn step_tiles(step: &ChainStepView, icons: &InterfaceIcons) -> RecipeChainStep {
-    let item = |(name, category, count): &(String, ItemCategoryType, u32)| {
-        (
-            name.clone(),
-            icons.category(*category),
-            category_color(*category),
-            *count,
-        )
-    };
-    let (name, icon, tone, count) = item(&step.out);
+    let (name, category, count) = &step.out;
     RecipeChainStep {
         needs: step
             .ins
             .iter()
-            .map(|input| {
-                let (name, icon, tone, count) = item(input);
-                RecipeNeed::count(&name, icon, tone, count)
+            .map(|(name, category, count)| {
+                icons.recipe_need(name, *category, *count, RecipeTallyType::Count)
             })
             .collect(),
         over: format!("{} s", step.secs),
-        out: RecipeOut::count(&name, icon, tone, count),
+        out: icons.recipe_out(name, *category, *count),
     }
 }
 

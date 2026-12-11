@@ -60,7 +60,7 @@ use crate::{
         PlayerCraftQuery,
     },
     icons::{InterfaceIcons, SectionIconType},
-    inventory::{category_color, InventoryShips},
+    inventory::InventoryShips,
     pane::gated_verb,
     rename::{editing, rename_title, RenameEdits, RenamePlaceType},
 };
@@ -1106,12 +1106,7 @@ pub(crate) fn update_hull_section_views(
                     .iter()
                     .map(|(item, count)| {
                         let design = items.design(item);
-                        RecipeOut::count(
-                            &design.name,
-                            icons.category(design.category),
-                            category_color(design.category),
-                            *count,
-                        )
+                        icons.recipe_out(&design.name, design.category, *count)
                     })
                     .collect(),
             };
@@ -1125,14 +1120,7 @@ pub(crate) fn update_hull_section_views(
 /// the section's integrity from and to out, with its gain bar.
 fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipeSpec {
     RecipeSpec {
-        needs: vec![RecipeNeed {
-            name: card.plate.clone(),
-            icon: icons.category(card.category),
-            tone: category_color(card.category),
-            need: card.need,
-            tally: card.tally,
-            bought: false,
-        }],
+        needs: vec![icons.recipe_need(&card.plate, card.category, card.need, card.tally)],
         over: format!("{} s", card.secs),
         under: String::new(),
         progress: None,
