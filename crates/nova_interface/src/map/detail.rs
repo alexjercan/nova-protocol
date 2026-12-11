@@ -3,14 +3,12 @@
 //! A pick reads a head (the icon the map draws it with, its code and its
 //! name), an image well under it (a still of the picked body, or the pick's
 //! icon at the mask's own size when it has no live body to film,
-//! [`picture_body`]) and a few key values: Distance for every pick, and in
-//! Local the Relation of a living station, not the player's, that a
-//! civilization keeps. Sectors omits that Relation: the station's mark tone
-//! and the legend already say it. A neutralized ship's head adds a
-//! `Neutralized` tag. A Sectors cell heads with its coordinates and its
-//! class ([`SectorVisitType`]), or Not visited, reads its Distance, and
-//! lists the jobs the player holds there (kind icon, `JOB-n` and job,
-//! Assigned or Done, and a Jobs verb that picks the job). The Map holds no
+//! [`picture_body`]) and a few key values: Distance for every pick. No pick
+//! reads a Relation. A neutralized ship's head adds a `Neutralized` tag. A
+//! Sectors cell heads with its coordinates and its class
+//! ([`SectorVisitType`]), or Not visited, reads its Distance, and lists the
+//! jobs the player holds there (kind icon, `JOB-n` and job, Assigned or
+//! Done, and a Jobs verb that picks the job). The Map holds no
 //! diplomacy verb and no link to another page beyond a job row's Jobs verb.
 //!
 //! A body a held job marks heads with the job, the first by accept order
@@ -37,14 +35,12 @@ use nova_ui::{
     },
     theme::UiColorType,
 };
-use nova_world_base::prelude::standing;
 
 use super::{app::*, contacts::*, *};
 use crate::{
     icons::{icon_node, BodyIconType, ChartIconType, InterfaceIcons, JobIconType},
     jobs::{hand_in_name, JobsPickType, JobsRuntime},
     pane::{gated_verb, InterfacePaneType},
-    stations::stance_tag,
 };
 
 /// The job table's columns of a Sectors cell: the kind icon and the job,
@@ -76,8 +72,6 @@ pub const MAP_DETAIL_WELL: &str = "MapDetailWell";
 enum FactValueType {
     /// A figure and its unit.
     Figure(String, &'static str),
-    /// A tag word in its tone.
-    Tag(&'static str, UiColorType),
     /// A job's target: the body's name and its stance tag.
     Target(String, &'static str, UiColorType),
 }
@@ -187,14 +181,15 @@ fn sector_text(cell: SectorCoord) -> String {
     format!("{}, {}, {}", cell.x, cell.y, cell.z)
 }
 
-/// A distance as the Distance value reads it, split into the figure and
-/// its unit: `shown` is the shared distance policy's `128.40 km`.
-fn distance_fact(shown: String) -> FactValueType {
-    match shown.split_once(' ') {
+/// The Distance key value of every pick, split into the figure and its
+/// unit: `shown` is the shared distance policy's `128.40 km`.
+fn distance_fact(shown: String) -> (&'static str, FactValueType) {
+    let value = match shown.split_once(' ') {
         Some((figure, "km")) => FactValueType::Figure(figure.to_string(), "km"),
         Some((figure, "m")) => FactValueType::Figure(figure.to_string(), "m"),
         _ => FactValueType::Figure(shown, ""),
-    }
+    };
+    ("Distance", value)
 }
 
 impl DetailFacts<'_> {
@@ -206,12 +201,9 @@ impl DetailFacts<'_> {
             return Vec::new();
         };
         let to = at.unwrap_or_else(|| cell.centre(edge).to_engine());
-        vec![(
-            "Distance",
-            distance_fact(nova_ui::units::distance(Meters::from_engine(
-                from.distance(to),
-            ))),
-        )]
+        vec![distance_fact(nova_ui::units::distance(
+            Meters::from_engine(from.distance(to)),
+        ))]
     }
 
     /// The `JOB-n` of the held job `id`.
@@ -265,19 +257,12 @@ impl DetailFacts<'_> {
             .find(|stack| stack.cell == cell)
             .map_or(&[][..], |stack| &stack.jobs)
             .iter()
-            .map(|entry| MarkJobRowView {
-                id: entry.job.id.clone(),
-                icon: JobIconType::of(&entry.job.kind),
-                title: format!(
-                    "{}  {}",
-                    self.code(&entry.job.id),
-                    job_title(&entry.job, self.items)
-                ),
-                state: match entry.state {
-                    ChartJobStateType::Assigned => ("Assigned", StateChipType::Nav),
-                    ChartJobStateType::Done => ("Done", StateChipType::Working),
-                },
-                lit: self.lit == Some(&entry.job.id),
+            .map(|job| MarkJobRowView {
+                id: job.id.clone(),
+                icon: JobIconType::of(&job.kind),
+                title: format!("{}  {}", self.code(&job.id), job_title(job, self.items)),
+                state: held_state(self.jobs, job, self.hold),
+                lit: self.lit == Some(&job.id),
             })
             .collect();
         PickView {
@@ -298,11 +283,10 @@ impl DetailFacts<'_> {
     }
 
     /// A Local contact's pick: a charted station reads its station pick at
-    /// its live range, then its Relation while it is living, not the
-    /// player's, and a civilization keeps it; a body a held job marks heads
-    /// with the first job and reads its Target, range, the job's Reward and
-    /// where it hands in; anything else its range, with a `Neutralized` tag
-    /// on a neutralized ship.
+    /// its live range; a body a held job marks heads with the first job and
+    /// reads its Target, range, the job's Reward and where it hands in;
+    /// anything else its range, with a `Neutralized` tag on a neutralized
+    /// ship.
     fn contact(&self, contact: &MapContact, body: Option<&GeneratedBodyId>) -> PickView {
         let station = body.filter(|id| self.chart.station(id).is_some());
         let held = match (station, body) {
@@ -310,21 +294,7 @@ impl DetailFacts<'_> {
             _ => Vec::new(),
         };
         let mut view = match (station, held.first()) {
-            (Some(id), _) => {
-                let mut view = self.station(id, contact.code.clone(), Some(contact.world_pos));
-                let civilization = self
-                    .chart
-                    .station(id)
-                    .filter(|station| !station.derelict && !station.owned)
-                    .and_then(|station| station.civilization);
-                if let Some(civilization) = civilization {
-                    let (word, tone) =
-                        stance_tag(standing(self.stances, &civilization, self.now).effective);
-                    view.facts
-                        .push(("Relation", FactValueType::Tag(word, tone)));
-                }
-                view
-            }
+            (Some(id), _) => self.station(id, contact.code.clone(), Some(contact.world_pos)),
             (None, Some(job)) => PickView {
                 icon: (PickIconType::Body(contact.body), contact.kind.color()),
                 code: self.code(&job.id),
@@ -340,7 +310,7 @@ impl DetailFacts<'_> {
                             contact.stance.color(),
                         ),
                     ),
-                    ("Distance", distance_fact(contact.range_text())),
+                    distance_fact(contact.range_text()),
                 ],
                 jobs: Vec::new(),
                 picture: None,
@@ -353,7 +323,7 @@ impl DetailFacts<'_> {
                     .neutralized
                     .then_some(("Neutralized", contact.stance.color())),
                 chip: None,
-                facts: vec![("Distance", distance_fact(contact.range_text()))],
+                facts: vec![distance_fact(contact.range_text())],
                 jobs: Vec::new(),
                 picture: None,
             },
@@ -534,9 +504,6 @@ fn spawn_pick(
                 match value {
                     FactValueType::Figure(figure, unit) => {
                         spawn_kv(list, label, value_unit(figure.clone(), unit));
-                    }
-                    FactValueType::Tag(word, tone) => {
-                        spawn_kv(list, label, tag(word, *tone));
                     }
                     FactValueType::Target(name, word, tone) => {
                         spawn_kv(

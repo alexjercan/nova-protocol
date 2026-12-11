@@ -1378,8 +1378,8 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
     );
 }
 
-/// A station picked in Sectors shows no Relation row and no diplomacy verb:
-/// docked there with credits in hand, while its keeper has an Enemy
+/// A station picked in either view shows no Relation row and no diplomacy
+/// verb: docked there with credits in hand, while its keeper has an Enemy
 /// neighbour, no Ceasefire or Pay fine button spawns.
 #[test]
 fn the_map_shows_no_diplomacy_verb() {
@@ -1399,34 +1399,38 @@ fn the_map_shows_no_diplomacy_verb() {
         .expect("a seed in [0, 64) holds a living origin with an Enemy neighbour");
 
     let mut rig = docked_station_pick_rig(keeper);
-    let world = rig.app.world_mut();
-    let texts: Vec<String> = world
-        .query::<&Text>()
-        .iter(world)
-        .map(|text| text.0.clone())
-        .collect();
-    assert!(
-        texts.iter().any(|text| text == "STN-1"),
-        "the panel heads with the picked station"
-    );
-    assert!(
-        !texts.iter().any(|text| text == "Relation"),
-        "the mark tone and the legend say the Sectors station's Relation"
-    );
-    for verb in ["Ceasefire", "Pay fine", "Fines"] {
-        assert!(
-            !texts.iter().any(|text| text == verb),
-            "the Map shows no {verb}"
-        );
+    let app = &mut rig.app;
+    app.insert_resource(CHART_EDGE);
+    let station = named(app.world_mut(), "STATION").expect("the rig stands one station");
+    for chart in [true, false] {
+        let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
+        runtime.chart = chart;
+        runtime.selected = Some(station);
+        settle(app);
+        let world = app.world_mut();
+        let texts: Vec<String> = world
+            .query::<&Text>()
+            .iter(world)
+            .map(|text| text.0.clone())
+            .collect();
+        let view = if chart { "Sectors" } else { "Local" };
+        for want in ["STN-1", "Distance"] {
+            assert!(
+                texts.iter().any(|text| text == want),
+                "{view}: {want} in {texts:?}"
+            );
+        }
+        for gone in ["Relation", "Ceasefire", "Pay fine", "Fines", &enemy.name()] {
+            assert!(
+                !texts.iter().any(|text| text == gone),
+                "{view}: the Map shows no {gone}: {texts:?}"
+            );
+        }
     }
-    assert!(
-        !texts.iter().any(|text| *text == enemy.name()),
-        "the Map lists no Enemy neighbour to buy off"
-    );
 }
 
 /// The Map's Sectors view with the station the player is docked at picked:
-/// a station `keeper` keeps.
+/// a living station `keeper` keeps, 500 m off.
 fn docked_station_pick_rig(keeper: CivilizationId) -> PanePointerRig {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
@@ -1467,7 +1471,13 @@ fn docked_station_pick_rig(keeper: CivilizationId) -> PanePointerRig {
         .id();
     let station = app
         .world_mut()
-        .spawn((StationMarker, station_id.clone(), Name::new("STATION")))
+        .spawn((
+            SpaceshipRootMarker,
+            StationMarker,
+            station_id.clone(),
+            GlobalTransform::from(Transform::from_xyz(0.0, 0.0, -50.0)),
+            Name::new("STATION"),
+        ))
         .id();
     let connection = app
         .world_mut()
@@ -3012,11 +3022,16 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_each_row_picks_its
     // The hold carries seven plates: the plate procurement alone is ready.
     let done = JobId::slot(station.clone(), 1, 0);
     let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
-    let hold = ShipInventory::new(
-        &nova_gameplay::test_support::test_items(),
-        1_000_000,
-        [(plate.clone(), 7)],
-    );
+    app.world_mut().spawn((
+        SpaceshipRootMarker,
+        PlayerSpaceshipMarker,
+        GlobalTransform::default(),
+        ShipInventory::new(
+            &nova_gameplay::test_support::test_items(),
+            1_000_000,
+            [(plate.clone(), 7)],
+        ),
+    ));
     {
         let mut jobs = app.world_mut().resource_mut::<Jobs>();
         jobs.accept(bring(&station, 0, 4, 146));
@@ -3029,7 +3044,7 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_each_row_picks_its
         });
         jobs.accept(bring(&far, 0, 9, 377));
     }
-    let stacks = stack_chart_jobs(app.world().resource::<Jobs>(), Some(&hold));
+    let stacks = stack_chart_jobs(app.world().resource::<Jobs>());
     {
         let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
         runtime.active = true;

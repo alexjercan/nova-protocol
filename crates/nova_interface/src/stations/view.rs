@@ -163,8 +163,7 @@ pub(crate) struct OwnedRead<'a> {
     pub(crate) levels: BTreeMap<ResearchNodeDesignId, u32>,
 }
 
-/// A stance's word and tone, as the Map's station marks and its Local
-/// Relation row tone it.
+/// A stance's word and tone, as the Map's station marks tone it.
 pub(crate) const fn stance_tag(stance: StanceType) -> (&'static str, UiColorType) {
     match stance {
         StanceType::Ally => ("Ally", UiColorType::Info),

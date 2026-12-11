@@ -267,7 +267,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ships detail head: the ship's name, its station (home, parked at or offering; hover for which), its state and Switch. A fleet ship shows no station. Stations: Switch by Show on map.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
-- Map Local detail reads Distance, a station's Relation and `NEUTRALIZED` on a neutralized ship, not Bearing. Key hints list Turn, Tilt and Reframe from your bindings.
+- Map Local detail reads Distance and `NEUTRALIZED` on a neutralized ship, not Bearing. Key hints list Turn, Tilt and Reframe from your bindings.
 - Terminal ship commands take `@player` for the hull you control, e.g. `item give @player HullPlate 12`; Tab completes it. It follows a Switch and a Load; the answer names the real id.
 
 ### Audio & Visuals
