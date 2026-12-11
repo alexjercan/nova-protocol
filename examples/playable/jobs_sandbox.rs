@@ -214,7 +214,7 @@ fn stage_the_jobs(world: &mut World) {
     }
     {
         let mut chart = world.resource_mut::<Chart>();
-        chart.visit(SectorCoord::ORIGIN, Vec::new(), now);
+        chart.visit(SectorCoord::ORIGIN, Vec::new(), 0, now);
         for (id, name, stock) in [
             (SHOP_ID, "SHOP", Vec::new()),
             (HOME_ID, "HOME", vec![(plate.clone(), HOME_HULL_PLATE)]),

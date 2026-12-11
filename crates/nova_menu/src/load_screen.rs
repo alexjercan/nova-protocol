@@ -32,7 +32,9 @@ use bevy::{
 };
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView};
+use nova_hud::prelude::{
+    ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView, SectorVisitType,
+};
 use nova_interface::prelude::{icon_node, InterfaceIcons};
 use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles};
 use nova_sound::prelude::*;
@@ -1069,9 +1071,9 @@ fn spawn_load_row(
 
 /// The chart a save's details draw: every cell and mark the header records,
 /// round the cell the player was saved in, with the player at its middle,
-/// labelled as the Map's Sectors view labels them. The header keeps the
-/// stations in found order, so counting them gives the code the Map labels
-/// each with; a job mark is the glyph alone.
+/// filled and labelled as the Map's Sectors view fills and labels them. The
+/// header keeps the stations in found order, so counting them gives the code
+/// the Map labels each with; a job mark is the glyph alone.
 fn saved_chart_view(header: &WorldSaveHeader) -> ChartSceneView {
     let SavedChart { cells, marks } = &header.chart;
     let mut stations = 0;
@@ -1082,7 +1084,7 @@ fn saved_chart_view(header: &WorldSaveHeader) -> ChartSceneView {
             .iter()
             .map(|cell| ChartSceneCell {
                 at: cell.at,
-                clusters: cell.clusters.clone(),
+                look: SectorVisitType::of(cell.planetoids, &cell.clusters).look(),
             })
             .collect(),
         marks: marks

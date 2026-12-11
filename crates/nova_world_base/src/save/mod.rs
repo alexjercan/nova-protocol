@@ -259,7 +259,8 @@ pub struct SavedObjectiveLine {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedChart {
-    /// Every cell the player entered, with its cluster types, in chart order.
+    /// Every cell the player entered, with its cluster types and planetoid
+    /// count, in chart order.
     pub cells: Vec<SavedChartCell>,
     /// Every found station, then one mark per cell that holds a held job,
     /// as the Map's Sectors view marks them, in chart order.
@@ -274,6 +275,8 @@ pub struct SavedChartCell {
     pub at: SectorCoord,
     /// The type of every cluster with a body in it, in the generator's order.
     pub clusters: Vec<ClusterType>,
+    /// How many generated planetoids the cell owns.
+    pub planetoids: u32,
 }
 
 /// One mark of a [`SavedChart`].
@@ -321,6 +324,7 @@ impl SavedChart {
                 .map(|(at, cell)| SavedChartCell {
                     at,
                     clusters: cell.clusters.clone(),
+                    planetoids: cell.planetoids,
                 })
                 .collect(),
             marks: chart

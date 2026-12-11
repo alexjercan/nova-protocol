@@ -216,7 +216,7 @@ pub use crate::{
         loaded_sectors, materialize_pending_bodies, materialize_ready_sector, materialize_sector,
         request_sectors, retire_sectors, sample_current_sector, sector_spot, track_current_sector,
         CurrentSector, ObserverBody, PendingSectorShip, PendingSectorStation, ReadySectors,
-        SectorClusterTypes, SectorCrossed, SectorJob, SectorJobStats, SectorRoot,
+        SectorClusterTypes, SectorCrossed, SectorJob, SectorJobStats, SectorPlanetoids, SectorRoot,
         SectorSpotFaultType, WorldObserver,
     },
 };
@@ -242,8 +242,8 @@ pub mod prelude {
         streaming::{
             desired_sectors, live_sectors, loaded_sectors, sector_spot, CurrentSector,
             PendingSectorShip, PendingSectorStation, ReadySectors, SectorClusterTypes,
-            SectorCrossed, SectorJob, SectorJobStats, SectorRoot, SectorSpotFaultType,
-            WorldObserver,
+            SectorCrossed, SectorJob, SectorJobStats, SectorPlanetoids, SectorRoot,
+            SectorSpotFaultType, WorldObserver,
         },
     };
 }

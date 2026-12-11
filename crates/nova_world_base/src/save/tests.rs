@@ -2196,8 +2196,8 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
     let station = GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_station", 0);
     {
         let mut chart = world.resource_mut::<Chart>();
-        chart.visit(SectorCoord::ORIGIN, vec![ClusterType::RockOnly], 10.0);
-        chart.visit(SectorCoord::new(1, 0, 0), Vec::new(), 40.0);
+        chart.visit(SectorCoord::ORIGIN, vec![ClusterType::RockOnly], 2, 10.0);
+        chart.visit(SectorCoord::new(1, 0, 0), Vec::new(), 0, 40.0);
         chart.find_station(&station, false, true, None, 45.0);
     }
     world.insert_resource(GoalProgress {
@@ -2271,10 +2271,12 @@ fn a_save_header_carries_the_play_time_hull_fleet_open_objectives_and_chart() {
                 SavedChartCell {
                     at: SectorCoord::ORIGIN,
                     clusters: vec![ClusterType::RockOnly],
+                    planetoids: 2,
                 },
                 SavedChartCell {
                     at: SectorCoord::new(1, 0, 0),
                     clusters: Vec::new(),
+                    planetoids: 0,
                 },
             ],
             marks: vec![SavedChartMark {

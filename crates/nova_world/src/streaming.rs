@@ -76,6 +76,12 @@ pub struct SectorRoot(pub SectorCoord);
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct SectorClusterTypes(pub Vec<ClusterType>);
 
+/// How many generated planetoids a live cell owns, as its generator described
+/// it. On the cell's [`SectorRoot`] for the player's chart, as
+/// [`SectorClusterTypes`] is.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SectorPlanetoids(pub u32);
+
 /// A generated ship held back because the observer's body overlapped its
 /// clearance sphere when its cell materialized.
 ///
@@ -289,6 +295,7 @@ pub fn materialize_sector(
             }),
             SectorRoot(coord),
             SectorClusterTypes(cluster_types),
+            SectorPlanetoids(planets.len() as u32),
         ))
         .id();
 

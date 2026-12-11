@@ -3,14 +3,15 @@
 //! cell, with the marks found in them.
 //!
 //! Every cell is a flat square ([`ChartPainter`]): a cell never entered is a
-//! faint edge; a visited cell with no cluster body is a faint fill; a cell
-//! with a cluster body is filled and edged in its cluster type's tone
-//! ([`chart_cell_look`]). The selected cell wears a bright outline with a
-//! glow, the own ship's cell a nav outline. A station, and the held jobs of
-//! a cell together, stand as a mark in the cell: a living station in the ink, a dead one
-//! faint in the danger colour, the player's own in the nav colour, with a
-//! ring under one that refuses a dock. Chart space is its own frame: the
-//! centre cell's middle sits at the origin and one cell is [`CHART_CELL`]
+//! faint edge; a visited cell is filled and edged in the look its host gives
+//! it. The Map and the Load preview give what the cell mostly holds
+//! ([`SectorVisitType`]); the New Game preview, which has no visits, gives its
+//! cluster type's tone ([`chart_cell_look`]). The selected cell wears a bright
+//! outline with a glow, the own ship's cell a nav outline. A station, and the
+//! held jobs of a cell together, stand as a mark in the cell: a living station
+//! in the ink, a dead one faint in the danger colour, the player's own in the
+//! nav colour, with a ring under one that refuses a dock. Chart space is its
+//! own frame: the centre cell's middle sits at the origin and one cell is [`CHART_CELL`]
 //! units across.
 //!
 //! The builder spawns meshes only and hands back where each mark stands, so
@@ -32,11 +33,11 @@ use nova_ui::theme::{ActiveUiTheme, UiColorType};
 /// Glob-import surface: `use nova_hud::preview::chart::prelude::*`.
 pub mod prelude {
     pub use super::{
-        chart_cell_look, chart_cell_position, chart_cell_tone, chart_cluster_color,
-        chart_frame_mesh, chart_radius, chart_station_color, spawn_chart_scene, ChartCellLook,
-        ChartMarkPlacement, ChartPainter, ChartSceneCell, ChartSceneMark, ChartSceneMarkType,
-        ChartSceneView, CHART_CELL, CHART_JOB_COLOR, CHART_LABEL_STACK, CHART_MARK_LIFT, CHART_PHI,
-        CHART_RADIUS_MAX, CHART_RADIUS_MIN, CHART_THETA, CHART_YOU_COLOR,
+        chart_cell_look, chart_cell_position, chart_cluster_color, chart_frame_mesh, chart_radius,
+        chart_station_color, spawn_chart_scene, ChartCellLook, ChartMarkPlacement, ChartPainter,
+        ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView, SectorVisitType,
+        CHART_CELL, CHART_JOB_COLOR, CHART_LABEL_STACK, CHART_MARK_LIFT, CHART_PHI,
+        CHART_PLANET_COLOR, CHART_RADIUS_MAX, CHART_RADIUS_MIN, CHART_THETA, CHART_YOU_COLOR,
     };
 }
 
@@ -85,13 +86,16 @@ const CHART_DEAD_STATION_ALPHA: f32 = 0.3;
 pub const CHART_JOB_COLOR: UiColorType = UiColorType::Accent;
 /// The colour of the own ship and its cell's outline.
 pub const CHART_YOU_COLOR: UiColorType = UiColorType::Nav;
+/// The colour of a planet and of a cell that holds them, on the Map and every
+/// chart. The theme's violet: the blues name the player's own and allies.
+pub const CHART_PLANET_COLOR: UiColorType = UiColorType::Research;
 
 /// The tone a cluster type's cell fill, icon and word read in.
 pub const fn chart_cluster_color(cluster: ClusterType) -> UiColorType {
     match cluster {
         ClusterType::AsteroidRich => UiColorType::Accent,
         ClusterType::RockOnly => UiColorType::TextSecondary,
-        ClusterType::PlanetHeavy => UiColorType::Info,
+        ClusterType::PlanetHeavy => CHART_PLANET_COLOR,
         ClusterType::DerelictField => UiColorType::TextBody,
     }
 }
@@ -112,7 +116,7 @@ pub const fn chart_station_color(dead: bool, owned: bool) -> UiColorType {
 /// in [`ClusterType::ALL`] order, so a cell with several types reads one
 /// tone whatever order the chart recorded them in. `None` for a cell with no
 /// cluster body.
-pub fn chart_cell_tone(clusters: &[ClusterType]) -> Option<ClusterType> {
+fn chart_cell_tone(clusters: &[ClusterType]) -> Option<ClusterType> {
     ClusterType::ALL
         .into_iter()
         .find(|cluster| clusters.contains(cluster))
@@ -145,6 +149,74 @@ pub fn chart_cell_look(visited: Option<&[ClusterType]>) -> ChartCellLook {
                 fill: Some((tone, CHART_CLUSTER_FILL_ALPHA)),
                 edge: (tone, CHART_CLUSTER_EDGE_ALPHA),
             }
+        }
+    }
+}
+
+/// What a visited cell mostly holds, as the Map's Sectors view and the Load
+/// preview draw and name it: Planets over Asteroids over Sparse.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SectorVisitType {
+    /// Fewer than two planetoids, and no asteroid field or rocks.
+    Sparse,
+    /// An asteroid field or rocks, and fewer than two planetoids.
+    Asteroids,
+    /// Two or more planetoids of the cell's own, whatever cluster they are in.
+    Planets,
+}
+
+/// The planetoids a cell must own to read as Planets.
+const SECTOR_PLANETS_MIN: u32 = 2;
+
+impl SectorVisitType {
+    /// Every class, in the order the legend keys them.
+    pub const ALL: [Self; 3] = [Self::Sparse, Self::Asteroids, Self::Planets];
+
+    /// The class of a visited cell that owns `planetoids` planetoids and has a
+    /// body of each of `clusters`. The clusters name no planets: a cell one
+    /// spills into has its type and may own no planetoid.
+    pub fn of(planetoids: u32, clusters: &[ClusterType]) -> Self {
+        if planetoids >= SECTOR_PLANETS_MIN {
+            Self::Planets
+        } else if clusters
+            .iter()
+            .any(|cluster| matches!(cluster, ClusterType::AsteroidRich | ClusterType::RockOnly))
+        {
+            Self::Asteroids
+        } else {
+            Self::Sparse
+        }
+    }
+
+    /// The word the legend reads.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Sparse => "Sparse",
+            Self::Asteroids => "Asteroids",
+            Self::Planets => "Planets",
+        }
+    }
+
+    /// The tone the cell fills and edges in, and its pick's icon reads in.
+    pub const fn tone(self) -> UiColorType {
+        match self {
+            Self::Sparse => UiColorType::Text,
+            Self::Asteroids => UiColorType::Accent,
+            Self::Planets => CHART_PLANET_COLOR,
+        }
+    }
+
+    /// The cell's fill and edge. A dense class fills strong enough to read
+    /// under the station labels; a sparse one stays a light wash.
+    pub const fn look(self) -> ChartCellLook {
+        let (fill, edge) = match self {
+            Self::Sparse => (0.08, 0.35),
+            Self::Asteroids | Self::Planets => (0.3, 0.75),
+        };
+        let tone = self.tone();
+        ChartCellLook {
+            fill: Some((tone, fill)),
+            edge: (tone, edge),
         }
     }
 }
@@ -277,13 +349,12 @@ pub fn chart_cell_position(cell: SectorCoord, centre: SectorCoord) -> Vec3 {
 }
 
 /// One visited cell a chart scene draws.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChartSceneCell {
     /// The cell.
     pub at: SectorCoord,
-    /// The type of every cluster with a body in it; the fill takes one
-    /// tone ([`chart_cell_tone`]).
-    pub clusters: Vec<ClusterType>,
+    /// How it reads.
+    pub look: ChartCellLook,
 }
 
 /// What a chart mark stands for.
@@ -411,15 +482,15 @@ pub fn spawn_chart_scene(
         )
     });
     for coord in coords {
-        let visited = view
+        let look = view
             .cells
             .iter()
             .find(|cell| cell.at == coord)
-            .map(|cell| cell.clusters.as_slice());
+            .map_or_else(|| chart_cell_look(None), |cell| cell.look);
         let parts = painter.cell(
             materials,
             theme,
-            chart_cell_look(visited),
+            look,
             chart_cell_position(coord, centre),
             you_cell == Some(coord),
             view.selected == Some(coord),
@@ -501,9 +572,9 @@ mod tests {
         let planet = chart_cell_look(Some(&[ClusterType::PlanetHeavy]));
         assert_eq!(
             planet.fill,
-            Some((UiColorType::Info, CHART_CLUSTER_FILL_ALPHA))
+            Some((CHART_PLANET_COLOR, CHART_CLUSTER_FILL_ALPHA))
         );
-        assert_eq!(planet.edge, (UiColorType::Info, CHART_CLUSTER_EDGE_ALPHA));
+        assert_eq!(planet.edge, (CHART_PLANET_COLOR, CHART_CLUSTER_EDGE_ALPHA));
         assert_eq!(
             chart_cell_tone(&[ClusterType::DerelictField, ClusterType::RockOnly]),
             Some(ClusterType::RockOnly)

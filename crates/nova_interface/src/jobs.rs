@@ -24,8 +24,8 @@
 //! A Job cell ends in `...` when the title does not fit; its hover reads the
 //! title whole.
 //!
-//! A row is picked only by its press, by its X or by the Map's Jobs verb
-//! ([`JobsRuntime`]). The pick lights the row and goes when the row goes.
+//! A row is picked only by its press or by its X ([`JobsRuntime`]). The pick
+//! lights the row and goes when the row goes.
 //!
 //! Every row ends in the verbs column, the same width in each section: a
 //! Map box, the row's verb, then the X's box, each [`ICON_BUTTON_PX`] wide.
@@ -263,7 +263,7 @@ pub(crate) enum JobsPickType {
 /// picked.
 #[derive(Resource, Default, Debug)]
 pub struct JobsRuntime {
-    /// The lit row, picked by its press, its X or the Map's Jobs verb.
+    /// The lit row, picked by its press or its X.
     pub(crate) picked: Option<JobsPickType>,
     /// The held job whose Drop was pressed: its row asks Confirm or Back.
     pub(crate) confirm_drop: Option<JobId>,

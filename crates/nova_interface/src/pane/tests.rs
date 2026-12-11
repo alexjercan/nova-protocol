@@ -813,6 +813,7 @@ fn the_title_row_clock_reads_the_play_time_only_while_a_world_is_armed() {
     rig.app.world_mut().resource_mut::<Chart>().visit(
         SectorCoord::ORIGIN,
         vec![ClusterType::AsteroidRich],
+        0,
         0.0,
     );
     rig.app

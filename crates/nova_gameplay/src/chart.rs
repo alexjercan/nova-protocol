@@ -1,5 +1,6 @@
 //! The player's chart of a streamed world: the cells the player entered, the
-//! types of the clusters with bodies in each, and the stations and wrecks
+//! types of the clusters with bodies in each and its count of planetoids, and
+//! the stations and wrecks
 //! the player's sensors found, each stamped with the play time of the find.
 //!
 //! The stamps make the chart the discovery log too: [`Chart::log`] orders
@@ -135,6 +136,9 @@ pub struct ChartCell {
     /// The type of every cluster with a body in the cell, in the generator's
     /// order: zero, one or more.
     pub clusters: Vec<ClusterType>,
+    /// How many generated planetoids the cell owns, of every cluster type. A
+    /// cell a neighbor's cluster spills into counts none of that cluster's.
+    pub planetoids: u32,
     /// Play seconds on the world clock when the player entered it.
     pub entered_at: f64,
 }
@@ -196,12 +200,19 @@ impl Chart {
         self.visited.contains_key(&coord)
     }
 
-    /// Record that the player entered `coord`, holding `clusters`, at `at`
-    /// play seconds. A cell already visited keeps the types and the time it
-    /// was recorded with.
-    pub fn visit(&mut self, coord: SectorCoord, clusters: Vec<ClusterType>, at: f64) {
+    /// Record that the player entered `coord`, holding `clusters` and owning
+    /// `planetoids` planetoids, at `at` play seconds. A cell already visited
+    /// keeps the types, the count and the time it was recorded with.
+    pub fn visit(
+        &mut self,
+        coord: SectorCoord,
+        clusters: Vec<ClusterType>,
+        planetoids: u32,
+        at: f64,
+    ) {
         self.visited.entry(coord).or_insert(ChartCell {
             clusters,
+            planetoids,
             entered_at: at,
         });
     }
@@ -442,16 +453,22 @@ mod tests {
     #[test]
     fn the_log_orders_every_find_by_play_time() {
         let mut chart = Chart::default();
-        chart.visit(SectorCoord::new(0, 0, 0), vec![], 0.0);
+        chart.visit(SectorCoord::new(0, 0, 0), vec![], 0, 0.0);
         chart.find_wreck(&body("wreck_a"), 12.5);
         chart.find_station(&body("station_a"), false, false, None, 12.5);
-        chart.visit(SectorCoord::new(1, 0, 0), vec![ClusterType::RockOnly], 12.5);
+        chart.visit(
+            SectorCoord::new(1, 0, 0),
+            vec![ClusterType::RockOnly],
+            0,
+            12.5,
+        );
         chart.find_station(&body("station_b"), true, false, None, 4.0);
         // A repeat find keeps the first stamp.
         chart.find_wreck(&body("wreck_a"), 40.0);
         chart.visit(
             SectorCoord::new(0, 0, 0),
             vec![ClusterType::PlanetHeavy],
+            2,
             40.0,
         );
 
@@ -482,7 +499,7 @@ mod tests {
         assert!(error.contains("wreck_a"), "{error}");
 
         let mut chart = Chart::default();
-        chart.visit(SectorCoord::new(0, 0, 0), vec![], f64::NAN);
+        chart.visit(SectorCoord::new(0, 0, 0), vec![], 0, f64::NAN);
         assert!(chart.validate().is_err(), "a NaN stamp is refused");
     }
 }

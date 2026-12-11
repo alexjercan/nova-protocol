@@ -2982,12 +2982,11 @@ fn a_panel_with_nothing_picked_is_empty_in_either_view_and_a_held_selection_writ
 }
 
 /// A Sectors cell's detail lists every held job of the cell: each row reads
-/// its `JOB-n`, its title and its state, with a Jobs verb and no reward,
-/// and no Jobs here row stands; a job of another cell stays off it. Show on
-/// map's job lights its row, and a row's Jobs verb opens the Jobs page with
-/// that job picked.
+/// its `JOB-n`, its title and its state, with no reward, and no Jobs here row
+/// stands; a job of another cell stays off it. Show on map's job lights its
+/// row.
 #[test]
-fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_each_row_picks_its_job() {
+fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_lights_the_shown_one() {
     let mut rig = pane_pointer_rig();
     let app = &mut rig.app;
     app.add_plugins(nova_ui::NovaUiPlugin);
@@ -3073,14 +3072,6 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_each_row_picks_its
     }
     assert!(named(app.world_mut(), &format!("{MAP_MARK_JOB_PREFIX}2")).is_none());
     assert!(named(app.world_mut(), "MapDetailIconSector").is_some());
-    let verb = |app: &mut App, row: usize| {
-        named(app.world_mut(), &format!("{MAP_MARK_JOB_OPEN_PREFIX}{row}"))
-            .unwrap_or_else(|| panic!("row {row} has a Jobs verb"))
-    };
-    for row in 0..2 {
-        let verb = verb(app, row);
-        assert_eq!(app.world().get::<VerbGate>(verb), Some(&VerbGate::Ready));
-    }
     let lit = |app: &mut App| {
         (0..2)
             .filter(|row| {
@@ -3092,21 +3083,9 @@ fn a_sectors_cell_detail_lists_every_held_job_of_the_cell_and_each_row_picks_its
     };
     assert!(lit(app).is_empty(), "no row is lit before a Show on map");
 
-    app.world_mut().resource_mut::<MapRuntime>().chart_job = Some(done.clone());
+    app.world_mut().resource_mut::<MapRuntime>().chart_job = Some(done);
     settle(app);
     assert_eq!(lit(app), vec![1], "Show on map's job lights its row");
-
-    let verb = verb(app, 1);
-    app.world_mut().trigger(Activate { entity: verb });
-    settle(app);
-    assert_eq!(
-        app.world().resource::<crate::jobs::JobsRuntime>().picked,
-        Some(crate::jobs::JobsPickType::Job(done)),
-    );
-    assert_eq!(
-        *app.world().resource::<InterfacePaneType>(),
-        InterfacePaneType::Jobs
-    );
 }
 
 /// The lookup a pick's job links read: the held jobs whose mark stands on
@@ -3180,8 +3159,8 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
 }
 
 /// A Local pick of a body a held job marks heads with the job: `JOB-n` on
-/// its blip and its head, the job's title, kind and state, the body in a
-/// Target row with its relation, the Reward and where it hands in. A charted
+/// its blip and its head, the job's title, kind and state, the body's name in
+/// a Target row with no relation, the Reward and where it hands in. A charted
 /// station keeps its own head. A derelict job target and a neutralized ship
 /// both head with one `WRECK` tag.
 #[test]
@@ -3317,7 +3296,6 @@ fn a_job_marked_pick_heads_with_its_job() {
         "Assigned",
         "Target",
         "Drifting spar",
-        "NEUTRAL",
         "Distance",
         "Reward",
         "420",
@@ -3326,6 +3304,10 @@ fn a_job_marked_pick_heads_with_its_job() {
     ] {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
+    assert!(
+        !texts.iter().any(|text| text == "NEUTRAL"),
+        "the job's target reads no relation: {texts:?}"
+    );
 
     app.world_mut().resource_mut::<MapRuntime>().selected = Some(beaten);
     settle(app);

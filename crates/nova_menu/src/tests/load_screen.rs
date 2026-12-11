@@ -155,7 +155,7 @@ pub(super) fn save_fixture_world(app: &mut App, root: &Path, name: &str) {
     let start = app.world().resource::<OpenWorldSession>().start.id.clone();
     {
         let mut chart = app.world_mut().resource_mut::<Chart>();
-        chart.visit(SectorCoord::ORIGIN, vec![ClusterType::RockOnly], 10.0);
+        chart.visit(SectorCoord::ORIGIN, vec![ClusterType::RockOnly], 0, 10.0);
         chart.find_station(&start, false, false, None, 45.0);
     }
     app.world_mut().insert_resource(GoalProgress {

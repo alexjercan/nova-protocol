@@ -114,9 +114,12 @@ mod tests {
     #[test]
     fn a_crossing_into_a_charted_cell_posts_the_cell_alone() {
         let mut app = app();
-        app.world_mut()
-            .resource_mut::<Chart>()
-            .visit(SectorCoord::new(1, 0, 0), Vec::new(), 0.0);
+        app.world_mut().resource_mut::<Chart>().visit(
+            SectorCoord::new(1, 0, 0),
+            Vec::new(),
+            0,
+            0.0,
+        );
         cross(&mut app, SectorCoord::ORIGIN, SectorCoord::new(1, 0, 0));
         app.update();
         assert_eq!(notices(&app), ["SECTOR (1, 0, 0) | "]);
@@ -154,7 +157,7 @@ mod tests {
         app.add_systems(
             Update,
             (|mut chart: ResMut<Chart>| {
-                chart.visit(SectorCoord::new(1, 0, 0), Vec::new(), 0.0);
+                chart.visit(SectorCoord::new(1, 0, 0), Vec::new(), 0, 0.0);
             })
             .in_set(NovaWorldBaseSystems::Chart),
         );

@@ -2,11 +2,12 @@
 //!
 //! The view swaps the Local scene for a grid round the player's X/Z cell on
 //! the focused Y layer ([`chart_grid`]), painted flat by the shared chart
-//! painter ([`ChartPainter`]) in the Map's own looks ([`map_cell_look`]): a
+//! painter ([`ChartPainter`]) in the Map's looks ([`map_cell_look`]): a
 //! cell never entered is a faint edge, a visited one is filled and edged in
 //! the tone of what it mostly holds ([`SectorVisitType`]); the selected cell
 //! wears a bright outline with a glow and the player's cell a nav outline.
-//! The New Game and Load previews keep the painter's cluster looks. The view
+//! The Load preview reads the same class; the New Game preview keeps the
+//! painter's cluster looks. The view
 //! draws two kinds of mark: the found stations, as labels in the cell that
 //! generated them, and one job mark per cell where the player holds a job
 //! ([`stack_chart_jobs`]), in the job target's cell. A station label is the
@@ -44,7 +45,7 @@ use bevy::{
 use nova_events::prelude::{GeneratedBodyId, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
-    chart_cell_look, chart_cell_position, ChartCellLook, ChartPainter, CHART_CELL,
+    chart_cell_look, chart_cell_position, ChartCellLook, ChartPainter, SectorVisitType, CHART_CELL,
 };
 use nova_ship::prelude::DockAdmission;
 use nova_sound::prelude::{SoundBank, UiSfx};
@@ -145,76 +146,12 @@ pub(crate) struct ChartStationLive {
 /// The live facts of a found station out of the streamed window.
 static OFF_WINDOW: ChartStationLive = ChartStationLive { refusing: false };
 
-/// What a visited cell mostly holds, as the Map's Sectors view draws and
-/// names it: Planets over Asteroids over Sparse. The chart keeps which
-/// cluster types have a body in a cell, not how many, so the order decides.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum SectorVisitType {
-    /// No planet and no asteroid field or rocks: empty, or derelicts only.
-    Sparse,
-    /// An asteroid field or rocks, and no planet.
-    Asteroids,
-    /// A planet.
-    Planets,
-}
-
-impl SectorVisitType {
-    /// Every class, in the order the legend keys them.
-    pub(crate) const ALL: [Self; 3] = [Self::Sparse, Self::Asteroids, Self::Planets];
-
-    /// The class of a visited cell with a body of each of `clusters`.
-    pub(crate) fn of(clusters: &[ClusterType]) -> Self {
-        if clusters.contains(&ClusterType::PlanetHeavy) {
-            Self::Planets
-        } else if clusters
-            .iter()
-            .any(|cluster| matches!(cluster, ClusterType::AsteroidRich | ClusterType::RockOnly))
-        {
-            Self::Asteroids
-        } else {
-            Self::Sparse
-        }
-    }
-
-    /// The word the legend reads.
-    pub(crate) const fn label(self) -> &'static str {
-        match self {
-            Self::Sparse => "Sparse",
-            Self::Asteroids => "Asteroids",
-            Self::Planets => "Planets",
-        }
-    }
-
-    /// The tone the cell fills and edges in, and its pick's icon reads in.
-    pub(crate) const fn tone(self) -> UiColorType {
-        match self {
-            Self::Sparse => UiColorType::Text,
-            Self::Asteroids => UiColorType::Accent,
-            Self::Planets => UiColorType::Info,
-        }
-    }
-
-    /// The cell's fill and edge. A dense class fills strong enough to read
-    /// under the station labels; a sparse one stays a light wash.
-    const fn look(self) -> ChartCellLook {
-        let (fill, edge) = match self {
-            Self::Sparse => (0.08, 0.35),
-            Self::Asteroids | Self::Planets => (0.3, 0.75),
-        };
-        let tone = self.tone();
-        ChartCellLook {
-            fill: Some((tone, fill)),
-            edge: (tone, edge),
-        }
-    }
-}
-
 /// The look of a cell on the Map: `None` for a cell never entered, which
 /// reads as on every chart, else its [`SectorVisitType`]'s.
-pub(crate) fn map_cell_look(visited: Option<&[ClusterType]>) -> ChartCellLook {
+pub(crate) fn map_cell_look(visited: Option<&ChartCell>) -> ChartCellLook {
     visited.map_or_else(
         || chart_cell_look(None),
-        |clusters| SectorVisitType::of(clusters).look(),
+        |cell| SectorVisitType::of(cell.planetoids, &cell.clusters).look(),
     )
 }
 
@@ -734,7 +671,7 @@ pub(crate) fn manage_map_chart(
     }
     runtime.chart_cells.clone_from(&cells);
     for coord in cells {
-        let look = map_cell_look(chart.cell(coord).map(|cell| cell.clusters.as_slice()));
+        let look = map_cell_look(chart.cell(coord));
         let parts = painter.cell(
             &mut materials,
             &theme,

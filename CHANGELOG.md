@@ -231,15 +231,16 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine.
 - Map Sectors draws stations in their relation tone and one job mark per sector with jobs you hold; the mark selects its sector. Wreck, `JOB-n` and `STN-1 (3)` marks go.
 - Map Sectors: a sector pick reads its coordinates, class and Distance and lists the jobs you hold there. With nothing picked the panel is empty: the Objectives and Relation blocks go.
-- Map Sectors fills a visited sector as Planets, Asteroids or Sparse in stronger tones. The Local/Sectors key hint keeps one width, so the hints beside it stay put.
+- Map Sectors fills a visited sector as Planets (two or more), Asteroids or Sparse in stronger tones. The Local/Sectors key hint keeps one width.
+- Map: a planet, and a sector of Planets on Sectors and the Load preview, is violet, apart from an Ally's blue.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A sector, beacon or far station shows its icon.
-- Map: a body a held job marks reads `JOB-n` and heads its detail with the job and its Target. A sector's job rows read the code and open Jobs; Show on map lights the row.
+- Map: a body a held job marks reads `JOB-n` and heads its detail with the job and its Target. A sector's job rows read the code; Show on map lights the row.
 - Map Reframe (T) clears the pick and centres the ship or station you control at the opening zoom. Before, it centred the pick.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
-- The Load preview's chart marks stations and one unlabelled job mark per sector, like Map Sectors. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
+- The Load preview's chart fills and marks sectors like Map Sectors, with one unlabelled job mark per sector. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
 - Ships pane: one table of every ship you own or hire, the one you fly once as PLAYER, with Station, Job and State selects. Docked, the station's ships for hire end the list. Info shows a ship's hull.
 - Ships pane: Job picks Mine, Trade, Patrol, Idle or Fleet. Your fleet ship works at the nearest owned station; Idle docks there. A hire has only Fleet. Order picks Follow or Hold.
 - Ships pane: a trader sets its station's Trade targets, empty when the station is bought. Add item opens a ten-row scrolling search of items with icons. A removed item is never traded.

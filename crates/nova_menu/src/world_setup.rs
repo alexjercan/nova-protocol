@@ -29,7 +29,7 @@ use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::{SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
-    chart_cell_tone, chart_cluster_color, chart_station_color, ChartSceneCell, ChartSceneMark,
+    chart_cell_look, chart_cluster_color, chart_station_color, ChartSceneCell, ChartSceneMark,
     ChartSceneMarkType, ChartSceneView, CHART_YOU_COLOR,
 };
 use nova_interface::prelude::{category_color, icon_node, InterfaceIcons};
@@ -1534,7 +1534,7 @@ fn update_seed_chart_legend(commands: &mut Commands, legend: Entity, view: &Char
         if view
             .cells
             .iter()
-            .any(|cell| chart_cell_tone(&cell.clusters) == Some(cluster))
+            .any(|cell| cell.look == chart_cell_look(Some(&[cluster])))
         {
             entries.push((cluster.label(), chart_cluster_color(cluster), false));
         }
@@ -1613,7 +1613,7 @@ fn seed_chart(
                     .iter()
                     .map(|(at, clusters)| ChartSceneCell {
                         at: *at,
-                        clusters: clusters.clone(),
+                        look: chart_cell_look(Some(clusters)),
                     })
                     .collect(),
                 marks: described

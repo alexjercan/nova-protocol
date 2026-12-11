@@ -19,7 +19,9 @@ use nova_gameplay::prelude::{
     StationVisits, TraderMarket, WorldClock,
 };
 use nova_ship::prelude::{DockedShip, DockingConnection, SensorContacts};
-use nova_world::prelude::{CurrentSector, SectorClusterTypes, SectorRoot, WorldConfig};
+use nova_world::prelude::{
+    CurrentSector, SectorClusterTypes, SectorPlanetoids, SectorRoot, WorldConfig,
+};
 
 use crate::NovaLayeredWorld;
 
@@ -87,14 +89,14 @@ pub(crate) fn clear_chart(
     }
 }
 
-/// Record the cell the player stands in, with its cluster types, once
-/// its root is live. A cell the player crosses before its root spawns is
-/// recorded on the first frame the root stands while the player is still in
-/// it. A cell outside the world's extent is empty space, never charted.
+/// Record the cell the player stands in, with its cluster types and planetoid
+/// count, once its root is live. A cell the player crosses before its root
+/// spawns is recorded on the first frame the root stands while the player is
+/// still in it. A cell outside the world's extent is empty space, never charted.
 pub(crate) fn chart_visited_cell(
     current: Res<CurrentSector>,
     config: Res<WorldConfig<NovaLayeredWorld>>,
-    roots: Query<(&SectorRoot, &SectorClusterTypes)>,
+    roots: Query<(&SectorRoot, &SectorClusterTypes, &SectorPlanetoids)>,
     clock: Res<WorldClock>,
     mut chart: ResMut<Chart>,
 ) {
@@ -102,14 +104,14 @@ pub(crate) fn chart_visited_cell(
     if chart.has_visited(coord) || !config.generator.extent().contains(coord) {
         return;
     }
-    let Some((_, clusters)) = roots.iter().find(|(root, _)| root.0 == coord) else {
+    let Some((_, clusters, planetoids)) = roots.iter().find(|(root, ..)| root.0 == coord) else {
         return;
     };
     info!(
-        "nova_world_base: the chart records {coord} with clusters {:?}",
-        clusters.0
+        "nova_world_base: the chart records {coord} with clusters {:?} and {} planetoids",
+        clusters.0, planetoids.0
     );
-    chart.visit(coord, clusters.0.clone(), clock.play_seconds);
+    chart.visit(coord, clusters.0.clone(), planetoids.0, clock.play_seconds);
 }
 
 /// Record every generated station and derelict hull the player's sensors

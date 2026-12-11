@@ -1242,6 +1242,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_events::prelude::GeneratedBodyId,
         nova_world::prelude::SectorRoot,
         nova_world::prelude::SectorClusterTypes,
+        nova_world::prelude::SectorPlanetoids,
         nova_scenario::prelude::ScenarioHandlerIndex,
         nova_scenario::prelude::PlanetRenderBody,
         nova_scenario::prelude::AsteroidField,

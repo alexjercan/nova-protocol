@@ -23,6 +23,7 @@ use nova_events::{
     units::prelude::*,
 };
 use nova_gameplay::prelude::*;
+use nova_hud::prelude::CHART_PLANET_COLOR;
 use nova_ship::prelude::{BodyRadius, HullEnvelopeRadius};
 use nova_ui::theme::UiColorType;
 
@@ -50,19 +51,6 @@ pub enum MapContactKind {
 }
 
 impl MapContactKind {
-    /// The kind word the detail panel's head tag prints.
-    pub fn label(self) -> &'static str {
-        match self {
-            MapContactKind::OwnShip => "Own ship",
-            MapContactKind::Ally => "Ally",
-            MapContactKind::Enemy => "Enemy",
-            MapContactKind::Objective => "Objective",
-            MapContactKind::Terrain => "Terrain",
-            MapContactKind::Neutral => "Neutral",
-            MapContactKind::Planet => "Planet",
-        }
-    }
-
     /// The theme colour a contact of this kind reads in: its blip icon, its
     /// legend entry and its contact panel.
     pub(crate) fn color(self) -> UiColorType {
@@ -71,9 +59,8 @@ impl MapContactKind {
             MapContactKind::Ally => UiColorType::Info,
             MapContactKind::Enemy => UiColorType::Danger,
             MapContactKind::Objective => UiColorType::Accent,
-            MapContactKind::Terrain | MapContactKind::Neutral | MapContactKind::Planet => {
-                UiColorType::TextSecondary
-            }
+            MapContactKind::Terrain | MapContactKind::Neutral => UiColorType::TextSecondary,
+            MapContactKind::Planet => CHART_PLANET_COLOR,
         }
     }
 
@@ -135,8 +122,8 @@ pub struct MapContact {
     /// What the contact is.
     pub kind: MapContactKind,
     /// How the contact stands to the player apart from any objective: the
-    /// kind it reads once its marker and its jobs are gone. A job head's
-    /// Target row tags it.
+    /// kind it reads once its marker and its jobs are gone. The detail's
+    /// `Wreck` tag takes its tone.
     pub(crate) relation: MapContactKind,
     /// What the contact is drawn as.
     pub(crate) body: BodyIconType,

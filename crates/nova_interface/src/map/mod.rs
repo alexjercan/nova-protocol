@@ -84,10 +84,7 @@ pub mod prelude {
     pub use super::{
         chart::{map_sectors_cell_point, map_sectors_cells, stack_chart_labels},
         contacts::{MapContactKind, MapContacts},
-        detail::{
-            MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_MARK_JOBS, MAP_MARK_JOB_OPEN_PREFIX,
-            MAP_MARK_JOB_PREFIX,
-        },
+        detail::{MAP_DETAIL_ICON_PREFIX, MAP_DETAIL_WELL, MAP_MARK_JOBS, MAP_MARK_JOB_PREFIX},
         map_radius_default, map_radius_max, map_ring_radii, map_spread,
         picture::MAP_PICTURE_CAMERA,
         MAP_RADIUS_MIN,

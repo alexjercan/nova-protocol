@@ -217,7 +217,7 @@ fn stage_the_factions(world: &mut World) {
         world.init_resource::<Chart>();
     }
     let mut chart = world.resource_mut::<Chart>();
-    chart.visit(SectorCoord::ORIGIN, vec![ClusterType::AsteroidRich], now);
+    chart.visit(SectorCoord::ORIGIN, vec![ClusterType::AsteroidRich], 0, now);
     for (id, name, owned, civilization) in [
         (SHOP_ID, "SHOP", false, Some(cast.keeper)),
         (HOME_ID, "HOME", true, None),

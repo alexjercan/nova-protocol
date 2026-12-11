@@ -4,35 +4,32 @@
 //! name), an image well under it (a still of the picked body, or the pick's
 //! icon at the mask's own size when it has no live body to film,
 //! [`picture_body`]) and a few key values: Distance for every pick. No pick
-//! reads a Relation. A neutralized or derelict hull's head adds a `Wreck` tag,
-//! a job's target included. A
-//! Sectors cell heads with its coordinates and its class
-//! ([`SectorVisitType`]), or Not visited, reads its Distance, and lists the
-//! jobs the player holds there (kind icon, `JOB-n` and job, Assigned or
-//! Done, and a Jobs verb that picks the job). The Map holds no
-//! diplomacy verb and no link to another page beyond a job row's Jobs verb.
+//! reads a relation. A neutralized or derelict hull's head adds a `Wreck` tag
+//! in its relation tone, a job's target included. A Sectors cell heads with
+//! its coordinates and its class ([`SectorVisitType`]), or Not visited, reads
+//! its Distance, and lists the jobs the player holds there (kind icon,
+//! `JOB-n` and job, Assigned or Done). The body holds no verb and no link to
+//! another page.
 //!
 //! A body a held job marks heads with the job, the first by accept order
 //! ([`body_jobs`]): `JOB-n`, its title, its kind and Assigned or Done; the
-//! body moves to a Target row with its relation tag, and the job adds its
-//! Reward and where it hands in. With nothing picked the body is empty in
-//! either view.
+//! body's name moves to a Target row, and the job adds its Reward and where
+//! it hands in. With nothing picked the body is empty in either view.
 //!
 //! The sim is paused while the interface shows, so every value is static:
 //! the body is respawned only when what it reads differs ([`PickView`]).
 //!
 //! Touch this module when changing what the detail panel shows for a pick.
 
-use bevy::{prelude::*, ui_widgets::Activate};
+use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::prelude::*;
-use nova_sound::prelude::{SoundBank, UiSfx};
+use nova_hud::prelude::SectorVisitType;
 use nova_ui::{
     prelude::{
-        block, block_header, cell_icon, cell_title, detail_head, detail_sub, image_well, metrics,
-        spawn_kv, state_chip, table_cell, table_row, tag, text, value_unit, ButtonSpec,
-        CellInkType, ColumnWidthType, ImageWellType, Selected, StateChipType, TableColumn,
-        TextRole, VerbGate,
+        block, block_header, cell_icon, cell_title, detail_head, detail_sub, image_well, spawn_kv,
+        state_chip, table_cell, table_row, tag, value_unit, CellInkType, ColumnWidthType,
+        ImageWellType, Selected, StateChipType, TableColumn,
     },
     theme::UiColorType,
 };
@@ -40,24 +37,19 @@ use nova_ui::{
 use super::{app::*, contacts::*, *};
 use crate::{
     icons::{icon_node, BodyIconType, ChartIconType, InterfaceIcons, JobIconType},
-    jobs::{hand_in_name, JobsPickType, JobsRuntime},
-    pane::{gated_verb, InterfacePaneType},
+    jobs::hand_in_name,
 };
 
 /// The job table's columns of a Sectors cell: the kind icon and the job,
-/// the state, the verb.
-const STACK_COLUMNS: [TableColumn; 3] = [
+/// the state.
+const STACK_COLUMNS: [TableColumn; 2] = [
     TableColumn::new("", ColumnWidthType::Share(1.0)),
-    TableColumn::new("", ColumnWidthType::Px(88.0)),
-    TableColumn::new("", ColumnWidthType::Px(64.0)).end(),
+    TableColumn::new("", ColumnWidthType::Px(88.0)).end(),
 ];
 
 /// Side of the icon that leads a pick's head, in logical px.
 const MAP_HEAD_ICON_PX: f32 = 16.0;
 
-/// The `Name` prefix of the Jobs verb of a Sectors cell's job row:
-/// `MapMarkJobOpen-0`.
-pub const MAP_MARK_JOB_OPEN_PREFIX: &str = "MapMarkJobOpen-";
 /// The `Name` prefix of a Sectors cell's job row: `MapMarkJob-0`.
 pub const MAP_MARK_JOB_PREFIX: &str = "MapMarkJob-";
 /// The `Name` of a Sectors cell's job table.
@@ -68,14 +60,8 @@ pub const MAP_DETAIL_ICON_PREFIX: &str = "MapDetailIcon";
 /// The `Name` of a pick's image well, under its head.
 pub const MAP_DETAIL_WELL: &str = "MapDetailWell";
 
-/// One key value of a pick.
-#[derive(Clone, Debug, PartialEq)]
-enum FactValueType {
-    /// A figure and its unit.
-    Figure(String, &'static str),
-    /// A job's target: the body's name and its relation tag.
-    Target(String, &'static str, UiColorType),
-}
+/// One key value of a pick: its label, its figure and the figure's unit.
+type Fact = (&'static str, String, &'static str);
 
 /// The icon that leads a pick's head: the one its Local blip or its
 /// Sectors label draws.
@@ -102,7 +88,6 @@ impl PickIconType {
 /// One held job of a Sectors cell.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct MarkJobRowView {
-    id: JobId,
     icon: JobIconType,
     /// `JOB-n  title`.
     title: String,
@@ -123,7 +108,7 @@ pub(crate) struct PickView {
     /// hull ([`MapContact::wreck`]).
     wreck: Option<UiColorType>,
     chip: Option<(&'static str, StateChipType)>,
-    facts: Vec<(&'static str, FactValueType)>,
+    facts: Vec<Fact>,
     /// A Sectors cell's held jobs; empty for any other pick.
     jobs: Vec<MarkJobRowView>,
     /// The live body the image well films; none: the well shows the icon.
@@ -186,20 +171,20 @@ fn sector_text(cell: SectorCoord) -> String {
 
 /// The Distance key value of every pick, split into the figure and its
 /// unit: `shown` is the shared distance policy's `128.40 km`.
-fn distance_fact(shown: String) -> (&'static str, FactValueType) {
-    let value = match shown.split_once(' ') {
-        Some((figure, "km")) => FactValueType::Figure(figure.to_string(), "km"),
-        Some((figure, "m")) => FactValueType::Figure(figure.to_string(), "m"),
-        _ => FactValueType::Figure(shown, ""),
+fn distance_fact(shown: String) -> Fact {
+    let (figure, unit) = match shown.split_once(' ') {
+        Some((figure, "km")) => (figure.to_string(), "km"),
+        Some((figure, "m")) => (figure.to_string(), "m"),
+        _ => (shown, ""),
     };
-    ("Distance", value)
+    ("Distance", figure, unit)
 }
 
 impl DetailFacts<'_> {
     /// The Distance of a thing in `cell`, at `at` when it is known live,
     /// else at the cell's centre; none while the player or the cell edge is
     /// unknown.
-    fn distance(&self, cell: SectorCoord, at: Option<Vec3>) -> Vec<(&'static str, FactValueType)> {
+    fn distance(&self, cell: SectorCoord, at: Option<Vec3>) -> Vec<Fact> {
         let (Some(from), Some(edge)) = (self.from, self.edge) else {
             return Vec::new();
         };
@@ -249,12 +234,12 @@ impl DetailFacts<'_> {
 
     /// A Sectors cell's pick: its coordinates, its class or Not visited, its
     /// Distance, and every job the player holds there, each reading its
-    /// `JOB-n` with a Jobs verb that picks it.
+    /// `JOB-n`.
     fn cell(&self, cell: SectorCoord) -> PickView {
         let class = self
             .chart
             .cell(cell)
-            .map(|visited| SectorVisitType::of(&visited.clusters));
+            .map(|visited| SectorVisitType::of(visited.planetoids, &visited.clusters));
         let jobs = self
             .stacks
             .iter()
@@ -262,7 +247,6 @@ impl DetailFacts<'_> {
             .map_or(&[][..], |stack| &stack.jobs)
             .iter()
             .map(|job| MarkJobRowView {
-                id: job.id.clone(),
                 icon: JobIconType::of(&job.kind),
                 title: format!("{}  {}", self.code(&job.id), job_title(job, self.items)),
                 state: held_state(self.jobs, job, self.hold),
@@ -307,14 +291,7 @@ impl DetailFacts<'_> {
                 wreck: None,
                 chip: Some(held_state(self.jobs, job, self.hold)),
                 facts: vec![
-                    (
-                        "Target",
-                        FactValueType::Target(
-                            contact.name.clone(),
-                            contact.relation.label(),
-                            contact.relation.color(),
-                        ),
-                    ),
+                    ("Target", contact.name.clone(), ""),
                     distance_fact(contact.range_text()),
                 ],
                 jobs: Vec::new(),
@@ -339,13 +316,12 @@ impl DetailFacts<'_> {
             view.name.clone_from(&contact.name);
         }
         if let Some(job) = held.first() {
-            view.facts.push((
-                "Reward",
-                FactValueType::Figure(cr_digits(job.reward.total_cr().into()), "cr"),
-            ));
+            view.facts
+                .push(("Reward", cr_digits(job.reward.total_cr().into()), "cr"));
             view.facts.push((
                 "Hand in at",
-                FactValueType::Figure(hand_in_name(self.chart, self.encounters, job), ""),
+                hand_in_name(self.chart, self.encounters, job),
+                "",
             ));
         }
         view
@@ -508,27 +484,8 @@ fn spawn_pick(
             ..default()
         })
         .with_children(|list| {
-            for (label, value) in &pick.facts {
-                match value {
-                    FactValueType::Figure(figure, unit) => {
-                        spawn_kv(list, label, value_unit(figure.clone(), unit));
-                    }
-                    FactValueType::Target(name, word, tone) => {
-                        spawn_kv(
-                            list,
-                            label,
-                            (
-                                Node {
-                                    flex_direction: FlexDirection::Row,
-                                    align_items: AlignItems::Center,
-                                    column_gap: px(metrics::GAP),
-                                    ..default()
-                                },
-                                children![text(name, TextRole::Value), tag(word, *tone),],
-                            ),
-                        );
-                    }
-                }
+            for (label, figure, unit) in &pick.facts {
+                spawn_kv(list, label, value_unit(figure.clone(), unit));
             }
         });
     if !pick.jobs.is_empty() {
@@ -543,18 +500,8 @@ fn spawn_pick(
     }
 }
 
-/// The Jobs page, with `job` picked when it names one.
-fn open_jobs(job: Option<&JobId>, pane: &mut InterfacePaneType, jobs: &mut JobsRuntime) {
-    if let Some(job) = job {
-        jobs.picked = Some(JobsPickType::Job(job.clone()));
-    }
-    *pane = InterfacePaneType::Jobs;
-}
-
 /// One held job of a Sectors cell, [`MAP_MARK_JOB_PREFIX`]`<index>`: its kind icon
-/// and title, its state and a Jobs verb that picks it,
-/// [`MAP_MARK_JOB_OPEN_PREFIX`]`<index>`. The row itself takes no press;
-/// Show on map's row is lit.
+/// and title, and its state. The row takes no press; Show on map's row is lit.
 fn spawn_mark_job_row(
     block: &mut ChildSpawnerCommands,
     index: usize,
@@ -579,26 +526,5 @@ fn spawn_mark_job_row(
         cells
             .spawn(table_cell(&STACK_COLUMNS[1]))
             .with_child(state_chip(row.state.0, row.state.1));
-        cells
-            .spawn(table_cell(&STACK_COLUMNS[2]))
-            .with_children(|cell| {
-                let job = row.id.clone();
-                gated_verb(
-                    cell,
-                    format!("{MAP_MARK_JOB_OPEN_PREFIX}{index}"),
-                    ButtonSpec::row("Jobs"),
-                    VerbGate::Ready,
-                )
-                .observe(
-                    move |_activate: On<Activate>,
-                          mut pane: ResMut<InterfacePaneType>,
-                          mut jobs: ResMut<JobsRuntime>,
-                          bank: Option<Res<SoundBank<UiSfx>>>,
-                          mut commands: Commands| {
-                        open_jobs(Some(&job), &mut pane, &mut jobs);
-                        play_menu_select(&mut commands, bank.as_deref());
-                    },
-                );
-            });
     });
 }
