@@ -1,8 +1,7 @@
 //! The Stations pane's detail panel: an owned station's hub, or the docked
 //! station the player does not own, and their verbs.
 
-use bevy::{prelude::*, ui::InteractionDisabled, ui_widgets::Activate};
-use nova_events::prelude::GeneratedBodyId;
+use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{prelude::*, theme::UiColorType};
@@ -24,6 +23,7 @@ use crate::{
     rename::{rename_title, RenamePlaceType},
     research::{percent_text, stat_word},
     ships::{mass_text, raise, tonnes, ShipJobFilterType, ShipsRuntime},
+    slot_buy::spawn_add_slot_row,
 };
 
 /// The name prefix of the Credits amount row's parts.
@@ -34,7 +34,8 @@ pub const STATIONS_IN: &str = "StationsIn";
 pub const STATIONS_OUT: &str = "StationsOut";
 /// The name of the Production block's Show in Production.
 pub const STATIONS_SHOW_PRODUCTION: &str = "StationsShowProduction";
-/// The name of the Production table's `+` row, which buys the next slot.
+/// The name of the Production table's `+` row, which arms the buy of the
+/// next slot, then buys it.
 pub const STATIONS_BUY_SLOT: &str = "StationsBuySlot";
 /// The name of the Inventory block's Show in Inventory.
 pub const STATIONS_SHOW_INVENTORY: &str = "StationsShowInventory";
@@ -56,7 +57,8 @@ const FILL_BAR_W: f32 = 90.0;
 const HEAD_NAME_W: f32 = 320.0;
 
 /// The Production rows' columns: slot, recipe, state, a Blocked slot's
-/// cause. The `+` row puts the next slot's price in State.
+/// cause. The `+` row puts the next slot's price in State, and its ask in
+/// the last.
 const PRODUCTION_COLUMNS: &[TableColumn] = &[
     TableColumn::new("#", ColumnWidthType::Px(22.0)),
     TableColumn::new("Recipe", ColumnWidthType::Share(1.0)),
@@ -439,61 +441,17 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                     });
                 });
             }
-            if let Some(price) = view.next_slot_cr {
-                spawn_buy_slot_row(table, view, station.clone(), price);
+            if let Some(add) = &view.add_slot {
+                spawn_add_slot_row(
+                    table,
+                    (InterfacePaneType::Stations, STATIONS_BUY_SLOT.to_string()),
+                    (cols, false),
+                    add,
+                    view.slot_armed,
+                );
             }
         });
     });
-}
-
-/// The `+` row: the next slot's number and its price, which one press buys.
-/// A price the player cannot pay is red, and the row is dim and takes no
-/// press.
-fn spawn_buy_slot_row(
-    table: &mut ChildSpawnerCommands,
-    view: &OwnedView,
-    station: GeneratedBodyId,
-    price: u32,
-) {
-    let cols = PRODUCTION_COLUMNS;
-    let short = view.player_cr < price;
-    let mut entity = table.spawn((Name::new(STATIONS_BUY_SLOT), table_row()));
-    entity.with_children(|cells| {
-        cells
-            .spawn(table_cell(&cols[0]))
-            .with_child(cell_text("+", CellInkType::Body));
-        cells.spawn(table_cell(&cols[1])).with_child(cell_text(
-            format!("Buy slot {}", view.slots.len() + 1),
-            CellInkType::Body,
-        ));
-        cells
-            .spawn(table_cell(&cols[2]))
-            .with_child(value_unit_toned(
-                cr_digits(u64::from(price)),
-                "cr",
-                if short {
-                    UiColorType::Danger
-                } else {
-                    UiColorType::TextBody
-                },
-            ));
-        cells.spawn(table_cell(&cols[3]));
-    });
-    if short {
-        entity.insert((TableRow { muted: true }, InteractionDisabled));
-        return;
-    }
-    entity.observe(
-        move |_activate: On<Activate>,
-              mut writer: MessageWriter<StationLedgerCommand>,
-              cue: Click| {
-            writer.write(StationLedgerCommand::BuySlot {
-                station: station.clone(),
-                price_cr: price,
-            });
-            click(cue);
-        },
-    );
 }
 
 /// Inventory: the cargo fill and the heaviest stacks.

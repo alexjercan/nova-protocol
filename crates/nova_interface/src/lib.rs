@@ -29,6 +29,7 @@
 //! | `ships` | The Ships pane: every ship the player owns or hires, and the docked station's offers. |
 //! | `stations` | The Stations pane: the docked station and every owned station's books. |
 //! | `production` | The Production pane: every production slot of every owned station. |
+//! | `slot_buy` | The two-press buy of a station's next production slot. |
 //! | `research` | The Research pane: one owned station's research tree and queue. |
 //! | `factions` | The Factions pane: every met civilization and the Ceasefire. |
 //! | `deals` | The docked station's deals the Ships and Stations panes raise, and their handlers. |
@@ -54,6 +55,7 @@ pub mod rename;
 pub mod research;
 pub mod sector_notice;
 pub mod ships;
+pub mod slot_buy;
 pub mod stations;
 pub mod terminal;
 
@@ -95,6 +97,7 @@ pub mod prelude {
         research::prelude::*,
         sector_notice::{post_sector_crossing_notice, sector_notice, SectorNoticePlugin},
         ships::prelude::*,
+        slot_buy::prelude::*,
         stations::prelude::*,
         terminal::prelude::*,
         viewer::{orbit_eye, zoom_radius, OrbitGesture},
@@ -265,6 +268,7 @@ impl Plugin for InterfacePlugin {
         app.add_plugins(jobs::JobsPanePlugin);
         app.add_plugins(deals::StationDealsPlugin);
         app.add_plugins(ships::ShipsPanePlugin);
+        app.add_plugins(slot_buy::SlotBuyPlugin);
         app.add_plugins(stations::StationsPanePlugin);
         app.add_plugins(production::ProductionPanePlugin);
         app.add_plugins(research::ResearchPanePlugin);

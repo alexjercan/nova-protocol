@@ -98,22 +98,6 @@ pub(crate) struct SlotRun {
 /// and the output has no room.
 pub(crate) const HOLD_FULL: &str = "Cargo full";
 
-/// The table's add-slot row of one owned station: the slot it buys next at
-/// the price [`StationLedgerCommand::BuySlot`] charges, and whether the
-/// player's balance covers that price.
-///
-/// [`StationLedgerCommand::BuySlot`]: nova_world_base::prelude::StationLedgerCommand::BuySlot
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct AddSlotRow {
-    pub(crate) station: GeneratedBodyId,
-    /// The station's name.
-    pub(crate) name: String,
-    /// The slot it buys, from 0.
-    pub(crate) slot: usize,
-    pub(crate) price_cr: u32,
-    pub(crate) affordable: bool,
-}
-
 /// One owned station as the rows read it.
 pub(crate) struct StationSlots<'a> {
     pub(crate) id: &'a GeneratedBodyId,
@@ -293,7 +277,7 @@ pub(crate) struct SlotDetail {
 /// detail.
 impl StationsReads<'_, '_> {
     /// Every owned station's slots, live or frozen, in station order.
-    fn station_slots(&self) -> Vec<StationSlots<'_>> {
+    pub(crate) fn station_slots(&self) -> Vec<StationSlots<'_>> {
         self.ledgers
             .as_deref()
             .into_iter()
@@ -307,31 +291,6 @@ impl StationsReads<'_, '_> {
                     set: station.set,
                     levels: station.levels,
                     ledger,
-                })
-            })
-            .collect()
-    }
-
-    /// The add-slot row of every owned station, in station order. A
-    /// station whose next price does not fit in a `u32` of credits has
-    /// none, as on the Stations page; so does every station without the
-    /// price table.
-    pub(crate) fn add_slot_rows(&self) -> Vec<AddSlotRow> {
-        let Some(table) = self.table.as_deref() else {
-            return Vec::new();
-        };
-        let player_cr = self.player_cr();
-        self.station_slots()
-            .into_iter()
-            .filter_map(|station| {
-                let slot = station.ledger.slots.len();
-                let price_cr = table.0.stations.next_slot_price_cr(slot)?;
-                Some(AddSlotRow {
-                    station: station.id.clone(),
-                    name: station.name,
-                    slot,
-                    price_cr,
-                    affordable: player_cr >= price_cr,
                 })
             })
             .collect()

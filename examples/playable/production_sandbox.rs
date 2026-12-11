@@ -30,13 +30,13 @@
 //!    OUTPOST's slot: its table lists Iron plate and no Steel, which a T1
 //!    station cannot make;
 //! 4. on the Stations tab HOME's Production block lists the slots, Show in
-//!    Production comes back with HOME's slots only, and the `+` row buys
-//!    slot 4 on one press and stays up for slot 5 at 35,000 cr;
-//! 5. in Production the `+` row under HOME's slots arms the buy of slot 5:
-//!    the row shows a check and an X, and nothing is spent. The X, `Esc` or
-//!    any other button cancels it; the check, or a second press on the `+`
-//!    row, buys the slot. While your balance is short of the price the row is
-//!    dim and takes no press.
+//!    Production comes back with HOME's slots only, and the `+` row arms
+//!    the buy of slot 4: the row shows a check and an X, and nothing is
+//!    spent. The X, `Esc` or any other button cancels it; the check, or a
+//!    second press on the `+` row, buys the slot. While your balance is short
+//!    of the price the row is dim and takes no press;
+//! 5. in Production the `+` row under HOME's slots buys the next slot the
+//!    same way.
 //!
 //! ```text
 //! nix develop --command cargo run --example production_sandbox --features debug
@@ -55,9 +55,13 @@
 //! Torpedo with its missing Steel, Empty slot 3 and the `+` row at slot 4's
 //! price, and shoots `production-stations.png`; with the balance one credit
 //! short it checks that the `+` row takes no press and shoots
-//! `production-stations-short.png`; with the balance back it buys HOME's
-//! fourth slot from the `+` row and checks that the `+` row stays up for the
-//! fifth at the list's last step on. In Production it clicks HOME's `+` row
+//! `production-stations-short.png`. With the balance back it presses the
+//! `+` row and checks that the press spends nothing and puts the check and
+//! the X in the row (`production-stations-armed.png`); the X, `Esc` and a
+//! balance one credit short each cancel the buy with nothing spent. Then it
+//! arms again and buys HOME's fourth slot with the check, once at its quote,
+//! and checks that the `+` row stays up for the fifth at the list's last
+//! step on. In Production it clicks HOME's `+` row
 //! and checks that it arms the buy, spends nothing and puts the check and the
 //! X in the row, with no buy in the detail (`production-buy-armed.png`). It
 //! cancels with the X, arms again and cancels with `Esc`, arms again and
@@ -231,11 +235,11 @@ mod smoke {
         nova_interface::{
             pane::InterfacePaneType,
             production::prelude::{
-                ProductionRuntime, SlotKey, PRODUCTION_ADD_SLOT_PREFIX, PRODUCTION_BUY_CANCEL,
-                PRODUCTION_BUY_CONFIRM, PRODUCTION_DETAIL, PRODUCTION_HEAD_STATE,
-                PRODUCTION_RECIPE_NAME, PRODUCTION_RECIPE_ROW_PREFIX, PRODUCTION_ROW_PREFIX,
-                PRODUCTION_STATE_PREFIX, PRODUCTION_STOP, PRODUCTION_TABLE,
+                ProductionRuntime, SlotKey, PRODUCTION_ADD_SLOT_PREFIX, PRODUCTION_DETAIL,
+                PRODUCTION_HEAD_STATE, PRODUCTION_RECIPE_NAME, PRODUCTION_RECIPE_ROW_PREFIX,
+                PRODUCTION_ROW_PREFIX, PRODUCTION_STATE_PREFIX, PRODUCTION_STOP, PRODUCTION_TABLE,
             },
+            slot_buy::prelude::{SLOT_BUY_CANCEL, SLOT_BUY_CONFIRM},
             stations::prelude::{
                 StationPickType, StationsRuntime, STATIONS_BUY_SLOT, STATIONS_DETAIL,
                 STATIONS_SHOW_PRODUCTION,
@@ -266,6 +270,7 @@ mod smoke {
     const PICKER_PHOSPHOR_SHOT: &str = "production-picker.png";
     const ARMED_SHOT: &str = "production-buy-armed.png";
     const STATIONS_SHOT: &str = "production-stations.png";
+    const STATIONS_ARMED_SHOT: &str = "production-stations-armed.png";
     const STATIONS_SHORT_SHOT: &str = "production-stations-short.png";
     /// The longer recipe the head round runs in HOME's empty slot, by name
     /// and by id.
@@ -350,6 +355,16 @@ mod smoke {
             }
         }
         out
+    }
+
+    /// The price of the slot after `slots` slots.
+    fn slot_price(world: &World, slots: usize) -> u32 {
+        world
+            .resource::<GamePriceTable>()
+            .0
+            .stations
+            .next_slot_price_cr(slots)
+            .expect("production_sandbox: the next slot has a price")
     }
 
     /// Set the player's balance to `credits_cr`.
@@ -489,28 +504,30 @@ mod smoke {
             "production_sandbox: the double press spends the quote once"
         );
         assert!(
-            rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
+            rows_named(world, SLOT_BUY_CONFIRM).is_empty(),
             "production_sandbox: the buy leaves nothing armed"
         );
         info!("production_sandbox: PASS a double press on + buys one slot at {quote_cr} cr");
     }
 
-    /// The armed `+` row bought nothing: HOME keeps four slots and the held
-    /// balance, the row holds the check and the X, and the detail shows no
-    /// buy.
-    fn assert_the_armed_buy(world: &mut World) {
+    /// `what` bought nothing: HOME keeps `slots` slots and the player the
+    /// held balance.
+    fn assert_nothing_bought(world: &mut World, slots: usize, what: &str) {
         assert_eq!(
             books(world, HOME_ID).map(|books| books.slots.len()),
-            Some(4),
-            "production_sandbox: the first press on + buys nothing"
+            Some(slots),
+            "production_sandbox: {what} buys nothing"
         );
         assert_eq!(
             ships_stations_void::player_credits(world),
             world.resource::<HeldCredits>().0,
-            "production_sandbox: the first press on + spends nothing"
+            "production_sandbox: {what} spends nothing"
         );
-        let row = add_row();
-        for control in [PRODUCTION_BUY_CONFIRM, PRODUCTION_BUY_CANCEL] {
+    }
+
+    /// The check and the X of an armed buy are in the row named `row`.
+    fn assert_the_ask_is_in(world: &mut World, row: &str) {
+        for control in [SLOT_BUY_CONFIRM, SLOT_BUY_CANCEL] {
             let entity = world
                 .query::<(Entity, &Name)>()
                 .iter(world)
@@ -527,6 +544,13 @@ mod smoke {
             });
             assert!(in_the_row, "production_sandbox: {control} is in {row}");
         }
+    }
+
+    /// The armed `+` row bought nothing, the row holds the check and the X,
+    /// and the detail shows no buy.
+    fn assert_the_armed_buy(world: &mut World) {
+        assert_nothing_bought(world, 4, "the first press on +");
+        assert_the_ask_is_in(world, &add_row());
         let detail = texts_under(world, PRODUCTION_DETAIL);
         for word in ["Price", "You have", "35,000", "Confirm", "Cancel"] {
             assert!(
@@ -1113,13 +1137,7 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 let credits_cr = ships_stations_void::player_credits(world);
                 world.insert_resource(HeldCredits(credits_cr));
-                let price = world
-                    .resource::<GamePriceTable>()
-                    .0
-                    .stations
-                    .next_slot_price_cr(3)
-                    .expect("production_sandbox: slot 4 has a price");
-                set_player_credits(world, price - 1);
+                set_player_credits(world, slot_price(world, 3) - 1);
             })
             .until(when(|world| {
                 world
@@ -1160,12 +1178,137 @@ mod smoke {
             .step("production sandbox: settle the Hardware theme")
             .until(frames(THEME_FRAMES))
             .add()
+            .step("production sandbox: hold the balance before the Stations arm")
+            .on_enter(|world: &mut World| {
+                let credits_cr = ships_stations_void::player_credits(world);
+                world.insert_resource(HeldCredits(credits_cr));
+            })
+            .until(frames(1))
+            .add()
             .click_named(
-                "production sandbox: buy HOME's fourth slot",
+                "production sandbox: arm the Stations + row",
                 STATIONS_BUY_SLOT,
+                ui_node_present(SLOT_BUY_CONFIRM),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the armed Stations + row")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the armed Stations + row and shoot")
+            .on_enter(|world: &mut World| {
+                assert_nothing_bought(world, 3, "the first press on the Stations +");
+                assert_the_ask_is_in(world, STATIONS_BUY_SLOT);
+                shoot(world, STATIONS_ARMED_SHOT);
+            })
+            .until(shot_written(STATIONS_ARMED_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+            .click_named(
+                "production sandbox: cancel the Stations buy with its X",
+                SLOT_BUY_CANCEL,
+                nova_autopilot::prelude::not(ui_node_present(SLOT_BUY_CONFIRM)),
+                BEAT_SECS,
+            )
+            .step("production sandbox: settle the Stations X")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the Stations X")
+            .on_enter(|world: &mut World| assert_nothing_bought(world, 3, "the Stations X"))
+            .until(frames(1))
+            .add()
+            .click_named(
+                "production sandbox: arm the Stations + row for Esc",
+                STATIONS_BUY_SLOT,
+                ui_node_present(SLOT_BUY_CONFIRM),
+                BEAT_SECS,
+            )
+            .step("production sandbox: Esc cancels the Stations buy")
+            .on_enter(press_key(KeyCode::Escape))
+            .until(nova_autopilot::prelude::not(ui_node_present(
+                SLOT_BUY_CONFIRM,
+            )))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: let the Stations Esc up")
+            .on_enter(release_key(KeyCode::Escape))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the Stations Esc")
+            .on_enter(|world: &mut World| {
+                assert_nothing_bought(world, 3, "Esc in Stations");
+                assert!(
+                    live(world, STATIONS_BUY_SLOT),
+                    "production_sandbox: Esc keeps the Stations pane open"
+                );
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "production sandbox: arm the Stations + row for a short balance",
+                STATIONS_BUY_SLOT,
+                ui_node_present(SLOT_BUY_CONFIRM),
+                BEAT_SECS,
+            )
+            .step("production sandbox: a short balance cancels the Stations buy")
+            .on_enter(|world: &mut World| set_player_credits(world, slot_price(world, 3) - 1))
+            .until(nova_autopilot::prelude::not(ui_node_present(
+                SLOT_BUY_CONFIRM,
+            )))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("production sandbox: set the balance back after the short arm")
+            .on_enter(|world: &mut World| {
+                assert_eq!(
+                    ships_stations_void::player_credits(world),
+                    slot_price(world, 3) - 1,
+                    "production_sandbox: a short balance spends nothing"
+                );
+                let held = world.resource::<HeldCredits>().0;
+                set_player_credits(world, held);
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("production sandbox: check the short balance")
+            .on_enter(|world: &mut World| {
+                assert_nothing_bought(world, 3, "a short balance");
+                assert!(
+                    rows_named(world, SLOT_BUY_CONFIRM).is_empty(),
+                    "production_sandbox: the balance back arms nothing"
+                );
+                info!(
+                    "production_sandbox: PASS the X, Esc and a short balance cancel the \
+                     Stations buy and spend nothing"
+                );
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "production sandbox: arm the Stations + row again",
+                STATIONS_BUY_SLOT,
+                ui_node_present(SLOT_BUY_CONFIRM),
+                BEAT_SECS,
+            )
+            .click_named(
+                "production sandbox: buy HOME's fourth slot with the Stations check",
+                SLOT_BUY_CONFIRM,
                 when(|world| books(world, HOME_ID).is_some_and(|books| books.slots.len() == 4)),
                 BEAT_SECS,
             )
+            .step("production sandbox: check the one debit")
+            .on_enter(|world: &mut World| {
+                let held = world
+                    .remove_resource::<HeldCredits>()
+                    .expect("production_sandbox: the balance was held");
+                let quote_cr = slot_price(world, 3);
+                assert_eq!(
+                    ships_stations_void::player_credits(world),
+                    held.0 - quote_cr,
+                    "production_sandbox: the Stations check spends the quote once"
+                );
+                info!("production_sandbox: PASS the Stations check buys one slot at {quote_cr} cr");
+            })
+            .until(frames(1))
+            .add()
             .step("production sandbox: the + row stays past the list")
             .until(ui_node_present(STATIONS_BUY_SLOT))
             .deadline(BEAT_SECS)
@@ -1216,7 +1359,7 @@ mod smoke {
             .click_named(
                 "production sandbox: arm HOME's + row",
                 &add_row(),
-                ui_node_present(PRODUCTION_BUY_CONFIRM),
+                ui_node_present(SLOT_BUY_CONFIRM),
                 BEAT_SECS,
             )
             .step("production sandbox: settle the armed buy")
@@ -1232,8 +1375,8 @@ mod smoke {
             .add()
             .click_named(
                 "production sandbox: cancel the armed buy with its X",
-                PRODUCTION_BUY_CANCEL,
-                nova_autopilot::prelude::not(ui_node_present(PRODUCTION_BUY_CONFIRM)),
+                SLOT_BUY_CANCEL,
+                nova_autopilot::prelude::not(ui_node_present(SLOT_BUY_CONFIRM)),
                 BEAT_SECS,
             )
             .step("production sandbox: settle the X")
@@ -1255,7 +1398,7 @@ mod smoke {
                     "production_sandbox: the X spends nothing"
                 );
                 assert!(
-                    rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
+                    rows_named(world, SLOT_BUY_CONFIRM).is_empty(),
                     "production_sandbox: the X disarms the buy"
                 );
                 info!(
@@ -1267,7 +1410,7 @@ mod smoke {
             .click_named(
                 "production sandbox: arm HOME's + row for Esc",
                 &add_row(),
-                ui_node_present(PRODUCTION_BUY_CONFIRM),
+                ui_node_present(SLOT_BUY_CONFIRM),
                 BEAT_SECS,
             )
             .step("production sandbox: settle the arm for Esc")
@@ -1276,7 +1419,7 @@ mod smoke {
             .step("production sandbox: Esc cancels the armed buy")
             .on_enter(press_key(KeyCode::Escape))
             .until(nova_autopilot::prelude::not(ui_node_present(
-                PRODUCTION_BUY_CONFIRM,
+                SLOT_BUY_CONFIRM,
             )))
             .deadline(BEAT_SECS)
             .add()
@@ -1292,7 +1435,7 @@ mod smoke {
                     "production_sandbox: Esc buys nothing"
                 );
                 assert!(
-                    rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
+                    rows_named(world, SLOT_BUY_CONFIRM).is_empty(),
                     "production_sandbox: Esc takes the check down"
                 );
                 info!("production_sandbox: PASS Esc cancels an armed slot buy and spends nothing");
@@ -1302,7 +1445,7 @@ mod smoke {
             .click_named(
                 "production sandbox: arm HOME's + row again",
                 &add_row(),
-                ui_node_present(PRODUCTION_BUY_CONFIRM),
+                ui_node_present(SLOT_BUY_CONFIRM),
                 BEAT_SECS,
             )
             .step("production sandbox: settle the third arm")
@@ -1310,7 +1453,7 @@ mod smoke {
             .add()
             .click_named(
                 "production sandbox: buy the slot with the check",
-                PRODUCTION_BUY_CONFIRM,
+                SLOT_BUY_CONFIRM,
                 when(|world| books(world, HOME_ID).is_some_and(|books| books.slots.len() == 5)),
                 BEAT_SECS,
             )
@@ -1321,7 +1464,7 @@ mod smoke {
             .step("production sandbox: check the bought slot")
             .on_enter(|world: &mut World| {
                 assert!(
-                    rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty(),
+                    rows_named(world, SLOT_BUY_CONFIRM).is_empty(),
                     "production_sandbox: the check disarms the buy"
                 );
                 assert_eq!(
@@ -1335,12 +1478,7 @@ mod smoke {
             .add()
             .step("production sandbox: quote HOME's sixth slot")
             .on_enter(|world: &mut World| {
-                let quote_cr = world
-                    .resource::<GamePriceTable>()
-                    .0
-                    .stations
-                    .next_slot_price_cr(5)
-                    .expect("production_sandbox: slot 6 has a price");
+                let quote_cr = slot_price(world, 5);
                 let cursor = world
                     .resource::<Messages<StationLedgerCommand>>()
                     .get_cursor_current();
@@ -1365,7 +1503,7 @@ mod smoke {
                     2 => {
                         info!(
                             "production_sandbox: the second press lands with the check {}",
-                            if rows_named(world, PRODUCTION_BUY_CONFIRM).is_empty() {
+                            if rows_named(world, SLOT_BUY_CONFIRM).is_empty() {
                                 "not up"
                             } else {
                                 "up"

@@ -139,7 +139,8 @@ fn home_view() -> OwnedView {
         ships: Vec::new(),
         slots: Vec::new(),
         production_bonuses: Vec::new(),
-        next_slot_cr: None,
+        add_slot: None,
+        slot_armed: false,
         switch: None,
     }
 }

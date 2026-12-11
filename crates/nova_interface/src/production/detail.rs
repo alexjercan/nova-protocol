@@ -1,8 +1,7 @@
 //! The Production pane's detail panel: the picked slot's head on two fixed
 //! tracks (recipe, state), then its Recipe block: the recipe table on an
 //! empty slot, or the recipe's name and Stop on a slot that runs one, above
-//! the slot's recipe card. Also the buy of a station's next slot, which the
-//! accept of an armed `+` row runs.
+//! the slot's recipe card.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -10,10 +9,8 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
-use super::{ProductionRuntime, SlotDetail, SlotKey, SlotRun};
-use crate::{
-    icons::InterfaceIcons, inventory::category_color, pane::gated_verb, stations::StationsReads,
-};
+use super::{SlotDetail, SlotKey, SlotRun};
+use crate::{icons::InterfaceIcons, inventory::category_color, pane::gated_verb};
 
 /// The name prefix of a row of the detail's recipe table; the recipe id
 /// follows.
@@ -25,11 +22,6 @@ pub const PRODUCTION_RECIPE_NAME: &str = "ProductionRecipeName";
 pub const PRODUCTION_STOP: &str = "ProductionStop";
 /// The name of the detail head's state cell.
 pub const PRODUCTION_HEAD_STATE: &str = "ProductionHeadState";
-/// The name of the accept in an armed `+` row, the press that buys.
-pub const PRODUCTION_BUY_CONFIRM: &str = "ProductionBuyConfirm";
-/// The name of the X in an armed `+` row, which disarms the buy.
-pub const PRODUCTION_BUY_CANCEL: &str = "ProductionBuyCancel";
-
 /// The head's state track: wider than the widest state chip, its pip and
 /// `Running` or `Blocked`, so no chip sizes its track. The chip ends at the
 /// track's right edge.
@@ -122,55 +114,6 @@ pub(crate) fn spawn_detail(
             .and_modify(|mut node| node.justify_self = JustifySelf::End);
     });
     spawn_recipe(panel, view, run, icons);
-}
-
-/// Confirm buys the armed slot ([`buy_armed_slot`]).
-pub(crate) fn on_buy_slot_confirm(
-    _activate: On<Activate>,
-    reads: StationsReads,
-    mut runtime: ResMut<ProductionRuntime>,
-    mut writer: MessageWriter<StationLedgerCommand>,
-    bank: Option<Res<SoundBank<UiSfx>>>,
-    mut commands: Commands,
-) {
-    buy_armed_slot(
-        &reads,
-        &mut runtime,
-        &mut writer,
-        bank.as_deref(),
-        &mut commands,
-    );
-}
-
-/// Buy the armed slot, for Confirm and for a second press on the armed `+`
-/// row alike: read the station's `+` row again and raise
-/// [`StationLedgerCommand::BuySlot`] at the armed price only while it reads
-/// as armed, the same slot at the same price that the balance covers; else
-/// buy nothing and buzz. Either way the buy disarms. The ledger refuses the
-/// buy if the price changes before it applies.
-pub(crate) fn buy_armed_slot(
-    reads: &StationsReads,
-    runtime: &mut ProductionRuntime,
-    writer: &mut MessageWriter<StationLedgerCommand>,
-    bank: Option<&SoundBank<UiSfx>>,
-    commands: &mut Commands,
-) {
-    let Some(armed) = runtime.armed.take() else {
-        return;
-    };
-    let live = reads
-        .add_slot_rows()
-        .into_iter()
-        .find(|add| add.station == armed.station);
-    if armed.affordable && live.as_ref() == Some(&armed) {
-        writer.write(StationLedgerCommand::BuySlot {
-            station: armed.station,
-            price_cr: armed.price_cr,
-        });
-        play_menu_select(commands, bank);
-    } else {
-        play_menu_deny(commands, bank);
-    }
 }
 
 /// Recipe: on an empty slot the recipe table alone; on a slot that runs a

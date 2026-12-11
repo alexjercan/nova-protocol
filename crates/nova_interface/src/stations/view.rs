@@ -18,6 +18,7 @@ use crate::{
     deals::{station_gate, StationDock, StationSale},
     production::{slot_rows, SlotRow, StationSlots},
     ships::{ShipRow, ShipRowKindType, ShipsReads},
+    slot_buy::AddSlotRow,
 };
 
 /// What a list row stands for.
@@ -71,9 +72,11 @@ pub(crate) struct OwnedView {
     /// research at it, its own and the player's, non-zero only:
     /// [`ResearchStatType::CraftTime`], then [`ResearchStatType::AmmoTime`].
     pub(crate) production_bonuses: Vec<(ResearchStatType, i32)>,
-    /// The price of its next slot; `None` once it does not fit in a `u32`
-    /// of credits.
-    pub(crate) next_slot_cr: Option<u32>,
+    /// Its `+` row; `None` once its next price does not fit in a `u32` of
+    /// credits.
+    pub(crate) add_slot: Option<AddSlotRow>,
+    /// The `+` row was pressed once and asks.
+    pub(crate) slot_armed: bool,
 }
 
 /// The docked station the player does not own.
@@ -285,7 +288,8 @@ impl StationsReads<'_, '_> {
             .map_or(0.0, |clock| clock.play_seconds)
     }
 
-    /// The detail of `pick`.
+    /// The detail of `pick`, its Buy station or its `+` row asking while
+    /// `confirming`.
     pub(crate) fn detail(
         &self,
         pick: Option<&StationPickType>,
@@ -298,13 +302,18 @@ impl StationsReads<'_, '_> {
                 .docked_view(confirming)
                 .map_or(DetailView::Empty, |view| DetailView::Docked(Box::new(view))),
             Some(StationPickType::Owned(id)) => self
-                .owned_view(id, ships)
+                .owned_view(id, ships, confirming)
                 .map_or(DetailView::Empty, |view| DetailView::Owned(Box::new(view))),
         }
     }
 
     /// The detail of the owned station `id`.
-    fn owned_view(&self, id: &GeneratedBodyId, ships: &[ShipRow]) -> Option<OwnedView> {
+    fn owned_view(
+        &self,
+        id: &GeneratedBodyId,
+        ships: &[ShipRow],
+        confirming: bool,
+    ) -> Option<OwnedView> {
         let items = self.items.as_deref()?;
         let station = self.owned_station(id)?;
         let unopened;
@@ -355,10 +364,6 @@ impl StationsReads<'_, '_> {
                 .filter(|(_, percent)| *percent != 0)
                 .collect()
         });
-        let next_slot_cr = self
-            .table
-            .as_deref()
-            .and_then(|table| table.0.stations.next_slot_price_cr(ledger.slots.len()));
         let player_cr = self.player_cr();
         let docked = self
             .docked()
@@ -384,7 +389,8 @@ impl StationsReads<'_, '_> {
                 .collect(),
             slots,
             production_bonuses,
-            next_slot_cr,
+            add_slot: self.add_slot_row(id),
+            slot_armed: confirming,
         })
     }
 

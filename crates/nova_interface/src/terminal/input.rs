@@ -32,8 +32,8 @@ use crate::{
     hull::{HullRuntime, HullSubjectType, HullViewSubject, HullViewType},
     jobs::JobsRuntime,
     pane::InterfacePaneType,
-    production::ProductionRuntime,
     ships::close_hull_info,
+    slot_buy::SlotBuyRuntime,
 };
 
 /// Whether either Control key is down. The prompt reads it to tell a readline
@@ -51,13 +51,20 @@ pub(crate) struct InterfaceLevels<'w> {
     jobs: Option<ResMut<'w, JobsRuntime>>,
     subject: Option<Res<'w, HullViewSubject>>,
     deals: Option<ResMut<'w, DealsRuntime>>,
-    production: Option<ResMut<'w, ProductionRuntime>>,
+    slot_buy: Option<ResMut<'w, SlotBuyRuntime>>,
 }
 
 impl InterfaceLevels<'_> {
     /// Whether an armed rebind capture keeps the key.
     fn rebind_armed(&self) -> bool {
         self.ship.as_ref().is_some_and(|ship| ship.rebind_armed())
+    }
+
+    /// Disarm a slot buy armed in `pane`. Returns whether one was.
+    fn disarm_slot_buy(&mut self, pane: InterfacePaneType) -> bool {
+        self.slot_buy
+            .as_mut()
+            .is_some_and(|slot_buy| slot_buy.disarm(pane))
     }
 
     /// Leave the innermost level the open pane has: a part in hand, the
@@ -96,14 +103,13 @@ impl InterfaceLevels<'_> {
                 false
             }
             InterfacePaneType::Jobs => self.jobs.as_mut().is_some_and(|jobs| jobs.clear_ask()),
-            InterfacePaneType::Stations => self
-                .deals
-                .as_mut()
-                .is_some_and(|deals| std::mem::take(&mut deals.confirm_buy)),
-            InterfacePaneType::Production => self
-                .production
-                .as_mut()
-                .is_some_and(|production| production.armed.take().is_some()),
+            InterfacePaneType::Stations => {
+                self.deals
+                    .as_mut()
+                    .is_some_and(|deals| std::mem::take(&mut deals.confirm_buy))
+                    || self.disarm_slot_buy(pane)
+            }
+            InterfacePaneType::Production => self.disarm_slot_buy(pane),
             InterfacePaneType::Map
             | InterfacePaneType::Inventory
             | InterfacePaneType::Ships

@@ -27,10 +27,11 @@
 //!   each research bonus that changes a slot's batch time. Show in
 //!   Production opens the Production pane on the station's slots, where a slot's recipe is picked. The `+` row
 //!   under the slots buys one more at the price table's next price from the
-//!   player ship's balance ([`StationLedgerCommand::BuySlot`]), from
-//!   anywhere, with no limit on the count; it disables with its price red
-//!   while the player is short and hides once the price does not fit in a
-//!   `u32` of credits.
+//!   player ship's balance, from anywhere, with no limit on the count: one
+//!   press arms the buy and a second buys, as in the Production pane
+//!   ([`slot_buy`](crate::slot_buy)). It disables with its price red while
+//!   the player is short and hides once the price does not fit in a `u32` of
+//!   credits.
 //! - Inventory: the cargo fill and the heaviest stacks; Show in Inventory
 //!   opens the Inventory pane while docked there.
 //! - Ships: each of its workers with its state and fee per run; Show in
@@ -79,6 +80,7 @@ use crate::{
     pane::{interface_shown, InterfacePaneType},
     rename::{editing, RenameEdits, RenamePlaceType},
     ships::close_pane_popups,
+    slot_buy::SlotBuyRuntime,
     terminal::NovaOsCloseTransition,
 };
 
@@ -206,7 +208,7 @@ pub(crate) fn update_stations_view(
     mut commands: Commands,
     reads: StationsReads,
     mut runtime: ResMut<StationsRuntime>,
-    deals: Res<DealsRuntime>,
+    (deals, mut slot_buy): (Res<DealsRuntime>, ResMut<SlotBuyRuntime>),
     icons: Res<InterfaceIcons>,
     (pause, close, pane): (
         Res<State<PauseStates>>,
@@ -224,7 +226,10 @@ pub(crate) fn update_stations_view(
 ) {
     let open = interface_shown(&pause, &close) && *pane == InterfacePaneType::Stations;
     let Ok(head) = q_parts.p0().single() else {
+        // A pane switch or a close despawns the body before this runs, so
+        // an armed slot buy disarms here.
         *was_open = false;
+        slot_buy.keep(InterfacePaneType::Stations, &[]);
         runtime.view = StationsView::default();
         return;
     };
@@ -253,7 +258,18 @@ pub(crate) fn update_stations_view(
     }
     *was_open = open;
     runtime.picked.clone_from(&picked);
-    let detail = reads.detail(picked.as_ref(), &ships, deals.confirm_buy);
+    // A slot buy armed for a slot, a price or a balance that no longer
+    // holds, or for a station no longer picked, disarms.
+    let add_slot = match &picked {
+        Some(StationPickType::Owned(id)) if open => reads.add_slot_row(id),
+        _ => None,
+    };
+    slot_buy.keep(InterfacePaneType::Stations, add_slot.as_slice());
+    let confirming = match &picked {
+        Some(StationPickType::Owned(_)) => slot_buy.armed_in(InterfacePaneType::Stations).is_some(),
+        _ => deals.confirm_buy,
+    };
+    let detail = reads.detail(picked.as_ref(), &ships, confirming);
     let listed = (rows, picked);
     if runtime.view.rows.as_ref() != Some(&listed) {
         if let Ok(list) = q_parts.p1().single() {
