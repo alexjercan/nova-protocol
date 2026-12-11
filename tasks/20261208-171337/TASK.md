@@ -1,6 +1,6 @@
 # Balance public station capacity and ore turnover
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 50
 - TAGS: v0.19.0
 
@@ -28,3 +28,16 @@
 ## Done when
 
 A reviewable report identifies the first and repeat-trip limits, compares the matched cases, and recommends a specific balance change or no change. Record limits and review the recommendation before changing shipped defaults.
+
+## Outcome
+
+Research only; the owner accepted the report. No shipped value changed.
+At seed 6, three matched full ore trips paid:
+
+| Arm | Trip 1 | Trip 2 | Trip 3 |
+| --- | --- | --- | --- |
+| Reference | 350 cr | 175 cr | 0 cr, `NoRoom` |
+| Cap, at current capacity | 350 cr | 175 cr | 175 cr |
+
+In the cap arm the miner stayed docked with 500 Water Ice. Recommendation: test
+a demand-aware sortie before any tuning. Slower mining is exploratory only.

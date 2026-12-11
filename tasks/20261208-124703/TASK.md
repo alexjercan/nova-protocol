@@ -1,6 +1,6 @@
 # Simplify Jobs boards, hand-in actions, and Map links
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 90
 - TAGS: v0.19.0
 
@@ -48,17 +48,16 @@
 Evidence: `crates/nova_gameplay/src/jobs.rs` (`JobType`, posting goods,
 requirements); `crates/nova_authoring/src/base_content/start_roles.rs`
 (start roles and job mixes); `crates/nova_scenario/src/objects/start_role.rs`
-(goal filters). The Type column currently reads `JobType::name()`, also used
-by scenario event filters. If approved, change display labels only; preserve
-`JobType` variants, event kind strings, authored IDs, eligibility and rewards.
+(goal filters). The Type column reads `JobType::display_name()`; scenario event
+filters read `JobType::name()`.
 
 The naming review is complete. Local report: `/tmp/claude-1000/n646/report/index.html`.
 It proposes Delivery, Salvage, Escort, Distress, Bounty, and Supply;
 Recover is the alternative if Salvage should remain specific to Strip.
 Transport's goal counts Escort, but its starting hull cannot accept it.
 The report uses authored draw weights, not a census of generated boards.
-The owner approved these display names. Implementation is queued; scenario
-kind strings, durable IDs and save data must stay unchanged.
+The owner approved these display names. Local commit `df09b30ac` delivers them
+and is verified. Scenario kind strings, durable IDs and save data are unchanged.
 
 ## Accepted interaction proof
 
@@ -68,7 +67,7 @@ station, plus a disabled Accept refusal hover. Local commit `11fddb55b`
 contains the UI change. The isolated fixture staged distinct destinations
 that normal posting rules would not produce in that form. It proves link
 routing, not that such an offer can occur. The `Cargo too small` refusal
-hover was not captured. The approved display labels are not implemented yet.
+hover was not captured.
 
 ## Follow-up: job balance after Research
 
@@ -86,6 +85,9 @@ The owner approved the split in `/tmp/claude-1000/n660/report/index.html`:
 check whether the player is capable of doing the job separately from whether
 its requested goods are obtainable. This confirms the split, not the exact
 research, fitted equipment, faction, stock or recipe rules for either check.
+
+Open gate: the owner must approve the exact rules for both checks. This
+balance work has not started.
 
 ## Done when
 

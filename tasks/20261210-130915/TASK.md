@@ -1,6 +1,6 @@
 # Standardize price and action button layouts
 
-- STATUS: OPEN
+- STATUS: CLOSED
 - PRIORITY: 0
 - TAGS: backlog
 
@@ -24,3 +24,14 @@
 - Approved paid-action layouts are consistent across the audited panes.
 - Isolated screenshots and focused checks show ordinary, confirm, and
   insufficient-funds states, including a narrow layout.
+
+## Outcome
+
+Local commit `9338c6101` delivers the approved pay line and the owner accepted
+it. `/tmp/claude-1000/n682/pay-line-682.html` has real-input ordinary, confirm,
+short-of-credits and narrow states. Limits:
+
+- At 640 px and 150% scale, a price of seven or more digits is cut.
+- Refusal tags, the waived fee, the free Hull Craft and a Rebuild that waits
+  for a job have no frame.
+- Hardware theme covers Hire confirm, Buy confirm and Place only.
