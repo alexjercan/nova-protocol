@@ -14,14 +14,14 @@
 //! Try: Accept an offer, close the interface with TAB, undock, open TAB >
 //! Jobs: Available lists no row, and the held row's claim is gone, a station
 //! mark in its place that reads where it hands in on hover and opens the
-//! Map's chart view on that station. A job about a body has a Map button too:
-//! it opens the chart view on the body's cell, which lists the jobs held
-//! there. A procurement hands in at once: dock again and press the claim, the
-//! goods leave the hold, the payout sound plays, the balance in the pane head
-//! counts up to the reward with `+<reward>` beside it, and after TAB the HUD
-//! notice reads `JOB-1 PAID <reward> CR`. A located job
-//! (recover, escort, distress, neutralize) has no claim until the world
-//! marks it done: fly to the mark, do the work and come back. The
+//! Map's chart view on that station. Each job has a Map button too: it opens
+//! the chart view on the cell of the job's body, or of the posting station
+//! for a procurement, which lists the jobs held there. A procurement hands in
+//! at once: dock again and press the claim, the goods leave the hold, the
+//! payout sound plays, the balance in the pane head counts up to the reward
+//! with `+<reward>` beside it, and after TAB the HUD notice reads `JOB-1 PAID
+//! <reward> CR`. A located job (recover, escort, distress, neutralize) has no
+//! claim until the world marks it done: fly to the mark, do the work and come back. The
 //! diagnostics panel (`F3`) lists the board with each job's task and state,
 //! the jobs held and completed, and the balance.
 //!

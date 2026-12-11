@@ -31,12 +31,12 @@
 //! Map box, the row's verb, then the X's box, each [`ICON_BUTTON_PX`] wide.
 //!
 //! - Map, a sector mark with the hover `Show on map`, on an offer or a held
-//!   job about a body: the wreck, the hauler, the caller or the hull
-//!   ([`Job::located_body`]). It opens the Map's Sectors view on the cell
-//!   that body was generated in, the cell selected ([`MapRuntime::chart_show`]),
-//!   and lights a held job's row there ([`MapRuntime::chart_job`]). A
-//!   procurement, an offer whose target is gone and a goal step have no
-//!   Map: none has a body to find.
+//!   job. It opens the Map's Sectors view on the cell the Map marks the job
+//!   in ([`job_cell`]): the cell of the wreck, the hauler, the caller or the
+//!   hull, or of the posting station for a procurement. The cell is selected
+//!   ([`MapRuntime::chart_show`]) and a held job's row lit there
+//!   ([`MapRuntime::chart_job`]). An offer whose target is gone and a goal
+//!   step have no Map.
 //! - Accept, a check, on an offer: no hover while it works; while refused,
 //!   why, such as `Needs a docking section` or `Cargo too small: needs 120 kg,
 //!   has 100 kg`. Disabled while the hull lacks a part, tagged `GONE` when
@@ -57,13 +57,12 @@
 //!   while its reward would overflow the balance. A paid step reads when it
 //!   was paid, muted.
 //! - The X: on a board offer, the paid Drop, hover `Discard <fee> cr`; on
-//!   the hail offer, Decline, and on a held job, Drop, each hover `Costs 0
-//!   cr`.
+//!   the hail offer, Decline, and on a held job, Drop, both free, hover
+//!   `Discard`.
 //!
-//! A board offer's paid Drop asks with Back in Accept's place and Confirm in
+//! A Drop asks with Back in the verb's place and Confirm, the X lit red, in
 //! the X's, under the pointer that pressed the X; Back puts the X back in
-//! the same place. A held job's Drop asks with Confirm in Hand in's place
-//! and Back in the X's.
+//! the same place. Each step is a press of its own: the ask is a new button.
 //!
 //! A goal step's Hand in raises a [`GoalHandInCommand`];
 //! [`apply_goal_hand_ins`] plans it with [`plan_goal_hand_in`], pays the
@@ -82,13 +81,12 @@
 //! payout cue in place of the click, and the pane head counts the balance
 //! up with the gain beside it ([`BalanceCountUp`]).
 //!
-//! Drop asks first and picks its row. Back then takes Drop's box, so the
-//! second press of a double click lands on it, and Confirm, the X lit red,
-//! stands before it. Picking another row or Escape cancels the ask. On a
-//! held job, Confirm raises a [`JobDropCommand`], and [`apply_job_commands`]
-//! drops the job ([`Jobs::drop`]) with no payout, whatever station it is
-//! docked at, and takes out the bodies its accept put in the world, as a
-//! loss does. A drop of a job no longer held is refused with the deny sound.
+//! Drop asks first and picks its row. Picking another row or Escape cancels
+//! the ask. On a held job, Confirm raises a [`JobDropCommand`], and
+//! [`apply_job_commands`] drops the job ([`Jobs::drop`]) with no payout,
+//! whatever station it is docked at, and takes out the bodies its accept put
+//! in the world, as a loss does. A drop of a job no longer held is refused
+//! with the deny sound.
 //!
 //! On a board offer, docked at its issuing station, Drop costs the fee
 //! ([`JOB_OFFER_REFRESH_FEE_CR`]) and swaps the offer for a fresh one: it is
@@ -142,7 +140,7 @@ use self::page::spawn_sections;
 use crate::{
     hull::{StationSite, StationSiteType},
     icons::{InterfaceIcons, JobIconType},
-    map::{MapChartMarkType, MapRuntime},
+    map::{job_cell, MapChartMarkType, MapRuntime},
     pane::{ActionCue, ActionOutcomeType, BalanceCountUp, InterfacePaneType},
 };
 
@@ -196,9 +194,9 @@ pub const JOB_DROP_PREFIX: &str = "JobDrop-";
 /// The `Name` prefix of a board offer's paid Drop icon: `JobRefresh-<row>`,
 /// the Available row's index. It asks.
 pub const JOB_REFRESH_PREFIX: &str = "JobRefresh-";
-/// The `Name` of the Back that takes Drop's box in the asking row.
+/// The `Name` of the Back that takes the verb's box in the asking row.
 pub const JOB_ASK_BACK: &str = "JobAskBack";
-/// The `Name` of the Confirm before Back in the asking row.
+/// The `Name` of the Confirm that takes the X's box in the asking row.
 pub const JOB_ASK_CONFIRM: &str = "JobAskConfirm";
 /// The `Name` of the hail offer row's Decline icon.
 pub const JOB_HAIL_DECLINE: &str = "JobHailDecline";
@@ -472,12 +470,6 @@ fn ago_text(seconds: f64) -> String {
     }
 }
 
-/// The cell a row's Map opens on: the cell the body the job is about was
-/// generated in. None for a procurement, which is about no body.
-fn objective_cell(job: &Job) -> Option<SectorCoord> {
-    job.located_body().map(|body| body.origin)
-}
-
 /// How Accept answers a refused accept: hidden where the offer cannot be
 /// taken, tagged when its target is gone. The second value is the hover of
 /// an Accept that shows: the refusal.
@@ -558,8 +550,8 @@ pub(crate) struct AvailableRow {
     /// no window: a full bar and [`NO_WINDOW_TEXT`].
     pub(crate) time_left: (f32, String),
     pub(crate) reward_cr: u64,
-    /// The cell the row's Map opens on ([`objective_cell`]); none for a
-    /// procurement and while the target is gone.
+    /// The cell the row's Map opens on ([`job_cell`]); none while the target
+    /// is gone.
     pub(crate) objective: Option<SectorCoord>,
     /// The gate of the row's Accept.
     pub(crate) accept: VerbGate,
@@ -624,9 +616,8 @@ pub(crate) struct AssignedRow {
     /// Progress cell's hover. Empty with none.
     pub(crate) sources: String,
     pub(crate) reward_cr: u64,
-    /// The cell the row's Map opens on ([`objective_cell`]); none for a
-    /// procurement.
-    pub(crate) objective: Option<SectorCoord>,
+    /// The cell the row's Map opens on ([`job_cell`]).
+    pub(crate) objective: SectorCoord,
     /// The verb box: the claim, the hand-in station or the refusal.
     pub(crate) hand_in: HandInSlotType,
     /// A hail job: its Hand in answers the caller it is docked with.
@@ -758,15 +749,14 @@ impl SectionsView {
     }
 }
 
-/// The hover of a held job's Drop and the hail offer's Decline: the
-/// credits the press costs, which is `0` for both.
-pub(crate) fn cost_hint(cost_cr: u64) -> String {
-    format!("Costs {} cr", cr_digits(cost_cr))
-}
-
-/// The hover of a board offer's paid Drop and its Confirm: the fee.
-pub(crate) fn discard_hint() -> String {
-    format!("Discard {} cr", cr_digits(JOB_OFFER_REFRESH_FEE_CR.into()))
+/// The hover of a row's X and its Confirm: `Discard`, with the price when
+/// the press costs one. A held job's Drop and the hail offer's Decline are
+/// free; a board offer's paid Drop costs [`JOB_OFFER_REFRESH_FEE_CR`].
+pub(crate) fn discard_hint(cost_cr: u32) -> String {
+    match cost_cr {
+        0 => "Discard".to_string(),
+        cost_cr => format!("Discard {} cr", cr_digits(cost_cr.into())),
+    }
 }
 
 /// The most of an item the sources list for a short job.
@@ -1017,8 +1007,8 @@ fn update_jobs_pane(
                 title: job.title(&items),
                 time_left: left.clone(),
                 reward_cr: job.reward.total_cr().into(),
-                objective: objective_cell(job)
-                    .filter(|_| job.spawns_target() || target_standing(job, &q_targets)),
+                objective: (job.spawns_target() || target_standing(job, &q_targets))
+                    .then(|| job_cell(job)),
                 accept: accept.0.clone(),
                 accept_hint: accept.1.clone(),
                 drop: if hail {
@@ -1088,7 +1078,7 @@ fn update_jobs_pane(
                 short: have < need && job.item_ids().next().is_some(),
                 sources: sources(job, done),
                 reward_cr: job.reward.total_cr().into(),
-                objective: objective_cell(job),
+                objective: job_cell(job),
                 hand_in: if hail {
                     hail_hand_in(job)
                 } else {

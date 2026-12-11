@@ -4,19 +4,18 @@
 
 use bevy::prelude::*;
 use nova_events::prelude::SectorCoord;
-use nova_gameplay::prelude::{cr_digits, JobId};
+use nova_gameplay::prelude::{cr_digits, JobId, JOB_OFFER_REFRESH_FEE_CR};
 use nova_ui::{prelude::*, theme::UiColorType};
 
 use super::{
-    cost_hint, discard_hint, on_goal_hand_in_button, on_hail_decline, on_job_button,
-    on_job_drop_button, on_job_refresh_button, on_job_row, on_show_on_map, AssignedRow,
-    AvailableRow, GoalHandInButton, GoalStepRow, GoalStepStateType, GoalView, HailDeclineButton,
-    HandInSlotType, JobActionButton, JobAskStepType, JobDropButton, JobListType, JobRefreshButton,
-    JobRow, JobShowOnMap, JobsPickType, SectionsView, GOAL_HAND_IN, JOBS_ASSIGNED,
-    JOBS_ASSIGNED_ROW_PREFIX, JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL,
-    JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX, JOB_ASK_BACK, JOB_ASK_CONFIRM, JOB_DROP_PREFIX,
-    JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX, JOB_HAND_IN_PREFIX, JOB_MAP_PREFIX,
-    JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
+    discard_hint, on_goal_hand_in_button, on_hail_decline, on_job_button, on_job_drop_button,
+    on_job_refresh_button, on_job_row, on_show_on_map, AssignedRow, AvailableRow, GoalHandInButton,
+    GoalStepRow, GoalStepStateType, GoalView, HailDeclineButton, HandInSlotType, JobActionButton,
+    JobAskStepType, JobDropButton, JobListType, JobRefreshButton, JobRow, JobShowOnMap,
+    JobsPickType, SectionsView, GOAL_HAND_IN, JOBS_ASSIGNED, JOBS_ASSIGNED_ROW_PREFIX,
+    JOBS_AVAILABLE, JOBS_AVAILABLE_ROW_PREFIX, JOBS_GOAL, JOBS_GOAL_STEP_PREFIX, JOB_ACCEPT_PREFIX,
+    JOB_ASK_BACK, JOB_ASK_CONFIRM, JOB_DROP_PREFIX, JOB_HAIL_DECLINE, JOB_HAND_IN_AT_PREFIX,
+    JOB_HAND_IN_PREFIX, JOB_MAP_PREFIX, JOB_OFFER_MAP_PREFIX, JOB_REFRESH_PREFIX,
 };
 use crate::{
     icons::{ChartIconType, InterfaceIcons},
@@ -294,11 +293,10 @@ fn spawn_objective_map(
 
 /// An Available row's verbs after its Map: Accept, then the X in its box.
 /// Accept's hover is its refusal, none while it works. The X is the hail
-/// offer's Decline, at one press, or a board offer's paid Drop, which asks:
-/// Back takes Accept's place and Confirm the X's box, so a second press
-/// where the first one was confirms. A paid Drop that cannot happen here,
-/// such as on a visit posting, is not spawned, and its box stays empty so
-/// every Accept stands in one column.
+/// offer's Decline, at one press, or a board offer's paid Drop, which asks
+/// ([`spawn_confirm`]). A paid Drop that cannot happen here, such as on a
+/// visit posting, is not spawned, and its box stays empty so every Accept
+/// stands in one column.
 fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &AvailableRow) {
     let id = &row.id;
     let step = |step| JobRefreshButton {
@@ -310,7 +308,7 @@ fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Av
         cell.spawn(icon_box()).with_children(|slot| {
             spawn_confirm(
                 slot,
-                discard_hint(),
+                discard_hint(JOB_OFFER_REFRESH_FEE_CR),
                 row.drop.clone(),
                 step(JobAskStepType::Confirm),
             )
@@ -341,7 +339,7 @@ fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Av
         if row.hail {
             slot.spawn((
                 Name::new(JOB_HAIL_DECLINE),
-                icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost_hint(0)),
+                icon_button(IconButtonType::Delete, CLOSE_GLYPH, discard_hint(0)),
                 ButtonCueType::Owned,
                 row.drop.clone(),
                 HailDeclineButton,
@@ -350,7 +348,11 @@ fn spawn_available_verbs(cell: &mut ChildSpawnerCommands, index: usize, row: &Av
         } else if row.drop != VerbGate::Hidden {
             slot.spawn((
                 Name::new(format!("{JOB_REFRESH_PREFIX}{index}")),
-                icon_button(IconButtonType::Delete, CLOSE_GLYPH, discard_hint()),
+                icon_button(
+                    IconButtonType::Delete,
+                    CLOSE_GLYPH,
+                    discard_hint(JOB_OFFER_REFRESH_FEE_CR),
+                ),
                 ButtonCueType::Owned,
                 row.drop.clone(),
                 step(JobAskStepType::Ask),
@@ -378,8 +380,8 @@ fn spawn_refusal(cell: &mut ChildSpawnerCommands, word: &str, hint: &str) {
 
 /// An Assigned row's verbs after its Map: the hand-in box, then the X,
 /// Drop, in its box. The hand-in box is the claim, the hand-in station's
-/// mark or the refusal's tag, or empty ([`HandInSlotType`]). Drop asks:
-/// Confirm takes the hand-in box's place and Back the X's box.
+/// mark or the refusal's tag, or empty ([`HandInSlotType`]). Drop asks
+/// ([`spawn_confirm`]).
 fn spawn_assigned_verbs(
     cell: &mut ChildSpawnerCommands,
     index: usize,
@@ -390,15 +392,8 @@ fn spawn_assigned_verbs(
         step,
         id: row.id.clone(),
     };
-    let cost = cost_hint(0);
     if row.asking {
-        spawn_confirm(
-            cell,
-            cost.clone(),
-            VerbGate::Ready,
-            step(JobAskStepType::Confirm),
-        )
-        .observe(on_job_drop_button);
+        spawn_back(cell, step(JobAskStepType::Back)).observe(on_job_drop_button);
     } else {
         match &row.hand_in {
             HandInSlotType::Claim => {
@@ -440,11 +435,17 @@ fn spawn_assigned_verbs(
     }
     cell.spawn(icon_box()).with_children(|slot| {
         if row.asking {
-            spawn_back(slot, step(JobAskStepType::Back)).observe(on_job_drop_button);
+            spawn_confirm(
+                slot,
+                discard_hint(0),
+                VerbGate::Ready,
+                step(JobAskStepType::Confirm),
+            )
+            .observe(on_job_drop_button);
         } else {
             slot.spawn((
                 Name::new(format!("{JOB_DROP_PREFIX}{index}")),
-                icon_button(IconButtonType::Delete, CLOSE_GLYPH, cost),
+                icon_button(IconButtonType::Delete, CLOSE_GLYPH, discard_hint(0)),
                 ButtonCueType::Owned,
                 step(JobAskStepType::Ask),
             ))
@@ -453,9 +454,7 @@ fn spawn_assigned_verbs(
     });
 }
 
-/// One icon's box in the verbs column. While a held job's Drop asks, Back
-/// stands in the X's box, so the second press of a double click lands on
-/// Back; while a board offer's paid Drop asks, its Confirm does.
+/// One icon's box in the verbs column.
 fn icon_box() -> Node {
     Node {
         width: px(ICON_BUTTON_PX),
@@ -466,6 +465,8 @@ fn icon_box() -> Node {
 }
 
 /// An ask's Confirm: the X lit red, its hover the X's, gated as the X was.
+/// It stands in the X's box and Back in the verb's, so a second press where
+/// the first one was confirms.
 fn spawn_confirm<'a>(
     cell: &'a mut ChildSpawnerCommands,
     cost: String,
@@ -531,7 +532,7 @@ fn spawn_assigned_row(
             spawn_objective_map(
                 cell,
                 format!("{JOB_MAP_PREFIX}{index}"),
-                row.objective,
+                Some(row.objective),
                 Some(row.id.clone()),
                 icons,
             );

@@ -26,15 +26,14 @@
 //!    Assigned lists the Hull plate run, its `4 / 10` red, and the rescue
 //!    reading `Done`; Goal, headed `Build an industry`, lists three steps
 //!    under its column heads. No row is picked until you press one;
-//! 2. each row ends in its verbs: Map on a job about a body, then the row's
-//!    verb and an X. An offer's verb is a check, Accept, and its X the paid
-//!    Drop. A working Accept has no hover. The Escort's check is disabled and
-//!    reads `Needs a weapon section`. A held job's verb is a station mark
-//!    that reads `Hand in at <station>` until the hand-in works, then a green
-//!    claim. An offer's X reads `Discard 100 cr` and asks: Back in Accept's
-//!    place, Confirm, the X lit red, in the X's. A held job's Drop reads
-//!    `Costs 0 cr` and asks: Confirm, and Back, in the X's place, keeps the
-//!    job;
+//! 2. each row ends in its verbs: Map, then the row's verb and an X. An
+//!    offer's verb is a check, Accept, and its X the paid Drop. A working
+//!    Accept has no hover. The Escort's check is disabled and reads `Needs a
+//!    weapon section`. A held job's verb is a station mark that reads `Hand
+//!    in at <station>` until the hand-in works, then a green claim. An
+//!    offer's X reads `Discard 100 cr`, a held job's `Discard`, as it is
+//!    free. Both ask: Back in the verb's place keeps the job, Confirm, the X
+//!    lit red, stands where the X was;
 //! 3. hover the Hull plate run's `4 / 10`: it lists where to get Hull plate;
 //! 4. the rescue reads `Done` with a mark for HOME: its claim shows only once
 //!    you dock at HOME;
@@ -56,7 +55,8 @@
 //! and reads no hover, hovers the Escort's disabled Accept and reads its
 //! refusal, clicks the Rations Accept and sees the job move to Assigned,
 //! hovers the Escort's paid Drop and the Rations Drop and reads their costs,
-//! clicks the Rations Drop, then Confirm, and sees it dropped. It accepts
+//! clicks the Rations Drop, reads Confirm where the Drop was, clicks it and
+//! sees the job dropped. It accepts
 //! the recovery and reads `0 / 3` with the plates aboard, hovers its station
 //! mark and reads `Hand in at SHOP`, docks at the spar, takes one Hull plate
 //! through the Inventory tab's row and Confirm, and reads `1 / 3` with no
@@ -1083,6 +1083,10 @@ mod smoke {
     #[derive(Resource)]
     struct PlatesBefore(u32);
 
+    /// Where the Rations Drop stood before its press.
+    #[derive(Resource)]
+    struct DropRect(Rect);
+
     /// The row icons through the pointer: the Rations and Escort Accept
     /// hovers, the Rations accept, the Escort's paid Drop and the Rations
     /// Drop hovers, then the Rations drop through its ask.
@@ -1135,23 +1139,49 @@ mod smoke {
             script,
             "the Rations Drop",
             drop.clone(),
-            Some("Costs 0 cr"),
+            Some("Discard"),
             false,
-        )
-        .click_named(
-            "jobs sandbox: the Rations Drop asks",
-            &drop,
-            and(
-                ui_node_present(JOB_ASK_CONFIRM),
-                ui_node_present(JOB_ASK_BACK),
-            ),
-            BEAT_SECS,
         );
+        let aim = drop.clone();
+        let script = script
+            .step("jobs sandbox: note where the Rations Drop stands")
+            .on_enter(move |world: &mut World| {
+                let rect = ui_node_rect(world, &aim).expect("jobs_sandbox: the Drop stands");
+                world.insert_resource(DropRect(rect));
+            })
+            .until(frames(1))
+            .add();
+        let script = script
+            .click_named(
+                "jobs sandbox: the Rations Drop asks",
+                &drop,
+                and(
+                    ui_node_present(JOB_ASK_CONFIRM),
+                    and(ui_node_present(JOB_ASK_BACK), frames(SETTLE_FRAMES)),
+                ),
+                BEAT_SECS,
+            )
+            .step("jobs sandbox: Confirm stands where the Drop was")
+            .on_enter(|world: &mut World| {
+                let confirm = ui_node_rect(world, JOB_ASK_CONFIRM);
+                assert_eq!(
+                    confirm,
+                    Some(world.resource::<DropRect>().0),
+                    "jobs_sandbox: a second press at the Drop confirms it"
+                );
+                assert!(
+                    world.resource::<Jobs>().holds(&rations()),
+                    "jobs_sandbox: the first press only asks"
+                );
+                info!("jobs_sandbox: PASS Confirm stands where the Drop was, the job still held");
+            })
+            .until(frames(1))
+            .add();
         let script = hover_reads(
             script,
             "the ask's Confirm",
             JOB_ASK_CONFIRM.to_string(),
-            Some("Costs 0 cr"),
+            Some("Discard"),
             false,
         );
         shoot_both(

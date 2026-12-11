@@ -1328,8 +1328,35 @@ fn a_row_press_picks_its_job_and_lights_only_its_row() {
     assert!(pane_has(&mut app, &available), "a pick filters no row out");
 }
 
-/// A row's Drop only asks and Back only cancels the ask: the job stays
-/// held. Confirm after Drop drops it with no payout.
+/// The icon buttons under the node named `name`, left to right.
+fn verbs_under(app: &mut App, name: &str) -> Vec<String> {
+    let world = app.world_mut();
+    let mut open = vec![world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find(|(_, each)| each.as_str() == name)
+        .map(|(entity, _)| entity)
+        .unwrap_or_else(|| panic!("the pane draws {name}"))];
+    let mut verbs = Vec::new();
+    while let Some(node) = open.pop() {
+        if world.get::<IconButtonType>(node).is_some() {
+            verbs.push(
+                world
+                    .get::<Name>(node)
+                    .expect("a verb is named")
+                    .to_string(),
+            );
+        }
+        if let Some(children) = world.get::<Children>(node) {
+            open.extend(children.iter().rev());
+        }
+    }
+    verbs
+}
+
+/// A row's Drop only asks, however often it is pressed before the ask
+/// draws, and Back only cancels the ask: the job stays held. Confirm, in
+/// Drop's place, drops it with no payout.
 #[test]
 fn only_confirm_after_drop_drops_a_held_job_and_back_keeps_it() {
     let mut app = pane_app();
@@ -1342,14 +1369,31 @@ fn only_confirm_after_drop_drops_a_held_job_and_back_keeps_it() {
     };
     assert!(!pane_has(&mut app, JOB_ASK_CONFIRM));
 
+    let row = format!("{JOBS_ASSIGNED_ROW_PREFIX}0");
+    let map = format!("{JOB_MAP_PREFIX}0");
+    let hand_in_at = format!("{JOB_HAND_IN_AT_PREFIX}0");
+    assert_eq!(
+        verbs_under(&mut app, &row),
+        [map.as_str(), hand_in_at.as_str(), drop.as_str()]
+    );
+
+    let world = app.world_mut();
+    let entity = world
+        .query::<(Entity, &Name)>()
+        .iter(world)
+        .find(|(_, name)| name.as_str() == drop)
+        .map(|(entity, _)| entity)
+        .expect("the row draws its Drop");
+    world.trigger(Activate { entity });
     pane_press(&mut app, &drop);
     app.update();
     assert!(kept(&app), "Drop keeps the job and the balance");
-    assert!(
-        pane_has(&mut app, JOB_ASK_CONFIRM) && pane_has(&mut app, JOB_ASK_BACK),
-        "Drop asks: Confirm and Back stand in its place"
+    assert_eq!(
+        verbs_under(&mut app, &row),
+        [map.as_str(), JOB_ASK_BACK, JOB_ASK_CONFIRM],
+        "Drop asks: Back in the verb's place, Confirm in Drop's"
     );
-    assert!(!pane_has(&mut app, &drop));
+    assert_eq!(pane_hint(&mut app, JOB_ASK_CONFIRM), "Discard");
 
     pane_press(&mut app, JOB_ASK_BACK);
     app.update();
@@ -1383,7 +1427,7 @@ fn pane_hint(app: &mut App, name: &str) -> String {
 /// A disabled offer row's Accept hover reads its refusal and its paid
 /// Drop's the fee: here the hull lacks the docking section a distress call
 /// asks for, and the balance is short of the fee. A held job's Drop and the
-/// hail offer's Decline cost nothing.
+/// hail offer's Decline are free: their hover reads no price.
 #[test]
 fn a_disabled_row_icon_hover_reads_its_refusal_or_its_credits() {
     let mut app = pane_app();
@@ -1405,10 +1449,10 @@ fn a_disabled_row_icon_hover_reads_its_refusal_or_its_credits() {
     app.insert_resource(record);
     drop_fixture(&mut app, 2_000, 0, false);
     app.update();
-    assert_eq!(pane_hint(&mut app, JOB_HAIL_DECLINE), "Costs 0 cr");
+    assert_eq!(pane_hint(&mut app, JOB_HAIL_DECLINE), "Discard");
     assert_eq!(
         pane_hint(&mut app, &format!("{JOB_DROP_PREFIX}0")),
-        "Costs 0 cr"
+        "Discard"
     );
 }
 
@@ -1662,4 +1706,43 @@ fn a_held_job_reads_its_code_and_its_map_opens_its_body_s_cell_with_its_row_lit(
         "a station the chart has not found opens on its cell"
     );
     assert_eq!(map.chart_job, None);
+}
+
+/// A delivery is about no body: its Map, offered or held, opens the Sectors
+/// view on the cell of the station that posted it, a held one's row lit.
+#[test]
+fn a_delivery_s_map_opens_the_posting_station_s_cell() {
+    let mut app = pane_app();
+    app.init_resource::<MapRuntime>();
+    app.insert_resource(InterfacePaneType::Jobs);
+    let player = pane_player(&mut app);
+    let station = pane_station(&mut app);
+    pane_dock(&mut app, player, station);
+    let offer = app
+        .world()
+        .get::<JobBoard>(station)
+        .expect("the station posts a board")
+        .0[0]
+        .clone();
+    let poster = GeneratedBodyId::new(SectorCoord::new(2, 0, -1), "cluster_2_0_n1_station", 0);
+    let held = Job {
+        id: JobId::slot(poster.clone(), 0, 0),
+        target: poster.clone(),
+        ..offer.clone()
+    };
+    app.world_mut().resource_mut::<Jobs>().accept(held.clone());
+    app.update();
+
+    pane_press(&mut app, &format!("{JOB_OFFER_MAP_PREFIX}0"));
+    let map = app.world().resource::<MapRuntime>();
+    assert_eq!(
+        map.chart_show,
+        Some(MapChartMarkType::Cell(offer.id.poster.origin))
+    );
+    assert_eq!(map.chart_job, None);
+
+    pane_press(&mut app, &format!("{JOB_MAP_PREFIX}0"));
+    let map = app.world().resource::<MapRuntime>();
+    assert_eq!(map.chart_show, Some(MapChartMarkType::Cell(poster.origin)));
+    assert_eq!(map.chart_job, Some(held.id));
 }

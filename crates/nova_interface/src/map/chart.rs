@@ -209,8 +209,9 @@ pub(crate) fn chart_mark_cell(mark: &MapChartMarkType) -> SectorCoord {
     }
 }
 
-/// The cell a held job is marked in: the cell of the body it is about, or
-/// the poster's for a procurement, which is done at the hand-in.
+/// The cell a job is marked in, and its Jobs row's Map opens on: the cell of
+/// the body it is about, or the poster's for a procurement, which is done at
+/// the hand-in.
 pub(crate) fn job_cell(job: &Job) -> SectorCoord {
     job.located_body()
         .map_or(job.target.origin, |body| body.origin)
