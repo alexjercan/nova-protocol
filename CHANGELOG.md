@@ -156,7 +156,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Each section `base` needs `density`, in t per cubic cell: mass is collider volume times it. Lint and load refuse a bad value or mass. `density: 1.0` keeps a part's old mass.
 - **(breaking)** The Hull Catalogue drops Swap; Remove a section, then Place the new part. The `OnSwapped` event and the `Swap` credit cause are gone.
 - **(breaking)** `SpawnStartRole` takes no `id`: write `SpawnStartRole(())`. The start ship gets a generated id at New Game and keeps it through every Switch and Load.
-- **(breaking)** Lint and the editor's id field refuse the object id `@player`: the terminal reserves it for the hull you control.
+- **(breaking)** Lint and the editor's id field refuse the object ids `@player` and `@lock`: the terminal reserves them.
 
 ### Interface & HUD
 
@@ -268,11 +268,12 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
 - Map Local detail reads Distance and `NEUTRALIZED` on a neutralized ship, not Bearing. Key hints list Turn, Tilt and Reframe from your bindings.
-- Terminal ship commands take `@player` for the hull you control, e.g. `give @player HullPlate 12`; Tab completes it. It follows a Switch and a Load; the answer names the real id.
+- Terminal ship commands take `@player` for the hull you control and `@lock` for its travel-lock target, e.g. `give @player HullPlate 12`. Tab completes both; the answer names the real id.
 - **(breaking)** New Terminal forms replace the old: `credits <target> add 500`, `ammo <ship> refill`, `give <target> <item> [count]`. `bind` takes `flight.main_drive`, not `main_drive`.
 - Terminal: new reads `stations`, `station`, `inventory`, `credits`, `research`, `where` and `encounters`, for your hull by default; `ships` has column headers and marks your hull.
 - Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node|T2|T3>`, which grants a node and all it needs. Cheats wear `[CHEAT]` in help and Tab lists.
 - Terminal cheats `teleport <ship> near <target>` or `to <sector> <x> <y> <z>`, `dock <ship> <target> [port]` and `undock <ship>` place ships. A blocked place is refused; `where` prints a place.
+- Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full health. It rebuilds no lost section.
 
 ### Audio & Visuals
 

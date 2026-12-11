@@ -1035,8 +1035,8 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 {
     const counts = (rows: typeof COMMAND_ROWS, groups: string[]): number[] =>
         groups.map((group) => rows.filter((row) => row.cls === group).length);
-    assert.equal(COMMAND_ROWS.length, 44);
-    assert.deepEqual(counts(COMMAND_ROWS, ["Normal", "Cheat"]), [30, 14]);
+    assert.equal(COMMAND_ROWS.length, 45);
+    assert.deepEqual(counts(COMMAND_ROWS, ["Normal", "Cheat"]), [30, 15]);
     assert.ok(commandAllowed("status", "Normal", false));
     assert.ok(commandAllowed("graphics", "Normal", false));
     assert.ok(

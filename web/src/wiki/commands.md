@@ -76,7 +76,7 @@ The prompt reads `cmd>`. As you type, a dim ghost continues the line toward the 
 NOVA OS v0.13.0 // COMMANDS
 POST ......... command shell / ok
 CORE ......... local game runtime / attached
-REGISTRY ..... 44 commands / ready
+REGISTRY ..... 45 commands / ready
 WORLD ........ tutorial / paused
 CHEATS ....... disabled / run clean
 Hint: type `help` and press Enter.
@@ -95,7 +95,7 @@ Every command is in one of two groups. `commands normal` and `commands cheat` li
 
 The same word can start both kinds: `credits` reads a balance, `credits @player add 500` is a cheat. The full form decides which one runs.
 
-A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists it, or `@player`: the hull you control now. Where the argument is `[ship]` or `[target]`, leave it out for `@player`. `@player` follows a Switch and a Load; it is no id, and an answer names the hull by its real id. A bare `player` is an ordinary id. <kbd>Tab</kbd> completes `@player` beside the live ids, and `section @player <TAB>` offers the sections of the hull you control. With nothing under your control, `@player` is refused.
+A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists it, or one of two keywords: `@player`, the hull you control now, and `@lock`, the hull your [travel lock](../targeting-radar/) is on. Where the argument is `[ship]` or `[target]`, leave it out for `@player`. Both keywords follow a Switch and a Load; they are no ids, and an answer names the hull by its real id. A bare `player` or `lock` is an ordinary id. <kbd>Tab</kbd> completes the keywords beside the live ids, and `section @player <TAB>` offers the sections of the hull you control. With nothing under your control, both are refused; so is `@lock` with no travel lock, or with one on anything but a live ship or station.
 
 ### Normal
 
@@ -178,6 +178,7 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | `ammo <ship> refill [section]` | top up every finite magazine on a hull, or one |
 | `ammo <ship> infinite <on\|off>` | unlimited ammunition on one hull's weapons |
 | `rcs <target> refill` | fill a hull's RCS budget |
+| `repair <target> [section]` | restore every surviving section of a hull to full health, or one, e.g. `repair @lock` |
 | `research unlock <node\|T2\|T3>` | finish a research node and everything it needs |
 | `encounter start <id>` | put one [encounter](../ships/#encounters) ahead of your ship at once, e.g. `encounter start base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
 | `teleport <ship> near <target>` | put a ship beside another hull, moving as that hull moves |
@@ -198,7 +199,8 @@ Every one of these is refused until you run `cheats enable`. That command is the
      (`GameItems`). `credits add` / `credits set`: crates/nova_console/src/
      cheats.rs `credits_write`, through `ShipInventoryReports::change_credits`
      (crates/nova_gameplay/src/inventory.rs), cause `Cheat`. `research unlock`:
-     `PlayerResearch::unlock`, crates/nova_gameplay/src/research.rs. `teleport`,
+     `PlayerResearch::unlock`, crates/nova_gameplay/src/research.rs. `repair`:
+     crates/nova_console/src/cheats.rs. `teleport`,
      `dock`, `undock`: crates/nova_console/src/movement.rs; the sector guard:
      `sector_spot`, crates/nova_world/src/streaming.rs; the berth search:
      `dock_at_clear_port`, crates/nova_ship/src/sections/docking_section/
@@ -215,6 +217,8 @@ Every one of these is refused until you run `cheats enable`. That command is the
 **`give` and `take` change the cargo instead.** The item id is any id in the loaded catalog, in the exact case the content authored it, mod items included - Tab completes it for you. An unknown id lists every id the catalog holds. The count is a whole number above zero, and each item weighs what the loaded catalog says: in base content a hull plate 10 kg, a PDC round 0.2 kg, a rail slug 20 kg, a torpedo 150 kg, and a mod that replaces an item can change its mass. The whole quantity fits the ship's free cargo space or none of it is added: with 280 kg free, 29 base hull plates are refused whole. `take` is the same the other way: a hull that holds fewer than the count loses none. An unknown hull or a bad count changes nothing either. The idle reload then loads from the new stock as usual.
 
 **`credits ... add` and `credits ... set` change the purse.** The amount is a whole number: `add` adds it, and a negative amount takes credits away; `set` replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so `credits @player add -500` on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown hull or a hull without a purse changes nothing either. Each change raises `OnCreditsChanged` with `cause: Cheat`, so a scenario that watches the purse sees it.
+
+**`repair` rebuilds nothing.** It spends no hull plate and works on any live ship or station, away from a dock. A lost section stays lost, and so does one that is breaking off: naming either is refused. A dead hull, such as a derelict, is refused whole.
 
 **`research unlock` finishes the whole chain.** It needs no station. It grants the node you name and every node that one needs, takes them out of the research queue, and lists what it gave. `T2` and `T3` name the node that opens the tier, not every node in it. A node you already hold changes nothing, and no station changes its tier.
 

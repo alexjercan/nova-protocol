@@ -110,8 +110,9 @@ The `base` block:
 | `rotation` | 4-tuple | required | world rotation quaternion `(x, y, z, w)` |
 
 The same spawn id twice in ONE handler is a lint Error; the same id across
-two handlers (an either-or fork) is a Warn. The id `@player` is a lint Error:
-the terminal reserves it for the hull the player controls.
+two handlers (an either-or fork) is a Warn. The ids `@player` and `@lock` are lint
+Errors: the terminal reserves them for the hull the player controls and for the
+one its travel lock is on.
 
 </details>
 

@@ -5,16 +5,16 @@
 //! knows which ones exist. This publishes the values under the tokens the
 //! catalog names, and the terminal's Tab does the rest - so a new arg-bearing
 //! command completes the moment it declares what its argument is. A ship
-//! argument also completes the [`PLAYER_ALIAS`] keyword, and the sections
-//! after it are the controlled hull's.
+//! argument also completes the [`PLAYER_ALIAS`] keyword, and [`LOCK_ALIAS`]
+//! while the travel lock is on a hull; the sections after one are its hull's.
 
 use bevy::prelude::*;
 use nova_command::prelude::*;
-use nova_events::prelude::{EntityId, SectorCoord, PLAYER_ALIAS};
+use nova_events::prelude::{EntityId, SectorCoord, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::*;
 use nova_input::prelude::*;
 use nova_scenario::prelude::*;
-use nova_ship::prelude::DockingSectionMarker;
+use nova_ship::prelude::{DockingSectionMarker, TravelLock};
 use nova_world::prelude::{loaded_sectors, FrozenSectors, SectorRoot};
 
 use crate::{cheats::UNLOCK_BANDS, lookup::Controlled};
@@ -28,7 +28,7 @@ pub(crate) fn publish_live_values(
     mut terminal: ResMut<CommandTerminal>,
     mut published_ships: Local<Vec<String>>,
     q_ships: Query<(Entity, &EntityId), With<SpaceshipRootMarker>>,
-    q_controlled: Query<(Entity, Has<StationMarker>), Controlled>,
+    q_controlled: Query<(Entity, Option<&TravelLock>), Controlled>,
     q_stations: Query<&EntityId, (With<SpaceshipRootMarker>, With<StationMarker>)>,
     q_sections: Query<(&ChildOf, &EntityId, Has<DockingSectionMarker>), With<SectionMarker>>,
     q_sectors: Query<(Entity, &SectorRoot)>,
@@ -46,12 +46,18 @@ pub(crate) fn publish_live_values(
         .collect();
     ships.sort_by(|left, right| left.1.cmp(&right.1));
 
+    // The hulls `lookup::ship` resolves the keywords to.
+    let controlled = q_controlled.single().ok();
+    let locked = controlled
+        .and_then(|(_, lock)| lock?.0)
+        .filter(|target| ships.iter().any(|(ship, _)| ship == target));
     let mut entries: Vec<(String, Vec<String>)> = vec![(
         live::SHIP.to_string(),
         ships
             .iter()
             .map(|(_, id)| id.clone())
             .chain([PLAYER_ALIAS.to_string()])
+            .chain(locked.map(|_| LOCK_ALIAS.to_string()))
             .collect(),
     )];
     // Section ids are per hull, so they are published UNDER their ship: two
@@ -72,21 +78,26 @@ pub(crate) fn publish_live_values(
         entries.push((format!("{}:{id}", live::SECTION), sections_of(*entity)));
         entries.push((format!("{}:{id}", live::PORT), ports_of(*entity)));
     }
-    // `@player` is no hull of its own: it offers the sections of the hull
-    // `lookup::ship` resolves it to, and none while that is not one hull.
-    let controlled: Vec<(Entity, bool)> = q_controlled.iter().collect();
-    let (controlled_sections, controlled_ports, controls_a_station) = match controlled[..] {
-        [(hull, station)] => (sections_of(hull), ports_of(hull), station),
-        _ => (Vec::new(), Vec::new(), false),
-    };
-    entries.push((format!("{}:{PLAYER_ALIAS}", live::PORT), controlled_ports));
-    entries.push((
-        format!("{}:{PLAYER_ALIAS}", live::SECTION),
-        controlled_sections,
-    ));
     let mut stations: Vec<String> = q_stations.iter().map(|id| id.0.clone()).collect();
     stations.sort_unstable();
-    stations.extend(controls_a_station.then(|| PLAYER_ALIAS.to_string()));
+    // A keyword is no hull of its own: it offers the sections of the hull it
+    // names, and none while it names no hull.
+    for (alias, hull) in [
+        (PLAYER_ALIAS, controlled.map(|(hull, _)| hull)),
+        (LOCK_ALIAS, locked),
+    ] {
+        entries.push((
+            format!("{}:{alias}", live::SECTION),
+            hull.map_or_else(Vec::new, sections_of),
+        ));
+        entries.push((
+            format!("{}:{alias}", live::PORT),
+            hull.map_or_else(Vec::new, ports_of),
+        ));
+        if hull.is_some_and(|hull| q_stations.contains(hull)) {
+            stations.push(alias.to_string());
+        }
+    }
     entries.push((live::STATION.to_string(), stations));
     // A ship that died keeps its key, so empty it: `merge_live_values` only
     // ever adds, and a dead hull must stop completing.
@@ -183,6 +194,54 @@ mod tests {
         terminal.insert_text("bind reset fl");
         assert!(terminal.complete());
         assert_eq!(terminal.prompt(), "bind reset flight.mine");
+    }
+
+    /// `@lock` completes only while the travel lock is on a hull, and the
+    /// sections after it are that hull's.
+    #[test]
+    fn the_lock_keyword_completes_with_the_locked_hulls_sections() {
+        let mut app = App::new();
+        app.insert_resource(CommandTerminal::default());
+        app.add_systems(Update, publish_live_values);
+        let hull = |app: &mut App, id: &str, section: &str| {
+            let ship = app
+                .world_mut()
+                .spawn((SpaceshipRootMarker, EntityId(id.to_string())))
+                .id();
+            app.world_mut()
+                .spawn((ChildOf(ship), SectionMarker, EntityId(section.to_string())));
+            ship
+        };
+        let tug = hull(&mut app, "tug", "drive");
+        let depot = hull(&mut app, "depot", "bay");
+        app.world_mut().entity_mut(depot).insert(StationMarker);
+        app.world_mut()
+            .entity_mut(tug)
+            .insert((PlayerSpaceshipMarker, TravelLock(Some(depot))));
+        let completes = |app: &mut App, typed: &str| {
+            app.update();
+            let mut terminal = app.world_mut().resource_mut::<CommandTerminal>();
+            terminal.reset_prompt();
+            terminal.insert_text(typed);
+            terminal.complete().then(|| terminal.prompt().to_string())
+        };
+        for (typed, completed) in [
+            ("repair @l", "repair @lock"),
+            ("repair @lock ", "repair @lock bay"),
+            ("repair @player ", "repair @player drive"),
+            ("station @", "station @lock"),
+        ] {
+            assert_eq!(
+                completes(&mut app, typed).as_deref(),
+                Some(completed),
+                "{typed}"
+            );
+        }
+
+        app.world_mut().entity_mut(tug).insert(TravelLock(None));
+        for typed in ["repair @l", "repair @lock ", "station @"] {
+            assert_eq!(completes(&mut app, typed), None, "{typed}");
+        }
     }
 
     #[test]

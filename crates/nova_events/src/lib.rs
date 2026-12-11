@@ -79,7 +79,7 @@ pub mod prelude {
         ENTITY_TYPE_NAME_COMPONENT_NAME, ITEM_COUNT_FIELD_NAME, ITEM_FIELD_NAME,
         JOB_DROP_CAUSE_FIELD_NAME, JOB_KIND_FIELD_NAME, JOB_POST_KEY_FIELD_NAME,
         JOB_REWARD_FIELD_NAME, JOB_STATION_FIELD_NAME, LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME,
-        PLANET_TYPE_NAME, PLAYER_ALIAS, PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME,
+        LOCK_ALIAS, PLANET_TYPE_NAME, PLAYER_ALIAS, PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME,
         REFUSAL_REASON_FIELD_NAME, REFUSED_ACTION_FIELD_NAME, SECTION_FIELD_NAME,
         SECTOR_FIELD_NAME, SECTOR_FROM_FIELD_NAME, SHIP_ORDER_FIELD_NAME,
         SHIP_ORDER_KIND_FIELD_NAME, SPACESHIP_TYPE_NAME, STANCE_CIVILIZATION_FIELD_NAME,
@@ -91,6 +91,10 @@ pub mod prelude {
 /// its real id. Content may not author an object under this id: lint refuses
 /// it, so the keyword never shadows a real hull.
 pub const PLAYER_ALIAS: &str = "@player";
+
+/// The terminal's ship target for the hull the player's travel lock is on,
+/// reserved as [`PLAYER_ALIAS`] is.
+pub const LOCK_ALIAS: &str = "@lock";
 
 /// Component tagging a scenario object with its scenario id, so event filters can
 /// find it by name. Inserted by `nova_gameplay`/`nova_scenario` when spawning

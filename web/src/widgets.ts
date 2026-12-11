@@ -10920,7 +10920,7 @@ function initArrivalStandoff(host: HTMLElement): void {
     update();
 }
 
-// ---- command-catalog: 44 commands in two groups --------------------------
+// ---- command-catalog: 45 commands in two groups --------------------------
 
 // The two groups a player reads the catalog in (nova_command/src/commands.rs,
 // `CommandGroupType`), and the four classes the v0.13.0 snapshot lists. The
@@ -11165,6 +11165,12 @@ export const COMMAND_ROWS: CommandRow[] = [
         usage: "rcs <target> refill",
         cls: "Cheat",
         what: "refill a hull's RCS budget",
+    },
+    {
+        name: "repair",
+        usage: "repair <target> [section]",
+        cls: "Cheat",
+        what: "restore a hull's surviving sections, or one",
     },
     {
         name: "research unlock",

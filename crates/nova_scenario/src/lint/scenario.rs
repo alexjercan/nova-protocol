@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use bevy::prelude::Alpha;
-use nova_events::prelude::{GeneratedBodyId, PLAYER_ALIAS};
+use nova_events::prelude::{GeneratedBodyId, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::{
     is_job_post_key, GameItems, GameTradeProfiles, GravitySettings, GravityWell, ItemDesignId,
     SectionClass,
@@ -1722,7 +1722,7 @@ fn check_target(
 /// A [`Names::NewObject`] field is checked too, but for a different fault: it
 /// MINTS an id rather than resolving one, so what can be wrong with it here is
 /// the character `/`, reserved for the ids a sever mints (D-T7 second
-/// amendment), [`PLAYER_ALIAS`], reserved for the terminal's controlled hull,
+/// amendment), [`PLAYER_ALIAS`] or [`LOCK_ALIAS`], reserved for the terminal,
 /// or a spelling that parses as a [`GeneratedBodyId`], reserved for the ids
 /// the world generator mints. A duplicate `NewObject` id is caught
 /// separately by the per-handler and cross-handler spawn-id passes above.
@@ -1798,12 +1798,11 @@ fn check_object_names(
                 ),
             ));
         }
-        Names::NewObject if named.text == PLAYER_ALIAS => {
+        Names::NewObject if [PLAYER_ALIAS, LOCK_ALIAS].contains(&named.text) => {
             issues.push(LintIssue::error(
                 scenario,
                 format!(
-                    "object '{}' field '{}': '{PLAYER_ALIAS}' is reserved for the hull the \
-                     player controls",
+                    "object '{}' field '{}': '{0}' is reserved for the terminal",
                     named.text, named.field
                 ),
             ));
@@ -7458,6 +7457,34 @@ mod tests {
             }),
             "an unmatched CancelCinematic key must warn: {issues:?}"
         );
+    }
+
+    /// The terminal's keywords may name no object. The same words without the
+    /// `@` are ordinary ids.
+    #[test]
+    fn a_terminal_keyword_as_an_object_id_is_an_error() {
+        for (id, refused) in [
+            ("@player", true),
+            ("@lock", true),
+            ("player", false),
+            ("lock", false),
+        ] {
+            let s = scenario(vec![spawn_object(id)], vec![]);
+            let issues = lint_scenario(
+                &s,
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&[]),
+                &GameItems::default(),
+                &GameStyles::default(),
+                &GameTradeProfiles::default(),
+            );
+            let reserved = errors(&issues)
+                .iter()
+                .any(|issue| issue.message.contains("reserved for the terminal"));
+            assert_eq!(reserved, refused, "{id}: {issues:?}");
+        }
     }
 
     /// `/` is reserved for the ids a wreck sever mints (D-T7 second

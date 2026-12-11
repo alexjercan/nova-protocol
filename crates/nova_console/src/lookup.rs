@@ -4,16 +4,18 @@
 //! one thing, or the shell says so in the same words. An unknown id and an
 //! ambiguous one are different failures and read differently.
 //!
-//! A ship-target command also takes [`PLAYER_ALIAS`] (`@player`): the hull
-//! the player controls now. The alias is no id: every saved, docked or worker
-//! record names a hull by its real id, and an answer echoes that id. A bare
-//! `player` is an ordinary id.
+//! A ship-target command also takes [`PLAYER_ALIAS`] (`@player`), the hull
+//! the player controls now, and [`LOCK_ALIAS`] (`@lock`), the hull that one's
+//! travel lock is on. An alias is no id: every saved, docked or worker record
+//! names a hull by its real id, and an answer echoes that id. A bare `player`
+//! or `lock` is an ordinary id.
 
 use bevy::prelude::*;
 use nova_command::prelude::{CommandClass, CommandResult};
-use nova_events::prelude::{EntityId, PLAYER_ALIAS};
+use nova_events::prelude::{EntityId, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::live_ship_sections;
+use nova_ship::prelude::TravelLock;
 
 /// A command body that resolves an id before it can answer.
 ///
@@ -65,24 +67,48 @@ pub fn ships(world: &mut World) -> Vec<(Entity, String)> {
 /// sections of the hull a command acts on.
 pub(crate) type Controlled = (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>);
 
-/// The one live ship with this id, or the hull the player controls for
-/// [`PLAYER_ALIAS`]. No real id is the alias: content lint refuses it.
+/// The one live ship with this id, or the hull [`PLAYER_ALIAS`] or
+/// [`LOCK_ALIAS`] names. No real id is an alias: content lint refuses both.
 pub fn ship(world: &mut World, id: &str) -> Found {
-    if id == PLAYER_ALIAS {
-        let mut query = world.query_filtered::<Entity, Controlled>();
-        let controlled: Vec<Entity> = query.iter(world).collect();
-        return match controlled[..] {
-            [entity] => Found::One(entity),
-            [] => Found::Missing(format!(
-                "'{PLAYER_ALIAS}' names the hull you control, and you control none"
-            )),
-            _ => Found::Ambiguous(format!(
-                "'{PLAYER_ALIAS}' names {} controlled hulls; the world is inconsistent",
-                controlled.len()
-            )),
-        };
+    match id {
+        PLAYER_ALIAS => controlled(world),
+        LOCK_ALIAS => match controlled(world) {
+            Found::One(hull) => locked(world, hull),
+            none => none,
+        },
+        _ => resolve(ships(world), id, "ship", "live"),
     }
-    resolve(ships(world), id, "ship", "live")
+}
+
+/// The hull the player controls.
+fn controlled(world: &mut World) -> Found {
+    let mut query = world.query_filtered::<Entity, Controlled>();
+    let controlled: Vec<Entity> = query.iter(world).collect();
+    match controlled[..] {
+        [entity] => Found::One(entity),
+        [] => Found::Missing(format!(
+            "'{PLAYER_ALIAS}' names the hull you control, and you control none"
+        )),
+        _ => Found::Ambiguous(format!(
+            "'{PLAYER_ALIAS}' names {} controlled hulls; the world is inconsistent",
+            controlled.len()
+        )),
+    }
+}
+
+/// The live hull the travel lock of `hull` is on. A lock may also hold a
+/// rock, a planet or a beacon, and those are no hull.
+fn locked(world: &mut World, hull: Entity) -> Found {
+    let Some(target) = world.get::<TravelLock>(hull).and_then(|lock| lock.0) else {
+        return Found::Missing(format!("'{LOCK_ALIAS}': you have no travel lock"));
+    };
+    if ships(world).iter().any(|(ship, _)| *ship == target) {
+        Found::One(target)
+    } else {
+        Found::Missing(format!(
+            "'{LOCK_ALIAS}': your travel lock is not on a live hull"
+        ))
+    }
 }
 
 /// Every live station, as `(entity, id)`, sorted by id.
@@ -92,13 +118,13 @@ pub fn stations(world: &mut World) -> Vec<(Entity, String)> {
     found
 }
 
-/// The one live station with this id, or the station the player controls for
-/// [`PLAYER_ALIAS`].
+/// The one live station with this id, or the station [`PLAYER_ALIAS`] or
+/// [`LOCK_ALIAS`] names.
 pub fn station(world: &mut World, id: &str) -> Found {
-    if id == PLAYER_ALIAS {
+    if [PLAYER_ALIAS, LOCK_ALIAS].contains(&id) {
         return match ship(world, id) {
             Found::One(entity) if !world.entity(entity).contains::<StationMarker>() => {
-                Found::Missing(format!("'{PLAYER_ALIAS}' is a ship, not a station"))
+                Found::Missing(format!("'{id}' is a ship, not a station"))
             }
             found => found,
         };
@@ -113,7 +139,7 @@ pub fn target(world: &mut World, id: Option<&str>) -> Found {
 }
 
 /// The real id of the live ship `ship`, which an answer echoes in place of
-/// [`PLAYER_ALIAS`].
+/// an alias.
 pub fn ship_id(world: &World, ship: Entity) -> String {
     world
         .entity(ship)
@@ -222,6 +248,59 @@ mod tests {
         let mine = found(&mut world, player, "pdc_aft_port").expect("the player's turret");
         let theirs = found(&mut world, picket, "pdc_aft_port").expect("the picket's turret");
         assert_ne!(mine, theirs, "each ship answers with its own section");
+    }
+
+    /// `@lock` follows the controlled hull's travel lock and refuses a lock on
+    /// no live hull. A hull called `lock` answers to its own id.
+    #[test]
+    fn the_lock_keyword_names_the_controlled_hulls_travel_target() {
+        let (mut world, player, picket) = two_ships();
+        let named_lock = world
+            .spawn((SpaceshipRootMarker, EntityId("lock".to_string())))
+            .id();
+        let depot = world
+            .spawn((
+                SpaceshipRootMarker,
+                StationMarker,
+                EntityId("depot".to_string()),
+            ))
+            .id();
+        let rock = world.spawn(EntityId("rock".to_string())).id();
+        let missing = |found: Found| match found {
+            Found::Missing(detail) => detail,
+            Found::One(entity) => panic!("resolved to {entity}"),
+            Found::Ambiguous(detail) => panic!("ambiguous: {detail}"),
+        };
+        let one = |found: Found| match found {
+            Found::One(entity) => entity,
+            Found::Missing(detail) | Found::Ambiguous(detail) => panic!("{detail}"),
+        };
+
+        world.entity_mut(picket).insert(TravelLock(Some(depot)));
+        assert!(missing(ship(&mut world, LOCK_ALIAS)).contains("you control none"));
+
+        world
+            .entity_mut(player)
+            .insert((PlayerSpaceshipMarker, TravelLock(None)));
+        assert!(missing(ship(&mut world, LOCK_ALIAS)).contains("no travel lock"));
+        assert_eq!(one(ship(&mut world, "lock")), named_lock);
+
+        let lock = |world: &mut World, target| {
+            world.entity_mut(player).insert(TravelLock(Some(target)));
+        };
+        lock(&mut world, picket);
+        assert_eq!(one(ship(&mut world, LOCK_ALIAS)), picket);
+        assert_eq!(one(ship(&mut world, PLAYER_ALIAS)), player);
+        assert_eq!(one(ship(&mut world, "lock")), named_lock);
+        assert!(missing(station(&mut world, LOCK_ALIAS)).contains("not a station"));
+        lock(&mut world, depot);
+        assert_eq!(one(station(&mut world, LOCK_ALIAS)), depot);
+
+        lock(&mut world, rock);
+        assert!(missing(ship(&mut world, LOCK_ALIAS)).contains("not on a live hull"));
+        lock(&mut world, picket);
+        world.despawn(picket);
+        assert!(missing(ship(&mut world, LOCK_ALIAS)).contains("not on a live hull"));
     }
 
     /// A miss says which haystack was searched and what is in it, so the player

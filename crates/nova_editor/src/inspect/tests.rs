@@ -2938,7 +2938,8 @@ fn a_hud_slot_offers_the_slots_readouts_already_name() {
 }
 
 /// A spawned object's id is minted text held to the content lint's rule: not
-/// empty, no '/', and not a spelling only the world generator mints.
+/// empty, no '/', no terminal keyword, and not a spelling only the world
+/// generator mints.
 #[test]
 fn a_minted_object_id_refuses_nothing_a_slash_and_a_body_id() {
     let mut spawn = stock_action(ActionChoice::SpawnScenarioObject);
@@ -2954,6 +2955,8 @@ fn a_minted_object_id_refuses_nothing_a_slash_and_a_body_id() {
     for (text, refused) in [
         ("", "an object needs an id"),
         ("rock/7", "'/' is reserved for minted ids"),
+        ("@player", "'@player' is reserved for the terminal"),
+        ("@lock", "'@lock' is reserved for the terminal"),
         (
             body.as_str(),
             "that spells a generated body id, which only the world generator mints",
@@ -2965,7 +2968,9 @@ fn a_minted_object_id_refuses_nothing_a_slash_and_a_body_id() {
             "{text:?}"
         );
     }
-    write_field(config, &id, false, "rock_7").expect("a plain id is minted");
+    for plain in ["rock_7", "lock"] {
+        write_field(config, &id, false, plain).expect("a plain id is minted");
+    }
 }
 
 /// A scatter's prefix and a sequence's key are minted text too: an empty one

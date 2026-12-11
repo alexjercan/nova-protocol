@@ -8,9 +8,9 @@ use bevy::prelude::*;
 use nova_command::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
-use nova_ship::prelude::RcsBudget;
+use nova_ship::prelude::{RcsBudget, ShipDesignSections};
 
-use crate::lookup::{self, Resolved};
+use crate::lookup::{self, Found, Resolved};
 
 const CLASS: CommandClass = CommandClass::Cheat;
 
@@ -150,6 +150,81 @@ pub fn rcs_refill(world: &mut World, ship_id: &str) -> Resolved {
             TerminalRow::warn(format!("{ship_id}: RCS budget refilled.")),
         ]),
     )
+}
+
+/// `repair <target> [section]`: full health for every surviving section of a
+/// hull, or for one. A section the Hull pane would not repair, because it is
+/// at zero health or disabled, is lost.
+pub fn repair(world: &mut World, ship_id: &str, section_id: Option<&str>) -> Resolved {
+    const NAME: &str = "repair";
+    let ship = lookup::ship(world, ship_id).or_error(NAME, CLASS)?;
+    let ship_id = lookup::ship_id(world, ship);
+    let refused = |detail: String| CommandResult::refused(NAME, CLASS, format!("{NAME}: {detail}"));
+    if world.get::<DerelictShipMarker>(ship).is_some() {
+        return Err(refused(format!("{ship_id} is dead")));
+    }
+    let named: Vec<Entity> = match section_id {
+        None => lookup::sections(world, ship)
+            .into_iter()
+            .map(|(section, _)| section)
+            .collect(),
+        Some(id) => match lookup::section(world, ship, id) {
+            Found::Missing(_)
+                if world
+                    .get::<ShipDesignSections>(ship)
+                    .is_some_and(|design| design.get(id).is_some()) =>
+            {
+                Vec::new()
+            }
+            found => vec![found.or_error(NAME, CLASS)?],
+        },
+    };
+    let surviving: Vec<Entity> = named
+        .into_iter()
+        .filter(|section| {
+            let section = world.entity(*section);
+            !section.contains::<IntegrityDisabledMarker>()
+                && section
+                    .get::<Health>()
+                    .is_some_and(|health| health.current > 0.0)
+        })
+        .collect();
+    if surviving.is_empty() {
+        return Err(refused(match section_id {
+            Some(id) => format!("{id} on {ship_id} is lost, and repair does not rebuild"),
+            None => format!("{ship_id} has no surviving section"),
+        }));
+    }
+    let mut repaired = 0;
+    for section in surviving {
+        let mut health = world
+            .get_mut::<Health>(section)
+            .expect("a surviving section has health");
+        if health.current < health.max {
+            health.current = health.max;
+            repaired += 1;
+        }
+    }
+    let subject = section_id.map_or(ship_id.clone(), |id| format!("{ship_id} {id}"));
+    let (detail, row) = match (repaired, section_id) {
+        (0, _) => (
+            format!("{subject}: already full"),
+            format!("{subject}: nothing is damaged."),
+        ),
+        (_, Some(_)) => (
+            format!("{subject}: repaired"),
+            format!("{subject}: repaired."),
+        ),
+        (1, None) => (
+            format!("{subject}: 1 section repaired"),
+            format!("{subject}: 1 section repaired."),
+        ),
+        (_, None) => (
+            format!("{subject}: {repaired} sections repaired"),
+            format!("{subject}: {repaired} sections repaired."),
+        ),
+    };
+    Ok(CommandResult::ok(NAME, CLASS, detail).with_rows(vec![TerminalRow::warn(row)]))
 }
 
 /// What a `give` or `take` line names, checked and ready to act on.
@@ -787,6 +862,126 @@ mod tests {
             (budget.spent, budget.capacity, budget.idle, budget.applied),
             (0.0, spent.capacity, spent.idle, spent.applied)
         );
+    }
+
+    /// `repair` fills the surviving sections of the hull it names and touches
+    /// nothing else. A refusal, unarmed ones included, heals nothing.
+    #[test]
+    fn repair_fills_surviving_sections_and_brings_back_no_lost_one() {
+        use nova_ship::prelude::{
+            BaseSectionConfig, DesignSection, HullSectionConfig, SectionConfig, SectionKind,
+            TravelLock,
+        };
+
+        let mut world = World::new();
+        world.init_resource::<RunCheats>();
+        let mut hull = |id: &str| {
+            world
+                .spawn((SpaceshipRootMarker, EntityId(id.to_string())))
+                .id()
+        };
+        let [tug, named_lock, picket, wreck] = ["tug", "lock", "picket", "wreck"].map(&mut hull);
+        world
+            .entity_mut(tug)
+            .insert((PlayerSpaceshipMarker, TravelLock(Some(picket))));
+        world.entity_mut(wreck).insert(DerelictShipMarker);
+        let gone = DesignSection {
+            id: "gone".to_string(),
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            config: SectionConfig {
+                base: BaseSectionConfig::default(),
+                kind: SectionKind::Hull(HullSectionConfig::default()),
+            },
+        };
+        world.entity_mut(tug).insert(ShipDesignSections(vec![gone]));
+        let mut section = |hull: Entity, id: &str, current: f32| {
+            world
+                .spawn((
+                    ChildOf(hull),
+                    SectionMarker,
+                    EntityId(id.to_string()),
+                    Health {
+                        current,
+                        max: 100.0,
+                    },
+                ))
+                .id()
+        };
+        let all = [
+            section(tug, "bow", 40.0),
+            section(tug, "stern", 10.0),
+            section(tug, "zeroed", 0.0),
+            section(tug, "peeling", 30.0),
+            section(named_lock, "bow", 50.0),
+            section(picket, "bow", 60.0),
+            section(wreck, "bow", 70.0),
+        ];
+        world.entity_mut(all[3]).insert(IntegrityDisabledMarker);
+        let health =
+            |world: &World| all.map(|section| world.get::<Health>(section).unwrap().current);
+        let hurt = health(&world);
+
+        for line in ["repair tug", "repair @lock bow"] {
+            let result = run(&mut world, line);
+            assert_eq!(result.status, CommandStatus::Refused, "{line}");
+            assert!(result.detail.contains("cheats are not armed"), "{line}");
+        }
+        assert!(!world.resource::<RunCheats>().is_marked());
+        world.resource_mut::<RunCheats>().arm();
+        for (line, status, says) in [
+            ("repair nobody", CommandStatus::Error, "no ship named"),
+            ("repair tug nose", CommandStatus::Error, "no section named"),
+            (
+                "repair tug gone",
+                CommandStatus::Refused,
+                "gone on tug is lost",
+            ),
+            ("repair tug zeroed", CommandStatus::Refused, "is lost"),
+            ("repair tug peeling", CommandStatus::Refused, "is lost"),
+            ("repair wreck", CommandStatus::Refused, "wreck is dead"),
+            ("repair wreck bow", CommandStatus::Refused, "wreck is dead"),
+        ] {
+            let result = run(&mut world, line);
+            assert_eq!(result.status, status, "{line}: {}", result.detail);
+            assert!(result.detail.contains(says), "{line}: {}", result.detail);
+        }
+        assert_eq!(health(&world), hurt, "a refused repair heals nothing");
+
+        let count = world.entities().len();
+        for (line, detail, after) in [
+            (
+                "repair @player bow",
+                "tug bow: repaired",
+                [100.0, 10.0, 0.0, 30.0, 50.0, 60.0, 70.0],
+            ),
+            (
+                "repair @player",
+                "tug: 1 section repaired",
+                [100.0, 100.0, 0.0, 30.0, 50.0, 60.0, 70.0],
+            ),
+            (
+                "repair tug",
+                "tug: already full",
+                [100.0, 100.0, 0.0, 30.0, 50.0, 60.0, 70.0],
+            ),
+            (
+                "repair @lock",
+                "picket: 1 section repaired",
+                [100.0, 100.0, 0.0, 30.0, 50.0, 100.0, 70.0],
+            ),
+            (
+                "repair lock bow",
+                "lock bow: repaired",
+                [100.0, 100.0, 0.0, 30.0, 100.0, 100.0, 70.0],
+            ),
+        ] {
+            let result = run(&mut world, line);
+            assert_eq!(result.status, CommandStatus::Ok, "{line}");
+            assert_eq!(result.detail, detail, "{line}");
+            assert_eq!(health(&world), after, "{line}");
+        }
+        assert_eq!(world.entities().len(), count, "repair spawns no section");
     }
 
     /// A running game, armed or not, over a tree where `base/t2` opens T2 and

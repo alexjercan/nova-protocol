@@ -157,7 +157,9 @@ pub mod live {
     /// turns the noun into the actual set.
     pub fn noun(token: &str) -> &'static str {
         match token {
-            SHIP => "a live hull id, or @player for the hull you control",
+            SHIP => {
+                "a live hull id, @player for the hull you control or @lock for its travel-lock target"
+            }
             STATION => "a live station id",
             SECTION => "a section id on that ship",
             PORT => "a docking port id on that ship",
@@ -631,6 +633,18 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Word("refill"),
         ],
         examples: &["rcs @player refill"],
+    },
+    CommandSpec {
+        name: "repair",
+        usage: "repair <target> [section]",
+        summary: "Restore a hull's surviving sections, or one",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("repair"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::May(CommandArg::Live(live::SECTION)),
+        ],
+        examples: &["repair @player", "repair @lock turret_port"],
     },
     CommandSpec {
         name: "research unlock",

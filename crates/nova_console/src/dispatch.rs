@@ -70,6 +70,7 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "ammo refill" => answered(cheats::ammo_refill(world, arg(0), given(1))),
         "ammo infinite" => answered(cheats::ammo_infinite(world, arg(0), arg(1))),
         "rcs refill" => answered(cheats::rcs_refill(world, arg(0))),
+        "repair" => answered(cheats::repair(world, arg(0), given(1))),
         "research unlock" => cheats::research_unlock(world, arg(0)),
         "encounter start" => cheats::encounter_start(world, arg(0)),
         "teleport near" => answered(movement::teleport_near(world, arg(0), arg(1))),
