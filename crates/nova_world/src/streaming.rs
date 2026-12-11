@@ -558,6 +558,74 @@ pub fn live_sectors<'a>(
     live
 }
 
+/// The cells whose bodies all stand in the world: the live ones, less those
+/// part-way through retiring. A retiring cell keeps its record while its last
+/// bodies settle, and a live one gave its record up when it materialized.
+pub fn loaded_sectors<'a>(
+    roots: impl IntoIterator<Item = (Entity, &'a SectorRoot)>,
+    frozen: &FrozenSectors,
+) -> BTreeSet<SectorCoord> {
+    live_sectors(roots)
+        .into_keys()
+        .filter(|coord| frozen.get(*coord).is_none())
+        .collect()
+}
+
+/// Why a body may not be put at a spot of the streamed world.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SectorSpotFaultType {
+    /// It would reach into a cell that is not loaded ([`loaded_sectors`]),
+    /// where what stands is not known yet.
+    Unloaded(SectorCoord),
+    /// It would reach into the clearance of this held-back body, which
+    /// spawns there once the observer is clear.
+    Held(GeneratedBodyId),
+}
+
+/// Whether the streamed world can answer for a body reaching `reach` from
+/// `position`. What already stands there is the collision world's question.
+pub fn sector_spot(
+    world: &mut World,
+    edge: Meters,
+    position: Meters3,
+    reach: Meters,
+) -> Result<(), SectorSpotFaultType> {
+    let corner = |side: f32| {
+        SectorCoord::containing(Meters3(position.0 + Vec3::splat(side * reach.get())), edge)
+    };
+    let (low, high) = (corner(-1.0), corner(1.0));
+    let mut roots = world.query::<(Entity, &SectorRoot)>();
+    let loaded = loaded_sectors(roots.iter(world), world.resource::<FrozenSectors>());
+    for x in low.x..=high.x {
+        for y in low.y..=high.y {
+            for z in low.z..=high.z {
+                let coord = SectorCoord::new(x, y, z);
+                if !loaded.contains(&coord) {
+                    return Err(SectorSpotFaultType::Unloaded(coord));
+                }
+            }
+        }
+    }
+    let ships = world
+        .query::<&PendingSectorShip>()
+        .iter(world)
+        .map(|held| (held.0.id.clone(), held.0.position, held.0.clearance))
+        .collect::<Vec<_>>();
+    let stations = world
+        .query::<&PendingSectorStation>()
+        .iter(world)
+        .map(|held| (held.0.id.clone(), held.0.position, held.0.clearance))
+        .collect::<Vec<_>>();
+    match ships
+        .into_iter()
+        .chain(stations)
+        .find(|(_, at, clearance)| !bodies_clear(position, reach, *at, *clearance, Meters::ZERO))
+    {
+        Some((id, ..)) => Err(SectorSpotFaultType::Held(id)),
+        None => Ok(()),
+    }
+}
+
 /// Follow the observer: write which cell the [`WorldObserver`] stands in, and
 /// refuse a config the rest of the frame cannot afford.
 ///

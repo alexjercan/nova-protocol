@@ -233,35 +233,47 @@ pub fn position(world: &mut World, target: Option<&str>) -> Resolved {
     const NAME: &str = "where";
     let ship = lookup::target(world, target).or_error(NAME, CLASS)?;
     let ship_id = lookup::ship_id(world, ship);
-    let Some(transform) = world.get::<GlobalTransform>(ship) else {
+    // Avian's pose, because the transforms stand still while the clock does.
+    let Some(pose) = HullPose::of(world, ship) else {
         return Err(CommandResult::error(
             NAME,
             Some(CLASS),
             format!("'{ship_id}' has no position; the world is inconsistent"),
         ));
     };
-    let at = Meters3::from_engine(transform.translation());
+    let at = Meters3::from_engine(pose.position);
     // A fixed scene streams no sectors.
     let sector = world
         .get_resource::<ChartSectorEdge>()
-        .map_or("none".to_string(), |edge| {
-            SectorCoord::containing(at, edge.0).to_string()
-        });
+        .map(|edge| (SectorCoord::containing(at, edge.0), edge.0));
+    let sector_name = sector.map_or("none".to_string(), |(coord, _)| coord.to_string());
     let spot = format!(
         "{:.0}, {:.0}, {:.0} m",
         at.x().get(),
         at.y().get(),
         at.z().get()
     );
-    Ok(
-        CommandResult::ok(NAME, CLASS, format!("{ship_id}: sector {sector}, {spot}")).with_rows(
-            vec![
-                TerminalRow::info(format!("ID ........... {ship_id}")),
-                TerminalRow::output(format!("SECTOR ....... {sector}")),
-                TerminalRow::output(format!("POSITION ..... {spot}")),
-            ],
-        ),
+    let mut rows = vec![
+        TerminalRow::info(format!("ID ........... {ship_id}")),
+        TerminalRow::output(format!("SECTOR ....... {sector_name}")),
+        TerminalRow::output(format!("POSITION ..... {spot}")),
+    ];
+    if let Some((coord, edge)) = sector {
+        // Whole meters towards the centre, which never leave the sector.
+        let [x, y, z] = (at.0 - coord.centre(edge).0)
+            .to_array()
+            .map(|meters| meters as i64);
+        rows.push(TerminalRow::output(format!(
+            "TELEPORT ..... {} {x} {y} {z}",
+            coord.slug()
+        )));
+    }
+    Ok(CommandResult::ok(
+        NAME,
+        CLASS,
+        format!("{ship_id}: sector {sector_name}, {spot}"),
     )
+    .with_rows(rows))
 }
 
 /// `research [node]`: the player's research, or one node of the tree.

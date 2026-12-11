@@ -29,9 +29,7 @@ use nova_gameplay::prelude::{
     GameTradeProfiles, StanceType,
 };
 #[cfg(not(target_arch = "wasm32"))]
-use nova_gameplay::prelude::{
-    PointRotation, PointRotationOutput, SectionInactiveMarker, SectionMarker, StationKeptPort,
-};
+use nova_gameplay::prelude::{SectionInactiveMarker, SectionMarker, StationKeptPort};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_scenario::prelude::{
     parked_envelopes, PendingParkedHulls, StationBerth, StationBerthType,
@@ -40,9 +38,9 @@ use nova_scenario::prelude::{OpenWorldSession, StartRoleDesignId, StartingStatio
 use nova_ship::prelude::GameStyles;
 #[cfg(not(target_arch = "wasm32"))]
 use nova_ship::prelude::{
-    design_envelope, design_reach, outward_berth, shift_chase_cameras, DesignSection, DockedPort,
-    DockedShip, DockingConnectionRequest, DockingSectionMarker, ParkedHulls, PlacedSectionCollider,
-    RescueCallEnded, RescueEndType, ShipDesignSections, ShipSkin, BERTH_GAP,
+    design_envelope, design_reach, outward_berth, point_rigs, shift_chase_cameras, DesignSection,
+    DockedPort, DockedShip, DockingConnectionRequest, DockingSectionMarker, ParkedHulls,
+    PlacedSectionCollider, RescueCallEnded, RescueEndType, ShipDesignSections, ShipSkin, BERTH_GAP,
 };
 use nova_world::prelude::{
     sector_id, SectorFault, SectorGenerationInput, SectorGenerator, SectorManifest, WorldGeometry,
@@ -429,24 +427,6 @@ pub(crate) fn berth_at_station(world: &mut World) {
             entity: ship,
             target: station,
         });
-    }
-}
-
-/// Point every mouse flight rig at `turn`, so a hull put on that heading is
-/// not turned back the moment it flies.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn point_rigs(world: &mut World, turn: Quat) {
-    let rigs: Vec<Entity> = world
-        .query_filtered::<Entity, With<PointRotationOutput>>()
-        .iter(world)
-        .collect();
-    for rig in rigs {
-        world.entity_mut(rig).insert((
-            PointRotation {
-                initial_rotation: turn,
-            },
-            PointRotationOutput(turn),
-        ));
     }
 }
 

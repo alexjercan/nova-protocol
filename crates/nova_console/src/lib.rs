@@ -23,6 +23,7 @@ mod cheats;
 mod completion;
 mod inspect;
 mod lookup;
+mod movement;
 mod settings;
 mod surface;
 

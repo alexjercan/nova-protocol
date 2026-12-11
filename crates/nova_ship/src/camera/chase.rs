@@ -48,12 +48,15 @@
 //! components and ensures the camera updates after gameplay logic.
 
 use bevy::prelude::*;
-use nova_gameplay::math::prelude::*;
+use nova_gameplay::{
+    math::prelude::*,
+    prelude::{PointRotation, PointRotationOutput},
+};
 
 /// Glob-import surface for the chase camera rig.
 pub mod prelude {
     pub use super::{
-        chase_rotation_through, shift_chase_cameras, ChaseCamera, ChaseCameraInput,
+        chase_rotation_through, point_rigs, shift_chase_cameras, ChaseCamera, ChaseCameraInput,
         ChaseCameraPlugin, ChaseCameraSystems,
     };
 }
@@ -213,6 +216,23 @@ pub fn shift_chase_cameras(world: &mut World, offset: Vec3) {
     for (mut state, mut transform) in q_camera.iter_mut(world) {
         state.anchor_pos += offset;
         transform.translation += offset;
+    }
+}
+
+/// Point every mouse flight rig at `turn`, so a hull put on that heading is
+/// not turned back the moment it flies.
+pub fn point_rigs(world: &mut World, turn: Quat) {
+    let rigs: Vec<Entity> = world
+        .query_filtered::<Entity, With<PointRotationOutput>>()
+        .iter(world)
+        .collect();
+    for rig in rigs {
+        world.entity_mut(rig).insert((
+            PointRotation {
+                initial_rotation: turn,
+            },
+            PointRotationOutput(turn),
+        ));
     }
 }
 

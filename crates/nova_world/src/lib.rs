@@ -201,9 +201,9 @@ mod tests;
 
 pub use crate::{
     frozen::{
-        adopt_moving_bodies, freeze_body, snapshot_sectors, thaw_record, DockPolicy, FrozenBody,
-        FrozenBodyType, FrozenDockHelm, FrozenDockedShip, FrozenSector, FrozenSectors,
-        FrozenStationDock, PreparedFrozenBody, SectorSnapshotError, ThawedAfter,
+        adopt_moving_bodies, freeze_body, new_dock_is_kept, snapshot_sectors, thaw_record,
+        DockPolicy, FrozenBody, FrozenBodyType, FrozenDockHelm, FrozenDockedShip, FrozenSector,
+        FrozenSectors, FrozenStationDock, PreparedFrozenBody, SectorSnapshotError, ThawedAfter,
     },
     generation::{
         bodies_clear, generate_sector, prepare_sector, sector_id, validate_manifest,
@@ -213,10 +213,11 @@ pub use crate::{
     },
     streaming::{
         clear_sector_work, collect_sector_jobs, desired_sectors, fire_sector_entered, live_sectors,
-        materialize_pending_bodies, materialize_ready_sector, materialize_sector, request_sectors,
-        retire_sectors, sample_current_sector, track_current_sector, CurrentSector, ObserverBody,
-        PendingSectorShip, PendingSectorStation, ReadySectors, SectorClusterTypes, SectorCrossed,
-        SectorJob, SectorJobStats, SectorRoot, WorldObserver,
+        loaded_sectors, materialize_pending_bodies, materialize_ready_sector, materialize_sector,
+        request_sectors, retire_sectors, sample_current_sector, sector_spot, track_current_sector,
+        CurrentSector, ObserverBody, PendingSectorShip, PendingSectorStation, ReadySectors,
+        SectorClusterTypes, SectorCrossed, SectorJob, SectorJobStats, SectorRoot,
+        SectorSpotFaultType, WorldObserver,
     },
 };
 
@@ -234,13 +235,14 @@ pub mod prelude {
     };
     pub use crate::{
         frozen::{
-            freeze_body, snapshot_sectors, thaw_record, DockPolicy, FrozenBody, FrozenBodyType,
-            FrozenDockHelm, FrozenDockedShip, FrozenSector, FrozenSectors, FrozenStationDock,
-            PreparedFrozenBody, SectorSnapshotError, ThawedAfter,
+            freeze_body, new_dock_is_kept, snapshot_sectors, thaw_record, DockPolicy, FrozenBody,
+            FrozenBodyType, FrozenDockHelm, FrozenDockedShip, FrozenSector, FrozenSectors,
+            FrozenStationDock, PreparedFrozenBody, SectorSnapshotError, ThawedAfter,
         },
         streaming::{
-            desired_sectors, live_sectors, CurrentSector, PendingSectorShip, PendingSectorStation,
-            ReadySectors, SectorClusterTypes, SectorCrossed, SectorJob, SectorJobStats, SectorRoot,
+            desired_sectors, live_sectors, loaded_sectors, sector_spot, CurrentSector,
+            PendingSectorShip, PendingSectorStation, ReadySectors, SectorClusterTypes,
+            SectorCrossed, SectorJob, SectorJobStats, SectorRoot, SectorSpotFaultType,
             WorldObserver,
         },
     };

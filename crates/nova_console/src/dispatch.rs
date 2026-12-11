@@ -9,7 +9,7 @@
 use bevy::prelude::*;
 use nova_command::prelude::*;
 
-use crate::{cheats, inspect, lookup::answered, settings};
+use crate::{cheats, inspect, lookup::answered, movement, settings};
 
 /// Run one command against the live world.
 ///
@@ -72,6 +72,15 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "rcs refill" => answered(cheats::rcs_refill(world, arg(0))),
         "research unlock" => cheats::research_unlock(world, arg(0)),
         "encounter start" => cheats::encounter_start(world, arg(0)),
+        "teleport near" => answered(movement::teleport_near(world, arg(0), arg(1))),
+        "teleport to" => answered(movement::teleport_to(
+            world,
+            arg(0),
+            arg(1),
+            [arg(2), arg(3), arg(4)],
+        )),
+        "dock" => answered(movement::dock(world, arg(0), arg(1), given(2))),
+        "undock" => answered(movement::undock(world, arg(0))),
 
         name => CommandResult::error(
             name,

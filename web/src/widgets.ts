@@ -10920,7 +10920,7 @@ function initArrivalStandoff(host: HTMLElement): void {
     update();
 }
 
-// ---- command-catalog: 40 commands in two groups --------------------------
+// ---- command-catalog: 44 commands in two groups --------------------------
 
 // The two groups a player reads the catalog in (nova_command/src/commands.rs,
 // `CommandGroupType`), and the four classes the v0.13.0 snapshot lists. The
@@ -11177,6 +11177,30 @@ export const COMMAND_ROWS: CommandRow[] = [
         usage: "encounter start <id>",
         cls: "Cheat",
         what: "fire one encounter ahead of the player ship",
+    },
+    {
+        name: "teleport near",
+        usage: "teleport <ship> near <target>",
+        cls: "Cheat",
+        what: "put a ship beside another hull",
+    },
+    {
+        name: "teleport to",
+        usage: "teleport <ship> to <sector> <x> <y> <z>",
+        cls: "Cheat",
+        what: "put a ship meters off a sector's centre",
+    },
+    {
+        name: "dock",
+        usage: "dock <ship> <target> [port]",
+        cls: "Cheat",
+        what: "dock a ship at a hull's free port",
+    },
+    {
+        name: "undock",
+        usage: "undock <ship>",
+        cls: "Cheat",
+        what: "let a docked ship go",
     },
 ];
 

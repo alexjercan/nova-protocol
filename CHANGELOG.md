@@ -272,6 +272,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** New Terminal forms replace the old: `credits <target> add 500`, `ammo <ship> refill`, `give <target> <item> [count]`. `bind` takes `flight.main_drive`, not `main_drive`.
 - Terminal: new reads `stations`, `station`, `inventory`, `credits`, `research`, `where` and `encounters`, for your hull by default; `ships` has column headers and marks your hull.
 - Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node|T2|T3>`, which grants a node and all it needs. Cheats wear `[CHEAT]` in help and Tab lists.
+- Terminal cheats `teleport <ship> near <target>` or `to <sector> <x> <y> <z>`, `dock <ship> <target> [port]` and `undock <ship>` place ships. A blocked place is refused; `where` prints a place.
 
 ### Audio & Visuals
 

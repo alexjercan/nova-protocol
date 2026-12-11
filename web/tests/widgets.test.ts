@@ -1030,13 +1030,13 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.equal(park.oldGap, -550, "the old rule parked inside the planetoid");
 }
 
-// Commands: 40 rows in two groups now, 27 in four in the v0.13.0 snapshot, one
+// Commands: 44 rows in two groups now, 27 in four in the v0.13.0 snapshot, one
 // gate.
 {
     const counts = (rows: typeof COMMAND_ROWS, groups: string[]): number[] =>
         groups.map((group) => rows.filter((row) => row.cls === group).length);
-    assert.equal(COMMAND_ROWS.length, 40);
-    assert.deepEqual(counts(COMMAND_ROWS, ["Normal", "Cheat"]), [30, 10]);
+    assert.equal(COMMAND_ROWS.length, 44);
+    assert.deepEqual(counts(COMMAND_ROWS, ["Normal", "Cheat"]), [30, 14]);
     assert.ok(commandAllowed("status", "Normal", false));
     assert.ok(commandAllowed("graphics", "Normal", false));
     assert.ok(

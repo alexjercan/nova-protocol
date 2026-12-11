@@ -8,7 +8,9 @@
 - Replace the in-game command language, not the scenario scripting language. Remove superseded syntax instead of maintaining two command sets.
 - Short verbs for common actions; target before operation for state groups such as `credits me set 5000` and `ammo me refill`.
 - A process-channel acknowledgement keeps the exact class labels `utility`, `readonly`, `setting` and `cheat` (owner decision). Help and the catalog list every non-cheat as Normal.
-- Withheld from the first slice: `repair`, `teleport`, `dock`, `undock`, every ship candidate below, and the travel-lock target. `lock` stays a plain ID, and no `@lock` is reserved.
+- Withheld until decided: `repair`, every ship candidate below, and the travel-lock target. `lock` stays a plain ID, and no `@lock` is reserved.
+- `teleport <ship> to` counts meters from the sector center and takes the one-word sector slug (owner decision). It refuses an offset outside that sector and every fixed scene. `where` keeps the world position and adds a reusable teleport place in a generated world.
+- `teleport` may refuse a station or a ship with a pending berth, and `dock` a pair no save can keep (owner accepted as safety bounds).
 - Show a small `[CHEAT]` tag in help, autocomplete and catalog for cheat operations only. Keep explicit `cheats enable` and the irreversible run mark.
 - The command list below was accepted as the design basis. Additional ship editing and destructive commands are candidates, not approved interfaces.
 
@@ -130,7 +132,7 @@ the read commands, `give`, `take`, `credits`, `ammo`, `rcs <target> refill`,
 `research unlock` and `encounter start`. `bind` and `bind reset` take the
 qualified action name. The wiki, web widget, examples and changelog agree.
 The v0.13.0 widget keeps its displayed rows, which are not the exact catalog
-of that tag. Movement, docking and repair are not started.
+of that tag.
 
 Proof:
 - One gate in `crates/nova_console/src/dispatch.rs` refuses each unarmed
@@ -151,7 +153,72 @@ this slice does not repair them.
 - `system_encounters`, the Load check: `look_seconds` is 1.0 after Load and
   0.0 before. It fails the same way in two baseline runs and two slice runs.
 
+## Verified movement slice
+
+Scope: `teleport near`, `teleport to`, `dock` and `undock`, on top of
+`d7475eeca`. The catalog has 30 normal commands and 14 cheats. Help, Tab
+(loaded sectors, docking ports), the wiki, the live widget and the changelog
+agree. The v0.13.0 widget is unchanged. Repair and `@lock` are not started.
+
+- Commands: `crates/nova_console/src/movement.rs`.
+- Berth and joint: `dock_at_clear_port` in `nova_ship` judges every berth
+  before it writes, then builds the joint with the `DOCK` key's own capture
+  code (`DockCapture`).
+- Sector guard: `sector_spot` in `nova_world`. It and `loaded_sectors` are
+  additions; streaming itself is unchanged.
+- Save guard: `new_dock_is_kept` shares the hull rule of `station_dock`,
+  whose answers are unchanged. It does not check that the ports have ids.
+- Camera: `point_rigs` moved unchanged from `nova_world_base` to `nova_ship`.
+
+Agent choices:
+- `to` arrives at rest. Both teleports keep the ship's rotation.
+- `near` leaves the 200 m formation gap, tries the ship's side first, then
+  the six world axes, and copies the target's linear and angular velocity.
+- `dock` takes the best-ranked pair of free ports with a clear berth, under
+  normal admission and the port a station keeps for the player.
+
+Limits:
+- A teleport does not end an autopilot leg or a ship order.
+- `dock` on a ship with a pending berth replaces that berth.
+- The dock's berth is tested against live bodies, not against a body the
+  streamer holds back.
+- No rendered check was made.
+- The wasm build was checked for `nova_ship`, `nova_world` and
+  `nova_command` only. `nova_world_base` does not build there: the first
+  errors are in its untouched `lib.rs` and `station_ledger.rs`.
+
+Proof:
+- `save_continuity` drives typed lines in the real headless game: unarmed,
+  docked, station, pending-berth, unsavable-pair, boundary, unloaded and
+  blocked refusals, each leaving every ship's pose, velocity and dock as it
+  was; `@player` and exact IDs; two non-origin sectors; `where` back to the
+  same meter; matched motion; and a real station joint with the same port
+  IDs through Load, then a normal undock.
+- `nova_ship` tests the named port, the matched motion of a turning target
+  and a blocked berth. `nova_console` tests the fixed-scene refusal and Tab.
+- Tests pass for `nova_ship`, `nova_world` (also with `serde`),
+  `nova_console`, `nova_command`, `nova_events` and the web.
+
+Baseline differences: four tests fail the same way at `d7475eeca`, run with
+the slice reversed. This slice does not repair them.
+- `nova_world_base`
+  `a_craft_queue_round_trips_a_save_and_a_station_step_finishes_after_load`:
+  panics, `fixture/root` is not in the research tree.
+- `save_continuity`, one tick past the save. The differing keys are the same
+  with and without the slice:
+  - `a_loaded_docked_save_...`: 2 keys, `MusicDeck` and `MusicDirector`.
+  - `a_loaded_save_keeps_the_controlled_station_...`: 3 keys, those two and
+    the unregistered components of `sector_0_6_6_owned_hull_0`.
+  - `a_loaded_save_plays_on_...`: 417 keys, mostly the collider boxes of
+    `sector_0_6_6_cluster_0_4_4_station_worker_0`.
+
+The encounter and crafting limits of the command slice were not run again.
+
+Open follow-up: the form of `repair` (the cheat list says `repair <target>
+[section]`, the candidates say `ship <ship> repair [section]`), the other ship
+candidates and the travel-lock target.
+
 ## Delivery and verification
 - Map catalog/parser/help in `crates/nova_command/src/commands.rs`, dispatch and completions in `crates/nova_console/src/`, terminal UI and all adapters, callers, docs and web examples before replacing syntax.
-- Deliver syntax, inspection and research operations first. Verify movement and docking against their owning game systems in a separate slice. Resolve ship candidates before implementation, without silently adding them to the initial set.
+- Deliver syntax, inspection and research operations first. Resolve ship candidates before implementation, without silently adding them to the initial set.
 - Done when normal and cheat operations under the same noun resolve to the correct permission; an unarmed run cannot mutate through any cheat route; catalog, help and completion agree; old syntax is retired; and tests prove prerequisite closure, clear refusal without partial mutation, and real dock/undock through Save/Load. Update command docs and changelog.

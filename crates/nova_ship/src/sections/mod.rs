@@ -27,6 +27,7 @@ pub mod frozen;
 pub mod frozen_piece;
 pub mod frozen_rounds;
 pub mod greeble_solver;
+pub mod hull_move;
 pub mod hull_radius;
 pub mod hull_section;
 pub mod integrity;
@@ -68,18 +69,18 @@ pub mod prelude {
         damage_plume::prelude::*, damage_sparks::prelude::*, design_sections::prelude::*,
         docking_section::prelude::*, escort_hire::prelude::*, faction_palette::prelude::*,
         fixture::prelude::*, frozen::prelude::*, frozen_piece::prelude::*,
-        frozen_rounds::prelude::*, greeble_solver::prelude::*, hull_radius::prelude::*,
-        hull_section::prelude::*, integrity::prelude::*, link_points::prelude::*,
-        live_structure_anchor, mining_section::prelude::*, parked_hull::prelude::*,
-        patch::prelude::*, placeholder_art::prelude::*, railgun_section::prelude::*,
-        repair_jobs::prelude::*, rescue_call::prelude::*, section_add::prelude::*,
-        section_animation::prelude::*, section_preview::prelude::*, section_strip::prelude::*,
-        shell_shape::prelude::*, shell_skin::prelude::*, ship_measure::prelude::*,
-        signature::prelude::*, skin_decor::prelude::*, skin_reading::prelude::*,
-        skin_report::prelude::*, skin_style::prelude::*, skin_surface::prelude::*,
-        station_buy::prelude::*, station_rebuild::prelude::*, thruster_section::prelude::*,
-        torpedo_section::prelude::*, turret_section::prelude::*, SpaceshipSectionPlugin,
-        SpaceshipSectionSystems,
+        frozen_rounds::prelude::*, greeble_solver::prelude::*, hull_move::prelude::*,
+        hull_radius::prelude::*, hull_section::prelude::*, integrity::prelude::*,
+        link_points::prelude::*, live_structure_anchor, mining_section::prelude::*,
+        parked_hull::prelude::*, patch::prelude::*, placeholder_art::prelude::*,
+        railgun_section::prelude::*, repair_jobs::prelude::*, rescue_call::prelude::*,
+        section_add::prelude::*, section_animation::prelude::*, section_preview::prelude::*,
+        section_strip::prelude::*, shell_shape::prelude::*, shell_skin::prelude::*,
+        ship_measure::prelude::*, signature::prelude::*, skin_decor::prelude::*,
+        skin_reading::prelude::*, skin_report::prelude::*, skin_style::prelude::*,
+        skin_surface::prelude::*, station_buy::prelude::*, station_rebuild::prelude::*,
+        thruster_section::prelude::*, torpedo_section::prelude::*, turret_section::prelude::*,
+        SpaceshipSectionPlugin, SpaceshipSectionSystems,
     };
 }
 

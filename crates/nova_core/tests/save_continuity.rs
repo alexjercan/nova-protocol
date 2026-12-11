@@ -32,7 +32,9 @@ use std::{
 use avian3d::{
     collision::contact_types::{ContactGraph, ContactId},
     dynamics::{joints::joint_graph::JointComponentId, solver::constraint_graph::ConstraintGraph},
-    prelude::{ComputedCenterOfMass, LinearVelocity, Position, RigidBody},
+    prelude::{
+        AngularVelocity, ComputedCenterOfMass, FixedJoint, LinearVelocity, Position, RigidBody,
+    },
 };
 use bevy::{
     ecs::{component::ComponentId, resource::IsResource, system::SystemIdMarker},
@@ -44,7 +46,7 @@ use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_core::AppBuilder;
 use nova_editor::EditorLogFeed;
-use nova_events::prelude::{EntityId, GeneratedBodyId, WorldExtentType};
+use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
     GameItems, GameMode, GameRecipes, GameResearchTree, GameStates, GameTradeProfiles, GoalRecord,
@@ -54,18 +56,30 @@ use nova_gameplay::prelude::{
     StationAssignment, StationMarker, StationVisits,
 };
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
-use nova_interface::{deals::ShipSwitchCommand, jobs::JobAcceptCommand};
+use nova_interface::{
+    deals::ShipSwitchCommand,
+    jobs::JobAcceptCommand,
+    nova_command::prelude::{
+        command_shell_specs, resolve_command_line, CommandOutcome, CommandStatus,
+    },
+};
 use nova_menu::prelude::NewGameScenario;
-use nova_scenario::prelude::{GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession};
+use nova_scenario::prelude::{
+    GameScenarios, GameShipDesigns, GameStartRoles, OpenWorldSession, StationBerth,
+    StationBerthType,
+};
 use nova_ship::prelude::{
     live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
-    ChaseCameraInput, DockedShip, DockingReleaseRequest, FleetJoinRequest, FlightPrediction,
-    GameStyles, MiningSectionHeld, NovaFlightSystems, RadarSlot, RadarState, ShipHelmOrder,
-    ShipMining, ShipMiningPhaseType, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports,
-    SpaceshipSectionSystems, TakenStack, FLEET_SIDES,
+    ChaseCameraInput, DockedShip, DockingConnection, DockingReleaseRequest, FleetJoinRequest,
+    FlightPrediction, GameStyles, HullEnvelopeRadius, HullPose, MiningSectionHeld,
+    NovaFlightSystems, RadarSlot, RadarState, ShipHelmOrder, ShipMining, ShipMiningPhaseType,
+    ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports, SpaceshipSectionSystems,
+    TakenStack, AI_FOLLOW_GAP, FLEET_SIDES,
 };
 use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundVoice};
-use nova_world::prelude::{NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig};
+use nova_world::prelude::{
+    CurrentSector, NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig,
+};
 use nova_world_base::prelude::{
     create_world, open_world, resume_world, starting_station, HullRenameCommand,
     HullRenameTargetType, InterfaceRecord, NovaLayeredWorld, RegisteredScenarios, ResearchCommand,
@@ -2621,5 +2635,313 @@ fn the_controlled_ship_shows_once_as_player_through_a_station_switch_a_retake_an
             && station_keeps(&b, start, ship, &assignment),
         "after the Load the ship's row reads PLAYER once and the station keeps it on its \
          books under the same assignment: {rows:?}"
+    );
+}
+
+/// Type `line` into the Command shell: its status and what it answers.
+fn type_line(app: &mut App, line: &str) -> (CommandStatus, String) {
+    let result = match resolve_command_line(line, command_shell_specs()) {
+        CommandOutcome::Invoke(invocation) => {
+            nova_console::prelude::execute(app.world_mut(), &invocation)
+        }
+        CommandOutcome::Answer(result) => panic!("`{line}` did not dispatch: {result:?}"),
+    };
+    eprintln!("> {line}: {:?} {}", result.status, result.detail);
+    let rows = result.rows.iter().map(|row| row.text.as_str());
+    (
+        result.status,
+        rows.fold(result.detail.clone(), |text, row| text + "\n" + row),
+    )
+}
+
+/// Type `line`, which must run.
+fn run_line(app: &mut App, line: &str) -> String {
+    let (status, answer) = type_line(app, line);
+    assert_eq!(status, CommandStatus::Ok, "`{line}`: {answer}");
+    answer
+}
+
+/// Type `line`, which must be refused for `why` and leave every ship's pose,
+/// velocity and dock as it was.
+fn refuse_line(app: &mut App, line: &str, why: &str) {
+    let ships = |app: &mut App| {
+        let world = app.world_mut();
+        world
+            .query_filtered::<(Entity, Option<&DockedShip>), With<SpaceshipRootMarker>>()
+            .iter(world)
+            .map(|(ship, docked)| {
+                (
+                    ship,
+                    HullPose::of(world, ship),
+                    docked.map(|docked| docked.connection),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let before = ships(app);
+    let (status, answer) = type_line(app, line);
+    assert_eq!(status, CommandStatus::Refused, "`{line}`: {answer}");
+    assert!(answer.contains(why), "`{line}` says \"{why}\": {answer}");
+    assert_eq!(ships(app), before, "`{line}` was refused and moved a ship");
+}
+
+fn durable_id(app: &App, entity: Entity) -> String {
+    app.world()
+        .get::<EntityId>(entity)
+        .expect("a durable id")
+        .0
+        .clone()
+}
+
+/// The sector `at` (engine units) stands in, and that place as `teleport
+/// <ship> to` takes it.
+fn teleport_place(app: &App, at: Vec3) -> (SectorCoord, String) {
+    let edge = app
+        .world()
+        .resource::<WorldConfig<NovaLayeredWorld>>()
+        .sector_edge;
+    let at = Meters3::from_engine(at);
+    let coord = SectorCoord::containing(at, edge);
+    let offset = at.0 - coord.centre(edge).0;
+    (
+        coord,
+        format!("{} {} {} {}", coord.slug(), offset.x, offset.y, offset.z),
+    )
+}
+
+/// The ids of the player ship's dock, when a real joint holds it: the ship,
+/// its port, the hull it is docked at and that hull's port.
+fn player_dock(app: &mut App) -> Option<[String; 4]> {
+    let me = player(app)?;
+    let connection = app.world().get::<DockedShip>(me)?.connection;
+    let record = *app.world().get::<DockingConnection>(connection)?;
+    let joint = app.world().get::<FixedJoint>(connection)?;
+    let bodies = [joint.body1, joint.body2];
+    assert!(
+        bodies.contains(&record.first_ship) && bodies.contains(&record.second_ship),
+        "the joint holds the docked hulls"
+    );
+    Some(
+        [
+            record.first_ship,
+            record.first_section,
+            record.second_ship,
+            record.second_section,
+        ]
+        .map(|entity| durable_id(app, entity)),
+    )
+}
+
+#[test]
+fn typed_teleports_and_docks_obey_their_guards_and_a_load_keeps_the_dock() {
+    let root = tempfile::tempdir().unwrap();
+    set_env(root.path());
+    let worlds = root.path().join("worlds");
+    let loads = root.path().join("loads");
+
+    let mut a = boot();
+    new_game(&mut a, &worlds);
+    update_until(&mut a, "the armed world", |app| {
+        armed(app) && player(app).is_some()
+    });
+    play_to(&mut a, 4.0);
+    let me = player(&mut a).unwrap();
+    let my_id = durable_id(&a, me);
+    let start = start_station(&mut a);
+    let station = durable_id(&a, start);
+    let home = a.world().resource::<CurrentSector>().0;
+    assert_ne!(home, SectorCoord::ORIGIN, "the start is off the origin");
+    let at = |app: &App, hull: Entity| HullPose::of(app.world(), hull).unwrap();
+    let (_, at_station) = teleport_place(&a, at(&a, start).position);
+
+    for line in [
+        format!("teleport @player near {station}"),
+        format!("teleport @player to {at_station}"),
+        format!("dock @player {station}"),
+        "undock @player".to_string(),
+    ] {
+        refuse_line(&mut a, &line, "cheats are not armed");
+    }
+    run_line(&mut a, "cheats enable");
+
+    // A New Game starts docked at its start station.
+    for line in [
+        format!("teleport @player near {station}"),
+        format!("teleport {my_id} to {at_station}"),
+        format!("dock @player {station}"),
+    ] {
+        refuse_line(&mut a, &line, &format!("{my_id} is docked"));
+    }
+    refuse_line(
+        &mut a,
+        &format!("undock {station}"),
+        "undock the ship docked",
+    );
+    run_line(&mut a, &format!("undock {my_id}"));
+    assert_eq!(player_dock(&mut a), None);
+    play(&mut a, 60);
+    refuse_line(&mut a, "undock @player", "is not docked");
+
+    let half = a
+        .world()
+        .resource::<WorldConfig<NovaLayeredWorld>>()
+        .sector_edge
+        .0
+        / 2.0;
+    let refusals = [
+        (format!("{} {} 0 0", home.slug(), half), "is outside"),
+        (format!("{} 0 {} 0", home.slug(), -half - 1.0), "is outside"),
+        ("sector_900_0_0 0 0 0".to_string(), "is not loaded"),
+        (at_station, "is in the way"),
+    ];
+    for (place, why) in refusals {
+        refuse_line(&mut a, &format!("teleport @player to {place}"), why);
+    }
+    refuse_line(
+        &mut a,
+        &format!("teleport {station} near @player"),
+        "does not move",
+    );
+    refuse_line(
+        &mut a,
+        &format!("teleport @player near {my_id}"),
+        "is the ship to move",
+    );
+
+    // A neighbour cell, then back: `where` names the place to return to.
+    let place = run_line(&mut a, "where @player");
+    let place = place
+        .lines()
+        .find_map(|row| row.strip_prefix("TELEPORT ..... "))
+        .expect("`where` names the place to teleport to")
+        .to_string();
+    assert!(place.starts_with(&home.slug()), "{place}");
+    let left = at(&a, me).position;
+    let away = home.offset(1, 0, 0);
+    run_line(
+        &mut a,
+        &format!("teleport @player to {} -9000 6000 2500", away.slug()),
+    );
+    let there = at(&a, me);
+    assert!(
+        teleport_place(&a, there.position).0 == away
+            && there.velocity == Vec3::ZERO
+            && there.spin == Vec3::ZERO,
+        "the ship is at rest in {away}: {there:?}"
+    );
+    play(&mut a, 30);
+    assert_eq!(a.world().resource::<CurrentSector>().0, away);
+    assert!(
+        at(&a, me).position.distance(there.position) < 5.0,
+        "the ship stays where it was put: {:?} off {there:?}",
+        at(&a, me)
+    );
+    run_line(&mut a, &format!("teleport {my_id} to {place}"));
+    assert!(
+        at(&a, me).position.distance(left) < 0.2,
+        "`where` leads back to the meter"
+    );
+    play(&mut a, 30);
+    assert_eq!(a.world().resource::<CurrentSector>().0, home);
+
+    // Beside a moving ship, matched and not docked. Disclosed fixture state:
+    // the target's motion.
+    let start = start_station(&mut a);
+    let world = a.world_mut();
+    let others: Vec<Entity> = world
+        .query_filtered::<Entity, (
+            With<SpaceshipRootMarker>,
+            Without<StationMarker>,
+            Without<PlayerSpaceshipMarker>,
+            Without<DockedShip>,
+        )>()
+        .iter(world)
+        .collect();
+    let [other, third, ..] = others[..] else {
+        panic!("two other ships fly: {others:?}");
+    };
+    let (other_id, third_id) = (durable_id(&a, other), durable_id(&a, third));
+    let (drift, spin) = (Vec3::new(1.5, 0.0, -0.5), Vec3::Y * 0.02);
+    a.world_mut()
+        .entity_mut(other)
+        .insert((LinearVelocity(drift), AngularVelocity(spin)));
+    run_line(&mut a, &format!("teleport @player near {other_id}"));
+    let (mine, theirs) = (at(&a, me), at(&a, other));
+    let reach = |app: &App, hull| app.world().get::<HullEnvelopeRadius>(hull).unwrap().0;
+    let gap = mine.centre().distance(theirs.centre()) - reach(&a, me) - reach(&a, other);
+    assert!(
+        (mine.velocity, mine.spin) == (drift, spin) && (gap - AI_FOLLOW_GAP).abs() < 0.1,
+        "beside it, {gap} off, moving as it moves: {mine:?} off {theirs:?}"
+    );
+    assert_eq!(player_dock(&mut a), None);
+    refuse_line(
+        &mut a,
+        &format!("dock {other_id} {third_id}"),
+        "no save keeps a dock",
+    );
+    refuse_line(&mut a, &format!("dock {station} @player"), "does not move");
+    // Disclosed fixture state: a pending berth, off again before a frame runs.
+    let start_id = a.world().resource::<OpenWorldSession>().start.id.clone();
+    a.world_mut().entity_mut(third).insert(StationBerth {
+        station: start_id,
+        purpose: StationBerthType::Start,
+    });
+    refuse_line(
+        &mut a,
+        &format!("teleport {third_id} near @player"),
+        "waits for its berth",
+    );
+    a.world_mut().entity_mut(third).remove::<StationBerth>();
+    run_line(&mut a, &format!("teleport {other_id} near @player"));
+
+    run_line(&mut a, &format!("dock @player {station}"));
+    let dock = player_dock(&mut a).expect("a joint holds the ship");
+    assert!(
+        dock[0] == my_id && dock[2] == station,
+        "docked at the start station: {dock:?}"
+    );
+    run_line(&mut a, "undock @player");
+    play(&mut a, 60);
+    run_line(&mut a, &format!("dock {my_id} {station} {}", dock[3]));
+    assert_eq!(player_dock(&mut a), Some(dock.clone()));
+    play(&mut a, 60);
+    assert_eq!(player_dock(&mut a), Some(dock.clone()), "the joint holds");
+    let apart = |app: &App, me: Entity, start: Entity| {
+        at(app, me).centre().distance(at(app, start).centre())
+    };
+    let (saved_apart, velocities) = (apart(&a, me, start), (at(&a, me), at(&a, start)));
+    assert!(
+        (velocities.0.velocity - velocities.1.velocity).length() < 0.05,
+        "the docked hulls move as one: {velocities:?}"
+    );
+
+    pause(&mut a, true);
+    let saved_at = leave_save(&mut a);
+    copy_world(&worlds.join("continuity"), &loads.join("continuity"));
+    drop(a);
+    let mut b = boot();
+    load_game(&mut b, &loads, "continuity");
+    update_until(&mut b, "the loaded world playing", |app| {
+        armed(app) && player(app).is_some() && play_seconds(app) > saved_at
+    });
+    play(&mut b, 120);
+    assert_eq!(
+        player_dock(&mut b),
+        Some(dock),
+        "the Load keeps the joint between the same ports"
+    );
+    let (me, start) = (player(&mut b).unwrap(), start_station(&mut b));
+    let loaded_apart = apart(&b, me, start);
+    assert!(
+        (loaded_apart - saved_apart).abs() < 0.05,
+        "the loaded joint holds the pair where the save had it: {loaded_apart} off {saved_apart}"
+    );
+    run_line(&mut b, "cheats enable");
+    run_line(&mut b, "undock @player");
+    assert_eq!(player_dock(&mut b), None);
+    play(&mut b, 60);
+    assert!(
+        b.world().get::<DockedShip>(me).is_none(),
+        "the released ship stays free"
     );
 }

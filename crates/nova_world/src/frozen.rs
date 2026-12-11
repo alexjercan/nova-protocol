@@ -976,25 +976,40 @@ fn parked_at(world: &World, ship: Entity, station: Entity) -> bool {
 /// addressable ship are none: each has its own owner. Any other dock is
 /// refused rather than dropped.
 pub(crate) fn station_dock(world: &World, ship: Entity) -> Option<Entity> {
-    let body = world.entity(ship);
-    if body.contains::<StationMarker>()
-        || body.contains::<ParkedHull>()
-        || body.contains::<WorldObserver>()
-        || body.contains::<PlayerFleetMarker>()
-        || body.contains::<ScenarioAddressableMarker>()
-        || !body.contains::<EntityId>()
-    {
-        return None;
-    }
-    let connection = body.get::<DockedShip>()?.connection;
+    let connection = world.get::<DockedShip>(ship)?.connection;
     let StationDock(station) = *world.get::<StationDock>(connection)?;
     let record = world.get::<DockingConnection>(connection)?;
-    let station_root = world.entity(station);
-    (station_root.contains::<EntityId>()
-        && !station_root.contains::<ScenarioAddressableMarker>()
+    (station_record_keeps(world, ship, station)
         && world.get::<EntityId>(record.first_section).is_some()
         && world.get::<EntityId>(record.second_section).is_some())
     .then_some(station)
+}
+
+/// Whether `ship` and `station` are hulls [`station_dock`] keeps a dock of.
+fn station_record_keeps(world: &World, ship: Entity, station: Entity) -> bool {
+    let (ship, station) = (world.entity(ship), world.entity(station));
+    !ship.contains::<StationMarker>()
+        && !ship.contains::<ParkedHull>()
+        && !ship.contains::<WorldObserver>()
+        && !ship.contains::<PlayerFleetMarker>()
+        && !ship.contains::<ScenarioAddressableMarker>()
+        && ship.contains::<EntityId>()
+        && station.contains::<EntityId>()
+        && !station.contains::<ScenarioAddressableMarker>()
+}
+
+/// Whether a save of the streamed world keeps a new dock of `ship` to
+/// `target`: one of them is the [`WorldObserver`], the ship is parked at the
+/// target, or the target is a station whose record keeps the ship
+/// ([`FrozenDockedShip`]). Any other dock fails every save while it lasts,
+/// and its cell cannot retire ([`DockPolicy::Refuse`]).
+pub fn new_dock_is_kept(world: &World, ship: Entity, target: Entity) -> bool {
+    [ship, target]
+        .into_iter()
+        .any(|hull| world.entity(hull).contains::<WorldObserver>())
+        || parked_at(world, ship, target)
+        || (world.entity(target).contains::<StationMarker>()
+            && station_record_keeps(world, ship, target))
 }
 
 /// Every ship docked at `station` that freezes inside its record

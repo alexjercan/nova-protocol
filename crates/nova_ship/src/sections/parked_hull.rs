@@ -10,6 +10,8 @@
 //! [`hull_price_cr`] prices a hull by its recipes: a worker's hire fee and a
 //! station's price build on it.
 
+use std::f32::consts::FRAC_PI_2;
+
 use bevy::prelude::*;
 use nova_gameplay::prelude::{BuildRecipe, GameItems, SectionClass};
 
@@ -22,7 +24,7 @@ use super::{
 pub mod prelude {
     pub use super::{
         design_envelope, design_reach, hull_price_cr, outward_berth, parked_hull_clear_pose,
-        parked_hull_pose, ParkedHull, ParkedHulls,
+        parked_hull_pose, parked_hull_poses, ParkedHull, ParkedHulls,
     };
 }
 
@@ -82,6 +84,28 @@ pub fn parked_hull_pose(
     (face - against * BERTH_GAP - reach, turned)
 }
 
+/// The four poses [`parked_hull_pose`] gives a hull at a station port, rolled
+/// a quarter turn at a time about the station port's outward axis through its
+/// face. The arguments are [`parked_hull_pose`]'s.
+pub fn parked_hull_poses(
+    station: (Vec3, Quat),
+    station_port: (Vec3, Quat),
+    hull_port: (Vec3, Quat),
+) -> [(Vec3, Quat); 4] {
+    let (at, turn) = parked_hull_pose(station, station_port, hull_port);
+    let port = PortPose::of_section(
+        station.0 + station.1 * station_port.0,
+        station.1 * station_port.1,
+    );
+    std::array::from_fn(|quarter| {
+        let roll = Quat::from_axis_angle(port.axis, FRAC_PI_2 * quarter as f32);
+        (
+            port.face + roll * (at - port.face),
+            (roll * turn).normalize(),
+        )
+    })
+}
+
 /// Where a hull parks at station port `berth` clear of the station and of
 /// `obstacles`, as `(position, rotation)` in the station root's frame, or
 /// `None` when it fits there at no roll.
@@ -93,12 +117,11 @@ pub fn parked_hull_pose(
 /// `station_envelope` and `hull_envelope` are each design's
 /// [`design_envelope`] with its root at the origin, its sections first in
 /// design order: the caller derives each once for every port and hull it
-/// tries, since a clad design's envelope is its whole skin. The hull is posed by
-/// [`parked_hull_pose`], then rolled a quarter turn at a time about the
-/// station port's outward axis through its face, and the first roll where
-/// no box of the hull's envelope overlaps one of the station's or an
-/// obstacle wins ([`section_colliders_overlap`]). The docking pair needs no
-/// exemption: the hull port stands [`BERTH_GAP`] off the station port.
+/// tries, since a clad design's envelope is its whole skin. The hull is posed
+/// by [`parked_hull_poses`], and the first roll where no box of the hull's
+/// envelope overlaps one of the station's or an obstacle wins
+/// ([`section_colliders_overlap`]). The docking pair needs no exemption: the
+/// hull port stands [`BERTH_GAP`] off the station port.
 ///
 /// # Panics
 ///
@@ -113,36 +136,29 @@ pub fn parked_hull_clear_pose(
     obstacles: &[PlacedSectionCollider],
 ) -> Option<(Vec3, Quat)> {
     let port = &station[berth];
-    let (at, turn) = parked_hull_pose(
+    parked_hull_poses(
         (Vec3::ZERO, Quat::IDENTITY),
         (port.position, port.rotation),
         (hull[hull_port].position, hull[hull_port].rotation),
-    );
-    let face = port.position + port.rotation * PORT_FACE;
-    let axis = port.rotation * Vec3::NEG_Z;
-    (0..4u8)
-        .map(|quarter| {
-            let roll =
-                Quat::from_axis_angle(axis, std::f32::consts::FRAC_PI_2 * f32::from(quarter));
-            (face + roll * (at - face), (roll * turn).normalize())
-        })
-        .find(|&(position, rotation)| {
-            hull_envelope
-                .iter()
-                .map(|boxed| PlacedSectionCollider {
-                    position: position + rotation * boxed.position,
-                    rotation: rotation * boxed.rotation,
-                    collider: boxed.collider,
-                })
-                .all(|posed| {
-                    station_envelope
+    )
+    .into_iter()
+    .find(|&(position, rotation)| {
+        hull_envelope
+            .iter()
+            .map(|boxed| PlacedSectionCollider {
+                position: position + rotation * boxed.position,
+                rotation: rotation * boxed.rotation,
+                collider: boxed.collider,
+            })
+            .all(|posed| {
+                station_envelope
+                    .iter()
+                    .all(|&boxed| !section_colliders_overlap(posed, boxed))
+                    && obstacles
                         .iter()
-                        .all(|&boxed| !section_colliders_overlap(posed, boxed))
-                        && obstacles
-                            .iter()
-                            .all(|&obstacle| !section_colliders_overlap(posed, obstacle))
-                })
-        })
+                        .all(|&obstacle| !section_colliders_overlap(posed, obstacle))
+            })
+    })
 }
 
 /// Where a fresh player ship berths at its starting station, as `(station

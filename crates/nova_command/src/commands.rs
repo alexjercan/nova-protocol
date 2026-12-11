@@ -120,6 +120,10 @@ pub mod live {
     /// Live section ids. A section is addressed by its ship AND its own id, so
     /// the executor publishes them per ship.
     pub const SECTION: &str = "section";
+    /// Live docking port ids, published per ship as sections are.
+    pub const PORT: &str = "port";
+    /// Loaded sector slugs.
+    pub const SECTOR: &str = "sector";
     /// Registered scenario ids.
     pub const SCENARIO: &str = "scenario";
     /// The live scenario's variable names.
@@ -146,7 +150,7 @@ pub mod live {
     /// Every token, so [`noun`] can be pinned against the list by test.
     pub const ALL: &[&str] = &[
         SHIP, STATION, SECTION, SCENARIO, VARIABLE, ACTION, SOURCE, COMMAND, CONTACT, ITEM,
-        ENCOUNTER, NODE, UNLOCK,
+        ENCOUNTER, NODE, UNLOCK, PORT, SECTOR,
     ];
 
     /// What the player is being ASKED for, as `help` phrases it. Tab is what
@@ -156,6 +160,8 @@ pub mod live {
             SHIP => "a live hull id, or @player for the hull you control",
             STATION => "a live station id",
             SECTION => "a section id on that ship",
+            PORT => "a docking port id on that ship",
+            SECTOR => "a loaded sector",
             SCENARIO => "a scenario id",
             VARIABLE => "a scenario variable name",
             ACTION => "a qualified input action name",
@@ -649,6 +655,62 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
             CommandWord::Need(CommandArg::Live(live::ENCOUNTER)),
         ],
         examples: &["encounter start base/distress_call"],
+    },
+    CommandSpec {
+        name: "teleport near",
+        usage: "teleport <ship> near <target>",
+        summary: "Put a ship beside another hull",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("teleport"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("near"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+        ],
+        examples: &["teleport @player near patrol_picket"],
+    },
+    CommandSpec {
+        name: "teleport to",
+        usage: "teleport <ship> to <sector> <x> <y> <z>",
+        summary: "Put a ship meters off a sector's centre",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("teleport"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("to"),
+            CommandWord::Need(CommandArg::Live(live::SECTOR)),
+            CommandWord::Need(CommandArg::Free),
+            CommandWord::Need(CommandArg::Free),
+            CommandWord::Need(CommandArg::Free),
+        ],
+        examples: &["teleport @player to sector_1_0_n2 0 -500 12000"],
+    },
+    CommandSpec {
+        name: "dock",
+        usage: "dock <ship> <target> [port]",
+        summary: "Dock a ship at a hull's free port",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("dock"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::May(CommandArg::Live(live::PORT)),
+        ],
+        examples: &[
+            "dock @player patrol_picket",
+            "dock @player patrol_picket dock_aft",
+        ],
+    },
+    CommandSpec {
+        name: "undock",
+        usage: "undock <ship>",
+        summary: "Let a docked ship go",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("undock"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+        ],
+        examples: &["undock @player"],
     },
 ];
 

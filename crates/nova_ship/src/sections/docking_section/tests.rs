@@ -3358,3 +3358,111 @@ fn two_docks_on_one_station_in_two_tables_panic_in_the_ordering_pass() {
         app.update();
     }
 }
+
+/// A ship far from a drifting, turning target, and that target's fore and
+/// aft ports.
+fn distant_pair(app: &mut App) -> (Entity, Entity, Entity, Entity) {
+    let (ship, _, target, fore) = facing_pair(app, 200.0);
+    let aft = spawn_port(
+        app,
+        target,
+        "aft",
+        Vec3::ZERO,
+        Quat::from_rotation_y(std::f32::consts::PI),
+    );
+    settle(app);
+    app.world_mut().entity_mut(target).insert((
+        LinearVelocity(Vec3::new(3.0, 0.0, -2.0)),
+        AngularVelocity(Vec3::Y * 0.05),
+    ));
+    (ship, target, fore, aft)
+}
+
+fn hull_pose(app: &App, hull: Entity) -> HullPose {
+    HullPose::of(app.world(), hull).expect("a body")
+}
+
+#[test]
+fn a_dock_at_a_named_clear_port_moves_the_ship_there_matched_to_the_target() {
+    let mut app = docking_app();
+    let (ship, target, _, aft) = distant_pair(&mut app);
+    let lead = hull_pose(&app, target);
+
+    let connection = dock_at_clear_port(app.world_mut(), ship, target, Some(aft))
+        .expect("the aft port is free and clear");
+
+    assert_eq!(
+        (connection.first_ship, connection.second_ship),
+        (ship, target)
+    );
+    assert_eq!(connection.second_section, aft);
+    assert_eq!(hull_pose(&app, target), lead, "the target does not move");
+    let docked = hull_pose(&app, ship);
+    assert!(
+        docked.centre().abs_diff_eq(
+            lead.centre() + lead.rotation * Vec3::Z * (1.0 + BERTH_GAP),
+            1e-3
+        ),
+        "the ship stands a berth gap off the aft face: {docked:?} off {lead:?}"
+    );
+    let arm = docked.centre() - lead.centre();
+    assert!(
+        docked.spin == lead.spin
+            && docked
+                .velocity
+                .abs_diff_eq(lead.velocity + lead.spin.cross(arm), 1e-4),
+        "the ship rides the target: {docked:?} off {lead:?}"
+    );
+    for _ in 0..30 {
+        app.update();
+    }
+    assert_eq!((connections(&mut app).len(), joints(&mut app)), (1, 1));
+    let apart = hull_pose(&app, ship)
+        .centre()
+        .distance(hull_pose(&app, target).centre());
+    assert!(
+        (apart - (1.0 + BERTH_GAP)).abs() < 0.02,
+        "the joint holds the pair {apart} apart"
+    );
+}
+
+#[test]
+fn a_refused_dock_at_a_clear_port_moves_neither_hull() {
+    let mut app = docking_app();
+    let (ship, target, fore, aft) = distant_pair(&mut app);
+    // Settling runs the clock, so the target drifts off this pose.
+    let stand = Vec3::NEG_Z * 201.0;
+    app.world_mut().spawn((
+        RigidBody::Static,
+        Collider::sphere(0.4),
+        Transform::from_translation(stand + Vec3::NEG_Z * (1.0 + BERTH_GAP)),
+    ));
+    settle(&mut app);
+    app.world_mut().entity_mut(target).insert((
+        Position(stand),
+        Rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+    ));
+    let before = [hull_pose(&app, ship), hull_pose(&app, target)];
+    let after = |app: &App| [hull_pose(app, ship), hull_pose(app, target)];
+
+    assert_eq!(
+        dock_at_clear_port(app.world_mut(), ship, target, Some(aft)).unwrap_err(),
+        ClearDockRefusalType::NoClearPose,
+        "the block stands at the aft berth"
+    );
+    assert_eq!(after(&app), before);
+    assert_eq!(
+        dock_at_clear_port(app.world_mut(), ship, ship, None).unwrap_err(),
+        ClearDockRefusalType::SameHull
+    );
+
+    let connection =
+        dock_at_clear_port(app.world_mut(), ship, target, None).expect("the fore port is clear");
+    assert_eq!(connection.second_section, fore);
+    let docked = after(&app);
+    assert_eq!(
+        dock_at_clear_port(app.world_mut(), ship, target, None).unwrap_err(),
+        ClearDockRefusalType::Docked(ship)
+    );
+    assert_eq!(after(&app), docked);
+}

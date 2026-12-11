@@ -36,6 +36,7 @@ mod admission;
 mod assembly;
 mod beacon;
 mod berth_room;
+mod clear_dock;
 mod connection;
 mod port;
 mod render;
@@ -51,6 +52,7 @@ pub use berth_room::{
     berth_volume, box_corners, dock_berth_gap, CorridorSweep, DesignPort, PortExtent,
     DOCK_CORRIDOR_SKIN, DOCK_FINAL_LEG_ANGLE, DOCK_FINAL_LEG_LATERAL,
 };
+pub use clear_dock::{dock_at_clear_port, ClearDockRefusalType};
 use connection::{
     end_undock_separations, on_docking_connection_request, on_docking_helm_request,
     on_docking_port_removed_release, on_docking_release_request, on_station_derelict_release_helm,
@@ -70,16 +72,17 @@ use render::{insert_docking_section_render, on_dock_clamped_light};
 /// helm, assembly, candidate search and `DockingSectionPlugin`.
 pub mod prelude {
     pub use super::{
-        berth_volume, box_corners, dock_berth_gap, docking_section, helm_on_capture,
-        helm_request_admitted, preview_docking_section, restore_docking_connection,
-        station_admission, CorridorSweep, DesignPort, DockAdmission, DockClamped, DockPartnerType,
-        DockPressRefusal, DockPressRefusalType, DockRefusalType, DockReleased, DockedAssembly,
-        DockedHelmType, DockedPort, DockedShip, DockedStation, DockingConnection,
-        DockingConnectionRequest, DockingEnvelope, DockingHelmRequest, DockingPair, DockingPorts,
-        DockingReleaseRequest, DockingSectionConfig, DockingSectionConfigHelper,
-        DockingSectionMarker, DockingSectionPlugin, DockingSectionState, DockingSystems,
-        PortExtent, PortPose, SavedJointFrame, StationBeacon, StationBeaconPort, StationDock,
-        StationDocks, UndockSeparation, BERTH_GAP,
+        berth_volume, box_corners, dock_at_clear_port, dock_berth_gap, docking_section,
+        helm_on_capture, helm_request_admitted, preview_docking_section,
+        restore_docking_connection, station_admission, ClearDockRefusalType, CorridorSweep,
+        DesignPort, DockAdmission, DockClamped, DockPartnerType, DockPressRefusal,
+        DockPressRefusalType, DockRefusalType, DockReleased, DockedAssembly, DockedHelmType,
+        DockedPort, DockedShip, DockedStation, DockingConnection, DockingConnectionRequest,
+        DockingEnvelope, DockingHelmRequest, DockingPair, DockingPorts, DockingReleaseRequest,
+        DockingSectionConfig, DockingSectionConfigHelper, DockingSectionMarker,
+        DockingSectionPlugin, DockingSectionState, DockingSystems, PortExtent, PortPose,
+        SavedJointFrame, StationBeacon, StationBeaconPort, StationDock, StationDocks,
+        UndockSeparation, BERTH_GAP,
     };
 }
 

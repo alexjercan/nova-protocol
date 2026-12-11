@@ -76,7 +76,7 @@ The prompt reads `cmd>`. As you type, a dim ghost continues the line toward the 
 NOVA OS v0.13.0 // COMMANDS
 POST ......... command shell / ok
 CORE ......... local game runtime / attached
-REGISTRY ..... 40 commands / ready
+REGISTRY ..... 44 commands / ready
 WORLD ........ tutorial / paused
 CHEATS ....... disabled / run clean
 Hint: type `help` and press Enter.
@@ -118,7 +118,7 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `inventory [target]` | a hull's items and how much of its hold they fill |
 | `credits [target]` | a hull's credits |
 | `research [node]` | your tier, the queue and every research node, or one node |
-| `where [target]` | a hull's sector and its position in meters |
+| `where [target]` | a hull's sector, its position in meters and, in the open world, the place `teleport <ship> to` takes back there |
 | `objectives` | the open objectives |
 | `log` | the flight log: comms, objective updates and ship events |
 | `variables [name]` | the scenario's variables, or one of them |
@@ -180,6 +180,10 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | `rcs <target> refill` | fill a hull's RCS budget |
 | `research unlock <node\|T2\|T3>` | finish a research node and everything it needs |
 | `encounter start <id>` | put one [encounter](../ships/#encounters) ahead of your ship at once, e.g. `encounter start base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
+| `teleport <ship> near <target>` | put a ship beside another hull, moving as that hull moves |
+| `teleport <ship> to <sector> <x> <y> <z>` | put a ship at rest, meters off a loaded sector's centre, e.g. `teleport @player to sector_1_0_n2 0 -500 12000`. Open world only |
+| `dock <ship> <target> [port]` | put a ship at a hull's free docking port, or at the one you name, and clamp it there |
+| `undock <ship>` | let a docked ship go |
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -194,7 +198,11 @@ Every one of these is refused until you run `cheats enable`. That command is the
      (`GameItems`). `credits add` / `credits set`: crates/nova_console/src/
      cheats.rs `credits_write`, through `ShipInventoryReports::change_credits`
      (crates/nova_gameplay/src/inventory.rs), cause `Cheat`. `research unlock`:
-     `PlayerResearch::unlock`, crates/nova_gameplay/src/research.rs. -->
+     `PlayerResearch::unlock`, crates/nova_gameplay/src/research.rs. `teleport`,
+     `dock`, `undock`: crates/nova_console/src/movement.rs; the sector guard:
+     `sector_spot`, crates/nova_world/src/streaming.rs; the berth search:
+     `dock_at_clear_port`, crates/nova_ship/src/sections/docking_section/
+     clear_dock.rs. -->
 
 **Why the mark is one-way.** A run that was ever armed was never clean, whether or not you went on to use a cheat. Marking at the moment you ask, rather than at the moment you benefit, is what makes the mark honest - and it gives the refusal something true to say rather than pretending the command does not exist.
 
@@ -209,6 +217,10 @@ Every one of these is refused until you run `cheats enable`. That command is the
 **`credits ... add` and `credits ... set` change the purse.** The amount is a whole number: `add` adds it, and a negative amount takes credits away; `set` replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so `credits @player add -500` on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown hull or a hull without a purse changes nothing either. Each change raises `OnCreditsChanged` with `cause: Cheat`, so a scenario that watches the purse sees it.
 
 **`research unlock` finishes the whole chain.** It needs no station. It grants the node you name and every node that one needs, takes them out of the research queue, and lists what it gave. `T2` and `T3` name the node that opens the tier, not every node in it. A node you already hold changes nothing, and no station changes its tier.
+
+**What `teleport` refuses.** A station, a docked ship and a ship that waits for its berth do not move, and neither does a ship with something in the place it would stand. In the open world every sector the hull would reach into must be loaded; <kbd>Tab</kbd> lists those. `to` counts its meters from the centre of the sector, and an offset that leaves the sector is refused. `near` leaves 200 m between the two hulls, takes the side the ship is on first, and does not dock. A refusal moves nothing.
+
+**`dock` follows the rules of the `DOCK` key.** Both ships must be free to dock, the target must admit the ship, and the ship must fit at a free port: it takes the best port where it stands clear. In the open world it also refuses a pair that no save can keep, such as two ships that are neither yours nor at a station. A refusal moves neither hull. `undock` is the release the `DOCK` key makes.
 
 **This is not the scenario language.** A scenario author has a much larger vocabulary (spawning, despawning, allegiance, forced launches, outcomes). None of it is reachable from this prompt. The tables above are the whole public surface, and a new scenario action does not appear here unless somebody deliberately adds it.
 

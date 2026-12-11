@@ -13,7 +13,7 @@ use nova_gameplay::prelude::*;
 use super::{
     DockedPort, DockedShip, DockingEnvelope, DockingSectionConfigHelper, DockingSectionMarker,
 };
-use crate::sections::local_pose_in_root;
+use crate::sections::{hull_move::HullPose, local_pose_in_root};
 
 /// Where a retracted port's mouth sits in its own frame: half a cell along
 /// the section's outward axis.
@@ -278,6 +278,36 @@ impl DockingPorts<'_, '_> {
             self.pose(second_section, second_ship)?,
             self.motion(second_ship)?,
             first_config.envelope().strictest(second_config.envelope()),
+        ))
+    }
+
+    /// The position and rotation of `section` in `root`'s own frame.
+    pub(crate) fn mount(&self, section: Entity, root: Entity) -> Option<(Vec3, Quat)> {
+        local_pose_in_root(section, root, &self.chain)
+    }
+
+    /// `pair` graded as if its first ship stood and moved as `pose` says.
+    pub(crate) fn pair_posed(&self, pair: &DockingPair, pose: &HullPose) -> Option<DockingPair> {
+        let (position, rotation) = self.mount(pair.first_section, pair.first_ship)?;
+        let first = PortPose::of_section(
+            pose.position + pose.rotation * position,
+            pose.rotation * rotation,
+        );
+        let motion = BodyMotion {
+            velocity: pose.velocity,
+            spin: pose.spin,
+            centre_of_mass: pose.centre(),
+        };
+        Some(judge_pair(
+            pair.first_ship,
+            pair.first_section,
+            first,
+            motion,
+            pair.second_ship,
+            pair.second_section,
+            pair.second,
+            self.motion(pair.second_ship)?,
+            pair.envelope,
         ))
     }
 

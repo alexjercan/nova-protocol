@@ -43,8 +43,8 @@ pub mod prelude {
             HandlerRetired,
         },
         generated::{
-            GeneratedBodyId, NotAGeneratedBodyId, SectorCoord, WorldExtentFaultType,
-            WorldExtentType, OWNED_HULL_STEM,
+            GeneratedBodyId, NotAGeneratedBodyId, NotASectorCoord, SectorCoord,
+            WorldExtentFaultType, WorldExtentType, OWNED_HULL_STEM,
         },
         scale::LOAD_LIMIT,
         units::prelude::*,

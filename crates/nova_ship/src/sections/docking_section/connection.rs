@@ -78,13 +78,13 @@ use avian3d::{
 use bevy::{
     ecs::{
         entity::EntityHashMap, entity_disabling::Disabled, relationship::RelationshipTarget,
-        storage::TableId,
+        storage::TableId, system::SystemParam,
     },
     prelude::*,
 };
 use nova_gameplay::prelude::*;
 
-use super::{DockAdmission, DockingPorts, DockingSectionMarker, DockingSectionState};
+use super::{DockAdmission, DockingPair, DockingPorts, DockingSectionMarker, DockingSectionState};
 use crate::prelude::*;
 
 /// Ordering handle for docking's own fixed-clock work.
@@ -341,42 +341,13 @@ pub struct DockReleased {
     pub partner: Entity,
 }
 
-/// Execute `DOCK`: pick the pair, reserve both ports, and lock the two hulls
-/// together with one fixed joint. An AI ship whose pair is the port a
-/// station keeps for the player ([`DockAdmission::kept_port`]) is refused.
-///
-/// The joint is created BEFORE the sleeves move, and its frames hold the
-/// pose the two ships are in right now: both anchors on the midpoint of the
-/// two faces, and the second body's basis equal to the relative rotation the
-/// hulls met at, roll included. A joint left on `JointFrame::IDENTITY` would
-/// instead drive both origins and both bases together and yank the ships into
-/// each other.
-///
-/// The frames are LOCAL, computed here. avian3d 0.8 converts a global basis
-/// (`FixedJoint::with_basis`) as `basis * rot.inverse()` where its solver
-/// needs `rot.inverse() * basis`, so a global frame holds the capture pose
-/// only when the two hull rotations commute. A belly-up hull against a yawed
-/// one does not, and the joint then swings the partner through the error in
-/// one step.
+/// Execute `DOCK`: pick the pair and capture it ([`DockCapture::capture`]).
+/// An AI ship whose pair is the port a station keeps for the player
+/// ([`DockAdmission::kept_port`]) is refused.
 pub(super) fn on_docking_connection_request(
     request: On<DockingConnectionRequest>,
-    mut commands: Commands,
-    ports: DockingPorts,
     admission: DockAdmission,
-    q_roots: Query<(
-        Has<StationMarker>,
-        Has<DerelictShipMarker>,
-        Has<NeutralizedMarker>,
-        Has<PlayerSpaceshipMarker>,
-    )>,
-    mut q_states: Query<&mut DockingSectionState>,
-    q_controllers: Query<
-        (&ChildOf, &ControllerSectionRotationInput),
-        (
-            With<ControllerSectionMarker>,
-            Without<SectionInactiveMarker>,
-        ),
-    >,
+    mut capture: DockCapture,
 ) {
     let (first_ship, second_ship) = (request.entity, request.target);
     trace!("on_docking_connection_request: {first_ship:?} -> {second_ship:?}");
@@ -385,7 +356,7 @@ pub(super) fn on_docking_connection_request(
         debug!("on_docking_connection_request: {second_ship:?} refuses a dock now ({refusal:?})");
         return;
     }
-    let Some(candidate) = ports.best_candidate(first_ship, second_ship) else {
+    let Some(candidate) = capture.ports.best_candidate(first_ship, second_ship) else {
         debug!("on_docking_connection_request: no eligible port pair, refused");
         return;
     };
@@ -397,63 +368,112 @@ pub(super) fn on_docking_connection_request(
         );
         return;
     }
-    let (Some(first_pose), Some(second_pose)) = (
-        ports.pose(candidate.first_section, first_ship),
-        ports.pose(candidate.second_section, second_ship),
-    ) else {
-        return;
-    };
-    let (Some((first_position, first_rotation)), Some((second_position, second_rotation))) =
-        (ports.body_pose(first_ship), ports.body_pose(second_ship))
-    else {
-        return;
-    };
-    let anchor = first_pose.face.midpoint(second_pose.face);
+    capture.capture(&candidate);
+}
 
-    let is_station = |ship: Entity| q_roots.get(ship).is_ok_and(|(station, ..)| station);
-    let hub = match (is_station(first_ship), is_station(second_ship)) {
-        (true, true) => {
-            debug!("on_docking_connection_request: two stations never dock, refused");
-            return;
+/// What building one connection reads and writes.
+#[derive(SystemParam)]
+pub(super) struct DockCapture<'w, 's> {
+    commands: Commands<'w, 's>,
+    ports: DockingPorts<'w, 's>,
+    roots: Query<
+        'w,
+        's,
+        (
+            Has<StationMarker>,
+            Has<DerelictShipMarker>,
+            Has<NeutralizedMarker>,
+            Has<PlayerSpaceshipMarker>,
+        ),
+    >,
+    states: Query<'w, 's, &'static mut DockingSectionState>,
+    controllers: Query<
+        'w,
+        's,
+        (&'static ChildOf, &'static ControllerSectionRotationInput),
+        (
+            With<ControllerSectionMarker>,
+            Without<SectionInactiveMarker>,
+        ),
+    >,
+}
+
+impl DockCapture<'_, '_> {
+    /// Reserve both ports of `pair` and lock its two hulls together with one
+    /// fixed joint, where they stand. The caller has judged the pair. `None`
+    /// for two stations, which never dock.
+    ///
+    /// The joint is created BEFORE the sleeves move, and its frames hold the
+    /// pose the two ships are in right now: both anchors on the midpoint of
+    /// the two faces, and the second body's basis equal to the relative
+    /// rotation the hulls met at, roll included. A joint left on
+    /// `JointFrame::IDENTITY` would instead drive both origins and both bases
+    /// together and yank the ships into each other.
+    ///
+    /// The frames are LOCAL, computed here. avian3d 0.8 converts a global
+    /// basis (`FixedJoint::with_basis`) as `basis * rot.inverse()` where its
+    /// solver needs `rot.inverse() * basis`, so a global frame holds the
+    /// capture pose only when the two hull rotations commute. A belly-up hull
+    /// against a yawed one does not, and the joint then swings the partner
+    /// through the error in one step.
+    pub(super) fn capture(&mut self, pair: &DockingPair) -> Option<DockingConnection> {
+        let (first_ship, second_ship) = (pair.first_ship, pair.second_ship);
+        let (first_position, first_rotation) = self.ports.body_pose(first_ship)?;
+        let (second_position, second_rotation) = self.ports.body_pose(second_ship)?;
+        let anchor = pair.first.face.midpoint(pair.second.face);
+
+        let is_station = |ship: Entity| self.roots.get(ship).is_ok_and(|(station, ..)| station);
+        let hub = match (is_station(first_ship), is_station(second_ship)) {
+            (true, true) => {
+                debug!("DockCapture::capture: two stations never dock, refused");
+                return None;
+            }
+            (true, false) => Some(first_ship),
+            (false, true) => Some(second_ship),
+            (false, false) => None,
+        };
+        let helm = pair_helm_on_capture([first_ship, second_ship], &self.roots);
+        // Queued ahead of the joint spawn so the pair holds no contact when
+        // avian's own `JointCollisionDisabled` observer runs.
+        self.commands.queue(move |world: &mut World| {
+            let id = world.resource::<DropPairContacts>().0;
+            if let Err(error) = world.run_system_with(id, (first_ship, second_ship)) {
+                error!("DockCapture::capture: dropping the pair's contacts failed: {error}");
+            }
+        });
+        let record = DockingConnection {
+            first_ship,
+            first_section: pair.first_section,
+            second_ship,
+            second_section: pair.second_section,
+            helm,
+            measurement_fault: false,
+        };
+        let joint = FixedJoint::new(first_ship, second_ship)
+            .with_local_anchor1(first_rotation.inverse() * (anchor - first_position))
+            .with_local_anchor2(second_rotation.inverse() * (anchor - second_position))
+            .with_local_basis2(second_rotation.inverse() * first_rotation);
+        let helms = [(first_ship, first_rotation), (second_ship, second_rotation)].map(
+            |(ship, rotation)| {
+                (
+                    ship,
+                    helm_command(ship, &self.controllers).unwrap_or(rotation),
+                )
+            },
+        );
+        let connection = connect(&mut self.commands, record, joint, hub, helms);
+        debug!("DockCapture::capture: connection {connection:?} {record:?}");
+        for section in [record.first_section, record.second_section] {
+            if let Ok(mut state) = self.states.get_mut(section) {
+                *state = DockingSectionState::Extending;
+            }
         }
-        (true, false) => Some(first_ship),
-        (false, true) => Some(second_ship),
-        (false, false) => None,
-    };
-    let helm = pair_helm_on_capture([first_ship, second_ship], &q_roots);
-    // Queued ahead of the joint spawn so the pair holds no contact when
-    // avian's own `JointCollisionDisabled` observer runs.
-    commands.queue(move |world: &mut World| {
-        let id = world.resource::<DropPairContacts>().0;
-        if let Err(error) = world.run_system_with(id, (first_ship, second_ship)) {
-            error!("on_docking_connection_request: dropping the pair's contacts failed: {error}");
-        }
-    });
-    let record = DockingConnection {
-        first_ship,
-        first_section: candidate.first_section,
-        second_ship,
-        second_section: candidate.second_section,
-        helm,
-        measurement_fault: false,
-    };
-    let joint = FixedJoint::new(first_ship, second_ship)
-        .with_local_anchor1(first_rotation.inverse() * (anchor - first_position))
-        .with_local_anchor2(second_rotation.inverse() * (anchor - second_position))
-        .with_local_basis2(second_rotation.inverse() * first_rotation);
-    let helms = [(first_ship, first_rotation), (second_ship, second_rotation)]
-        .map(|(ship, rotation)| (ship, helm_command(ship, &q_controllers).unwrap_or(rotation)));
-    let connection = connect(&mut commands, record, joint, hub, helms);
-    debug!("on_docking_connection_request: connection {connection:?} {record:?}");
-    for section in [record.first_section, record.second_section] {
-        if let Ok(mut state) = q_states.get_mut(section) {
-            *state = DockingSectionState::Extending;
-        }
+        self.commands.trigger(DockClamped {
+            entity: record.first_section,
+            partner: second_ship,
+        });
+        Some(record)
     }
-    commands.trigger(DockClamped {
-        entity: record.first_section,
-        partner: second_ship,
-    });
 }
 
 /// The point compliance of every docking joint, in avian's solver units

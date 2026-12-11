@@ -108,6 +108,40 @@ impl fmt::Display for SectorCoord {
     }
 }
 
+/// Why a string is not a [`SectorCoord`]: it is not one [`SectorCoord::slug`]
+/// writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotASectorCoord;
+
+impl fmt::Display for NotASectorCoord {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("not a sector slug")
+    }
+}
+
+impl std::error::Error for NotASectorCoord {}
+
+impl FromStr for SectorCoord {
+    type Err = NotASectorCoord;
+
+    /// Read [`SectorCoord::slug`] back, exactly as it spells a cell.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match split_sector_slug(text) {
+            Some((coord, None)) => Ok(coord),
+            Some((_, Some(_))) | None => Err(NotASectorCoord),
+        }
+    }
+}
+
+/// The cell `text` opens with and what follows its slug past one `_`, if
+/// anything does. `None` when it opens with no slug.
+fn split_sector_slug(text: &str) -> Option<(SectorCoord, Option<&str>)> {
+    let mut fields = text.strip_prefix(SECTOR_SLUG_PREFIX)?.splitn(4, '_');
+    let mut axis = || fields.next().and_then(parse_index_slug);
+    let coord = SectorCoord::new(axis()?, axis()?, axis()?);
+    Some((coord, fields.next()))
+}
+
 /// Which cells of the world grid a generated world fills.
 ///
 /// Required on every generated world, with no default: a forgotten field is
@@ -383,18 +417,8 @@ impl FromStr for GeneratedBodyId {
     /// `_`-separated fields after `sector_`, the index is the last field, and
     /// the stem is everything between, so a stem may itself hold `_`.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let rest = text
-            .strip_prefix(SECTOR_SLUG_PREFIX)
-            .ok_or(NotAGeneratedBodyId)?;
-        let mut fields = rest.splitn(4, '_');
-        let mut axis = || {
-            fields
-                .next()
-                .and_then(parse_index_slug)
-                .ok_or(NotAGeneratedBodyId)
-        };
-        let origin = SectorCoord::new(axis()?, axis()?, axis()?);
-        let body = fields.next().ok_or(NotAGeneratedBodyId)?;
+        let (origin, body) = split_sector_slug(text).ok_or(NotAGeneratedBodyId)?;
+        let body = body.ok_or(NotAGeneratedBodyId)?;
         let (stem, index) = body.rsplit_once('_').ok_or(NotAGeneratedBodyId)?;
         if !is_snake_case(stem) {
             return Err(NotAGeneratedBodyId);
@@ -422,6 +446,27 @@ mod tests {
         "cluster_1_0_n1_hull_0_escort",
         "background_rock",
     ];
+
+    /// A slug names its cell, and nothing but a whole slug names one.
+    #[test]
+    fn only_a_whole_slug_reads_back_as_its_cell() {
+        for coord in [SectorCoord::ORIGIN, SectorCoord::new(3, -17, 2_000_000)] {
+            assert_eq!(coord.slug().parse(), Ok(coord));
+        }
+        for text in [
+            "",
+            "sector_",
+            "sector_0_6",
+            "sector_0_6_",
+            "sector_0_6_6_",
+            "sector_0_6_6_rock_0",
+            "sector_0_-6_6",
+            "sector_0_06_6",
+            "(0, 6, 6)",
+        ] {
+            assert_eq!(text.parse::<SectorCoord>(), Err(NotASectorCoord), "{text}");
+        }
+    }
 
     #[test]
     fn every_minted_stem_round_trips_through_its_string() {
