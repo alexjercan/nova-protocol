@@ -1165,14 +1165,7 @@ fn detail_view(
     let design = items.design(item);
     let own_row = *side == InventorySideType::Own;
     let mut head = item_head(design, icons);
-    head.facts.push(ref_price_fact(
-        design,
-        if own_row {
-            ItemTradeType::Sell
-        } else {
-            ItemTradeType::Buy
-        },
-    ));
+    head.facts.push(ref_price_fact(design));
     head.place = if own_row {
         own_name.to_string()
     } else {
@@ -1201,25 +1194,18 @@ fn detail_view(
 }
 
 /// The Ref price row of `design`'s head: the credits of one lot at the
-/// reference, the bid where the player's trade is a Sell and the ask where it
-/// is a Buy. A craft-only item has no reference price and says so, so it
-/// never reads as a price of 0.
-pub(crate) fn ref_price_fact(
-    design: &ItemDesign,
-    trade: ItemTradeType,
-) -> (String, String, String) {
+/// reference bid. Every item detail shows this one figure, whoever holds the
+/// item; a trade's price is the trader's quote, not this. A craft-only item
+/// has no reference price and says so, so it never reads as a price of 0.
+pub(crate) fn ref_price_fact(design: &ItemDesign) -> (String, String, String) {
     let (figure, unit) = match design.reference_price() {
         Some(price) => {
-            let cr = match trade {
-                ItemTradeType::Sell => price.bid_cr,
-                ItemTradeType::Buy => price.ask_cr,
-            };
             let unit = if price.lot == 1 {
                 "cr".to_string()
             } else {
                 format!("cr / {}", cr_digits(price.lot.into()))
             };
-            (cr_digits(cr.into()), unit)
+            (cr_digits(price.bid_cr.into()), unit)
         }
         None => ("None".to_string(), "(craft only)".to_string()),
     };

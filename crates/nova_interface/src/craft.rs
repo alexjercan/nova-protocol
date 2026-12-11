@@ -1600,8 +1600,7 @@ pub(crate) fn card_view(
     let mut head = item_head(output, icons);
     head.name = makes_name(recipe, items);
     head.place = ship_name.to_string();
-    // The output lands in the ship's hold, as a row of it the player sells.
-    head.facts.push(ref_price_fact(output, ItemTradeType::Sell));
+    head.facts.push(ref_price_fact(output));
     CardView {
         head,
         chain,

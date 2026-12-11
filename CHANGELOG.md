@@ -175,7 +175,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Inventory: Craft shows Cost and the Raw Credits row only for a craft with a station step or a buy, `0 cr` where the station waives its fee. A free ship craft shows neither, docked or not.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
-- Inventory: an item or recipe detail is two panels: icon, name, holder, category, Weight each and Ref price, then its verb. A refused move shows the room or balance by the red figure.
+- Inventory: an item or recipe detail is two panels: icon, name, holder, category, Weight each and Ref price at the reference bid, then its verb. A refused move shows the room or balance in red.
 - Inventory: the Strip block aligns Strip, Take all and Take credits in a left column beside Total, Cargo and Credits; bars share one width. Where it is hidden, the verbs sit in a row over the lists.
 - Inventory: the Strip Cargo meter stacks Onboard, Target cargo and Salvage est. to a capacity mark, with Free after and Over by. Strip's refusal and a held strip's need are hovers.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.

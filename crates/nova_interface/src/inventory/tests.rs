@@ -1868,33 +1868,31 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
     );
 }
 
-/// The Ref price row reads one lot: the bid to sell and the ask to buy, a
-/// price of 0 as `0 cr`, and a craft-only item as no price at all.
+/// The Ref price row reads one lot at the reference bid, the one figure for
+/// the item wherever it is held, a price of 0 as `0 cr`, and a craft-only
+/// item as no price at all.
 #[test]
 fn the_ref_price_tells_a_craft_only_item_from_a_price_of_zero() {
     let items = test_items();
-    let read = |design: &ItemDesign, trade: ItemTradeType| {
-        let (label, figure, unit) = ref_price_fact(design, trade);
+    let read = |design: &ItemDesign| {
+        let (label, figure, unit) = ref_price_fact(design);
         assert_eq!(label, "Ref price");
         format!("{figure} {unit}")
     };
     let rounds = items.design(&ItemDesignId::from(ItemRoleType::PdcRound));
-    assert_eq!(read(rounds, ItemTradeType::Sell), "7 cr / 100");
+    assert_eq!(read(rounds), "7 cr / 100");
     let mut plate = items
         .design(&ItemDesignId::from(ItemRoleType::HullPlate))
         .clone();
-    assert_eq!(read(&plate, ItemTradeType::Sell), "30 cr");
-    assert_eq!(read(&plate, ItemTradeType::Buy), "40 cr");
+    assert_eq!(read(&plate), "30 cr");
     plate.market = ItemMarketType::Traded {
         lot: 1,
-        ask_cr: 0,
+        ask_cr: 40,
         bid_cr: 0,
     };
-    assert_eq!(read(&plate, ItemTradeType::Sell), "0 cr");
+    assert_eq!(read(&plate), "0 cr");
     let pack = items.design(&ItemDesignId::from("ResearchPack"));
-    for trade in [ItemTradeType::Sell, ItemTradeType::Buy] {
-        assert_eq!(read(pack, trade), "None (craft only)");
-    }
+    assert_eq!(read(pack), "None (craft only)");
 }
 
 /// Decision 35: the view opens with nothing picked and the detail shows the
