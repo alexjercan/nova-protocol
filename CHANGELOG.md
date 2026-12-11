@@ -180,6 +180,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Inventory: the Strip Cargo meter stacks Onboard, Target cargo and Salvage est. to a capacity mark, with Free after and Over by. Strip's refusal and a held strip's need are hovers.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's cargo count, its hand-in rule and the Inventory result line.
+- Craft and Hull queues, SOS, Research and Production share one time-left bar: the bar with its time at its end, `45 s` or `6:15`, dim with `-` while it waits.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
 - The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
 - The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
@@ -249,7 +250,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours, by name and tags. An owned one moves credits In or Out, buys a slot from its `+` row, lists slots, stock and ships, and Shows on map.
 - Stations pane: the docked station you do not own shows Buy station and its price. The first press puts a green Confirm in its place and a red Cancel beside it.
-- Production pane: every slot of your stations on one table: state with any missing input beside it, progress, time left. An empty slot lists only recipes its station runs; a set one has Stop.
+- Production pane: every slot of your stations on one table: state with any missing input beside it, a time-left bar. An empty slot lists only recipes its station runs; a set one has Stop.
 - Production and Stations panes: a `+` row arms a slot buy with a check and X; the check or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
 - Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.
 - Research effects show the icon of the item or section they open and hover its card and recipe; other effects hover the node's description. A pack hovers its item card and recipe.

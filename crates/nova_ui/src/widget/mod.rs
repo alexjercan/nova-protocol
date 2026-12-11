@@ -20,9 +20,9 @@
 //! One family per module - `button`, `layout` (the metrics scale, text roles,
 //! rows, blocks, tags, gates and the amount row), `panel`, `list_row`, `table`
 //! (the data table), `detail` (the detail panel), `recipe` (the recipe card),
-//! `state_chip`, `slider`, `segmented`, `chrome`, `tooltip`, `tabs`, `tree`,
-//! `popup`, `select`, `cascade`, `list_editor`, `icon_button` - all
-//! re-exported here, with the shared
+//! `state_chip`, `time_bar` (the time-left bar), `slider`, `segmented`,
+//! `chrome`, `tooltip`, `tabs`, `tree`, `popup`, `select`, `cascade`,
+//! `list_editor`, `icon_button` - all re-exported here, with the shared
 //! [`DoubleClick`] detector (`double_click`), so `widget::<item>` paths are
 //! unchanged. [`NovaUiPlugin`](crate::NovaUiPlugin) wires every family's
 //! observers and reconcilers.
@@ -46,31 +46,31 @@ pub mod prelude {
         select_row, separator, slider_meter_color, slider_track, spawn_block, spawn_block_header,
         spawn_cascade, spawn_item_head, spawn_kv, spawn_kv_slot, spawn_popup, stat, stat_row,
         state_chip, swatch, tab, tab_padding, tab_strip, table_cell, table_row, table_rows, tag,
-        text, text_field, text_toned, toggle, tool_list_row, tooltip_frame, tree_keep, tree_row,
-        unit_span, value_unit, value_unit_toned, verb_row, Amount, AmountChanged, AmountConfirm,
-        AmountDetentCrossed, AmountField, AmountMax, AmountSlider, AmountSpec, AmountTop, Bar,
-        BarFill, BlockCount, BlockHead, BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel,
-        ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry, CascadeHeightType,
-        CascadeItem, CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle, CascadeSearch,
-        CellInkType, ColumnAlignType, ColumnWidthType, DataTable, DetailName, DetailSub,
-        DoubleClick, GateTagOf, IconButtonArmed, IconButtonGlyph, IconButtonImage, IconButtonType,
-        ImageWellIcon, ImageWellPicture, ImageWellType, ItemHeadSpec, KeyChip, KeyChipLabel,
-        ListChoice, ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked,
-        ListEntryRemoved, ListRow, ListRowTags, PanelHeadTag, PanelHeadTitle, PanelHeadType,
-        PopupPanel, PopupRoot, PopupRow, RecipeArrow, RecipeArrowOver, RecipeArrowUnder,
-        RecipeChainStep, RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile, RecipeSpec,
-        RecipeTallyType, RowAlign, SegmentedSkin, Select, SelectChanged, SelectDimmed, SelectIcon,
-        SelectIcons, SelectLabel, SelectLabelIcon, Selected, Short, SliderBlock, SliderFill,
-        SliderTrack, StateChip, StateChipLabel, StateChipType, TabLabel, TableColumn, TableHead,
-        TableHeadCell, TableRow, TableSort, TableSortChanged, TextField, TextFieldError,
-        TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldSystems, TextFieldValue,
-        TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill, ThemedImageTint,
-        ThemedMeterTrack, ThemedPanel, ThemedPanelHead, ThemedRadius, ThemedRoleBorder,
-        ThemedRoleFill, ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag, ThemedText,
-        ThemedTextShadow, ThemedToggle, Tooltip, TooltipBlock, TooltipCard, TooltipPanel,
-        TooltipRow, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType, UiText, VerbGate,
-        BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX, LIST_PANEL_W,
-        POPUP_ICON_PX, TABLE_ICON_PX,
+        text, text_field, text_toned, time_bar, time_bar_slim, time_left_text, toggle,
+        tool_list_row, tooltip_frame, tree_keep, tree_row, unit_span, value_unit, value_unit_toned,
+        verb_row, Amount, AmountChanged, AmountConfirm, AmountDetentCrossed, AmountField,
+        AmountMax, AmountSlider, AmountSpec, AmountTop, Bar, BarFill, BlockCount, BlockHead,
+        BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel, ButtonSizeType, ButtonSpec,
+        ButtonValue, ButtonVariant, CascadeEntry, CascadeHeightType, CascadeItem, CascadeMenu,
+        CascadeNav, CascadeRow, CascadeRowBundle, CascadeSearch, CellInkType, ColumnAlignType,
+        ColumnWidthType, DataTable, DetailName, DetailSub, DoubleClick, GateTagOf, IconButtonArmed,
+        IconButtonGlyph, IconButtonImage, IconButtonType, ImageWellIcon, ImageWellPicture,
+        ImageWellType, ItemHeadSpec, KeyChip, KeyChipLabel, ListChoice, ListEditor, ListEntryAdded,
+        ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListRow, ListRowTags, PanelHeadTag,
+        PanelHeadTitle, PanelHeadType, PopupPanel, PopupRoot, PopupRow, RecipeArrow,
+        RecipeArrowOver, RecipeArrowUnder, RecipeChainStep, RecipeNeed, RecipeNeedTile, RecipeOut,
+        RecipeOutTile, RecipeSpec, RecipeTallyType, RowAlign, SegmentedSkin, Select, SelectChanged,
+        SelectDimmed, SelectIcon, SelectIcons, SelectLabel, SelectLabelIcon, Selected, Short,
+        SliderBlock, SliderFill, SliderTrack, StateChip, StateChipLabel, StateChipType, TabLabel,
+        TableColumn, TableHead, TableHeadCell, TableRow, TableSort, TableSortChanged, TextField,
+        TextFieldError, TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldSystems,
+        TextFieldValue, TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill,
+        ThemedImageTint, ThemedMeterTrack, ThemedPanel, ThemedPanelHead, ThemedRadius,
+        ThemedRoleBorder, ThemedRoleFill, ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag,
+        ThemedText, ThemedTextShadow, ThemedToggle, TimeBar, TimeBarFigure, Tooltip, TooltipBlock,
+        TooltipCard, TooltipPanel, TooltipRow, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType,
+        UiText, VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX,
+        LIST_PANEL_W, POPUP_ICON_PX, TABLE_ICON_PX,
     };
 }
 
@@ -93,6 +93,7 @@ mod state_chip;
 mod table;
 mod tabs;
 mod text_field;
+mod time_bar;
 mod tooltip;
 mod tree;
 
@@ -127,6 +128,7 @@ pub use state_chip::*;
 pub use table::*;
 pub use tabs::*;
 pub use text_field::*;
+pub use time_bar::*;
 pub use tooltip::*;
 pub use tree::*;
 
@@ -162,6 +164,7 @@ use self::{
     text_field::{
         one_field_holds_the_focus, paint_text_fields, text_field_keyboard, text_field_on_pointer,
     },
+    time_bar::sync_time_bars,
     tooltip::{
         place_tooltips, reconcile_tooltip_frames, spawn_card_panel, spawn_tooltip_panel,
         sync_tooltip_cards, sync_tooltips,
@@ -170,8 +173,9 @@ use self::{
 use crate::{font::UiFont, theme::UiThemeSystems};
 
 /// The kit's state reconcilers ([`VerbGate`], [`Short`], [`amount_row`],
-/// [`bar`], [`data_table`], [`recipe_card`]). Order a system that writes those components before this set to
-/// see the result in the same frame.
+/// [`bar`], [`time_bar`], [`data_table`], [`recipe_card`]). Order a system
+/// that writes those components before this set to see the result in the
+/// same frame.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct WidgetSystems;
 
@@ -287,17 +291,19 @@ pub(crate) fn build(app: &mut App) {
     );
     app.add_systems(Update, submit_list_counts.after(TextFieldSystems));
     // The kit's state reconcilers: a gate, a short value, an amount row, a
-    // bar, a table's sort and row ink, a recipe's run, a well's picture cut.
-    // Each writes only what
-    // changed. They run before the theme
-    // reconcilers' tuple reads the text colour a `Short` moved and the
-    // `InteractionDisabled` a gate set, so a gated verb paints in one frame.
+    // bar, a time-left bar, a table's sort and row ink, a recipe's run, a
+    // well's picture cut. Each writes only what changed. A time-left bar
+    // writes its bar and figure ink before those two move them. They run
+    // before the theme reconcilers' tuple reads the text colour a `Short`
+    // moved and the `InteractionDisabled` a gate set, so a gated verb paints
+    // in one frame.
     app.add_systems(
         Update,
         (
             apply_verb_gates,
             apply_short_tone,
             sync_amount_rows.after(TextFieldSystems),
+            sync_time_bars.before(sync_bars).before(sync_table_row_ink),
             sync_bars,
             sync_table_heads,
             sync_table_row_ink,

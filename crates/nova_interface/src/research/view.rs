@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::GameSections;
-use nova_ui::prelude::{StateChipType, TooltipCard};
+use nova_ui::prelude::{StateChipType, TimeBar, TooltipCard};
 
 use crate::{
     craft::recipe_block, hull::section_card, icons::InterfaceIcons, inventory::item_card,
@@ -121,6 +121,15 @@ impl NodeRow {
             0.0
         };
         ((self.total.saturating_sub(self.units)) as f32 - running).max(0.0) * self.unit_secs
+    }
+
+    /// The node's time-left bar, with `head` the running unit's share: its
+    /// share done, and its time left while it runs.
+    pub(crate) fn time_bar(&self, head: f32) -> TimeBar {
+        TimeBar {
+            progress: self.fraction(head),
+            left_secs: (self.state == NodeStateType::Running).then(|| self.left_secs(head)),
+        }
     }
 }
 

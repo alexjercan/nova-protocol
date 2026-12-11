@@ -629,15 +629,7 @@ mod smoke {
         let columns = cells(PRODUCTION_TABLE).concat();
         assert_eq!(
             columns,
-            [
-                "Station",
-                "#",
-                "Recipe",
-                "State",
-                "",
-                "Progress",
-                "Time left"
-            ],
+            ["Station", "#", "Recipe", "State", "", "Time left"],
             "production_sandbox: the missing input's column follows State and has no label"
         );
         for (row, missing) in [

@@ -4,8 +4,8 @@
 //! where the controlled hull's hold, the hold every unit pays from, has
 //! less. A picked node shows its name with its state at the head's right
 //! end, its level, its Effects, and, while not Done, the Research
-//! section: the share bar with Research or Cancel, First, Up and Down for a
-//! queued node, and the pack card of its units not done.
+//! section: the time-left bar and share with Research or Cancel, First, Up
+//! and Down for a queued node, and the pack card of its units not done.
 //!
 //! A pack tile hovers the item card over the pack's recipe. An effect that
 //! opens an item or a section shows its icon and hovers its card over its
@@ -244,9 +244,9 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow, icons: boo
     });
 }
 
-/// The Research section: the share bar with Research or Cancel at its end,
-/// First, Up and Down for a queued node, then the pack card, its sides
-/// unlabeled as in Inventory Craft.
+/// The Research section: the time-left bar and share with Research or
+/// Cancel at its end, First, Up and Down for a queued node, then the pack
+/// card, its sides unlabeled as in Inventory Craft.
 fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
     let row = &view.row;
     let queued = row.state.place().is_some();
@@ -273,7 +273,7 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                 })
                 .with_child((
                     super::ResearchBar(row.id.clone()),
-                    bar(row.fraction(progress), UiColorType::Text),
+                    time_bar(row.time_bar(progress)),
                 ));
                 line.spawn((
                     ResearchPercent(row.id.clone()),

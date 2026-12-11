@@ -8,7 +8,8 @@
 //! tree reads left to right (`tree`): a column per tier and depth under the
 //! tier heads, and a link from each need into each node that needs it. A
 //! node chip carries its state (Done, Running, Blocked, Queued n, Ready,
-//! Locked) and, while it has units done, a units bar.
+//! Locked) and, while it has units done, a units bar: a time-left bar with
+//! no figure, lit while the node runs.
 //!
 //! The tree's viewport pans on both axes at the tree's one scale: the wheel
 //! scrolls it down, the wheel's sideways motion and the wheel with Shift
@@ -27,12 +28,12 @@
 //! picks the node and cancels it as its Cancel verb does. The detail panel shows the player's
 //! research: the Bonuses and the packs the queue needs against the
 //! controlled hull's hold. A picked node's detail holds the only verbs (`detail`):
-//! Research or Cancel at the end of the share bar, and First, Up and Down
+//! Research or Cancel at the end of the time-left bar, and First, Up and Down
 //! for a queued node.
 //!
 //! Each frame [`update_research_view`] rebuilds the head, the tree or the detail only
-//! where its part changed; [`sync_research_runs`] moves the bars, shares
-//! and times of the running unit in place between rebuilds.
+//! where its part changed; [`sync_research_runs`] moves the time-left bars,
+//! shares and times of the running unit in place between rebuilds.
 //!
 //! # Module layout
 //!
@@ -188,7 +189,7 @@ pub(crate) enum ResearchChipType {
 #[derive(Component, Clone, Debug)]
 struct ResearchNodeChip(ResearchNodeDesignId, ResearchChipType);
 
-/// A node's share bar, moved in place by [`sync_research_runs`].
+/// A node's time-left bar, moved in place by [`sync_research_runs`].
 #[derive(Component, Clone, Debug)]
 pub(crate) struct ResearchBar(pub(crate) ResearchNodeDesignId);
 
@@ -585,14 +586,9 @@ fn spawn_node_chip(
             if row.state != NodeStateType::Done
                 && (row.units > 0 || row.state == NodeStateType::Running)
             {
-                let tone = if row.state == NodeStateType::Running {
-                    UiColorType::Text
-                } else {
-                    UiColorType::TextMuted
-                };
                 tile.spawn((
                     ResearchBar(row.id.clone()),
-                    bar(row.fraction(progress), tone),
+                    time_bar_slim(row.time_bar(progress)),
                 ));
             }
         });
@@ -702,7 +698,7 @@ pub(crate) fn percent_done(fraction: f32) -> String {
 pub(crate) fn sync_research_runs(
     reads: ResearchReads,
     runtime: Res<ResearchRuntime>,
-    mut q_bars: Query<(&ResearchBar, &mut Bar)>,
+    mut q_bars: Query<(&ResearchBar, &mut TimeBar)>,
     mut q_texts: ParamSet<(
         Query<(&ResearchPercent, &mut Text)>,
         Query<(&ResearchQueueTime, &mut Text)>,
@@ -724,10 +720,7 @@ pub(crate) fn sync_research_runs(
     let progress = reads.head_progress();
     for (ResearchBar(id), mut bar) in &mut q_bars {
         if let Some(row) = view.node(id) {
-            let want = row.fraction(progress);
-            if bar.0 != want {
-                bar.0 = want;
-            }
+            bar.set_if_neq(row.time_bar(progress));
         }
     }
     for (ResearchPercent(id), mut text) in &mut q_texts.p0() {

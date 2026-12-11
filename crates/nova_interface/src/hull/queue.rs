@@ -9,8 +9,9 @@
 //! and work (`Repair` or `Rebuild`), each followed by the steps its Rebuild
 //! queued, one level deeper. A step belongs to a job by its label, or by the
 //! labeled step it feeds. A plate job's count is the plates fitted of those
-//! queued and its bar fills on the game clock; a rebuild job runs no clock,
-//! its count is empty and its bar stays empty. The head is the Inventory
+//! queued and its time-left bar fills and counts down on the game clock; a
+//! rebuild job runs no clock, its count is empty and its bar stays empty and
+//! muted with no time. The head is the Inventory
 //! pane's, with Done in for the craft steps, and the title alone while only
 //! jobs run.
 //!
@@ -65,7 +66,7 @@ pub(crate) struct HullQueueHead;
 #[derive(Component, Default)]
 pub(crate) struct HullQueueRows(Option<Option<HullQueueView>>);
 
-/// A plate job row's progress bar, by the index of its job in
+/// A job row's time-left bar, by the index of its job in
 /// [`ShipRepairJobs`].
 #[derive(Component, Clone, Copy)]
 pub(crate) struct HullQueueJobBar(usize);
@@ -143,7 +144,7 @@ fn step_jobs(queue: &ShipCraftQueue) -> Vec<Option<String>> {
 }
 
 /// Respawn the In progress panel when its rows change, show it while it
-/// holds one, and fill each plate job's bar. The player ship's queue and
+/// holds one, and move each job's time-left bar. The player ship's queue and
 /// jobs only: a hull the view shows read-only draws none. It draws only
 /// while the Sections view shows, so its rows never share a name with the
 /// Catalogue's In progress, and builds nothing while the pane is closed.
@@ -166,7 +167,7 @@ pub(crate) fn update_hull_queue(
     mut q_rows: Query<(Entity, &mut HullQueueRows)>,
     mut q_panel: Query<&mut Node, With<HullQueuePanel>>,
     q_head: Query<Entity, With<HullQueueHead>>,
-    mut q_bar: Query<(&HullQueueJobBar, &mut Bar)>,
+    mut q_bar: Query<(&HullQueueJobBar, &mut TimeBar)>,
 ) {
     let shown = runtime.active
         && runtime.view() == HullViewType::Sections
@@ -254,8 +255,9 @@ pub(crate) fn update_hull_queue(
                                 spawn_step_row(table, view.ship, step, &icons);
                             }
                             QueueRowType::Job(job) => {
-                                let progress = jobs.get(job.index).map_or(0.0, RepairJob::progress);
-                                spawn_job_row(table, view.ship, job, progress, &icons);
+                                let run =
+                                    jobs.get(job.index).map_or_else(TimeBar::default, job_run);
+                                spawn_job_row(table, view.ship, job, run, &icons);
                             }
                         }
                     }
@@ -285,23 +287,32 @@ pub(crate) fn update_hull_queue(
             node.display = display;
         }
         drawn.0 = Some(view.clone());
-        // The new bars start at their job's progress; the old ones are going.
+        // The new bars start at their job's run; the old ones are going.
         return;
     }
-    for (index, mut bar) in &mut q_bar {
+    for (index, mut run) in &mut q_bar {
         if let Some(job) = jobs.get(index.0) {
-            bar.set_if_neq(Bar(job.progress()));
+            run.set_if_neq(job_run(job));
         }
     }
 }
 
+/// The time-left bar of `job`: a plate job's share fitted and time left on
+/// the game clock, and a rebuild's empty held bar.
+fn job_run(job: &RepairJob) -> TimeBar {
+    TimeBar {
+        progress: job.progress(),
+        left_secs: job.remaining_secs(),
+    }
+}
+
 /// One job row: the section's family icon, its code and work, the plates
-/// fitted of those queued, the bar at `progress` and Cancel.
+/// fitted of those queued, the time-left bar at `run` and Cancel.
 fn spawn_job_row(
     table: &mut ChildSpawnerCommands,
     ship: Entity,
     job: &JobRowView,
-    progress: f32,
+    run: TimeBar,
     icons: &InterfaceIcons,
 ) {
     let cols = JOB_COLUMNS;
@@ -325,10 +336,9 @@ fn spawn_job_row(
                 ));
             }
         });
-        cells.spawn(table_cell(&cols[2])).with_child((
-            HullQueueJobBar(job.index),
-            bar(progress, UiColorType::Accent),
-        ));
+        cells
+            .spawn(table_cell(&cols[2]))
+            .with_child((HullQueueJobBar(job.index), time_bar(run)));
         cells.spawn(table_cell(&cols[3])).with_children(|cell| {
             gated_verb(
                 cell,

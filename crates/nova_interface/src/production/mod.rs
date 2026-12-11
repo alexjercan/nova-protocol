@@ -4,18 +4,19 @@
 //! The page splits into the table panel and the detail panel of the picked
 //! row. The table lists one row per slot, station then slot order, under the
 //! same columns for every filter (Station, #, Recipe, State, an unlabeled
-//! column that continues the State, Progress, Time left), then a `+` row per
+//! column that continues the State, Time left), then a `+` row per
 //! station the Station select shows: the station, the slot it buys next and
 //! its price. One press arms the buy and a second buys
 //! ([`slot_buy`](crate::slot_buy)). The row is dim and takes no press while
 //! the player's balance is short of the price, and a station whose next
 //! price does not fit in a `u32` of credits has none. The `+` rows stay last
-//! under every sort and State filter. A Running slot fills its
-//! bar and counts down its batch; a Blocked slot names in red, beside its
-//! State, the first input its station's cargo is short of, or full cargo; an
-//! Empty slot reads Idle. The section head holds the Station select and the
-//! State filter. One row is picked at a time ([`ProductionRuntime::picked`]);
-//! a row no longer shown hands the pick to the first.
+//! under every sort and State filter. A Running slot fills its time-left bar
+//! and counts down its batch; a Blocked slot holds its bar, muted with no
+//! time, and names in red, beside its State, the first input its station's
+//! cargo is short of, or full cargo; an Empty slot reads Idle. The section
+//! head holds the Station select and the State filter. One row is picked at
+//! a time ([`ProductionRuntime::picked`]); a row no longer shown hands the
+//! pick to the first.
 //!
 //! Every slot verb is in the detail panel (`detail`), above the slot's recipe
 //! card: on an empty slot the table of the recipes its station runs, else the
@@ -26,8 +27,7 @@
 //! The books of every owned station settle each time the pane opens. Each
 //! frame [`update_production_view`] reads the slots and rebuilds the head,
 //! the table or the detail only where its part changed; [`sync_slot_runs`]
-//! moves the bars, the time left and the card's arrow in place between
-//! rebuilds.
+//! moves the time-left bars and the card's arrow in place between rebuilds.
 //!
 //! # Module layout
 //!
@@ -104,8 +104,8 @@ pub(crate) const SLOT_COLUMNS: &[TableColumn] = &[
     TableColumn::new("State", ColumnWidthType::Px(90.0)).sortable(),
     // A Blocked slot's missing input, unlabeled so it reads on from State.
     TableColumn::new("", ColumnWidthType::Share(16.0)),
-    TableColumn::new("Progress", ColumnWidthType::Px(150.0)),
-    TableColumn::new("Time left", ColumnWidthType::Px(90.0)).end(),
+    // The batch's bar and its time left, as one time-left bar.
+    TableColumn::new("Time left", ColumnWidthType::Px(240.0)).end(),
 ];
 
 /// The Production pane's state that outlives its body.
@@ -193,13 +193,9 @@ pub(crate) struct ProductionScroll;
 #[derive(Component, Clone, Debug)]
 struct ProductionRow(SlotKey);
 
-/// A row's Progress bar, moved in place by [`sync_slot_runs`].
+/// A row's time-left bar, moved in place by [`sync_slot_runs`].
 #[derive(Component, Clone, Debug)]
 pub(crate) struct SlotBar(SlotKey);
-
-/// A row's Time left figure, written in place by [`sync_slot_runs`].
-#[derive(Component, Clone, Debug)]
-pub(crate) struct SlotLeft(SlotKey);
 
 /// The slot whose card the detail panel shows, for [`sync_slot_runs`].
 #[derive(Component, Clone, Debug)]
@@ -563,42 +559,35 @@ fn spawn_table_row(
             }
         });
         cells.spawn(table_cell(&cols[5])).with_children(|cell| {
-            if !empty {
-                cell.spawn((
-                    SlotBar(row.key.clone()),
-                    bar(run.progress, UiColorType::Text),
-                ));
+            if empty {
+                cell.spawn(cell_text("-", CellInkType::Dim));
+            } else {
+                cell.spawn((SlotBar(row.key.clone()), time_bar(slot_time_bar(run))));
             }
         });
-        cells
-            .spawn(table_cell(&cols[6]))
-            .with_children(|cell| match run.left_secs {
-                Some(left) if row.state == SlotStateType::Running => {
-                    cell.spawn((
-                        SlotLeft(row.key.clone()),
-                        value_unit_toned(left.to_string(), "s", UiColorType::TextBody),
-                        CellInkType::Body,
-                    ));
-                }
-                _ => {
-                    cell.spawn(cell_text("-", CellInkType::Dim));
-                }
-            });
     });
 }
 
-/// Move each row's bar and time left, and the detail card's arrow, to the
+/// The time-left bar of a slot's `run`: its batch's share and whole
+/// seconds left while it runs, held while it is blocked.
+fn slot_time_bar(run: &SlotRun) -> TimeBar {
+    TimeBar {
+        progress: run.progress,
+        left_secs: run.left_secs.map(|secs| secs as f32),
+    }
+}
+
+/// Move each row's time-left bar, and the detail card's arrow, to the
 /// slot's run now: they move every frame and a rebuild would drop an open
 /// select list.
 pub(crate) fn sync_slot_runs(
     reads: StationsReads,
-    mut q_bars: Query<(&SlotBar, &mut Bar)>,
-    mut q_left: Query<(&SlotLeft, &mut Text), Without<RecipeArrowOver>>,
+    mut q_bars: Query<(&SlotBar, &mut TimeBar)>,
     q_card: Query<&SlotCard>,
     mut q_arrow: Query<&mut RecipeArrow>,
     mut q_over: Query<&mut Text, With<RecipeArrowOver>>,
 ) {
-    if q_bars.is_empty() && q_left.is_empty() && q_card.is_empty() {
+    if q_bars.is_empty() && q_card.is_empty() {
         return;
     }
     let runs = reads.slot_runs();
@@ -609,17 +598,7 @@ pub(crate) fn sync_slot_runs(
     };
     for (SlotBar(key), mut bar) in &mut q_bars {
         if let Some(run) = run_of(key) {
-            if bar.0 != run.progress {
-                bar.0 = run.progress;
-            }
-        }
-    }
-    for (SlotLeft(key), mut text) in &mut q_left {
-        if let Some(left) = run_of(key).and_then(|run| run.left_secs) {
-            let want = left.to_string();
-            if text.0 != want {
-                text.0 = want;
-            }
+            bar.set_if_neq(slot_time_bar(&run));
         }
     }
     let Some(run) = q_card.iter().next().and_then(|SlotCard(key)| run_of(key)) else {

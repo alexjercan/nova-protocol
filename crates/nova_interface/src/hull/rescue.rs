@@ -15,7 +15,7 @@
 //! ship whose only thruster, flight computer or port is live but not working,
 //! with no lost one to rebuild, has Call SOS tagged `NO FIX`: the rescue
 //! rebuilds lost sections only, and would dock a ship that still cannot fly.
-//! While the call runs the block shows its time left, its bar and Cancel;
+//! While the call runs the block shows its time-left bar and Cancel;
 //! the running part is the only sign of a placed or cancelled call. The call
 //! runs on the game clock, which this pane stops.
 //!
@@ -37,8 +37,8 @@ use nova_scenario::prelude::{OpenWorldSession, StationBerth};
 use nova_ship::prelude::*;
 use nova_ui::{
     prelude::{
-        bar, button, control_row, metrics, spawn_block, spawn_kv, tag, text, verb_row, Bar,
-        RowAlign, TextRole, ThemedBorder, ThemedFill, ThemedRoleBorder, Tooltip, VerbGate,
+        button, control_row, metrics, spawn_block, spawn_kv, tag, text, time_bar, verb_row,
+        RowAlign, TextRole, ThemedBorder, ThemedFill, ThemedRoleBorder, TimeBar, Tooltip, VerbGate,
     },
     theme::{UiColorType, BORDER_W},
     widget::ButtonSpec,
@@ -57,18 +57,13 @@ pub(crate) struct HullRescueBlock;
 pub(crate) enum HullRescuePart {
     /// The SOS offer: why the ship is stranded, the bill and Call SOS.
     Offer,
-    /// The running call: its time, bar and Cancel.
+    /// The running call: its time-left bar and Cancel.
     Running,
 }
 
-/// A live text of [`HullRescueBlock`].
-#[derive(Component, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum HullRescueField {
-    /// The credits the call would take now.
-    Total,
-    /// The game seconds the running call has left.
-    Time,
-}
+/// The offer's Total: the credits the call would take now.
+#[derive(Component)]
+pub(crate) struct HullRescueTotal;
 
 /// The tag of one reason the ship is stranded, shown while it holds.
 #[derive(Component)]
@@ -86,7 +81,7 @@ pub(crate) struct HullSosCall;
 /// keeps its text readable.
 const DISTRESS_FILL_ALPHA: f32 = 0.08;
 
-/// The running call's progress bar.
+/// The running call's time-left bar.
 #[derive(Component)]
 pub(crate) struct HullRescueBar;
 
@@ -147,7 +142,7 @@ pub(crate) fn spawn_hull_rescue(panel: &mut ChildSpawnerCommands) {
                         HullRescueBill,
                         Tooltip::default(),
                         Node::default(),
-                        children![(HullRescueField::Total, text("", TextRole::Value))],
+                        children![(HullRescueTotal, text("", TextRole::Value))],
                     ),
                 );
                 offer.spawn(verb_row(RowAlign::Start)).with_children(|row| {
@@ -173,9 +168,8 @@ pub(crate) fn spawn_hull_rescue(panel: &mut ChildSpawnerCommands) {
                 spawn_kv(
                     running,
                     "SOS",
-                    (HullRescueField::Time, text("", TextRole::Value)),
+                    (HullRescueBar, time_bar(TimeBar::default())),
                 );
-                running.spawn((HullRescueBar, bar(0.0, UiColorType::Accent)));
                 running.spawn(verb_row(RowAlign::End)).with_children(|row| {
                     row.spawn((
                         Name::new("HullSosCancel"),
@@ -217,28 +211,28 @@ pub(crate) fn show_call_sos_objective(world: &mut World) {
 }
 
 /// Show the offer while the open-world player ship is stranded, the running
-/// call while it runs, and nothing otherwise; fill the tags, the texts, Call
-/// SOS's gate and the bar. A `NO STATION` tag lasts while the offer shows.
+/// call while it runs, and nothing otherwise; fill the tags, the Total, Call
+/// SOS's gate and the time-left bar. A `NO STATION` tag lasts while the
+/// offer shows.
 pub(crate) fn update_hull_rescue(world: &mut World) {
     let player = player_ship(world);
-    let mut texts = Vec::new();
+    let mut total = None;
     let mut reasons = Vec::new();
-    let mut progress = 0.0;
+    let mut run = TimeBar::default();
     let mut call_gate = VerbGate::Ready;
     let mut bill = String::new();
     let state = match player {
         Some(player) => match world.get::<ShipRescueCall>(player) {
             Some(call) => {
-                texts.push((
-                    HullRescueField::Time,
-                    format!("{:.0} s", call.remaining_secs().ceil()),
-                ));
-                progress = call.progress();
+                run = TimeBar {
+                    progress: call.progress(),
+                    left_secs: Some(call.remaining_secs()),
+                };
                 Some(HullRescuePart::Running)
             }
             None => match rescue_offer(world, player) {
                 Some(quote) => {
-                    texts.push((HullRescueField::Total, cr_text(quote.bill.charged_cr)));
+                    total = Some(cr_text(quote.bill.charged_cr));
                     bill = rescue_bill_lines(world, player, &quote);
                     reasons.clone_from(&quote.reasons);
                     call_gate = if !quote.unfixed.is_empty() {
@@ -279,11 +273,11 @@ pub(crate) fn update_hull_rescue(world: &mut World) {
     for (reason, mut node) in q_reason.iter_mut(world) {
         show(&mut node, reasons.contains(&reason.0));
     }
-    let mut q_text = world.query::<(&HullRescueField, &mut Text)>();
-    for (field, mut text) in q_text.iter_mut(world) {
-        if let Some((_, value)) = texts.iter().find(|(shown, _)| shown == field) {
-            if text.0 != *value {
-                text.0.clone_from(value);
+    if let Some(total) = total {
+        let mut q_total = world.query_filtered::<&mut Text, With<HullRescueTotal>>();
+        for mut text in q_total.iter_mut(world) {
+            if text.0 != total {
+                text.0.clone_from(&total);
             }
         }
     }
@@ -297,11 +291,9 @@ pub(crate) fn update_hull_rescue(world: &mut World) {
     for mut gate in q_gate.iter_mut(world) {
         gate.set_if_neq(call_gate.clone());
     }
-    let mut q_bar = world.query_filtered::<&mut Bar, With<HullRescueBar>>();
+    let mut q_bar = world.query_filtered::<&mut TimeBar, With<HullRescueBar>>();
     for mut bar in q_bar.iter_mut(world) {
-        if bar.0 != progress {
-            bar.0 = progress;
-        }
+        bar.set_if_neq(run);
     }
 }
 

@@ -679,7 +679,7 @@ pub(crate) struct JobPanel;
 pub(crate) enum JobFieldType {
     /// The time the queue has left, in the head.
     Left,
-    /// The front step's bar.
+    /// The front step's time-left bar.
     Run,
 }
 
@@ -2142,7 +2142,7 @@ pub(crate) fn spawn_step_row(
                 .spawn(table_cell(&cols[2]))
                 .with_children(|cell| match step.state {
                     StepStateType::Run => {
-                        cell.spawn((JobFieldType::Run, bar(0.0, UiColorType::Accent)));
+                        cell.spawn((JobFieldType::Run, time_bar(TimeBar::default())));
                     }
                     StepStateType::Waiting => {
                         cell.spawn(state_chip("Waiting", StateChipType::Waiting));
@@ -2892,9 +2892,9 @@ pub(crate) fn update_craft_view(
     }
 }
 
-/// Write the front step's bar, the queue's time left, the amount row and
-/// the Craft gate in place, so a drag keeps its slider. The amount is
-/// written only on a difference, so it does not fight a drag.
+/// Write the front step's time-left bar, the queue's time left, the amount
+/// row and the Craft gate in place, so a drag keeps its slider. The amount
+/// is written only on a difference, so it does not fight a drag.
 #[expect(
     clippy::too_many_arguments,
     reason = "the catalogs, the ships, the stations and the parts written in place"
@@ -2906,7 +2906,7 @@ pub(crate) fn sync_craft_view(
     ships: InventoryShips,
     q_player: PlayerCraftQuery,
     stations: CraftStations,
-    mut q_field: Query<(&JobFieldType, Option<&mut Text>, Option<&mut Bar>)>,
+    mut q_field: Query<(&JobFieldType, Option<&mut Text>, Option<&mut TimeBar>)>,
     mut q_amount: Query<(Entity, &mut Amount), With<CraftBatchAmount>>,
     q_children: Query<&Children>,
     q_focused: Query<(), (With<AmountField>, With<TextFieldFocused>)>,
@@ -2925,12 +2925,18 @@ pub(crate) fn sync_craft_view(
     );
     let run = queue
         .and_then(|queue| queue.steps.first())
-        .map_or(0.0, |front| front.progress(recipes.design(&front.recipe)));
-    for (field, text, bar) in &mut q_field {
-        match (field, text, bar) {
+        .map_or_else(TimeBar::default, |front| {
+            let design = recipes.design(&front.recipe);
+            TimeBar {
+                progress: front.progress(design),
+                left_secs: Some(front.remaining_secs(design)),
+            }
+        });
+    for (field, text, run_bar) in &mut q_field {
+        match (field, text, run_bar) {
             (JobFieldType::Left, Some(mut text), _) if text.0 != left => text.0.clone_from(&left),
-            (JobFieldType::Run, _, Some(mut bar)) => {
-                bar.set_if_neq(Bar(run));
+            (JobFieldType::Run, _, Some(mut run_bar)) => {
+                run_bar.set_if_neq(run);
             }
             _ => {}
         }
