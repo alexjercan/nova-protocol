@@ -523,13 +523,6 @@ mod smoke {
                 "miner_ore_sandbox: Ore row {key} is in reach, so it is not off"
             );
         }
-        let nearest_texts = texts_under(world, &ore_row("Nearest"));
-        assert!(
-            nearest_texts
-                .iter()
-                .any(|text| text == "Nearest rock of any ore"),
-            "miner_ore_sandbox: Nearest notes its rule, {nearest_texts:?}"
-        );
         let tones: Vec<Option<UiColorType>> =
             rows.iter().map(|(_, row)| icon_tone(world, *row)).collect();
         assert!(

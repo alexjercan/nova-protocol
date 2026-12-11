@@ -28,8 +28,7 @@
 //!   [`NEEDS_STATION`] while the player owns none. Order, Follow or Hold,
 //!   shows its fleet order lit ([`FleetOrderCommand`]): Hold stops it,
 //!   Follow ends a Hold.
-//! - A hired ship in the fleet: From and the Shift bar of the time left,
-//!   its hover the shift length and fee; Hire with Dismiss
+//! - A hired ship in the fleet: Hire with Dismiss
 //!   ([`HireDismissCommand`]). A hire renews each shift while the player can
 //!   pay; a shift the player cannot pay ends it like Dismiss.
 //! - A worker for hire: Hire, beside its fee and the shift. Hire asks once:
@@ -50,8 +49,8 @@ use nova_world_base::prelude::{
 };
 
 use super::{
-    raise, raise_clicked, spawn_hull_info_button, targets::spawn_targets, HireRead, OreChoice,
-    ShipJobType, ShipRow, ShipRowKindType, ShipsRuntime, NEEDS_STATION, OUT_OF_SECTOR,
+    raise, raise_clicked, spawn_hull_info_button, targets::spawn_targets, OreChoice, ShipJobType,
+    ShipRow, ShipRowKindType, ShipsRuntime, NEEDS_STATION, OUT_OF_SECTOR,
 };
 use crate::{
     deals::{ShipSwitchCommand, WorkerDealCommand},
@@ -83,19 +82,17 @@ pub const SHIPS_WORKER_JOB_PREFIX: &str = "ShipsWorkerJob-";
 /// The name prefix of a row of a miner's Ore list; `Nearest` or the ore's
 /// item id follows.
 pub const SHIPS_ORE_PREFIX: &str = "ShipsOre-";
-/// The note of the Ore list's Nearest row.
-const NEAREST_NOTE: &str = "Nearest rock of any ore";
 /// The note and hover of an Ore list row with no rock in reach.
 const NO_ROCK: &str = "No rock in reach";
 
 /// The hull a row's title renames: a ship of the player's own, never a hire
 /// or an offer.
-fn rename_target(kind: &ShipRowKindType) -> Option<HullRenameTargetType> {
-    match kind {
+fn rename_target(row: &ShipRow) -> Option<HullRenameTargetType> {
+    match &row.kind {
         ShipRowKindType::Worker { worker, .. } => Some(HullRenameTargetType::Body(worker.clone())),
-        ShipRowKindType::Fleet {
-            ship, hire: None, ..
-        } => Some(HullRenameTargetType::Live(*ship)),
+        ShipRowKindType::Fleet { ship, .. } if !row.hired => {
+            Some(HullRenameTargetType::Live(*ship))
+        }
         ShipRowKindType::Parked { rename, .. } => rename.clone(),
         _ => None,
     }
@@ -204,7 +201,7 @@ pub(crate) fn spawn_detail(
 ) {
     let row = &view.row;
     panel.spawn(head_tracks()).with_children(|head| {
-        match rename_target(&row.kind) {
+        match rename_target(row) {
             Some(target) => {
                 head.spawn(rename_title(target, &row.name, RenamePlaceType::Ships));
             }
@@ -247,19 +244,10 @@ pub(crate) fn spawn_detail(
             spawn_worker(panel, row, icons);
         }
         ShipRowKindType::Fleet {
-            ship,
-            order,
-            hire,
-            home,
-            ..
+            ship, order, home, ..
         } => {
-            if let Some(hire) = hire {
-                panel
-                    .spawn(kv_list())
-                    .with_children(|kv| spawn_hire_kv(kv, hire));
-            }
             let mut jobs = Vec::new();
-            if hire.is_none() {
+            if !row.hired {
                 match home {
                     Some((station, runs)) => {
                         jobs.extend(runs.iter().map(|(job, run)| {
@@ -289,7 +277,7 @@ pub(crate) fn spawn_detail(
                     .spawn(start_row())
                     .with_children(|line| spawn_order_segment(line, *ship, order));
             });
-            if hire.is_some() {
+            if row.hired {
                 spawn_hire_terms(panel, *ship);
             }
         }
@@ -317,60 +305,12 @@ pub(crate) fn spawn_detail(
     }
 }
 
-/// From and the Shift bar of a hire: it fills with the time left, and its
-/// hover gives the shift length and the renewal fee.
-fn spawn_hire_kv(kv: &mut ChildSpawnerCommands, hire: &HireRead) {
-    spawn_kv(kv, "From", text(dash(&hire.from), TextRole::Value));
-    spawn_kv(
-        kv,
-        "Shift",
-        (
-            Node {
-                align_items: AlignItems::Center,
-                column_gap: px(8),
-                flex_grow: 1.0,
-                ..default()
-            },
-            Tooltip(format!(
-                "{} of {} left. Renews for {} cr.",
-                hire.left, hire.shift, hire.fee_cr
-            )),
-        ),
-    )
-    .with_children(|value| {
-        value
-            .spawn((
-                Node {
-                    flex_grow: 1.0,
-                    min_width: px(0),
-                    ..default()
-                },
-                Pickable::IGNORE,
-            ))
-            .with_child(bar(hire.fill, UiColorType::Text));
-        value.spawn((
-            text(format!("{} left", hire.left), TextRole::Value),
-            TextLayout::new(Justify::Right, LineBreak::NoWrap),
-            Pickable::IGNORE,
-        ));
-    });
-}
-
 /// `value`, or `-` while it is empty.
 fn dash(value: &str) -> String {
     if value.is_empty() {
         "-".to_string()
     } else {
         value.to_string()
-    }
-}
-
-/// The column the detail's key values stack in.
-fn kv_list() -> Node {
-    Node {
-        flex_direction: FlexDirection::Column,
-        flex_shrink: 0.0,
-        ..default()
     }
 }
 
@@ -625,14 +565,9 @@ pub(super) fn spawn_ore_list(
                             },
                             Pickable::IGNORE,
                         ));
-                        let note = match (&option.ore, option.open) {
-                            (_, false) => NO_ROCK,
-                            (MineOreType::Nearest, true) => NEAREST_NOTE,
-                            (MineOreType::Ore(_), true) => "",
-                        };
-                        if !note.is_empty() {
+                        if !option.open {
                             cells.spawn((
-                                text(note, TextRole::Label),
+                                text(NO_ROCK, TextRole::Label),
                                 TextLayout::new(Justify::Right, LineBreak::NoWrap),
                                 Pickable::IGNORE,
                             ));

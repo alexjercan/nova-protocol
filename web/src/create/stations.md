@@ -327,7 +327,7 @@ the fee red while the balance is short.
 |---|---|
 | the gate | docked to a living station, in a run that shows Refit, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization relations](#civilization-relations) |
 | hire | one shift's job fee: `fee_share_per_run` times the hull's price, for `patrol_shift_seconds` of play, see [Prices](../prices/#the-pricetable-item). The ship pays it to no one. The worker stays on the station's roster |
-| renewal | a hired escort's Ships pane detail shows **From**, **Shift left** and a Hire block with **Dismiss**. A hire renews by itself: each shift's end pays the next fee from your ship, and a short balance ends the hire with one HUD notice, such as `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`. Dismiss ends it at once, with no notice. A hire that ends sends the worker back to its run |
+| renewal | a hired escort's Ships pane detail shows a Hire block with **Dismiss**. A hire renews by itself: each shift's end pays the next fee from your ship, and a short balance ends the hire with one HUD notice, such as `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`. Dismiss ends it at once, with no notice. A hire that ends sends the worker back to its run |
 | the fleet | two slots, starboard then port. A third escort is refused |
 | refusals | in this order: not docked at a living station or Refit hidden in the run, not an ally, a full fleet, too few credits |
 | the result | the worker joins your fleet where it stood, under its own name and id. It flies on its own drive to its place off your side and behind your travel, matches your speed, holds where it is while you stop, and fights what attacks you |

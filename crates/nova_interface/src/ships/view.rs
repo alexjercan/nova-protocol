@@ -227,23 +227,6 @@ pub(crate) fn ore_choice(
     OreChoice { options, chosen }
 }
 
-/// A hired escort's shift.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct HireRead {
-    /// The station it works for.
-    pub(crate) from: String,
-    /// What is left of the paid shift, up to the whole minute: an active
-    /// shift never reads 0 min.
-    pub(crate) left: String,
-    /// The time left over the shift length, sampled with [`Self::left`]:
-    /// the detail rebuilds once a minute, not each frame.
-    pub(crate) fill: f32,
-    /// The shift length.
-    pub(crate) shift: String,
-    /// The fee each renewal charges.
-    pub(crate) fee_cr: u32,
-}
-
 /// What a row's detail shows and its verbs raise.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ShipRowKindType {
@@ -273,7 +256,6 @@ pub(crate) enum ShipRowKindType {
     Fleet {
         ship: Entity,
         order: FleetOrderType,
-        hire: Option<HireRead>,
         /// The owned station a station job homes it at
         /// ([`ShipsReads::nearest_owned_station`]), and the Job choice
         /// ([`job_choices`]) that station can run; `None` while the player
@@ -608,21 +590,11 @@ pub(crate) struct ShipsReads<'w, 's> {
     table: Option<Res<'w, GamePriceTable>>,
     ledgers: Option<Res<'w, StationLedgers>>,
     sectors: Option<Res<'w, FrozenSectors>>,
-    clock: Option<Res<'w, WorldClock>>,
     hulls: ShipHulls<'w, 's>,
     /// Whether a worker's home has a free port it may take.
     admission: DockAdmission<'w, 's>,
     player: Query<'w, 's, (Entity, &'static GlobalTransform), With<PlayerSpaceshipMarker>>,
-    fleet: Query<
-        'w,
-        's,
-        (
-            Entity,
-            Option<&'static HireContract>,
-            Option<&'static StationAssignment>,
-        ),
-        With<PlayerFleetMarker>,
-    >,
+    fleet: Query<'w, 's, (Entity, Option<&'static HireContract>), With<PlayerFleetMarker>>,
     workers: Query<
         'w,
         's,
@@ -1046,32 +1018,6 @@ impl ShipsReads<'_, '_> {
             .map(|(_, id)| id.clone())
     }
 
-    /// The play seconds now.
-    fn now(&self) -> f64 {
-        self.clock
-            .as_deref()
-            .map_or(0.0, |clock| clock.play_seconds)
-    }
-
-    /// A hire under `contract` from the station `from`, if known, at
-    /// `now`.
-    fn hire_read(
-        &self,
-        contract: &HireContract,
-        from: Option<&GeneratedBodyId>,
-        now: f64,
-    ) -> HireRead {
-        let left = ((contract.ends_at - now).max(0.0) / 60.0).ceil() * 60.0;
-        let left = left.min(contract.shift_seconds);
-        HireRead {
-            from: from.map_or_else(String::new, |id| self.station_id_name(id)),
-            left: shift_text(left),
-            fill: (left / contract.shift_seconds) as f32,
-            shift: shift_text(contract.shift_seconds),
-            fee_cr: contract.fee_cr,
-        }
-    }
-
     /// The Trade targets of the owned station `id`: its hold, live or
     /// frozen, against its target list. `None` while its hold or the item
     /// catalogue is not on hand.
@@ -1254,8 +1200,7 @@ impl ShipsReads<'_, '_> {
     /// One row per ship in the player's fleet.
     fn fleet_rows(&self, rows: &mut Vec<ShipRow>) {
         let player = self.player.single().ok();
-        let now = self.now();
-        for (entity, contract, assignment) in &self.fleet {
+        for (entity, contract) in &self.fleet {
             let Some(ship) = self.hulls.get(entity) else {
                 continue;
             };
@@ -1281,13 +1226,6 @@ impl ShipsReads<'_, '_> {
                 let jobs = self.job_options(&station);
                 (station, jobs)
             });
-            let hire = contract.map(|contract| {
-                self.hire_read(
-                    contract,
-                    assignment.map(|assignment| &assignment.station),
-                    now,
-                )
-            });
             let (hull, cargo_g, capacity_g, condition) = self.hull_of(&ship);
             rows.push(ShipRow {
                 key: ShipKeyType::Ship(entity),
@@ -1309,7 +1247,6 @@ impl ShipsReads<'_, '_> {
                 kind: ShipRowKindType::Fleet {
                     ship: entity,
                     order,
-                    hire,
                     home,
                     switch: self.switch_gate(entity),
                 },
