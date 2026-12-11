@@ -27,8 +27,8 @@
 //!    disabled. Cancel takes a node out and keeps its units;
 //! 4. click the picked node again: the panel shows your research, its
 //!    Bonuses and its Packs: a full-width row per pack with what the queue
-//!    needs as `xN`, red where the tender is short, its hover reading what
-//!    the tender has;
+//!    needs as `xN`, red where the tender is short, its hover the pack's
+//!    item card and recipe;
 //! 5. on the Stations tab, HOME's hub lists its Credits, Production,
 //!    Inventory and Ships, with no Research section and no craft tier;
 //!    HOME still holds the tree's root alone at T1: your research is no

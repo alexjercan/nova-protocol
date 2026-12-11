@@ -6,6 +6,10 @@
 //! end, its level, its Effects, and, while not Done, the Research
 //! section: the share bar with Research or Cancel, First, Up and Down for a
 //! queued node, and the pack card of its units not done.
+//!
+//! A pack tile hovers the item card over the pack's recipe. An effect that
+//! opens an item or a section shows its icon and hovers its card over its
+//! recipe; another effect hovers the node's description.
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
@@ -13,10 +17,10 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::ResearchCommand;
 
 use super::{
-    percent_done, percent_text, stat_word, NodeRow, NodeStateType, PackNeed, PlayerResearchView,
-    ResearchPercent, ResearchReads,
+    percent_done, percent_text, stat_word, EffectHoverType, EffectRow, NodeRow, NodeStateType,
+    PackNeed, PlayerResearchView, ResearchPercent, ResearchReads,
 };
-use crate::{icons::InterfaceIcons, pane::gated_verb};
+use crate::pane::gated_verb;
 
 /// The name of the detail's Research.
 pub const RESEARCH_START: &str = "ResearchStart";
@@ -45,8 +49,8 @@ pub(crate) struct NodeDetail {
     pub(crate) adds: usize,
     /// Each of [`MOVES`] has a place to go.
     pub(crate) moves: [bool; 3],
-    /// What the node gives every owned station, each with its kind.
-    pub(crate) effects: Vec<(String, &'static str)>,
+    /// What the node gives.
+    pub(crate) effects: Vec<EffectRow>,
     /// The pack card's needs.
     pub(crate) packs: Vec<PackNeed>,
 }
@@ -54,8 +58,8 @@ pub(crate) struct NodeDetail {
 /// What the detail panel shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ResearchDetailView {
-    /// Nothing picked: the player's research.
-    Player(PlayerResearchView),
+    /// Nothing picked: the player's research, and the Packs rows.
+    Player(PlayerResearchView, Vec<PackNeed>),
     /// A picked node.
     Node(NodeDetail),
 }
@@ -67,7 +71,8 @@ pub(crate) fn research_detail(
     picked: Option<&ResearchNodeDesignId>,
 ) -> ResearchDetailView {
     let Some(row) = picked.and_then(|id| view.node(id)).cloned() else {
-        return ResearchDetailView::Player(view);
+        let packs = reads.queue_packs(&view);
+        return ResearchDetailView::Player(view, packs);
     };
     let queued = row.state.place().is_some();
     ResearchDetailView::Node(NodeDetail {
@@ -97,21 +102,16 @@ pub(crate) fn spawn_research_detail(
     panel: &mut ChildSpawnerCommands,
     view: &ResearchDetailView,
     progress: f32,
-    icons: &InterfaceIcons,
 ) {
     match view {
-        ResearchDetailView::Player(player) => spawn_player(panel, player, icons),
-        ResearchDetailView::Node(node) => spawn_node(panel, node, progress, icons),
+        ResearchDetailView::Player(player, packs) => spawn_player(panel, player, packs),
+        ResearchDetailView::Node(node) => spawn_node(panel, node, progress),
     }
 }
 
 /// The player's research: the Bonuses and the Packs, one need row per
 /// pack, under a warning while no hull is controlled.
-fn spawn_player(
-    panel: &mut ChildSpawnerCommands,
-    view: &PlayerResearchView,
-    icons: &InterfaceIcons,
-) {
+fn spawn_player(panel: &mut ChildSpawnerCommands, view: &PlayerResearchView, packs: &[PackNeed]) {
     panel.spawn(detail_head("Research", ""));
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Bonuses", ""));
@@ -139,36 +139,26 @@ fn spawn_player(
         }
         // One tile per wrap row stretches each pack across the panel, so
         // its whole name reads.
-        for pack in &view.packs {
-            block.spawn(recipe_need_tiles(vec![icons.recipe_need(
-                &pack.name,
-                pack.category,
-                pack.queue,
-                RecipeTallyType::Have(pack.have),
-            )]));
+        for pack in packs {
+            block.spawn(recipe_need_tiles(vec![pack_tile(pack)]));
         }
     });
 }
 
-/// A pack card tile's tally: its count alone, short while the hold's
-/// `have` is below `need`. Its tooltip names the pack and no held count;
-/// the Packs summary's tiles show that.
-fn pack_tally(have: u32, need: u32) -> RecipeTallyType {
-    if have < need {
+/// A pack's tile: its count, short while the hold has less, and its card on
+/// hover.
+fn pack_tile(pack: &PackNeed) -> RecipeNeed {
+    let tally = if pack.have < pack.need {
         RecipeTallyType::CountShort
     } else {
         RecipeTallyType::Count
-    }
+    };
+    RecipeNeed::carded(pack.card.clone(), pack.need, tally)
 }
 
 /// A picked node: its head, its level, Effects, and the Research section
 /// while it is not Done.
-fn spawn_node(
-    panel: &mut ChildSpawnerCommands,
-    view: &NodeDetail,
-    progress: f32,
-    icons: &InterfaceIcons,
-) {
+fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
     let row = &view.row;
     panel
         .spawn(detail_head(&row.name, ""))
@@ -192,43 +182,72 @@ fn spawn_node(
     }
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Effects", ""));
-        for (effect, kind) in &view.effects {
-            block
-                .spawn(Node {
-                    flex_direction: FlexDirection::Row,
-                    align_items: AlignItems::Center,
-                    min_height: px(metrics::ROW_H),
-                    column_gap: px(metrics::GAP),
-                    flex_shrink: 0.0,
-                    ..default()
-                })
-                .with_children(|line| {
-                    line.spawn((
-                        text(effect.clone(), TextRole::Body),
-                        Node {
-                            flex_grow: 1.0,
-                            flex_basis: px(0),
-                            ..default()
-                        },
-                    ));
-                    line.spawn(text_toned(*kind, TextRole::Label, UiColorType::TextMuted));
-                });
+        let icons = view
+            .effects
+            .iter()
+            .any(|effect| matches!(effect.hover, EffectHoverType::Card(_)));
+        for effect in &view.effects {
+            spawn_effect(block, effect, icons);
         }
     });
     if row.state != NodeStateType::Done {
-        spawn_research(panel, view, progress, icons);
+        spawn_research(panel, view, progress);
     }
+}
+
+/// One effect's row: the icon of what it opens, its label and its kind, with
+/// its hover. Where another row has an icon (`icons`), a row with none keeps
+/// the icon's place, so the labels line up.
+fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow, icons: bool) {
+    let mut line = block.spawn((
+        Node {
+            flex_direction: FlexDirection::Row,
+            align_items: AlignItems::Center,
+            min_height: px(metrics::ROW_H),
+            column_gap: px(metrics::GAP),
+            flex_shrink: 0.0,
+            ..default()
+        },
+        // The panel under the row keeps the wheel.
+        Pickable {
+            should_block_lower: false,
+            is_hoverable: true,
+        },
+    ));
+    match &effect.hover {
+        EffectHoverType::Card(card) => line.insert(card.clone()),
+        EffectHoverType::About(about) => line.insert(Tooltip(about.clone())),
+    };
+    line.with_children(|line| {
+        if let EffectHoverType::Card(card) = &effect.hover {
+            line.spawn(cell_icon(card.item.icon.clone(), card.item.tone));
+        } else if icons {
+            line.spawn(Node {
+                width: px(TABLE_ICON_PX),
+                flex_shrink: 0.0,
+                ..default()
+            });
+        }
+        line.spawn((
+            text(effect.label.clone(), TextRole::Body),
+            Node {
+                flex_grow: 1.0,
+                flex_basis: px(0),
+                ..default()
+            },
+        ));
+        line.spawn(text_toned(
+            effect.kind,
+            TextRole::Label,
+            UiColorType::TextMuted,
+        ));
+    });
 }
 
 /// The Research section: the share bar with Research or Cancel at its end,
 /// First, Up and Down for a queued node, then the pack card, its sides
 /// unlabeled as in Inventory Craft.
-fn spawn_research(
-    panel: &mut ChildSpawnerCommands,
-    view: &NodeDetail,
-    progress: f32,
-    icons: &InterfaceIcons,
-) {
+fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
     let row = &view.row;
     let queued = row.state.place().is_some();
     let count = if queued {
@@ -319,31 +338,19 @@ fn spawn_research(
                     }
                 });
         }
-        if view.packs.is_empty() {
+        let Some(pack) = view.packs.first() else {
             return;
-        }
+        };
         let (over, under, arrow) = unit_words(row, progress);
-        let category = view.packs[0].category;
         block.spawn(recipe_card(RecipeSpec {
-            needs: view
-                .packs
-                .iter()
-                .map(|pack| {
-                    icons.recipe_need(
-                        &pack.name,
-                        pack.category,
-                        pack.need,
-                        pack_tally(pack.have, pack.need),
-                    )
-                })
-                .collect(),
+            needs: view.packs.iter().map(pack_tile).collect(),
             over,
             under,
             progress: arrow,
             out_label: None,
             outs: vec![RecipeOut {
                 name: row.name.clone(),
-                icon: icons.category(category),
+                icon: pack.card.item.icon.clone(),
                 tone: UiColorType::Research,
                 line: vec![
                     ("unit ".to_string(), false),

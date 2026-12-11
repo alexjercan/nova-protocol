@@ -4,8 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use nova_gameplay::{prelude::*, test_support::test_items};
+use nova_ship::prelude::*;
 
 use super::*;
+use crate::icons::InterfaceIcons;
 
 fn pack() -> ItemDesignId {
     ItemDesignId::from("ResearchPack")
@@ -132,9 +134,8 @@ fn each_node_reads_its_state_from_the_player_research_and_the_controlled_hold() 
 #[test]
 fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
     let tree = tree();
-    let items = test_items();
     let view = player_research(
-        (&tree, &items),
+        &tree,
         Some(&hold(5)),
         &player(&["root", "speed"], &["bays", "t2"], &[("bays", 1)]),
     );
@@ -161,6 +162,132 @@ fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
     assert_eq!(bays.fraction(0.5), 1.5 / 4.0);
 }
 
+/// An effect that opens a recipe or a section hovers that item's or that
+/// section's card over its recipe; a bonus hovers its node's description. A
+/// pack hovers its card over its recipe, with no row of what the hold has.
+#[test]
+fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
+    let recipe = |id: &str, output: &str| RecipeDesign {
+        id: RecipeDesignId::from(id),
+        inputs: vec![(ItemDesignId::from("IronPlate"), 2)],
+        output: (ItemDesignId::from(output), 1),
+        duration_secs: 8.0,
+        site: CraftSiteType::Station { fee_cr: 10 },
+        tier: CraftTierType::T2,
+    };
+    let recipes = GameRecipes::new([
+        recipe("test/steel", "Steel"),
+        recipe("test/pack", "ResearchPack"),
+    ]);
+    let sections = GameSections(vec![SectionConfig {
+        base: BaseSectionConfig {
+            id: "torpedo_bay".to_string(),
+            name: "Torpedo bay".to_string(),
+            build: BuildRecipe {
+                credits: 100,
+                parts: [("Panel".into(), 2)].into(),
+                strip_yield: 0.5,
+                strip_keep: None,
+            },
+            ..default()
+        },
+        kind: SectionKind::Hull(HullSectionConfig::default()),
+    }]);
+    let (tree, items, icons) = (
+        GameResearchTree::new([
+            node("root", &[], 1, Vec::new()),
+            node(
+                "steel",
+                &["root"],
+                1,
+                vec![
+                    ResearchEffectType::UnlockRecipe(RecipeDesignId::from("test/steel")),
+                    ResearchEffectType::UnlockSectionWith {
+                        section: "torpedo_bay".to_string(),
+                        with: id("root"),
+                    },
+                    ResearchEffectType::Bonus {
+                        stat: ResearchStatType::CraftTime,
+                        percent: -10,
+                    },
+                ],
+            ),
+        ]),
+        test_items(),
+        InterfaceIcons::blank(),
+    );
+    let content = ResearchContent {
+        tree: &tree,
+        items: &items,
+        recipes: &recipes,
+        sections: &sections,
+        icons: &icons,
+    };
+    // A card's item, with the recipe each of its blocks shows.
+    let read = |card: &TooltipCard| {
+        let blocks: Vec<_> = card
+            .blocks
+            .iter()
+            .map(|block| {
+                let step = block.recipe.as_ref().expect("a block shows a recipe");
+                assert_eq!(block.rows, [], "a block has no stock row");
+                let needs: Vec<_> = step
+                    .needs
+                    .iter()
+                    .map(|need| (need.name.clone(), need.need))
+                    .collect();
+                (block.tag.clone(), needs, step.out.name.clone())
+            })
+            .collect();
+        (card.item.name.clone(), blocks)
+    };
+    let step = |tag: &str, need: &str, out: &str| {
+        (
+            out.to_string(),
+            vec![(
+                tag.to_string(),
+                vec![(need.to_string(), 2)],
+                out.to_string(),
+            )],
+        )
+    };
+    let effects: Vec<_> = content
+        .effects(&id("steel"))
+        .into_iter()
+        .map(|effect| {
+            let hover = match &effect.hover {
+                EffectHoverType::Card(card) => Ok(read(card)),
+                EffectHoverType::About(about) => Err(about.clone()),
+            };
+            (effect.label, effect.kind, hover)
+        })
+        .collect();
+    assert_eq!(
+        effects,
+        [
+            (
+                "Steel".to_string(),
+                "Recipe",
+                Ok(step("T2", "Iron plate", "Steel"))
+            ),
+            (
+                "Torpedo bay with root".to_string(),
+                "Section",
+                Ok(step("", "Panel", "Torpedo bay"))
+            ),
+            (
+                "Recipe time -10 %".to_string(),
+                "Bonus",
+                Err("steel for tests.".to_string())
+            ),
+        ]
+    );
+    assert_eq!(
+        read(&content.pack_card(&pack())),
+        step("T2", "Iron plate", "Research pack")
+    );
+}
+
 #[test]
 fn the_queue_time_reads_minutes_and_hours() {
     assert_eq!(clock_text(0.0), "0:00");
@@ -174,9 +301,8 @@ fn the_queue_time_reads_minutes_and_hours() {
 #[test]
 fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_time() {
     let tree = tree();
-    let items = test_items();
     let view = player_research(
-        (&tree, &items),
+        &tree,
         Some(&hold(9)),
         &player(&["root"], &["bays", "speed"], &[]),
     );

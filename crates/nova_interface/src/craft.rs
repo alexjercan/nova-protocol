@@ -832,6 +832,21 @@ fn covered(item: &ItemDesignId, plan: &CraftPlan, recipes: &GameRecipes) -> bool
             .all(|(input, _)| covered(input, plan, recipes))
 }
 
+/// A hover's block for `recipe`: its tier, and what one batch takes and
+/// makes. It asks no plan, so it reads the same at every site.
+pub(crate) fn recipe_block(
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    icons: &InterfaceIcons,
+) -> TooltipBlock {
+    TooltipBlock {
+        title: "Recipe".to_string(),
+        tag: recipe.tier.tag().to_string(),
+        recipe: Some(step_tiles(&chain_step(recipe, items, 1), icons)),
+        ..default()
+    }
+}
+
 /// The Craft row of `recipe`, which can run `most` batches now and takes
 /// `batch` for one.
 fn recipe_row(

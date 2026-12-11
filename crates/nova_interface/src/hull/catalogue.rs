@@ -353,6 +353,57 @@ pub(crate) fn part_row(
     }
 }
 
+/// The hover of `section`: its icon, type and facts as the part detail shows
+/// them and its description, over the parts its build takes.
+pub(crate) fn section_card(
+    section: &SectionConfig,
+    items: &GameItems,
+    icons: &InterfaceIcons,
+) -> TooltipCard {
+    let base = &section.base;
+    let family = SectionIconType::of(section.kind.class());
+    let collider = base.collider.unwrap_or_default();
+    let fact =
+        |label: &str, figure: String, unit: &str| (label.to_string(), figure, unit.to_string());
+    TooltipCard {
+        item: ItemHeadSpec {
+            icon: icons.section(family),
+            tone: family.color(),
+            name: base.name.clone(),
+            category: GalleryCategory::of(&section.kind).label().to_string(),
+            facts: vec![
+                fact("Size", size_text(collider.aabb_half_extents() * 2.0), ""),
+                fact("Mass", mass_text(section_mass(section)), MASS_UNIT),
+                fact("Armor", format!("{:.0}", base.health), ""),
+            ],
+            place: String::new(),
+            about: base.description.clone(),
+        },
+        blocks: vec![TooltipBlock {
+            title: "Recipe".to_string(),
+            recipe: Some(RecipeChainStep {
+                needs: base
+                    .build
+                    .parts
+                    .iter()
+                    .map(|(item, &count)| {
+                        let design = items.design(item);
+                        icons.recipe_need(
+                            &design.name,
+                            design.category,
+                            count,
+                            RecipeTallyType::Count,
+                        )
+                    })
+                    .collect(),
+                over: String::new(),
+                out: RecipeOut::count(&base.name, icons.section(family), family.color(), 1),
+            }),
+            ..default()
+        }],
+    }
+}
+
 /// The sort key of `row` in `column`: a figure column sorts by its figure,
 /// a word column by its word.
 fn sort_key(row: &PartRow, column: usize) -> (u64, String) {

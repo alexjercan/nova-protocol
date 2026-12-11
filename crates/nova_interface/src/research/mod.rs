@@ -379,10 +379,9 @@ pub(crate) fn update_research_view(
                         .entity(panel)
                         .insert(ResearchCard(node.row.id.clone()));
                 }
-                let icons = reads.icons();
                 commands
                     .entity(panel)
-                    .with_children(|panel| spawn_research_detail(panel, detail, progress, icons));
+                    .with_children(|panel| spawn_research_detail(panel, detail, progress));
             }
         }
         runtime.view.detail = Some(detail);

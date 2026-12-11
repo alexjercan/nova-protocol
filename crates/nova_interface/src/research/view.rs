@@ -8,9 +8,12 @@ use std::collections::BTreeMap;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::GameSections;
-use nova_ui::prelude::StateChipType;
+use nova_ui::prelude::{StateChipType, TooltipCard};
 
-use crate::{icons::InterfaceIcons, stations::StationsReads};
+use crate::{
+    craft::recipe_block, hull::section_card, icons::InterfaceIcons, inventory::item_card,
+    stations::StationsReads,
+};
 
 /// What a node is to the player, as its chip and the detail head read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,9 +132,6 @@ pub(crate) const WORK_TIME_TIP: &str =
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PackRow {
     pub(crate) item: ItemDesignId,
-    pub(crate) name: String,
-    /// The item's category, for its icon and tint.
-    pub(crate) category: ItemCategoryType,
     /// In the controlled hull's hold; 0 with no controlled hull.
     pub(crate) have: u32,
     /// What the units not done of every queued node still spend.
@@ -207,7 +207,7 @@ pub(crate) fn node_state(
 /// The player's `research`, its packs paid from `hold`, the controlled
 /// hull's.
 pub(crate) fn player_research(
-    (tree, items): (&GameResearchTree, &GameItems),
+    tree: &GameResearchTree,
     hold: Option<&ShipInventory>,
     research: &PlayerResearch,
 ) -> PlayerResearchView {
@@ -251,11 +251,8 @@ pub(crate) fn player_research(
     for node in tree.iter() {
         for item in node.packs.keys() {
             if !packs.iter().any(|row| row.item == *item) {
-                let design = items.get(item);
                 packs.push(PackRow {
                     item: item.clone(),
-                    name: design.map_or_else(|| item.to_string(), |design| design.name.clone()),
-                    category: design.map_or(ItemCategoryType::Research, |design| design.category),
                     have: hold.map_or(0, |hold| hold.count(item)),
                     queue: 0,
                 });
@@ -346,9 +343,16 @@ impl ResearchReads<'_, '_> {
         self.stations.research.as_deref()
     }
 
-    /// The interface's icons.
-    pub(crate) fn icons(&self) -> &InterfaceIcons {
-        &self.icons
+    /// What the detail's icons and hovers read. `None` before the content
+    /// loads.
+    fn content(&self) -> Option<ResearchContent<'_>> {
+        Some(ResearchContent {
+            tree: self.stations.research.as_deref()?,
+            items: self.stations.items.as_deref()?,
+            recipes: self.stations.recipes.as_deref()?,
+            sections: self.sections.as_deref()?,
+            icons: &self.icons,
+        })
     }
 
     /// The player's research; `None` in a rig with no station ledger.
@@ -356,15 +360,9 @@ impl ResearchReads<'_, '_> {
         self.stations.player_research.as_deref()
     }
 
-    /// The player's research. `None` before the tree and the items load.
+    /// The player's research. `None` before the tree loads.
     pub(crate) fn view(&self) -> Option<PlayerResearchView> {
-        let tree = self.stations.research.as_deref()?;
-        let items = self.stations.items.as_deref()?;
-        Some(player_research(
-            (tree, items),
-            self.hold(),
-            self.research()?,
-        ))
+        Some(player_research(self.tree()?, self.hold(), self.research()?))
     }
 
     /// The running unit's share of the queue head now, 0 to 1.
@@ -400,60 +398,24 @@ impl ResearchReads<'_, '_> {
         research_queue_adds(tree, &research.held(), &research.queue, node).len()
     }
 
-    /// The effects of `node`, each with its kind: what it gives an owned
+    /// The effects of `node`: what it gives the player and every owned
     /// station.
-    pub(crate) fn effects(&self, node: &ResearchNodeDesignId) -> Vec<(String, &'static str)> {
-        let (Some(tree), Some(items)) = (
-            self.stations.research.as_deref(),
-            self.stations.items.as_deref(),
-        ) else {
+    pub(crate) fn effects(&self, node: &ResearchNodeDesignId) -> Vec<EffectRow> {
+        self.content()
+            .map_or_else(Vec::new, |content| content.effects(node))
+    }
+
+    /// The Packs rows of `view`: what the queue spends of each pack.
+    pub(crate) fn queue_packs(&self, view: &PlayerResearchView) -> Vec<PackNeed> {
+        let Some(content) = self.content() else {
             return Vec::new();
         };
-        let Some(node) = tree.get(node) else {
-            return Vec::new();
-        };
-        let recipes = self.stations.recipes.as_deref();
-        let sections = self.sections.as_deref();
-        let section_name = |section: &String| {
-            sections
-                .and_then(|sections| sections.get_section(section))
-                .map_or_else(|| section.clone(), |config| config.base.name.clone())
-        };
-        node.effects
+        view.packs
             .iter()
-            .map(|effect| match effect {
-                ResearchEffectType::ResearchTier(tier) => {
-                    (format!("Research {}", tier.tag()), "Tier")
-                }
-                ResearchEffectType::UnlockRecipe(recipe) => {
-                    let name = recipes
-                        .and_then(|recipes| recipes.get(recipe))
-                        .and_then(|recipe| items.get(recipe.output_item()))
-                        .map_or_else(|| recipe.to_string(), |design| design.name.clone());
-                    (name, "Recipe")
-                }
-                ResearchEffectType::UnlockSection(section) => (section_name(section), "Section"),
-                ResearchEffectType::UnlockSectionWith { section, with } => {
-                    let with = tree
-                        .get(with)
-                        .map_or_else(|| with.to_string(), |node| node.name.clone());
-                    (format!("{} with {with}", section_name(section)), "Section")
-                }
-                ResearchEffectType::Bonus { stat, percent } => (
-                    format!("{} {}", stat_word(*stat), percent_text(*percent)),
-                    "Bonus",
-                ),
-                ResearchEffectType::Approach { stat, percent } => (
-                    format!(
-                        "{} closes {percent}% of the gap to its floor per level",
-                        stat_word(*stat)
-                    ),
-                    "Bonus",
-                ),
-                ResearchEffectType::SalvageRecovery { percent } => (
-                    format!("Strip recovers {percent}% of the parts it would lose"),
-                    "Salvage",
-                ),
+            .map(|row| PackNeed {
+                card: content.pack_card(&row.item),
+                need: row.queue,
+                have: row.have,
             })
             .collect()
     }
@@ -461,38 +423,158 @@ impl ResearchReads<'_, '_> {
     /// The pack card's needs of `row`: each pack one unit spends, times
     /// the units not done, against the controlled hull's hold.
     pub(crate) fn unit_packs(&self, row: &NodeRow) -> Vec<PackNeed> {
-        let (Some(tree), Some(items)) = (
-            self.stations.research.as_deref(),
-            self.stations.items.as_deref(),
-        ) else {
+        let Some(content) = self.content() else {
+            return Vec::new();
+        };
+        let Some(node) = content.tree.get(&row.id) else {
             return Vec::new();
         };
         let hold = self.hold();
-        let Some(node) = tree.get(&row.id) else {
-            return Vec::new();
-        };
         let left = row.total.saturating_sub(row.units);
         node.packs
             .iter()
-            .map(|(item, count)| {
-                let design = items.get(item);
-                PackNeed {
-                    name: design.map_or_else(|| item.to_string(), |design| design.name.clone()),
-                    category: design.map_or(ItemCategoryType::Research, |design| design.category),
-                    need: count.saturating_mul(left),
-                    have: hold.map_or(0, |hold| hold.count(item)),
-                }
+            .map(|(item, count)| PackNeed {
+                card: content.pack_card(item),
+                need: count.saturating_mul(left),
+                have: hold.map_or(0, |hold| hold.count(item)),
             })
             .collect()
     }
 }
 
-/// One pack of a node's card: what the units not done spend, against the
-/// controlled hull's hold.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The loaded content the detail's icons and hovers read. The merge refuses
+/// a tree that names a recipe, a section or a pack no catalog holds, so each
+/// lookup of one panics on an unknown id.
+pub(crate) struct ResearchContent<'a> {
+    pub(crate) tree: &'a GameResearchTree,
+    pub(crate) items: &'a GameItems,
+    pub(crate) recipes: &'a GameRecipes,
+    pub(crate) sections: &'a GameSections,
+    pub(crate) icons: &'a InterfaceIcons,
+}
+
+impl ResearchContent<'_> {
+    /// The effects of `node`, in their authored order.
+    pub(crate) fn effects(&self, node: &ResearchNodeDesignId) -> Vec<EffectRow> {
+        let Some(node) = self.tree.get(node) else {
+            return Vec::new();
+        };
+        node.effects
+            .iter()
+            .map(|effect| self.effect(node, effect))
+            .collect()
+    }
+
+    /// One `effect` of `node`.
+    fn effect(&self, node: &ResearchNodeDesign, effect: &ResearchEffectType) -> EffectRow {
+        let about = |label: String, kind: &'static str| EffectRow {
+            label,
+            kind,
+            hover: EffectHoverType::About(node.about.clone()),
+        };
+        match effect {
+            ResearchEffectType::ResearchTier(tier) => {
+                about(format!("Research {}", tier.tag()), "Tier")
+            }
+            ResearchEffectType::UnlockRecipe(recipe) => {
+                let recipe = self.recipes.design(recipe);
+                let output = self.items.design(recipe.output_item());
+                EffectRow {
+                    label: output.name.clone(),
+                    kind: "Recipe",
+                    hover: EffectHoverType::Card(item_card(
+                        output,
+                        self.icons,
+                        vec![recipe_block(recipe, self.items, self.icons)],
+                    )),
+                }
+            }
+            ResearchEffectType::UnlockSection(section) => {
+                let card = self.section_card(section);
+                EffectRow {
+                    label: card.item.name.clone(),
+                    kind: "Section",
+                    hover: EffectHoverType::Card(card),
+                }
+            }
+            ResearchEffectType::UnlockSectionWith { section, with } => {
+                let card = self.section_card(section);
+                let with = self
+                    .tree
+                    .get(with)
+                    .unwrap_or_else(|| panic!("research node '{with}' is not in the loaded tree"));
+                EffectRow {
+                    label: format!("{} with {}", card.item.name, with.name),
+                    kind: "Section",
+                    hover: EffectHoverType::Card(card),
+                }
+            }
+            ResearchEffectType::Bonus { stat, percent } => about(
+                format!("{} {}", stat_word(*stat), percent_text(*percent)),
+                "Bonus",
+            ),
+            ResearchEffectType::Approach { stat, percent } => about(
+                format!(
+                    "{} closes {percent}% of the gap to its floor per level",
+                    stat_word(*stat)
+                ),
+                "Bonus",
+            ),
+            ResearchEffectType::SalvageRecovery { percent } => about(
+                format!("Strip recovers {percent}% of the parts it would lose"),
+                "Salvage",
+            ),
+        }
+    }
+
+    /// The hover of the section `id`.
+    fn section_card(&self, id: &str) -> TooltipCard {
+        let section = self
+            .sections
+            .get_section(id)
+            .unwrap_or_else(|| panic!("section '{id}' is not in the loaded section catalog"));
+        section_card(section, self.items, self.icons)
+    }
+
+    /// The hover of a pack: the item card over each recipe that makes it.
+    pub(crate) fn pack_card(&self, pack: &ItemDesignId) -> TooltipCard {
+        item_card(
+            self.items.design(pack),
+            self.icons,
+            self.recipes
+                .iter()
+                .filter(|recipe| recipe.output_item() == pack)
+                .map(|recipe| recipe_block(recipe, self.items, self.icons))
+                .collect(),
+        )
+    }
+}
+
+/// One effect of a node.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct EffectRow {
+    /// What the node gives.
+    pub(crate) label: String,
+    /// The kind word at the row's right end.
+    pub(crate) kind: &'static str,
+    pub(crate) hover: EffectHoverType,
+}
+
+/// What an effect's row hovers.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum EffectHoverType {
+    /// The item or the section the effect opens, over its recipe. The row
+    /// takes the card's icon.
+    Card(TooltipCard),
+    /// The node's description: the effect opens no item and no section.
+    About(String),
+}
+
+/// One pack's `need` against the controlled hull's hold.
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PackNeed {
-    pub(crate) name: String,
-    pub(crate) category: ItemCategoryType,
+    /// The pack's hover, which is its name and icon too.
+    pub(crate) card: TooltipCard,
     pub(crate) need: u32,
     pub(crate) have: u32,
 }
