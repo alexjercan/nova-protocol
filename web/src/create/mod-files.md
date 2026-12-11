@@ -560,8 +560,8 @@ player's hull cannot take is spent with no encounter: a hail whose job the
 hull cannot do (no docking section, or no cargo room for a supply stack), or a
 place where no civilization builds the hulls. The
 [wiki](../../wiki/ships/#encounters) says when an encounter comes, where it
-stands and how each kind ends. The cheat command `encounter <id>` puts one
-ahead of the ship at once, to test a pack.
+stands and how each kind ends. The cheat command `encounter start <id>` puts
+one ahead of the ship at once, to test a pack.
 
 Lint, then load, refuse a pack whose encounter:
 

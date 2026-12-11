@@ -76,7 +76,6 @@ import {
     asteroidKindFromMix,
     budgetedRcsDeltaV,
     collapseBudget,
-    COMMAND_CLASSES,
     COMMAND_ROWS,
     commandAllowed,
     PICKET_CELLS,
@@ -1031,18 +1030,15 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.equal(park.oldGap, -550, "the old rule parked inside the planetoid");
 }
 
-// Commands: 31 rows now, 27 in the v0.13.0 snapshot, four classes, one gate.
+// Commands: 40 rows in two groups now, 27 in four in the v0.13.0 snapshot, one
+// gate.
 {
-    assert.equal(COMMAND_CLASSES.length, 4);
-    assert.equal(COMMAND_ROWS.length, 31);
-    const count = (cls: string): number =>
-        COMMAND_ROWS.filter((row) => row.cls === cls).length;
-    assert.deepEqual(
-        [count("Utility"), count("ReadOnly"), count("Setting"), count("Cheat")],
-        [5, 13, 5, 8]
-    );
-    assert.ok(commandAllowed("status", "ReadOnly", false));
-    assert.ok(commandAllowed("graphics", "Setting", false));
+    const counts = (rows: typeof COMMAND_ROWS, groups: string[]): number[] =>
+        groups.map((group) => rows.filter((row) => row.cls === group).length);
+    assert.equal(COMMAND_ROWS.length, 40);
+    assert.deepEqual(counts(COMMAND_ROWS, ["Normal", "Cheat"]), [30, 10]);
+    assert.ok(commandAllowed("status", "Normal", false));
+    assert.ok(commandAllowed("graphics", "Normal", false));
     assert.ok(
         !commandAllowed("ammo refill", "Cheat", false),
         "a cheat is refused unarmed"
@@ -1052,24 +1048,19 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         "except the one that arms"
     );
     assert.ok(commandAllowed("ammo refill", "Cheat", true));
-    const itemGive = COMMAND_ROWS.find((row) => row.name === "item give");
-    assert.ok(itemGive, "item give is a catalog row");
-    assert.equal(itemGive.usage, "item give <ship-id> <item-id> <quantity>");
-    assert.ok(
-        !commandAllowed(itemGive.name, itemGive.cls, false),
-        "item give is refused unarmed"
+    assert.equal(
+        COMMAND_ROWS.find((row) => row.name === "give")?.usage,
+        "give <target> <item> [count]"
     );
-    assert.ok(commandAllowed(itemGive.name, itemGive.cls, true));
     assert.equal(V0130_COMMAND_ROWS.length, 27);
     assert.deepEqual(
-        ["Utility", "ReadOnly", "Setting", "Cheat"].map(
-            (cls) => V0130_COMMAND_ROWS.filter((row) => row.cls === cls).length
-        ),
+        counts(V0130_COMMAND_ROWS, ["Utility", "ReadOnly", "Setting", "Cheat"]),
         [5, 13, 5, 4]
     );
-    assert.ok(
-        V0130_COMMAND_ROWS.every((row) => row.name !== "item give"),
-        "v0.13.0 did not ship item give"
+    assert.equal(
+        V0130_COMMAND_ROWS.find((row) => row.name === "ammo refill")?.usage,
+        "ammo refill <ship-id>",
+        "v0.13.0 keeps the form it shipped"
     );
 }
 

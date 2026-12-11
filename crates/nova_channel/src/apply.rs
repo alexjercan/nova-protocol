@@ -36,7 +36,7 @@ use nova_command::prelude::{
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{PlayerSpaceshipMarker, SectionMarker, SpaceshipRootMarker};
 use nova_input::prelude::{
-    dispatch, wire_name, ActiveContexts, DispatchError, InputBindings, InputPhase, InputSource,
+    dispatch, ActiveContexts, DispatchError, InputBindings, InputPhase, InputSource,
 };
 use nova_ship::prelude::{
     SpaceshipMiningInputBinding, SpaceshipRailgunInputBinding, SpaceshipThrusterInputBinding,
@@ -213,13 +213,11 @@ fn apply_input(world: &mut World, line: usize, wire: &str, phase: InputPhase) {
         return apply_section(world, line, section, phase, phase_word);
     }
 
-    let name = wire.split_once('.').map_or(wire, |(_, name)| name);
     let known = world
         .resource::<InputBindings>()
-        .get(name)
-        .filter(|action| wire_name(action.group, action.name) == wire)
-        .map(|action| action.context);
-    let Some(context) = known else {
+        .by_wire_name(wire)
+        .map(|action| (action.name, action.context));
+    let Some((name, context)) = known else {
         return refuse(world, line, format!("no action named `{wire}`"));
     };
     // A lowered context swallows the PRESS exactly as it swallows a player's
@@ -331,13 +329,11 @@ fn section_source(world: &mut World, id: &str) -> Option<InputSource> {
 // -- aim ----------------------------------------------------------------------
 
 fn apply_aim(world: &mut World, line: usize, wire: &str, delta: Vec2) {
-    let name = wire.split_once('.').map_or(wire, |(_, name)| name);
     let known = world
         .resource::<InputBindings>()
-        .get(name)
-        .filter(|action| wire_name(action.group, action.name) == wire)
-        .map(|action| action.context);
-    let Some(context) = known else {
+        .by_wire_name(wire)
+        .map(|action| (action.name, action.context));
+    let Some((name, context)) = known else {
         return refuse(world, line, format!("no action named `{wire}`"));
     };
     if !world.resource::<ActiveContexts>().is_live(context) {

@@ -94,22 +94,22 @@ pub(crate) fn cheats_ui(world: &mut World, ui: &mut egui::Ui, item: &mut String)
             ui.horizontal(|ui| {
                 ui.label("Ammo");
                 if ui.button("infinite on").clicked() {
-                    line = Some(format!("ammo infinite {id} on"));
+                    line = Some(format!("ammo {id} infinite on"));
                 }
                 if ui.button("infinite off").clicked() {
-                    line = Some(format!("ammo infinite {id} off"));
+                    line = Some(format!("ammo {id} infinite off"));
                 }
                 if ui.button("refill").clicked() {
-                    line = Some(format!("ammo refill {id}"));
+                    line = Some(format!("ammo {id} refill"));
                 }
             });
             ui.horizontal(|ui| {
                 ui.label("Credits");
-                if ui.button("give 10000").clicked() {
-                    line = Some(format!("credits give {id} 10000"));
+                if ui.button("add 10000").clicked() {
+                    line = Some(format!("credits {id} add 10000"));
                 }
                 if ui.button("set 0").clicked() {
-                    line = Some(format!("credits set {id} 0"));
+                    line = Some(format!("credits {id} set 0"));
                 }
             });
             ui.horizontal(|ui| {
@@ -120,7 +120,7 @@ pub(crate) fn cheats_ui(world: &mut World, ui: &mut egui::Ui, item: &mut String)
                         .desired_width(140.0),
                 );
                 if ui.button("give").clicked() {
-                    line = Some(format!("item give {id} {}", item.trim()));
+                    line = Some(format!("give {id} {}", item.trim()));
                 }
             });
         }
@@ -284,7 +284,7 @@ mod tests {
     fn a_command_submitted_from_the_window_runs_and_answers_in_the_scrollback() {
         let (mut app, ship) = shell(true);
 
-        submit_line(app.world_mut(), "credits give player 100");
+        submit_line(app.world_mut(), "credits player add 100");
         app.update();
 
         assert_eq!(
@@ -303,7 +303,7 @@ mod tests {
     fn an_unarmed_cheat_shows_the_dispatchers_refusal() {
         let (mut app, ship) = shell(false);
 
-        submit_line(app.world_mut(), "credits give player 10000");
+        submit_line(app.world_mut(), "credits player add 10000");
         app.update();
 
         assert_eq!(

@@ -23,7 +23,7 @@
 //! 3. at 0 the notice posts `PDC ROUND DRY`; the ring adds nothing and runs
 //!    down to a dark track that never refills;
 //! 4. restock: `;` opens the shell, `cheats enable`, then
-//!    `item give player_spaceship PdcRound 600`. The next drain warns LOW
+//!    `give player_spaceship PdcRound 600`. The next drain warns LOW
 //!    again, and the ring flashes again.
 //!
 //! The diagnostics layer (F3) is on at start: the magazine, the hold reserve

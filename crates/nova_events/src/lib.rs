@@ -1012,7 +1012,7 @@ pub enum CreditChangeCauseType {
     /// A station recipe's batch finished at a docked station and paid its
     /// fee: it moves from the ship to the station.
     Craft,
-    /// An armed `credits give` or `credits set` command wrote the balance.
+    /// An armed `credits <target> add` or `set` command wrote the balance.
     Cheat,
     /// A scenario's `GrantCredits` action granted or charged the credits.
     Scenario,

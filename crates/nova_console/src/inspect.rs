@@ -5,6 +5,7 @@
 
 use bevy::prelude::*;
 use nova_command::prelude::*;
+use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_input::prelude::*;
 use nova_interface::prelude::{NovaOsFlightLog, NovaOsFlightLogEntryKind};
@@ -62,51 +63,371 @@ pub fn scenario(world: &mut World) -> CommandResult {
     ])
 }
 
-/// `ships`: every live ship by id.
+/// `ships`: every live hull, stations included, by id.
 pub fn ships(world: &mut World) -> CommandResult {
     let ships = lookup::ships(world);
     if ships.is_empty() {
         return CommandResult::ok("ships", CLASS, "no ships are live")
             .with_rows(vec![TerminalRow::warn("No ships are live.")]);
     }
-    let width = ships.iter().map(|(_, id)| id.len()).max().unwrap_or(0);
     let rows = ships
         .iter()
         .map(|(entity, id)| {
-            TerminalRow::output(format!("  {id:width$}  {}", ship_summary(world, *entity)))
+            let entity = world.entity(*entity);
+            let kind = if entity.contains::<StationMarker>() {
+                "station"
+            } else {
+                "ship"
+            };
+            let control = if entity.contains::<PlayerSpaceshipMarker>() {
+                PLAYER_ALIAS
+            } else if entity.contains::<OwnedShipMarker>()
+                || entity.contains::<OwnedStationMarker>()
+            {
+                "owned"
+            } else {
+                "-"
+            };
+            vec![
+                id.clone(),
+                kind.to_string(),
+                allegiance_label(entity),
+                health_line(entity.get::<Health>()),
+                control.to_string(),
+            ]
         })
         .collect();
-    CommandResult::ok("ships", CLASS, format!("{} live", ships.len())).with_rows(rows)
+    CommandResult::ok("ships", CLASS, format!("{} live", ships.len()))
+        .with_rows(table(&["ID", "KIND", "SIDE", "HULL", "CONTROL"], rows))
 }
 
-/// `ship <id>`: one ship's identity, allegiance, hull and magazines.
-pub fn ship(world: &mut World, id: &str) -> Resolved {
-    let entity = lookup::ship(world, id).or_error("ship", CLASS)?;
+/// `stations`: every live station by id.
+pub fn stations(world: &mut World) -> CommandResult {
+    let stations = lookup::stations(world);
+    if stations.is_empty() {
+        return CommandResult::ok("stations", CLASS, "no stations are live")
+            .with_rows(vec![TerminalRow::warn("No stations are live.")]);
+    }
+    let rows = stations
+        .iter()
+        .map(|(entity, id)| {
+            let entity = world.entity(*entity);
+            vec![
+                id.clone(),
+                allegiance_label(entity),
+                health_line(entity.get::<Health>()),
+                station_tier(entity).to_string(),
+                station_state(entity).to_string(),
+            ]
+        })
+        .collect();
+    CommandResult::ok("stations", CLASS, format!("{} live", stations.len()))
+        .with_rows(table(&["ID", "SIDE", "HULL", "TIER", "STATE"], rows))
+}
+
+/// `station <station>`: one station's identity, hull, craft tier and state.
+pub fn station(world: &mut World, id: &str) -> Resolved {
+    let entity = lookup::station(world, id).or_error("station", CLASS)?;
     let id = &lookup::ship_id(world, entity);
     let sections = lookup::sections(world, entity).len();
-    let entity_ref = world.entity(entity);
-    let name = entity_ref
-        .get::<Name>()
-        .map_or_else(|| id.to_string(), |name| name.to_string());
-    let health = entity_ref.get::<Health>().cloned();
+    let entity = world.entity(entity);
+    let (tier, state) = (station_tier(entity), station_state(entity));
     Ok(
-        CommandResult::ok("ship", CLASS, format!("{id}: {sections} sections")).with_rows(vec![
+        CommandResult::ok("station", CLASS, format!("{id}: {tier}, {state}")).with_rows(vec![
             TerminalRow::info(format!("ID ........... {id}")),
-            TerminalRow::output(format!("NAME ......... {name}")),
+            TerminalRow::output(format!("NAME ......... {}", name_line(entity, id))),
+            TerminalRow::output(format!("SIDE ......... {}", allegiance_label(entity))),
             TerminalRow::output(format!(
-                "SIDE ......... {}",
-                allegiance_label(world, entity)
+                "HULL ......... {}",
+                health_line(entity.get::<Health>())
             )),
-            TerminalRow::output(format!("HULL ......... {}", health_line(health.as_ref()))),
             TerminalRow::output(format!("SECTIONS ..... {sections}")),
-            TerminalRow::output(format!("AMMO ......... {}", ammo_line(world, entity))),
+            TerminalRow::output(format!("TIER ......... {tier}")),
+            TerminalRow::output(format!("STATE ........ {state}")),
         ]),
     )
 }
 
-/// `sections <ship-id>`: one ship's sections, one line each.
-pub fn sections(world: &mut World, ship_id: &str) -> Resolved {
-    let entity = lookup::ship(world, ship_id).or_error("sections", CLASS)?;
+/// The craft tier of a station, from its advancement.
+fn station_tier(station: EntityRef) -> &'static str {
+    station
+        .get::<StationAdvancement>()
+        .map_or("-", |advancement| {
+            CraftTierType::at_advancement(advancement.0).tag()
+        })
+}
+
+/// Whose a station is, or that it is dead. A dead station the player owns
+/// reads as dead; a station the player owns carries no law.
+fn station_state(station: EntityRef) -> &'static str {
+    if station.contains::<DerelictShipMarker>() {
+        "derelict"
+    } else if station.contains::<OwnedStationMarker>() {
+        "owned"
+    } else if station.contains::<LawfulStationMarker>() {
+        "lawful"
+    } else {
+        "-"
+    }
+}
+
+/// `inventory [target]`: one hull's load and stacks.
+pub fn inventory(world: &mut World, target: Option<&str>) -> Resolved {
+    const NAME: &str = "inventory";
+    let ship = lookup::target(world, target).or_error(NAME, CLASS)?;
+    let ship_id = lookup::ship_id(world, ship);
+    let (Some(items), Some(hold)) = (
+        world.get_resource::<GameItems>(),
+        world.get::<ShipInventory>(ship),
+    ) else {
+        return Err(CommandResult::error(
+            NAME,
+            Some(CLASS),
+            format!("'{ship_id}' has no inventory; the world is inconsistent"),
+        ));
+    };
+    let load = format!(
+        "{} / {}",
+        kg_text(u64::from(hold.used_g(items))),
+        kg_text(u64::from(hold.capacity_g()))
+    );
+    let mut rows = vec![
+        TerminalRow::info(format!("SHIP ......... {ship_id}")),
+        TerminalRow::output(format!("LOAD ......... {load}")),
+    ];
+    if !hold.is_empty() {
+        rows.extend(table(
+            &["ITEM", "COUNT", "MASS"],
+            hold.stacks()
+                .map(|(item, count)| {
+                    vec![
+                        item.to_string(),
+                        count.to_string(),
+                        kg_text(items.design(item).stack_mass_g(count)),
+                    ]
+                })
+                .collect(),
+        ));
+    }
+    Ok(CommandResult::ok(NAME, CLASS, format!("{ship_id}: {load}")).with_rows(rows))
+}
+
+/// `credits [target]`: one hull's balance.
+pub fn credits(world: &mut World, target: Option<&str>) -> Resolved {
+    const NAME: &str = "credits";
+    let ship = lookup::target(world, target).or_error(NAME, CLASS)?;
+    let ship_id = lookup::ship_id(world, ship);
+    let Some(ShipCredits(held)) = world.get::<ShipCredits>(ship) else {
+        return Err(CommandResult::error(
+            NAME,
+            Some(CLASS),
+            format!("'{ship_id}' holds no credits; the world is inconsistent"),
+        ));
+    };
+    let detail = format!("{ship_id}: {held} cr");
+    Ok(CommandResult::ok(NAME, CLASS, detail.clone()).with_rows(vec![TerminalRow::output(detail)]))
+}
+
+/// `where [target]`: one hull's sector and position.
+pub fn position(world: &mut World, target: Option<&str>) -> Resolved {
+    const NAME: &str = "where";
+    let ship = lookup::target(world, target).or_error(NAME, CLASS)?;
+    let ship_id = lookup::ship_id(world, ship);
+    let Some(transform) = world.get::<GlobalTransform>(ship) else {
+        return Err(CommandResult::error(
+            NAME,
+            Some(CLASS),
+            format!("'{ship_id}' has no position; the world is inconsistent"),
+        ));
+    };
+    let at = Meters3::from_engine(transform.translation());
+    // A fixed scene streams no sectors.
+    let sector = world
+        .get_resource::<ChartSectorEdge>()
+        .map_or("none".to_string(), |edge| {
+            SectorCoord::containing(at, edge.0).to_string()
+        });
+    let spot = format!(
+        "{:.0}, {:.0}, {:.0} m",
+        at.x().get(),
+        at.y().get(),
+        at.z().get()
+    );
+    Ok(
+        CommandResult::ok(NAME, CLASS, format!("{ship_id}: sector {sector}, {spot}")).with_rows(
+            vec![
+                TerminalRow::info(format!("ID ........... {ship_id}")),
+                TerminalRow::output(format!("SECTOR ....... {sector}")),
+                TerminalRow::output(format!("POSITION ..... {spot}")),
+            ],
+        ),
+    )
+}
+
+/// `research [node]`: the player's research, or one node of the tree.
+pub fn research(world: &mut World, node: Option<&str>) -> CommandResult {
+    const NAME: &str = "research";
+    let (Some(tree), Some(research)) = (
+        world.get_resource::<GameResearchTree>(),
+        world.get_resource::<PlayerResearch>(),
+    ) else {
+        return CommandResult::error(NAME, Some(CLASS), "no research is loaded");
+    };
+    if let Some(id) = node {
+        let Some(node) = tree.get(&id.into()) else {
+            return CommandResult::error(
+                NAME,
+                Some(CLASS),
+                format!("no research node named '{id}'; `research` lists them"),
+            );
+        };
+        let state = node_state(tree, research, node);
+        let needs: Vec<&str> = node
+            .needs
+            .iter()
+            .map(ResearchNodeDesignId::as_str)
+            .collect();
+        return CommandResult::ok(NAME, CLASS, format!("{id}: {state}")).with_rows(vec![
+            TerminalRow::info(format!("ID ........... {id}")),
+            TerminalRow::output(format!("NAME ......... {}", node.name)),
+            TerminalRow::output(format!("TIER ......... {}", node.tier.tag())),
+            TerminalRow::output(format!("STATE ........ {state}")),
+            TerminalRow::output(format!(
+                "UNITS ........ {}",
+                units_line(tree, research, node)
+            )),
+            TerminalRow::output(format!("NEEDS ........ {}", list_or_dash(&needs))),
+            TerminalRow::output(format!("ABOUT ........ {}", node.about)),
+        ]);
+    }
+    let held = tree.iter().filter(|node| research.holds(&node.id)).count();
+    let tier = research.tier(tree).tag();
+    let queue: Vec<&str> = research
+        .queue
+        .iter()
+        .map(ResearchNodeDesignId::as_str)
+        .collect();
+    let summary = format!("{tier}, {held} of {} held", tree.len());
+    CommandResult::ok(NAME, CLASS, summary)
+        .with_rows(vec![
+            TerminalRow::info(format!("TIER ......... {tier}")),
+            TerminalRow::output(format!("HELD ......... {held} of {}", tree.len())),
+            TerminalRow::output(format!("QUEUE ........ {}", list_or_dash(&queue))),
+        ])
+        .and_rows(table(
+            &["ID", "TIER", "UNITS", "STATE"],
+            tree.iter()
+                .map(|node| {
+                    vec![
+                        node.id.to_string(),
+                        node.tier.tag().to_string(),
+                        units_line(tree, research, node),
+                        node_state(tree, research, node),
+                    ]
+                })
+                .collect(),
+        ))
+}
+
+/// Where a node stands for the player.
+fn node_state(
+    tree: &GameResearchTree,
+    research: &PlayerResearch,
+    node: &ResearchNodeDesign,
+) -> String {
+    let queued = research.queue.iter().position(|id| *id == node.id);
+    match (research.level(&node.id), queued) {
+        (_, Some(0)) => "running".to_string(),
+        (_, Some(_)) => "queued".to_string(),
+        (level, None) if level > 1 => format!("done, level {level}"),
+        (_, None) if research.done.contains(&node.id) => "done".to_string(),
+        (_, None) if research.holds(&node.id) => "granted".to_string(),
+        // Queueing a node queues what it needs, so this is only what is next.
+        _ if research.researchable(tree, &node.id)
+            && node.needs.iter().all(|need| research.holds(need)) =>
+        {
+            "open".to_string()
+        }
+        _ => "locked".to_string(),
+    }
+}
+
+/// The units done of the ones a node's next level takes.
+fn units_line(
+    tree: &GameResearchTree,
+    research: &PlayerResearch,
+    node: &ResearchNodeDesign,
+) -> String {
+    let wanted = if research.researchable(tree, &node.id) {
+        research.next_units(tree, &node.id).unwrap_or(node.units)
+    } else {
+        node.units
+    };
+    format!("{}/{wanted}", research.units_of(tree, &node.id))
+}
+
+fn list_or_dash(words: &[&str]) -> String {
+    if words.is_empty() {
+        "-".to_string()
+    } else {
+        words.join(", ")
+    }
+}
+
+/// `encounters`: the loaded encounters, and which one is live.
+pub fn encounters(world: &mut World) -> CommandResult {
+    const NAME: &str = "encounters";
+    let Some(designs) = world.get_resource::<GameEncounters>() else {
+        return CommandResult::error(NAME, Some(CLASS), "no encounters are loaded");
+    };
+    let live = world
+        .get_resource::<Encounters>()
+        .and_then(|record| record.live.as_ref());
+    let rows = designs
+        .0
+        .values()
+        .map(|design| {
+            let kind = match design.kind {
+                EncounterType::Hail { .. } => "hail",
+                EncounterType::Ambush => "ambush",
+                EncounterType::Derelict => "derelict",
+            };
+            let state = match live {
+                Some(live) if live.design == design.id => "live",
+                _ => "-",
+            };
+            vec![design.id.to_string(), kind.to_string(), state.to_string()]
+        })
+        .collect();
+    CommandResult::ok(NAME, CLASS, format!("{} loaded", designs.0.len()))
+        .with_rows(table(&["ID", "KIND", "STATE"], rows))
+}
+
+/// `ship <ship>`: one hull's identity, allegiance, hull and magazines.
+pub fn ship(world: &mut World, id: &str) -> Resolved {
+    let entity = lookup::ship(world, id).or_error("ship", CLASS)?;
+    let id = &lookup::ship_id(world, entity);
+    let sections = lookup::sections(world, entity).len();
+    let ammo = ammo_line(world, entity);
+    let entity = world.entity(entity);
+    Ok(
+        CommandResult::ok("ship", CLASS, format!("{id}: {sections} sections")).with_rows(vec![
+            TerminalRow::info(format!("ID ........... {id}")),
+            TerminalRow::output(format!("NAME ......... {}", name_line(entity, id))),
+            TerminalRow::output(format!("SIDE ......... {}", allegiance_label(entity))),
+            TerminalRow::output(format!(
+                "HULL ......... {}",
+                health_line(entity.get::<Health>())
+            )),
+            TerminalRow::output(format!("SECTIONS ..... {sections}")),
+            TerminalRow::output(format!("AMMO ......... {ammo}")),
+        ]),
+    )
+}
+
+/// `sections [ship]`: one hull's sections, one line each.
+pub fn sections(world: &mut World, ship_id: Option<&str>) -> Resolved {
+    let entity = lookup::target(world, ship_id).or_error("sections", CLASS)?;
     let ship_id = &lookup::ship_id(world, entity);
     let sections = lookup::sections(world, entity);
     if sections.is_empty() {
@@ -134,7 +455,7 @@ pub fn sections(world: &mut World, ship_id: &str) -> Resolved {
     .with_rows(rows))
 }
 
-/// `section <ship-id> <section-id>`: one section's kind, integrity and magazine.
+/// `section <ship> <section>`: one section's kind, integrity and magazine.
 ///
 /// The ship is part of the address because a section id is unique to its hull:
 /// two gunships in one scenario both carry `pdc_aft_port`.
@@ -144,9 +465,7 @@ pub fn section(world: &mut World, ship_id: &str, id: &str) -> Resolved {
     let entity = lookup::section(world, ship, id).or_error("section", CLASS)?;
     let entity_ref = world.entity(entity);
     let health = entity_ref.get::<Health>().cloned();
-    let ammo = entity_ref.get::<SectionAmmo>().copied();
     let reload = entity_ref.get::<SectionReload>().cloned();
-    let unlimited = entity_ref.get::<SuspendedSectionAmmo>().is_some();
     let kind = section_kind_label(world, entity);
     Ok(
         CommandResult::ok("section", CLASS, format!("{ship_id} {id}: {kind}")).with_rows(vec![
@@ -154,7 +473,7 @@ pub fn section(world: &mut World, ship_id: &str, id: &str) -> Resolved {
             TerminalRow::output(format!("SHIP ......... {ship_id}")),
             TerminalRow::output(format!("KIND ......... {kind}")),
             TerminalRow::output(format!("INTEGRITY .... {}", health_line(health.as_ref()))),
-            TerminalRow::output(format!("MAGAZINE ..... {}", magazine_line(ammo, unlimited))),
+            TerminalRow::output(format!("MAGAZINE ..... {}", magazine_line(entity_ref))),
             TerminalRow::output(format!("RELOAD ....... {}", reload_line(reload))),
         ]),
     )
@@ -220,12 +539,31 @@ pub(crate) fn log(world: &World) -> CommandResult {
     CommandResult::ok("log", CLASS, format!("{} entries", entries.len())).with_rows(rows)
 }
 
-/// `variables`: every scenario variable and its value.
-pub fn variables(world: &mut World) -> CommandResult {
+/// `variables [name]`: every scenario variable and its value, or one.
+pub fn variables(world: &mut World, name: Option<&str>) -> CommandResult {
     let Some(event_world) = world.get_resource::<NovaEventWorld>() else {
-        return CommandResult::ok("variables", CLASS, "no scenario runtime")
-            .with_rows(vec![TerminalRow::warn("No scenario runtime is loaded.")]);
+        return match name {
+            Some(_) => {
+                CommandResult::error("variables", Some(CLASS), "no scenario runtime is loaded")
+            }
+            None => CommandResult::ok("variables", CLASS, "no scenario runtime")
+                .with_rows(vec![TerminalRow::warn("No scenario runtime is loaded.")]),
+        };
     };
+    if let Some(name) = name {
+        return match event_world.get_variable(name) {
+            Some(value) => {
+                let line = format!("{name} = {}", literal(value));
+                CommandResult::ok("variables", CLASS, line.clone())
+                    .with_rows(vec![TerminalRow::output(line)])
+            }
+            None => CommandResult::error(
+                "variables",
+                Some(CLASS),
+                format!("no variable named '{name}'"),
+            ),
+        };
+    }
     let mut pairs: Vec<(String, String)> = event_world
         .variables()
         .map(|(key, value)| (key.clone(), literal(value)))
@@ -243,26 +581,8 @@ pub fn variables(world: &mut World) -> CommandResult {
     CommandResult::ok("variables", CLASS, format!("{} live", pairs.len())).with_rows(rows)
 }
 
-/// `variable <name>`: one variable's value.
-pub fn variable(world: &mut World, name: &str) -> CommandResult {
-    let Some(event_world) = world.get_resource::<NovaEventWorld>() else {
-        return CommandResult::error("variable", Some(CLASS), "no scenario runtime is loaded");
-    };
-    match event_world.get_variable(name) {
-        Some(value) => {
-            let value = literal(value);
-            CommandResult::ok("variable", CLASS, format!("{name} = {value}"))
-                .with_rows(vec![TerminalRow::output(format!("{name} = {value}"))])
-        }
-        None => CommandResult::error(
-            "variable",
-            Some(CLASS),
-            format!("no variable named '{name}'"),
-        ),
-    }
-}
-
-/// `bindings` / `bindings <action>`: list and inspect canonical wire names.
+/// `bindings [action]`: list input actions, or inspect one, by the qualified
+/// name `bind` takes.
 pub fn bindings(world: &mut World, action: Option<&str>) -> CommandResult {
     let Some(table) = world.get_resource::<InputBindings>() else {
         return CommandResult::error("bindings", Some(CLASS), "no input registry is loaded");
@@ -296,19 +616,9 @@ pub fn bindings(world: &mut World, action: Option<&str>) -> CommandResult {
             .with_rows(rows)
             .and_rows([TerminalRow::dim("* can fire right now.")]);
     };
-    // Existing console scripts can use bare names; qualified lookups must
-    // match the action's actual group, not only its suffix.
-    let found = if name.contains('.') {
-        name.split_once('.')
-            .and_then(|(_, action)| table.get(action))
-            .filter(|action| wire_name(action.group, action.name) == name)
-    } else {
-        table.get(name)
-    };
-    let Some(action) = found else {
+    let Some(action) = table.by_wire_name(name) else {
         return CommandResult::error("bindings", Some(CLASS), format!("no action named '{name}'"));
     };
-    let canonical = wire_name(action.group, action.name);
     let context = live.map_or("unknown", |live| {
         if live.is_live(action.context) {
             "live"
@@ -319,12 +629,10 @@ pub fn bindings(world: &mut World, action: Option<&str>) -> CommandResult {
     CommandResult::ok(
         "bindings",
         CLASS,
-        format!("{canonical}: {}", action.keyboard_display()),
+        format!("{name}: {}", action.keyboard_display()),
     )
     .with_rows(vec![
-        TerminalRow::info(format!("{canonical} - {}", action.label)),
-        // `bind` and `bind reset` take the bare action name, not the wire name.
-        TerminalRow::output(format!("BIND NAME .... {}", action.name)),
+        TerminalRow::info(format!("{name} - {}", action.label)),
         TerminalRow::output(format!("GROUP ........ {}", action.group)),
         TerminalRow::output(format!("KEYBOARD ..... {}", action.keyboard_display())),
         TerminalRow::output(format!("GAMEPAD ...... {}", action.gamepad_display())),
@@ -361,33 +669,52 @@ pub fn cheats_status(world: &mut World) -> CommandResult {
     ])
 }
 
-/// One ship's listing line: side, hull and section count.
-fn ship_summary(world: &World, entity: Entity) -> String {
-    let entity_ref = world.entity(entity);
-    let health = entity_ref.get::<Health>().cloned();
-    format!(
-        "{:<7} {}",
-        allegiance_label(world, entity),
-        health_line(health.as_ref())
-    )
+/// Rows under a header, every column padded to its widest cell.
+fn table(header: &[&str], rows: Vec<Vec<String>>) -> Vec<TerminalRow> {
+    let width = |column: usize| {
+        rows.iter()
+            .map(|row| row[column].len())
+            .chain([header[column].len()])
+            .max()
+            .unwrap_or(0)
+    };
+    let widths: Vec<usize> = (0..header.len()).map(width).collect();
+    let line = |cells: Vec<&str>| {
+        let padded: Vec<String> = cells
+            .iter()
+            .zip(&widths)
+            .map(|(cell, width)| format!("{cell:width$}"))
+            .collect();
+        format!("  {}", padded.join("  ")).trim_end().to_string()
+    };
+    let mut lines = vec![TerminalRow::info(line(header.to_vec()))];
+    lines.extend(
+        rows.iter()
+            .map(|row| TerminalRow::output(line(row.iter().map(String::as_str).collect()))),
+    );
+    lines
+}
+
+/// What a root is called, or its id when it has no name.
+fn name_line(root: EntityRef, id: &str) -> String {
+    root.get::<Name>()
+        .map_or_else(|| id.to_string(), ToString::to_string)
 }
 
 /// One section's listing line: kind, integrity and magazine.
 fn section_summary(world: &World, entity: Entity) -> String {
     let entity_ref = world.entity(entity);
     let health = entity_ref.get::<Health>().cloned();
-    let ammo = entity_ref.get::<SectionAmmo>().copied();
-    let unlimited = entity_ref.get::<SuspendedSectionAmmo>().is_some();
     format!(
         "{:<10} {:<12} {}",
         section_kind_label(world, entity),
         health_line(health.as_ref()),
-        magazine_line(ammo, unlimited)
+        magazine_line(entity_ref)
     )
 }
 
-fn allegiance_label(world: &World, entity: Entity) -> String {
-    match world.entity(entity).get::<Allegiance>() {
+fn allegiance_label(root: EntityRef) -> String {
+    match root.get::<Allegiance>() {
         Some(Allegiance::Player) => "player".to_string(),
         Some(Allegiance::Enemy) => "enemy".to_string(),
         Some(Allegiance::Neutral) => "neutral".to_string(),
@@ -409,13 +736,18 @@ fn health_line(health: Option<&Health>) -> String {
     }
 }
 
-fn magazine_line(ammo: Option<SectionAmmo>, unlimited: bool) -> String {
-    match (ammo, unlimited) {
-        (Some(ammo), _) => format!("{}/{}", ammo.rounds, ammo.capacity),
-        // The cheat took the magazine off and kept what it was, so the shell
-        // can say WHY a weapon has none rather than reporting it as unarmed.
-        (None, true) => "unlimited (cheat)".to_string(),
-        (None, false) => "unlimited".to_string(),
+fn magazine_line(section: EntityRef) -> String {
+    if let Some(ammo) = section.get::<SectionAmmo>() {
+        return format!("{}/{}", ammo.rounds, ammo.capacity);
+    }
+    // The cheat took the magazine off and kept what it was, so the shell
+    // can say WHY a weapon has none rather than reporting it as unarmed.
+    if section.contains::<SuspendedSectionAmmo>() {
+        return "unlimited (cheat)".to_string();
+    }
+    match section.get::<SectionClass>() {
+        Some(class) if class.is_weapon() => "unlimited".to_string(),
+        _ => "-".to_string(),
     }
 }
 
@@ -463,6 +795,66 @@ fn literal(value: &VariableLiteral) -> String {
 mod tests {
     use super::*;
 
+    /// The `ships` columns come from the hull's own state: a Switch moves
+    /// `@player` and nothing else, and a station is told from a ship.
+    #[test]
+    fn ships_names_kind_side_hull_and_control_per_column() {
+        let mut world = World::new();
+        let player = world
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                EntityId("owned_hull_0".to_string()),
+                Allegiance::Player,
+                Health {
+                    current: 450.0,
+                    max: 500.0,
+                },
+            ))
+            .id();
+        let station = world
+            .spawn((
+                SpaceshipRootMarker,
+                StationMarker,
+                OwnedStationMarker,
+                EntityId("yard".to_string()),
+                Allegiance::Player,
+            ))
+            .id();
+        world.spawn((
+            SpaceshipRootMarker,
+            EntityId("raider".to_string()),
+            Allegiance::Enemy,
+        ));
+        let lines = |world: &mut World| -> Vec<String> {
+            ships(world).rows.into_iter().map(|row| row.text).collect()
+        };
+        assert_eq!(
+            lines(&mut world),
+            [
+                "  ID            KIND     SIDE    HULL     CONTROL",
+                "  owned_hull_0  ship     player  450/500  @player",
+                "  raider        ship     enemy   -        -",
+                "  yard          station  player  -        owned",
+            ]
+        );
+
+        world
+            .entity_mut(player)
+            .remove::<PlayerSpaceshipMarker>()
+            .insert(OwnedShipMarker);
+        world.entity_mut(station).insert(PlayerSpaceshipMarker);
+        assert_eq!(
+            lines(&mut world),
+            [
+                "  ID            KIND     SIDE    HULL     CONTROL",
+                "  owned_hull_0  ship     player  450/500  owned",
+                "  raider        ship     enemy   -        -",
+                "  yard          station  player  -        @player",
+            ]
+        );
+    }
+
     #[test]
     fn bindings_list_and_lookup_use_wire_names_and_reject_unknown_groups() {
         let mut world = World::new();
@@ -481,14 +873,8 @@ mod tests {
         assert_eq!(qualified.status, CommandStatus::Ok);
         assert_eq!(qualified.detail, "flight.mine: V");
         assert_eq!(qualified.rows[0].text, "flight.mine - Mine (hold)");
-        assert_eq!(qualified.rows[1].text, "BIND NAME .... mine");
 
-        // Existing console scripts can still use bare action names.
-        let bare = bindings(&mut world, Some("mine"));
-        assert_eq!(bare.status, CommandStatus::Ok);
-        assert_eq!(bare.detail, qualified.detail);
-
-        for unknown in ["targeting.mine", "flight.unknown"] {
+        for unknown in ["mine", "targeting.mine", "flight.unknown"] {
             let result = bindings(&mut world, Some(unknown));
             assert_eq!(result.status, CommandStatus::Error);
             assert_eq!(result.detail, format!("no action named '{unknown}'"));

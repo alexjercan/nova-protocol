@@ -7,6 +7,8 @@
 ## User facts
 - Replace the in-game command language, not the scenario scripting language. Remove superseded syntax instead of maintaining two command sets.
 - Short verbs for common actions; target before operation for state groups such as `credits me set 5000` and `ammo me refill`.
+- A process-channel acknowledgement keeps the exact class labels `utility`, `readonly`, `setting` and `cheat` (owner decision). Help and the catalog list every non-cheat as Normal.
+- Withheld from the first slice: `repair`, `teleport`, `dock`, `undock`, every ship candidate below, and the travel-lock target. `lock` stays a plain ID, and no `@lock` is reserved.
 - Show a small `[CHEAT]` tag in help, autocomplete and catalog for cheat operations only. Keep explicit `cheats enable` and the irreversible run mark.
 - The command list below was accepted as the design basis. Additional ship editing and destructive commands are candidates, not approved interfaces.
 
@@ -45,7 +47,7 @@ encounters
 cheats status
 ```
 
-- Confirm `scenario load` before abandoning an active run. `bindings` and `bind` use the same qualified action names.
+- `scenario load <id>` loads directly, with no confirmation and no new state (owner decision). It replaces the earlier confirmation rule and keeps the existing load eligibility. `bindings` and `bind` use the same qualified action names.
 - Optional live targets default to `me` where listed. `me` resolves to the currently controlled hull, including a station when valid for the operation; `lock` resolves to the current travel lock. Otherwise use a typed exact ID. Complete valid IDs and refuse missing, ambiguous or ineligible targets without mutation.
 
 ## Cheat command surface
@@ -116,10 +118,38 @@ were refused by the existing content-digest check without changing their
 files. See section 11 of `/tmp/claude-1000/nova-652-report/report.html` for
 current keyword proof and section 10 for the parked-hull Load proof.
 
-The `ships` column audit and redesign scope are complete; the wider command
-overhaul and new `ships` headers are not implemented. The Tatr task stays open.
+The `ships` column audit and redesign scope are complete. The Tatr task stays
+open.
 The craft-queue round-trip test and broader docked-save music parity check
 were not green in the mixed checkout.
+
+## Verified command slice
+
+Scope: 30 normal commands and 10 cheats replace the old set. The slice adds
+the read commands, `give`, `take`, `credits`, `ammo`, `rcs <target> refill`,
+`research unlock` and `encounter start`. `bind` and `bind reset` take the
+qualified action name. The wiki, web widget, examples and changelog agree.
+The v0.13.0 widget keeps its displayed rows, which are not the exact catalog
+of that tag. Movement, docking and repair are not started.
+
+Proof:
+- One gate in `crates/nova_console/src/dispatch.rs` refuses each unarmed
+  cheat except `cheats enable`. In a headless game the nine refused cheats
+  changed no credits, cargo or research. Once armed, eight of them ran there;
+  `encounter start` ran in `system_encounters`. Retired lines return errors.
+- `research unlock` finishes every prerequisite, keeps the queue valid, leaves
+  grants alone and adds no repeat level.
+- Tests pass for `nova_command`, `nova_console`, `nova_input`,
+  `nova_channel`, `nova_debug`, `nova_menu`, `nova_interface` and the web.
+  The `system_command_shell` example passes.
+
+Baseline limits: two failures are in the pre-slice commit `7ff79d437`, and
+this slice does not repair them.
+- `crafting::tests::a_recipe_that_takes_a_craft_only_item_is_refused`:
+  `ccd1de157` cut the test ResearchPack to 1 kg, so the mass rule also fires.
+  Shown by unchanged source, not by a baseline build.
+- `system_encounters`, the Load check: `look_seconds` is 1.0 after Load and
+  0.0 before. It fails the same way in two baseline runs and two slice runs.
 
 ## Delivery and verification
 - Map catalog/parser/help in `crates/nova_command/src/commands.rs`, dispatch and completions in `crates/nova_console/src/`, terminal UI and all adapters, callers, docs and web examples before replacing syntax.

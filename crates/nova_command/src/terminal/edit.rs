@@ -7,11 +7,36 @@ use super::{
 };
 use crate::{
     commands::{
-        live,
-        prelude::{resolve_command_line, CommandError, CommandOutcome, CommandStatus},
+        prelude::{
+            command_spec, resolve_command_line, CommandClass, CommandError, CommandOutcome,
+            CommandStatus,
+        },
+        CHEAT_TAG,
     },
-    shell::{resolve_command, terminal_command_names},
+    shell::{prelude::*, resolve_command},
 };
+
+/// One thing Tab can put on the prompt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Completion {
+    /// The whole prompt line.
+    line: String,
+    /// Whether the line only leads to cheats. A noun that also opens a normal
+    /// command (`credits`) is not one.
+    cheat: bool,
+}
+
+impl Completion {
+    /// The line as the candidate list prints it. The tag never reaches the
+    /// prompt.
+    fn listed(&self) -> String {
+        if self.cheat {
+            format!("{} {CHEAT_TAG}", self.line)
+        } else {
+            self.line.clone()
+        }
+    }
+}
 
 /// The semantic result of a [`CommandTerminal::submit`], so the bevy layer can
 /// pick the sound cue without the pure model knowing about audio.
@@ -199,7 +224,7 @@ impl CommandTerminal {
             .cycle_stem
             .clone()
             .unwrap_or_else(|| self.prompt.clone());
-        let matches = self.completion_matches(&stem);
+        let matches = self.completions(&stem);
         if matches.is_empty() {
             return false;
         }
@@ -208,7 +233,11 @@ impl CommandTerminal {
         if matches.len() > 1 && !cycling {
             self.push_row(TerminalRow {
                 kind: TerminalRowKind::Dim,
-                text: matches.join("   "),
+                text: matches
+                    .iter()
+                    .map(Completion::listed)
+                    .collect::<Vec<_>>()
+                    .join("   "),
             });
         }
         let index = if cycling {
@@ -218,114 +247,136 @@ impl CommandTerminal {
         };
         self.cycle_stem = Some(stem);
         self.cycle_index = index;
-        self.prompt = matches[index].clone();
+        self.prompt.clone_from(&matches[index].line);
         self.cursor = self.prompt.len();
         self.refresh_parse();
         true
     }
 
-    /// Completion candidates for `stem`: every command name it prefixes, the
-    /// universal sub-verbs (`<command> help`, `<command> version`), and - once
-    /// the player is past the name - the values the ARGUMENT under the caret
-    /// accepts. Drives Tab completion and the inline ghost, so both understand
-    /// sub-commands (fish-style) and arguments, not just top-level names.
-    fn completion_matches(&self, stem: &str) -> Vec<String> {
-        let mut matches: Vec<String> = terminal_command_names(self.command_specs())
-            .filter(|name| name.starts_with(stem))
-            .map(|name| name.to_string())
+    /// Completion candidates for `stem`: what each command's form accepts under
+    /// the caret, and the universal sub-verbs. Drives Tab completion and the
+    /// inline ghost, so both understand arguments, not just names.
+    ///
+    /// Which POSITION is being typed follows the caret: a stem ending in a
+    /// space starts a new word, anything else is still editing the last one.
+    fn completions(&self, stem: &str) -> Vec<Completion> {
+        let mut settled: Vec<&str> = stem.split_whitespace().collect();
+        let partial = if stem.ends_with(char::is_whitespace) {
+            ""
+        } else {
+            settled.pop().unwrap_or("")
+        };
+        let prefix: String = settled.iter().map(|word| format!("{word} ")).collect();
+        let mut found: Vec<Completion> = self
+            .command_specs()
+            .iter()
+            .flat_map(|spec| {
+                let cheat = command_spec(spec.name)
+                    .is_some_and(|command| command.class == CommandClass::Cheat);
+                self.form_completions(spec, &settled, partial)
+                    .into_iter()
+                    .map(move |tail| (tail, cheat))
+            })
+            .map(|(tail, cheat)| Completion {
+                line: format!("{prefix}{tail}"),
+                cheat,
+            })
             .collect();
-        for name in terminal_command_names(self.command_specs()) {
-            // Only offer sub-verbs once the player is past this command's name
-            // (`<name> <partial>`), so top-level completion stays clean.
-            let Some(partial) = stem.strip_prefix(&format!("{name} ")) else {
-                continue;
-            };
+        // The live values live in a `HashMap`, so candidates arrive in a
+        // per-process random order and Tab would cycle differently between runs.
+        // Sorting is also what makes the dedup below a single pass. A normal
+        // command sorts before a cheat on the same line, so it is the one kept.
+        found.sort_unstable_by(|left, right| {
+            (&left.line, left.cheat).cmp(&(&right.line, right.cheat))
+        });
+        found.dedup_by(|next, kept| next.line == kept.line);
+        found
+    }
+
+    /// What can follow the `settled` words in one command's form, starting
+    /// with `partial`. Empty when the settled words do not fit the form.
+    fn form_completions(
+        &self,
+        spec: &TerminalCommandSpec,
+        settled: &[&str],
+        partial: &str,
+    ) -> Vec<String> {
+        // The argument typed last. A live set may be scoped by it, so
+        // `section <ship> <TAB>` offers that ship's sections.
+        let mut scope: Option<&str> = None;
+        for (at, word) in settled.iter().enumerate() {
+            match spec.form.get(at) {
+                Some(CommandWord::Word(expected)) if expected == word => {}
+                Some(CommandWord::Need(_) | CommandWord::May(_)) => scope = Some(word),
+                // Every word left is one value, so what is settled of it
+                // narrows the candidates and only the last word is added.
+                Some(CommandWord::Rest(arg)) => {
+                    let typed = settled[at..].join(" ");
+                    return self
+                        .argument_values(*arg, scope, &format!("{typed} {partial}"))
+                        .into_iter()
+                        .map(|value| value[typed.len() + 1..].to_string())
+                        .collect();
+                }
+                Some(CommandWord::Word(_)) | None => return Vec::new(),
+            }
+        }
+        let mut tails = match spec.form.get(settled.len()) {
+            Some(CommandWord::Word(word)) if word.starts_with(partial) => {
+                // Words with no argument between them complete together.
+                let run: Vec<&str> = spec.form[settled.len()..]
+                    .iter()
+                    .map_while(|word| word.literal())
+                    .collect();
+                vec![run.join(" ")]
+            }
+            Some(word) => word
+                .arg()
+                .map(|arg| self.argument_values(arg, scope, partial))
+                .unwrap_or_default(),
+            None => Vec::new(),
+        };
+        // Only offer sub-verbs once the player is past the command's own
+        // words, so top-level completion stays clean.
+        if !settled.is_empty() && spec.leading_words().eq(settled.iter().copied()) {
             // A leading `-` means the player is typing a flag, so complete the
-            // flag forms; otherwise complete the word forms + real sub-commands.
+            // flag forms; otherwise complete the word forms.
             let verbs: &[&str] = if partial.starts_with('-') {
                 &["-h", "--help", "-v", "--version"]
             } else {
                 &["help", "version"]
             };
-            for verb in verbs {
-                let candidate = format!("{name} {verb}");
-                if candidate.starts_with(stem) {
-                    matches.push(candidate);
-                }
-            }
+            tails.extend(
+                verbs
+                    .iter()
+                    .filter(|verb| verb.starts_with(partial))
+                    .map(|verb| (*verb).to_string()),
+            );
         }
-        matches.extend(self.argument_matches(stem));
-        // The live values live in a `HashMap`, so candidates arrive in a
-        // per-process random order and Tab would cycle differently between runs.
-        // Sorting is also what makes the dedup below a single pass.
-        matches.sort_unstable();
-        matches.dedup();
-        matches
+        tails
     }
 
-    /// Completions for the argument position the caret is in.
-    ///
-    /// The command is resolved by the same longest-name rule the parser uses,
-    /// so `ammo refill section <TAB>` completes the section verb's first
-    /// argument rather than `ammo refill`'s. Which POSITION is being typed
-    /// follows the caret: a stem ending in a space starts a new word, anything
-    /// else is still editing the last one.
-    fn argument_matches(&self, stem: &str) -> Vec<String> {
-        let Some(spec) = terminal_command_names(self.command_specs())
-            .filter(|name| stem.starts_with(&format!("{name} ")))
-            .max_by_key(|name| name.split_whitespace().count())
-            .and_then(|name| self.command_specs().iter().find(|spec| spec.name == name))
-        else {
-            return Vec::new();
-        };
-        let tail = &stem[spec.name.len() + 1..];
-        let typed: Vec<&str> = tail.split_whitespace().collect();
-        // A trailing space means the player has finished a word and started the
-        // next one; anything else means they are still editing the last.
-        let starting_a_word = tail.is_empty() || tail.ends_with(char::is_whitespace);
-        // A command NAME is several words, so a command that asks for one takes
-        // the whole tail as its single argument: `help ammo r<TAB>` reaches
-        // `help ammo refill`. Every other argument is one word in its position.
-        let names_a_command =
-            spec.args.first().and_then(|arg| arg.live_token()) == Some(live::COMMAND);
-        let at = match (names_a_command, starting_a_word) {
-            (true, _) => 0,
-            (false, true) => typed.len(),
-            (false, false) => typed.len() - 1,
-        };
-        let Some(arg) = spec.args.get(at) else {
-            return Vec::new();
-        };
-        let partial = match (names_a_command, starting_a_word) {
-            (true, _) => tail.trim_start(),
-            (false, true) => "",
-            (false, false) => typed[typed.len() - 1],
-        };
-        let settled: String = typed[..at.min(typed.len())]
-            .iter()
-            .map(|word| format!("{word} "))
-            .collect();
-        // A live set may be scoped by the argument before it, so
-        // `section <ship> <TAB>` offers that ship's sections rather than the
-        // union across the field. An unqualified set is the fallback.
+    /// The values `arg` accepts that start with `partial`: the catalog's own
+    /// closed set, or the live set published for its token. A set scoped by
+    /// the argument before it (`section:interceptor`) comes first; the bare
+    /// token is the fallback.
+    fn argument_values(&self, arg: CommandArg, scope: Option<&str>, partial: &str) -> Vec<String> {
         let live = arg
             .live_token()
             .and_then(|token| {
-                let qualified = (at > 0).then(|| format!("{token}:{}", typed[at - 1]));
-                qualified
-                    .and_then(|key| self.live_values.get(&key))
+                scope
+                    .and_then(|scope| self.live_values.get(&format!("{token}:{scope}")))
                     .or_else(|| self.live_values.get(token))
             })
             .map(Vec::as_slice)
             .unwrap_or_default();
-        let partial_lower = partial.to_ascii_lowercase();
+        let partial = partial.to_ascii_lowercase();
         arg.words()
             .iter()
             .map(|word| (*word).to_string())
             .chain(live.iter().cloned())
             // Case-insensitive, so `hu` reaches `HULL-3`.
-            .filter(|candidate| candidate.to_ascii_lowercase().starts_with(&partial_lower))
-            .map(|candidate| format!("{} {settled}{candidate}", spec.name))
+            .filter(|candidate| candidate.to_ascii_lowercase().starts_with(&partial))
             .collect()
     }
 
@@ -374,6 +425,7 @@ impl CommandTerminal {
     /// Re-evaluate the prompt's parse status and completion hint.
     pub fn refresh_parse(&mut self) {
         let trimmed = parsed_prompt(&self.prompt).to_string();
+        self.completion_cheat = false;
         if trimmed.is_empty() {
             self.parse_status = TerminalParseStatus::Empty;
             self.completion_hint = Some("type help".to_string());
@@ -381,18 +433,22 @@ impl CommandTerminal {
         }
         let commands = self.command_specs();
         let resolved = resolve_command(&trimmed, commands);
-        let (status, hint) = match CommandError::from_resolved(&resolved, commands) {
-            // A full, arity-valid command, or a `<command> help` / `<command> version` request - all valid input.
+        let (status, hint) = match CommandError::from_resolved(&resolved) {
+            // A full command, or a `<command> help` / `<command> version`
+            // request - all valid input.
             None => (TerminalParseStatus::Valid, None),
             // A line that did not resolve - unless it is still a prefix of a
-            // LONGER command name (`ammo re` toward `ammo refill`, or a parent
-            // word on the way to a real command), in which case it is a valid
-            // prefix and the completion is the hint, not an error.
+            // LONGER line (`graphics me` toward `graphics medium`), in which
+            // case it is a valid prefix and the completion is the hint, not
+            // an error.
             //
             // The hint is the error's OWN one-line form, so what the caret says
             // while typing and what Enter prints cannot drift apart.
-            Some(error) => match self.command_name_starting_with(&trimmed) {
-                Some(name) => (TerminalParseStatus::ValidPrefix, Some(name)),
+            Some(error) => match self.completion_past(&trimmed) {
+                Some(completion) => {
+                    self.completion_cheat = completion.cheat;
+                    (TerminalParseStatus::ValidPrefix, Some(completion.line))
+                }
                 None => (TerminalParseStatus::Invalid, error.hint),
             },
         };
@@ -400,13 +456,12 @@ impl CommandTerminal {
         self.completion_hint = hint;
     }
 
-    /// The first command name that has `stem` as
-    /// a strict string prefix - the completion target while the player is still
-    /// typing a command name.
-    fn command_name_starting_with(&self, stem: &str) -> Option<String> {
-        self.completion_matches(stem)
+    /// The first completion that adds to `stem`: the target while the player is
+    /// still typing a word.
+    fn completion_past(&self, stem: &str) -> Option<Completion> {
+        self.completions(stem)
             .into_iter()
-            .find(|name| name != stem)
+            .find(|completion| completion.line != stem)
     }
 
     /// Clear the prompt line and its completion cycle (leaving the scrollback and
@@ -551,7 +606,7 @@ mod tests {
         assert_eq!(terminal.parse_status(), TerminalParseStatus::Invalid);
         assert_eq!(
             terminal.completion_hint(),
-            Some("status: takes no arguments")
+            Some("status: unexpected 'garbage'")
         );
         terminal.submit();
         // A shell-style `command: reason` line, followed by the command's usage
@@ -560,7 +615,7 @@ mod tests {
             terminal
                 .scrollback()
                 .iter()
-                .any(|row| row.text == "status: takes no arguments"),
+                .any(|row| row.text == "status: unexpected 'garbage'"),
             "the rejection names the command and reason",
         );
         assert!(
@@ -581,21 +636,21 @@ mod tests {
             terminal
                 .scrollback()
                 .iter()
-                .any(|row| row.text == "clear: takes no arguments"),
+                .any(|row| row.text == "clear: unexpected 'garbage'"),
             "clear rejects its argument with a reason",
         );
     }
 
-    /// The prompt hint is the error's own sentence, so a bad sub-command is
-    /// named under the caret and not only after Enter.
+    /// The prompt hint is the error's own sentence, so a bad word is named
+    /// under the caret and not only after Enter.
     #[test]
-    fn the_prompt_hint_names_a_bad_subcommand_before_enter() {
+    fn the_prompt_hint_names_a_bad_word_before_enter() {
         let mut terminal = CommandTerminal::default();
-        type_text(&mut terminal, "ammo refill a b c");
+        type_text(&mut terminal, "ammo a refill b c");
         assert_eq!(terminal.parse_status(), TerminalParseStatus::Invalid);
         assert_eq!(
             terminal.completion_hint(),
-            Some("ammo refill: unknown subcommand 'b'"),
+            Some("ammo refill: unexpected 'c'"),
         );
     }
 
@@ -657,15 +712,16 @@ mod tests {
             ],
         )]);
 
-        let matches = terminal.completion_matches("sections ");
+        let matches = terminal.completions("sections ");
+        let lines: Vec<&str> = matches.iter().map(|it| it.line.as_str()).collect();
         assert_eq!(
-            matches,
-            vec![
+            lines,
+            [
                 // The universal sub-verbs are offered past the command name too.
-                "sections help".to_string(),
-                "sections interceptor".to_string(),
-                "sections patrol_picket".to_string(),
-                "sections version".to_string(),
+                "sections help",
+                "sections interceptor",
+                "sections patrol_picket",
+                "sections version",
             ],
         );
     }
@@ -707,6 +763,41 @@ mod tests {
         terminal.reset_prompt();
         type_text(&mut terminal, "section patrol_picket hu");
         assert!(!terminal.complete());
+
+        // The ship scopes a section past a fixed word too.
+        terminal.reset_prompt();
+        type_text(&mut terminal, "ammo interceptor refill hu");
+        assert!(terminal.complete());
+        assert_eq!(terminal.prompt(), "ammo interceptor refill hull_front");
+    }
+
+    /// The operation after a target completes, and a cheat is tagged where the
+    /// candidates are listed and in the ghost - never on the prompt.
+    #[test]
+    fn a_cheat_completion_is_tagged_off_the_prompt() {
+        let mut terminal = CommandTerminal::default();
+        type_text(&mut terminal, "ch");
+        assert_eq!(prompt_completion_ghost(&terminal), "eats enable [CHEAT]");
+        assert!(terminal.complete());
+        assert_eq!(terminal.prompt(), "cheats enable");
+        assert_eq!(
+            terminal.scrollback().last().map(|row| row.text.as_str()),
+            Some("cheats enable [CHEAT]   cheats status"),
+        );
+
+        terminal.reset_prompt();
+        type_text(&mut terminal, "credits @player ");
+        assert!(terminal.complete());
+        assert_eq!(terminal.prompt(), "credits @player add");
+        assert_eq!(
+            terminal.scrollback().last().map(|row| row.text.as_str()),
+            Some("credits @player add [CHEAT]   credits @player set [CHEAT]"),
+        );
+
+        // `credits` is a read before it is a cheat.
+        let credits = terminal.completions("cred");
+        assert_eq!(credits.len(), 1);
+        assert_eq!(credits[0].listed(), "credits");
     }
 
     /// A closed argument set lives in the catalog, so it completes with no
@@ -724,9 +815,9 @@ mod tests {
     #[test]
     fn help_completes_whole_multi_word_command_names() {
         let mut terminal = CommandTerminal::default();
-        type_text(&mut terminal, "help ammo refill s");
+        type_text(&mut terminal, "help ammo re");
         assert!(terminal.complete());
-        assert_eq!(terminal.prompt(), "help ammo refill section");
+        assert_eq!(terminal.prompt(), "help ammo refill");
     }
 
     /// `clear` and `close` control the SCREEN, which only the emulator has, so
@@ -851,7 +942,7 @@ mod tests {
             .iter()
             .any(|row| row.text.contains("commands in")));
 
-        type_text(&mut terminal, "ammo infinite player_ship on");
+        type_text(&mut terminal, "ammo player_ship infinite on");
         assert_eq!(terminal.submit(), TerminalSubmitOutcome::Dispatched,);
         let queued = terminal
             .take_pending_command()
@@ -873,7 +964,7 @@ mod tests {
         let mut terminal = CommandTerminal::default();
         type_text(&mut terminal, "cheats en");
         assert_eq!(terminal.parse_status(), TerminalParseStatus::ValidPrefix);
-        assert_eq!(prompt_completion_ghost(&terminal), "able");
+        assert_eq!(prompt_completion_ghost(&terminal), "able [CHEAT]");
         assert!(terminal.complete());
         assert_eq!(terminal.prompt(), "cheats enable");
 

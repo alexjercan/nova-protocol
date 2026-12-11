@@ -29,10 +29,11 @@ pub mod prelude {
         commands::{
             command_intro_rows, command_list_rows, command_registry_count, command_shell_hints,
             command_shell_specs, command_spec, live, resolve_command_line, usage_rows,
-            CommandChannel, CommandClass, CommandError, CommandOutcome, CommandResult,
-            CommandSource, CommandSpec, CommandStatus, COMMAND_CATALOG, COMMAND_SHELL_HINTS,
+            CommandChannel, CommandClass, CommandError, CommandGroupType, CommandOutcome,
+            CommandResult, CommandSource, CommandSpec, CommandStatus, COMMAND_CATALOG,
+            COMMAND_SHELL_HINTS,
         },
-        shell::{CommandArg, CommandArity},
+        shell::{CommandArg, CommandWord},
         terminal::{
             nova_os_version_label, prompt_after_cursor, prompt_before_cursor,
             prompt_completion_ghost, prompt_hint_display, CommandInvocation, CommandTerminal,

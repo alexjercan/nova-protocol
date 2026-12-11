@@ -10920,21 +10920,15 @@ function initArrivalStandoff(host: HTMLElement): void {
     update();
 }
 
-// ---- command-catalog: 31 commands in four classes ------------------------
+// ---- command-catalog: 40 commands in two groups --------------------------
 
-// The four classes (nova_command/src/commands.rs, `CommandClass`) and what each may do
-// (`CommandClass::summary`, :64-71). The arming gate is one check in the dispatcher
-// (nova_console/src/dispatch.rs:21-25): a Cheat other than `cheats enable`
-// is refused while cheats are not armed. The rows are COMMAND_CATALOG
-// (nova_command/src/commands.rs), the summary column the wiki's.
-export type CommandClass = "Utility" | "ReadOnly" | "Setting" | "Cheat";
-
-export const COMMAND_CLASSES: [CommandClass, string][] = [
-    ["Utility", "control the shell; abandon one scenario for another"],
-    ["ReadOnly", "look at the world and never touch it"],
-    ["Setting", "change the same saved settings the menu changes"],
-    ["Cheat", "change the live world; refused until armed"],
-];
+// The two groups a player reads the catalog in (nova_command/src/commands.rs,
+// `CommandGroupType`), and the four classes the v0.13.0 snapshot lists. The
+// arming gate is one check in the dispatcher (nova_console/src/dispatch.rs): a
+// Cheat other than `cheats enable` is refused while cheats are not armed. The
+// live rows are COMMAND_CATALOG (nova_command/src/commands.rs).
+export type CommandClass =
+    "Normal" | "Utility" | "ReadOnly" | "Setting" | "Cheat";
 
 export interface CommandRow {
     name: string;
@@ -10944,6 +10938,251 @@ export interface CommandRow {
 }
 
 export const COMMAND_ROWS: CommandRow[] = [
+    {
+        name: "help",
+        usage: "help [command]",
+        cls: "Normal",
+        what: "show every command, or explain one",
+    },
+    {
+        name: "commands",
+        usage: "commands [normal|cheat]",
+        cls: "Normal",
+        what: "list every command, or one group",
+    },
+    {
+        name: "clear",
+        usage: "clear",
+        cls: "Normal",
+        what: "restore this shell's introduction",
+    },
+    {
+        name: "close",
+        usage: "close",
+        cls: "Normal",
+        what: "close the terminal and return to what was underneath",
+    },
+    {
+        name: "version",
+        usage: "version",
+        cls: "Normal",
+        what: "show the game version",
+    },
+    {
+        name: "status",
+        usage: "status",
+        cls: "Normal",
+        what: "show a compact run and world summary",
+    },
+    {
+        name: "scenario",
+        usage: "scenario",
+        cls: "Normal",
+        what: "show the current scenario, state and outcome",
+    },
+    {
+        name: "scenario load",
+        usage: "scenario load <id>",
+        cls: "Normal",
+        what: "abandon this attempt and load a fresh scenario",
+    },
+    {
+        name: "ships",
+        usage: "ships",
+        cls: "Normal",
+        what: "list live hulls, stations included",
+    },
+    {
+        name: "ship",
+        usage: "ship <ship>",
+        cls: "Normal",
+        what: "inspect one hull",
+    },
+    {
+        name: "stations",
+        usage: "stations",
+        cls: "Normal",
+        what: "list live stations",
+    },
+    {
+        name: "station",
+        usage: "station <station>",
+        cls: "Normal",
+        what: "inspect one station",
+    },
+    {
+        name: "sections",
+        usage: "sections [ship]",
+        cls: "Normal",
+        what: "list a hull's sections",
+    },
+    {
+        name: "section",
+        usage: "section <ship> <section>",
+        cls: "Normal",
+        what: "inspect one section of one hull",
+    },
+    {
+        name: "inventory",
+        usage: "inventory [target]",
+        cls: "Normal",
+        what: "list a hull's items and load",
+    },
+    {
+        name: "credits",
+        usage: "credits [target]",
+        cls: "Normal",
+        what: "show a hull's credits",
+    },
+    {
+        name: "research",
+        usage: "research [node]",
+        cls: "Normal",
+        what: "show the research tree, or inspect one node",
+    },
+    {
+        name: "where",
+        usage: "where [target]",
+        cls: "Normal",
+        what: "show the sector and position of a hull",
+    },
+    {
+        name: "objectives",
+        usage: "objectives",
+        cls: "Normal",
+        what: "list the open objectives",
+    },
+    {
+        name: "log",
+        usage: "log",
+        cls: "Normal",
+        what: "print comms, objective updates and ship events",
+    },
+    {
+        name: "variables",
+        usage: "variables [name]",
+        cls: "Normal",
+        what: "list scenario variables, or read one",
+    },
+    {
+        name: "bindings",
+        usage: "bindings [action]",
+        cls: "Normal",
+        what: "list input actions, or inspect one",
+    },
+    {
+        name: "settings",
+        usage: "settings",
+        cls: "Normal",
+        what: "show all current settings",
+    },
+    {
+        name: "graphics",
+        usage: "graphics [preset]",
+        cls: "Normal",
+        what: "print or change the graphics quality preset",
+    },
+    {
+        name: "volume",
+        usage: "volume [channel [value]]",
+        cls: "Normal",
+        what: "print or change a mixer channel's volume",
+    },
+    {
+        name: "window",
+        usage: "window [mode]",
+        cls: "Normal",
+        what: "print or change the window mode",
+    },
+    {
+        name: "bind",
+        usage: "bind <action> <input>",
+        cls: "Normal",
+        what: "rebind one input action",
+    },
+    {
+        name: "bind reset",
+        usage: "bind reset <action>",
+        cls: "Normal",
+        what: "restore one action's registered default",
+    },
+    {
+        name: "encounters",
+        usage: "encounters",
+        cls: "Normal",
+        what: "list the loaded encounters and the live one",
+    },
+    {
+        name: "cheats status",
+        usage: "cheats status",
+        cls: "Normal",
+        what: "report arming and run-mark state",
+    },
+    {
+        name: "cheats enable",
+        usage: "cheats enable",
+        cls: "Cheat",
+        what: "arm cheats and mark this run, one way",
+    },
+    {
+        name: "give",
+        usage: "give <target> <item> [count]",
+        cls: "Cheat",
+        what: "add items to a hull's hold",
+    },
+    {
+        name: "take",
+        usage: "take <target> <item> [count]",
+        cls: "Cheat",
+        what: "remove items from a hull's hold",
+    },
+    {
+        name: "credits add",
+        usage: "credits <target> add <amount>",
+        cls: "Cheat",
+        what: "add a signed amount to a hull's credits",
+    },
+    {
+        name: "credits set",
+        usage: "credits <target> set <amount>",
+        cls: "Cheat",
+        what: "set a hull's credits",
+    },
+    {
+        name: "ammo refill",
+        usage: "ammo <ship> refill [section]",
+        cls: "Cheat",
+        what: "refill every finite magazine, or one",
+    },
+    {
+        name: "ammo infinite",
+        usage: "ammo <ship> infinite <on|off>",
+        cls: "Cheat",
+        what: "turn unlimited ammunition on or off",
+    },
+    {
+        name: "rcs refill",
+        usage: "rcs <target> refill",
+        cls: "Cheat",
+        what: "refill a hull's RCS budget",
+    },
+    {
+        name: "research unlock",
+        usage: "research unlock <node|T2|T3>",
+        cls: "Cheat",
+        what: "finish a node and everything it needs",
+    },
+    {
+        name: "encounter start",
+        usage: "encounter start <id>",
+        cls: "Cheat",
+        what: "fire one encounter ahead of the player ship",
+    },
+];
+
+// The rows the v0.13.0 news page displayed before the command replacement, kept
+// as that snapshot. They are not the exact catalog of the v0.13.0 tag.
+export const V0130_COMMAND_ROWS: CommandRow[] = [
     {
         name: "help",
         usage: "help [command]",
@@ -11038,7 +11277,7 @@ export const COMMAND_ROWS: CommandRow[] = [
         name: "bindings",
         usage: "bindings [action]",
         cls: "ReadOnly",
-        what: "every registry input action by its qualified name, such as flight.main_drive, and what it is bound to, or one of them (not dynamic section inputs)",
+        what: "every input action and what it is bound to, or one of them",
     },
     {
         name: "settings",
@@ -11074,7 +11313,7 @@ export const COMMAND_ROWS: CommandRow[] = [
         name: "bind",
         usage: "bind <action> <source>",
         cls: "Setting",
-        what: "rebind one action by its bare name",
+        what: "rebind one action",
     },
     {
         name: "bind reset",
@@ -11106,50 +11345,10 @@ export const COMMAND_ROWS: CommandRow[] = [
         cls: "Cheat",
         what: "top up one magazine",
     },
-    {
-        name: "item give",
-        usage: "item give <ship-id> <item-id> <quantity>",
-        cls: "Cheat",
-        what: "add items to one ship's inventory",
-    },
-    {
-        name: "credits give",
-        usage: "credits give <ship-id> <amount>",
-        cls: "Cheat",
-        what: "add a signed amount to one ship's credits",
-    },
-    {
-        name: "credits set",
-        usage: "credits set <ship-id> <amount>",
-        cls: "Cheat",
-        what: "set one ship's credits",
-    },
-    {
-        name: "encounter",
-        usage: "encounter [encounter-id]",
-        cls: "Cheat",
-        what: "list the encounters, or put one ahead of your ship",
-    },
 ];
-
-// v0.13.0 shipped every row above except `item give`, `credits give`,
-// `credits set` and `encounter`, and `bindings` then listed bare action names.
-const V0130_COMMAND_WHAT: Partial<Record<string, string>> = {
-    bindings: "every input action and what it is bound to, or one of them",
-    bind: "rebind one action",
-};
-const V0130_ABSENT_COMMANDS = [
-    "item give",
-    "credits give",
-    "credits set",
-    "encounter",
-];
-export const V0130_COMMAND_ROWS: CommandRow[] = COMMAND_ROWS.filter(
-    (row) => !V0130_ABSENT_COMMANDS.includes(row.name)
-).map((row) => ({ ...row, what: V0130_COMMAND_WHAT[row.name] ?? row.what }));
 
 // Whether the dispatcher runs the command: every class but Cheat always,
-// `cheats enable` always, any other cheat only once armed (dispatch.rs:21-25).
+// `cheats enable` always, any other cheat only once armed.
 export function commandAllowed(
     name: string,
     cls: CommandClass,
@@ -11158,8 +11357,8 @@ export function commandAllowed(
     return cls !== "Cheat" || name === "cheats enable" || armed;
 }
 
-// data-release="0.13.0" shows the catalog that release shipped; without it the
-// widget shows the current catalog.
+// data-release="0.13.0" shows the archived v0.13.0 snapshot in its own words;
+// without it the widget shows the current catalog.
 function initCommandCatalog(host: HTMLElement): void {
     const release = host.dataset.release;
     if (release !== undefined && release !== "0.13.0") {
@@ -11168,11 +11367,13 @@ function initCommandCatalog(host: HTMLElement): void {
         );
         return;
     }
-    const rows = release === "0.13.0" ? V0130_COMMAND_ROWS : COMMAND_ROWS;
+    const archived = release === "0.13.0";
+    const rows = archived ? V0130_COMMAND_ROWS : COMMAND_ROWS;
+    const groups = [...new Set(rows.map((row) => row.cls))];
     header(
         host,
         "Command shell: the catalog",
-        `${rows.length} commands in four classes. Filter by class, ` +
+        `${rows.length} commands in ${archived ? "four classes. Filter by class" : "two groups. Filter by group"}, ` +
             "then arm cheats and see what changes: the refused rows, the " +
             "header, and the mark on the run."
     );
@@ -11190,10 +11391,10 @@ function initCommandCatalog(host: HTMLElement): void {
     shell.appendChild(shellState);
 
     const filterKeys = keyRow(
-        ["ALL", "UTILITY", "READONLY", "SETTING", "CHEAT"],
+        ["ALL", ...groups.map((group) => group.toUpperCase())],
         0,
         (index) => {
-            filter = index === 0 ? null : COMMAND_CLASSES[index - 1][0];
+            filter = index === 0 ? null : groups[index - 1];
             update();
         }
     );
@@ -11295,7 +11496,8 @@ function initCommandCatalog(host: HTMLElement): void {
             "p",
             "widget__note",
             "The gate is one check in the dispatcher, not one in each cheat: " +
-                "a class is the permission model. `cheats status` reads the " +
+                `${archived ? "a class" : "the group"} is the permission model. ` +
+                "`cheats status` reads the " +
                 "two flags without touching either. Tab completion draws " +
                 "ship and section ids from the live world, so a cheat names " +
                 "a section that exists."

@@ -15,7 +15,7 @@ use nova_gameplay::prelude::*;
 use nova_input::prelude::*;
 use nova_scenario::prelude::*;
 
-use crate::lookup::Controlled;
+use crate::{cheats::UNLOCK_BANDS, lookup::Controlled};
 
 /// Publish every live set the command catalog can complete against.
 ///
@@ -26,11 +26,13 @@ pub(crate) fn publish_live_values(
     mut terminal: ResMut<CommandTerminal>,
     mut published_ships: Local<Vec<String>>,
     q_ships: Query<(Entity, &EntityId), With<SpaceshipRootMarker>>,
-    q_controlled: Query<Entity, Controlled>,
+    q_controlled: Query<(Entity, Has<StationMarker>), Controlled>,
+    q_stations: Query<&EntityId, (With<SpaceshipRootMarker>, With<StationMarker>)>,
     q_sections: Query<(&ChildOf, &EntityId), With<SectionMarker>>,
     scenarios: Option<Res<GameScenarios>>,
     items: Option<Res<GameItems>>,
     encounters: Option<Res<GameEncounters>>,
+    research: Option<Res<GameResearchTree>>,
     events: Option<Res<NovaEventWorld>>,
     bindings: Option<Res<InputBindings>>,
 ) {
@@ -65,15 +67,19 @@ pub(crate) fn publish_live_values(
     }
     // `@player` is no hull of its own: it offers the sections of the hull
     // `lookup::ship` resolves it to, and none while that is not one hull.
-    let controlled: Vec<Entity> = q_controlled.iter().collect();
-    let controlled_sections = match controlled[..] {
-        [hull] => sections_of(hull),
-        _ => Vec::new(),
+    let controlled: Vec<(Entity, bool)> = q_controlled.iter().collect();
+    let (controlled_sections, controls_a_station) = match controlled[..] {
+        [(hull, station)] => (sections_of(hull), station),
+        _ => (Vec::new(), false),
     };
     entries.push((
         format!("{}:{PLAYER_ALIAS}", live::SECTION),
         controlled_sections,
     ));
+    let mut stations: Vec<String> = q_stations.iter().map(|id| id.0.clone()).collect();
+    stations.sort_unstable();
+    stations.extend(controls_a_station.then(|| PLAYER_ALIAS.to_string()));
+    entries.push((live::STATION.to_string(), stations));
     // A ship that died keeps its key, so empty it: `merge_live_values` only
     // ever adds, and a dead hull must stop completing.
     let live_ids: Vec<String> = ships.into_iter().map(|(_, id)| id).collect();
@@ -98,6 +104,15 @@ pub(crate) fn publish_live_values(
         let ids: Vec<String> = encounters.0.keys().map(ToString::to_string).collect();
         entries.push((live::ENCOUNTER.to_string(), ids));
     }
+    if let Some(research) = research {
+        let nodes: Vec<String> = research.iter().map(|node| node.id.to_string()).collect();
+        let bands = UNLOCK_BANDS.iter().map(|tier| tier.tag().to_string());
+        entries.push((
+            live::UNLOCK.to_string(),
+            nodes.iter().cloned().chain(bands).collect(),
+        ));
+        entries.push((live::NODE.to_string(), nodes));
+    }
     if let Some(events) = events {
         let mut names: Vec<String> = events.variables().map(|(key, _)| key.clone()).collect();
         names.sort_unstable();
@@ -106,16 +121,10 @@ pub(crate) fn publish_live_values(
     if let Some(bindings) = bindings {
         let mut names: Vec<String> = bindings
             .iter()
-            .map(|action| action.name.to_string())
+            .map(|action| wire_name(action.group, action.name))
             .collect();
         names.sort_unstable();
         entries.push((live::ACTION.to_string(), names));
-        let mut wire_names: Vec<String> = bindings
-            .iter()
-            .map(|action| wire_name(action.group, action.name))
-            .collect();
-        wire_names.sort_unstable();
-        entries.push((live::WIRE_ACTION.to_string(), wire_names));
         // Every source `bind` accepts, spelled the way the game prints it -
         // which is one of the spellings `InputSource::parse` reads back.
         entries.push((
@@ -133,7 +142,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bindings_complete_wire_names_while_bind_completes_bare_names() {
+    fn every_binding_command_completes_the_qualified_name() {
         let mut app = App::new();
         app.insert_resource(CommandTerminal::default());
         app.insert_resource(InputBindings::from_actions([ActionBinding::new(
@@ -150,13 +159,13 @@ mod tests {
         assert_eq!(terminal.prompt(), "bindings flight.mine");
 
         terminal.reset_prompt();
-        terminal.insert_text("bind mi");
+        terminal.insert_text("bind fl");
         assert!(terminal.complete());
-        assert_eq!(terminal.prompt(), "bind mine");
+        assert_eq!(terminal.prompt(), "bind flight.mine");
 
         terminal.reset_prompt();
-        terminal.insert_text("bind reset mi");
+        terminal.insert_text("bind reset fl");
         assert!(terminal.complete());
-        assert_eq!(terminal.prompt(), "bind reset mine");
+        assert_eq!(terminal.prompt(), "bind reset flight.mine");
     }
 }

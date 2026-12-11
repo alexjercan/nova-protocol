@@ -2357,7 +2357,7 @@ per contact. A symmetric rule - ram damage - wants both.
   `ammunition: AmmoCapacity::Limited(n)` opts in (`Unlimited` is the default).
   Unlimited fire is authored on the GUN, never granted ship-wide: a config
   left `Unlimited` (see `SectionConfig::without_magazine`) is the authoring
-  route, and the armed `ammo infinite` command / `SetInfiniteAmmo` action are
+  route, and the armed `ammo <ship> infinite` command / `SetInfiniteAmmo` action are
   the runtime ones (they strip `SectionAmmo` and `SectionReload`, recording
   them in `SuspendedSectionAmmo` to restore full on the way back off).
 - `SectionReload` (`sections/ammo.rs`): optional idle batch reload on a

@@ -282,8 +282,8 @@ from `me.sections[].id` for weapons (`weapon` not null) or mining (`class` is
 from `bindings`, which inspects registry actions only. For example,
 `bindings flight.main_drive` reports that registry action's keys and whether
 its context is live; `bindings` alone lists every registry action by its wire
-name. `bind` and `bind reset` take the bare registry name, such as
-`main_drive`. Neither command binds a section wire.
+name. `bind` and `bind reset` take the same qualified name. Neither command
+binds a section wire.
 
 ### Why the bodies are tiered
 

@@ -2,6 +2,7 @@
 //! prompt-line strings (before caret, after caret, ghost).
 
 use super::{state::TerminalParseStatus, CommandTerminal};
+use crate::commands::CHEAT_TAG;
 
 /// The version label (`v<app-version>`) on the monitor's brand plate.
 pub fn nova_os_version_label() -> String {
@@ -36,22 +37,25 @@ pub fn prompt_hint_display(terminal: &CommandTerminal) -> String {
     }
 }
 
-/// The dim inline completion ghost: the suffix of the command name the prompt is
-/// completing toward (empty unless the prompt is a valid prefix).
+/// The dim inline completion ghost: the suffix of the line the prompt is
+/// completing toward, tagged when it leads to a cheat (empty unless the prompt
+/// is a valid prefix).
 pub fn prompt_completion_ghost(terminal: &CommandTerminal) -> String {
     if terminal.parse_status() != TerminalParseStatus::ValidPrefix {
         return String::new();
     }
-    // On a valid prefix `completion_hint` holds the full command name the input is
-    // completing toward (single- or multi-word); the ghost is the suffix past
-    // what has been typed. Stripping the PARSED prompt,
-    // not the raw one, is what keeps a leading space from greening the prompt
-    // with no ghost behind it.
-    terminal
+    // On a valid prefix `completion_hint` holds the whole line the input is
+    // completing toward; the ghost is the suffix past what has been typed.
+    // Stripping the PARSED prompt, not the raw one, is what keeps a leading
+    // space from greening the prompt with no ghost behind it.
+    let suffix = terminal
         .completion_hint()
-        .and_then(|name| name.strip_prefix(terminal.parsed_prompt()))
-        .unwrap_or_default()
-        .to_string()
+        .and_then(|line| line.strip_prefix(terminal.parsed_prompt()));
+    match suffix {
+        Some(suffix) if terminal.completion_cheat => format!("{suffix} {CHEAT_TAG}"),
+        Some(suffix) => suffix.to_string(),
+        None => String::new(),
+    }
 }
 
 #[cfg(test)]

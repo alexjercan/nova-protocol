@@ -6,8 +6,8 @@
 //! player, the sandbox undocks and puts the hull in open space, 14 km out, at
 //! rest. From there the open world runs as shipped: fly faster than 50 m/s
 //! and the travel clock counts toward the next drawn encounter (300 to 900 s).
-//! The keys below ask the director for one now, as the `encounter <id>`
-//! command does; it stands 6 km ahead of the nose. An ask is refused while
+//! The keys below ask the director for one now, as the
+//! `encounter start <id>` command does; it stands 6 km ahead of the nose. An ask is refused while
 //! an encounter is live or a hail job is held.
 //!
 //! | key | what it does |

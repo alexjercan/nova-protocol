@@ -944,8 +944,8 @@ station answers: the whole charge, fee and rebuilds together. Its
 `OnRebuilt` events, raised at the same answer, each carry that section's
 share of the charge after the fee. A refused call raises none. A
 [`GrantCredits`](../actions/#grantcredits) action raises one with
-`cause: Scenario`. An armed `credits give`
-or `credits set` command raises one with `cause: Cheat`. A move that
+`cause: Scenario`. An armed `credits <target> add`
+or `credits <target> set` command raises one with `cause: Cheat`. A move that
 leaves the purse unchanged raises nothing. `OnStored` and `OnWithdrawn` fire
 once per confirmed move and move no credits, so they raise no
 `OnCreditsChanged`. A [`GiveItems`](../actions/#giveitems) or

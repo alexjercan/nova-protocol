@@ -735,6 +735,14 @@ impl InputBindings {
         self.index.get(name).map(|&at| &self.actions[at])
     }
 
+    /// Look one action up by its qualified [`wire_name`] (`flight.mine`). A
+    /// bare name, or a name under another group, is no action.
+    pub fn by_wire_name(&self, wire: &str) -> Option<&ActionBinding> {
+        let (_, name) = wire.split_once('.')?;
+        self.get(name)
+            .filter(|action| wire_name(action.group, action.name) == wire)
+    }
+
     /// Every action, in registration order.
     pub fn iter(&self) -> impl Iterator<Item = &ActionBinding> {
         self.actions.iter()

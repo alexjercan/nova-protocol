@@ -8,6 +8,7 @@ use bevy::prelude::*;
 use nova_command::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
+use nova_ship::prelude::RcsBudget;
 
 use crate::lookup::{self, Resolved};
 
@@ -46,7 +47,7 @@ pub fn enable(world: &mut World) -> CommandResult {
     ])
 }
 
-/// `ammo infinite <ship-id> <on|off>`.
+/// `ammo <ship> infinite <on|off>`.
 pub fn ammo_infinite(world: &mut World, ship_id: &str, state: &str) -> Resolved {
     let enabled = match state.to_ascii_lowercase().as_str() {
         "on" => true,
@@ -84,138 +85,226 @@ pub fn ammo_infinite(world: &mut World, ship_id: &str, state: &str) -> Resolved 
     ))]))
 }
 
-/// `ammo refill <ship-id>`.
-pub fn ammo_refill(world: &mut World, ship_id: &str) -> Resolved {
-    let ship = lookup::ship(world, ship_id).or_error("ammo refill", CLASS)?;
+/// `ammo <ship> refill [section]`.
+pub fn ammo_refill(world: &mut World, ship_id: &str, section_id: Option<&str>) -> Resolved {
+    const NAME: &str = "ammo refill";
+    let ship = lookup::ship(world, ship_id).or_error(NAME, CLASS)?;
     let ship_id = &lookup::ship_id(world, ship);
+    if let Some(section_id) = section_id {
+        let section = lookup::section(world, ship, section_id).or_error(NAME, CLASS)?;
+        let (detail, row) = if refill_section(world, section) {
+            (
+                format!("{section_id}: magazine full"),
+                format!("{ship_id} {section_id}: magazine refilled."),
+            )
+        } else {
+            (
+                format!("{section_id}: nothing to refill"),
+                format!("'{section_id}' has no finite magazine."),
+            )
+        };
+        return Ok(CommandResult::ok(NAME, CLASS, detail).with_rows(vec![TerminalRow::warn(row)]));
+    }
     let refilled = lookup::sections(world, ship)
         .into_iter()
         .filter(|(section, _)| refill_section(world, *section))
         .count();
-    if refilled == 0 {
-        return Ok(CommandResult::ok(
-            "ammo refill",
-            CLASS,
+    let (detail, row) = if refilled == 0 {
+        (
             format!("{ship_id}: nothing to refill"),
+            format!("'{ship_id}' has no finite magazine to refill."),
         )
-        .with_rows(vec![TerminalRow::warn(format!(
-            "'{ship_id}' has no finite magazine to refill."
-        ))]));
-    }
-    Ok(CommandResult::ok(
-        "ammo refill",
-        CLASS,
-        format!("{ship_id}: {refilled} magazines full"),
-    )
-    .with_rows(vec![TerminalRow::warn(format!(
-        "{ship_id}: {refilled} magazines refilled."
-    ))]))
+    } else {
+        (
+            format!("{ship_id}: {refilled} magazines full"),
+            format!("{ship_id}: {refilled} magazines refilled."),
+        )
+    };
+    Ok(CommandResult::ok(NAME, CLASS, detail).with_rows(vec![TerminalRow::warn(row)]))
 }
 
-/// `ammo refill section <ship-id> <section-id>`.
-pub fn ammo_refill_section(world: &mut World, ship_id: &str, section_id: &str) -> Resolved {
-    const NAME: &str = "ammo refill section";
+/// `rcs <target> refill`: fill the hull's RCS budget. Nothing else on the
+/// hull changes; a held command spends the new budget.
+pub fn rcs_refill(world: &mut World, ship_id: &str) -> Resolved {
+    const NAME: &str = "rcs refill";
     let ship = lookup::ship(world, ship_id).or_error(NAME, CLASS)?;
     let ship_id = &lookup::ship_id(world, ship);
-    let section = lookup::section(world, ship, section_id).or_error(NAME, CLASS)?;
-    if !refill_section(world, section) {
+    // Every ship root requires a `RcsBudget`.
+    let Some(mut budget) = world.get_mut::<RcsBudget>(ship) else {
+        return Err(CommandResult::error(
+            NAME,
+            Some(CLASS),
+            format!("'{ship_id}' has no RCS budget; the world is inconsistent"),
+        ));
+    };
+    if budget.spent <= 0.0 {
         return Ok(
-            CommandResult::ok(NAME, CLASS, format!("{section_id}: nothing to refill")).with_rows(
-                vec![TerminalRow::warn(format!(
-                    "'{section_id}' has no finite magazine."
-                ))],
-            ),
+            CommandResult::ok(NAME, CLASS, format!("{ship_id}: already full")).with_rows(vec![
+                TerminalRow::warn(format!("{ship_id}: the RCS budget is already full.")),
+            ]),
         );
     }
+    budget.spent = 0.0;
     Ok(
-        CommandResult::ok(NAME, CLASS, format!("{section_id}: magazine full")).with_rows(vec![
-            TerminalRow::warn(format!("{ship_id} {section_id}: magazine refilled.")),
+        CommandResult::ok(NAME, CLASS, format!("{ship_id}: RCS full")).with_rows(vec![
+            TerminalRow::warn(format!("{ship_id}: RCS budget refilled.")),
         ]),
     )
 }
 
-/// `item give <ship-id> <item-id> <quantity>`.
+/// What a `give` or `take` line names, checked and ready to act on.
+struct HoldChange {
+    items: GameItems,
+    design: ItemDesign,
+    count: u32,
+    ship: Entity,
+    ship_id: String,
+}
+
+/// Read a `<target> <item> [count]` line. The count is one when none is typed.
+fn hold_change(
+    world: &mut World,
+    name: &str,
+    ship_id: &str,
+    item_id: &str,
+    count: Option<&str>,
+) -> Result<HoldChange, CommandResult> {
+    let Some(items) = world.get_resource::<GameItems>().cloned() else {
+        return Err(CommandResult::error(
+            name,
+            Some(CLASS),
+            format!("{name}: no item catalog is loaded; the world is inconsistent"),
+        ));
+    };
+    let Some(design) = items.get(&ItemDesignId::from(item_id)).cloned() else {
+        let known: Vec<&str> = items.iter().map(|design| design.id.as_str()).collect();
+        return Err(CommandResult::error(
+            name,
+            Some(CLASS),
+            format!("{name}: no item named '{item_id}' ({})", known.join(", ")),
+        ));
+    };
+    let typed = count.unwrap_or("1");
+    let Some(count) = typed.parse::<u32>().ok().filter(|count| *count > 0) else {
+        return Err(CommandResult::error(
+            name,
+            Some(CLASS),
+            format!("{name}: '{typed}' is not a positive whole number"),
+        ));
+    };
+    let ship = lookup::ship(world, ship_id).or_error(name, CLASS)?;
+    let ship_id = lookup::ship_id(world, ship);
+    // Every ship root requires a `ShipInventory`, so a ship without one is a
+    // broken world, not a ship with an empty hold.
+    if world.get::<ShipInventory>(ship).is_none() {
+        return Err(CommandResult::error(
+            name,
+            Some(CLASS),
+            format!("'{ship_id}' has no inventory; the world is inconsistent"),
+        ));
+    }
+    Ok(HoldChange {
+        items,
+        design,
+        count,
+        ship,
+        ship_id,
+    })
+}
+
+impl HoldChange {
+    /// Run `change` on the hold and answer with what is left in it.
+    fn answer(
+        &self,
+        world: &mut World,
+        name: &str,
+        sign: char,
+        verb: &str,
+        change: impl FnOnce(&mut ShipInventory),
+    ) -> CommandResult {
+        let mut hold = world
+            .get_mut::<ShipInventory>(self.ship)
+            .expect("`hold_change` found this hold");
+        change(&mut hold);
+        let (ship_id, label, count) = (&self.ship_id, &self.design.name, self.count);
+        let held = hold.count(&self.design.id);
+        let load = format!(
+            "{} / {}",
+            kg_text(u64::from(hold.used_g(&self.items))),
+            kg_text(u64::from(hold.capacity_g())),
+        );
+        CommandResult::ok(
+            name,
+            CLASS,
+            format!("{ship_id}: {sign}{count} {label}, {held} held"),
+        )
+        .with_rows(vec![TerminalRow::warn(format!(
+            "{ship_id}: {count} {label} {verb}; {held} held, {load}."
+        ))])
+    }
+}
+
+/// `give <target> <item> [count]`.
 ///
 /// Every check runs before the inventory changes, so a refused give adds
 /// nothing. The give never splits to fit: the whole quantity fits the ship's
 /// free hold, or none of it is added.
-pub fn item_give(world: &mut World, ship_id: &str, item_id: &str, quantity: &str) -> Resolved {
-    const NAME: &str = "item give";
-    let Some(items) = world.get_resource::<GameItems>().cloned() else {
-        return Err(CommandResult::error(
-            NAME,
-            Some(CLASS),
-            format!("{NAME}: no item catalog is loaded; the world is inconsistent"),
-        ));
-    };
-    let item = ItemDesignId::from(item_id);
-    let Some(design) = items.get(&item).cloned() else {
-        let known: Vec<&str> = items.iter().map(|design| design.id.as_str()).collect();
-        return Err(CommandResult::error(
-            NAME,
-            Some(CLASS),
-            format!("{NAME}: no item named '{item_id}' ({})", known.join(", ")),
-        ));
-    };
-    let Some(count) = quantity.parse::<u32>().ok().filter(|count| *count > 0) else {
-        return Err(CommandResult::error(
-            NAME,
-            Some(CLASS),
-            format!("{NAME}: '{quantity}' is not a positive whole number"),
-        ));
-    };
-    let ship = lookup::ship(world, ship_id).or_error(NAME, CLASS)?;
-    let ship_id = &lookup::ship_id(world, ship);
-    // Every ship root requires a `ShipInventory`, so a ship without one is a
-    // broken world, not a ship with an empty hold.
-    let Some(mut inventory) = world.get_mut::<ShipInventory>(ship) else {
-        return Err(CommandResult::error(
-            NAME,
-            Some(CLASS),
-            format!("'{ship_id}' has no inventory; the world is inconsistent"),
-        ));
-    };
-    let (label, mass_g, free_g) = (
-        design.name.as_str(),
-        design.stack_mass_g(count),
-        inventory.free_g(&items),
-    );
+pub fn give(world: &mut World, ship_id: &str, item_id: &str, count: Option<&str>) -> Resolved {
+    const NAME: &str = "give";
+    let line = hold_change(world, NAME, ship_id, item_id, count)?;
+    let mass_g = line.design.stack_mass_g(line.count);
+    let free_g = world
+        .get::<ShipInventory>(line.ship)
+        .map_or(0, |hold| hold.free_g(&line.items));
     if mass_g > u64::from(free_g) {
         return Err(CommandResult::refused(
             NAME,
             CLASS,
             format!(
-                "{NAME}: {ship_id} has room for {} more; {count} {label} weigh {}",
+                "{NAME}: {} has room for {} more; {} {} weigh {}",
+                line.ship_id,
                 kg_text(u64::from(free_g)),
+                line.count,
+                line.design.name,
                 kg_text(mass_g),
             ),
         ));
     }
-    inventory.add(&items, &item, count);
-    let held = inventory.count(&item);
-    let load = format!(
-        "{} / {}",
-        kg_text(u64::from(inventory.used_g(&items))),
-        kg_text(u64::from(inventory.capacity_g())),
-    );
-    Ok(CommandResult::ok(
-        NAME,
-        CLASS,
-        format!("{ship_id}: +{count} {label}, {held} held"),
-    )
-    .with_rows(vec![TerminalRow::warn(format!(
-        "{ship_id}: {count} {label} added; {held} held, {load}."
-    ))]))
+    Ok(line.answer(world, NAME, '+', "added", |hold| {
+        hold.add(&line.items, &line.design.id, line.count);
+    }))
 }
 
-/// `credits give <ship-id> <amount>`: add a signed amount to the balance.
-pub fn credits_give(world: &mut World, ship_id: &str, amount: &str) -> Resolved {
-    credits_write(world, "credits give", ship_id, amount, |held, typed| {
+/// `take <target> <item> [count]`. A hull that holds fewer loses none.
+pub fn take(world: &mut World, ship_id: &str, item_id: &str, count: Option<&str>) -> Resolved {
+    const NAME: &str = "take";
+    let line = hold_change(world, NAME, ship_id, item_id, count)?;
+    let held = world
+        .get::<ShipInventory>(line.ship)
+        .map_or(0, |hold| hold.count(&line.design.id));
+    if held < line.count {
+        return Err(CommandResult::refused(
+            NAME,
+            CLASS,
+            format!(
+                "{NAME}: {} holds {held} {}, not {}",
+                line.ship_id, line.design.name, line.count
+            ),
+        ));
+    }
+    Ok(line.answer(world, NAME, '-', "removed", |hold| {
+        hold.remove(&line.design.id, line.count);
+    }))
+}
+
+/// `credits <target> add <amount>`: add a signed amount to the balance.
+pub fn credits_add(world: &mut World, ship_id: &str, amount: &str) -> Resolved {
+    credits_write(world, "credits add", ship_id, amount, |held, typed| {
         i128::from(held) + i128::from(typed)
     })
 }
 
-/// `credits set <ship-id> <amount>`: replace the balance.
+/// `credits <target> set <amount>`: replace the balance.
 pub fn credits_set(world: &mut World, ship_id: &str, amount: &str) -> Resolved {
     credits_write(world, "credits set", ship_id, amount, |_, typed| {
         i128::from(typed)
@@ -348,34 +437,85 @@ pub fn scenario_load(world: &mut World, id: &str) -> CommandResult {
     ])
 }
 
-/// `encounter [encounter-id]`: with no id, list the loaded encounters; with
-/// one, ask the open world's director to fire it ahead of the player ship
-/// ([`EncounterFireCommand`]). The director skips the travel clock and its
-/// rate rule, still needs a clear place ahead, and spends a draw number as a
-/// drawn encounter does. Refused while an encounter is live or a hail job is
-/// held.
-pub fn encounter(world: &mut World, id: Option<&str>) -> CommandResult {
-    const NAME: &str = "encounter";
-    let Some(designs) = world.get_resource::<GameEncounters>() else {
-        return CommandResult::error(NAME, Some(CLASS), "encounter: no encounters are loaded");
+/// The tiers `research unlock` takes as a band: each names the node that
+/// opens its band. T1 is the root, which every run holds.
+pub(crate) const UNLOCK_BANDS: [CraftTierType; 2] = [CraftTierType::T2, CraftTierType::T3];
+
+/// `research unlock <node|T2|T3>`: finish a node, or a band's marker, and
+/// every node it needs ([`PlayerResearch::unlock`]). It touches no grant, no
+/// repeat level and no station's tier.
+pub fn research_unlock(world: &mut World, word: &str) -> CommandResult {
+    const NAME: &str = "research unlock";
+    // The research belongs to a run. Outside one the next run replaces it.
+    if world.get_resource::<State<GameStates>>().map(State::get) != Some(&GameStates::Playing) {
+        return CommandResult::refused(NAME, CLASS, format!("{NAME}: only in a running game"));
+    }
+    let (Some(tree), true) = (
+        world.get_resource::<GameResearchTree>().cloned(),
+        world.contains_resource::<PlayerResearch>(),
+    ) else {
+        return CommandResult::error(NAME, Some(CLASS), format!("{NAME}: no research is loaded"));
     };
-    let known: Vec<String> = designs.0.keys().map(ToString::to_string).collect();
-    let Some(id) = id else {
-        let rows = known
+    let node = match UNLOCK_BANDS.iter().find(|tier| tier.tag() == word) {
+        Some(band) => tree
             .iter()
-            .map(|id| TerminalRow::output(format!("  {id}")))
-            .collect();
-        return CommandResult::ok(NAME, CLASS, format!("{} loaded", known.len())).with_rows(rows);
+            .find(|node| node.tiers().any(|tier| tier == *band)),
+        None => tree.get(&word.into()),
     };
-    let design = EncounterDesignId::from(id);
-    if designs.get(&design).is_none() {
+    let Some(node) = node else {
         return CommandResult::error(
             NAME,
             Some(CLASS),
-            format!(
-                "encounter: no encounter named '{id}' ({})",
-                known.join(", ")
-            ),
+            format!("{NAME}: no research node named '{word}'; `research` lists them"),
+        );
+    };
+    let mut research = world.resource_mut::<PlayerResearch>();
+    // The panes rebuild on a change, so an unlock of nothing is not one.
+    let unlocked = research.bypass_change_detection().unlock(&tree, &node.id);
+    if unlocked.is_empty() {
+        return CommandResult::ok(NAME, CLASS, format!("{}: already held", node.id)).with_rows(
+            vec![TerminalRow::warn(format!(
+                "'{}' and every node it needs are already held.",
+                node.id
+            ))],
+        );
+    }
+    research.set_changed();
+    let mut rows = vec![TerminalRow::warn(format!("{} unlocked:", unlocked.len()))];
+    rows.extend(
+        unlocked
+            .iter()
+            .map(|id| TerminalRow::output(format!("  {id}"))),
+    );
+    CommandResult::ok(
+        NAME,
+        CLASS,
+        format!("{}: {} nodes unlocked", node.id, unlocked.len()),
+    )
+    .with_rows(rows)
+}
+
+/// `encounter start <id>`: ask the open world's director to fire an encounter
+/// ahead of the player ship ([`EncounterFireCommand`]). The director skips the
+/// travel clock and its rate rule, still needs a clear place ahead, and spends
+/// a draw number as a drawn encounter does. Refused while an encounter is live
+/// or a hail job is held.
+pub fn encounter_start(world: &mut World, id: &str) -> CommandResult {
+    const NAME: &str = "encounter start";
+    let Some(designs) = world.get_resource::<GameEncounters>() else {
+        return CommandResult::error(
+            NAME,
+            Some(CLASS),
+            format!("{NAME}: no encounters are loaded"),
+        );
+    };
+    let design = EncounterDesignId::from(id);
+    if designs.get(&design).is_none() {
+        let known: Vec<&str> = designs.0.keys().map(EncounterDesignId::as_str).collect();
+        return CommandResult::error(
+            NAME,
+            Some(CLASS),
+            format!("{NAME}: no encounter named '{id}' ({})", known.join(", ")),
         );
     }
     let live = world
@@ -385,10 +525,18 @@ pub fn encounter(world: &mut World, id: Option<&str>) -> CommandResult {
         .get_resource::<Jobs>()
         .is_some_and(|jobs| jobs.held().iter().any(|job| job.id.is_hail()));
     if live || hail_held {
-        return CommandResult::refused(NAME, CLASS, "encounter: one is live or a hail job is held");
+        return CommandResult::refused(
+            NAME,
+            CLASS,
+            format!("{NAME}: one is live or a hail job is held"),
+        );
     }
     let Some(mut asked) = world.get_resource_mut::<Messages<EncounterFireCommand>>() else {
-        return CommandResult::error(NAME, Some(CLASS), "encounter: no open world is running");
+        return CommandResult::error(
+            NAME,
+            Some(CLASS),
+            format!("{NAME}: no open world is running"),
+        );
     };
     asked.write(EncounterFireCommand { design });
     CommandResult::ok(NAME, CLASS, format!("{id}: asked")).with_rows(vec![TerminalRow::warn(
@@ -468,21 +616,23 @@ mod tests {
         (world, ship)
     }
 
+    /// Run one typed line the way both front ends do: through the parser and
+    /// the dispatcher's one permission check.
+    fn run(world: &mut World, line: &str) -> CommandResult {
+        match resolve_command_line(line, command_shell_specs()) {
+            CommandOutcome::Invoke(invocation) => crate::dispatch::execute(world, &invocation),
+            CommandOutcome::Answer(result) => panic!("`{line}` did not dispatch: {result:?}"),
+        }
+    }
+
     fn give(world: &mut World, args: [&str; 3]) -> CommandResult {
-        crate::dispatch::execute(
-            world,
-            &CommandInvocation {
-                name: "item give",
-                class: CLASS,
-                args: args.map(str::to_string).to_vec(),
-            },
-        )
+        run(world, &format!("give {}", args.join(" ")))
     }
 
     /// Each catalog item id adds its whole quantity, and the hold's load grows
     /// by the item's fixed mass until it is exactly full.
     #[test]
-    fn item_give_adds_every_item_id_and_its_mass_to_the_hold() {
+    fn give_adds_every_item_id_and_its_mass_to_the_hold() {
         let (mut world, ship) = world_with_hold(true);
         let hold = |world: &World| world.get::<ShipInventory>(ship).expect("hold").clone();
 
@@ -516,7 +666,7 @@ mod tests {
     /// A give that is unarmed, names no single live ship, names an unknown
     /// item, types a bad quantity or does not fit adds nothing.
     #[test]
-    fn a_refused_item_give_adds_nothing() {
+    fn a_refused_give_adds_nothing() {
         let (mut world, ship) = world_with_hold(true);
         world.spawn((SpaceshipRootMarker, EntityId("twin".to_string())));
         world.spawn((SpaceshipRootMarker, EntityId("twin".to_string())));
@@ -589,6 +739,183 @@ mod tests {
         assert_eq!(unarmed.get::<ShipInventory>(ship), Some(&before));
     }
 
+    /// `take` removes what the hull holds, one when no count is typed, and
+    /// refuses a count past that without removing any.
+    #[test]
+    fn take_removes_only_what_the_hold_has() {
+        let (mut world, ship) = world_with_hold(true);
+        let plates = |world: &World| {
+            let hold = world.get::<ShipInventory>(ship).expect("hold");
+            hold.count(&ItemDesignId::from(ItemRoleType::HullPlate))
+        };
+        assert_eq!(
+            run(&mut world, "give player_spaceship HullPlate").status,
+            CommandStatus::Ok
+        );
+        assert_eq!(plates(&world), 13);
+        let result = run(&mut world, "take player_spaceship HullPlate");
+        assert_eq!(result.detail, "player_spaceship: -1 Hull plate, 12 held");
+
+        let refused = run(&mut world, "take player_spaceship HullPlate 13");
+        assert_eq!(refused.status, CommandStatus::Refused);
+        assert_eq!(
+            refused.detail,
+            "take: player_spaceship holds 12 Hull plate, not 13"
+        );
+        assert_eq!(plates(&world), 12);
+
+        let result = run(&mut world, "take player_spaceship HullPlate 12");
+        assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
+        assert_eq!(plates(&world), 0);
+    }
+
+    /// `rcs refill` fills the hull's own budget and touches nothing else.
+    #[test]
+    fn rcs_refill_fills_the_spent_budget() {
+        let (mut world, ship) = world_with_hold(true);
+        let spent = RcsBudget {
+            spent: 3.0,
+            idle: 1.0,
+            applied: 0.5,
+            ..RcsBudget::default()
+        };
+        world.entity_mut(ship).insert(spent);
+        let result = run(&mut world, "rcs player_spaceship refill");
+        assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
+        let budget = world.get::<RcsBudget>(ship).expect("budget");
+        assert_eq!(
+            (budget.spent, budget.capacity, budget.idle, budget.applied),
+            (0.0, spent.capacity, spent.idle, spent.applied)
+        );
+    }
+
+    /// A running game, armed or not, over a tree where `base/t2` opens T2 and
+    /// needs `base/a`.
+    fn world_with_research(armed: bool) -> World {
+        let (mut world, _) = world_with_hold(armed);
+        world.insert_resource(State::new(GameStates::Playing));
+        let node = |id: &str, needs: &[&str], effects: Vec<ResearchEffectType>| {
+            let root = needs.is_empty();
+            ResearchNodeDesign {
+                id: id.into(),
+                name: id.to_string(),
+                about: String::new(),
+                tier: CraftTierType::T1,
+                needs: needs.iter().map(|id| (*id).into()).collect(),
+                units: if root { 0 } else { 5 },
+                unit_secs: 1.0,
+                packs: Default::default(),
+                effects,
+                repeats: false,
+                generation: ResearchGenerationType::Always { threshold: 0.0 },
+            }
+        };
+        let tree = GameResearchTree::new([
+            node("base/core", &[], Vec::new()),
+            node("base/a", &["base/core"], Vec::new()),
+            node("base/b", &["base/core"], Vec::new()),
+            node(
+                "base/t2",
+                &["base/a"],
+                vec![ResearchEffectType::ResearchTier(CraftTierType::T2)],
+            ),
+        ]);
+        let mut research = PlayerResearch::new(&tree, &[]);
+        research.queue = vec!["base/a".into(), "base/b".into()];
+        world.insert_resource(research);
+        world.insert_resource(tree);
+        world
+    }
+
+    /// A band unlocks its marker and what that needs, names each node, and
+    /// leaves research a Load accepts. A second unlock, an unknown node and a
+    /// game that is not running change nothing.
+    #[test]
+    fn research_unlock_takes_a_band_or_a_node_and_lists_what_it_gave() {
+        let mut world = world_with_research(true);
+        let result = run(&mut world, "research unlock T2");
+        assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
+        let listed: Vec<&str> = result.rows.iter().map(|row| row.text.as_str()).collect();
+        assert_eq!(listed, ["2 unlocked:", "  base/a", "  base/t2"]);
+        let research = world.resource::<PlayerResearch>().clone();
+        assert_eq!(research.queue, ["base/b".into()]);
+        assert_eq!(research.fault(world.resource::<GameResearchTree>()), None);
+
+        let again = run(&mut world, "research unlock base/t2");
+        assert_eq!(again.status, CommandStatus::Ok);
+        assert!(again.detail.contains("already held"), "{}", again.detail);
+        for (line, status) in [
+            ("research unlock base/nope", CommandStatus::Error),
+            ("research unlock T3", CommandStatus::Error),
+        ] {
+            assert_eq!(run(&mut world, line).status, status, "{line}");
+        }
+        world.insert_resource(State::new(GameStates::MainMenu));
+        let refused = run(&mut world, "research unlock base/b");
+        assert_eq!(refused.status, CommandStatus::Refused);
+        assert_eq!(*world.resource::<PlayerResearch>(), research);
+    }
+
+    /// Every typed cheat is refused unarmed and touches nothing: not the hold,
+    /// the purse, the RCS budget, the research, the director or the run mark.
+    /// The reads on the same nouns answer.
+    #[test]
+    fn no_typed_cheat_changes_an_unarmed_run() {
+        let mut world = world_with_research(false);
+        world.insert_resource(world_with_encounters().resource::<GameEncounters>().clone());
+        world.init_resource::<Messages<EncounterFireCommand>>();
+        let ship = lookup::ships(&mut world)[0].0;
+        world.entity_mut(ship).insert((
+            ShipCredits(410),
+            RcsBudget {
+                spent: 3.0,
+                ..default()
+            },
+        ));
+        let state = |world: &World| {
+            (
+                world.get::<ShipInventory>(ship).cloned(),
+                world.get::<ShipCredits>(ship).copied(),
+                world.get::<RcsBudget>(ship).map(|budget| budget.spent),
+                world.resource::<PlayerResearch>().clone(),
+                world.resource::<Messages<EncounterFireCommand>>().len(),
+                world.resource::<RunCheats>().is_marked(),
+            )
+        };
+        let before = state(&world);
+        for line in [
+            "give player_spaceship HullPlate",
+            "take player_spaceship HullPlate",
+            "credits player_spaceship add 5",
+            "credits player_spaceship set 5",
+            "ammo player_spaceship refill",
+            "ammo player_spaceship infinite on",
+            "rcs player_spaceship refill",
+            "research unlock T2",
+            "encounter start base/ambush",
+        ] {
+            let result = run(&mut world, line);
+            assert_eq!(result.status, CommandStatus::Refused, "{line}");
+            assert!(result.detail.contains("cheats are not armed"), "{line}");
+        }
+        for line in [
+            "inventory player_spaceship",
+            "credits player_spaceship",
+            "research",
+            "research base/a",
+            "encounters",
+        ] {
+            let result = run(&mut world, line);
+            assert_eq!(
+                result.status,
+                CommandStatus::Ok,
+                "{line}: {}",
+                result.detail
+            );
+        }
+        assert_eq!(state(&world), before);
+    }
+
     /// Armed or not, a world with one ship that holds 410 cr.
     fn world_with_purse(armed: bool) -> (World, Entity) {
         let mut world = World::new();
@@ -607,32 +934,30 @@ mod tests {
         (world, ship)
     }
 
+    /// `name` is the command's: the operation is its last word.
     fn credits(world: &mut World, name: &'static str, args: [&str; 2]) -> CommandResult {
-        crate::dispatch::execute(
+        let (_, operation) = name.split_once(' ').expect("a credits operation");
+        run(
             world,
-            &CommandInvocation {
-                name,
-                class: CLASS,
-                args: args.map(str::to_string).to_vec(),
-            },
+            &format!("credits {} {operation} {}", args[0], args[1]),
         )
     }
 
-    /// `credits give` adds a signed amount, `credits set` replaces the
+    /// `credits add` adds a signed amount, `credits set` replaces the
     /// balance, and each change is queued once for `OnCreditsChanged` with
     /// cause `Cheat`.
     #[test]
-    fn credits_give_and_set_write_the_balance_through_the_one_writer() {
+    fn credits_add_and_set_write_the_balance_through_the_one_writer() {
         let (mut world, ship) = world_with_purse(true);
 
-        let result = credits(&mut world, "credits give", ["player_spaceship", "590"]);
+        let result = credits(&mut world, "credits add", ["player_spaceship", "590"]);
         assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
         assert_eq!(result.detail, "player_spaceship: +590 cr, 1000 cr held");
         assert_eq!(
             result.rows[0].text,
             "player_spaceship: credits 410 cr -> 1000 cr."
         );
-        let result = credits(&mut world, "credits give", ["player_spaceship", "-400"]);
+        let result = credits(&mut world, "credits add", ["player_spaceship", "-400"]);
         assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
         assert_eq!(world.get::<ShipCredits>(ship), Some(&ShipCredits(600)));
 
@@ -671,10 +996,10 @@ mod tests {
 
         for (name, args, status, says) in [
             (
-                "credits give",
+                "credits add",
                 ["player_spaceship", "-411"],
                 CommandStatus::Refused,
-                "credits give: player_spaceship holds 410 cr; -1 cr is below zero",
+                "credits add: player_spaceship holds 410 cr; -1 cr is below zero",
             ),
             (
                 "credits set",
@@ -683,7 +1008,7 @@ mod tests {
                 "credits set: player_spaceship holds 410 cr; -1 cr is below zero",
             ),
             (
-                "credits give",
+                "credits add",
                 ["player_spaceship", "4294967295"],
                 CommandStatus::Refused,
                 "is above the 4294967295 cr limit",
@@ -695,13 +1020,13 @@ mod tests {
                 "credits set: '1.5' is not a whole number",
             ),
             (
-                "credits give",
+                "credits add",
                 ["player_spaceship", "lots"],
                 CommandStatus::Error,
                 "'lots' is not a whole number",
             ),
             (
-                "credits give",
+                "credits add",
                 ["nobody", "10"],
                 CommandStatus::Error,
                 "no ship named 'nobody'",
@@ -713,7 +1038,7 @@ mod tests {
                 "names 2 ships",
             ),
             (
-                "credits give",
+                "credits add",
                 ["broken", "10"],
                 CommandStatus::Error,
                 "'broken' holds no credits",
@@ -732,7 +1057,7 @@ mod tests {
         assert!(reports.0.is_empty(), "{:?}", reports.0);
 
         let (mut unarmed, ship) = world_with_purse(false);
-        for name in ["credits give", "credits set"] {
+        for name in ["credits add", "credits set"] {
             let result = credits(&mut unarmed, name, ["player_spaceship", "10"]);
             assert_eq!(result.status, CommandStatus::Refused, "{name}");
             assert!(
@@ -760,23 +1085,16 @@ mod tests {
     }
 
     #[test]
-    fn encounter_lists_the_loaded_ids_and_asks_the_director_for_a_known_one() {
+    fn encounter_start_asks_the_director_for_a_known_one() {
         let mut world = world_with_encounters();
-        let listed = encounter(&mut world, None);
-        assert_eq!(listed.status, CommandStatus::Ok);
-        assert_eq!(listed.detail, "1 loaded");
-        assert!(world
-            .resource::<Messages<EncounterFireCommand>>()
-            .is_empty());
-
-        let unknown = encounter(&mut world, Some("nope"));
+        let unknown = encounter_start(&mut world, "nope");
         assert_eq!(unknown.status, CommandStatus::Error);
         assert!(unknown.detail.contains("base/ambush"), "{}", unknown.detail);
         assert!(world
             .resource::<Messages<EncounterFireCommand>>()
             .is_empty());
 
-        let asked = encounter(&mut world, Some("base/ambush"));
+        let asked = encounter_start(&mut world, "base/ambush");
         assert_eq!(asked.status, CommandStatus::Ok);
         let sent: Vec<EncounterFireCommand> = world
             .resource_mut::<Messages<EncounterFireCommand>>()
@@ -787,7 +1105,7 @@ mod tests {
     }
 
     #[test]
-    fn encounter_is_refused_while_one_is_live() {
+    fn encounter_start_is_refused_while_one_is_live() {
         let mut world = world_with_encounters();
         world.resource_mut::<Encounters>().live = Some(EncounterLive {
             design: "base/ambush".into(),
@@ -795,7 +1113,7 @@ mod tests {
             bodies: Vec::new(),
             started_at: 0.0,
         });
-        let refused = encounter(&mut world, Some("base/ambush"));
+        let refused = encounter_start(&mut world, "base/ambush");
         assert_eq!(refused.status, CommandStatus::Refused);
         assert!(world
             .resource::<Messages<EncounterFireCommand>>()

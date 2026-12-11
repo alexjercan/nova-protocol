@@ -190,7 +190,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The keybind dock is a tighter row: half the side padding and chip gap, and the mouse keycap no longer stands taller than the row. Keycaps and words keep their size.
 - Tab panes share one layout: a head with the pane tabs, mode tags, balance, clock and Close, then sortable tables beside a detail panel that holds the verbs. The interface fills the screen.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
-- A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. The cheat command `encounter [id]` lists the encounters or fires one.
+- A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. `encounters` lists them; the cheat `encounter start <id>` fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
 - Hull page: the ship you fly, blocks toned by health, lost ones dark to pick. Sections lists Hull %, jobs, keys, Repair, Remove with parts back and a refusal tooltip; Catalogue: 3D preview, Place.
 - Hull Repair and Rebuild: the action over its recipe card; a disabled one names its cause on hover. A short part is yellow when the queue or a craft here makes it, else red; craft chain and Raw follow.
@@ -268,7 +268,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
 - Map Local detail reads Distance and `NEUTRALIZED` on a neutralized ship, not Bearing. Key hints list Turn, Tilt and Reframe from your bindings.
-- Terminal ship commands take `@player` for the hull you control, e.g. `item give @player HullPlate 12`; Tab completes it. It follows a Switch and a Load; the answer names the real id.
+- Terminal ship commands take `@player` for the hull you control, e.g. `give @player HullPlate 12`; Tab completes it. It follows a Switch and a Load; the answer names the real id.
+- **(breaking)** New Terminal forms replace the old: `credits <target> add 500`, `ammo <ship> refill`, `give <target> <item> [count]`. `bind` takes `flight.main_drive`, not `main_drive`.
+- Terminal: new reads `stations`, `station`, `inventory`, `credits`, `research`, `where` and `encounters`, for your hull by default; `ships` has column headers and marks your hull.
+- Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node|T2|T3>`, which grants a node and all it needs. Cheats wear `[CHEAT]` in help and Tab lists.
 
 ### Audio & Visuals
 

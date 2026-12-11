@@ -68,7 +68,7 @@ While the monitor is open, nothing you type reaches flight or the pane behind it
 | <kbd>PgUp</kbd> / <kbd>PgDn</kbd>, or the wheel | Scroll the scrollback (it keeps 500 rows). |
 | <kbd>Esc</kbd> | Close the monitor. |
 
-The prompt reads `cmd>`. As you type, a dim ghost continues the line toward the nearest command, and a hint line under the prompt tracks what you have: an unknown word turns the input red and offers a `did you mean` suggestion, and a wrong argument shows the command's usage. <kbd>Tab</kbd> completes command names, subcommands, the live ship and section ids an argument wants, and `@player` where a ship is wanted.
+The prompt reads `cmd>`. As you type, a dim ghost continues the line toward the nearest command, and a hint line under the prompt tracks what you have: an unknown word turns the input red and offers a `did you mean` suggestion, and a wrong argument shows the command's usage. <kbd>Tab</kbd> completes command names, the words inside a command, the live ids an argument wants, and `@player` where a hull is wanted. A cheat wears a `[CHEAT]` tag in the list and the ghost; the tag is never part of the line.
 
 ## What the introduction tells you
 
@@ -76,7 +76,7 @@ The prompt reads `cmd>`. As you type, a dim ghost continues the line toward the 
 NOVA OS v0.13.0 // COMMANDS
 POST ......... command shell / ok
 CORE ......... local game runtime / attached
-REGISTRY ..... 31 commands / ready
+REGISTRY ..... 40 commands / ready
 WORLD ........ tutorial / paused
 CHEATS ....... disabled / run clean
 Hint: type `help` and press Enter.
@@ -86,44 +86,65 @@ Hint: type `help` and press Enter.
 
 ## The commands
 
-Every command belongs to one of four classes, and the class is the whole permission model.
+Every command is in one of two groups. `commands normal` and `commands cheat` list one of them.
 
-| class | what it may do | marks your run |
+| group | what it may do | marks your run |
 | --- | --- | --- |
-| utility | control the shell; abandon one scenario for another | no |
-| readonly | look at the world and never touch it | no |
-| setting | change the same saved settings the menu changes | no |
+| normal | read the world, change your saved settings, control the shell, load a scenario | no |
 | cheat | change the live world; refused until armed | arming does, once |
 
-A `<ship-id>` (and the `<id>` of `ship`) is a live ship's id, as `ships` lists it, or `@player`: the hull you control now. `@player` follows a Switch and a Load; it is no id, and an answer names the hull by its real id. A bare `player` is an ordinary id. <kbd>Tab</kbd> completes `@player` beside the live ids, and `section @player <TAB>` offers the sections of the hull you control. With nothing under your control, `@player` is refused.
+The same word can start both kinds: `credits` reads a balance, `credits @player add 500` is a cheat. The full form decides which one runs.
 
-### Utility
+A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists it, or `@player`: the hull you control now. Where the argument is `[ship]` or `[target]`, leave it out for `@player`. `@player` follows a Switch and a Load; it is no id, and an answer names the hull by its real id. A bare `player` is an ordinary id. <kbd>Tab</kbd> completes `@player` beside the live ids, and `section @player <TAB>` offers the sections of the hull you control. With nothing under your control, `@player` is refused.
+
+### Normal
 
 | command | what it does |
 | --- | --- |
-| `help [command]` | this text, or one command's usage, class, arguments and examples |
-| `commands [class]` | the whole catalog, or one class of it |
+| `help [command]` | every command, or one command's usage, arguments and examples |
+| `commands [normal\|cheat]` | the whole catalog, or one group of it |
 | `clear` | restore the introduction |
 | `close` | close the terminal and return to what was underneath |
-| `scenario load <id>` | abandon this attempt and load a fresh scenario |
-
-### Read-only
-
-| command | what it does |
-| --- | --- |
+| `version` | the game version |
 | `status` | a compact run and world summary |
 | `scenario` | the current scenario, its state and its outcome |
-| `ships` | live ships by id |
-| `ship <id>` | one ship: side, hull, sections, magazines |
-| `sections <ship-id>` | that ship's sections, with health and ammunition |
-| `section <ship-id> <section-id>` | one section of one ship |
+| `scenario load <id>` | abandon this attempt and load a fresh scenario, at once |
+| `ships` | every live hull, stations included (see [the columns](#the-ships-columns)) |
+| `ship <ship>` | one hull: side, hull, sections, magazines |
+| `stations` | every live station |
+| `station <station>` | one station: side, hull, sections, tier, state |
+| `sections [ship]` | a hull's sections, with health and ammunition |
+| `section <ship> <section>` | one section of one hull |
+| `inventory [target]` | a hull's items and how much of its hold they fill |
+| `credits [target]` | a hull's credits |
+| `research [node]` | your tier, the queue and every research node, or one node |
+| `where [target]` | a hull's sector and its position in meters |
 | `objectives` | the open objectives |
 | `log` | the flight log: comms, objective updates and ship events |
-| `variables` | the scenario's variables |
-| `variable <name>` | one of them |
+| `variables [name]` | the scenario's variables, or one of them |
 | `bindings [action]` | every registry input action by its qualified name, such as `flight.main_drive`, and what it is bound to, or one of them; dynamic `section.<id>` inputs are not listed |
 | `settings` | every current setting |
+| `graphics [preset]` | the graphics-quality preset: `low`, `medium` or `high` |
+| `volume [channel [value]]` | one mixer channel (`master`, `effects`, `interface` or `music`), from 0 to 1; `volume music 0` silences the songs |
+| `window [mode]` | the window mode: `windowed` or `borderless` |
+| `bind <action> <input>` | rebind one action by its qualified name, e.g. `bind system.interface_toggle F1` |
+| `bind reset <action>` | put an action back on its default |
+| `encounters` | the loaded [encounters](../ships/#encounters), and which one is live |
 | `cheats status` | whether cheats are armed, and whether the run is marked |
+
+`graphics`, `volume` and `window` keep one rule: the command **without** a value prints the setting, the command **with** one changes it. A change here is the same change the settings menu makes, and it is saved the same way.
+
+### The ships columns
+
+<!-- `ships` rows: crates/nova_console/src/inspect.rs `ships`. -->
+
+| column | what it reads |
+| --- | --- |
+| `ID` | the hull's permanent id, the one a command takes |
+| `KIND` | `ship` or `station` |
+| `SIDE` | the combat side: `player`, `enemy`, `neutral` or `unaligned`; a side, not an owner |
+| `HULL` | hit points left, over the full amount |
+| `CONTROL` | `@player` on the hull you control, `owned` on your other hulls, `-` on the rest |
 
 ### The flight log
 
@@ -143,18 +164,6 @@ A `<ship-id>` (and the `<id>` of `ship`) is a live ship's id, as `ships` lists i
 
 The log is empty until something happens. It answers the question a player asks afterwards - "why did I lose my lock?" - without putting anything on screen mid-fight.
 
-### Settings
-
-One rule: the command **without** a value prints the setting, the command **with** one changes it. A change here is the same change the settings menu makes, and it is saved the same way.
-
-| command | what it does |
-| --- | --- |
-| `graphics [low\|medium\|high]` | the graphics-quality preset |
-| `volume [master\|effects\|interface\|music [0..1]]` | one mixer channel; `volume music 0` silences the songs |
-| `window [windowed\|borderless]` | the window mode |
-| `bind <action> <source>` | rebind one action by its bare name, e.g. `bind interface_toggle F1` |
-| `bind reset <action>` | put an action back on its default |
-
 ### Cheats
 
 Every one of these is refused until you run `cheats enable`. That command is the deliberate act, and it marks the run the moment it succeeds - there is no command that unmarks it.
@@ -162,13 +171,15 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | command | what it does |
 | --- | --- |
 | `cheats enable` | arm cheats and mark this run, one way |
-| `ammo infinite <ship-id> <on\|off>` | unlimited ammunition on one ship's weapons |
-| `ammo refill <ship-id>` | top up every finite magazine on a ship |
-| `ammo refill section <ship-id> <section-id>` | top up one magazine |
-| `item give <ship-id> <item-id> <quantity>` | add items to one ship's inventory, e.g. `item give @player HullPlate 12` |
-| `credits give <ship-id> <amount>` | add a signed amount to one ship's credits, e.g. `credits give @player -500` |
-| `credits set <ship-id> <amount>` | set one ship's credits, e.g. `credits set @player 5000` |
-| `encounter [encounter-id]` | list the loaded [encounters](../ships/#encounters), or put one ahead of your ship at once, e.g. `encounter base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
+| `give <target> <item> [count]` | add items to a hull's hold, one when you type no count, e.g. `give @player HullPlate 12` |
+| `take <target> <item> [count]` | remove items from a hull's hold, one when you type no count |
+| `credits <target> add <amount>` | add a signed amount to a hull's credits, e.g. `credits @player add -500` |
+| `credits <target> set <amount>` | set a hull's credits, e.g. `credits @player set 5000` |
+| `ammo <ship> refill [section]` | top up every finite magazine on a hull, or one |
+| `ammo <ship> infinite <on\|off>` | unlimited ammunition on one hull's weapons |
+| `rcs <target> refill` | fill a hull's RCS budget |
+| `research unlock <node\|T2\|T3>` | finish a research node and everything it needs |
+| `encounter start <id>` | put one [encounter](../ships/#encounters) ahead of your ship at once, e.g. `encounter start base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -176,27 +187,30 @@ Every one of these is refused until you run `cheats enable`. That command is the
 <!-- The mark: crates/nova_gameplay/src/cheats.rs:43-63 (arm() is one-way, begin_new_run clears).
      Arming checked once, on the class: crates/nova_console/src/dispatch.rs.
      Restoration rule: SuspendedSectionAmmo, crates/nova_ship/src/sections/ammo.rs:98.
-     `item give`: crates/nova_console/src/cheats.rs `item_give` (mass from the
+     `give`, `take`: crates/nova_console/src/cheats.rs `hold_change` (mass from the
      loaded `GameItems`); base item masses: crates/nova_authoring/src/
      base_content/items.rs `item_catalog`; Tab
      completion from the loaded catalog: crates/nova_console/src/completion.rs
-     (`GameItems`). `credits give` / `credits set`: crates/nova_console/src/
+     (`GameItems`). `credits add` / `credits set`: crates/nova_console/src/
      cheats.rs `credits_write`, through `ShipInventoryReports::change_credits`
-     (crates/nova_gameplay/src/inventory.rs), cause `Cheat`. -->
+     (crates/nova_gameplay/src/inventory.rs), cause `Cheat`. `research unlock`:
+     `PlayerResearch::unlock`, crates/nova_gameplay/src/research.rs. -->
 
 **Why the mark is one-way.** A run that was ever armed was never clean, whether or not you went on to use a cheat. Marking at the moment you ask, rather than at the moment you benefit, is what makes the mark honest - and it gives the refusal something true to say rather than pretending the command does not exist.
 
 **Why a fresh scenario clears it.** A new attempt is a new run. `scenario load <id>` abandons the current attempt without giving it an outcome and without advancing campaign progress, then resets both the arming and the mark.
 
-**What `ammo infinite off` gives back.** Turning it on suspends the magazine; turning it off restores the authored capacity **full**, and re-seeds the reload from the section's own configuration. It does not try to remember the count you had when you switched it on - a number from before the cheat is not a number the run earned either way, and a full magazine is the state you can reason about.
+**What `ammo <ship> infinite off` gives back.** Turning it on suspends the magazine; turning it off restores the authored capacity **full**, and re-seeds the reload from the section's own configuration. It does not try to remember the count you had when you switched it on - a number from before the cheat is not a number the run earned either way, and a full magazine is the state you can reason about.
 
 **The `ammo` cheats do not touch your cargo.** The ordinary idle reload spends matching ammunition from the ship's own inventory (see [Magazines](../combat-weapons/#magazines)); both `ammo` cheats bypass that and act on the magazine directly, spending and returning nothing from stock.
 
-**`item give` fills the cargo instead.** The item id is any id in the loaded catalog, in the exact case the content authored it, mod items included - Tab completes it for you. An unknown id lists every id the catalog holds. The quantity is a whole number above zero, and each item weighs what the loaded catalog says: in base content a hull plate 10 kg, a PDC round 0.2 kg, a rail slug 20 kg, a torpedo 150 kg, and a mod that replaces an item can change its mass. The whole quantity fits the ship's free cargo space or none of it is added: with 280 kg free, 29 base hull plates are refused whole. An unknown ship or quantity adds nothing either. The idle reload then loads from the new stock as usual.
+**`give` and `take` change the cargo instead.** The item id is any id in the loaded catalog, in the exact case the content authored it, mod items included - Tab completes it for you. An unknown id lists every id the catalog holds. The count is a whole number above zero, and each item weighs what the loaded catalog says: in base content a hull plate 10 kg, a PDC round 0.2 kg, a rail slug 20 kg, a torpedo 150 kg, and a mod that replaces an item can change its mass. The whole quantity fits the ship's free cargo space or none of it is added: with 280 kg free, 29 base hull plates are refused whole. `take` is the same the other way: a hull that holds fewer than the count loses none. An unknown hull or a bad count changes nothing either. The idle reload then loads from the new stock as usual.
 
-**`credits give` and `credits set` change the purse.** The amount is a whole number: `give` adds it, and a negative amount takes credits away; `set` replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so `credits give @player -500` on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown ship or a ship without a purse changes nothing either. Each change raises `OnCreditsChanged` with `cause: Cheat`, so a scenario that watches the purse sees it.
+**`credits ... add` and `credits ... set` change the purse.** The amount is a whole number: `add` adds it, and a negative amount takes credits away; `set` replaces the balance. A write that would leave the balance below zero is refused and changes nothing, so `credits @player add -500` on a ship that holds 410 cr leaves it at 410 cr. A non-integer amount, an unknown hull or a hull without a purse changes nothing either. Each change raises `OnCreditsChanged` with `cause: Cheat`, so a scenario that watches the purse sees it.
 
-**This is not the scenario language.** A scenario author has a much larger vocabulary (spawning, despawning, allegiance, forced launches, outcomes). None of it is reachable from this prompt. The catalog above is the whole public surface, and a new scenario action does not appear here unless somebody deliberately adds it.
+**`research unlock` finishes the whole chain.** It needs no station. It grants the node you name and every node that one needs, takes them out of the research queue, and lists what it gave. `T2` and `T3` name the node that opens the tier, not every node in it. A node you already hold changes nothing, and no station changes its tier.
+
+**This is not the scenario language.** A scenario author has a much larger vocabulary (spawning, despawning, allegiance, forced launches, outcomes). None of it is reachable from this prompt. The tables above are the whole public surface, and a new scenario action does not appear here unless somebody deliberately adds it.
 
 </details>
 
@@ -253,4 +267,4 @@ The monitor sounds like it looks, when SND is up: a key tick per character, a he
 
 <!-- The wire's command lane: crates/nova_channel/src/protocol.rs, apply.rs. -->
 
-The development process channel carries the same lines. `{"tick":120,"command":"graphics low"}` is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class and its result. There is no separate wire vocabulary to learn or to drift.
+The development process channel carries the same lines. `{"tick":120,"command":"graphics low"}` is the text you would have typed, resolved by the same parser and run by the same dispatcher, and the acknowledgement names the command, its class (`utility`, `readonly`, `setting` or `cheat`) and its result. The first three classes are the normal group. There is no separate wire vocabulary to learn or to drift.

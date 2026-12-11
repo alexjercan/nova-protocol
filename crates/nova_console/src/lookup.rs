@@ -85,6 +85,33 @@ pub fn ship(world: &mut World, id: &str) -> Found {
     resolve(ships(world), id, "ship", "live")
 }
 
+/// Every live station, as `(entity, id)`, sorted by id.
+pub fn stations(world: &mut World) -> Vec<(Entity, String)> {
+    let mut found = ships(world);
+    found.retain(|(entity, _)| world.entity(*entity).contains::<StationMarker>());
+    found
+}
+
+/// The one live station with this id, or the station the player controls for
+/// [`PLAYER_ALIAS`].
+pub fn station(world: &mut World, id: &str) -> Found {
+    if id == PLAYER_ALIAS {
+        return match ship(world, id) {
+            Found::One(entity) if !world.entity(entity).contains::<StationMarker>() => {
+                Found::Missing(format!("'{PLAYER_ALIAS}' is a ship, not a station"))
+            }
+            found => found,
+        };
+    }
+    resolve(stations(world), id, "station", "live")
+}
+
+/// The live ship a command with an optional target acts on: the hull the
+/// player controls when none is typed.
+pub fn target(world: &mut World, id: Option<&str>) -> Found {
+    ship(world, id.unwrap_or(PLAYER_ALIAS))
+}
+
 /// The real id of the live ship `ship`, which an answer echoes in place of
 /// [`PLAYER_ALIAS`].
 pub fn ship_id(world: &World, ship: Entity) -> String {

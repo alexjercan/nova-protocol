@@ -42,6 +42,8 @@ pub struct CommandTerminal {
     pub(super) history: Vec<String>,
     pub(super) history_cursor: Option<usize>,
     pub(super) completion_hint: Option<String>,
+    /// Whether the completion in `completion_hint` leads to cheats alone.
+    pub(super) completion_cheat: bool,
     pub(super) parse_status: TerminalParseStatus,
     /// Rows queued for the staggered reveal, drained one-by-one on real time.
     /// Empty except during a reveal.
@@ -72,8 +74,7 @@ pub struct CommandTerminal {
     /// [`CommandArg::Live`] argument names (`"ship" -> ["player_spaceship"]`).
     ///
     /// A key may be QUALIFIED by the argument before it
-    /// (`"section:interceptor"`),
-    /// which is how `section <ship> <TAB>` offers that ship's sections and not
+    /// (`"section:interceptor"`), which is how `section <ship> <TAB>` offers that ship's sections and not
     /// every ship's. Completion tries the qualified key first and falls back to
     /// the bare token.
     ///
@@ -165,7 +166,7 @@ pub enum TerminalRowKind {
 pub enum TerminalParseStatus {
     /// The prompt is empty.
     Empty,
-    /// The prompt is a complete, arity-valid command.
+    /// The prompt is a complete command.
     Valid,
     /// The prompt is a strict prefix of a longer command name.
     ValidPrefix,
@@ -185,6 +186,7 @@ impl Default for CommandTerminal {
             history: Vec::new(),
             history_cursor: None,
             completion_hint: Some("type help".to_string()),
+            completion_cheat: false,
             parse_status: TerminalParseStatus::Empty,
             pending_rows: Vec::new(),
             revealed: false,
@@ -320,15 +322,16 @@ impl CommandTerminal {
         }
     }
 
-    /// Publish the catalog's command names under
-    /// [`live::COMMAND`](crate::commands::live::COMMAND), so `help <TAB>` names
-    /// the catalog it is asking about. Needs no world, so the terminal fills it
-    /// itself.
+    /// Publish what `help` explains under
+    /// [`live::COMMAND`](crate::commands::live::COMMAND): every command name,
+    /// and the noun each one opens with. Needs no world, so the terminal fills
+    /// it itself.
     fn seed_command_name_values(&mut self) {
         let mut names: Vec<String> = self
             .command_specs()
             .iter()
-            .map(|spec| spec.name.to_string())
+            .flat_map(|spec| spec.leading_words().take(1).chain([spec.name]))
+            .map(str::to_string)
             .collect();
         names.sort_unstable();
         names.dedup();

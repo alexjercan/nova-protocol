@@ -19,16 +19,14 @@ use bevy::prelude::Resource;
 use nova_input::prelude::{InputBindings, InputSource};
 
 use crate::{
-    shell::{
-        command_meta, resolve_command, subcommands_of, CommandArg, CommandArity, ResolvedCommand,
-        TerminalCommandSpec,
-    },
+    shell::{resolve_command, CommandArg, CommandWord, ResolvedCommand, TerminalCommandSpec},
     terminal::{CommandInvocation, TerminalRow, TerminalRowKind},
 };
 
 /// What a command is allowed to touch. The class is the whole permission model:
-/// it decides whether arming is required, whether the run is marked, and which
-/// section of the reference documents the command.
+/// it decides whether arming is required and whether the run is marked. Its
+/// label is the machine-readable word a channel acknowledgement carries; a
+/// player reads the [`CommandGroupType`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CommandClass {
     /// Controls the shell itself, or abandons one scenario to load another.
@@ -43,15 +41,7 @@ pub enum CommandClass {
 }
 
 impl CommandClass {
-    /// The classes, in catalog order.
-    pub const ALL: [CommandClass; 4] = [
-        CommandClass::Utility,
-        CommandClass::ReadOnly,
-        CommandClass::Setting,
-        CommandClass::Cheat,
-    ];
-
-    /// The lowercase word the shell prints and `commands <class>` accepts.
+    /// The lowercase word the channel acknowledges a command with.
     pub fn label(self) -> &'static str {
         match self {
             CommandClass::Utility => "utility",
@@ -61,24 +51,59 @@ impl CommandClass {
         }
     }
 
-    /// One line describing what the class may do, for `commands`.
-    pub fn summary(self) -> &'static str {
+    /// The group `help` and `commands` list this class under.
+    pub fn group(self) -> CommandGroupType {
         match self {
-            CommandClass::Utility => "shell control and scenario loading",
-            CommandClass::ReadOnly => "observe state; never mutates",
-            CommandClass::Setting => "change persisted player settings",
-            CommandClass::Cheat => "change the live world; needs arming",
+            CommandClass::Utility | CommandClass::ReadOnly | CommandClass::Setting => {
+                CommandGroupType::Normal
+            }
+            CommandClass::Cheat => CommandGroupType::Cheat,
+        }
+    }
+}
+
+/// The two groups a player reads the catalog in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommandGroupType {
+    /// Runs on any run and never marks it.
+    Normal,
+    /// Needs `cheats enable`, which marks the run.
+    Cheat,
+}
+
+impl CommandGroupType {
+    /// The groups, in listing order.
+    pub const ALL: [CommandGroupType; 2] = [CommandGroupType::Normal, CommandGroupType::Cheat];
+
+    /// The words `commands [normal|cheat]` takes, in [`Self::ALL`] order.
+    const WORDS: &'static [&'static str] = &["normal", "cheat"];
+
+    /// The lowercase word `commands` accepts.
+    pub fn label(self) -> &'static str {
+        match self {
+            CommandGroupType::Normal => Self::WORDS[0],
+            CommandGroupType::Cheat => Self::WORDS[1],
         }
     }
 
-    /// Parse the word `commands <class>` takes.
+    /// One line describing what the group may do, for `commands`.
+    pub fn summary(self) -> &'static str {
+        match self {
+            CommandGroupType::Normal => "never marks the run",
+            CommandGroupType::Cheat => "needs `cheats enable`, which marks the run",
+        }
+    }
+
+    /// Parse the word `commands` takes.
     pub fn parse(word: &str) -> Option<Self> {
-        let word = word.to_ascii_lowercase();
-        CommandClass::ALL
+        CommandGroupType::ALL
             .into_iter()
-            .find(|class| class.label() == word)
+            .find(|group| group.label().eq_ignore_ascii_case(word))
     }
 }
+
+/// The mark a cheat carries in `help`, `commands` and completion.
+pub(crate) const CHEAT_TAG: &str = "[CHEAT]";
 
 /// The live-value tokens the catalog names in a [`CommandArg::Live`] argument.
 ///
@@ -88,20 +113,19 @@ impl CommandClass {
 /// [`CommandTerminal::merge_live_values`](crate::terminal::CommandTerminal::merge_live_values),
 /// and Tab then completes them.
 pub mod live {
-    /// Live ship ids.
+    /// Live hull ids, stations included.
     pub const SHIP: &str = "ship";
-    /// Live section ids, across every ship: a section is addressed by its ship
-    /// AND its own id, and the terminal cannot know which ship was typed, so
-    /// the set it completes from is the union.
+    /// Live station ids.
+    pub const STATION: &str = "station";
+    /// Live section ids. A section is addressed by its ship AND its own id, so
+    /// the executor publishes them per ship.
     pub const SECTION: &str = "section";
     /// Registered scenario ids.
     pub const SCENARIO: &str = "scenario";
     /// The live scenario's variable names.
     pub const VARIABLE: &str = "variable";
-    /// Bare registry action names accepted by `bind` and `bind reset`.
+    /// Qualified input action names (`flight.mine`).
     pub const ACTION: &str = "action";
-    /// Canonical qualified action names accepted by `bindings`.
-    pub const WIRE_ACTION: &str = "wire_action";
     /// The input sources `bind` accepts.
     pub const SOURCE: &str = "source";
     /// Command names, for `help <command>`. Published by the terminal itself
@@ -114,37 +138,34 @@ pub mod live {
     /// Encounter ids in the loaded encounter catalog, mod encounters
     /// included.
     pub const ENCOUNTER: &str = "encounter";
+    /// Node ids in the loaded research tree.
+    pub const NODE: &str = "node";
+    /// What `research unlock` accepts: a node id or a tier band.
+    pub const UNLOCK: &str = "unlock";
 
     /// Every token, so [`noun`] can be pinned against the list by test.
     pub const ALL: &[&str] = &[
-        SHIP,
-        SECTION,
-        SCENARIO,
-        VARIABLE,
-        ACTION,
-        WIRE_ACTION,
-        SOURCE,
-        COMMAND,
-        CONTACT,
-        ITEM,
-        ENCOUNTER,
+        SHIP, STATION, SECTION, SCENARIO, VARIABLE, ACTION, SOURCE, COMMAND, CONTACT, ITEM,
+        ENCOUNTER, NODE, UNLOCK,
     ];
 
     /// What the player is being ASKED for, as `help` phrases it. Tab is what
     /// turns the noun into the actual set.
     pub fn noun(token: &str) -> &'static str {
         match token {
-            SHIP => "a live ship id, or @player for the hull you control",
+            SHIP => "a live hull id, or @player for the hull you control",
+            STATION => "a live station id",
             SECTION => "a section id on that ship",
             SCENARIO => "a scenario id",
             VARIABLE => "a scenario variable name",
-            ACTION => "an input action name",
-            WIRE_ACTION => "a qualified input action name",
+            ACTION => "a qualified input action name",
             SOURCE => "a key, mouse button or pad button",
             COMMAND => "a command name",
             CONTACT => "a contact label on the map",
             ITEM => "an item id",
             ENCOUNTER => "an encounter id",
+            NODE => "a research node id",
+            UNLOCK => "a research node id, T2 or T3",
             _ => UNNAMED,
         }
     }
@@ -152,10 +173,6 @@ pub mod live {
     /// The answer [`noun`] gives for a token nobody phrased. Pinned by test.
     pub const UNNAMED: &str = "a value the world knows";
 }
-
-/// The class words `commands [class]` accepts. Pinned against
-/// [`CommandClass::ALL`] by test, so a new class cannot go uncompleted.
-const CLASS_WORDS: &[&str] = &["utility", "readonly", "setting", "cheat"];
 
 /// One command's single source of metadata: what it is called, how it is typed,
 /// what it does, what it may touch, and how it is exercised.
@@ -165,7 +182,7 @@ const CLASS_WORDS: &[&str] = &["utility", "readonly", "setting", "cheat"];
 /// differently in another.
 #[derive(Debug, Clone, Copy)]
 pub struct CommandSpec {
-    /// The full command name, a word sequence (`ammo refill section`).
+    /// The command name: the fixed words of its form (`ammo refill`).
     pub name: &'static str,
     /// The whole typed form, arguments included.
     pub usage: &'static str,
@@ -173,40 +190,55 @@ pub struct CommandSpec {
     pub summary: &'static str,
     /// What the command may touch.
     pub class: CommandClass,
-    /// How many argument words follow the name.
-    pub arity: CommandArity,
-    /// The argument placeholder, for the shared usage renderer.
-    pub arg_hint: Option<&'static str>,
-    /// What each argument position accepts, in order. Tab completion reads it,
-    /// so an argument declared here completes against the live world.
-    pub args: &'static [CommandArg],
+    /// What is typed, position by position. The matcher and Tab read it.
+    pub form: &'static [CommandWord],
     /// Worked examples printed by `help <command>`.
     pub examples: &'static [&'static str],
 }
 
+impl CommandSpec {
+    /// The arguments, in order.
+    fn args(&self) -> impl Iterator<Item = CommandArg> {
+        self.form.iter().filter_map(|word| word.arg())
+    }
+
+    /// This command's listing line, its usage padded to `width`.
+    fn listing_row(&self, width: usize) -> TerminalRow {
+        let tag = match self.class.group() {
+            CommandGroupType::Normal => String::new(),
+            CommandGroupType::Cheat => format!("{CHEAT_TAG} "),
+        };
+        TerminalRow::output(format!("  {:width$}  {tag}{}", self.usage, self.summary))
+    }
+}
+
 /// The whole Command-shell vocabulary. Deliberately closed: a scenario action
 /// becoming a command is an edit HERE, made on purpose.
+///
+/// One row is one operation. A read and a cheat on the same noun (`credits`,
+/// `credits add`) are two rows, so the matcher settles the permission class
+/// before the dispatcher sees the line.
 pub const COMMAND_CATALOG: &[CommandSpec] = &[
     CommandSpec {
         name: "help",
         usage: "help [command]",
-        summary: "Show basic usage, or one command's details",
+        summary: "Show every command, or explain one",
         class: CommandClass::Utility,
-        // Up to THREE words, because a command name can be three words:
-        // `help ammo refill section` has to reach the command it names.
-        arity: CommandArity::UpTo(3),
-        arg_hint: Some("[command]"),
-        args: &[CommandArg::Live(live::COMMAND)],
-        examples: &["help", "help ammo infinite"],
+        form: &[
+            CommandWord::Word("help"),
+            CommandWord::Rest(CommandArg::Live(live::COMMAND)),
+        ],
+        examples: &["help", "help credits"],
     },
     CommandSpec {
         name: "commands",
-        usage: "commands [class]",
-        summary: "List every command, or one class",
+        usage: "commands [normal|cheat]",
+        summary: "List every command, or one group",
         class: CommandClass::Utility,
-        arity: CommandArity::Between(0, 1),
-        arg_hint: Some("[class]"),
-        args: &[CommandArg::Words(CLASS_WORDS)],
+        form: &[
+            CommandWord::Word("commands"),
+            CommandWord::May(CommandArg::Words(CommandGroupType::WORDS)),
+        ],
         examples: &["commands", "commands cheat"],
     },
     CommandSpec {
@@ -214,9 +246,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         usage: "clear",
         summary: "Restore this shell's introduction",
         class: CommandClass::Utility,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
+        form: &[CommandWord::Word("clear")],
         examples: &["clear"],
     },
     CommandSpec {
@@ -224,19 +254,31 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         usage: "close",
         summary: "Close the terminal and return to what was underneath",
         class: CommandClass::Utility,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
+        form: &[CommandWord::Word("close")],
         examples: &["close"],
+    },
+    CommandSpec {
+        name: "version",
+        usage: "version",
+        summary: "Show the game version",
+        class: CommandClass::Utility,
+        form: &[CommandWord::Word("version")],
+        examples: &["version"],
+    },
+    CommandSpec {
+        name: "status",
+        usage: "status",
+        summary: "Show a compact run and world summary",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("status")],
+        examples: &["status"],
     },
     CommandSpec {
         name: "scenario",
         usage: "scenario",
         summary: "Show the current scenario, state and outcome",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
+        form: &[CommandWord::Word("scenario")],
         examples: &["scenario"],
     },
     CommandSpec {
@@ -244,74 +286,124 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         usage: "scenario load <id>",
         summary: "Abandon this attempt and load a fresh scenario",
         class: CommandClass::Utility,
-        arity: CommandArity::Between(1, 1),
-        arg_hint: Some("<id>"),
-        args: &[CommandArg::Live(live::SCENARIO)],
+        form: &[
+            CommandWord::Word("scenario"),
+            CommandWord::Word("load"),
+            CommandWord::Need(CommandArg::Live(live::SCENARIO)),
+        ],
         examples: &["scenario load tutorial"],
-    },
-    CommandSpec {
-        name: "status",
-        usage: "status",
-        summary: "Show a compact run and world summary",
-        class: CommandClass::ReadOnly,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
-        examples: &["status"],
     },
     CommandSpec {
         name: "ships",
         usage: "ships",
-        summary: "List live ships by id",
+        summary: "List live hulls, stations included",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
+        form: &[CommandWord::Word("ships")],
         examples: &["ships"],
     },
     CommandSpec {
         name: "ship",
-        usage: "ship <id>",
-        summary: "Inspect one ship",
+        usage: "ship <ship>",
+        summary: "Inspect one hull",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::Between(1, 1),
-        arg_hint: Some("<id>"),
-        args: &[CommandArg::Live(live::SHIP)],
+        form: &[
+            CommandWord::Word("ship"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+        ],
         examples: &["ship @player"],
     },
     CommandSpec {
-        name: "sections",
-        usage: "sections <ship-id>",
-        summary: "List a ship's sections",
+        name: "stations",
+        usage: "stations",
+        summary: "List live stations",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::Between(1, 1),
-        arg_hint: Some("<ship-id>"),
-        args: &[CommandArg::Live(live::SHIP)],
-        examples: &["sections @player"],
+        form: &[CommandWord::Word("stations")],
+        examples: &["stations"],
+    },
+    CommandSpec {
+        name: "station",
+        usage: "station <station>",
+        summary: "Inspect one station",
+        class: CommandClass::ReadOnly,
+        form: &[
+            CommandWord::Word("station"),
+            CommandWord::Need(CommandArg::Live(live::STATION)),
+        ],
+        examples: &["station @player"],
+    },
+    CommandSpec {
+        name: "sections",
+        usage: "sections [ship]",
+        summary: "List a hull's sections",
+        class: CommandClass::ReadOnly,
+        form: &[
+            CommandWord::Word("sections"),
+            CommandWord::May(CommandArg::Live(live::SHIP)),
+        ],
+        examples: &["sections", "sections @player"],
     },
     CommandSpec {
         name: "section",
-        usage: "section <ship-id> <section-id>",
-        summary: "Inspect one section of one ship",
+        usage: "section <ship> <section>",
+        summary: "Inspect one section of one hull",
         class: CommandClass::ReadOnly,
-        // A section id is unique to its ship, not to the field: both gunship
-        // hulls carry `pdc_aft_port`. The ship is part of the address.
-        arity: CommandArity::Between(2, 2),
-        arg_hint: Some("<ship-id> <section-id>"),
-        args: &[
-            CommandArg::Live(live::SHIP),
-            CommandArg::Live(live::SECTION),
+        form: &[
+            CommandWord::Word("section"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Need(CommandArg::Live(live::SECTION)),
         ],
         examples: &["section @player turret_port"],
     },
     CommandSpec {
+        name: "inventory",
+        usage: "inventory [target]",
+        summary: "List a hull's items and load",
+        class: CommandClass::ReadOnly,
+        form: &[
+            CommandWord::Word("inventory"),
+            CommandWord::May(CommandArg::Live(live::SHIP)),
+        ],
+        examples: &["inventory", "inventory @player"],
+    },
+    CommandSpec {
+        name: "credits",
+        usage: "credits [target]",
+        summary: "Show a hull's credits",
+        class: CommandClass::ReadOnly,
+        form: &[
+            CommandWord::Word("credits"),
+            CommandWord::May(CommandArg::Live(live::SHIP)),
+        ],
+        examples: &["credits", "credits @player"],
+    },
+    CommandSpec {
+        name: "research",
+        usage: "research [node]",
+        summary: "Show the research tree, or inspect one node",
+        class: CommandClass::ReadOnly,
+        form: &[
+            CommandWord::Word("research"),
+            CommandWord::May(CommandArg::Live(live::NODE)),
+        ],
+        examples: &["research", "research base/pdc_ammo"],
+    },
+    CommandSpec {
+        name: "where",
+        usage: "where [target]",
+        summary: "Show the sector and position of a hull",
+        class: CommandClass::ReadOnly,
+        form: &[
+            CommandWord::Word("where"),
+            CommandWord::May(CommandArg::Live(live::SHIP)),
+        ],
+        examples: &["where", "where @player"],
+    },
+    CommandSpec {
         name: "objectives",
         usage: "objectives",
-        summary: "List current objectives and completion state",
+        summary: "List the open objectives",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
+        form: &[CommandWord::Word("objectives")],
         examples: &["objectives"],
     },
     CommandSpec {
@@ -319,39 +411,29 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         usage: "log",
         summary: "Print comms, objective updates and ship events",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
+        form: &[CommandWord::Word("log")],
         examples: &["log"],
     },
     CommandSpec {
         name: "variables",
-        usage: "variables",
-        summary: "List scenario variables",
+        usage: "variables [name]",
+        summary: "List scenario variables, or read one",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
-        examples: &["variables"],
-    },
-    CommandSpec {
-        name: "variable",
-        usage: "variable <name>",
-        summary: "Read one scenario variable",
-        class: CommandClass::ReadOnly,
-        arity: CommandArity::Between(1, 1),
-        arg_hint: Some("<name>"),
-        args: &[CommandArg::Live(live::VARIABLE)],
-        examples: &["variable gates_cleared"],
+        form: &[
+            CommandWord::Word("variables"),
+            CommandWord::May(CommandArg::Live(live::VARIABLE)),
+        ],
+        examples: &["variables", "variables gates_cleared"],
     },
     CommandSpec {
         name: "bindings",
         usage: "bindings [action]",
         summary: "List input actions, or inspect one",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::Between(0, 1),
-        arg_hint: Some("[action]"),
-        args: &[CommandArg::Live(live::WIRE_ACTION)],
+        form: &[
+            CommandWord::Word("bindings"),
+            CommandWord::May(CommandArg::Live(live::ACTION)),
+        ],
         examples: &["bindings", "bindings system.interface_toggle"],
     },
     CommandSpec {
@@ -359,51 +441,34 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
         usage: "settings",
         summary: "Show all current settings",
         class: CommandClass::ReadOnly,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
+        form: &[CommandWord::Word("settings")],
         examples: &["settings"],
     },
     CommandSpec {
-        name: "cheats status",
-        usage: "cheats status",
-        summary: "Report arming and run-mark state",
-        class: CommandClass::ReadOnly,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
-        examples: &["cheats status"],
-    },
-    CommandSpec {
-        name: "cheats enable",
-        usage: "cheats enable",
-        summary: "Arm cheats and mark this run, one way",
-        class: CommandClass::Cheat,
-        arity: CommandArity::None,
-        arg_hint: None,
-        args: &[],
-        examples: &["cheats enable"],
-    },
-    CommandSpec {
         name: "graphics",
-        usage: "graphics [low|medium|high]",
+        usage: "graphics [preset]",
         summary: "Print or change the graphics quality preset",
         class: CommandClass::Setting,
-        arity: CommandArity::Between(0, 1),
-        arg_hint: Some("[low|medium|high]"),
-        args: &[CommandArg::Words(&["low", "medium", "high"])],
+        form: &[
+            CommandWord::Word("graphics"),
+            CommandWord::May(CommandArg::Words(&["low", "medium", "high"])),
+        ],
         examples: &["graphics", "graphics low"],
     },
     CommandSpec {
         name: "volume",
-        usage: "volume [master|effects|interface|music [0..1]]",
+        usage: "volume [channel [value]]",
         summary: "Print or change a mixer channel's volume",
         class: CommandClass::Setting,
-        arity: CommandArity::Between(0, 2),
-        arg_hint: Some("[channel [0..1]]"),
-        args: &[
-            CommandArg::Words(&["master", "effects", "interface", "music"]),
-            CommandArg::Free,
+        form: &[
+            CommandWord::Word("volume"),
+            CommandWord::May(CommandArg::Words(&[
+                "master",
+                "effects",
+                "interface",
+                "music",
+            ])),
+            CommandWord::May(CommandArg::Free),
         ],
         examples: &[
             "volume",
@@ -414,116 +479,176 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
     },
     CommandSpec {
         name: "window",
-        usage: "window [windowed|borderless]",
+        usage: "window [mode]",
         summary: "Print or change the window mode",
         class: CommandClass::Setting,
-        arity: CommandArity::Between(0, 1),
-        arg_hint: Some("[windowed|borderless]"),
-        args: &[CommandArg::Words(&["windowed", "borderless"])],
+        form: &[
+            CommandWord::Word("window"),
+            CommandWord::May(CommandArg::Words(&["windowed", "borderless"])),
+        ],
         examples: &["window", "window borderless"],
     },
     CommandSpec {
         name: "bind",
-        usage: "bind <action> <source>",
+        usage: "bind <action> <input>",
         summary: "Rebind one input action",
         class: CommandClass::Setting,
-        arity: CommandArity::Between(2, 2),
-        arg_hint: Some("<action> <source>"),
-        args: &[
-            CommandArg::Live(live::ACTION),
-            CommandArg::Live(live::SOURCE),
+        form: &[
+            CommandWord::Word("bind"),
+            CommandWord::Need(CommandArg::Live(live::ACTION)),
+            CommandWord::Need(CommandArg::Live(live::SOURCE)),
         ],
-        examples: &["bind interface_toggle F1"],
+        examples: &["bind system.interface_toggle F1"],
     },
     CommandSpec {
         name: "bind reset",
         usage: "bind reset <action>",
         summary: "Restore one action's registered default",
         class: CommandClass::Setting,
-        arity: CommandArity::Between(1, 1),
-        arg_hint: Some("<action>"),
-        args: &[CommandArg::Live(live::ACTION)],
-        examples: &["bind reset interface_toggle"],
-    },
-    CommandSpec {
-        name: "ammo infinite",
-        usage: "ammo infinite <ship-id> <on|off>",
-        summary: "Enable or disable unlimited ammunition on one ship",
-        class: CommandClass::Cheat,
-        arity: CommandArity::Between(2, 2),
-        arg_hint: Some("<ship-id> <on|off>"),
-        args: &[
-            CommandArg::Live(live::SHIP),
-            CommandArg::Words(&["on", "off"]),
+        form: &[
+            CommandWord::Word("bind"),
+            CommandWord::Word("reset"),
+            CommandWord::Need(CommandArg::Live(live::ACTION)),
         ],
-        examples: &["ammo infinite @player on", "ammo infinite @player off"],
+        examples: &["bind reset system.interface_toggle"],
     },
     CommandSpec {
-        name: "ammo refill",
-        usage: "ammo refill <ship-id>",
-        summary: "Refill every finite magazine on one ship",
-        class: CommandClass::Cheat,
-        arity: CommandArity::Between(1, 1),
-        arg_hint: Some("<ship-id>"),
-        args: &[CommandArg::Live(live::SHIP)],
-        examples: &["ammo refill @player"],
+        name: "encounters",
+        usage: "encounters",
+        summary: "List the loaded encounters and the live one",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("encounters")],
+        examples: &["encounters"],
     },
     CommandSpec {
-        name: "ammo refill section",
-        usage: "ammo refill section <ship-id> <section-id>",
-        summary: "Refill one finite magazine",
+        name: "cheats status",
+        usage: "cheats status",
+        summary: "Report arming and run-mark state",
+        class: CommandClass::ReadOnly,
+        form: &[CommandWord::Word("cheats"), CommandWord::Word("status")],
+        examples: &["cheats status"],
+    },
+    CommandSpec {
+        name: "cheats enable",
+        usage: "cheats enable",
+        summary: "Arm cheats and mark this run, one way",
         class: CommandClass::Cheat,
-        arity: CommandArity::Between(2, 2),
-        arg_hint: Some("<ship-id> <section-id>"),
-        args: &[
-            CommandArg::Live(live::SHIP),
-            CommandArg::Live(live::SECTION),
+        form: &[CommandWord::Word("cheats"), CommandWord::Word("enable")],
+        examples: &["cheats enable"],
+    },
+    CommandSpec {
+        name: "give",
+        usage: "give <target> <item> [count]",
+        summary: "Add items to a hull's hold",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("give"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Need(CommandArg::Live(live::ITEM)),
+            CommandWord::May(CommandArg::Free),
         ],
-        examples: &["ammo refill section @player turret_port"],
+        examples: &["give @player HullPlate", "give @player HullPlate 12"],
     },
     CommandSpec {
-        name: "item give",
-        usage: "item give <ship-id> <item-id> <quantity>",
-        summary: "Add items to one ship's inventory",
+        name: "take",
+        usage: "take <target> <item> [count]",
+        summary: "Remove items from a hull's hold",
         class: CommandClass::Cheat,
-        arity: CommandArity::Between(3, 3),
-        arg_hint: Some("<ship-id> <item-id> <quantity>"),
-        args: &[
-            CommandArg::Live(live::SHIP),
-            CommandArg::Live(live::ITEM),
-            CommandArg::Free,
+        form: &[
+            CommandWord::Word("take"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Need(CommandArg::Live(live::ITEM)),
+            CommandWord::May(CommandArg::Free),
         ],
-        examples: &["item give @player HullPlate 12"],
+        examples: &["take @player HullPlate 12"],
     },
     CommandSpec {
-        name: "credits give",
-        usage: "credits give <ship-id> <amount>",
-        summary: "Add a signed amount to one ship's credits",
+        name: "credits add",
+        usage: "credits <target> add <amount>",
+        summary: "Add a signed amount to a hull's credits",
         class: CommandClass::Cheat,
-        arity: CommandArity::Between(2, 2),
-        arg_hint: Some("<ship-id> <amount>"),
-        args: &[CommandArg::Live(live::SHIP), CommandArg::Free],
-        examples: &["credits give @player 5000", "credits give @player -500"],
+        form: &[
+            CommandWord::Word("credits"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("add"),
+            CommandWord::Need(CommandArg::Free),
+        ],
+        examples: &["credits @player add 5000", "credits @player add -500"],
     },
     CommandSpec {
         name: "credits set",
-        usage: "credits set <ship-id> <amount>",
-        summary: "Set one ship's credits",
+        usage: "credits <target> set <amount>",
+        summary: "Set a hull's credits",
         class: CommandClass::Cheat,
-        arity: CommandArity::Between(2, 2),
-        arg_hint: Some("<ship-id> <amount>"),
-        args: &[CommandArg::Live(live::SHIP), CommandArg::Free],
-        examples: &["credits set @player 0"],
+        form: &[
+            CommandWord::Word("credits"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("set"),
+            CommandWord::Need(CommandArg::Free),
+        ],
+        examples: &["credits @player set 0"],
     },
     CommandSpec {
-        name: "encounter",
-        usage: "encounter [encounter-id]",
-        summary: "List the encounters, or fire one ahead of the player ship",
+        name: "ammo refill",
+        usage: "ammo <ship> refill [section]",
+        summary: "Refill every finite magazine, or one",
         class: CommandClass::Cheat,
-        arity: CommandArity::Between(0, 1),
-        arg_hint: Some("[encounter-id]"),
-        args: &[CommandArg::Live(live::ENCOUNTER)],
-        examples: &["encounter", "encounter base/distress_call"],
+        form: &[
+            CommandWord::Word("ammo"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("refill"),
+            CommandWord::May(CommandArg::Live(live::SECTION)),
+        ],
+        examples: &["ammo @player refill", "ammo @player refill turret_port"],
+    },
+    CommandSpec {
+        name: "ammo infinite",
+        usage: "ammo <ship> infinite <on|off>",
+        summary: "Turn unlimited ammunition on or off",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("ammo"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("infinite"),
+            CommandWord::Need(CommandArg::Words(&["on", "off"])),
+        ],
+        examples: &["ammo @player infinite on", "ammo @player infinite off"],
+    },
+    CommandSpec {
+        name: "rcs refill",
+        usage: "rcs <target> refill",
+        summary: "Refill a hull's RCS budget",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("rcs"),
+            CommandWord::Need(CommandArg::Live(live::SHIP)),
+            CommandWord::Word("refill"),
+        ],
+        examples: &["rcs @player refill"],
+    },
+    CommandSpec {
+        name: "research unlock",
+        usage: "research unlock <node|T2|T3>",
+        summary: "Finish a node and everything it needs",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("research"),
+            CommandWord::Word("unlock"),
+            CommandWord::Need(CommandArg::Live(live::UNLOCK)),
+        ],
+        examples: &["research unlock base/pdc_ammo", "research unlock T2"],
+    },
+    CommandSpec {
+        name: "encounter start",
+        usage: "encounter start <id>",
+        summary: "Fire one encounter ahead of the player ship",
+        class: CommandClass::Cheat,
+        form: &[
+            CommandWord::Word("encounter"),
+            CommandWord::Word("start"),
+            CommandWord::Need(CommandArg::Live(live::ENCOUNTER)),
+        ],
+        examples: &["encounter start base/distress_call"],
     },
 ];
 
@@ -538,9 +663,7 @@ pub fn command_shell_specs() -> &'static [TerminalCommandSpec] {
             .map(|spec| TerminalCommandSpec {
                 name: spec.name,
                 summary: spec.summary,
-                arity: spec.arity,
-                arg_hint: spec.arg_hint,
-                args: spec.args,
+                form: spec.form,
             })
             .collect()
     })
@@ -707,8 +830,8 @@ pub enum CommandOutcome {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandError {
     /// The command the error is about, or the offending word when nothing
-    /// matched. Not necessarily a registered name: an incomplete parent
-    /// (`ammo`) is a word the catalog spells only inside longer names.
+    /// matched. Not necessarily a registered name: `ammo` is a word the
+    /// catalog spells only inside longer names.
     pub command: String,
     /// The `command: reason` sentence the error row carries, and the one-line
     /// answer a caller with no screen acks.
@@ -721,14 +844,11 @@ pub struct CommandError {
 }
 
 /// What a [`CommandError`] prints UNDER its headline.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum CommandErrorBody {
-    /// The children of a parent word. The parent is not itself a registered
-    /// command - if it were, the line would have resolved - so there is no help
-    /// block of its own to print.
-    Subcommands,
-    /// The command's own usage block from the catalog.
-    Usage,
+    /// The usage of the nearest commands: one prints its whole help block,
+    /// several print a line each.
+    Usage(Vec<&'static str>),
     /// The optional did-you-mean, then a pointer back at `help` - a real shell
     /// points at its usage rather than dead-ending on the not-found line.
     NotFound,
@@ -738,49 +858,21 @@ impl CommandError {
     /// Classify a resolved command line, or `None` when it RESOLVED: `Run`,
     /// `Usage` and `Version` are not errors and the caller answers those
     /// itself.
-    pub fn from_resolved(
-        resolved: &ResolvedCommand,
-        commands: &[TerminalCommandSpec],
-    ) -> Option<Self> {
+    pub fn from_resolved(resolved: &ResolvedCommand) -> Option<Self> {
         match resolved {
             ResolvedCommand::Run { .. }
             | ResolvedCommand::Usage { .. }
             | ResolvedCommand::Version => None,
-            ResolvedCommand::Incomplete { name } => {
-                let headline = format!("{name}: incomplete command");
+            ResolvedCommand::Malformed { name, stray, forms } => {
+                let headline = match stray {
+                    Some(word) => format!("{name}: unexpected '{word}'"),
+                    None => format!("{name}: incomplete command"),
+                };
                 Some(Self {
                     command: (*name).to_string(),
                     hint: Some(headline.clone()),
                     headline,
-                    body: CommandErrorBody::Subcommands,
-                })
-            }
-            ResolvedCommand::UnexpectedArguments {
-                command,
-                arity,
-                args,
-            } => {
-                // Past what the command accepts, the next word is a sub-command
-                // that does not exist (`ammo refill: unknown subcommand 'b'`). An arity
-                // miss that is NOT an over-run is just an arity miss, whether or
-                // not the command owns sub-commands: a bare `bind` typed
-                // nothing, and `unknown subcommand ''` would blame the player
-                // for a word they never wrote.
-                let subs = subcommands_of(command, commands);
-                let overrun = arity
-                    .overruns(args.len())
-                    .then(|| args[arity.most()].as_str());
-                let headline = match overrun {
-                    Some(bad) if !subs.is_empty() => {
-                        format!("{command}: unknown subcommand '{bad}'")
-                    }
-                    _ => format!("{command}: {}", arity.rejection()),
-                };
-                Some(Self {
-                    command: command.clone(),
-                    hint: Some(headline.clone()),
-                    headline,
-                    body: CommandErrorBody::Usage,
+                    body: CommandErrorBody::Usage(forms.clone()),
                 })
             }
             ResolvedCommand::Unknown {
@@ -798,14 +890,18 @@ impl CommandError {
     }
 
     /// The scrollback rows this error prints: the headline, then the body.
-    pub fn rows(&self, commands: &[TerminalCommandSpec]) -> Vec<TerminalRow> {
+    pub fn rows(&self) -> Vec<TerminalRow> {
         let mut rows = vec![TerminalRow::error(self.headline.clone())];
-        match self.body {
-            CommandErrorBody::Subcommands => {
-                rows.push(TerminalRow::output("Subcommands:"));
-                rows.extend(subcommand_rows(&self.command, commands));
-            }
-            CommandErrorBody::Usage => rows.extend(usage_rows(&self.command)),
+        match &self.body {
+            CommandErrorBody::Usage(names) => match names[..] {
+                [name] => rows.extend(usage_rows(name)),
+                _ => {
+                    let specs: Vec<_> =
+                        names.iter().filter_map(|name| command_spec(name)).collect();
+                    rows.push(TerminalRow::output("Usage:"));
+                    rows.extend(listing_rows(&specs));
+                }
+            },
             CommandErrorBody::NotFound => {
                 rows.extend(self.hint.clone().map(TerminalRow::warn));
                 rows.push(TerminalRow::dim("Type 'help' for a list of commands."));
@@ -815,19 +911,10 @@ impl CommandError {
     }
 }
 
-/// The children of `name`, aligned and each carrying its summary - what an
-/// incomplete parent word lists instead of dead-ending on "command not found".
-fn subcommand_rows(name: &str, commands: &[TerminalCommandSpec]) -> Vec<TerminalRow> {
-    let subs = subcommands_of(name, commands);
-    let width = subs.iter().map(|sub| sub.len()).max().unwrap_or(0);
-    subs.iter()
-        .map(|sub| {
-            let summary = command_meta(sub, commands)
-                .map(|(summary, _, _)| summary)
-                .unwrap_or_default();
-            TerminalRow::output(format!("  {sub:width$}  {summary}"))
-        })
-        .collect()
+/// `specs` as one aligned listing.
+fn listing_rows(specs: &[&CommandSpec]) -> Vec<TerminalRow> {
+    let width = specs.iter().map(|spec| spec.usage.len()).max().unwrap_or(0);
+    specs.iter().map(|spec| spec.listing_row(width)).collect()
 }
 
 /// Parse one command line against `specs` (the Command catalog as the matcher
@@ -843,7 +930,7 @@ pub fn resolve_command_line(line: &str, specs: &[TerminalCommandSpec]) -> Comman
         )));
     }
     match resolve_command(line, specs) {
-        ResolvedCommand::Run { name, args, .. } => {
+        ResolvedCommand::Run { name, args } => {
             let Some(spec) = command_spec(name) else {
                 return CommandOutcome::Answer(Box::new(CommandResult::error(
                     name,
@@ -851,11 +938,12 @@ pub fn resolve_command_line(line: &str, specs: &[TerminalCommandSpec]) -> Comman
                     format!("{name}: no catalog entry"),
                 )));
             };
-            // `help` and `commands` are answers about the catalog, so they are
+            // These are answers about the catalog and the build, so they are
             // served here rather than costing the dispatcher a round trip.
             match name {
                 "help" => CommandOutcome::Answer(Box::new(help_result(&args))),
                 "commands" => CommandOutcome::Answer(Box::new(commands_result(args.first()))),
+                "version" => CommandOutcome::Answer(Box::new(version_result())),
                 _ => CommandOutcome::Invoke(CommandInvocation {
                     name: spec.name,
                     class: spec.class,
@@ -863,20 +951,15 @@ pub fn resolve_command_line(line: &str, specs: &[TerminalCommandSpec]) -> Comman
                 }),
             }
         }
-        ResolvedCommand::Usage { name } => CommandOutcome::Answer(Box::new(usage_result(name))),
-        ResolvedCommand::Version => CommandOutcome::Answer(Box::new(
-            CommandResult::ok("version", CommandClass::Utility, version_line())
-                .with_rows(vec![TerminalRow::info(version_line())]),
-        )),
-        error @ (ResolvedCommand::Incomplete { .. }
-        | ResolvedCommand::UnexpectedArguments { .. }
-        | ResolvedCommand::Unknown { .. }) => {
-            let error = CommandError::from_resolved(&error, specs)
+        ResolvedCommand::Usage { topic } => CommandOutcome::Answer(Box::new(usage_result(&topic))),
+        ResolvedCommand::Version => CommandOutcome::Answer(Box::new(version_result())),
+        error @ (ResolvedCommand::Malformed { .. } | ResolvedCommand::Unknown { .. }) => {
+            let error = CommandError::from_resolved(&error)
                 .expect("the matched arms are exactly the ones that do not resolve");
             CommandOutcome::Answer(Box::new(CommandResult {
                 class: command_spec(&error.command).map(|spec| spec.class),
                 status: CommandStatus::Error,
-                rows: error.rows(specs),
+                rows: error.rows(),
                 detail: error.headline,
                 command: error.command,
             }))
@@ -888,12 +971,17 @@ fn version_line() -> String {
     format!("NOVA OS v{} // COMMANDS", nova_info::APP_VERSION)
 }
 
+fn version_result() -> CommandResult {
+    CommandResult::ok("version", CommandClass::Utility, version_line())
+        .with_rows(vec![TerminalRow::info(version_line())])
+}
+
 /// The `help` answer: the whole catalog, or one command's block.
 ///
 /// Bare `help` LISTS. A shell whose help only says "type a command" teaches
 /// nothing, and the catalog is the one thing a player arriving at `cmd>` does
-/// not have: every command, grouped by what it is allowed to touch, with the
-/// keys that drive the prompt under it.
+/// not have: every command, the cheats apart from the rest, with the keys that
+/// drive the prompt under it.
 fn help_result(args: &[String]) -> CommandResult {
     // A command name can be several words, so the arguments are the NAME, not
     // a name and its own arguments.
@@ -901,9 +989,9 @@ fn help_result(args: &[String]) -> CommandResult {
     if command.is_empty() {
         let mut rows = vec![
             TerminalRow::info(format!(
-                "{} commands in {} classes. Usage: <command> [arguments]",
+                "{} commands in {} groups. Usage: <command> [arguments]",
                 command_registry_count(),
-                CommandClass::ALL.len(),
+                CommandGroupType::ALL.len(),
             )),
             TerminalRow::dim(String::new()),
         ];
@@ -938,45 +1026,77 @@ fn shell_key_rows() -> Vec<TerminalRow> {
     ]
 }
 
-/// `help <command>` / `<command> help`: the full block for one command.
-fn usage_result(name: &str) -> CommandResult {
-    match command_spec(name) {
-        Some(spec) => {
-            CommandResult::ok(spec.name, spec.class, spec.summary).with_rows(usage_rows(name))
-        }
-        None => CommandResult::error(name, None, format!("no help for '{name}'")),
+/// `help <topic>` / `<topic> help`: the full block of every command the topic
+/// opens. `credits` covers the read and both cheats on it.
+fn usage_result(topic: &str) -> CommandResult {
+    let specs = topic_specs(topic);
+    if specs.is_empty() {
+        return CommandResult::error(topic, None, format!("no help for '{topic}'"));
+    }
+    let detail = specs.iter().map(|spec| spec.usage).collect::<Vec<_>>();
+    CommandResult {
+        command: topic.to_string(),
+        class: command_spec(topic).map(|spec| spec.class),
+        status: CommandStatus::Ok,
+        rows: usage_rows(topic),
+        detail: detail.join("; "),
     }
 }
 
-/// One command's help block: title, usage, class, arguments and examples.
-pub fn usage_rows(name: &str) -> Vec<TerminalRow> {
-    let Some(spec) = command_spec(name) else {
-        return vec![TerminalRow::error(format!("no help for '{name}'"))];
+/// Every command whose name is `topic` or opens with it, in catalog order.
+fn topic_specs(topic: &str) -> Vec<&'static CommandSpec> {
+    COMMAND_CATALOG
+        .iter()
+        .filter(|spec| {
+            spec.name
+                .strip_prefix(topic)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+        })
+        .collect()
+}
+
+/// One topic's help: a block per command it opens, a blank row between them.
+pub fn usage_rows(topic: &str) -> Vec<TerminalRow> {
+    let specs = topic_specs(topic);
+    if specs.is_empty() {
+        return vec![TerminalRow::error(format!("no help for '{topic}'"))];
+    }
+    let mut rows = Vec::new();
+    for spec in specs {
+        if !rows.is_empty() {
+            rows.push(TerminalRow::dim(String::new()));
+        }
+        rows.extend(command_block(spec));
+    }
+    rows
+}
+
+/// One command's help block: title, usage, arguments and examples.
+fn command_block(spec: &CommandSpec) -> Vec<TerminalRow> {
+    let tag = match spec.class.group() {
+        CommandGroupType::Normal => String::new(),
+        CommandGroupType::Cheat => format!(" {CHEAT_TAG}"),
     };
     let mut rows = vec![
-        TerminalRow::info(format!("{} - {}", spec.name, spec.summary)),
+        TerminalRow::info(format!("{}{tag} - {}", spec.name, spec.summary)),
         TerminalRow::output(format!("Usage: {}", spec.usage)),
-        TerminalRow::output(format!(
-            "Class: {} ({})",
-            spec.class.label(),
-            spec.class.summary()
-        )),
-        TerminalRow::output(format!("Arguments: {}", arity_line(spec.arity))),
     ];
-    rows.extend(
-        spec.args
-            .iter()
-            .enumerate()
-            .map(|(at, arg)| TerminalRow::dim(format!("  {}. {}", at + 1, arg_line(*arg)))),
-    );
-    if !spec.examples.is_empty() {
-        rows.push(TerminalRow::output("Examples:"));
-        rows.extend(
-            spec.examples
-                .iter()
-                .map(|example| TerminalRow::dim(format!("  {example}"))),
-        );
+    if spec.args().next().is_some() {
+        rows.push(TerminalRow::output("Arguments:"));
     }
+    rows.extend(
+        spec.form
+            .iter()
+            .filter_map(|word| argument_line(*word))
+            .enumerate()
+            .map(|(at, line)| TerminalRow::dim(format!("  {}. {line}", at + 1))),
+    );
+    rows.push(TerminalRow::output("Examples:"));
+    rows.extend(
+        spec.examples
+            .iter()
+            .map(|example| TerminalRow::dim(format!("  {example}"))),
+    );
     if spec.class == CommandClass::Cheat && spec.name != "cheats enable" {
         rows.push(TerminalRow::warn(
             "Refused until `cheats enable` arms cheats; arming marks the run.",
@@ -985,57 +1105,43 @@ pub fn usage_rows(name: &str) -> Vec<TerminalRow> {
     rows
 }
 
-/// What one argument position accepts, as `help <command>` says it. A live
-/// token is printed as the noun it names, because that is what a player is
-/// being asked for; Tab is what turns the noun into the actual set.
-fn arg_line(arg: CommandArg) -> String {
-    match arg {
+/// What one position accepts, as `help <command>` says it, or `None` at a
+/// fixed word. A live token is printed as the noun it names, because that is
+/// what a player is being asked for; Tab is what turns the noun into the
+/// actual set.
+fn argument_line(word: CommandWord) -> Option<String> {
+    let accepts = match word.arg()? {
         CommandArg::Words(words) => format!("one of {}", words.join(", ")),
         CommandArg::Live(token) => format!("{} (Tab lists it)", live::noun(token)),
         CommandArg::Free => "a value".to_string(),
-    }
+    };
+    Some(match word {
+        CommandWord::May(_) | CommandWord::Rest(_) => format!("optional: {accepts}"),
+        CommandWord::Word(_) | CommandWord::Need(_) => accepts,
+    })
 }
 
-/// How many argument words a command takes, in words.
-fn arity_line(arity: CommandArity) -> String {
-    match arity {
-        CommandArity::None => "none".to_string(),
-        CommandArity::UpTo(max) => format!("up to {max}"),
-        CommandArity::Between(min, max) if min == max => {
-            let word = if min == 1 { "word" } else { "words" };
-            format!("exactly {min} {word}")
-        }
-        CommandArity::Between(min, max) => format!("{min} to {max} words"),
-    }
-}
-
-/// `commands [class]`: the catalog, aligned, whole or filtered.
-fn commands_result(class: Option<&String>) -> CommandResult {
-    let filter = match class {
+/// `commands [normal|cheat]`: the catalog, aligned, whole or filtered.
+fn commands_result(group: Option<&String>) -> CommandResult {
+    let filter = match group.map(|word| (word, CommandGroupType::parse(word))) {
         None => None,
-        Some(word) => match CommandClass::parse(word) {
-            Some(class) => Some(class),
-            None => {
-                return CommandResult::error(
-                    "commands",
-                    Some(CommandClass::Utility),
-                    format!(
-                        "commands: no class named '{word}' ({})",
-                        CommandClass::ALL
-                            .iter()
-                            .map(|class| class.label())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                )
-            }
-        },
+        Some((_, Some(group))) => Some(group),
+        Some((word, None)) => {
+            return CommandResult::error(
+                "commands",
+                Some(CommandClass::Utility),
+                format!(
+                    "commands: no group named '{word}' ({})",
+                    CommandGroupType::WORDS.join(", ")
+                ),
+            )
+        }
     };
     CommandResult::ok(
         "commands",
         CommandClass::Utility,
         match filter {
-            Some(class) => format!("listed the {} commands", class.label()),
+            Some(group) => format!("listed the {} commands", group.label()),
             None => format!("listed {} commands", command_registry_count()),
         },
     )
@@ -1043,24 +1149,11 @@ fn commands_result(class: Option<&String>) -> CommandResult {
     .and_rows([TerminalRow::dim("Type 'help <command>' for details.")])
 }
 
-/// The catalog listing, grouped by class in [`CommandClass::ALL`] order.
-pub fn command_list_rows(filter: Option<CommandClass>) -> Vec<TerminalRow> {
-    let width = COMMAND_CATALOG
-        .iter()
-        .filter(|spec| filter.is_none_or(|class| spec.class == class))
-        .map(|spec| spec.usage.len())
-        .max()
-        .unwrap_or(0);
+/// The catalog listing, in [`CommandGroupType::ALL`] order.
+pub fn command_list_rows(filter: Option<CommandGroupType>) -> Vec<TerminalRow> {
     let mut rows = Vec::new();
-    for class in CommandClass::ALL {
-        if filter.is_some_and(|wanted| wanted != class) {
-            continue;
-        }
-        let mut listed = COMMAND_CATALOG
-            .iter()
-            .filter(|spec| spec.class == class)
-            .peekable();
-        if listed.peek().is_none() {
+    for group in CommandGroupType::ALL {
+        if filter.is_some_and(|wanted| wanted != group) {
             continue;
         }
         if !rows.is_empty() {
@@ -1068,14 +1161,14 @@ pub fn command_list_rows(filter: Option<CommandClass>) -> Vec<TerminalRow> {
         }
         rows.push(TerminalRow::info(format!(
             "{} - {}",
-            class.label().to_uppercase(),
-            class.summary()
+            group.label().to_uppercase(),
+            group.summary()
         )));
-        rows.extend(
-            listed.map(|spec| {
-                TerminalRow::output(format!("  {:width$}  {}", spec.usage, spec.summary))
-            }),
-        );
+        let specs: Vec<_> = COMMAND_CATALOG
+            .iter()
+            .filter(|spec| spec.class.group() == group)
+            .collect();
+        rows.extend(listing_rows(&specs));
     }
     rows
 }
@@ -1115,64 +1208,45 @@ pub fn command_intro_rows(world: &str, armed: bool) -> Vec<TerminalRow> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     /// Every catalog example has to be a line the parser accepts, or the help
     /// text teaches something that does not work. `help ammo infinite` was
     /// exactly that: a two-word name arriving as two arguments.
     #[test]
     fn every_documented_example_parses() {
-        let specs = super::command_shell_specs();
-        for spec in super::COMMAND_CATALOG {
+        let specs = command_shell_specs();
+        for spec in COMMAND_CATALOG {
             for example in spec.examples {
-                let outcome = super::resolve_command_line(example, specs);
+                let outcome = resolve_command_line(example, specs);
                 let bad = match &outcome {
-                    super::CommandOutcome::Answer(result) => {
-                        result.status == super::CommandStatus::Error
-                    }
-                    super::CommandOutcome::Invoke(_) => false,
+                    CommandOutcome::Answer(result) => result.status == CommandStatus::Error,
+                    CommandOutcome::Invoke(_) => false,
                 };
                 assert!(!bad, "`{example}` (from {}) does not parse", spec.name);
             }
         }
     }
 
-    /// `help` names a command, and a command name can be three words.
+    /// The usage a player reads and the form the matcher walks are two
+    /// spellings of one command: the same words in the same places, and the
+    /// name is the fixed ones.
     #[test]
-    fn help_reaches_a_multi_word_command() {
-        let specs = super::command_shell_specs();
-        let super::CommandOutcome::Answer(result) =
-            super::resolve_command_line("help ammo refill section", specs)
-        else {
-            panic!("help is answered by the catalog");
-        };
-        assert_eq!(result.status, super::CommandStatus::Ok);
-        assert_eq!(result.command, "ammo refill section");
-    }
-
-    use super::*;
-
-    /// A declared argument is what Tab completes and what `help` describes, so
-    /// a command that takes arguments and declares none silently loses both.
-    #[test]
-    fn every_argument_position_is_declared() {
+    fn every_usage_spells_its_own_form() {
         for spec in COMMAND_CATALOG {
-            let takes = match spec.arity {
-                CommandArity::None => 0,
-                CommandArity::UpTo(max) | CommandArity::Between(_, max) => max,
-            };
-            assert_eq!(
-                spec.args.is_empty(),
-                takes == 0,
-                "{} takes {takes} arguments and declares {}",
-                spec.name,
-                spec.args.len(),
-            );
-            // Fewer is legal: `help [command]` takes up to three WORDS and they
-            // are one argument, a command name.
-            assert!(
-                spec.args.len() <= takes,
-                "{} declares more arguments than it accepts",
-                spec.name,
-            );
+            let words: Vec<&str> = spec.form.iter().filter_map(|word| word.literal()).collect();
+            assert_eq!(spec.name, words.join(" "), "{}", spec.usage);
+            let usage: Vec<&str> = spec.usage.split_whitespace().collect();
+            assert_eq!(usage.len(), spec.form.len(), "{}", spec.usage);
+            for (typed, word) in usage.into_iter().zip(spec.form) {
+                match word {
+                    CommandWord::Word(word) => assert_eq!(typed, *word, "{}", spec.usage),
+                    CommandWord::Need(_) => assert!(typed.starts_with('<'), "{}", spec.usage),
+                    CommandWord::May(_) | CommandWord::Rest(_) => {
+                        assert!(typed.starts_with('['), "{}", spec.usage);
+                    }
+                }
+            }
         }
     }
 
@@ -1185,10 +1259,10 @@ mod tests {
             assert_ne!(live::noun(token), live::UNNAMED, "{token} has no noun");
         }
         for spec in COMMAND_CATALOG {
-            for arg in spec.args {
-                if let CommandArg::Live(token) = arg {
+            for arg in spec.args() {
+                if let Some(token) = arg.live_token() {
                     assert!(
-                        live::ALL.contains(token),
+                        live::ALL.contains(&token),
                         "{} names the unlisted token '{token}'",
                         spec.name,
                     );
@@ -1197,21 +1271,10 @@ mod tests {
         }
     }
 
-    /// The class words `commands <class>` completes from are the classes, so a
-    /// new class cannot go uncompleted.
+    /// A line that stops early or runs past a command says which, and never
+    /// blames the player for a word they did not type.
     #[test]
-    fn the_class_words_are_the_classes() {
-        let words: Vec<&str> = CommandClass::ALL
-            .iter()
-            .map(|class| class.label())
-            .collect();
-        assert_eq!(CLASS_WORDS, words.as_slice());
-    }
-
-    /// A bare command that owns subcommands is an UNDER-run, not a bad
-    /// subcommand: `bind` used to print `bind: unknown subcommand ''`.
-    #[test]
-    fn an_arity_miss_reads_as_an_arity_miss_not_a_bad_subcommand() {
+    fn a_malformed_line_says_whether_it_is_short_or_wrong() {
         let specs = command_shell_specs();
         let headline = |line: &str| {
             let CommandOutcome::Answer(result) = resolve_command_line(line, specs) else {
@@ -1219,14 +1282,87 @@ mod tests {
             };
             result.detail
         };
-        assert_eq!(headline("bind"), "bind: takes 2 arguments");
-        // The bad word is the first one PAST what the command accepts, not the
-        // first argument: `ammo refill <ship>` takes one, so the second is the
-        // sub-command that does not exist.
+        assert_eq!(headline("bind"), "bind: incomplete command");
         assert_eq!(
-            headline("ammo refill interceptor nope"),
-            "ammo refill: unknown subcommand 'nope'",
+            headline("research unlock"),
+            "research unlock: incomplete command"
         );
+        assert_eq!(
+            headline("ammo interceptor refill turret nope"),
+            "ammo refill: unexpected 'nope'",
+        );
+        assert_eq!(
+            headline("credits @player drop 5"),
+            "credits: unexpected 'drop'"
+        );
+    }
+
+    /// A read and a cheat on one noun are told apart by the line alone, so the
+    /// permission class is settled before anything runs.
+    #[test]
+    fn one_noun_resolves_to_the_class_of_the_operation_typed() {
+        let specs = command_shell_specs();
+        for (line, name, class) in [
+            ("credits", "credits", CommandClass::ReadOnly),
+            ("credits @player", "credits", CommandClass::ReadOnly),
+            ("credits @player add -5", "credits add", CommandClass::Cheat),
+            ("credits @player set 5", "credits set", CommandClass::Cheat),
+            ("research base/pdc_ammo", "research", CommandClass::ReadOnly),
+            (
+                "research unlock base/pdc_ammo",
+                "research unlock",
+                CommandClass::Cheat,
+            ),
+            ("encounters", "encounters", CommandClass::ReadOnly),
+            (
+                "encounter start base/x",
+                "encounter start",
+                CommandClass::Cheat,
+            ),
+            ("cheats status", "cheats status", CommandClass::ReadOnly),
+            ("cheats enable", "cheats enable", CommandClass::Cheat),
+            ("bind flight.mine F1", "bind", CommandClass::Setting),
+            (
+                "bind reset flight.mine",
+                "bind reset",
+                CommandClass::Setting,
+            ),
+            ("scenario", "scenario", CommandClass::ReadOnly),
+            ("scenario load x", "scenario load", CommandClass::Utility),
+        ] {
+            let CommandOutcome::Invoke(invocation) = resolve_command_line(line, specs) else {
+                panic!("`{line}` dispatches");
+            };
+            assert_eq!((invocation.name, invocation.class), (name, class), "{line}");
+        }
+    }
+
+    /// No retired line runs: each one is an error, not a new command that
+    /// reads its words differently.
+    #[test]
+    fn a_retired_line_is_an_error() {
+        let specs = command_shell_specs();
+        for line in [
+            "item give @player HullPlate 12",
+            "credits give @player 5",
+            "credits set @player 5",
+            "ammo refill @player",
+            "ammo refill section @player turret_port",
+            "ammo infinite @player on",
+            "encounter",
+            "encounter base/distress_call",
+            "variable gates_cleared",
+            "commands readonly",
+        ] {
+            match resolve_command_line(line, specs) {
+                CommandOutcome::Answer(result) => {
+                    assert_eq!(result.status, CommandStatus::Error, "{line}");
+                }
+                CommandOutcome::Invoke(invocation) => {
+                    panic!("`{line}` ran as `{}`", invocation.name)
+                }
+            }
+        }
     }
 
     /// `help` alone has to teach the shell, not just name it: the catalog, and
@@ -1245,12 +1381,12 @@ mod tests {
                 spec.name,
             );
         }
-        for class in CommandClass::ALL {
+        for group in CommandGroupType::ALL {
             assert!(
                 text.iter()
-                    .any(|row| row.starts_with(&class.label().to_uppercase())),
-                "help does not head the {} class",
-                class.label(),
+                    .any(|row| row.starts_with(&group.label().to_uppercase())),
+                "help does not head the {} group",
+                group.label(),
             );
         }
         assert!(text.iter().any(|row| row.contains("Tab")), "help names Tab");
@@ -1281,24 +1417,25 @@ mod tests {
     fn every_catalogued_command_parses_back_to_its_own_class() {
         let specs = command_shell_specs();
         for spec in COMMAND_CATALOG {
-            // The usage line with its placeholders stripped down to the name
-            // plus one dummy word per required argument.
-            let args = match spec.arity {
-                CommandArity::None | CommandArity::UpTo(_) => 0,
-                CommandArity::Between(min, _) => min,
-            };
-            let mut line = spec.name.to_string();
-            for index in 0..args {
-                line.push_str(&format!(" arg{index}"));
-            }
+            // The form with a dummy word in each required argument.
+            let line: Vec<&str> = spec
+                .form
+                .iter()
+                .filter_map(|word| match word {
+                    CommandWord::Word(word) => Some(*word),
+                    CommandWord::Need(_) => Some("x"),
+                    CommandWord::May(_) | CommandWord::Rest(_) => None,
+                })
+                .collect();
+            let line = line.join(" ");
             match resolve_command_line(&line, specs) {
                 CommandOutcome::Invoke(invocation) => {
                     assert_eq!(invocation.name, spec.name);
                     assert_eq!(invocation.class, spec.class, "{}", spec.name);
                 }
-                // `help` and `commands` answer from the catalog itself.
+                // These answer from the catalog itself.
                 CommandOutcome::Answer(result) => assert!(
-                    matches!(spec.name, "help" | "commands"),
+                    matches!(spec.name, "help" | "commands" | "version"),
                     "{} answered instead of dispatching: {result:?}",
                     spec.name,
                 ),
@@ -1306,11 +1443,11 @@ mod tests {
         }
     }
 
-    /// Help and completion derive from the catalog, so every command has a
-    /// usage block naming its class - there is no command the shell can run and
-    /// cannot document.
+    /// Help derives from the catalog, so every command has a usage block, and a
+    /// cheat is tagged in it and in the listing - and nothing else is.
     #[test]
-    fn every_command_documents_its_usage_class_and_arguments() {
+    fn every_command_documents_its_usage_and_only_cheats_are_tagged() {
+        let listing = command_list_rows(None);
         for spec in COMMAND_CATALOG {
             let rows = usage_rows(spec.name);
             let text: Vec<&str> = rows.iter().map(|row| row.text.as_str()).collect();
@@ -1319,30 +1456,22 @@ mod tests {
                 "{} prints its usage",
                 spec.name
             );
-            assert!(
-                text.iter()
-                    .any(|row| row.starts_with("Class: ") && row.contains(spec.class.label())),
-                "{} names its class",
-                spec.name
-            );
-            assert!(
-                text.iter().any(|row| row.starts_with("Arguments: ")),
-                "{} names its arguments",
-                spec.name
-            );
+            let cheat = spec.class == CommandClass::Cheat;
+            let title = command_block(spec).remove(0).text;
+            assert_eq!(title.contains(CHEAT_TAG), cheat, "{title}");
+            let listed = listing
+                .iter()
+                .find(|row| row.text.starts_with(&format!("  {} ", spec.usage)))
+                .unwrap_or_else(|| panic!("{} is not listed", spec.usage));
+            assert_eq!(listed.text.contains(CHEAT_TAG), cheat, "{}", listed.text);
             assert!(
                 !spec.examples.is_empty(),
                 "{} carries at least one example",
                 spec.name
             );
-            assert!(
-                spec.usage.starts_with(spec.name),
-                "{} usage line starts with its own name",
-                spec.name
-            );
         }
         // The listing covers the whole catalog and nothing else.
-        let listed = command_list_rows(None)
+        let listed = listing
             .into_iter()
             .filter(|row| row.text.starts_with("  ") && !row.text.starts_with("  Type"))
             .count();
@@ -1366,62 +1495,53 @@ mod tests {
         );
     }
 
-    /// The longest registered name wins, so the three-word ammo command is not
-    /// swallowed by the two-word one, and `bind reset` is not a rebind of an
-    /// action called `reset`.
+    /// A noun alone lists what it could have been instead of dead-ending on
+    /// "command not found", and `help` on it explains every one of them.
     #[test]
-    fn multiword_commands_resolve_to_the_longest_match() {
+    fn a_noun_alone_lists_its_commands() {
         let specs = command_shell_specs();
-        let invoke = |line: &str| match resolve_command_line(line, specs) {
-            CommandOutcome::Invoke(invocation) => invocation,
-            other => panic!("{line} did not dispatch: {other:?}"),
+        let answer = |line: &str| match resolve_command_line(line, specs) {
+            CommandOutcome::Answer(result) => result,
+            CommandOutcome::Invoke(_) => panic!("`{line}` is not a runnable command"),
         };
-        assert_eq!(
-            invoke("ammo refill section player_spaceship PDC-1").name,
-            "ammo refill section"
-        );
-        assert_eq!(invoke("ammo refill player_spaceship").name, "ammo refill");
-        assert_eq!(invoke("bind reset interface_toggle").name, "bind reset");
-        let bind = invoke("bind interface_toggle F1");
-        assert_eq!(bind.name, "bind");
-        assert_eq!(bind.args, ["interface_toggle", "F1"]);
+        let usages = [
+            "ammo <ship> refill [section]",
+            "ammo <ship> infinite <on|off>",
+        ];
+        for (line, status) in [
+            ("ammo", CommandStatus::Error),
+            ("help ammo", CommandStatus::Ok),
+            ("ammo help", CommandStatus::Ok),
+        ] {
+            let result = answer(line);
+            assert_eq!(result.status, status, "{line}");
+            for usage in usages {
+                assert!(
+                    result.rows.iter().any(|row| row.text.contains(usage)),
+                    "`{line}` does not print `{usage}`",
+                );
+            }
+        }
     }
 
-    /// An incomplete parent word lists what it could have been instead of
-    /// dead-ending on "command not found".
-    #[test]
-    fn an_incomplete_command_lists_its_subcommands() {
-        let specs = command_shell_specs();
-        let CommandOutcome::Answer(result) = resolve_command_line("ammo", specs) else {
-            panic!("`ammo` is not a runnable command");
-        };
-        assert_eq!(result.status, CommandStatus::Error);
-        let text: Vec<&str> = result.rows.iter().map(|row| row.text.as_str()).collect();
-        assert!(text.iter().any(|row| row.contains("incomplete command")));
-        assert!(text.iter().any(|row| row.contains("ammo infinite")));
-        assert!(text.iter().any(|row| row.contains("ammo refill section")));
-    }
-
-    /// `commands cheat` lists the cheats and nothing else; an unknown class
+    /// `commands cheat` lists the cheats and nothing else; an unknown group
     /// names the ones that exist rather than printing an empty list.
     #[test]
-    fn commands_filters_by_class_and_refuses_an_unknown_one() {
+    fn commands_filters_by_group_and_refuses_an_unknown_one() {
         let specs = command_shell_specs();
         let CommandOutcome::Answer(cheats) = resolve_command_line("commands cheat", specs) else {
             panic!("`commands` answers from the catalog");
         };
         assert_eq!(cheats.status, CommandStatus::Ok);
-        for row in &cheats.rows {
-            let trimmed = row.text.trim_start();
-            if let Some(spec) = COMMAND_CATALOG
+        for spec in COMMAND_CATALOG {
+            let listed = cheats
+                .rows
                 .iter()
-                .find(|spec| trimmed.starts_with(spec.usage))
-            {
-                assert_eq!(spec.class, CommandClass::Cheat, "{}", spec.name);
-            }
+                .any(|row| row.text.starts_with(&format!("  {} ", spec.usage)));
+            assert_eq!(listed, spec.class == CommandClass::Cheat, "{}", spec.name);
         }
         let CommandOutcome::Answer(bad) = resolve_command_line("commands nonsense", specs) else {
-            panic!("an unknown class is answered, not dispatched");
+            panic!("an unknown group is answered, not dispatched");
         };
         assert_eq!(bad.status, CommandStatus::Error);
         assert!(bad.detail.contains("cheat"), "{}", bad.detail);
@@ -1469,7 +1589,8 @@ pub mod prelude {
     pub use super::{
         command_intro_rows, command_list_rows, command_registry_count, command_shell_specs,
         command_spec, resolve_command_line, usage_rows, CommandChannel, CommandClass, CommandError,
-        CommandOutcome, CommandResult, CommandSource, CommandSpec, CommandStatus, COMMAND_CATALOG,
+        CommandGroupType, CommandOutcome, CommandResult, CommandSource, CommandSpec, CommandStatus,
+        COMMAND_CATALOG,
     };
 }
 

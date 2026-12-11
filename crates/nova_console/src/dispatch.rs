@@ -1,7 +1,7 @@
 //! Routing one parsed command to the thing that runs it.
 //!
 //! [`resolve_command_line`](nova_command::prelude::resolve_command_line) has already
-//! matched the name, checked the arity and answered everything the catalog
+//! matched the command and answered everything the catalog
 //! alone could answer. What arrives here is a [`CommandInvocation`]: a catalog
 //! name, its class, and the argument words. One `match` on the name is the
 //! whole routing table, and it is exhaustive against the catalog by test.
@@ -23,7 +23,9 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
             return refusal;
         }
     }
-    let arg = |at: usize| invocation.args.get(at).map(String::as_str).unwrap_or("");
+    let given = |at: usize| invocation.args.get(at).map(String::as_str);
+    // A required argument: the matcher dispatches no line without one.
+    let arg = |at: usize| given(at).unwrap_or("");
     match invocation.name {
         // Utility. `clear` and `close` are shell control: the dispatcher
         // reports them and the front end acts, because only it has a screen.
@@ -36,32 +38,40 @@ pub fn execute(world: &mut World, invocation: &CommandInvocation) -> CommandResu
         "scenario" => inspect::scenario(world),
         "ships" => inspect::ships(world),
         "ship" => answered(inspect::ship(world, arg(0))),
-        "sections" => answered(inspect::sections(world, arg(0))),
+        "stations" => inspect::stations(world),
+        "station" => answered(inspect::station(world, arg(0))),
+        "sections" => answered(inspect::sections(world, given(0))),
         "section" => answered(inspect::section(world, arg(0), arg(1))),
+        "inventory" => answered(inspect::inventory(world, given(0))),
+        "credits" => answered(inspect::credits(world, given(0))),
+        "research" => inspect::research(world, given(0)),
+        "where" => answered(inspect::position(world, given(0))),
         "objectives" => inspect::objectives(world),
         "log" => inspect::log(world),
-        "variables" => inspect::variables(world),
-        "variable" => inspect::variable(world, arg(0)),
-        "bindings" => inspect::bindings(world, invocation.args.first().map(String::as_str)),
+        "variables" => inspect::variables(world, given(0)),
+        "bindings" => inspect::bindings(world, given(0)),
         "settings" => settings::settings(world),
+        "encounters" => inspect::encounters(world),
         "cheats status" => inspect::cheats_status(world),
 
         // Setting.
-        "graphics" => settings::graphics(world, invocation.args.first().map(String::as_str)),
+        "graphics" => settings::graphics(world, given(0)),
         "volume" => settings::volume(world, &invocation.args),
-        "window" => settings::window(world, invocation.args.first().map(String::as_str)),
+        "window" => settings::window(world, given(0)),
         "bind" => settings::bind(world, arg(0), arg(1)),
         "bind reset" => settings::bind_reset(world, arg(0)),
 
         // Cheat.
         "cheats enable" => cheats::enable(world),
-        "ammo infinite" => answered(cheats::ammo_infinite(world, arg(0), arg(1))),
-        "ammo refill" => answered(cheats::ammo_refill(world, arg(0))),
-        "ammo refill section" => answered(cheats::ammo_refill_section(world, arg(0), arg(1))),
-        "item give" => answered(cheats::item_give(world, arg(0), arg(1), arg(2))),
-        "credits give" => answered(cheats::credits_give(world, arg(0), arg(1))),
+        "give" => answered(cheats::give(world, arg(0), arg(1), given(2))),
+        "take" => answered(cheats::take(world, arg(0), arg(1), given(2))),
+        "credits add" => answered(cheats::credits_add(world, arg(0), arg(1))),
         "credits set" => answered(cheats::credits_set(world, arg(0), arg(1))),
-        "encounter" => cheats::encounter(world, invocation.args.first().map(String::as_str)),
+        "ammo refill" => answered(cheats::ammo_refill(world, arg(0), given(1))),
+        "ammo infinite" => answered(cheats::ammo_infinite(world, arg(0), arg(1))),
+        "rcs refill" => answered(cheats::rcs_refill(world, arg(0))),
+        "research unlock" => cheats::research_unlock(world, arg(0)),
+        "encounter start" => cheats::encounter_start(world, arg(0)),
 
         name => CommandResult::error(
             name,
@@ -93,9 +103,9 @@ mod tests {
             .resource_mut::<nova_gameplay::prelude::RunCheats>()
             .arm();
         for spec in COMMAND_CATALOG {
-            // `help` and `commands` are answered by the parser and never reach
-            // the dispatcher.
-            if matches!(spec.name, "help" | "commands") {
+            // These are answered by the parser and never reach the
+            // dispatcher.
+            if matches!(spec.name, "help" | "commands" | "version") {
                 continue;
             }
             let result = execute(

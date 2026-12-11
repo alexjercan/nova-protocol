@@ -960,6 +960,36 @@ impl PlayerResearch {
         self.queue = queue;
     }
 
+    /// Finish `node` and every node it needs, spending no packs, and return
+    /// the ones that were not held, in tree order.
+    ///
+    /// A finished node leaves the queue and drops its kept units, so the
+    /// research stays one [`Self::fault`] passes. A held node gains no level
+    /// and a grant stays a grant. `node` must be in `tree`.
+    pub fn unlock(
+        &mut self,
+        tree: &GameResearchTree,
+        node: &ResearchNodeDesignId,
+    ) -> Vec<ResearchNodeDesignId> {
+        let needed = tree.closure(node);
+        let unlocked: Vec<ResearchNodeDesignId> = tree
+            .iter()
+            .map(|node| &node.id)
+            .filter(|id| needed.contains(*id) && !self.holds(id))
+            .cloned()
+            .collect();
+        self.units.retain(|id, _| !unlocked.contains(id));
+        let queue = self
+            .queue
+            .iter()
+            .filter(|id| !unlocked.contains(id))
+            .cloned()
+            .collect();
+        self.set_queue(queue);
+        self.done.extend(unlocked.iter().cloned());
+        unlocked
+    }
+
     /// The first fault of this research against `tree`: a grant of an
     /// unknown or done node; a done set with an unknown node, a node whose
     /// need is neither done nor granted, or no root; levels of a node that
@@ -2525,6 +2555,60 @@ mod tests {
             "the second unit pays the last pack; the rest of the jump is paused"
         );
         assert_eq!((hold.count(&pack), research.settled_at), (0, 10.0));
+    }
+
+    #[test]
+    fn an_unlock_finishes_every_need_and_leaves_the_queue_and_grants_sound() {
+        let needs = |id: &str, needs: &[&str], repeats: bool| ResearchNodeDesign {
+            needs: needs.iter().map(|id| (*id).into()).collect(),
+            ..node(id, repeats, Vec::new())
+        };
+        let root = ResearchNodeDesign {
+            needs: Vec::new(),
+            units: 0,
+            unit_secs: 0.0,
+            packs: BTreeMap::new(),
+            ..node(
+                "base/t1_core",
+                false,
+                vec![ResearchEffectType::ResearchTier(CraftTierType::T1)],
+            )
+        };
+        let tree = GameResearchTree::new([
+            root,
+            needs("base/a", &["base/t1_core"], false),
+            needs("base/b", &["base/a"], false),
+            needs("base/c", &["base/a", "base/b"], true),
+            needs("base/d", &["base/t1_core"], false),
+            needs("base/e", &["base/a"], false),
+        ]);
+        let mut research = PlayerResearch::new(&tree, &["base/b".into()]);
+        research.queue = vec!["base/a".into(), "base/d".into(), "base/e".into()];
+        research.units = [("base/a".into(), 3), ("base/d".into(), 4)].into();
+        research.banked_seconds = 0.5;
+        assert_eq!(research.fault(&tree), None);
+
+        // The granted need stays granted; the need behind it still comes.
+        let unlocked = research.unlock(&tree, &"base/c".into());
+        assert_eq!(unlocked, ["base/a".into(), "base/c".into()]);
+        assert_eq!(research.fault(&tree), None);
+        assert_eq!(research.done, ids(&["base/t1_core", "base/a", "base/c"]));
+        assert_eq!(research.granted, ids(&["base/b"]));
+        assert_eq!(research.queue, ["base/d".into(), "base/e".into()]);
+        assert_eq!(research.units, [("base/d".into(), 4)].into());
+        assert_eq!(research.banked_seconds, 0.0, "the head changed");
+
+        // A held node gains no level, even one that repeats.
+        research.banked_seconds = 0.5;
+        let before = research.clone();
+        assert!(research.unlock(&tree, &"base/c".into()).is_empty());
+        assert_eq!(research, before);
+
+        // The running head keeps its time when it stays the head.
+        assert_eq!(research.unlock(&tree, &"base/e".into()), ["base/e".into()]);
+        assert_eq!(research.queue, ["base/d".into()]);
+        assert_eq!(research.banked_seconds, 0.5);
+        assert_eq!(research.fault(&tree), None);
     }
 
     #[test]

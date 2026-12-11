@@ -123,8 +123,8 @@ pub fn volume(world: &mut World, args: &[String]) -> CommandResult {
     changed("volume", format!("{channel} is {wanted:.2}"))
 }
 
-/// `bind <action> <source>`.
-pub fn bind(world: &mut World, action: &str, source: &str) -> CommandResult {
+/// `bind <action> <input>`. `wire` is the qualified action name.
+pub fn bind(world: &mut World, wire: &str, source: &str) -> CommandResult {
     let Some(wanted) = InputSource::parse(source) else {
         return CommandResult::error(
             "bind",
@@ -135,16 +135,17 @@ pub fn bind(world: &mut World, action: &str, source: &str) -> CommandResult {
     let Some(mut table) = world.get_resource_mut::<InputBindings>() else {
         return CommandResult::error("bind", Some(CLASS), "no input registry is loaded");
     };
-    let Some(current) = table.get(action).map(ActionBinding::spec) else {
+    let Some(found) = table.by_wire_name(wire) else {
         return CommandResult::error(
             "bind",
             Some(CLASS),
-            format!("bind: no action named '{action}'"),
+            format!("bind: no action named '{wire}'"),
         );
     };
+    let (action, current) = (found.name, found.spec());
     // A source belongs to the column of its own device, and the other column
-    // is kept: the shared rule every rebind surface keeps, so `bind fire
-    // pad:south` moves the pad half and leaves the key alone.
+    // is kept: the shared rule every rebind surface keeps, so a pad
+    // source moves the pad half and leaves the key alone.
     let spec = current.captured(wanted);
     // A source another live action already answers on is refused HERE. Nothing
     // in this crate writes the store - `nova_menu` persists on change - so an
@@ -160,34 +161,34 @@ pub fn bind(world: &mut World, action: &str, source: &str) -> CommandResult {
         return CommandResult::refused(
             "bind",
             CLASS,
-            format!("bind: {reason}; see `bindings {action}`"),
+            format!("bind: {reason}; see `bindings {wire}`"),
         );
     }
-    let display = binding_line(world, action);
-    changed("bind", format!("{action} is {display}"))
+    let display = binding_line(world, wire);
+    changed("bind", format!("{wire} is {display}"))
 }
 
-/// `bind reset <action>`.
-pub fn bind_reset(world: &mut World, action: &str) -> CommandResult {
+/// `bind reset <action>`. `wire` is the qualified action name.
+pub fn bind_reset(world: &mut World, wire: &str) -> CommandResult {
     let Some(mut table) = world.get_resource_mut::<InputBindings>() else {
         return CommandResult::error("bind reset", Some(CLASS), "no input registry is loaded");
     };
-    if table.get(action).is_none() {
+    let Some(action) = table.by_wire_name(wire).map(|action| action.name) else {
         return CommandResult::error(
             "bind reset",
             Some(CLASS),
-            format!("bind reset: no action named '{action}'"),
+            format!("bind reset: no action named '{wire}'"),
         );
-    }
+    };
     if !table.reset(action) {
         return CommandResult::refused(
             "bind reset",
             CLASS,
-            format!("bind reset: '{action}' would not take its own default"),
+            format!("bind reset: '{wire}' would not take its own default"),
         );
     }
-    let display = binding_line(world, action);
-    changed("bind reset", format!("{action} is {display}"))
+    let display = binding_line(world, wire);
+    changed("bind reset", format!("{wire} is {display}"))
 }
 
 /// `settings`: every setting a command can read, in one block.
@@ -258,10 +259,10 @@ fn write_channel(world: &mut World, channel: &str, value: f32) {
 }
 
 /// What one action reads as now, both columns.
-fn binding_line(world: &World, action: &str) -> String {
+fn binding_line(world: &World, wire: &str) -> String {
     world
         .get_resource::<InputBindings>()
-        .and_then(|table| table.get(action))
+        .and_then(|table| table.by_wire_name(wire))
         .map(|action| {
             format!(
                 "{} / {}",
@@ -324,8 +325,13 @@ mod tests {
     #[test]
     fn a_bind_lands_in_the_column_of_its_own_device() {
         let mut world = bound();
-        let result = bind(&mut world, "fire", "K");
+        let result = bind(&mut world, "weapons.fire", "K");
         assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
+        assert!(
+            result.detail.starts_with("weapons.fire is K"),
+            "{}",
+            result.detail
+        );
         let table = world.resource::<InputBindings>();
         let action = table.get("fire").expect("the action stays registered");
         assert_eq!(action.keyboard, vec![InputSource::parse("K").unwrap()]);
@@ -335,7 +341,15 @@ mod tests {
             "a keyboard bind kept the pad column"
         );
 
-        let result = bind(&mut world, "fire", "pad:east");
+        // A bare name, and the name under another group, are no action.
+        for wrong in ["fire", "flight.fire"] {
+            let result = bind(&mut world, wrong, "J");
+            assert_eq!(result.status, CommandStatus::Error, "{wrong}");
+            let result = bind_reset(&mut world, wrong);
+            assert_eq!(result.status, CommandStatus::Error, "{wrong}");
+        }
+
+        let result = bind(&mut world, "weapons.fire", "pad:east");
         assert_eq!(result.status, CommandStatus::Ok, "{}", result.detail);
         let action = world
             .resource::<InputBindings>()
@@ -368,7 +382,7 @@ mod tests {
                 .keyboard([InputSource::parse("W").expect("W is bindable")]),
         ]));
 
-        let result = bind(&mut world, "fire", "W");
+        let result = bind(&mut world, "weapons.fire", "W");
 
         assert_eq!(result.status, CommandStatus::Refused, "{}", result.detail);
         assert!(
