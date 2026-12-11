@@ -1275,6 +1275,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             step("Iron plate", Material, 23, "Hull plate", Repair, 23, 92),
         ]
     );
+    assert_eq!(card.secs, Some(218.0));
     let Some(RawView { rows, .. }) = card.raw else {
         panic!("the market covers the ore");
     };
@@ -1403,9 +1404,11 @@ fn the_raw_rows_run_from_the_base_items_to_the_crafted_item_last() {
 }
 
 /// Owner, 2026-12-01: at 0 / 0 the Raw table still shows what one craft
-/// takes, in craft order, and the chain shows every step of it. One iron
-/// ore aboard covers half the plate's ore: the ore row needs 2, reads 1
-/// from Storage and the 1 nothing covers under Missing, in the danger tone.
+/// takes, in craft order, and the chain shows every step of it. Owner,
+/// 2026-12-12: a chain that cannot run is not shown as one that can, so it
+/// has no Total time, as it has no Cost. One iron ore aboard covers half the
+/// plate's ore: the ore row needs 2, reads 1 from Storage and the 1 nothing
+/// covers under Missing, in the danger tone.
 #[test]
 fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger() {
     let mut app = craft_app();
@@ -1453,6 +1456,10 @@ fn at_zero_of_zero_the_raw_table_shows_one_craft_with_the_short_counts_in_danger
             row(["Hull plate", "1", "-", "1", "-"], false),
         ]
     );
+    // Every step stays, but a chain that cannot run has no Total time.
     let card = app.world().resource::<CraftRuntime>().view.card.clone();
-    assert_eq!(card.flatten().map(|card| card.chain.len()), Some(2));
+    assert_eq!(
+        card.flatten().map(|card| (card.chain.len(), card.secs)),
+        Some((2, None))
+    );
 }

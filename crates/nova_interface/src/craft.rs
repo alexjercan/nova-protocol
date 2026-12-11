@@ -31,15 +31,19 @@
 //!   head box, as the item detail draws it
 //!   ([`spawn_item_head`]: icon, name, the crafting ship, category tag,
 //!   Weight each, Ref price and the description); then the Craft action box:
-//!   the amount row (field, "/ most", meter, Max) with Craft, Total time and
-//!   Cost (each non-zero part of fees and buys, red while Craft cannot
-//!   queue it and it is above 0, `-` while a unit is short) while the craft
-//!   can charge credits ([`charges`]); then the step chain and the Raw
-//!   table.
+//!   the amount row (field, "/ most", meter, Max) with Craft, Total time
+//!   (`-` while a unit is short) and Cost (each non-zero part of fees and
+//!   buys, red while Craft cannot queue it and it is above 0, `-` while a
+//!   unit is short) while the craft can charge credits ([`charges`]); then
+//!   the step chain and the Raw table.
 //!   The chain is one row per step [`plan_craft`] queues, in run order like
 //!   the Raw table: the first step on top, the asked step last. A row shows
-//!   what the step uses, its time on the arrow, what it makes, each as the
-//!   count for the batches. The Raw table runs in craft order: each input
+//!   what the step uses, its time on the arrow, what it makes, each a line
+//!   `N x Name` with the count for the step's batches ([`recipe_plan`]). A
+//!   step says nothing of where its inputs come from: the plan counts that
+//!   per item over the whole chain, in the Raw table. The Hull panes keep
+//!   the tile chain ([`spawn_steps_and_raw`]).
+//!   The Raw table runs in craft order: each input
 //!   no step makes, then each made input in the order its step runs, then
 //!   the item the craft asks for, last. A row shows the units the craft
 //!   takes, not what a stock holds: Need, then Storage (the hull less what
@@ -625,8 +629,10 @@ pub(crate) struct CardView {
     /// Where the inputs come from and the asked item; `None` while
     /// [`plan_craft_short`] refuses too.
     raw: Option<RawView>,
-    /// Game seconds the chain runs.
-    secs: f32,
+    /// Game seconds the chain runs; `None` while a unit is short or no plan
+    /// runs here, so Total time reads `-`, as the Cost does: a chain that
+    /// cannot run has no time.
+    secs: Option<f32>,
     /// The fees and the buys of a plan that prices every unit; `None` while
     /// a unit is short or no plan runs here, so the Cost reads `-`.
     cost: Option<(u64, u64)>,
@@ -1584,14 +1590,9 @@ pub(crate) fn card_view(
         Some(plan) => {
             let (chain, raw) = plan_rows(plan, &asks, recipes, items, site);
             let cost = priced(plan).then_some((plan.fee_cr, plan.buy_cr));
-            (chain, Some(raw), plan.secs, cost)
+            (chain, Some(raw), priced(plan).then_some(plan.secs), cost)
         }
-        None => (
-            vec![chain_step(recipe, items, batches)],
-            None,
-            recipe.duration_secs * batches as f32,
-            None,
-        ),
+        None => (vec![chain_step(recipe, items, batches)], None, None, None),
     };
     let charges = match &plan {
         Some(plan) => charges(plan),
@@ -2193,6 +2194,39 @@ fn step_tiles(step: &ChainStepView, icons: &InterfaceIcons) -> RecipeChainStep {
     }
 }
 
+/// The lines of one chain row, for a [`recipe_plan`].
+fn plan_step(step: &ChainStepView, icons: &InterfaceIcons) -> RecipePlanStep {
+    let (name, category, count) = &step.out;
+    RecipePlanStep {
+        needs: step
+            .ins
+            .iter()
+            .map(|(name, category, count)| {
+                icons.recipe_need(name, *category, *count, RecipeTallyType::Count)
+            })
+            .collect(),
+        over: format!("{} s", step.secs),
+        out: icons.recipe_need(name, *category, *count, RecipeTallyType::Count),
+    }
+}
+
+/// Spawn the Craft panel's step chain as a [`recipe_plan`], one row per
+/// step in run order, then the Raw table ([`spawn_raw`]).
+fn spawn_plan_and_raw(
+    block: &mut ChildSpawnerCommands,
+    chain: &[ChainStepView],
+    raw: Option<&RawView>,
+    icons: &InterfaceIcons,
+) {
+    block.spawn((
+        Name::new(CRAFT_CHAIN),
+        recipe_plan(chain.iter().map(|step| plan_step(step, icons)).collect()),
+    ));
+    if let Some(raw) = raw {
+        spawn_raw(block, raw, icons);
+    }
+}
+
 /// Spawn a step chain, one row per step; then the Raw table under its
 /// head, its rows in [`RawView`] order. A row reads the units it takes
 /// (Need), then where they come from: Storage, Ships, made by a step
@@ -2220,9 +2254,14 @@ pub(crate) fn spawn_steps_and_raw(
             recipe_chain(chain.iter().map(|step| step_tiles(step, icons)).collect()),
         ));
     }
-    let Some(raw) = raw else {
-        return;
-    };
+    if let Some(raw) = raw {
+        spawn_raw(block, raw, icons);
+    }
+}
+
+/// Spawn the Raw table under a divider and its head, its rows in
+/// [`RawView`] order, as [`spawn_steps_and_raw`] tells.
+fn spawn_raw(block: &mut ChildSpawnerCommands, raw: &RawView, icons: &InterfaceIcons) {
     block.spawn(divider());
     block.spawn(block_header("Raw", ""));
     // One line of a row: at least a one-line row's height inside its border.
@@ -2649,7 +2688,7 @@ pub(crate) fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
 /// Spawn the Craft action box's figures under its amount row: while the
 /// craft can charge credits, Cost (the fees and the buys, red while Craft
 /// cannot queue them and they are above 0; `-` while a unit is short), then
-/// Total time.
+/// Total time (`-` while a unit is short).
 fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
     if card.charges {
         spawn_kv(
@@ -2661,11 +2700,12 @@ fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
             ),
         );
     }
-    spawn_kv(
-        foot,
-        "Total time",
-        text(duration_text(card.secs), TextRole::Value),
-    );
+    let (time, tone) = match card.secs {
+        Some(secs) => (duration_text(secs), TextRole::Value.tone()),
+        None => ("-".to_string(), UiColorType::TextSecondary),
+    };
+    let time = text_toned(time, TextRole::Value, tone);
+    spawn_kv(foot, "Total time", time);
 }
 
 /// The Cost figure of `cost`, the fees and the buys: red while the action
@@ -2865,7 +2905,7 @@ pub(crate) fn update_craft_view(
             commands.entity(entity).despawn_children();
             if let Some(card) = &card {
                 commands.entity(entity).with_children(|block| {
-                    spawn_steps_and_raw(block, &card.chain, card.raw.as_ref(), &icons);
+                    spawn_plan_and_raw(block, &card.chain, card.raw.as_ref(), &icons);
                 });
             }
         }
