@@ -778,6 +778,7 @@ fn need(
         need,
         tally: RecipeTallyType::Have(have),
         bought: false,
+        card: None,
     }
 }
 

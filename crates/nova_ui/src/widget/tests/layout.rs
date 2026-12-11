@@ -277,6 +277,7 @@ fn a_recipe_card_keeps_its_height_with_or_without_an_under_line() {
             need: 2,
             tally: RecipeTallyType::Have(9),
             bought: false,
+            card: None,
         }],
         over: "40 s".to_string(),
         under: under.to_string(),

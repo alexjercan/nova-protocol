@@ -119,6 +119,7 @@ impl InterfaceIcons {
             need,
             tally,
             bought: false,
+            card: None,
         }
     }
 

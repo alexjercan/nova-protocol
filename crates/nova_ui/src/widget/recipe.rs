@@ -13,10 +13,11 @@
 //! Its tooltip lists `Have`, then `Queued`, `Craft` and `Missing`, each of
 //! the last three only above zero; short past them it draws red. A need the
 //! caller buys ([`RecipeNeed::bought`]) takes the same amber frame and tint;
-//! the caller's Raw table shows how many it buys. The arrow runs
-//! empty while the recipe waits and fills while it runs ([`RecipeArrow`]).
-//! A repair's out tile carries a gain bar: what the part has, and what the
-//! repair adds.
+//! the caller's Raw table shows how many it buys. A need with a
+//! [`RecipeNeed::card`] hovers that item card in place of the tooltip. The
+//! arrow runs empty while the recipe waits and fills while it runs
+//! ([`RecipeArrow`]). A repair's out tile carries a gain bar: what the part
+//! has, and what the repair adds.
 //!
 //! A [`recipe_chain`] is the count-only form: one row per craft step, each
 //! tile reading only `xN`, what the step uses or makes, with the step's time
@@ -28,11 +29,15 @@
 //! The card owns no amount: a caller that makes N puts an
 //! [`amount_row`](super::amount_row) under it, with its confirm verb.
 
-use bevy::prelude::*;
+use bevy::{
+    ecs::{relationship::RelatedSpawner, spawn::SpawnableList},
+    prelude::*,
+};
 
 use super::{
     metrics::TEXT_LABEL, text, TextRole, ThemedBorder, ThemedFill, ThemedImageTint, ThemedRadius,
-    ThemedRoleFill, ThemedSurface, ThemedText, Tooltip, UiPaintType, UiSurfaceType, UiText,
+    ThemedRoleFill, ThemedSurface, ThemedText, Tooltip, TooltipCard, UiPaintType, UiSurfaceType,
+    UiText,
 };
 use crate::theme::{UiColorType, BORDER_W};
 
@@ -92,21 +97,13 @@ pub enum RecipeTallyType {
 /// The second tooltip line of a short count tile.
 const SHORT_TOOLTIP: &str = "Short";
 
-/// A tile's hover: the whole item name, which the tile clips, and `tally`
-/// on a second line. It takes the hover and lets the pointer through to the
+/// A tile's picking: it takes the hover and lets the pointer through to the
 /// scroll under it.
-fn tile_hint(name: &str, tally: Option<String>) -> impl Bundle {
-    let tip = match tally {
-        Some(tally) => format!("{name}\n{tally}"),
-        None => name.to_string(),
-    };
-    (
-        Tooltip(tip),
-        Pickable {
-            should_block_lower: false,
-            is_hoverable: true,
-        },
-    )
+fn tile_pick() -> Pickable {
+    Pickable {
+        should_block_lower: false,
+        is_hoverable: true,
+    }
 }
 
 /// One input of a recipe: an item, how many one run takes, and what the
@@ -126,9 +123,25 @@ pub struct RecipeNeed {
     /// The caller buys some of the need: the tile takes the amber frame and
     /// tint.
     pub bought: bool,
+    /// The item card the tile hovers; `None` hovers the name and the tally.
+    pub card: Option<TooltipCard>,
 }
 
 impl RecipeNeed {
+    /// `need` of the item `card` shows, hovering that card alone: the tally
+    /// colours the count and adds no words.
+    pub fn carded(card: TooltipCard, need: u32, tally: RecipeTallyType) -> Self {
+        Self {
+            name: card.item.name.clone(),
+            icon: card.item.icon.clone(),
+            tone: card.item.tone,
+            need,
+            tally,
+            bought: false,
+            card: Some(card),
+        }
+    }
+
     /// A chain input: `count` of the item, with no held count.
     pub fn count(name: &str, icon: Handle<Image>, tone: UiColorType, count: u32) -> Self {
         Self {
@@ -138,6 +151,7 @@ impl RecipeNeed {
             need: count,
             tally: RecipeTallyType::Count,
             bought: false,
+            card: None,
         }
     }
 
@@ -229,7 +243,8 @@ pub struct RecipeChainStep {
 }
 
 /// A recipe card's arrow and its run. Write `progress` to move the fill;
-/// write the [`RecipeArrowOver`] and [`RecipeArrowUnder`] texts with it.
+/// write the [`RecipeArrowOver`] and [`RecipeArrowUnder`] texts with it. The
+/// arrow of a chain or of a hover never runs and carries none of them.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct RecipeArrow {
     /// The share of the run done, `0..=1`, or `None` while it waits.
@@ -294,20 +309,17 @@ pub fn recipe_card(spec: RecipeSpec) -> impl Bundle {
                 ..default()
             },
             Children::spawn((
-                Spawn(side(
-                    out_label.map(|_| "Needs"),
-                    needs.into_iter().map(need_tile).collect::<Vec<_>>(),
+                Spawn(side(out_label.map(|_| "Needs"), need_tiles(needs))),
+                Spawn((
+                    RecipeArrow { progress },
+                    arrow(
+                        (RecipeArrowOver, RecipeArrowUnder),
+                        over,
+                        under,
+                        if out_label.is_some() { ARROW_DROP } else { 0.0 },
+                    ),
                 )),
-                Spawn(arrow(
-                    over,
-                    under,
-                    progress,
-                    if out_label.is_some() { ARROW_DROP } else { 0.0 },
-                )),
-                Spawn(side(
-                    out_label,
-                    outs.into_iter().map(out_tile).collect::<Vec<_>>(),
-                )),
+                Spawn(side(out_label, SpawnIter(outs.into_iter().map(out_tile)))),
             )),
         ))),
     )
@@ -336,7 +348,7 @@ pub fn recipe_need_tiles(needs: Vec<RecipeNeed>) -> impl Bundle {
                     ..default()
                 },
                 Pickable::IGNORE,
-                Children::spawn(Spawn(need_tile(need))),
+                Children::spawn(need_tiles(vec![need])),
             )
         }))),
     )
@@ -351,11 +363,7 @@ pub fn recipe_chain(steps: Vec<RecipeChainStep>) -> impl Bundle {
         chain_well(),
         Children::spawn(SpawnIter(steps.into_iter().map(
             |RecipeChainStep { needs, over, out }| {
-                chain_row(
-                    needs.into_iter().map(need_tile).collect(),
-                    over,
-                    out_tile(out),
-                )
+                chain_row(need_tiles(needs), over, out_tile(out))
             },
         ))),
     )
@@ -368,10 +376,11 @@ pub(super) fn recipe_hover(step: RecipeChainStep) -> impl Bundle {
     (
         chain_well(),
         Children::spawn(Spawn(chain_row(
-            needs
-                .into_iter()
-                .map(|need| need_face(need, LineBreak::WordOrCharacter))
-                .collect(),
+            SpawnIter(
+                needs
+                    .into_iter()
+                    .map(|need| need_face(need, LineBreak::WordOrCharacter)),
+            ),
             over,
             out_face(out, LineBreak::WordOrCharacter),
         ))),
@@ -397,7 +406,11 @@ fn chain_well() -> impl Bundle {
 }
 
 /// One [`recipe_chain`] row: its inputs, the arrow, its output.
-fn chain_row(needs: Vec<impl Bundle>, over: String, out: impl Bundle) -> impl Bundle {
+fn chain_row(
+    needs: impl SpawnableList<ChildOf> + Send + Sync + 'static,
+    over: String,
+    out: impl Bundle,
+) -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Row,
@@ -409,14 +422,17 @@ fn chain_row(needs: Vec<impl Bundle>, over: String, out: impl Bundle) -> impl Bu
         Pickable::IGNORE,
         Children::spawn((
             Spawn(side(None, needs)),
-            Spawn(arrow(over, String::new(), None, 0.0)),
-            Spawn(side(None, vec![out])),
+            Spawn(arrow(((), ()), over, String::new(), 0.0)),
+            Spawn(side(None, Spawn(out))),
         )),
     )
 }
 
 /// A card side: its dim label, if any, then its tiles, [`SIDE_GAP`] apart.
-fn side<B: Bundle>(label: Option<&str>, tiles: Vec<B>) -> impl Bundle {
+fn side(
+    label: Option<&str>,
+    tiles: impl SpawnableList<ChildOf> + Send + Sync + 'static,
+) -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Column,
@@ -434,7 +450,7 @@ fn side<B: Bundle>(label: Option<&str>, tiles: Vec<B>) -> impl Bundle {
                     TextLayout::new(Justify::Left, LineBreak::NoWrap),
                 )
             })),
-            SpawnIter(tiles.into_iter()),
+            tiles,
         )),
     )
 }
@@ -520,14 +536,29 @@ fn count_span(run: String, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// A need tile: its [`need_face`], and a tooltip that names the item, with
-/// the held count or the shortage under it.
-fn need_tile(need: RecipeNeed) -> impl Bundle {
-    (
-        RecipeNeedTile,
-        tile_hint(&need.name, need_tally(&need)),
-        need_face(need, LineBreak::NoWrap),
-    )
+/// A need tile each: its [`need_face`], hovering its card, else a tooltip
+/// that names the item, with the held count or the shortage under it.
+fn need_tiles(
+    needs: Vec<RecipeNeed>,
+) -> SpawnWith<impl FnOnce(&mut RelatedSpawner<ChildOf>) + Send + Sync + 'static> {
+    SpawnWith(move |tiles: &mut RelatedSpawner<ChildOf>| {
+        for mut need in needs {
+            let card = need.card.take();
+            let tip = match need_tally(&need) {
+                Some(tally) => format!("{}\n{tally}", need.name),
+                None => need.name.clone(),
+            };
+            let mut tile = tiles.spawn((
+                RecipeNeedTile,
+                tile_pick(),
+                need_face(need, LineBreak::NoWrap),
+            ));
+            match card {
+                Some(card) => tile.insert(card),
+                None => tile.insert(Tooltip(tip)),
+            };
+        }
+    })
 }
 
 /// The second tooltip line of a need tile: what the player has of it.
@@ -626,7 +657,8 @@ fn accent_overlay() -> impl Bundle {
 fn out_tile(out: RecipeOut) -> impl Bundle {
     (
         RecipeOutTile,
-        tile_hint(&out.name, None),
+        Tooltip(out.name.clone()),
+        tile_pick(),
         out_face(out, LineBreak::NoWrap),
     )
 }
@@ -701,9 +733,14 @@ fn gain_bar((base, add): (f32, f32)) -> impl Bundle {
 
 /// The arrow column: the text over it, the line with its head and its run
 /// fill, and the dim text under it, `drop` px down from the column's top.
-fn arrow(over: String, under: String, progress: Option<f32>, drop: f32) -> impl Bundle {
+/// The marks go on the two texts.
+fn arrow(
+    (over_mark, under_mark): (impl Bundle, impl Bundle),
+    over: String,
+    under: String,
+    drop: f32,
+) -> impl Bundle {
     (
-        RecipeArrow { progress },
         Node {
             width: px(ARROW_W),
             flex_shrink: 0.0,
@@ -716,7 +753,7 @@ fn arrow(over: String, under: String, progress: Option<f32>, drop: f32) -> impl 
         Pickable::IGNORE,
         Children::spawn((
             Spawn((
-                RecipeArrowOver,
+                over_mark,
                 UiText,
                 Text::new(over),
                 Node {
@@ -777,7 +814,7 @@ fn arrow(over: String, under: String, progress: Option<f32>, drop: f32) -> impl 
                     })),
                 )),
             )),
-            Spawn(under_line(under)),
+            Spawn(under_line(under_mark, under)),
         )),
     )
 }
@@ -786,7 +823,7 @@ fn arrow(over: String, under: String, progress: Option<f32>, drop: f32) -> impl 
 /// blank line of no width beside it holds the row: the card keeps one height
 /// whether the line reads `20 s each`, `of 10 s` or nothing, and a control
 /// under the card never moves.
-fn under_line(under: String) -> impl Bundle {
+fn under_line(mark: impl Bundle, under: String) -> impl Bundle {
     let line = |words: String| {
         (
             UiText,
@@ -816,7 +853,7 @@ fn under_line(under: String) -> impl Bundle {
                 },
             )),
             Spawn((
-                RecipeArrowUnder,
+                mark,
                 line(under),
                 ThemedText::new(UiColorType::TextSecondary),
             )),
@@ -872,6 +909,28 @@ pub(super) fn sync_recipe_arrows(
 mod tests {
     use super::*;
 
+    /// A pane writes its running card's time to every [`RecipeArrow`] it
+    /// shows; a hover over that card keeps its own recipe's time.
+    #[test]
+    fn a_hover_recipe_has_no_arrow_a_running_card_writes() {
+        let mut world = World::new();
+        world.spawn(recipe_hover(RecipeChainStep {
+            needs: Vec::new(),
+            over: "12 s".to_string(),
+            out: RecipeOut::count("Research pack", Handle::default(), UiColorType::Text, 1),
+        }));
+        assert!(world
+            .query::<&Text>()
+            .iter(&world)
+            .any(|text| text.0 == "12 s"));
+        let mut live = world.query_filtered::<(), Or<(
+            With<RecipeArrow>,
+            With<RecipeArrowOver>,
+            With<RecipeArrowUnder>,
+        )>>();
+        assert_eq!(live.iter(&world).count(), 0);
+    }
+
     /// A need is short only when the player has fewer than one run takes:
     /// exactly enough is not short.
     #[test]
@@ -883,6 +942,7 @@ mod tests {
             need,
             tally: RecipeTallyType::Have(have),
             bought: false,
+            card: None,
         };
         assert!(need(1, 0).is_short());
         assert!(!need(2, 2).is_short());
