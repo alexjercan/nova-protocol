@@ -7,7 +7,7 @@
 //! short. A station a civilization sells to its allies only shows a
 //! disabled Buy station beside an `ALLIES ONLY` tag. A click raises a
 //! [`StationBuyCommand`] on the second press: the first arms the buy, a red
-//! Cancel takes Buy's box and a green Confirm stands beside it (see
+//! Cancel takes Buy's box and a green Confirm opens at its left (see
 //! [`DealsRuntime::confirm_buy`]).
 //! [`apply_station_buy_commands`] plans it with [`plan_station_buy`],
 //! charges the price as a `StationBuy` credit change, queues one
@@ -36,6 +36,17 @@ pub const STATION_BUY_CANCEL_BUTTON: &str = "StationBuyCancel";
 /// The width of the box Buy station stands in; Cancel fills it while the
 /// buy is armed, so the second press of a double click lands on Cancel.
 pub(crate) const BUY_BOX_PX: f32 = 96.0;
+
+/// The width of the armed buy's Confirm, and the narrowest its verbs get: in
+/// a pane narrower still they reach left, into the gap beside the pane, so
+/// the window's edge cuts none of them.
+pub(crate) const BUY_CONFIRM_PX: f32 = 64.0;
+
+/// The width of the armed buy's verbs: [`BUY_CONFIRM_PX`], the gap and
+/// [`BUY_BOX_PX`]. Both states of the line take it, or the whole of a
+/// narrower pane, so the line wraps the same way in both and Cancel stands
+/// where Buy station was pressed.
+pub(crate) const BUY_VERBS_PX: f32 = BUY_CONFIRM_PX + metrics::GAP + BUY_BOX_PX;
 
 /// A request to buy the docked station, raised by the Stations pane's Buy
 /// station button.

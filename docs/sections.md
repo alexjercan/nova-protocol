@@ -156,10 +156,10 @@ its cause in the tooltip (`rebuild_refusal`): short credits as `Not enough
 credits` with have and need, no live mate as `No mount`. Short parts keep
 Rebuild ready when their craft plans, as the press starts a job; a craft that
 cannot plan disables it with its own cause. The planner checks parts before
-credits, so the job also waits for the price. The price over the arrow keeps
-its accent ink when short; a short part tile is yellow or red. A part the
-station does not build has no Rebuild. While the
-section's Rebuild job is pending, the card hides Rebuild and its Craft and Raw
+credits, so the job also waits for the price. The price at the left of Rebuild
+is red when only credits are short, and `-` for any other refusal; a short part
+tile is yellow or red. A part the station does not build has no Rebuild. While
+the section's Rebuild job is pending, the card hides Rebuild and its Craft and Raw
 blocks, and each part counts only the job's claim: its held units and the
 queued output it relies on (`CardPlanner::job_queued`), never the station's
 stock. A part the claim leaves short is red with its missing count.

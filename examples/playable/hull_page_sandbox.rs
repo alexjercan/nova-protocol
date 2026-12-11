@@ -32,8 +32,8 @@
 //!    parts table with its type filter and its Preparation column; the Light
 //!    Hull Section reads Ready, a part the station sells reads Buy. Click a
 //!    row: the detail shows its name with the Preparation chip at the right,
-//!    its preview and facts, one verb (Place or Craft), Total time and Cost
-//!    under Craft, and the part's recipe card. To change a fitted part,
+//!    its preview and facts, a price beside one verb (Place or Craft), Total
+//!    time under Craft, and the part's recipe card. To change a fitted part,
 //!    select it, Remove it, then Place the new one on its socket. On Buy the
 //!    bought parts carry a credit tag and a
 //!    Raw table lists them; on Craft and Unavailable a Craft head shows the
@@ -320,16 +320,16 @@ mod smoke {
             hull::prelude::{
                 hull_ghost_aim, hull_view_window_px, HullRuntime, HullViewType, SectionCode,
                 HULL_CRAFT, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
-                HULL_PART_PREVIEW_SCENE, HULL_PROGRESS_PANEL, HULL_QUEUE_PANEL, HULL_REPAIR_CARD,
-                HULL_SECTION_HEAD, HULL_SUMMARY, HULL_VIEW_PREFIX,
+                HULL_PART_PREVIEW_SCENE, HULL_PART_PRICE, HULL_PROGRESS_PANEL, HULL_QUEUE_PANEL,
+                HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY, HULL_VIEW_PREFIX,
             },
             pane::InterfacePaneType,
         },
     };
     use nova_ui::{
         prelude::{
-            Amount, GateTagOf, RecipeArrowOver, RecipeNeedTile, StateChip, TableRow, ThemedBorder,
-            Tooltip, TooltipPanel, VerbGate,
+            Amount, GateTagOf, RecipeNeedTile, StateChip, TableRow, ThemedBorder, Tooltip,
+            TooltipPanel, VerbGate,
         },
         theme::{SelectedUiTheme, UiColorType, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
@@ -1260,11 +1260,13 @@ mod smoke {
         let selection = assert_no_swap_or_against(world);
         // An Unavailable Place has every part covered: nothing to craft.
         let craft_state = card.craft && matches!(state, "Craft" | "Unavailable");
-        let figures = ["Total time", "Cost"].map(|word| said.iter().any(|each| each == word));
         assert_eq!(
-            figures, [craft_state; 2],
-            "hull_page_sandbox: {state} Total time and Cost: {said:?}"
+            said.iter().any(|each| each == "Total time"),
+            craft_state,
+            "hull_page_sandbox: {state} Total time: {said:?}"
         );
+        let price = found(world, detail, HULL_PART_PRICE)
+            .unwrap_or_else(|| panic!("hull_page_sandbox: {state} shows a price: {said:?}"));
         assert!(
             !said.iter().any(|word| {
                 let word = word.to_ascii_lowercase();
@@ -1378,10 +1380,6 @@ mod smoke {
         mark("Size", text_node(world, &nodes, "Size"));
         mark("verb", Some(button));
         mark("Total time", text_node(world, &nodes, "Total time"));
-        mark(
-            "Cost",
-            text_node(world, &nodes, "Cost").filter(|_| craft_state),
-        );
         mark("recipe", Some(recipe));
         mark("Craft", craft_head);
         mark("chain", chain);
@@ -1404,7 +1402,7 @@ mod smoke {
             .iter()
             .skip_while(|word| *word != "Total time")
             .take_while(|_| craft_state)
-            .take(6)
+            .take(2)
             .collect();
         let tiles: Vec<String> = nodes_under(world, recipe)
             .into_iter()
@@ -1415,15 +1413,11 @@ mod smoke {
                     .map(|tip| tip.0.replace('\n', ", "))
             })
             .collect();
-        let over = nodes_under(world, recipe)
-            .into_iter()
-            .find(|&at| world.get::<RecipeArrowOver>(at).is_some())
-            .and_then(|at| world.get::<Text>(at))
-            .map(|text| text.0.clone());
+        let price = world.get::<Text>(price).map(|text| text.0.clone());
         let chain_words = chain.map(|chain| words(world, &nodes_under(world, chain)));
         info!(
             "hull_page_sandbox: PASS {state} card of {name}: {verb} {:?}, {selection}, figures \
-             {figures:?}, tiles {tiles:?}, over {over:?}, tags {tags:?}, chain {chain_words:?}, \
+             {figures:?}, tiles {tiles:?}, price {price:?}, tags {tags:?}, chain {chain_words:?}, \
              Raw {raw:?}; order {tops:?}; {boxes}; detail content minus panel {spare} px; \
              {chips} chips with no hover",
             gate
@@ -1679,18 +1673,15 @@ mod smoke {
         let station = station_void::station_root(world, STATION_ID)
             .expect("hull_page_sandbox: the waystation is up");
         let player = station_void::player_root(world).expect("hull_page_sandbox: a player");
-        let area = named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
-        let shown = nodes_under(world, area)
-            .into_iter()
-            .find(|&at| world.get::<RecipeArrowOver>(at).is_some())
+        let shown = named(world, HULL_PART_PRICE)
             .and_then(|at| world.get::<Text>(at))
             .map(|text| text.0.clone())
-            .expect("hull_page_sandbox: the card shows a price");
+            .expect("hull_page_sandbox: Place shows a price");
         let digits: String = shown.chars().filter(char::is_ascii_digit).collect();
         assert_eq!(
             digits.parse::<u32>().ok(),
             Some(payment.price_cr),
-            "hull_page_sandbox: the card shows the price Place charges: {shown}"
+            "hull_page_sandbox: Place shows the price it charges: {shown}"
         );
         let placing = Placing {
             own: books(world, player),

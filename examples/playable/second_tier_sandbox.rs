@@ -466,13 +466,14 @@ mod smoke {
             hull::{
                 prelude::{
                     HullRuntime, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
+                    HULL_PART_PRICE,
                 },
                 SectionAddCommand,
             },
             pane::InterfacePaneType,
         },
     };
-    use nova_ui::prelude::{RecipeArrowOver, Tooltip};
+    use nova_ui::prelude::Tooltip;
 
     use super::*;
 
@@ -903,25 +904,17 @@ mod smoke {
         )
         .unwrap_or_else(|refusal| panic!("second_tier_sandbox: Place pays {second}: {refusal:?}"));
         let mut names = world.query::<(Entity, &Name)>();
-        let area = names
+        let shown = names
             .iter(world)
-            .find(|(_, name)| name.as_str() == HULL_CRAFT_CARD)
-            .map(|(entity, _)| entity)
-            .expect("second_tier_sandbox: the recipe area");
-        let mut stack = vec![area];
-        let mut shown = None;
-        while let Some(entity) = stack.pop() {
-            if world.get::<RecipeArrowOver>(entity).is_some() {
-                shown = world.get::<Text>(entity).map(|text| text.0.clone());
-            }
-            stack.extend(world.get::<Children>(entity).into_iter().flatten().copied());
-        }
-        let shown = shown.expect("second_tier_sandbox: the card shows a price");
+            .find(|(_, name)| name.as_str() == HULL_PART_PRICE)
+            .and_then(|(entity, _)| world.get::<Text>(entity))
+            .map(|text| text.0.clone())
+            .expect("second_tier_sandbox: Place shows a price");
         let digits: String = shown.chars().filter(char::is_ascii_digit).collect();
         assert_eq!(
             digits.parse::<u32>().ok(),
             Some(payment.price_cr),
-            "second_tier_sandbox: the card shows the price Place charges: {shown}"
+            "second_tier_sandbox: Place shows the price it charges: {shown}"
         );
 
         let (_, old_position, old_rotation, _) = world

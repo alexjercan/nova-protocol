@@ -22,19 +22,21 @@
 //!
 //! 1. its name and type, with its Preparation chip at the right end;
 //! 2. its turning 3D preview and its Size, Mass, Armor and Sockets;
-//! 3. the action slot, one verb by Preparation: Place for Ready, Buy and
-//!    Queued, Craft for Craft and for Unavailable with a short recipe part.
-//!    Unavailable with every part covered has a price that cannot be paid:
-//!    Place, tagged `PRICE`. A part above the site's tier shows Place only,
-//!    tagged `NEEDS T2 REFIT` or `NEEDS T3 REFIT`. A Craft refused for a full hold is tagged
-//!    `CARGO`, for fees the station balance cannot take `PRICE`. Under
-//!    Craft, the Total time and Cost (fees and purchases, red while Craft is
-//!    refused and it is above 0, `-` while a unit is short) of what it
-//!    queues, while its plan has them;
+//! 3. the action slot, one line of a price and one verb by Preparation:
+//!    Place for Ready, Buy and Queued, Craft for Craft and for Unavailable
+//!    with a short recipe part. Unavailable with every part covered has a
+//!    price that cannot be paid: Place, tagged `PRICE`. A part above the
+//!    site's tier shows Place only, tagged `NEEDS T2 REFIT` or
+//!    `NEEDS T3 REFIT`. A Craft refused for a full hold is tagged `CARGO`,
+//!    for fees the station balance cannot take `PRICE`. Place's price is red
+//!    while the ship cannot pay it. Craft's is the fees and purchases of what
+//!    it queues: red while Craft is refused and it is above 0, `-` while a
+//!    unit is short, absent where Craft charges nothing. Under Craft, the
+//!    Total time of what it queues, while its plan has one;
 //! 4. the section's recipe card, with no side labels: each recipe part as
 //!    `xN`, in the danger tone while the hold and the station's stock
-//!    together fall short, and Place's price. While Place buys parts, each
-//!    tile it buys from takes the amber frame;
+//!    together fall short. While Place buys parts, each tile it buys from
+//!    takes the amber frame;
 //! 5. for Buy, the Raw table of the recipe parts: what the hold gives under
 //!    Storage, what Place buys under Buy, headed by the Credits row of the
 //!    whole Place price: the recipe's credits and each bought part at its
@@ -143,6 +145,9 @@ pub const HULL_PART_FILTER_PREFIX: &str = "HullPartFilter-";
 /// The name of the detail panel's recipe area, for driven runs: the section's
 /// recipe card, then Buy's Raw table or the Craft block.
 pub const HULL_CRAFT_CARD: &str = "HullCraftCard";
+/// The name of the detail panel's price, for driven runs: Place's, or what
+/// Craft charges.
+pub const HULL_PART_PRICE: &str = "HullPartPrice";
 /// The name of the detail panel's Craft, for driven runs.
 pub const HULL_CRAFT: &str = "HullCraft";
 /// The name of the side column's In progress panel, for driven runs.
@@ -1167,40 +1172,42 @@ fn spawn_part_detail(
         );
     }
     panel.spawn(block()).with_children(|slot| {
-        slot.spawn(verb_row(RowAlign::End)).with_children(|verbs| {
+        slot.spawn(pay_line()).with_children(|line| {
             // Unavailable with every recipe part covered is a price Place
             // cannot pay: nothing to craft.
             let covered = !row.needs.iter().any(|need| need.4);
             match row.preparation {
                 // Nothing is crafted for a part Place cannot fit here.
-                _ if row.above_tier.is_some() => spawn_place(verbs, row),
+                _ if row.above_tier.is_some() => spawn_place(line, row),
                 PartPreparationType::Ready
                 | PartPreparationType::Buy
-                | PartPreparationType::Queued => spawn_place(verbs, row),
-                PartPreparationType::Unavailable if covered => spawn_place(verbs, row),
+                | PartPreparationType::Queued => spawn_place(line, row),
+                PartPreparationType::Unavailable if covered => spawn_place(line, row),
                 PartPreparationType::Craft | PartPreparationType::Unavailable => {
-                    let gate = detail
-                        .build
-                        .as_ref()
-                        .map_or(VerbGate::Disabled, |build| build.gate.clone());
-                    spawn_craft(verbs, gate, &row.id);
+                    spawn_craft(line, detail.build.as_ref(), &row.id);
                 }
             }
         });
-        if let Some(build) = &detail.build {
-            if let Some(missing) = &build.missing {
-                spawn_craft_totals(slot, missing, build.refusal.is_none());
-            }
+        let missing = detail
+            .build
+            .as_ref()
+            .and_then(|build| build.missing.as_ref());
+        if let Some((secs, _)) = missing.and_then(|missing| missing.totals) {
+            spawn_kv(
+                slot,
+                "Total time",
+                text(duration_text(secs), TextRole::Value),
+            );
         }
     });
     spawn_part_recipe(panel, detail, icons);
 }
 
-/// Spawn Place, ready while [`PartRow::ready`], which puts the part of `row`
-/// in hand and returns to the Sections view. Above the site's tier it is
-/// tagged with the tier it needs. On any other Unavailable row, whose price
-/// cannot be paid, it is tagged `PRICE`.
-fn spawn_place(verbs: &mut ChildSpawnerCommands, row: &PartRow) {
+/// Spawn the price of `row`, then Place, ready while [`PartRow::ready`], which
+/// puts the part in hand and returns to the Sections view. Above the site's
+/// tier it is tagged with the tier it needs. On any other Unavailable row,
+/// whose price cannot be paid, it is tagged `PRICE`.
+fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow) {
     let gate = if let Some(needs) = row.above_tier {
         VerbGate::Tagged(match needs {
             CraftTierType::T1 => unreachable!("every Refit site fits T1"),
@@ -1214,83 +1221,92 @@ fn spawn_place(verbs: &mut ChildSpawnerCommands, row: &PartRow) {
     } else {
         VerbGate::Disabled
     };
+    let (figure, unit, tone) = match row.price_cr {
+        Some(price) if row.short => (cr_digits(price), "cr", UiColorType::Danger),
+        Some(price) => (cr_digits(price), "cr", UiColorType::Text),
+        None => ("-".to_string(), "", UiColorType::TextSecondary),
+    };
+    line.spawn((
+        Name::new(HULL_PART_PRICE),
+        value_unit_toned(figure, unit, tone),
+    ));
     let id = row.id.clone();
-    gated_verb(
-        verbs,
-        "HullPlace".to_string(),
-        ButtonSpec::control("Place").primary(),
-        gate,
-    )
-    .observe(
-        move |activate: On<Activate>,
-              q_gate: Query<&VerbGate>,
-              mut held: ResMut<HeldPart>,
-              mut runtime: ResMut<HullRuntime>,
-              bank: Option<Res<SoundBank<UiSfx>>>,
-              mut commands: Commands| {
-            if q_gate
-                .get(activate.entity)
-                .is_ok_and(|gate| *gate != VerbGate::Ready)
-            {
-                play_menu_deny(&mut commands, bank.as_deref());
-                return;
-            }
-            held.0 = Some(id.clone());
-            runtime.view = HullViewType::Sections;
-            play_menu_select(&mut commands, bank.as_deref());
-        },
-    );
+    line.spawn(pay_verbs()).with_children(|verbs| {
+        gated_verb(
+            verbs,
+            "HullPlace".to_string(),
+            ButtonSpec::control("Place").primary(),
+            gate,
+        )
+        .observe(
+            move |activate: On<Activate>,
+                  q_gate: Query<&VerbGate>,
+                  mut held: ResMut<HeldPart>,
+                  mut runtime: ResMut<HullRuntime>,
+                  bank: Option<Res<SoundBank<UiSfx>>>,
+                  mut commands: Commands| {
+                if q_gate
+                    .get(activate.entity)
+                    .is_ok_and(|gate| *gate != VerbGate::Ready)
+                {
+                    play_menu_deny(&mut commands, bank.as_deref());
+                    return;
+                }
+                held.0 = Some(id.clone());
+                runtime.view = HullViewType::Sections;
+                play_menu_select(&mut commands, bank.as_deref());
+            },
+        );
+    });
 }
 
-/// Spawn Craft, the Craft panel's button, under `gate`, which writes a
-/// [`CraftStartCommand`] for the parts of `prototype`.
-fn spawn_craft(verbs: &mut ChildSpawnerCommands, gate: VerbGate, prototype: &str) {
+/// Spawn what Craft charges, then Craft, the Craft panel's button, under the
+/// gate of `build`, which writes a [`CraftStartCommand`] for the parts of
+/// `prototype`.
+fn spawn_craft(line: &mut ChildSpawnerCommands, build: Option<&BuildView>, prototype: &str) {
+    let missing = build.and_then(|build| build.missing.as_ref());
+    // A plan that charges nothing has no price.
+    if missing.is_none_or(|missing| missing.raw.charges) {
+        line.spawn((
+            Name::new(HULL_PART_PRICE),
+            cost_value(
+                missing.and_then(|missing| missing.totals?.1),
+                build.is_some_and(|build| build.refusal.is_none()),
+            ),
+        ));
+    }
+    let gate = build.map_or(VerbGate::Disabled, |build| build.gate.clone());
     let prototype = prototype.to_string();
     // The craft start plays the outcome cue; a press on a gate that is not
     // ready buzzes here.
-    gated_verb(
-        verbs,
-        HULL_CRAFT.to_string(),
-        ButtonSpec::control("Craft").primary(),
-        gate,
-    )
-    .observe(
-        move |activate: On<Activate>,
-              q_gate: Query<&VerbGate>,
-              mut starts: MessageWriter<CraftStartCommand>,
-              bank: Option<Res<SoundBank<UiSfx>>>,
-              mut commands: Commands| {
-            if q_gate
-                .get(activate.entity)
-                .is_ok_and(|gate| *gate != VerbGate::Ready)
-            {
-                play_menu_deny(&mut commands, bank.as_deref());
-                return;
-            }
-            starts.write(CraftStartCommand {
-                ask: CraftAskType::SectionParts {
-                    prototype: prototype.clone(),
-                },
-            });
-        },
-    );
-}
-
-/// Spawn the Total time and Cost of the plan of `missing`, if it has totals,
-/// the Cost only while the plan can charge credits: a Cost above 0 red
-/// while Craft is refused (`actionable` false), `-` while a unit is short.
-fn spawn_craft_totals(slot: &mut ChildSpawnerCommands, missing: &PartsRowsView, actionable: bool) {
-    let Some((secs, cost)) = missing.totals else {
-        return;
-    };
-    spawn_kv(
-        slot,
-        "Total time",
-        text(duration_text(secs), TextRole::Value),
-    );
-    if missing.raw.charges {
-        spawn_kv(slot, "Cost", cost_value(cost, actionable));
-    }
+    line.spawn(pay_verbs()).with_children(|verbs| {
+        gated_verb(
+            verbs,
+            HULL_CRAFT.to_string(),
+            ButtonSpec::control("Craft").primary(),
+            gate,
+        )
+        .observe(
+            move |activate: On<Activate>,
+                  q_gate: Query<&VerbGate>,
+                  mut starts: MessageWriter<CraftStartCommand>,
+                  bank: Option<Res<SoundBank<UiSfx>>>,
+                  mut commands: Commands| {
+                if q_gate
+                    .get(activate.entity)
+                    .is_ok_and(|gate| *gate != VerbGate::Ready)
+                {
+                    play_menu_deny(&mut commands, bank.as_deref());
+                    return;
+                }
+                starts.write(CraftStartCommand {
+                    ask: CraftAskType::SectionParts {
+                        prototype: prototype.clone(),
+                    },
+                });
+            },
+        );
+    });
 }
 
 /// Spawn the recipe area of `detail`: the section's recipe card, with the
@@ -1333,7 +1349,7 @@ fn spawn_part_recipe(
                             .is_some_and(|payment| payment.bought.contains_key(item)),
                     })
                     .collect(),
-                over: row.price_cr.map_or_else(|| "-".to_string(), cr_text),
+                over: String::new(),
                 under: String::new(),
                 progress: None,
                 out_label: None,

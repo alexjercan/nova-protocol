@@ -497,7 +497,8 @@ fn spawn_table(
         });
 }
 
-/// One station's `+` row: the station, `+`, and Buy slot at its price. A
+/// One station's `+` row: the station, `+`, Buy slot, and its price under
+/// State, as the Stations pane writes it, red while the balance is short. A
 /// press arms the buy and spends nothing; while `armed`, the row ends in an
 /// accept, lit at rest, and an X, and a second press on the row buys as the
 /// accept does. A row the balance does not cover is dim and takes no press.
@@ -516,14 +517,21 @@ fn spawn_add_slot_row(table: &mut ChildSpawnerCommands, add: &AddSlotRow, armed:
             .spawn(table_cell(&cols[1]))
             .with_child(cell_text("+", CellInkType::Body));
         cells.spawn(table_cell(&cols[2])).with_child(cell_text(
-            format!(
-                "Buy slot {} for {} cr",
-                add.slot + 1,
-                cr_digits(u64::from(add.price_cr))
-            ),
+            format!("Buy slot {}", add.slot + 1),
             CellInkType::Body,
         ));
-        for col in &cols[3..6] {
+        cells
+            .spawn(table_cell(&cols[3]))
+            .with_child(value_unit_toned(
+                cr_digits(u64::from(add.price_cr)),
+                "cr",
+                if add.affordable {
+                    UiColorType::TextBody
+                } else {
+                    UiColorType::Danger
+                },
+            ));
+        for col in &cols[4..6] {
             cells.spawn(table_cell(col));
         }
         cells.spawn(table_cell(&cols[6])).with_children(|cell| {

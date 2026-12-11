@@ -371,6 +371,31 @@ pub fn control_row(justify: JustifyContent) -> Node {
     }
 }
 
+/// The widest a [`pay_line`] gets: what a [`super::detail_panel`] holds, so
+/// a wider pane keeps the price beside its verb.
+const PAY_LINE_W: f32 = 336.0;
+
+/// The line of a paid action: its price first, at the start, then its
+/// [`pay_verbs`] at the end. A narrow pane drops the verbs under the price.
+pub fn pay_line() -> Node {
+    Node {
+        max_width: px(PAY_LINE_W),
+        flex_wrap: FlexWrap::Wrap,
+        row_gap: px(GAP_S),
+        ..control_row(JustifyContent::FlexStart)
+    }
+}
+
+/// The verbs of a [`pay_line`], at its end on either line. An action that
+/// asks sets `width` to its widest state, so the line wraps the same way
+/// before and after the ask and the ask's verbs stay where the verb was.
+pub fn pay_verbs() -> Node {
+    Node {
+        margin: UiRect::left(Val::Auto),
+        ..verb_row(RowAlign::End)
+    }
+}
+
 /// A column of buttons, [`GAP`] apart: a menu's button list, a dialog's
 /// answers. The stack owns the gap, so a button in it carries no margin. Each
 /// button takes the stack's width unless the caller sets `align_items`.

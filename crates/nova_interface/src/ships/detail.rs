@@ -32,8 +32,8 @@
 //!   its hover the shift length and fee; Hire with Dismiss
 //!   ([`HireDismissCommand`]). A hire renews each shift while the player can
 //!   pay; a shift the player cannot pay ends it like Dismiss.
-//! - A worker for hire: Hire with the shift and its fee. Hire
-//!   asks once: a confirm and a cancel take its place, and the confirm raises
+//! - A worker for hire: Hire, beside its fee and the shift. Hire asks once:
+//!   a confirm and a cancel take its place, and the confirm raises
 //!   [`WorkerDealCommand`], whose handler plans the deal again.
 
 use bevy::{
@@ -676,9 +676,10 @@ struct OfferHire<'a> {
 /// The hover of an offer's Hire: what the hire does.
 const HIRE_HINT: &str = "Joins your fleet and follows you. Each shift renews while you can pay; a shift you cannot pay ends the hire.";
 
-/// Hire of a worker on offer: the shift and its fee, red while the balance
-/// is short; and Hire, which asks: the confirm raises the deal, the cancel
-/// puts Hire back.
+/// Hire of a worker on offer: one line of the fee, red while the balance is
+/// short, the shift it pays for, and Hire, which asks: the confirm raises the
+/// deal, the cancel puts Hire back. The ask's two icons fit in Hire's box, so
+/// the second press of a double click lands on the one under it.
 fn spawn_offer_hire(panel: &mut ChildSpawnerCommands, offer: OfferHire, confirm: bool) {
     let OfferHire {
         worker,
@@ -688,63 +689,64 @@ fn spawn_offer_hire(panel: &mut ChildSpawnerCommands, offer: OfferHire, confirm:
         short,
     } = offer;
     panel.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Hire", "", |slot| {
-            slot.spawn(head_label(&format!("{shift} shift")));
-            let tone = if short {
-                UiColorType::Danger
-            } else {
-                UiColorType::Text
-            };
-            slot.spawn(value_unit_toned(cr_digits(u64::from(fee_cr)), "cr", tone));
-        });
-        block.spawn(start_row()).with_children(|line| {
+        block.spawn(block_header("Hire", ""));
+        block.spawn(pay_line()).with_children(|line| {
+            line.spawn(control_row(JustifyContent::FlexStart))
+                .with_children(|quote| {
+                    quote.spawn((value_unit(cr_digits(u64::from(fee_cr)), "cr"), Short(short)));
+                    quote.spawn(dim_line(format!("{shift} shift")));
+                });
             line.spawn(Node {
-                flex_grow: 1.0,
-                ..default()
+                min_width: px(metrics::VERB_MIN_W),
+                ..pay_verbs()
+            })
+            .with_children(|verbs| {
+                if !confirm {
+                    gated_verb(
+                        verbs,
+                        SHIPS_HIRE.to_string(),
+                        ButtonSpec::control("Hire").primary(),
+                        gate.clone(),
+                    )
+                    .insert(Tooltip(HIRE_HINT.to_string()))
+                    .observe(
+                        |_activate: On<Activate>,
+                         mut runtime: ResMut<ShipsRuntime>,
+                         bank: Option<Res<SoundBank<UiSfx>>>,
+                         mut commands: Commands| {
+                            runtime.hire_confirm = true;
+                            play_menu_select(&mut commands, bank.as_deref());
+                        },
+                    );
+                    return;
+                }
+                verbs
+                    .spawn((
+                        Name::new(SHIPS_HIRE_CONFIRM),
+                        icon_button(IconButtonType::Confirm, CHECK_GLYPH, "Hire"),
+                        ButtonCueType::Owned,
+                        gate.clone(),
+                    ))
+                    .observe(
+                        move |_activate: On<Activate>,
+                              mut runtime: ResMut<ShipsRuntime>,
+                              mut writer: MessageWriter<WorkerDealCommand>| {
+                            runtime.hire_confirm = false;
+                            writer.write(WorkerDealCommand { worker });
+                        },
+                    );
+                verbs
+                    .spawn((
+                        Name::new(SHIPS_HIRE_CANCEL),
+                        icon_button(IconButtonType::Dismiss, CLOSE_GLYPH, "Cancel"),
+                        ButtonCueType::Back,
+                    ))
+                    .observe(
+                        |_activate: On<Activate>, mut runtime: ResMut<ShipsRuntime>| {
+                            runtime.hire_confirm = false;
+                        },
+                    );
             });
-            if !confirm {
-                gated_verb(
-                    line,
-                    SHIPS_HIRE.to_string(),
-                    ButtonSpec::control("Hire").primary(),
-                    gate.clone(),
-                )
-                .insert(Tooltip(HIRE_HINT.to_string()))
-                .observe(
-                    |_activate: On<Activate>,
-                     mut runtime: ResMut<ShipsRuntime>,
-                     bank: Option<Res<SoundBank<UiSfx>>>,
-                     mut commands: Commands| {
-                        runtime.hire_confirm = true;
-                        play_menu_select(&mut commands, bank.as_deref());
-                    },
-                );
-                return;
-            }
-            line.spawn((
-                Name::new(SHIPS_HIRE_CONFIRM),
-                icon_button(IconButtonType::Confirm, CHECK_GLYPH, "Hire"),
-                ButtonCueType::Owned,
-                gate.clone(),
-            ))
-            .observe(
-                move |_activate: On<Activate>,
-                      mut runtime: ResMut<ShipsRuntime>,
-                      mut writer: MessageWriter<WorkerDealCommand>| {
-                    runtime.hire_confirm = false;
-                    writer.write(WorkerDealCommand { worker });
-                },
-            );
-            line.spawn((
-                Name::new(SHIPS_HIRE_CANCEL),
-                icon_button(IconButtonType::Dismiss, CLOSE_GLYPH, "Cancel"),
-                ButtonCueType::Back,
-            ))
-            .observe(
-                |_activate: On<Activate>, mut runtime: ResMut<ShipsRuntime>| {
-                    runtime.hire_confirm = false;
-                },
-            );
         });
     });
 }

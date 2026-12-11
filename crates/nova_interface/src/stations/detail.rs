@@ -13,8 +13,8 @@ use super::{
 };
 use crate::{
     deals::{
-        on_station_buy_button, ShipSwitchCommand, BUY_BOX_PX, STATION_BUY_BUTTON,
-        STATION_BUY_CANCEL_BUTTON,
+        on_station_buy_button, ShipSwitchCommand, BUY_BOX_PX, BUY_CONFIRM_PX, BUY_VERBS_PX,
+        STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON,
     },
     icons::InterfaceIcons,
     inventory::category_color,
@@ -638,9 +638,10 @@ fn spawn_ships(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
     });
 }
 
-/// The docked station the player does not own: the head, then Buy station
-/// at its price while a civilization sells it. The first press arms the buy:
-/// Cancel takes Buy's box, and Confirm stands beside it.
+/// The docked station the player does not own: the head, then one line of
+/// its price and Buy station while a civilization sells it. The first press
+/// arms the buy: Cancel takes Buy's box, and Confirm opens at its left, or
+/// under it in a pane too narrow for both.
 fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
     panel
         .spawn(detail_head(&view.name, ""))
@@ -657,14 +658,39 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
     let Some(price) = view.price_cr else {
         return;
     };
-    panel
-        .spawn(control_row(JustifyContent::FlexStart))
-        .with_children(|line| {
-            if view.confirming {
-                // Cancel takes the whole box Buy had, so the second press of
-                // a double click lands on it, not on Confirm. Any button but
-                // Buy disarms, so it needs no handler of its own.
-                line.spawn(Node {
+    panel.spawn(pay_line()).with_children(|line| {
+        line.spawn((value_unit(cr_digits(price), "cr"), Short(view.short)));
+        line.spawn(Node {
+            width: px(BUY_VERBS_PX),
+            max_width: percent(100),
+            min_width: px(BUY_CONFIRM_PX),
+            flex_wrap: FlexWrap::WrapReverse,
+            row_gap: px(metrics::GAP_S),
+            ..pay_verbs()
+        })
+        .with_children(|verbs| {
+            if !view.confirming {
+                gated_verb(
+                    verbs,
+                    STATION_BUY_BUTTON.to_string(),
+                    ButtonSpec::control("Buy station").primary(),
+                    view.buy.clone(),
+                )
+                .observe(on_station_buy_button);
+                return;
+            }
+            verbs
+                .spawn((
+                    Name::new(STATION_BUY_BUTTON),
+                    button(ButtonSpec::control("Confirm").nominal()),
+                    ButtonCueType::Owned,
+                ))
+                .observe(on_station_buy_button);
+            // Cancel takes the whole box Buy had, so the second press of a
+            // double click lands on it, not on Confirm. Any button but Buy
+            // disarms, so it needs no handler of its own.
+            verbs
+                .spawn(Node {
                     width: px(BUY_BOX_PX),
                     flex_shrink: 0.0,
                     ..default()
@@ -676,21 +702,6 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
                         ButtonCueType::Back,
                     ));
                 });
-                line.spawn((
-                    Name::new(STATION_BUY_BUTTON),
-                    button(ButtonSpec::control("Confirm").nominal()),
-                    ButtonCueType::Owned,
-                ))
-                .observe(on_station_buy_button);
-            } else {
-                gated_verb(
-                    line,
-                    STATION_BUY_BUTTON.to_string(),
-                    ButtonSpec::control("Buy station").primary(),
-                    view.buy.clone(),
-                )
-                .observe(on_station_buy_button);
-            }
-            line.spawn((value_unit(cr_digits(price), "cr"), Short(view.short)));
         });
+    });
 }

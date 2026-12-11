@@ -2626,16 +2626,11 @@ pub(crate) fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
     unit
 }
 
-/// Spawn the Craft action box's figures under its amount row: Total time
-/// and, while the craft can charge credits, Cost (the fees and the buys,
-/// red while Craft cannot queue them and they are above 0; `-` while a
-/// unit is short).
+/// Spawn the Craft action box's figures under its amount row: while the
+/// craft can charge credits, Cost (the fees and the buys, red while Craft
+/// cannot queue them and they are above 0; `-` while a unit is short), then
+/// Total time.
 fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
-    spawn_kv(
-        foot,
-        "Total time",
-        text(duration_text(card.secs), TextRole::Value),
-    );
     if card.charges {
         spawn_kv(
             foot,
@@ -2646,6 +2641,11 @@ fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
             ),
         );
     }
+    spawn_kv(
+        foot,
+        "Total time",
+        text(duration_text(card.secs), TextRole::Value),
+    );
 }
 
 /// The Cost figure of `cost`, the fees and the buys: red while the action

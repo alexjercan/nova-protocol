@@ -52,6 +52,9 @@ const WRAP_TILE_W: f32 = 160.0;
 const ARROW_DROP: f32 = 16.0;
 /// The thickness of the arrow's line.
 const ARROW_LINE_H: f32 = 2.0;
+/// The line of the text over the arrow, kept when the text is empty so the
+/// arrow stays beside the first tile.
+const ARROW_OVER_H: f32 = 14.0;
 /// The column heights of the arrow's head, left to right: a right-pointing
 /// triangle eight px long and ten high, one px column at a time.
 const ARROW_HEAD: [f32; 8] = [10.0, 9.0, 8.0, 6.0, 5.0, 4.0, 3.0, 1.0];
@@ -200,7 +203,7 @@ impl RecipeOut {
 pub struct RecipeSpec {
     /// The inputs.
     pub needs: Vec<RecipeNeed>,
-    /// The time (`10 s`) or the cost (`1,200 cr`) over the arrow.
+    /// The time (`10 s`) over the arrow; empty for none.
     pub over: String,
     /// The dim line under the arrow: `of 10 s` while it runs, `20 s each`.
     /// Empty for none; the card keeps the line's height either way.
@@ -716,6 +719,10 @@ fn arrow(over: String, under: String, progress: Option<f32>, drop: f32) -> impl 
                 RecipeArrowOver,
                 UiText,
                 Text::new(over),
+                Node {
+                    min_height: px(ARROW_OVER_H),
+                    ..default()
+                },
                 TextLayout::new(Justify::Center, LineBreak::NoWrap),
                 TextFont {
                     font_size: FontSize::Px(TEXT_LABEL),

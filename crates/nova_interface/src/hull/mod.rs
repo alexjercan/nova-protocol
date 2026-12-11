@@ -154,7 +154,7 @@ pub mod prelude {
         app::{HULL_SIDE_COLUMN, HULL_VIEW_PREFIX},
         catalogue::{
             HULL_CRAFT, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
-            HULL_PART_PREVIEW_SCENE, HULL_PROGRESS_PANEL,
+            HULL_PART_PREVIEW_SCENE, HULL_PART_PRICE, HULL_PROGRESS_PANEL,
         },
         delete::{delete_yield_lines, LostSectionRemoveCommand, SectionDeleteCommand},
         ghost::{

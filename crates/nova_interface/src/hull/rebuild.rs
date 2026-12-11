@@ -6,9 +6,9 @@
 //! the ship is docked with a living station, the Rebuild block.
 //! Away from one, nothing rebuilds the section and no part of it is planned.
 //!
-//! The block is Rebuild over a recipe card of what a rebuild takes (the
-//! recipe parts in, counted from the free hold and the station's stock; the
-//! price over the arrow; the section out; a short part reads pending or red,
+//! The block is one line of the price and Rebuild over a recipe card of what
+//! a rebuild takes (the recipe parts in, counted from the free hold and the
+//! station's stock; the section out; a short part reads pending or red,
 //! with the Craft block of the missing parts under the card, as
 //! `super::panel` says). While the section's Rebuild job is pending, a part
 //! counts only what the job claims, its held units and the queued output it
@@ -18,9 +18,10 @@
 //! and when only parts are short and the craft of the shortage plans, as the
 //! press then starts a job that waits for the parts and the price. Any other
 //! refusal of [`RebuildSite`]'s plan disables it and names the cause in its
-//! tooltip ([`rebuild_refusal`]): a short balance as `Not enough credits`
-//! with what the ship has and needs, a section with nothing to mount on as
-//! `No mount`, a craft that cannot plan as its own cause. A part the station
+//! tooltip ([`rebuild_refusal`]): a short balance, its price red, as
+//! `Not enough credits` with what the ship has and needs, a section with
+//! nothing to mount on as `No mount`, a craft that cannot plan as its own
+//! cause. A part the station
 //! does not build, or a section with a job, hides it. A click raises a
 //! Rebuild [`SectionRecoveryCommand`], which `super::recovery` applies.
 //!
@@ -42,7 +43,7 @@ use bevy::{
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
-use nova_ui::prelude::*;
+use nova_ui::{prelude::*, theme::UiColorType};
 
 use super::{
     panel::{card_craft, spawn_card_craft, CardPlanner},
@@ -72,8 +73,10 @@ pub(crate) struct RebuildCardView {
     needs: Vec<(String, ItemCategoryType, u32, RecipeTallyType)>,
     /// The Craft block under the card, while a part is missing.
     craft: Option<PartsRowsView>,
-    /// The price.
-    over: String,
+    /// The price; `None` while a part is missing or the plan is refused.
+    price_cr: Option<u64>,
+    /// The balance is short of the price.
+    short: bool,
     gate: VerbGate,
     /// Rebuild's tooltip: the cause of a disabled gate, else empty.
     reason: String,
@@ -642,12 +645,12 @@ fn rebuild_card_view(
     let partner_stock = partner.map(|(stock, _)| stock.clone());
     let short = build.parts.iter().any(|(item, &count)| held[item] < count);
     let plan_parts = shown && short && !busy;
-    let over = match &planned {
-        Ok(rebuild) => cr_text(rebuild.price_cr),
+    let (price_cr, short_cr) = match &planned {
+        Ok(rebuild) => (Some(u64::from(rebuild.price_cr)), false),
         Err(SectionRebuildRefusalType::Payment(
             RecipePaymentRefusalType::InsufficientCredits { need, .. },
-        )) => cr_text(*need),
-        Err(_) => "-".to_string(),
+        )) => (Some(u64::from(*need)), true),
+        Err(_) => (None, false),
     };
     let (gate, reason) = match &planned {
         _ if busy => (VerbGate::Hidden, String::new()),
@@ -717,7 +720,8 @@ fn rebuild_card_view(
         family: SectionIconType::of(section.config.kind.class()),
         needs,
         craft: craft_rows,
-        over,
+        price_cr,
+        short: short_cr,
         gate,
         reason,
     })
@@ -730,24 +734,37 @@ fn spawn_rebuild_card(
     icons: &InterfaceIcons,
 ) {
     // The action first, then the recipe card it runs.
-    block.spawn(verb_row(RowAlign::End)).with_children(|row| {
-        // The rebuild's apply plays the cue.
-        let section = view.section.clone();
-        gated_verb(
-            row,
-            format!("HullRebuild-{}", view.code),
-            ButtonSpec::control("Rebuild").primary(),
-            view.gate.clone(),
-        )
-        .insert(Tooltip(view.reason.clone()))
-        .observe(
-            move |_activate: On<Activate>, mut presses: MessageWriter<SectionRecoveryCommand>| {
-                presses.write(SectionRecoveryCommand {
-                    section: section.clone(),
-                    ask: RecoveryAskType::Rebuild,
-                });
-            },
-        );
+    block.spawn(pay_line()).with_children(|line| {
+        match view.price_cr {
+            Some(price) => {
+                line.spawn((value_unit(cr_digits(price), "cr"), Short(view.short)));
+            }
+            // A dash with no verb beside it says nothing.
+            None if view.gate == VerbGate::Hidden => {}
+            None => {
+                line.spawn(value_unit_toned("-", "", UiColorType::TextSecondary));
+            }
+        }
+        line.spawn(pay_verbs()).with_children(|verbs| {
+            // The rebuild's apply plays the cue.
+            let section = view.section.clone();
+            gated_verb(
+                verbs,
+                format!("HullRebuild-{}", view.code),
+                ButtonSpec::control("Rebuild").primary(),
+                view.gate.clone(),
+            )
+            .insert(Tooltip(view.reason.clone()))
+            .observe(
+                move |_activate: On<Activate>,
+                      mut presses: MessageWriter<SectionRecoveryCommand>| {
+                    presses.write(SectionRecoveryCommand {
+                        section: section.clone(),
+                        ask: RecoveryAskType::Rebuild,
+                    });
+                },
+            );
+        });
     });
     block.spawn(recipe_card(RecipeSpec {
         needs: view
@@ -762,7 +779,7 @@ fn spawn_rebuild_card(
                 bought: false,
             })
             .collect(),
-        over: view.over.clone(),
+        over: String::new(),
         under: String::new(),
         progress: None,
         out_label: Some("Gives"),
