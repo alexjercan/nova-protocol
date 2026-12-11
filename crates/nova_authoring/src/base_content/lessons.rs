@@ -256,7 +256,7 @@ fn open_world_lessons() -> Vec<Lesson> {
                  Inventory and Ships",
             ),
             "Select your station in the Stations pane, from anywhere. In and Out move credits. \
-             Production runs one recipe. In the Ships pane, Repeat keeps a ship on its run.",
+             Production runs one recipe. In the Ships pane, a ship's Job repeats its run.",
             &["interface_toggle"],
             "wiki/interface#stations",
             &["Run a station you own from the Stations pane, from anywhere."],
@@ -271,7 +271,7 @@ fn open_world_lessons() -> Vec<Lesson> {
                  Hold Order",
             ),
             "The Ships pane lists your ships. Pick one: Order Follow or Hold. Job puts a ship \
-             you own on a run at your nearest station. A hired ship has Repeat and Dismiss.",
+             you own on a run at your nearest station. A hired ship has Dismiss.",
             &["interface_toggle"],
             "wiki/interface#ships",
             &["Give your fleet orders in the Ships pane."],

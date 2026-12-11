@@ -1429,7 +1429,7 @@
             image: "self://training/world_station_books.webp",
             alt: "an owned station in the Stations pane: Credits with In and Out, Production, Inventory and Ships",
         ),
-        body: "Select your station in the Stations pane, from anywhere. In and Out move credits. Production runs one recipe. In the Ships pane, Repeat keeps a ship on its run.",
+        body: "Select your station in the Stations pane, from anywhere. In and Out move credits. Production runs one recipe. In the Ships pane, a ship\'s Job repeats its run.",
         actions: [
             "interface_toggle",
         ],
@@ -1447,7 +1447,7 @@
             image: "self://training/world_fleet.webp",
             alt: "the Ships pane: an escort\'s row picked, its detail with Job and the Follow / Hold Order",
         ),
-        body: "The Ships pane lists your ships. Pick one: Order Follow or Hold. Job puts a ship you own on a run at your nearest station. A hired ship has Repeat and Dismiss.",
+        body: "The Ships pane lists your ships. Pick one: Order Follow or Hold. Job puts a ship you own on a run at your nearest station. A hired ship has Dismiss.",
         actions: [
             "interface_toggle",
         ],
