@@ -16,9 +16,10 @@
 //!
 //! 1. press Tab and open the Inventory tab: the Craft list stands beside
 //!    Your ship and the Target;
-//! 2. click a recipe row: the Craft panel shows the time, the cost, the
-//!    step chain, first step on top, and the Raw table: where each input
-//!    comes from in craft order, then the item asked for, last;
+//! 2. click a recipe row: the Craft panel shows the recipe as written, one
+//!    batch, then the time, the cost, the step chain, first step on top, and
+//!    the Raw table: where each input comes from in craft order, then the
+//!    item asked for, last;
 //! 3. set the batches under the card, or Max for every batch the stocks and
 //!    the balance cover; click Craft: the inputs leave the hold and the chain
 //!    joins In progress, the crafts it needs first above it;
@@ -773,6 +774,27 @@ mod smoke {
             "craft_sandbox: at 0 / 0 Raw shows one circuit in craft order, the stone ore short"
         );
         info!("craft_sandbox: PASS at 0 / 0 Raw shows one circuit, the stone ore short: {rows:?}");
+        let recipe: Vec<String> = drawn_texts_under(world, CRAFT_RECIPE)
+            .into_iter()
+            .filter(|text| !text.trim().is_empty())
+            .collect();
+        assert_eq!(
+            recipe,
+            [
+                "1",
+                " x ",
+                "Silicon",
+                "1",
+                " x ",
+                "Iron plate",
+                "10 s",
+                "1",
+                " x ",
+                "Circuit"
+            ],
+            "craft_sandbox: the Recipe box shows the circuit as authored, short or not"
+        );
+        info!("craft_sandbox: PASS the Recipe box reads one circuit batch: {recipe:?}");
     }
 
     /// Undocked, only the Ship recipes the player's research runs on board

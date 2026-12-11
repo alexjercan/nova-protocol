@@ -30,7 +30,9 @@
 //! - The Craft panel over it, in place of the item detail: the output's
 //!   head box, as the item detail draws it
 //!   ([`spawn_item_head`]: icon, name, the crafting ship, category tag,
-//!   Weight each, Ref price and the description); then the Craft action box:
+//!   Weight each, Ref price and the description); then the Recipe box: the
+//!   recipe as authored, with its tier, one batch's inputs, time and output,
+//!   the same at any batch count and any stock; then the Craft action box:
 //!   the amount row (field, "/ most", meter, Max) with Craft, Total time
 //!   (`-` while a unit is short) and Cost (each non-zero part of fees and
 //!   buys, red while Craft cannot queue it and it is above 0, `-` while a
@@ -131,7 +133,7 @@ pub mod prelude {
     pub use super::{
         craft_cancel_name, craft_row_name, craft_step_name, CraftAskType, CraftRuntime,
         CraftStartCommand, CRAFT_BATCHES, CRAFT_BUTTON, CRAFT_CHAIN, CRAFT_COST, CRAFT_DONE_IN,
-        CRAFT_MAX, CRAFT_RAW, CRAFT_RECIPES, CRAFT_SLIDER,
+        CRAFT_MAX, CRAFT_RAW, CRAFT_RECIPE, CRAFT_RECIPES, CRAFT_SLIDER,
     };
 }
 
@@ -141,6 +143,8 @@ pub const CRAFT_RECIPES: &str = "CraftRecipes";
 pub const CRAFT_RAW: &str = "CraftRaw";
 /// The name of the Craft panel's step chain.
 pub const CRAFT_CHAIN: &str = "CraftChain";
+/// The name of the Craft panel's Recipe box: the recipe as authored.
+pub const CRAFT_RECIPE: &str = "CraftRecipe";
 /// The name of the Craft panel's Cost figure.
 pub const CRAFT_COST: &str = "CraftCost";
 /// The name of the In progress head's Done in figure.
@@ -623,6 +627,10 @@ pub(crate) struct RawView {
 pub(crate) struct CardView {
     /// The output's head, as the item detail draws it.
     head: ItemHeadSpec,
+    /// The recipe as authored: what one batch takes and makes, and its time.
+    recipe: ChainStepView,
+    /// The recipe's tier tag, beside the Recipe box's title.
+    tier: &'static str,
     /// The step chain in run order, the asked step last; the asked recipe
     /// alone while [`plan_craft_short`] refuses too.
     chain: Vec<ChainStepView>,
@@ -692,6 +700,10 @@ pub(crate) enum JobFieldType {
 /// The Craft panel's head box, rebuilt.
 #[derive(Component)]
 pub(crate) struct CardHead;
+
+/// The Craft panel's Recipe box, rebuilt: the picked recipe as authored.
+#[derive(Component)]
+pub(crate) struct CardRecipe;
 
 /// The Craft panel's rebuilt step chain and Raw table, under the amount
 /// line: their rows grow with the batches, and the part scrolls.
@@ -1604,6 +1616,8 @@ pub(crate) fn card_view(
     head.facts.push(ref_price_fact(output));
     CardView {
         head,
+        recipe: chain_step(recipe, items, 1),
+        tier: recipe.tier.tag(),
         chain,
         raw,
         secs,
@@ -1833,6 +1847,7 @@ pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
         .and_modify(over_job_panel);
     card.with_children(|card| {
         card.spawn((CardHead, side_panel(false)));
+        card.spawn((CardRecipe, side_panel(false)));
         let mut action = card.spawn(side_panel(true));
         // The chain scrolls in what the head leaves of the column.
         action.entry::<Node>().and_modify(|mut node| {
@@ -2208,6 +2223,18 @@ fn plan_step(step: &ChainStepView, icons: &InterfaceIcons) -> RecipePlanStep {
         over: format!("{} s", step.secs),
         out: icons.recipe_need(name, *category, *count, RecipeTallyType::Count),
     }
+}
+
+/// Spawn the Craft panel's Recipe box parts: its title with the tier tag,
+/// then the recipe as authored, one batch, as a [`recipe_plan`] row.
+fn spawn_card_recipe(block: &mut ChildSpawnerCommands, card: &CardView, icons: &InterfaceIcons) {
+    block.spawn(box_rows()).with_children(|rows| {
+        rows.spawn(block_header("Recipe", card.tier));
+        rows.spawn((
+            Name::new(CRAFT_RECIPE),
+            recipe_plan(vec![plan_step(&card.recipe, icons)]),
+        ));
+    });
 }
 
 /// Spawn the Craft panel's step chain as a [`recipe_plan`], one row per
@@ -2734,6 +2761,7 @@ pub(crate) struct CraftParts<'w, 's> {
     jobs: Query<'w, 's, Entity, With<JobRows>>,
     job_head: Query<'w, 's, Entity, With<JobHead>>,
     card: Query<'w, 's, Entity, With<CardHead>>,
+    recipe: Query<'w, 's, Entity, With<CardRecipe>>,
     steps: Query<'w, 's, Entity, With<CardSteps>>,
     foot: Query<'w, 's, Entity, With<CardFoot>>,
     line: Query<'w, 's, &'static mut Node, With<CraftAmountLine>>,
@@ -2899,6 +2927,14 @@ pub(crate) fn update_craft_view(
                 commands.entity(entity).with_children(|head| {
                     spawn_item_head(head, &card.head, TextRole::Title, metrics::DETAIL_ICON);
                 });
+            }
+        }
+        for entity in &parts.recipe {
+            commands.entity(entity).despawn_children();
+            if let Some(card) = &card {
+                commands
+                    .entity(entity)
+                    .with_children(|block| spawn_card_recipe(block, card, &icons));
             }
         }
         for entity in &parts.steps {

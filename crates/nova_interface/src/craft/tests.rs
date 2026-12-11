@@ -1275,6 +1275,11 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             step("Iron plate", Material, 23, "Hull plate", Repair, 23, 92),
         ]
     );
+    // The Recipe box shows the recipe as authored, one batch, at any count.
+    assert_eq!(
+        card.recipe,
+        step("Iron plate", Material, 1, "Hull plate", Repair, 1, 4)
+    );
     assert_eq!(card.secs, Some(218.0));
     let Some(RawView { rows, .. }) = card.raw else {
         panic!("the market covers the ore");

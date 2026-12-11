@@ -684,20 +684,15 @@ mod smoke {
                 );
                 assert_raw_asks(world, 1);
                 let card = texts_under(world, "CraftCardPanel");
-                for gone in [
-                    "Weight after",
-                    "You have",
-                    "Needs",
-                    "Can make",
-                    "RECIPE",
-                    "TAKES",
-                ] {
+                for gone in ["Weight after", "You have", "Needs", "Can make", "TAKES"] {
                     assert!(
                         !card.iter().any(|text| text == gone),
                         "inventory_sandbox: no {gone} in the Craft panel: {card:?}"
                     );
                 }
-                for kept in ["Total time", "Cost", "RAW", "Storage"] {
+                // RECIPE heads the recipe as authored, one batch; the
+                // chain the batches scale stays in the Craft box.
+                for kept in ["RECIPE", "Total time", "Cost", "RAW", "Storage"] {
                     assert!(
                         card.iter().any(|text| text == kept),
                         "inventory_sandbox: {kept} in the Craft panel: {card:?}"
