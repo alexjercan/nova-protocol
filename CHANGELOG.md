@@ -180,7 +180,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Inventory: the Strip Cargo meter stacks Onboard, Target cargo and Salvage est. to a capacity mark, with Free after and Over by. Strip's refusal and a held strip's need are hovers.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
 - The Map, Hull, Jobs and Inventory panes drop lines and counts that repeat a row, badge or bar, such as a job's cargo count, its hand-in rule and the Inventory result line.
-- Craft and Hull queues, SOS, Research and Production share one time-left bar: the bar with its time at its end, `45 s` or `6:15`, dim with `-` while it waits.
+- Craft and Hull queues, SOS, Research and Production share one time-left bar: the bar with its time at its end, `45 s` or `6:15`, dim with `-` while it waits. A tree chip shows the bar alone.
 - One speed chip shows ship status: cyan with `AP` on autopilot, `DK` docked off the helm, red on a helm fault, an RCS bar under it, a job icon in a ring with `+n`. The mode and RCS chips are gone.
 - The target inset's two lock lines hold the lock: name, status and a combat hull bar, then range, closing speed and TTI or a GOTO's ETA. The reticle readout, GOTO readout and FLIP chip are gone.
 - The keybind ribbon hides by itself: it shows at a scenario start, 3 s after Tab, for a spotlight, and until a new world's first Tab. Settings > Interface: Auto, Shown, Off. A Q E ROLL chip joins it.
@@ -206,7 +206,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Repair is a recipe card: plates as xN, name and held on hover, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - Jobs pane: Available, Assigned, Goal tables. Types: Delivery, Salvage, Escort, Distress, Bounty, Supply. Rows open their sector or station on the Map, refused Accept hovers why, Hand in is green.
-- Jobs pane: an X hovers `Discard`, with its price when it has one. It asks first: Back takes the verb's place and a red X confirms where you clicked. A caller's offer goes at one click.
+- Jobs pane: an X hovers `Discard`, with its price when it has one. It asks first: Back takes the verb's place and a red X confirms where you clicked. Before, it asked `Drop job?`.
 - A job hand-in plays its own payout sound, counts the pane head balance up with `+1,460` over the docked tags, and posts a silent `JOB-1 PAID 1,460 CR` HUD notice.
 - Phosphor draws every box square: buttons, fields, panels, windows, HUD chips and toggles. Hardware draws one 2 px corner on every box, down from 5 to 11 px, and its toggle is no longer a pill.
 - One spacing scale of 4, 8, 12, 16 and 20 px runs through menus, Tab panes, HUD and editor: buttons 8 px apart, groups 12 px, windows pad 20 px, HUD blocks sit 16 px from the screen edge.
@@ -233,8 +233,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Map drops the discovery log, the SECTOR block's contents, prices and jobs, and Pay fine.
 - Map Sectors draws stations in their relation tone and one job mark per sector with jobs you hold; the mark selects its sector. Wreck, `JOB-n` and `STN-1 (3)` marks go.
 - Map Sectors: a sector pick reads its coordinates, class and Distance and lists the jobs you hold there. With nothing picked the panel is empty: the Objectives and Relation blocks go.
-- Map Sectors fills a visited sector as Planets (two or more), Asteroids or Sparse in stronger tones. The Local/Sectors key hint keeps one width.
-- Map: a planet, and a sector of Planets on Sectors and the Load preview, is violet, apart from an Ally's blue.
+- Map Sectors fills a visited sector as Planets (two or more planets), Asteroids or Sparse. Before, it drew a texture per cluster type. The Local/Sectors key hint keeps one width.
+- Map: a planet, and a sector of Planets on Sectors and the Load preview, is violet, apart from an Ally's blue. A planet cell on the New Game preview is violet too.
 - Generated planets have names, as `Quelcorgar II`, on the target inset, HUD labels and Map: the cluster's seeded name and a numeral, the same after a Load. Before, they showed their id.
 - The Map detail panel names a body as the target inset does: a generated asteroid by its kind, as `Ice asteroid`, and a planet by its name.
 - The Map detail panel shows a picture of the picked ship, station, asteroid or planet under its head, seen as the target inset sees it. A sector, beacon or far station shows its icon.
@@ -242,7 +242,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Map Reframe (T) clears the pick and centres the ship or station you control at the opening zoom. Before, it centred the pick.
 - **(breaking)** A save keeps the interface: a Load gives the same pane and each pane's picks, filters, sorts, views and drafts, but the Map opens fresh. A save without this record is refused.
 - **(breaking)** The Station tab is replaced by Ships, Stations and Production, shown after Jobs. The channel context `viewer:station` is `viewer:ships`, `viewer:stations` or `viewer:production`.
-- The Load preview's chart fills and marks sectors like Map Sectors, with one unlabelled job mark per sector. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
+- The Load preview's chart fills sectors like Map Sectors and marks stations and one unlabelled job mark per sector. Before, it labelled each wreck `WRK-n` and each job `JOB-n`.
 - Ships pane: one table of every ship you own or hire, the one you fly once as PLAYER, with Station, Job and State selects. Docked, the station's ships for hire end the list. Info shows a ship's hull.
 - Ships pane: Job picks Mine, Trade, Patrol, Idle or Fleet. Your fleet ship works at the nearest owned station; Idle docks there. A hire has only Fleet. Order picks Follow or Hold.
 - Ships pane: a trader sets its station's Trade targets, empty when the station is bought. Add item opens a ten-row scrolling search of items with icons. A removed item is never traded.
@@ -270,7 +270,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A distress or supply caller is named `Vell civilian`, not `Vell civilian, adrift`, on the HUD, Map, Jobs pane and notices. Its state chip already shows the wreck.
 - Inventory pane: a Research filter, with its own flask icon and colour. A research pack's Ref price reads `None (craft only)`, and its cargo value `-`.
 - Rename a ship or station you own with the pen by its name in the Ships, Stations or Hull head: Enter renames, Esc keeps the old name. 1 to 24 characters, unique among yours.
-- Ships detail head: the ship's name, its station (home, parked at or offering; hover for which), its state and Switch. A fleet ship shows no station. Stations: Switch by Show on map.
+- Ships detail head: the ship's name, a `Hired` tag on a hire and its state. Switch ends the Info row. Stations: Switch by Show on map.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
 - Map Local detail reads Distance, not Bearing, and `WRECK` on a neutralized or derelict hull, a job target included. Key hints list Turn, Tilt and Reframe from your bindings.

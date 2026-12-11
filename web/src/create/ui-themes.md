@@ -115,7 +115,7 @@ all use this list:
 | `danger_face_dark` | The shaded end of `danger_face`. |
 | `info` | Information, and what a thing holds that is neither good nor bad: ammunition, a comms line. |
 | `nav` | What the player owns and where the player goes: an owned station or ship, a route, the own ship's mark. |
-| `research` | Research: a research pack and what it unlocks. Also a planet on the Map and charts. |
+| `research` | Research: a research pack and what it unlocks. Also a planet, and a sector of planets, on the Map and charts. |
 | `control_off` | An off switch's knob. |
 | `highlight` | Light washes and the brightest legend. |
 | `shadow` | Drop shadows and dark wells. |

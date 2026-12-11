@@ -173,9 +173,8 @@ role that:
 The second step of the New Game wizard lists the roles and selects the
 first. The details pane shows the selected role's `name`, `about`, the
 hull's design name, the kit, the goal's `title` as its milestone, and the
-`lore`. In the game the Jobs pane lists every step of the goal over the held
-jobs, and the Map's Sectors view lists the current step under Objectives,
-`done` once it waits for its hand-in. **Create** starts
+`lore`. In the game the Jobs pane lists every step of the goal under Goal, after
+the held jobs; the current step shows its Hand in once its line is met. **Create** starts
 the base `open_world` scenario, whose
 [`SpawnStartRole`](../actions/#spawnstartrole) action spawns the role's hull
 with its kit and binds its weapons, docked at the starting station: the
