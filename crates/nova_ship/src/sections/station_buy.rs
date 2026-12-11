@@ -16,7 +16,7 @@
 //! the credit transfers. Its workers come with it: they join its books on
 //! the Player side, and one the player hired from it stays in the fleet as
 //! the player's own ship. Its job board posts as any living station's does,
-//! but its hand-ins and its loss move its old civilization's stance no more.
+//! but its hand-ins and its loss move its old civilization's relation no more.
 
 use bevy::prelude::Name;
 use nova_gameplay::prelude::{

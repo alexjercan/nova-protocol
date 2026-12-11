@@ -160,7 +160,7 @@ fn band_civilization(seed: u32, band: BandType) -> Civilization {
             for z in -NODE_REACH_YZ..=NODE_REACH_YZ {
                 let civilization = field.civilization([x, y, z]);
                 if civilization.status != CivilizationStatusType::Living
-                    || civilization.stance == StanceType::Enemy
+                    || civilization.relation == RelationType::Enemy
                     || raider_row(civilization.advancement) != row
                 {
                     continue;

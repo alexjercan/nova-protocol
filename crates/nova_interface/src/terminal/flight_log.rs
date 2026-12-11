@@ -118,7 +118,7 @@ fn combat_lock_drop_line(drop: &CombatLockDropped) -> String {
         CombatLockDrop::TargetGone => "Combat lock lost: target is gone.".to_string(),
         CombatLockDrop::OutOfRange => "Combat lock lost: target out of lock range.".to_string(),
         CombatLockDrop::AllegianceFlip => {
-            "Combat lock released: target is no longer hostile.".to_string()
+            "Combat lock released: target is no longer an Enemy.".to_string()
         }
         CombatLockDrop::Occluded => "Combat lock lost: target behind cover.".to_string(),
     }

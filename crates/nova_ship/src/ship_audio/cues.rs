@@ -328,7 +328,7 @@ pub(super) fn on_ammo_reserve_crossed_play_cue(
 /// remember what it had already announced. Reading the live set every frame
 /// and latching the EDGE puts that memory in one place.
 ///
-/// Hostility is the [`ship_relation`] test the rest of combat uses, not "is
+/// Hostility is the [`ship_hostility`] test the rest of combat uses, not "is
 /// not the player": a neutral freighter that happens to carry a lock slot is
 /// not a threat until it answers the player's fire, and a scripted defection
 /// changes the answer for free.
@@ -345,7 +345,7 @@ pub(super) fn play_threat_lock_cue(
         (Entity, Option<&Allegiance>, Option<&CivilizationHostility>),
         With<PlayerSpaceshipMarker>,
     >,
-    q_lockers: Query<(Entity, &CombatLock, Option<&Allegiance>, RelationTerms)>,
+    q_lockers: Query<(Entity, &CombatLock, Option<&Allegiance>, HostilityTerms)>,
     freeze: Option<Res<ClockFreeze>>,
     mut latched: Local<bool>,
 ) {
@@ -358,13 +358,13 @@ pub(super) fn play_threat_lock_cue(
     let locked = q_lockers
         .iter()
         .any(|(locker, lock, theirs, (answering, their_civilization))| {
-            let them = RelationParty {
+            let them = HostilityParty {
                 entity: locker,
                 allegiance: theirs,
                 retaliation: answering,
                 civilization: their_civilization,
             };
-            let us = RelationParty {
+            let us = HostilityParty {
                 entity: player,
                 allegiance: mine,
                 retaliation: None,

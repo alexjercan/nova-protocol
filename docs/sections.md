@@ -239,7 +239,7 @@ stranded.
 When it is due, `answer_rescue_calls` (after `RescueSystems` and
 `RepairJobSystems`, as both take from the cargo) first
 asks whether the station would still admit the ship: alive, its
-civilization's effective stance not Enemy (a provocation counts), and, while
+civilization's effective relation not Enemy (a provocation counts), and, while
 it is in play, `DockAdmission::turns_away` false. A refusal (`Refused`) takes
 nothing. Then it takes the bill `plan_rescue_bill` prices for the chain
 sections still lost (the `RESCUE_FEE_CR` fee plus each recipe, cargo parts
@@ -1267,10 +1267,10 @@ for the player (`StationKeptPort`, read by `DockAdmission::kept_port`): the
 kept port stays the player's, and an AI Dock order waits for another;
 admitted for a station the player owns (`OwnedStationMarker`)
 or a derelict, on any side; `EnemyStation` for a living station on the Enemy
-side (a generated station's side is its civilization's effective stance to
+side (a generated station's side is its civilization's effective relation to
 the player, written every frame by `nova_world_base`'s
 `sync_civilization_sides`); `HostileStation` for a living station the ship
-is hostile to by `ship_relation` (a Player station and an Enemy-flagged
+is hostile to by `ship_hostility` (a Player station and an Enemy-flagged
 ship, or a station answering the ship's fire); and admitted otherwise. No
 station reads the cargo of the ship that asks: a lawful station
 (`LawfulStationMarker`) admits a ship that carries contraband, and its

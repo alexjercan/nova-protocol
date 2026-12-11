@@ -17,7 +17,7 @@ use nova_authoring::{
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::{
     CivilizationId, GameConsumables, GameItems, GameRecipes, ItemCategoryType, ItemRoleType,
-    StanceType,
+    RelationType,
 };
 use nova_scenario::prelude::{
     lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
@@ -75,7 +75,7 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                     status: CivilizationStatusType::Living,
                     advancement,
                     role_preference: [1.0; 4],
-                    stance: StanceType::Neutral,
+                    relation: RelationType::Neutral,
                     lawful: false,
                 };
                 for seed in 0..8 {
@@ -148,7 +148,7 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
                     status: CivilizationStatusType::Living,
                     advancement,
                     role_preference: [1.0; 4],
-                    stance: StanceType::Neutral,
+                    relation: RelationType::Neutral,
                     lawful: false,
                 };
                 let known: BTreeSet<ItemRoleType> = parts
@@ -244,7 +244,7 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
                     status: CivilizationStatusType::Living,
                     advancement,
                     role_preference: [1.0; 4],
-                    stance: StanceType::Neutral,
+                    relation: RelationType::Neutral,
                     lawful: false,
                 };
                 for seed in 0..8 {
@@ -322,7 +322,7 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
             status: CivilizationStatusType::Living,
             advancement,
             role_preference: [1.0; 4],
-            stance: StanceType::Neutral,
+            relation: RelationType::Neutral,
             lawful: false,
         };
         let request = StationLayoutRequest {
@@ -455,7 +455,7 @@ fn generated_stations_build_second_tier_sections_that_fit_their_base_cell() {
             status: CivilizationStatusType::Living,
             advancement: 0.5,
             role_preference: [1.0; 4],
-            stance: StanceType::Neutral,
+            relation: RelationType::Neutral,
             lawful: false,
         };
         let request = StationLayoutRequest {

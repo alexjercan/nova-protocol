@@ -16,7 +16,7 @@
 //! inset:
 //!
 //! 1. hold the right mouse button to raise the weapons and hold Ctrl on the
-//!    raider: line 1 reads `RAIDER  HOSTILE` with the hull bar, line 2 the
+//!    raider: line 1 reads `RAIDER  ENEMY` with the hull bar, line 2 the
 //!    range and the closing speed;
 //! 2. tap Ctrl to drop the combat lock, let the weapons down, and hold Ctrl on
 //!    the depot: line 1 reads `DEPOT  STATION`, line 2 the range and no timer;
@@ -415,7 +415,7 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 assert_lines(world, "combat", |lines| {
                     lines.name == RAIDER_NAME
-                        && lines.status == Some(LockStatusType::Relation(Relation::Hostile))
+                        && lines.status == Some(LockStatusType::Hostility(HostilityType::Hostile))
                         && lines
                             .hull
                             .is_some_and(|hull| (hull - RAIDER_HULL_SHARE).abs() < 0.05)
@@ -424,7 +424,7 @@ mod smoke {
                         && lines.timer.is_none()
                 });
                 assert_part(world, TargetInsetLockPartType::Name, RAIDER_NAME);
-                assert_part(world, TargetInsetLockPartType::Status, "HOSTILE");
+                assert_part(world, TargetInsetLockPartType::Status, "ENEMY");
             })
             .add();
         let script = shoot_both(script, "combat")

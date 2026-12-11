@@ -5,10 +5,10 @@
 
 use bevy::{prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
-use nova_ui::{prelude::*, theme::UiColorType};
+use nova_ui::prelude::*;
 
 use super::{CeasefireCommand, CeasefireView, FactionDetail, NeighbourRow};
-use crate::{pane::gated_verb, stations::stance_tag};
+use crate::{pane::gated_verb, stations::relation_tag};
 
 /// The name of the Neighbours section.
 pub const FACTIONS_NEIGHBOURS: &str = "FactionsNeighbours";
@@ -25,19 +25,6 @@ const NEIGHBOUR_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Name", ColumnWidthType::Share(1.0)),
     TableColumn::new("Relation", ColumnWidthType::Px(84.0)),
 ];
-
-/// A standing as tags: the table stance, then Hostile while provoked.
-pub(crate) fn spawn_standing_tags(
-    parent: &mut ChildSpawnerCommands,
-    table: StanceType,
-    hostile: bool,
-) {
-    let (word, tone) = stance_tag(table);
-    parent.spawn(tag(word, tone));
-    if hostile {
-        parent.spawn(tag("Hostile", UiColorType::Danger));
-    }
-}
 
 /// Spawn the detail of `view` into the panel.
 pub(crate) fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &FactionDetail) {
@@ -80,7 +67,7 @@ fn spawn_neighbours(panel: &mut ChildSpawnerCommands, neighbours: &[NeighbourRow
                                     CellInkType::Body,
                                 ));
                                 cells.spawn(table_cell(&cols[1])).with_children(|cell| {
-                                    let (word, tone) = stance_tag(neighbour.edge);
+                                    let (word, tone) = relation_tag(neighbour.edge);
                                     cell.spawn(tag(word, tone));
                                 });
                             });

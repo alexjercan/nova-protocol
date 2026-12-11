@@ -34,7 +34,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A hailing hull offers a job in space: accept or decline it under Available on the Jobs pane with no dock, or dock with the caller to take it. That dock pays at once; Hand in works while it holds.
 - A living generated station that paid out regains credits while its sector is unloaded, to its start balance in 30 minutes of play. Before, a drained one never paid again. Owned stations gain none.
 - Job boards draw from six mixes, one per start role: Mining, Salvage, Trade, Bounty, Patrol and Raid. A role's boards lean to its own work, and a mix may never post a kind.
-- A recovery or a neutralize with no wreck or hostile near the station now names its own: a derelict or one raider up to 16 km out, put there on Accept. Before, it posted as a Bring job.
+- A recovery or a neutralize with no wreck or enemy near the station now names its own: a derelict or one raider up to 16 km out, put there on Accept. Before, it posted as a Bring job.
 - Your starting station's board now posts three jobs your start hull can do and lists every one. Before, it hid a job the hull could not do and could list fewer than three.
 - A role goal is a chain of paid steps: three of the role's work for 3,000 cr, then one owned station for 10,000 cr. The transport counts cargo runs; the pirate counts any ship it neutralizes.
 - A recovery now needs cargo room for its whole stack as well as a docking section: Accept is disabled on a hull too small, its hover `Cargo too small`. Before, it asked for the docking section alone.
@@ -84,7 +84,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A generated station that sells PDC rounds opens with at least 4,000, up from 2,000, and restocks back to it.
 - Both radar locks (Ctrl) take the nearest body under the screen centre. Before, an 18-degree cone round the look picked, so a centred target could miss.
 - Releasing RMB while Ctrl holds a combat sweep turns it to a travel sweep with its own dwell; the combat lock stays. Before, it kept writing combat locks.
-- Open World: ships and stations of two neighbouring civilizations seeded Enemy to each other fight on contact, whatever their stance to you. Ally and Neutral pairs do not.
+- Open World: ships and stations of two neighbouring civilizations seeded Enemy to each other fight on contact, whatever their relation with you. Ally and Neutral pairs do not.
 
 ### Ships & Sections
 
@@ -109,6 +109,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
+- **(breaking)** `SetStance(body, stance)` is now `SetRelation(body, relation)`, and the event `OnStanceChanged` is `OnRelationChanged`. A mod with an old name does not load.
 - **(breaking)** Stations hold research nodes: a station's `research` set decides the sections it builds and the recipes it crafts above its tier. Each mod section needs a `ResearchNode` that opens it.
 - **(breaking)** An `OnResume` handler must be `once: true`: lint refuses one that is not. A Load fires it once, so a handler left after it made the loaded world differ.
 - Each item has at most one recipe: lint, then load, refuse a mod recipe for an output another recipe makes. Replace a base recipe by its id.
@@ -250,13 +251,14 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Production pane: a `+` row arms a slot buy with accept and X in the row; accept or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
 - Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.
 - Research: each node or level that completes posts one `RESEARCHED <NAME>` HUD notice.
+- The target inset reads `ENEMY`, not `HOSTILE`, and `WRECK` for a neutralized or derelict hull, not `NEUTRALIZED`. Map enemies read `ENEMY-n`, not `HOST-n`.
 - Factions pane, the 8th tab: each civilization you have met with relation, Clears, Adv and neighbours' relations with it. Pay fine is now its Ceasefire, paid anywhere with the price in hand.
 - Inventory: Your ship, Target and Craft lists side by side; Target is a Market, Storage, own ship or owned station. Sell and Buy only with a partner you do not own, else Give and Take.
 - Inventory rows read icon, name and count. A hover is one item card in every list: mass, stacks held, live prices and, in Craft, the recipe.
 - Inventory: a narrow window shows one list at a time behind a Ship / Target / Craft switch. No pick shows the cargo.
 - Every tooltip wears one opaque framed panel that stays on screen, the editor's hints too.
-- The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, stance, SOS, crafting, stripping and docking.
-- **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, hostile and damaged. Detail panels are 360 px wide.
+- The Lessons handbook adds Open World lessons for jobs, the role goal, Ships, hiring, the fleet, relations, SOS, crafting, stripping and docking.
+- **(breaking)** UiTheme palettes add `nav`, the cyan of owned assets. Ammo draws in info blue; red marks only short, enemy and damaged. Detail panels are 360 px wide.
 - **(breaking)** UiTheme alphas are CSS coverage: the game blends them as a web page does, so faint washes draw fainter. Amount fields read right-aligned with thousands commas.
 - **(breaking)** UiTheme `checkbox` owns its size, frame, corner, mark shape and hover. New roles paint state chips, recipe cards, cards, rules, icon buttons, rings, bars and scrims.
 - UiTheme glows and shadows draw at the width a web page draws the same `blur`; they drew twice as wide, a halo round lit buttons.
@@ -267,7 +269,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ships detail head: the ship's name, its station (home, parked at or offering; hover for which), its state and Switch. A fleet ship shows no station. Stations: Switch by Show on map.
 - Map: the view tilts from straight below to straight overhead and turns all the way round at any tilt. Before, it stayed above the plane, short of overhead.
 - Map: with nothing picked, the Local detail panel is empty, not `Click a contact to select it.`; the `Pan` key hint reads `Move`.
-- Map Local detail reads Distance and `NEUTRALIZED` on a neutralized ship, not Bearing. Key hints list Turn, Tilt and Reframe from your bindings.
+- Map Local detail reads Distance, not Bearing, and `WRECK` on a neutralized or derelict hull, a job target included. Key hints list Turn, Tilt and Reframe from your bindings.
 - Terminal ship commands take `@player` for the hull you control and `@lock` for its travel-lock target, e.g. `give @player HullPlate 12`. Tab completes both; the answer names the real id.
 - **(breaking)** New Terminal forms replace the old: `credits <target> add 500`, `ammo <ship> refill`, `give <target> <item> [count]`. `bind` takes `flight.main_drive`, not `main_drive`.
 - Terminal: new reads `stations`, `station`, `inventory`, `credits`, `research`, `where` and `encounters`, for your hull by default; `ships` has column headers and marks your hull.

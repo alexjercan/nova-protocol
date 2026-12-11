@@ -31,7 +31,7 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{GameStartRoles, OpenWorldSession, RoleGoal, RoleGoalType};
 use nova_world::prelude::{FrozenBodyType, FrozenSectors};
 
-use crate::{stance::PlayerTakedown, station_ledger::StationLedgers};
+use crate::{relation::PlayerTakedown, station_ledger::StationLedgers};
 
 /// The saved facts one evaluation of a goal reads. Public so a start-role
 /// census counts a hand-in toward a goal by this rule, not by a copy of it.
@@ -155,8 +155,8 @@ fn step_line(kind: &RoleGoalType, facts: &GoalFacts<'_>) -> GoalLine {
 
 /// Count a raid: a ship the player's ship or a fleet escort just took out
 /// ([`PlayerTakedown::took_out`], the rule an offence is recorded by,
-/// `stance::record_offence`), whatever its side, its civilization and its
-/// stance, market or none: a trader, a patrol, a job's own raider, an
+/// `relation::record_offence`), whatever its side, its civilization and its
+/// relation, market or none: a trader, a patrol, a job's own raider, an
 /// authored ship. Taken out is neutralized: the hull is beaten and stays,
 /// the moment its [`NeutralizedMarker`] lands. Not a raid: a station (the
 /// goal owns stations, it does not raid them); a ship that is the player's,
@@ -563,7 +563,7 @@ mod tests {
     }
 
     /// An outlaw's step reads the hulls the record counted against its
-    /// count and nothing of a stance.
+    /// count and nothing of a relation.
     #[test]
     fn an_outlaw_counts_the_hulls_taken() {
         let items = items();

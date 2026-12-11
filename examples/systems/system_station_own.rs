@@ -19,7 +19,7 @@
 //!
 //! DISCLOSED FIXTURE STATE: once docked, the player holds 100,000,000 cr, so
 //! the station is affordable. The player's side is set to Enemy twice, as
-//! the stance graph will one day set it, each time for one admission check
+//! the relation graph will one day set it, each time for one admission check
 //! with no frame run, and set back to Player at once: the bought station is
 //! on the Player side, and its guns would answer an Enemy-flagged ship.
 //! The buy goes through the Stations pane's Buy station button, the code
@@ -313,9 +313,9 @@ mod walk {
     }
 
     /// How the station's guns read `other`: the relation its AI targets by.
-    fn station_reads(world: &World, station: Entity, other: RelationParty<'_>) -> Relation {
-        ship_relation(
-            RelationParty {
+    fn station_reads(world: &World, station: Entity, other: HostilityParty<'_>) -> HostilityType {
+        ship_hostility(
+            HostilityParty {
                 entity: station,
                 allegiance: world.get::<Allegiance>(station),
                 retaliation: world.get::<RetaliationTarget>(station),
@@ -327,8 +327,8 @@ mod walk {
 
     /// An Enemy ship that is not in the world: the station's guns read it by
     /// its side alone.
-    fn an_enemy() -> RelationParty<'static> {
-        RelationParty {
+    fn an_enemy() -> HostilityParty<'static> {
+        HostilityParty {
             entity: Entity::PLACEHOLDER,
             allegiance: Some(&Allegiance::Enemy),
             retaliation: None,
@@ -337,9 +337,9 @@ mod walk {
     }
 
     /// The player's party, as the station's guns read it.
-    fn the_player_party(world: &World) -> RelationParty<'_> {
+    fn the_player_party(world: &World) -> HostilityParty<'_> {
         let player = player(world);
-        RelationParty {
+        HostilityParty {
             entity: player,
             allegiance: world.get::<Allegiance>(player),
             retaliation: world.get::<RetaliationTarget>(player),
@@ -402,7 +402,7 @@ mod walk {
         set_side(world, Allegiance::Player);
         assert_eq!(
             hostile,
-            Relation::Hostile,
+            HostilityType::Hostile,
             "station own: the Player-side station reads an Enemy-flagged ship as hostile"
         );
         refused
@@ -835,7 +835,7 @@ mod walk {
             .to_string();
         assert_eq!(
             station_reads(world, station, an_enemy()),
-            Relation::Neutral,
+            HostilityType::Neutral,
             "station own: the Neutral station's guns leave an Enemy ship alone"
         );
         nova_probe::probe_marker(
@@ -860,11 +860,11 @@ mod walk {
             .expect("station own: the chosen station prices goods")
             .civilization;
         let now = world.resource::<WorldClock>().play_seconds;
-        let seeded = seeded_stance(&civ);
-        let mut stances = world.resource_mut::<CivilizationStances>();
+        let seeded = seeded_relation(&civ);
+        let mut relations = world.resource_mut::<CivilizationRelations>();
         let mut merits = 0;
-        while stances.effective(&civ, seeded, now) != StanceType::Ally {
-            record_merit(&mut stances, civ, now);
+        while relations.effective(&civ, seeded, now) != RelationType::Ally {
+            record_merit(&mut relations, civ, now);
             merits += 1;
             assert!(
                 merits <= 2 * MERIT_STEP,
@@ -930,12 +930,12 @@ mod walk {
         assert_the_players(world, "after the buy");
         assert_eq!(
             station_reads(world, station, an_enemy()),
-            Relation::Hostile,
+            HostilityType::Hostile,
             "station own: the bought station's guns read an Enemy ship as hostile"
         );
         assert_eq!(
             station_reads(world, station, the_player_party(world)),
-            Relation::Own,
+            HostilityType::Own,
             "station own: the bought station's guns read the player as its own"
         );
         let watch = world.resource::<OwnWatch>();

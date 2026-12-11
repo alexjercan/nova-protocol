@@ -111,7 +111,7 @@ import {
     cargoIntakeTake,
     dockingGates,
     miningBeamChecks,
-    effectiveStance,
+    effectiveRelation,
     ENEMY_DECAY_SECONDS,
     MERIT_STEP,
     OFFENCE_STEP,
@@ -133,10 +133,10 @@ import {
     SOUND_ROWS,
     soundFade,
     soundLevelDb,
-    stanceStep,
-    StanceEvent,
-    StanceType,
-    StanceWorld,
+    relationStep,
+    RelationEvent,
+    RelationType,
+    RelationWorld,
 } from "../src/widgets";
 
 const HP = 200;
@@ -1291,7 +1291,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
                 }
 }
 
-// ---- stance-ledger --------------------------------------------------------
+// ---- relation-ledger --------------------------------------------------------
 
 {
     const CIVILIZATION = "crates/nova_gameplay/src/civilization.rs";
@@ -1312,11 +1312,11 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 {
     // A, Ally to the player; B on an Ally edge to A; C on an Enemy edge to A
     // and to B; C Enemy by its seed.
-    const seed = (): StanceWorld => {
-        const civ = (name: string, seeded: StanceType) => ({
+    const seed = (): RelationWorld => {
+        const civ = (name: string, seeded: RelationType) => ({
             name,
             seeded,
-            stance: seeded,
+            relation: seeded,
             offences: [],
             merits: 0,
             provokedAt: null,
@@ -1336,23 +1336,23 @@ console.log("widgets: the corridor scope reproduces the stand bank");
             ],
         };
     };
-    const run = (events: StanceEvent[], from = seed()) => {
+    const run = (events: RelationEvent[], from = seed()) => {
         let world = from;
-        let changes: ReturnType<typeof stanceStep>["changes"] = [];
+        let changes: ReturnType<typeof relationStep>["changes"] = [];
         for (const event of events) {
-            const result = stanceStep(world, event);
+            const result = relationStep(world, event);
             world = result.world;
             changes = result.changes;
         }
         return { world, changes };
     };
-    const stances = (world: StanceWorld) =>
-        world.civilizations.map((civ) => civ.stance);
-    const offence = (civilization: number): StanceEvent => ({
+    const relations = (world: RelationWorld) =>
+        world.civilizations.map((civ) => civ.relation);
+    const offence = (civilization: number): RelationEvent => ({
         kind: "offence",
         civilization,
     });
-    const hour: StanceEvent = { kind: "hour" };
+    const hour: RelationEvent = { kind: "hour" };
 
     // Two offences are a grace count; the third steps A down and the step
     // reaches each neighbour once by its edge, and no further: C warms on
@@ -1367,11 +1367,11 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         { civilization: 2, from: "Enemy", to: "Neutral" },
     ]);
     assert.deepEqual(flip.world.civilizations[0].offences, []);
-    assert.deepEqual(stances(flip.world), ["Neutral", "Neutral", "Neutral"]);
+    assert.deepEqual(relations(flip.world), ["Neutral", "Neutral", "Neutral"]);
     assert.deepEqual(
-        stances(two.world),
+        relations(two.world),
         ["Ally", "Ally", "Enemy"],
-        "stanceStep leaves its input alone"
+        "relationStep leaves its input alone"
     );
 
     // An offence a full hour old is forgotten.
@@ -1380,7 +1380,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.equal(stale.world.civilizations[0].offences.length, 2);
 
     // Three merits step one up and never propagate; an Ally saturates.
-    const merit = (civilization: number): StanceEvent => ({
+    const merit = (civilization: number): RelationEvent => ({
         kind: "merit",
         civilization,
     });
@@ -1393,9 +1393,9 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     // A provocation reads Enemy for its window without moving the table.
     const provoked = run([{ kind: "provoke", civilization: 1 }]);
     const b = provoked.world.civilizations[1];
-    assert.equal(b.stance, "Ally");
-    assert.equal(effectiveStance(b, 0), "Enemy");
-    assert.equal(effectiveStance(b, PROVOKED_WINDOW_SECONDS), "Ally");
+    assert.equal(b.relation, "Ally");
+    assert.equal(effectiveRelation(b, 0), "Enemy");
+    assert.equal(effectiveRelation(b, PROVOKED_WINDOW_SECONDS), "Ally");
     assert.equal(
         run([hour], provoked.world).world.civilizations[1].provokedAt,
         null
@@ -1405,10 +1405,10 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     // offence; a later offence restarts the clock; a seeded Enemy never thaws.
     const six = Array.from({ length: 6 }, () => offence(0));
     const outlaw = run(six);
-    assert.equal(outlaw.world.civilizations[0].stance, "Enemy");
+    assert.equal(outlaw.world.civilizations[0].relation, "Enemy");
     assert.equal(outlaw.world.civilizations[0].enemySince, 0);
     assert.equal(
-        run([hour], outlaw.world).world.civilizations[0].stance,
+        run([hour], outlaw.world).world.civilizations[0].relation,
         "Enemy"
     );
     const thawed = run([hour, hour], outlaw.world);
@@ -1420,12 +1420,12 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     ]);
     assert.equal(
         run([hour, offence(0), hour], outlaw.world).world.civilizations[0]
-            .stance,
+            .relation,
         "Enemy",
         "an offence while Enemy by events restarts the decay"
     );
     assert.equal(
-        run([hour, hour, hour]).world.civilizations[2].stance,
+        run([hour, hour, hour]).world.civilizations[2].relation,
         "Enemy",
         "a seeded Enemy never decays"
     );
@@ -1437,7 +1437,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         { civilization: 2, from: "Enemy", to: "Neutral" },
     ]);
     assert.deepEqual(fined.world.civilizations[2].offences, []);
-    assert.deepEqual(stances(fined.world), ["Ally", "Ally", "Neutral"]);
+    assert.deepEqual(relations(fined.world), ["Ally", "Ally", "Neutral"]);
 }
 
 // ---- crafting-tree --------------------------------------------------------

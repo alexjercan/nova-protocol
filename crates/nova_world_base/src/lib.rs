@@ -84,6 +84,7 @@ mod layered;
 mod pdc_reserve;
 mod player_research;
 mod rcs_reserve;
+mod relation;
 mod rescue;
 #[cfg(not(target_arch = "wasm32"))]
 mod save;
@@ -91,7 +92,6 @@ mod sector_ships;
 mod sector_stations;
 mod ship_layout;
 mod ship_parts;
-mod stance;
 mod start;
 mod station_fleet;
 mod station_layout;
@@ -130,7 +130,7 @@ pub use crate::{
     build_doctrine::{BuildDoctrine, CubePatternType},
     civilizations::{
         role_style_id, Civilization, CivilizationField, CivilizationReach, CivilizationStatusType,
-        LAWFUL_SHARE, STANCE_ALLY_SHARE, STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS,
+        LAWFUL_SHARE, RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS,
     },
     clusters::{
         generated_planet_name, sector_clusters, station_worker_distance, ClusterSummary,
@@ -150,6 +150,11 @@ pub use crate::{
     },
     layered::{NovaLayeredWorld, CLEARANCE_MARGIN},
     player_research::ResearchCommand,
+    relation::{
+        apply_offence, ceasefire, ceasefire_cr, civilization_hostility, civilization_relation,
+        record_merit, seeded_relation, sync_civilization_hostility, CivilizationRelation,
+        CEASEFIRE_CR,
+    },
     rescue::{find_rescue_station, RescueStation},
     sector_ships::{
         plan_ship, ship_stock, worker_buildable, HullLineageType, HullRoleType, HullSlot,
@@ -164,10 +169,6 @@ pub use crate::{
     ship_parts::{
         ShipPart, ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack,
         ShipPartSnapshot,
-    },
-    stance::{
-        apply_offence, ceasefire, ceasefire_cr, civilization_hostility, record_merit,
-        seeded_stance, standing, sync_civilization_hostility, StanceStanding, CEASEFIRE_CR,
     },
     start::{start_preview, start_session, starting_station, StartPreview, START_PREVIEW_REACH},
     station_fleet::{StationFleetPlugin, StationFleetSystems, TRADE_REACH},
@@ -194,14 +195,15 @@ pub use crate::{
 pub mod prelude {
     pub use super::{
         apply_hull_renames, apply_offence, batch_seconds, ceasefire, ceasefire_cr,
-        civilization_hostility, count_recover_transfers, find_rescue_station, generate_ship,
-        generate_station, generate_wreck, generated_planet_name, generated_station, goal_progress,
-        hull_name, largest_visitor, mine_site, ores_in_reach, plan_ship, post_station_boards,
-        record_merit, retire_dropped_job_bodies, role_style_id, sector_clusters, seeded_stance,
-        ship_ceiling, ship_stock, slot_block, standing, start_preview, start_session,
-        starting_station, station_archetype, station_ceiling, station_count, station_visitor,
-        station_worker_distance, sync_civilization_hostility, waypoint_mark, BuildDoctrine,
-        Civilization, CivilizationField, CivilizationReach, CivilizationStatusType, ClusterSummary,
+        civilization_hostility, civilization_relation, count_recover_transfers,
+        find_rescue_station, generate_ship, generate_station, generate_wreck,
+        generated_planet_name, generated_station, goal_progress, hull_name, largest_visitor,
+        mine_site, ores_in_reach, plan_ship, post_station_boards, record_merit,
+        retire_dropped_job_bodies, role_style_id, sector_clusters, seeded_relation, ship_ceiling,
+        ship_stock, slot_block, start_preview, start_session, starting_station, station_archetype,
+        station_ceiling, station_count, station_visitor, station_worker_distance,
+        sync_civilization_hostility, waypoint_mark, BuildDoctrine, Civilization, CivilizationField,
+        CivilizationReach, CivilizationRelation, CivilizationStatusType, ClusterSummary,
         CubePatternType, EncounterPlugin, EncounterSystems, Environment, EnvironmentFieldType,
         EnvironmentFields, FieldBodies, FleetOrderCommand, FleetOrderType, GoalFacts,
         HullLineageType, HullNameRefusalType, HullRenameCommand, HullRenameTargetType,
@@ -210,17 +212,17 @@ pub mod prelude {
         ResearchCommand, SavedDockForecast, SectorClusters, ShipDriveLayoutType, ShipLayout,
         ShipLayoutConstraintType, ShipLayoutFailure, ShipLayoutRequest, ShipMiningType, ShipPart,
         ShipPartExclusionType, ShipPartFamilyType, ShipPartFault, ShipPartPack, ShipPartSnapshot,
-        ShipSpareDriveType, SlotBlockType, StanceStanding, StartPreview, StationArchetypeType,
-        StationFleetPlugin, StationFleetSystems, StationLayout, StationLayoutConstraintType,
-        StationLayoutFailure, StationLayoutRequest, StationLedger, StationLedgerCommand,
-        StationLedgerSystems, StationLedgers, StationSites, WaypointFault, WaypointPlugin,
-        WaypointSystems, WorkerRecord, ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID,
-        CEASEFIRE_CR, CIVILIAN_STYLE_ID, CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP,
-        HAULER_CRUISE, HULL_NAME_MAX_CHARS, INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS,
-        OPEN_WORLD_ACTIVE_RADIUS, OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID,
-        OPEN_WORLD_SECTOR_EDGE, PATROL_STYLE_ID, SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP,
-        STANCE_ALLY_SHARE, STANCE_ENEMY_SHARE, STANCE_NEIGHBOUR_RADIUS, START_PREVIEW_REACH,
-        STATION_STYLE_ID, TRADE_REACH,
+        ShipSpareDriveType, SlotBlockType, StartPreview, StationArchetypeType, StationFleetPlugin,
+        StationFleetSystems, StationLayout, StationLayoutConstraintType, StationLayoutFailure,
+        StationLayoutRequest, StationLedger, StationLedgerCommand, StationLedgerSystems,
+        StationLedgers, StationSites, WaypointFault, WaypointPlugin, WaypointSystems, WorkerRecord,
+        ARMOURED_STYLE_ID, BLOCK_WAYSTATION_STATION_ID, CEASEFIRE_CR, CIVILIAN_STYLE_ID,
+        CLEARANCE_MARGIN, FLEET_HOLD_KEY, HAIL_CHIP, HAULER_CRUISE, HULL_NAME_MAX_CHARS,
+        INDUSTRIAL_STYLE_ID, MAX_SHIP_SECTIONS, OPEN_WORLD_ACTIVE_RADIUS,
+        OPEN_WORLD_BOUNDS_RADIUS_MAX, OPEN_WORLD_SCENARIO_ID, OPEN_WORLD_SECTOR_EDGE,
+        PATROL_STYLE_ID, RELATION_ALLY_SHARE, RELATION_ENEMY_SHARE, RELATION_NEIGHBOUR_RADIUS,
+        SALVAGE_STYLE_ID, SCRAP_STYLE_ID, SIGNAL_CHIP, START_PREVIEW_REACH, STATION_STYLE_ID,
+        TRADE_REACH,
     };
     #[cfg(not(target_arch = "wasm32"))]
     pub use super::{
@@ -389,11 +391,11 @@ impl Plugin for NovaWorldBasePlugin {
         // A hull the player neutralizes is an offence against its
         // civilization the moment its marker lands; a provocation is stamped
         // the moment the tally crosses.
-        app.add_observer(stance::record_offence);
+        app.add_observer(relation::record_offence);
         app.add_observer(goal::count_hull_taken);
-        app.add_observer(stance::record_provocation);
-        // A scenario's `SetStance` asks; the seed's draw lives here.
-        app.add_observer(stance::apply_stance_request);
+        app.add_observer(relation::record_provocation);
+        // A scenario's `SetRelation` asks; the seed's draw lives here.
+        app.add_observer(relation::apply_relation_request);
         // An accepted job puts its bodies in the world; one observer per
         // event kind marks the held job done off the existing event kinds.
         // A procurement and a recovery are ready off the hold
@@ -459,7 +461,7 @@ impl Plugin for NovaWorldBasePlugin {
                     start::berth_at_station,
                     // A thawed trader's hold catches up before a board reads
                     // it; a served window is forgotten and every body's side
-                    // follows its civilization's stance before the save.
+                    // follows its civilization's relation before the save.
                     economy::restock_thawed_traders,
                     // A thawed station's balance catches up before a hand-in
                     // reads what it can pay.
@@ -470,16 +472,16 @@ impl Plugin for NovaWorldBasePlugin {
                     // A thawed root's RCS magazine catches up the same way,
                     // before the next fixed tick's `recover` or `spend`.
                     rcs_reserve::recover_thawed_rcs_budgets,
-                    stance::expire_stances,
-                    stance::sync_civilization_sides,
+                    relation::expire_relations,
+                    relation::sync_civilization_sides,
                     // The same bodies carry their civilization's Enemy
                     // edges, which the AI's relation reads.
-                    stance::sync_civilization_hostility,
+                    relation::sync_civilization_hostility,
                     // Before the visits, whose trades and postings read the
                     // marker.
-                    stance::sync_lawful_stations,
+                    relation::sync_lawful_stations,
                     // After the thawed holds catch up and the sides follow
-                    // their stances; before the boards, so a visit's posted
+                    // their relations; before the boards, so a visit's posted
                     // jobs are on this frame's board.
                     station_visits::drive_station_visits,
                     jobs::post_station_boards,

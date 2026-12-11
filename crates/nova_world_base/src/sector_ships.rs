@@ -414,7 +414,7 @@ pub fn plan_ship(
                 ),
                 ..AIControllerConfig::default()
             }),
-            civilization.stance.side(),
+            civilization.relation.side(),
             false,
         ),
         SectorShipConditionType::Derelict => (SpaceshipController::None, Allegiance::Neutral, true),

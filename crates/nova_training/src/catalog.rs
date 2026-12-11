@@ -39,7 +39,7 @@ pub enum LessonCategory {
     Shipbuilding,
     /// The TAB interface panes and the `;` command modal.
     Interface,
-    /// The open world's verbs: jobs, stations, the fleet, stances, rescue,
+    /// The open world's verbs: jobs, stations, the fleet, relations, rescue,
     /// craft and strip.
     OpenWorld,
     /// Everything that needs the rest first.

@@ -33,7 +33,7 @@ The three families are three **reaches**, and the ladder is the shape of every f
 <details class="explain">
 <summary>Show explanation</summary>
 
-Enemy gunships close to about a kilometer and fight there, inside everyone's guns. The railgun's reach is nine times that, which is its whole reason to exist: it is the weapon that answers a hostile still burning in, the one that outranges every mount on the ship carrying it, and the only one of the three that arrives before its target can react - a slug is unanswerable in flight, so the charge is the only window the other side gets.
+Enemy gunships close to about a kilometer and fight there, inside everyone's guns. The railgun's reach is nine times that, which is its whole reason to exist: it is the weapon that answers an enemy still burning in, the one that outranges every mount on the ship carrying it, and the only one of the three that arrives before its target can react - a slug is unanswerable in flight, so the charge is the only window the other side gets.
 
 A torpedo owns the long end but pays for it in time. Fired at the edge of its reach a Serpent is a minute and a half out, and every one of those seconds is a second the defender's mounts are working on it. The `TTI` on the target inset's lock lines counts those seconds down. That is why the torpedo fight is about saturation, the railgun fight is about the line, and the gun fight is about closing.
 
@@ -51,7 +51,7 @@ Reach is how far a round can travel, not how far anyone fights. Enemy ships figh
 
 | Enemy pilot gate | Default | What sets it |
 | --- | --- | --- |
-| Detects hostiles | up to 20 km; a target with a small radar signature only closer | configured cap |
+| Detects enemies | up to 20 km; a target with a small radar signature only closer | configured cap |
 | Leaves idle, patrol or orbit to attack | inside 4 km, or at any detected range right after it is hit | configured |
 | Settles to fight | about 1 km of clear space between the two hulls | configured |
 | Opens fire with its guns | 1.8 km | derived: 90% of the gun's 2 km nominal reach |
@@ -82,8 +82,8 @@ Against ships, an enemy's turrets fire on every clear shot until each mount reac
 ## Cover & line of fire
 
 Rounds are physical: a bullet expends itself on the **first tangible thing**
-it meets, so an asteroid between you and a hostile eats the burst that was
-meant for you. Hostiles respect the same geometry - a gunner with a rock on
+it meets, so an asteroid between you and an enemy eats the burst that was
+meant for you. Enemies respect the same geometry - a gunner with a rock on
 the firing line **holds fire** instead of hosing the rock, and won't waste a
 torpedo on cover either. It loses more than the shot: with the line blocked
 it loses the **pick**, and a ship with nothing picked goes back to its passive

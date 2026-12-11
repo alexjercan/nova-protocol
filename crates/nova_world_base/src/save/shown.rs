@@ -156,7 +156,7 @@ pub struct SavedObjectiveChip {
 pub struct SavedContactCode {
     /// The contact.
     pub body: SavedTargetRef,
-    /// Its code (`SELF`, `HOST-1`).
+    /// Its code (`SELF`, `ENEMY-1`).
     pub code: String,
 }
 

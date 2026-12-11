@@ -39,7 +39,7 @@ use bevy::prelude::*;
 use crate::{
     chart::prelude::ClusterType,
     civilization::prelude::{
-        CivilizationId, CivilizationStances, StanceType, ENEMY_DECAY_SECONDS,
+        CivilizationId, CivilizationRelations, RelationType, ENEMY_DECAY_SECONDS,
         PROVOKED_WINDOW_SECONDS,
     },
     inventory::prelude::{ItemCategoryType, ItemDesign, ItemDesignId, ItemMarketType},
@@ -797,19 +797,19 @@ pub struct Refusal {
 }
 
 /// Whether `civilization`, whose seed drew `seeded`, refuses the player at
-/// `now`: its effective stance is Enemy. A provocation refuses for the rest
+/// `now`: its effective relation is Enemy. A provocation refuses for the rest
 /// of [`PROVOKED_WINDOW_SECONDS`], an Enemy by events for the rest of
 /// [`ENEMY_DECAY_SECONDS`] since it turned, and a seeded Enemy with no end.
 pub fn refusal(
-    stances: &CivilizationStances,
+    relations: &CivilizationRelations,
     civilization: &CivilizationId,
-    seeded: StanceType,
+    seeded: RelationType,
     now: f64,
 ) -> Option<Refusal> {
-    if stances.effective(civilization, seeded, now) != StanceType::Enemy {
+    if relations.effective(civilization, seeded, now) != RelationType::Enemy {
         return None;
     }
-    let record = stances.record(civilization);
+    let record = relations.record(civilization);
     let provoked = record
         .and_then(|record| record.provoked_at)
         .filter(|at| now - at < PROVOKED_WINDOW_SECONDS)
@@ -1653,30 +1653,31 @@ mod tests {
             world_seed: 1,
             node: [0, 0, 0],
         };
-        let mut stances = CivilizationStances::default();
-        assert_eq!(refusal(&stances, &id, StanceType::Neutral, 10.0), None);
+        let mut relations = CivilizationRelations::default();
+        assert_eq!(refusal(&relations, &id, RelationType::Neutral, 10.0), None);
         assert_eq!(
-            refusal(&stances, &id, StanceType::Enemy, 10.0),
+            refusal(&relations, &id, RelationType::Enemy, 10.0),
             Some(Refusal { seconds_left: None })
         );
-        stances.provoke(id, StanceType::Neutral, 100.0);
-        let provoked = refusal(&stances, &id, StanceType::Neutral, 160.0).expect("provoked");
+        relations.provoke(id, RelationType::Neutral, 100.0);
+        let provoked = refusal(&relations, &id, RelationType::Neutral, 160.0).expect("provoked");
         assert_eq!(provoked.seconds_left, Some(PROVOKED_WINDOW_SECONDS - 60.0));
         assert_eq!(
             refusal(
-                &stances,
+                &relations,
                 &id,
-                StanceType::Neutral,
+                RelationType::Neutral,
                 100.0 + PROVOKED_WINDOW_SECONDS
             ),
             None,
             "the window has passed"
         );
-        let mut stances = CivilizationStances::default();
+        let mut relations = CivilizationRelations::default();
         for _ in 0..3 {
-            stances.offence(id, StanceType::Neutral, 200.0);
+            relations.offence(id, RelationType::Neutral, 200.0);
         }
-        let enemy = refusal(&stances, &id, StanceType::Neutral, 500.0).expect("enemy by events");
+        let enemy =
+            refusal(&relations, &id, RelationType::Neutral, 500.0).expect("enemy by events");
         assert_eq!(enemy.seconds_left, Some(ENEMY_DECAY_SECONDS - 300.0));
     }
 }

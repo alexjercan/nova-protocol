@@ -61,7 +61,7 @@ by its own books.
 
 Neutralizing a civilization's generated hull or station is an offence
 against it, not a price rule: see
-[Civilization stances](../stations/#civilization-stances).
+[Civilization relations](../stations/#civilization-relations).
 
 ## How a job offer expires
 

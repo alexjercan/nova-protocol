@@ -303,7 +303,7 @@ mod tests {
             .map(|(entity, anchor, in_sight)| SensorContact {
                 entity,
                 anchor,
-                relation: Relation::Hostile,
+                hostility: HostilityType::Hostile,
                 is_ship: true,
                 is_torpedo: false,
                 neutralized: false,

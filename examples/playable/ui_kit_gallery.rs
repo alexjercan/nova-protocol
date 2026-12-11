@@ -865,7 +865,7 @@ fn tags_and_chips(c: &mut ChildSpawnerCommands) {
         row.spawn(tag("Owned", UiColorType::Nav));
         row.spawn(tag("Docked", UiColorType::TextSecondary));
         row.spawn(tag("Hired", UiColorType::Accent));
-        row.spawn(tag("Hostile", UiColorType::Danger));
+        row.spawn(tag("Enemy", UiColorType::Danger));
     });
     c.spawn(parts_row(GAP)).with_children(|row| {
         row.spawn(state_chip("Mining", StateChipType::Working));

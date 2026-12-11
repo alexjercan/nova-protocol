@@ -666,7 +666,7 @@ fn chart_goto(
 }
 
 /// Project each contact through the map camera into the viewport and keep a
-/// clickable UI blip per contact in sync: position, stance tint, the
+/// clickable UI blip per contact in sync: position, relation tint, the
 /// selection border, its [`MapBlipLabel`]'s code and whether it shows. Writes
 /// only on a change, so still blips stay unchanged for the UI layout.
 #[expect(
@@ -1135,7 +1135,7 @@ pub(crate) const MAP_BLIP_PX: f32 = 22.0;
 /// Border width of a map blip tile, in logical px.
 pub(crate) const MAP_BLIP_BORDER_PX: f32 = 2.0;
 
-/// A clickable contact tile over the viewport: the body icon in its stance
+/// A clickable contact tile over the viewport: the body icon in its relation
 /// colour on a dark tile, and its code to the right. The border marks the
 /// selection.
 pub(crate) fn spawn_blip(
@@ -1432,22 +1432,22 @@ pub(crate) fn refresh_map_key_chips(
     }
 }
 
-/// Legend order: ships by stance, stations by stance, then rocks, planets
+/// Legend order: ships by relation, stations by relation, then rocks, planets
 /// and nav points.
 fn legend_rank((body, kind): (BodyIconType, MapContactKind)) -> (usize, usize) {
     (body as usize, kind.code_slot())
 }
 
-/// The legend word of a body drawn in a stance.
+/// The legend word of a body drawn in a relation.
 fn legend_label((body, kind): (BodyIconType, MapContactKind)) -> &'static str {
     match (body, kind) {
         (BodyIconType::Ship, MapContactKind::OwnShip) => "Own ship",
         (BodyIconType::Ship, MapContactKind::Ally) => "Ally ship",
-        (BodyIconType::Ship, MapContactKind::Hostile) => "Hostile ship",
+        (BodyIconType::Ship, MapContactKind::Enemy) => "Enemy ship",
         (BodyIconType::Ship, MapContactKind::Objective) => "Objective ship",
         (BodyIconType::Ship, _) => "Neutral ship",
         (BodyIconType::Station, MapContactKind::Ally) => "Ally station",
-        (BodyIconType::Station, MapContactKind::Hostile) => "Hostile station",
+        (BodyIconType::Station, MapContactKind::Enemy) => "Enemy station",
         (BodyIconType::Station, MapContactKind::Objective) => "Objective station",
         (BodyIconType::Station, _) => "Neutral station",
         (BodyIconType::Asteroid | BodyIconType::Planet, MapContactKind::Objective) => {
@@ -1459,7 +1459,7 @@ fn legend_label((body, kind): (BodyIconType, MapContactKind)) -> &'static str {
     }
 }
 
-/// Refill the map legend with one entry per body and stance the map plots,
+/// Refill the map legend with one entry per body and relation the map plots,
 /// when that set changes or the legend is new.
 pub(crate) fn refresh_map_legend(
     mut commands: Commands,

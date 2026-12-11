@@ -78,7 +78,7 @@ pub struct SensorContact {
     /// origin, so a hull that lost sections is seen where its metal is.
     pub anchor: Vec3,
     /// What the observer is to it.
-    pub relation: Relation,
+    pub hostility: HostilityType,
     /// A ship root.
     pub is_ship: bool,
     /// A committed torpedo.
@@ -99,7 +99,7 @@ impl SensorContact {
 
     /// Hostile to the observer.
     pub fn is_hostile(&self) -> bool {
-        self.relation == Relation::Hostile
+        self.hostility == HostilityType::Hostile
     }
 
     /// What NPC acquisition may pick: a hostile ship or committed torpedo
@@ -214,7 +214,7 @@ type ObserverQuery<'w, 's> = Query<
         &'static Transform,
         Option<&'static ComputedCenterOfMass>,
         Option<&'static Allegiance>,
-        RelationTerms,
+        HostilityTerms,
         &'static SensorRange,
         &'static mut SensorContacts,
         Option<&'static TravelLock>,
@@ -272,7 +272,7 @@ pub(crate) fn update_sensor_contacts(
     scan: RadarScan,
     settings: Res<TargetingSettings>,
     q_candidates: CandidateQuery,
-    q_terms: Query<RelationTerms>,
+    q_terms: Query<HostilityTerms>,
     mut q_observers: ObserverQuery,
 ) {
     for (
@@ -367,8 +367,8 @@ pub(crate) fn update_sensor_contacts(
                 let mut contact = SensorContact {
                     entity,
                     anchor,
-                    relation: ship_relation(
-                        RelationParty {
+                    hostility: ship_hostility(
+                        HostilityParty {
                             entity: observer,
                             allegiance: observer_allegiance,
                             retaliation: observer_retaliation,
@@ -598,13 +598,13 @@ mod tests {
         );
         assert!(contacts.get(observer).is_none(), "a ship never sees itself");
         assert_eq!(
-            contacts.get(near).map(|contact| contact.relation),
-            Some(Relation::Hostile),
+            contacts.get(near).map(|contact| contact.hostility),
+            Some(HostilityType::Hostile),
             "and the relation is resolved once, on the contact"
         );
         assert_eq!(
-            contacts.get(torpedo).map(|contact| contact.relation),
-            Some(Relation::Hostile),
+            contacts.get(torpedo).map(|contact| contact.hostility),
+            Some(HostilityType::Hostile),
             "a torpedo answers as its owner ship"
         );
     }

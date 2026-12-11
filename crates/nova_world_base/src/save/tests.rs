@@ -20,7 +20,7 @@ use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectio
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3};
 use nova_gameplay::prelude::{
     nova_blast, resumed_lifetime, station_job_offers, AssetRef, CargoCanister,
-    CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationId, CivilizationStances,
+    CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationId, CivilizationRelations,
     ClockFreeze, ClusterType, DamageLevel, DamageMarks, DamageType, Encounters, FreezeOwner,
     FrozenRoundFlight, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
     GameTradeProfiles, GoalLine, GoalProgress, GoalRecord, GoalStep, Health, ImpactSparkMarker,
@@ -28,11 +28,11 @@ use nova_gameplay::prelude::{
     ItemDesignId, ItemMarketType, ItemRoleType, Job, JobField, JobId, JobMixType, JobPostings,
     JobSpawns, JobType, Jobs, NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker,
     PlayerResearch, PlayerSpaceshipMarker, PointRotationOutput, PresentationClock,
-    ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RoundRake, RunCheats,
-    SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef, SectionMarker,
-    ShipCredits, ShipInventory, SpaceshipRootMarker, StanceType, StationResearch, StationSummary,
-    StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign, TraderMarket,
-    TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
+    ProjectileDamage, ProjectileOwner, RailgunSlugProjectileMarker, RelationType, RoundRake,
+    RunCheats, SavedBodyRef, SavedLifetime, SavedOwner, SavedSectionRef, SavedTargetRef,
+    SectionMarker, ShipCredits, ShipInventory, SpaceshipRootMarker, StationResearch,
+    StationSummary, StationVisits, TempEntity, TorpedoProjectileMarker, TradeProfileDesign,
+    TraderMarket, TurretBulletProjectileMarker, Waypoint, WaypointTargetType,
 };
 use nova_scenario::prelude::{
     freeze_asteroid, freeze_fleet, freeze_ore_drop, freeze_ship, freeze_station, restore_music,
@@ -361,7 +361,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
         ledgers: crate::StationLedgers::default(),
         research: PlayerResearch::new(&fixture_research(), &[]),
         clock: WorldClock::default(),
-        stances: CivilizationStances::default(),
+        relations: CivilizationRelations::default(),
         goal: GoalRecord::default(),
         start: StartingStation {
             id: GeneratedBodyId::new(SectorCoord::new(1, 0, 0), "cluster_1_0_0_station", 0),
@@ -2445,10 +2445,10 @@ fn a_saved_clock_resumes_at_the_play_time_it_was_written_with() {
     );
 }
 
-/// The player's stance table is written with a leave save, comes back on a
+/// The player's relation table is written with a leave save, comes back on a
 /// Load, and a stamp ahead of the saved clock is a save the Load refuses.
 #[test]
-fn a_saved_stance_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
+fn a_saved_relation_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
     let root = tempfile::tempdir().unwrap();
     let (mut world, _player) = armed_session(root.path());
     frame(&mut world);
@@ -2463,8 +2463,8 @@ fn a_saved_stance_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
         play_seconds: 200.0,
     });
     world
-        .resource_mut::<CivilizationStances>()
-        .provoke(robbed, StanceType::Neutral, 150.0);
+        .resource_mut::<CivilizationRelations>()
+        .provoke(robbed, RelationType::Neutral, 150.0);
     world
         .resource_mut::<WorldSaveSession>()
         .request_leave()
@@ -2492,25 +2492,31 @@ fn a_saved_stance_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
     )
     .unwrap();
     assert_eq!(
-        state.stances.effective(&robbed, StanceType::Neutral, 200.0),
-        StanceType::Enemy,
+        state
+            .relations
+            .effective(&robbed, RelationType::Neutral, 200.0),
+        RelationType::Enemy,
         "the leave save wrote the provocation"
     );
     drop(lock);
 
     let resumed = load(root.path(), digest);
     assert_eq!(
-        resumed
-            .resource::<CivilizationStances>()
-            .effective(&robbed, StanceType::Neutral, 200.0),
-        StanceType::Enemy,
+        resumed.resource::<CivilizationRelations>().effective(
+            &robbed,
+            RelationType::Neutral,
+            200.0
+        ),
+        RelationType::Enemy,
         "the Load restored the table on the arming frame"
     );
     drop(resumed);
 
     // A stamp after the saved clock is one no session wrote.
     let mut state = state;
-    state.stances.provoke(robbed, StanceType::Neutral, 250.0);
+    state
+        .relations
+        .provoke(robbed, RelationType::Neutral, 250.0);
     let text = ron::to_string(&state).unwrap();
     std::fs::write(root.path().join("session/state.2.ron"), text).unwrap();
     let refused = open_world(
@@ -2528,20 +2534,21 @@ fn a_saved_stance_table_resumes_and_a_stamp_ahead_of_the_clock_is_refused() {
         &fixture_research(),
     );
     assert!(
-        matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("stance stamp")),
+        matches!(refused, Err(WorldRefusal::Unreadable(ref reason)) if reason.contains("relation stamp")),
         "a stamp ahead of the clock refuses the save: {refused:?}"
     );
 }
 
 /// A save mid-war resumes the Factions pane exactly: an Enemy by events with
 /// its decay running, offences in the window, a provocation running, and a
-/// charted station of the keeper all come back on a Load, so every standing,
+/// charted station of the keeper all come back on a Load, so every relation,
 /// Clears time and Ceasefire gate reads the same, and the times keep running
 /// from the saved clock.
 #[test]
-fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
+fn a_save_mid_war_resumes_every_relation_clears_time_and_ceasefire_gate() {
     use crate::prelude::{
-        apply_offence, seeded_stance, standing, CivilizationField, CivilizationStatusType,
+        apply_offence, civilization_relation, seeded_relation, CivilizationField,
+        CivilizationStatusType,
     };
 
     // A living keeper at the origin of a seed, with a seeded-Neutral living
@@ -2550,14 +2557,15 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
         .find_map(|seed| {
             let field = CivilizationField::new(seed);
             let keeper = field.civilization([0, 0, 0]);
-            if keeper.status != CivilizationStatusType::Living || keeper.stance == StanceType::Enemy
+            if keeper.status != CivilizationStatusType::Living
+                || keeper.relation == RelationType::Enemy
             {
                 return None;
             }
             let neutrals: Vec<CivilizationId> = field
                 .neighbours([0, 0, 0])
                 .into_iter()
-                .filter(|neighbour| neighbour.stance == StanceType::Neutral)
+                .filter(|neighbour| neighbour.relation == RelationType::Neutral)
                 .map(|neighbour| neighbour.id)
                 .collect();
             (neutrals.len() >= 2).then(|| (keeper.id, neutrals[0], neutrals[1]))
@@ -2577,30 +2585,35 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
         .resource_mut::<Chart>()
         .find_station(&station, false, false, Some(keeper), 120.0);
     {
-        let mut stances = world.resource_mut::<CivilizationStances>();
-        stances.set(warring, seeded_stance(&warring), StanceType::Enemy, 300.0);
-        assert!(apply_offence(&mut stances, warring, 420.0).is_empty());
-        assert!(apply_offence(&mut stances, keeper, 450.0).is_empty());
-        stances.provoke(provoked, seeded_stance(&provoked), 480.0);
+        let mut relations = world.resource_mut::<CivilizationRelations>();
+        relations.set(
+            warring,
+            seeded_relation(&warring),
+            RelationType::Enemy,
+            300.0,
+        );
+        assert!(apply_offence(&mut relations, warring, 420.0).is_empty());
+        assert!(apply_offence(&mut relations, keeper, 450.0).is_empty());
+        relations.provoke(provoked, seeded_relation(&provoked), 480.0);
     }
     // Met by a found station alone, with no record to carry it.
     let found = CivilizationId {
         world_seed: keeper.world_seed,
         node: [9, 9, 9],
     };
-    world.resource_mut::<CivilizationStances>().meet(found);
+    world.resource_mut::<CivilizationRelations>().meet(found);
     let civilizations = [keeper, warring, provoked];
     let read = |world: &World, at: f64| {
-        let stances = world.resource::<CivilizationStances>();
+        let relations = world.resource::<CivilizationRelations>();
         civilizations
             .iter()
-            .map(|civilization| standing(stances, civilization, at))
+            .map(|civilization| civilization_relation(relations, civilization, at))
             .collect::<Vec<_>>()
     };
     let before = read(&world, now);
     let offences = |world: &World, civilization: &CivilizationId| {
         world
-            .resource::<CivilizationStances>()
+            .resource::<CivilizationRelations>()
             .record(civilization)
             .map_or(0, |record| record.offences.len())
     };
@@ -2609,7 +2622,7 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
         1,
         "the keeper's offence is recorded"
     );
-    assert_eq!(before[1].table, StanceType::Enemy);
+    assert_eq!(before[1].table, RelationType::Enemy);
     assert_eq!(
         offences(&world, &warring),
         1,
@@ -2620,7 +2633,7 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
         before[2].provoked_left.is_some(),
         "the provocation is running"
     );
-    let saved_stances = world.resource::<CivilizationStances>().clone();
+    let saved_relations = world.resource::<CivilizationRelations>().clone();
     let saved_chart = world.resource::<Chart>().clone();
 
     world
@@ -2642,13 +2655,13 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
         "the Load resumes the saved clock"
     );
     assert_eq!(
-        *resumed.resource::<CivilizationStances>(),
-        saved_stances,
-        "the Load restores the whole stance table"
+        *resumed.resource::<CivilizationRelations>(),
+        saved_relations,
+        "the Load restores the whole relation table"
     );
     assert_eq!(
         resumed
-            .resource::<CivilizationStances>()
+            .resource::<CivilizationRelations>()
             .met()
             .iter()
             .copied()
@@ -2664,7 +2677,7 @@ fn a_save_mid_war_resumes_every_standing_clears_time_and_ceasefire_gate() {
     assert_eq!(
         read(&resumed, now),
         before,
-        "every standing reads as before the save"
+        "every relation reads as before the save"
     );
 
     // The times keep running from the saved clock: both worlds a minute on
@@ -9414,7 +9427,7 @@ fn interface_record<P: Clone>(pick: P, civilization: CivilizationId) -> SavedInt
         research: SavedResearchPane::default(),
         factions: SavedFactionsPane {
             picked: Some(civilization),
-            standing: Some(StanceType::Enemy),
+            relation: Some(RelationType::Enemy),
             sort: sort(3),
         },
     }
@@ -9447,7 +9460,7 @@ fn a_load_puts_back_the_interface_the_player_left_with_its_pick_on_the_respawned
         let (mut world, _player) = armed_session(root.path());
         run_until_idle(&mut world);
         world.insert_resource(ledger(&[(SectorCoord::new(1, 0, 0), &["target"])]));
-        world.resource_mut::<CivilizationStances>().meet(MET);
+        world.resource_mut::<CivilizationRelations>().meet(MET);
         let target = spawn_target(&mut world, "target");
         world.insert_resource(InterfaceRecord {
             shown: false,

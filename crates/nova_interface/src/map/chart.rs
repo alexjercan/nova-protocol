@@ -53,7 +53,7 @@ use nova_ui::{
     theme::{ActiveUiTheme, UiColorType, BORDER_W},
     widget::{ButtonCueType, ThemedBorder, ThemedFill, ThemedRadius},
 };
-use nova_world_base::prelude::standing;
+use nova_world_base::prelude::civilization_relation;
 
 use super::{app::*, contacts::*, *};
 use crate::{
@@ -62,7 +62,7 @@ use crate::{
         legend_entry, sectors_shown, view_label_pad, ActionOutcomeType, InterfacePaneType,
         LEGEND_ICON_PX,
     },
-    stations::stance_tag,
+    stations::relation_tag,
     terminal::NovaOsAppInput,
 };
 
@@ -220,23 +220,23 @@ pub(crate) fn map_cell_look(visited: Option<&[ClusterType]>) -> ChartCellLook {
 
 /// The tone a found station reads in on the Map, as its Sectors mark and
 /// its detail head: the player's own in the nav colour, a living one a
-/// civilization keeps in its relation tone ([`stance_tag`]), a dead or
+/// civilization keeps in its relation tone ([`relation_tag`]), a dead or
 /// unkept one in the Neutral tone.
 pub(crate) fn map_station_color(
     station: &ChartStation,
-    stances: &CivilizationStances,
+    relations: &CivilizationRelations,
     now: f64,
 ) -> UiColorType {
     if station.owned {
         return UiColorType::Nav;
     }
-    let stance = station
+    let relation = station
         .civilization
         .filter(|_| !station.derelict)
-        .map_or(StanceType::Neutral, |civilization| {
-            standing(stances, &civilization, now).effective
+        .map_or(RelationType::Neutral, |civilization| {
+            civilization_relation(relations, &civilization, now).effective
         });
-    stance_tag(stance).1
+    relation_tag(relation).1
 }
 
 /// The Sectors view's scene, under the map scene root.
@@ -578,7 +578,7 @@ pub(crate) fn live_of<'a>(
 
 /// What the Sectors scene was last built for, beyond the chart, the jobs and
 /// the theme, whose change ticks say so themselves. The station tones are
-/// held by value: `expire_stances` writes the stance table every frame it
+/// held by value: `expire_relations` writes the relation table every frame it
 /// holds a record, so its change tick says nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ChartSceneBuild {
@@ -616,10 +616,10 @@ struct ChartLabelSpec {
 pub(crate) fn manage_map_chart(
     mut commands: Commands,
     mut runtime: ResMut<MapRuntime>,
-    (chart, jobs, stances, clock): (
+    (chart, jobs, relations, clock): (
         Res<Chart>,
         Res<Jobs>,
-        Res<CivilizationStances>,
+        Res<CivilizationRelations>,
         Res<WorldClock>,
     ),
     (edge, extent): (Option<Res<ChartSectorEdge>>, Option<Res<ChartExtent>>),
@@ -687,7 +687,7 @@ pub(crate) fn manage_map_chart(
         tones: chart
             .stations()
             .iter()
-            .map(|station| map_station_color(station, &stances, clock.play_seconds))
+            .map(|station| map_station_color(station, &relations, clock.play_seconds))
             .collect(),
     };
     if runtime.chart_root.is_some()
@@ -1186,11 +1186,11 @@ pub(crate) fn spawn_chart_legend(legend: &mut ChildSpawnerCommands, icons: &Inte
         });
     }
     let stations = [
-        (StanceType::Ally, "Ally station"),
-        (StanceType::Neutral, "Neutral station"),
-        (StanceType::Enemy, "Enemy station"),
+        (RelationType::Ally, "Ally station"),
+        (RelationType::Neutral, "Neutral station"),
+        (RelationType::Enemy, "Enemy station"),
     ]
-    .map(|(stance, label)| (ChartIconType::Station, stance_tag(stance).1, label));
+    .map(|(relation, label)| (ChartIconType::Station, relation_tag(relation).1, label));
     let marks = stations.into_iter().chain([
         (ChartIconType::Station, UiColorType::Nav, "Yours"),
         (ChartIconType::Job, ChartIconType::Job.color(), "Job"),

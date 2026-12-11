@@ -25,7 +25,7 @@
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::units::prelude::*;
 use nova_gameplay::prelude::{
-    default_comms_accent, Allegiance, AssetRef, ItemDesignId, StanceType,
+    default_comms_accent, Allegiance, AssetRef, ItemDesignId, RelationType,
 };
 use nova_scenario::prelude::*;
 use nova_ship::prelude::WellTargetType;
@@ -920,9 +920,9 @@ impl ActionChoiceExt for ActionChoice {
                 count: 1,
                 reward_cr: 100,
             }),
-            ActionChoice::SetStance => EventActionConfig::SetStance(SetStanceActionConfig {
+            ActionChoice::SetRelation => EventActionConfig::SetRelation(SetRelationActionConfig {
                 body: String::new(),
-                stance: StanceType::Neutral,
+                relation: RelationType::Neutral,
             }),
             ActionChoice::SetAILeash => EventActionConfig::SetAILeash(SetAILeashActionConfig {
                 ship: String::new(),

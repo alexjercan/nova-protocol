@@ -12,7 +12,7 @@ use nova_ui::{
     theme::UiColorType,
 };
 use nova_world::prelude::FrozenSectors;
-use nova_world_base::prelude::{standing, StationLedger, StationLedgers};
+use nova_world_base::prelude::{civilization_relation, StationLedger, StationLedgers};
 
 use crate::{
     deals::{station_gate, StationDock, StationSale},
@@ -81,7 +81,7 @@ pub(crate) struct OwnedView {
 pub(crate) struct DockedView {
     pub(crate) name: String,
     pub(crate) civilization: String,
-    pub(crate) stance: Option<StanceType>,
+    pub(crate) relation: Option<RelationType>,
     /// The price while a civilization sells it.
     pub(crate) price_cr: Option<u64>,
     pub(crate) buy: VerbGate,
@@ -117,7 +117,7 @@ pub(crate) struct StationsReads<'w, 's> {
     pub(crate) player_research: Option<Res<'w, PlayerResearch>>,
     sectors: Option<Res<'w, FrozenSectors>>,
     clock: Option<Res<'w, WorldClock>>,
-    stances: Option<Res<'w, CivilizationStances>>,
+    relations: Option<Res<'w, CivilizationRelations>>,
     dock: StationDock<'w, 's>,
     sale: StationSale<'w, 's>,
     player: Query<'w, 's, &'static ShipCredits, With<PlayerSpaceshipMarker>>,
@@ -163,12 +163,12 @@ pub(crate) struct OwnedRead<'a> {
     pub(crate) levels: BTreeMap<ResearchNodeDesignId, u32>,
 }
 
-/// A stance's word and tone, as the Map's station marks tone it.
-pub(crate) const fn stance_tag(stance: StanceType) -> (&'static str, UiColorType) {
-    match stance {
-        StanceType::Ally => ("Ally", UiColorType::Info),
-        StanceType::Neutral => ("Neutral", UiColorType::TextSecondary),
-        StanceType::Enemy => ("Enemy", UiColorType::Danger),
+/// A relation's word and tone, as the Map's station marks tone it.
+pub(crate) const fn relation_tag(relation: RelationType) -> (&'static str, UiColorType) {
+    match relation {
+        RelationType::Ally => ("Ally", UiColorType::Info),
+        RelationType::Neutral => ("Neutral", UiColorType::TextSecondary),
+        RelationType::Enemy => ("Enemy", UiColorType::Danger),
     }
 }
 
@@ -394,9 +394,9 @@ impl StationsReads<'_, '_> {
         let (name, _, market) = self.facts.get(station).ok()?;
         let name = name.map_or_else(|| "Station".to_string(), ToString::to_string);
         let now = self.now();
-        let stance = match (market, self.stances.as_deref()) {
-            (Some(market), Some(stances)) => {
-                Some(standing(stances, &market.civilization, now).table)
+        let relation = match (market, self.relations.as_deref()) {
+            (Some(market), Some(relations)) => {
+                Some(civilization_relation(relations, &market.civilization, now).table)
             }
             _ => None,
         };
@@ -429,7 +429,7 @@ impl StationsReads<'_, '_> {
         };
         Some(DockedView {
             civilization: market.map_or_else(String::new, |market| market.civilization.name()),
-            stance,
+            relation,
             price_cr,
             buy: buy.clone(),
             short,

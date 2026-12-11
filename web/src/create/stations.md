@@ -122,7 +122,7 @@ differs is who the station lets in and who flies the pair.
 
 | rule | what happens |
 |---|---|
-| admission | a living station reads its `allegiance`: `Enemy` refuses every dock, and any side refuses a ship it is hostile to (a `Player` station and an Enemy-flagged ship, or a station answering that ship's fire). A generated station's side is its civilization's [stance](#civilization-stances) to you, so an Enemy civilization's stations refuse you. No station reads the cargo of the ship that asks. A derelict admits whatever its side; it is a hull to loot. A station you [own](#buy-the-station) admits you whatever your side |
+| admission | a living station reads its `allegiance`: `Enemy` refuses every dock, and any side refuses a ship it is hostile to (a `Player` station and an Enemy-flagged ship, or a station answering that ship's fire). A generated station's side is its civilization's [relation](#civilization-relations) to you, so an Enemy civilization's stations refuse you. No station reads the cargo of the ship that asks. A derelict admits whatever its side; it is a hull to loot. A station you [own](#buy-the-station) admits you whatever your side |
 | the refusal | while the travel lock is on a station that refuses, the HUD posts a notice (`<NAME> REFUSES DOCKING`, with the station object's `name`) once; the DOCK chip draws dim in its slot, and `DOCK` builds nothing |
 | one ship per port | a ship holds one connection; a station holds one per docking port. A ship docks while any port is free; once every port is held the next ship meets `<NAME> DOCK OCCUPIED` until one lets go. The station and every ship docked at it move as one body |
 | a living station's helm | the station owns the helm of everything docked at it. `HELM` is refused, the HUD speed chip shows a quiet `DK`, and each docked ship's drive, RCS and maneuvers are held. The station has no thruster, so the assembly never moves; its bridge holds it level on the station's parked attitude. A station you [control](#switch) moves the assembly with its RCS |
@@ -325,7 +325,7 @@ the fee red while the balance is short.
 
 | rule | what happens |
 |---|---|
-| the gate | docked to a living station, in a run that shows Refit, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization stances](#civilization-stances) |
+| the gate | docked to a living station, in a run that shows Refit, that has a free worker, and that flies your side: an Ally civilization's station, see [Civilization relations](#civilization-relations) |
 | hire | one shift's job fee: `fee_share_per_run` times the hull's price, for `patrol_shift_seconds` of play, see [Prices](../prices/#the-pricetable-item). The ship pays it to no one. The worker stays on the station's roster |
 | renewal | a hired escort's Ships pane detail shows **From**, **Shift left** and a Hire block with **Dismiss**. A hire renews by itself: each shift's end pays the next fee from your ship, and a short balance ends the hire with one HUD notice, such as `SHOP HAULER HIRE ENDED: CANNOT PAY 266 CR`. Dismiss ends it at once, with no notice. A hire that ends sends the worker back to its run |
 | the fleet | two slots, starboard then port. A third escort is refused |
@@ -353,7 +353,7 @@ scenario places and a derelict are not for sale.
 
 | rule | what happens |
 |---|---|
-| the gate | docked to a living station a generated world placed, whose civilization is your Ally, see [Civilization stances](#civilization-stances) |
+| the gate | docked to a living station a generated world placed, whose civilization is your Ally, see [Civilization relations](#civilization-relations) |
 | the price | twice what the station is worth at ask: every live section's [build recipe](../sections/#build-recipe), every stack of its cargo at the item's ask, rounded up per lot, and its credits. Your storage there is already yours and is not priced |
 | the credits | the ship pays the price to the civilization. The station keeps its own credits and stock |
 | refusals | in this order: not docked, not for sale, already yours, not an ally, too few credits |
@@ -550,18 +550,18 @@ address, freezes as a station record when its cell retires, and thaws from
 that record: what a docked ship bought or stored is kept for the session,
 and across a save on the desktop build.
 
-## Civilization stances
+## Civilization relations
 
-Every living civilization holds one stance toward the player, `Ally`,
+Every living civilization holds one relation with the player, `Ally`,
 `Neutral` or `Enemy`, and one toward each living neighbour. Never a number.
 The world seed draws both; the player's deeds move the first. A generated
-station or ship flies its civilization's stance as its side (`Ally` is the
+station or ship flies its civilization's relation as its side (`Ally` is the
 `Player` side), so [admission](#docking-at-a-station), the AI and the HUD
 read the side alone.
 
 | rule | what happens |
 |---|---|
-| the seed | each civilization's stance to the player is an even draw of `Enemy`, `Ally` or `Neutral`, the same for every start role. Two living civilizations whose centroids lie under 340 km apart are neighbours; their edge is drawn `Ally` / `Neutral` / `Enemy` at 25 / 50 / 25, and a civilization with no `Enemy` edge designates one neighbour its rival, so every neighbourhood holds a rival |
+| the seed | each civilization's relation to the player is an even draw of `Enemy`, `Ally` or `Neutral`, the same for every start role. Two living civilizations whose centroids lie under 340 km apart are neighbours; their edge is drawn `Ally` / `Neutral` / `Enemy` at 25 / 50 / 25, and a civilization with no `Enemy` edge designates one neighbour its rival, so every neighbourhood holds a rival |
 | an offence | neutralizing an intact generated hull or station of a civilization, your ship or a fleet escort dealing the last hit no more than 30 s before it goes dead. A hull you hit and left, taken out later by something else, is no offence. Three offences inside 3600 s of play step the civilization one down; the first two are a grace count, and an offence older than the window is forgotten |
 | a merit | handing in a job one of its stations posted. Three merits step it one up |
 | propagation | a step DOWN an offence makes reaches the civilization's living neighbours once, by their edge: an `Ally` edge follows one step down, an `Enemy` edge warms one step up, a `Neutral` edge moves nothing. Nothing reaches a neighbour's neighbour, and a merit, a Ceasefire or the decay moves the one civilization alone |
@@ -571,19 +571,19 @@ read the side alone.
 | decay | a civilization your deeds made `Enemy` returns to `Neutral` after 7200 s of play with no new offence; a seeded `Enemy` never decays |
 | merchandise | a station you own, an escort in your fleet and a neutralized hull keep their side: a bought station flies yours, a dead hull is loot |
 | arrival | a generated crew holds fire for 8 s after its cell streams in, whatever its side, so a civilization you turned `Enemy` arrives with the grace a seeded `Enemy` gets; a `Neutral` or `Ally` crew provoked inside that window answers once it passes |
-| the charter | the base `pirate` role's goal counts every ship you neutralize, on any side; only a civilization's generated hull is also an offence, so a raider a job put in the world counts and moves no stance; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
-| sectors and saves | the stances live on your save, not the station: an offence counts across a retire, a thaw and a Load, and a Load restores the table on its arming frame. A table stamped ahead of the saved play clock refuses the Load |
+| the charter | the base `pirate` role's goal counts every ship you neutralize, on any side; only a civilization's generated hull is also an offence, so a raider a job put in the world counts and moves no relation; a station is an offence and no hull taken, see [Start roles](../start-roles/#the-goal) |
+| sectors and saves | the relations live on your save, not the station: an offence counts across a retire, a thaw and a Load, and a Load restores the table on its arming frame. A table stamped ahead of the saved play clock refuses the Load |
 | events | a Ceasefire fires one `OnCreditsChanged` on your ship with `cause: Ceasefire`, see [Hold events](../events/#hold-events) |
 
-<div class="widget" data-widget="stance-ledger">
-<p>Take three neighbours: A Ally to you, B on an Ally edge to A, and C on an Enemy edge to both and Enemy by its seed. Neutralize three A hulls inside an hour: A steps to Neutral, B follows to Neutral and C warms to Neutral, and B's own step reaches nobody. Three more and A and B stand Enemy by your deeds; two hours of play with no new offence thaw both to Neutral. Hand in three jobs at a station and only its civilization steps up. A provocation makes a civilization read Enemy for 15 minutes without moving its table stance. A seeded Enemy never thaws; a Ceasefire returns it to Neutral and moves no neighbour.</p>
+<div class="widget" data-widget="relation-ledger">
+<p>Take three neighbours: A Ally to you, B on an Ally edge to A, and C on an Enemy edge to both and Enemy by its seed. Neutralize three A hulls inside an hour: A steps to Neutral, B follows to Neutral and C warms to Neutral, and B's own step reaches nobody. Three more and A and B stand Enemy by your deeds; two hours of play with no new offence thaw both to Neutral. Hand in three jobs at a station and only its civilization steps up. A provocation makes a civilization read Enemy for 15 minutes without moving its table relation. A seeded Enemy never thaws; a Ceasefire returns it to Neutral and moves no neighbour.</p>
 </div>
 
-The proof is `system_civilization_stance`: on a New Game as the pirate, the
+The proof is `system_civilization_relation`: on a New Game as the pirate, the
 player docks at a civilization's station, neutralizes three of its other
 hulls, sees the station refuse the dock and the charter count the three
 hulls, finds its rival warmed to `Ally` with every hull on the Player
-side, reads the stances back from the leave save and after a Load with a
+side, reads the relations back from the leave save and after a Load with a
 remote civilization untouched, and docks again once the Enemy decayed.
 
 ## Dead stations
@@ -609,7 +609,7 @@ A living station posts a board of three jobs
 (`JOBS_PER_BOARD`), put on its root as `JobBoard` once every sector in the
 cube of 27 around its own is live and settled. The station the player began
 docked at - the session's starting station, the nearest station of a
-civilization whose seeded stance is Ally, kept in the world save's `start`
+civilization whose seeded relation is Ally, kept in the world save's `start`
 field - also wears `StarterBoardMarker` beside its board, for every posting
 of the session; it is the one board that draws for the player's hull, and no
 other board ever carries the marker. Every slot that posts there posts a job

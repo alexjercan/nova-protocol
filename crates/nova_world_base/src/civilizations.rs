@@ -15,21 +15,21 @@
 //! distance.
 //!
 //! Two civilizations are neighbours when their centroids are closer than
-//! [`STANCE_NEIGHBOUR_RADIUS`]; the seed draws one symmetric [`StanceType`]
+//! [`RELATION_NEIGHBOUR_RADIUS`]; the seed draws one symmetric [`RelationType`]
 //! per pair of living neighbours ([`CivilizationField::edge`]) and a
 //! designated rival keeps every living civilization with a living neighbour
 //! on at least one Enemy edge. The seed also draws each civilization's
-//! stance toward the player ([`Civilization::stance`]), which the player's
-//! events move (`nova_gameplay::civilization::CivilizationStances`).
+//! relation toward the player ([`Civilization::relation`]), which the player's
+//! events move (`nova_gameplay::civilization::CivilizationRelations`).
 //!
 //! PURE. The open world's ship planner reads it to pick each generated ship's
-//! civilization and role, the stance systems read the neighbourhood, and
-//! debug diagnostics read it too. The advancement curve and the stance
+//! civilization and role, the relation systems read the neighbourhood, and
+//! debug diagnostics read it too. The advancement curve and the relation
 //! constants are decided; every other constant here is provisional until the
 //! diagnostic maps are reviewed.
 
 use nova_events::prelude::{Meters, Meters3};
-use nova_gameplay::prelude::{CivilizationId, Fnv32, SeedStream, ShipRoleType, StanceType};
+use nova_gameplay::prelude::{CivilizationId, Fnv32, RelationType, SeedStream, ShipRoleType};
 use nova_world::prelude::*;
 
 use crate::{
@@ -90,14 +90,14 @@ const SPECIALIST_CHANCE: f32 = 0.15;
 /// nearest two centroids two nodes apart can lie (`L * 2 - 4 J`, 400 km), so
 /// every face neighbour is a neighbour and no neighbour lies outside the
 /// 3x3x3 block of nodes round a node, for every seed.
-pub const STANCE_NEIGHBOUR_RADIUS: Meters = Meters(340_000.0);
+pub const RELATION_NEIGHBOUR_RADIUS: Meters = Meters(340_000.0);
 
 /// The share of neighbour pairs whose drawn edge is Ally.
-pub const STANCE_ALLY_SHARE: f32 = 0.25;
+pub const RELATION_ALLY_SHARE: f32 = 0.25;
 
 /// The share of neighbour pairs whose drawn edge is Enemy, before the
 /// designated rival turns more.
-pub const STANCE_ENEMY_SHARE: f32 = 0.25;
+pub const RELATION_ENEMY_SHARE: f32 = 0.25;
 
 // Every face pair is within the radius: one lattice step plus two jitters
 // apart along the shared axis and two jitters apart on each other axis,
@@ -107,8 +107,9 @@ const _: () = assert!(
     (CIVILIZATION_LATTICE.0 + 2.0 * CIVILIZATION_JITTER.0)
         * (CIVILIZATION_LATTICE.0 + 2.0 * CIVILIZATION_JITTER.0)
         + 8.0 * CIVILIZATION_JITTER.0 * CIVILIZATION_JITTER.0
-        < STANCE_NEIGHBOUR_RADIUS.0 * STANCE_NEIGHBOUR_RADIUS.0
-        && STANCE_NEIGHBOUR_RADIUS.0 <= 2.0 * CIVILIZATION_LATTICE.0 - 2.0 * CIVILIZATION_JITTER.0
+        < RELATION_NEIGHBOUR_RADIUS.0 * RELATION_NEIGHBOUR_RADIUS.0
+        && RELATION_NEIGHBOUR_RADIUS.0
+            <= 2.0 * CIVILIZATION_LATTICE.0 - 2.0 * CIVILIZATION_JITTER.0
 );
 
 /// How much a specialty multiplies that role's preference. A scavenger
@@ -169,11 +170,11 @@ pub struct Civilization {
     /// Its seeded preference for each role, in [`ShipRoleType::ALL`] order.
     /// Each is at least zero; only fighter roles can be zero.
     pub role_preference: [f32; 4],
-    /// Its seeded stance toward the player, drawn independently of every
+    /// Its seeded relation toward the player, drawn independently of every
     /// other trait: Enemy, Ally or Neutral with one chance in three each. The
-    /// player's events move the table stance off it; its crews fly the
-    /// effective stance's side.
-    pub stance: StanceType,
+    /// player's events move the table relation off it; its crews fly the
+    /// effective relation's side.
+    pub relation: RelationType,
     /// Whether the markets of its living stations refuse to deal in
     /// contraband: one unit draw off its own `lawful` stream against
     /// [`LAWFUL_SHARE`], independent of every other trait. A function of the
@@ -274,8 +275,12 @@ impl CivilizationField {
             role_preference[3] = 0.0;
         }
 
-        let stances = [StanceType::Enemy, StanceType::Ally, StanceType::Neutral];
-        let stance = stances[((id.stream(b"allegiance").unit() * 3.0) as usize).min(2)];
+        let relations = [
+            RelationType::Enemy,
+            RelationType::Ally,
+            RelationType::Neutral,
+        ];
+        let relation = relations[((id.stream(b"allegiance").unit() * 3.0) as usize).min(2)];
 
         let lawful = id.stream(b"lawful").unit() < LAWFUL_SHARE;
 
@@ -285,13 +290,13 @@ impl CivilizationField {
             status,
             advancement,
             role_preference,
-            stance,
+            relation,
             lawful,
         }
     }
 
     /// The living neighbours of `node`: every living civilization other than
-    /// `node`'s whose centroid is closer than [`STANCE_NEIGHBOUR_RADIUS`], in
+    /// `node`'s whose centroid is closer than [`RELATION_NEIGHBOUR_RADIUS`], in
     /// node order; none for an extinct node, which holds no edge. Only the
     /// 3x3x3 block round the node is read: the lattice and jitter bound
     /// every farther pair past the radius.
@@ -309,7 +314,7 @@ impl CivilizationField {
                     }
                     let other = self.civilization([node[0] + dx, node[1] + dy, node[2] + dz]);
                     if other.status == CivilizationStatusType::Living
-                        && centre.centroid.distance(other.centroid).0 < STANCE_NEIGHBOUR_RADIUS.0
+                        && centre.centroid.distance(other.centroid).0 < RELATION_NEIGHBOUR_RADIUS.0
                     {
                         found.push(other);
                     }
@@ -319,29 +324,29 @@ impl CivilizationField {
         found
     }
 
-    /// The stance two living neighbours `a` and `b` hold toward each other:
+    /// The relation two living neighbours `a` and `b` hold toward each other:
     /// the drawn edge, turned Enemy when either designates the other as its
     /// rival. `None` when they are not living neighbours. Symmetric: the
     /// pair stream is keyed by the two nodes in order, and each designation
     /// reads only its own civilization's drawn edges.
-    pub fn edge(&self, a: [i32; 3], b: [i32; 3]) -> Option<StanceType> {
+    pub fn edge(&self, a: [i32; 3], b: [i32; 3]) -> Option<RelationType> {
         if a == b || !self.neighbours(a).iter().any(|other| other.id.node == b) {
             return None;
         }
         let drawn = self.drawn_edge(a, b);
-        if drawn == StanceType::Enemy || self.rival(a) == Some(b) || self.rival(b) == Some(a) {
-            return Some(StanceType::Enemy);
+        if drawn == RelationType::Enemy || self.rival(a) == Some(b) || self.rival(b) == Some(a) {
+            return Some(RelationType::Enemy);
         }
         Some(drawn)
     }
 
-    /// The pair stream of `a` and `b`: the world seed, `stance` and the two
+    /// The pair stream of `a` and `b`: the world seed, `relation` and the two
     /// nodes in lexicographic order, so either end reads the same draws.
     fn pair_stream(&self, a: [i32; 3], b: [i32; 3]) -> SeedStream {
         let (first, second) = if a <= b { (a, b) } else { (b, a) };
         let mut hash = Fnv32::new()
             .write(&self.world_seed.to_le_bytes())
-            .write(b"stance");
+            .write(b"relation");
         for index in first.into_iter().chain(second) {
             hash = hash.write(&index.to_le_bytes());
         }
@@ -350,14 +355,14 @@ impl CivilizationField {
 
     /// The edge the pair stream draws before any rival: the first draw
     /// against the shares.
-    fn drawn_edge(&self, a: [i32; 3], b: [i32; 3]) -> StanceType {
+    fn drawn_edge(&self, a: [i32; 3], b: [i32; 3]) -> RelationType {
         let unit = self.pair_stream(a, b).unit();
-        if unit < STANCE_ALLY_SHARE {
-            StanceType::Ally
-        } else if unit >= 1.0 - STANCE_ENEMY_SHARE {
-            StanceType::Enemy
+        if unit < RELATION_ALLY_SHARE {
+            RelationType::Ally
+        } else if unit >= 1.0 - RELATION_ENEMY_SHARE {
+            RelationType::Enemy
         } else {
-            StanceType::Neutral
+            RelationType::Neutral
         }
     }
 
@@ -368,7 +373,7 @@ impl CivilizationField {
         let neighbours = self.neighbours(node);
         if neighbours
             .iter()
-            .any(|other| self.drawn_edge(node, other.id.node) == StanceType::Enemy)
+            .any(|other| self.drawn_edge(node, other.id.node) == RelationType::Enemy)
         {
             return None;
         }
@@ -499,9 +504,9 @@ fn outward_factor(position: Meters3, centroid: Meters3) -> f32 {
 
 #[cfg(test)]
 pub(crate) mod sweep {
-    //! The seeds and nodes the stance sweep tests of this crate run over.
+    //! The seeds and nodes the relation sweep tests of this crate run over.
 
-    /// The seeds the stance sweep runs: the three above and the thirteen the
+    /// The seeds the relation sweep runs: the three above and the thirteen the
     /// research census used.
     pub(crate) const SWEEP_SEEDS: [u32; 16] = [
         20_260_922,
@@ -722,10 +727,10 @@ mod tests {
         }
     }
 
-    /// Each stance holds about a third of the civilizations, whatever their
-    /// status: the stance is its own draw, not a reading of another trait.
+    /// Each relation holds about a third of the civilizations, whatever their
+    /// status: the relation is its own draw, not a reading of another trait.
     #[test]
-    fn a_civilization_stance_is_an_even_draw_of_its_own() {
+    fn a_civilization_relation_is_an_even_draw_of_its_own() {
         for seed in SEEDS {
             let field = field(seed);
             let mut counts = [[0_usize; 3]; 2];
@@ -733,10 +738,10 @@ mod tests {
                 for y in -6..6 {
                     for z in -2..2 {
                         let civilization = field.civilization([x, y, z]);
-                        let side = match civilization.stance {
-                            StanceType::Enemy => 0,
-                            StanceType::Ally => 1,
-                            StanceType::Neutral => 2,
+                        let side = match civilization.relation {
+                            RelationType::Enemy => 0,
+                            RelationType::Ally => 1,
+                            RelationType::Neutral => 2,
                         };
                         let status =
                             usize::from(civilization.status == CivilizationStatusType::Extinct);
@@ -807,7 +812,7 @@ mod tests {
                 assert!(
                     neighbours
                         .iter()
-                        .any(|other| field.edge(node, other.id.node) == Some(StanceType::Enemy)),
+                        .any(|other| field.edge(node, other.id.node) == Some(RelationType::Enemy)),
                     "seed {seed}: {} has {} living neighbours and no rival",
                     field.civilization(node).id,
                     neighbours.len()
@@ -858,7 +863,9 @@ mod tests {
                         "seed {seed}: {node:?} lists {:?}",
                         other.id.node
                     );
-                    assert!(centre.centroid.distance(other.centroid).0 < STANCE_NEIGHBOUR_RADIUS.0);
+                    assert!(
+                        centre.centroid.distance(other.centroid).0 < RELATION_NEIGHBOUR_RADIUS.0
+                    );
                     assert_eq!(other.status, CivilizationStatusType::Living);
                 }
                 if centre.status != CivilizationStatusType::Living {

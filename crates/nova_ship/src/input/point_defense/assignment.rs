@@ -204,7 +204,7 @@ pub(crate) fn update_turret_point_defense(
         ),
         (With<TorpedoProjectileMarker>, With<TorpedoTargetChosen>),
     >,
-    q_terms: Query<RelationTerms>,
+    q_terms: Query<HostilityTerms>,
     q_ship: Query<
         (
             Entity,
@@ -267,7 +267,7 @@ pub(crate) fn update_turret_point_defense(
             .filter_map(
                 |(torpedo, t_transform, velocity, allegiance, owner, torpedo_target)| {
                     let threat = projectile_party(torpedo, allegiance, owner, &q_terms);
-                    if ship_relation(own, threat) != Relation::Hostile {
+                    if ship_hostility(own, threat) != HostilityType::Hostile {
                         return None;
                     }
                     let position = t_transform.translation;

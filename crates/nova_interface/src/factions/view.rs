@@ -1,15 +1,15 @@
-//! The Factions rows: every civilization the player has met, where it stands,
+//! The Factions rows: every civilization the player has met, its relation,
 //! when that clears and what a Ceasefire with it costs.
 //!
-//! The values are pure functions of the stance table, the play clock and
+//! The values are pure functions of the relation table, the play clock and
 //! the balance ([`FactionsFacts`]), so a Load that restores those restores
 //! every row.
 
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::{TableSort, VerbGate};
-use nova_world_base::prelude::{ceasefire_cr, standing, CivilizationField};
+use nova_world_base::prelude::{ceasefire_cr, civilization_relation, CivilizationField};
 
-/// What the Clears column reads: when the standing changes on its own.
+/// What the Clears column reads: when the relation changes on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ClearsType {
     /// Nothing clears on its own.
@@ -52,10 +52,8 @@ pub(crate) struct FactionRow {
     pub(crate) civilization: CivilizationId,
     /// Its name.
     pub(crate) name: String,
-    /// Its table stance.
-    pub(crate) table: StanceType,
-    /// A provocation makes it read Enemy while its table stance is not.
-    pub(crate) hostile: bool,
+    /// Its effective relation: Enemy while provoked, else its table relation.
+    pub(crate) relation: RelationType,
     /// When it changes on its own.
     pub(crate) clears: ClearsType,
     /// Its seeded advancement, in whole percent.
@@ -70,7 +68,7 @@ pub(crate) struct NeighbourRow {
     /// Its name.
     pub(crate) name: String,
     /// The seeded edge between it and the picked civilization.
-    pub(crate) edge: StanceType,
+    pub(crate) edge: RelationType,
 }
 
 /// The picked civilization's detail.
@@ -82,28 +80,28 @@ pub(crate) struct FactionDetail {
     pub(crate) neighbours: Vec<NeighbourRow>,
 }
 
-/// The Relation filter: every row, or one table stance.
+/// The Relation filter: every row, or one effective relation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct FactionsFilter(pub(crate) Option<StanceType>);
+pub(crate) struct FactionsFilter(pub(crate) Option<RelationType>);
 
 impl FactionsFilter {
     /// The filter's options in head order, with their words.
-    pub(crate) const OPTIONS: [(Option<StanceType>, &'static str); 4] = [
+    pub(crate) const OPTIONS: [(Option<RelationType>, &'static str); 4] = [
         (None, "All"),
-        (Some(StanceType::Ally), "Ally"),
-        (Some(StanceType::Neutral), "Neutral"),
-        (Some(StanceType::Enemy), "Enemy"),
+        (Some(RelationType::Ally), "Ally"),
+        (Some(RelationType::Neutral), "Neutral"),
+        (Some(RelationType::Enemy), "Enemy"),
     ];
 
     /// Whether `row` shows under the filter. A filter changes rows only.
     pub(crate) fn shows(self, row: &FactionRow) -> bool {
-        self.0.is_none_or(|stance| row.table == stance)
+        self.0.is_none_or(|relation| row.relation == relation)
     }
 }
 
 /// What the rows read.
 pub(crate) struct FactionsFacts<'a> {
-    pub(crate) stances: &'a CivilizationStances,
+    pub(crate) relations: &'a CivilizationRelations,
     pub(crate) now: f64,
     /// The player's balance.
     pub(crate) own_credits: u32,
@@ -133,22 +131,21 @@ impl FactionsFacts<'_> {
 
     /// `civilization`'s row.
     fn row(&self, civilization: CivilizationId) -> FactionRow {
-        let standing = standing(self.stances, &civilization, self.now);
-        let enemy = standing.table == StanceType::Enemy;
+        let relation = civilization_relation(self.relations, &civilization, self.now);
+        let enemy = relation.table == RelationType::Enemy;
         let clears = if enemy {
-            standing
+            relation
                 .decay_left
                 .map_or(ClearsType::Never, |left| ClearsType::Left(left as u64))
         } else {
-            standing
+            relation
                 .provoked_left
                 .map_or(ClearsType::Nothing, |left| ClearsType::Left(left as u64))
         };
         FactionRow {
             civilization,
             name: civilization.name(),
-            table: standing.table,
-            hostile: !enemy && standing.provoked_left.is_some(),
+            relation: relation.effective,
             clears,
             advancement: advancement_percent(&civilization),
             ceasefire: enemy.then(|| self.ceasefire(&civilization)),
@@ -157,7 +154,7 @@ impl FactionsFacts<'_> {
 
     /// Every met civilization's row, in [`CivilizationId`] order.
     pub(crate) fn rows(&self) -> Vec<FactionRow> {
-        self.stances
+        self.relations
             .met()
             .iter()
             .map(|civilization| self.row(*civilization))
@@ -209,7 +206,7 @@ pub(crate) fn shown_rows(
 /// A row's sort key in `column`: the column's figure, then the name.
 fn sort_key(row: &FactionRow, column: usize) -> (u32, String) {
     let figure = match column {
-        1 => row.table as u32,
+        1 => row.relation as u32,
         3 => row.advancement,
         _ => 0,
     };

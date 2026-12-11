@@ -7,7 +7,7 @@ use nova_gameplay::prelude::*;
 use nova_sound::prelude::UiSfx;
 use nova_ui::{prelude::VerbGate, theme::UiColorType, widget::ThemedText};
 use nova_world_base::prelude::{
-    ceasefire_cr, seeded_stance, standing, CivilizationField, CivilizationStatusType,
+    ceasefire_cr, civilization_relation, seeded_relation, CivilizationField, CivilizationStatusType,
 };
 
 use super::*;
@@ -27,14 +27,14 @@ fn civilization_with_enemy_neighbour() -> (CivilizationId, CivilizationId, u32) 
                     let node = [x, y, z];
                     let civilization = field.civilization(node);
                     if civilization.status != CivilizationStatusType::Living
-                        || civilization.stance == StanceType::Enemy
+                        || civilization.relation == RelationType::Enemy
                     {
                         continue;
                     }
                     let Some(enemy) = field
                         .neighbours(node)
                         .into_iter()
-                        .find(|neighbour| neighbour.stance == StanceType::Enemy)
+                        .find(|neighbour| neighbour.relation == RelationType::Enemy)
                     else {
                         continue;
                     };
@@ -48,21 +48,21 @@ fn civilization_with_enemy_neighbour() -> (CivilizationId, CivilizationId, u32) 
     panic!("no seed in [0, 64) holds a living civilization with a living Enemy neighbour");
 }
 
-/// The first civilization on seed 0 the seed draws `stance`.
-fn seeded(stance: StanceType) -> CivilizationId {
+/// The first civilization on seed 0 the seed draws `relation`.
+fn seeded(relation: RelationType) -> CivilizationId {
     (0..64)
         .map(|x| CivilizationId {
             world_seed: 0,
             node: [x, 0, 0],
         })
-        .find(|civilization| seeded_stance(civilization) == stance)
-        .expect("seed 0 draws every stance within 64 nodes")
+        .find(|civilization| seeded_relation(civilization) == relation)
+        .expect("seed 0 draws every relation within 64 nodes")
 }
 
 /// The rows the table gives at `now` with `own_credits`.
-fn rows(stances: &CivilizationStances, now: f64, own_credits: u32) -> Vec<FactionRow> {
+fn rows(relations: &CivilizationRelations, now: f64, own_credits: u32) -> Vec<FactionRow> {
     FactionsFacts {
-        stances,
+        relations,
         now,
         own_credits,
     }
@@ -75,18 +75,18 @@ fn row_of(rows: &[FactionRow], civilization: CivilizationId) -> &FactionRow {
         .unwrap_or_else(|| panic!("{} has a row", civilization.name()))
 }
 
-/// The table lists a civilization with a stance record and the keeper of a
+/// The table lists a civilization with a relation record and the keeper of a
 /// living station the player found, and nothing else: not a neighbour the
 /// player never met.
 #[test]
 fn the_table_lists_met_civilizations_only() {
     let (keeper, enemy, _) = civilization_with_enemy_neighbour();
-    let recorded = seeded(StanceType::Neutral);
-    let mut stances = CivilizationStances::default();
-    stances.meet(keeper);
-    stances.provoke(recorded, StanceType::Neutral, 0.0);
+    let recorded = seeded(RelationType::Neutral);
+    let mut relations = CivilizationRelations::default();
+    relations.meet(keeper);
+    relations.provoke(recorded, RelationType::Neutral, 0.0);
 
-    let listed: Vec<CivilizationId> = rows(&stances, 0.0, 0)
+    let listed: Vec<CivilizationId> = rows(&relations, 0.0, 0)
         .into_iter()
         .map(|row| row.civilization)
         .collect();
@@ -100,15 +100,15 @@ fn the_table_lists_met_civilizations_only() {
 }
 
 /// A civilization met only by a provocation stays on the table after the
-/// window closes and its stance record is dropped.
+/// window closes and its relation record is dropped.
 #[test]
 fn a_civilization_met_by_a_provocation_stays_listed_after_the_window() {
-    let provoked = seeded(StanceType::Neutral);
-    let mut stances = CivilizationStances::default();
-    stances.provoke(provoked, StanceType::Neutral, 0.0);
-    stances.expire(PROVOKED_WINDOW_SECONDS, |_| StanceType::Neutral);
+    let provoked = seeded(RelationType::Neutral);
+    let mut relations = CivilizationRelations::default();
+    relations.provoke(provoked, RelationType::Neutral, 0.0);
+    relations.expire(PROVOKED_WINDOW_SECONDS, |_| RelationType::Neutral);
 
-    let listed: Vec<CivilizationId> = rows(&stances, PROVOKED_WINDOW_SECONDS, 0)
+    let listed: Vec<CivilizationId> = rows(&relations, PROVOKED_WINDOW_SECONDS, 0)
         .into_iter()
         .map(|row| row.civilization)
         .collect();
@@ -120,11 +120,11 @@ fn a_civilization_met_by_a_provocation_stays_listed_after_the_window() {
 #[test]
 fn the_ceasefire_section_reads_each_of_its_three_states() {
     let (keeper, enemy, price) = civilization_with_enemy_neighbour();
-    let mut stances = CivilizationStances::default();
-    stances.meet(keeper);
-    stances.meet(enemy);
+    let mut relations = CivilizationRelations::default();
+    relations.meet(keeper);
+    relations.meet(enemy);
     let ceasefire = |credits: u32| {
-        row_of(&rows(&stances, 0.0, credits), enemy)
+        row_of(&rows(&relations, 0.0, credits), enemy)
             .ceasefire
             .clone()
             .expect("a table Enemy has a Ceasefire")
@@ -142,30 +142,43 @@ fn the_ceasefire_section_reads_each_of_its_three_states() {
     assert_eq!(short.gate, VerbGate::Disabled);
 
     // Not Enemy: no Ceasefire.
-    assert_eq!(row_of(&rows(&stances, 0.0, price), keeper).ceasefire, None);
+    assert_eq!(
+        row_of(&rows(&relations, 0.0, price), keeper).ceasefire,
+        None
+    );
 }
 
-/// A provoked Neutral reads Hostile with the provocation's time left in
-/// Clears, but its table stance is Neutral, so it has no Ceasefire: it
-/// clears on its own.
+/// A provoked Neutral reads Enemy with the provocation's time left in Clears
+/// and filters and sorts as Enemy, but its table relation is Neutral, so it
+/// has no Ceasefire: it clears on its own.
 #[test]
-fn a_hostile_neutral_has_no_ceasefire() {
-    let neutral = seeded(StanceType::Neutral);
-    let mut stances = CivilizationStances::default();
-    stances.provoke(neutral, StanceType::Neutral, 100.0);
-    let rows = rows(&stances, 160.0, u32::MAX);
+fn a_provoked_neutral_reads_enemy_with_no_ceasefire() {
+    let neutral = seeded(RelationType::Neutral);
+    let mut relations = CivilizationRelations::default();
+    relations.provoke(neutral, RelationType::Neutral, 100.0);
+    let rows = rows(&relations, 160.0, u32::MAX);
     let row = row_of(&rows, neutral);
-    assert_eq!(row.table, StanceType::Neutral);
-    assert!(row.hostile, "a live provocation reads Hostile");
+    assert_eq!(
+        row.relation,
+        RelationType::Enemy,
+        "a live provocation reads Enemy"
+    );
+    for (filter, shown) in [(RelationType::Enemy, 1), (RelationType::Neutral, 0)] {
+        assert_eq!(
+            shown_rows(&rows, FactionsFilter(Some(filter)), None).len(),
+            shown,
+            "the filter reads the effective relation"
+        );
+    }
     assert_eq!(
         row.clears,
         ClearsType::Left((PROVOKED_WINDOW_SECONDS - 60.0) as u64)
     );
-    assert_eq!(row.ceasefire, None, "a Hostile Neutral has no Ceasefire");
+    assert_eq!(row.ceasefire, None, "a provoked Neutral has no Ceasefire");
     assert_eq!(
-        standing(&stances, &neutral, 160.0).effective,
-        StanceType::Enemy,
-        "its bodies still act Enemy"
+        civilization_relation(&relations, &neutral, 160.0).table,
+        RelationType::Neutral,
+        "the provocation writes no table relation"
     );
 }
 
@@ -174,14 +187,14 @@ fn a_hostile_neutral_has_no_ceasefire() {
 #[test]
 fn clears_reads_never_for_a_seeded_enemy_and_the_decay_for_a_made_one() {
     let (_, enemy, _) = civilization_with_enemy_neighbour();
-    let neutral = seeded(StanceType::Neutral);
-    let mut stances = CivilizationStances::default();
-    stances.set(enemy, StanceType::Enemy, StanceType::Enemy, 0.0);
-    stances.set(neutral, StanceType::Neutral, StanceType::Enemy, 10.0);
-    let rows = rows(&stances, 70.0, 0);
+    let neutral = seeded(RelationType::Neutral);
+    let mut relations = CivilizationRelations::default();
+    relations.set(enemy, RelationType::Enemy, RelationType::Enemy, 0.0);
+    relations.set(neutral, RelationType::Neutral, RelationType::Enemy, 10.0);
+    let rows = rows(&relations, 70.0, 0);
     assert_eq!(row_of(&rows, neutral).clears, ClearsType::Left(7_140));
-    let mut seeded_only = CivilizationStances::default();
-    seeded_only.provoke(enemy, StanceType::Enemy, 0.0);
+    let mut seeded_only = CivilizationRelations::default();
+    seeded_only.provoke(enemy, RelationType::Enemy, 0.0);
     let rows = self::rows(&seeded_only, 0.0, 0);
     assert_eq!(row_of(&rows, enemy).clears, ClearsType::Never);
 }
@@ -189,30 +202,30 @@ fn clears_reads_never_for_a_seeded_enemy_and_the_decay_for_a_made_one() {
 /// The Relation filter changes rows only: every row it shows is the same
 /// row the table shows under All.
 #[test]
-fn the_standing_filter_only_filters_rows() {
+fn the_relation_filter_only_filters_rows() {
     let (keeper, enemy, _) = civilization_with_enemy_neighbour();
-    let mut stances = CivilizationStances::default();
-    stances.meet(keeper);
-    stances.meet(enemy);
-    let all = rows(&stances, 0.0, 0);
+    let mut relations = CivilizationRelations::default();
+    relations.meet(keeper);
+    relations.meet(enemy);
+    let all = rows(&relations, 0.0, 0);
     assert_eq!(all.len(), 2);
-    for (stance, _) in FactionsFilter::OPTIONS {
-        let shown = shown_rows(&all, FactionsFilter(stance), None);
+    for (relation, _) in FactionsFilter::OPTIONS {
+        let shown = shown_rows(&all, FactionsFilter(relation), None);
         assert!(shown.iter().all(|row| all.contains(row)));
         assert_eq!(
             shown.len(),
             all.iter()
-                .filter(|row| stance.is_none_or(|stance| row.table == stance))
+                .filter(|row| relation.is_none_or(|relation| row.relation == relation))
                 .count()
         );
     }
 }
 
-/// The table stance `civilization` reads in the rig's table.
-fn standing_table(rig: &PanePointerRig, civilization: CivilizationId) -> StanceType {
-    let stances = rig.app.world().resource::<CivilizationStances>();
+/// The table relation `civilization` reads in the rig's table.
+fn table_relation(rig: &PanePointerRig, civilization: CivilizationId) -> RelationType {
+    let relations = rig.app.world().resource::<CivilizationRelations>();
     let now = rig.app.world().resource::<WorldClock>().play_seconds;
-    standing(stances, &civilization, now).table
+    civilization_relation(relations, &civilization, now).table
 }
 
 /// The laid-out border box of a node in window space.
@@ -258,7 +271,7 @@ fn the_ceasefire_pays_undocked_with_no_station() {
     app.insert_resource(InterfaceIcons::blank());
     app.init_resource::<FactionsRuntime>();
     app.init_resource::<WorldClock>();
-    app.init_resource::<CivilizationStances>();
+    app.init_resource::<CivilizationRelations>();
     app.add_message::<CeasefireCommand>();
     app.add_systems(
         Update,
@@ -271,18 +284,18 @@ fn the_ceasefire_pays_undocked_with_no_station() {
     );
     hear_ui_cues(app);
     #[derive(Resource, Default)]
-    struct StanceSteps(Vec<StanceStep>);
-    app.init_resource::<StanceSteps>();
+    struct RelationSteps(Vec<RelationStep>);
+    app.init_resource::<RelationSteps>();
     app.add_observer(
-        |changed: On<StanceChanged>, mut steps: ResMut<StanceSteps>| {
+        |changed: On<RelationChanged>, mut steps: ResMut<RelationSteps>| {
             steps.0.push(changed.0);
         },
     );
 
     {
-        let mut stances = app.world_mut().resource_mut::<CivilizationStances>();
-        stances.meet(civilization);
-        stances.meet(enemy);
+        let mut relations = app.world_mut().resource_mut::<CivilizationRelations>();
+        relations.meet(civilization);
+        relations.meet(enemy);
     }
     app.world_mut().resource_mut::<FactionsRuntime>().picked = Some(enemy);
 
@@ -406,8 +419,8 @@ fn the_ceasefire_pays_undocked_with_no_station() {
         "a refusal reports no change"
     );
     assert_eq!(
-        standing_table(&rig, enemy),
-        StanceType::Enemy,
+        table_relation(&rig, enemy),
+        RelationType::Enemy,
         "a refusal ends no war"
     );
 
@@ -441,18 +454,18 @@ fn the_ceasefire_pays_undocked_with_no_station() {
         "the ship carries one Ceasefire credit change"
     );
     assert_eq!(
-        standing_table(&rig, enemy),
-        StanceType::Neutral,
+        table_relation(&rig, enemy),
+        RelationType::Neutral,
         "the civilization reads Neutral after the Ceasefire"
     );
     assert_eq!(
-        rig.app.world().resource::<StanceSteps>().0,
-        [StanceStep {
+        rig.app.world().resource::<RelationSteps>().0,
+        [RelationStep {
             civilization: enemy,
-            from: StanceType::Enemy,
-            to: StanceType::Neutral,
+            from: RelationType::Enemy,
+            to: RelationType::Neutral,
         }],
-        "the Ceasefire raises one stance step and the refusals before it none"
+        "the Ceasefire raises one relation step and the refusals before it none"
     );
     assert_eq!(
         take_cues(&mut rig.app),

@@ -4,7 +4,7 @@
 //! player sees at a station while docked there.
 //!
 //! The chart, the player's [`Jobs`], the [`JobPostings`], the
-//! [`StationVisits`], the player's [`CivilizationStances`] and the role
+//! [`StationVisits`], the player's [`CivilizationRelations`] and the role
 //! goal's [`GoalRecord`] are cleared with the frozen ledger, in
 //! `NovaWorldSystems::Cleanup`, so a New Game, a Retry, an unload or a
 //! replaced scenario starts new ones. A Load puts the saved records back
@@ -13,7 +13,7 @@
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
-    Chart, ChartExtent, ChartSectorEdge, CivilizationId, CivilizationStances, DerelictShipMarker,
+    Chart, ChartExtent, ChartSectorEdge, CivilizationId, CivilizationRelations, DerelictShipMarker,
     Encounters, GoalProgress, GoalRecord, JobPostings, Jobs, OwnedStationMarker,
     PlayerSpaceshipMarker, ShipInventory, StationMarker, StationStorage, StationSummary,
     StationVisits, TraderMarket, WorldClock,
@@ -24,7 +24,7 @@ use nova_world::prelude::{CurrentSector, SectorClusterTypes, SectorRoot, WorldCo
 use crate::NovaLayeredWorld;
 
 /// Forget the chart, the jobs, the job postings, the station visits, the
-/// civilization stances, the encounters and the role goal's record and progress on every
+/// civilization relations, the encounters and the role goal's record and progress on every
 /// frame `Cleanup` drops the frozen ledger, and keep [`ChartSectorEdge`] on
 /// the armed world's edge and [`ChartExtent`] on its extent.
 #[expect(
@@ -39,7 +39,7 @@ pub(crate) fn clear_chart(
     mut jobs: ResMut<Jobs>,
     mut postings: ResMut<JobPostings>,
     mut visits: ResMut<StationVisits>,
-    mut stances: ResMut<CivilizationStances>,
+    mut relations: ResMut<CivilizationRelations>,
     mut goal: ResMut<GoalRecord>,
     mut progress: ResMut<GoalProgress>,
     mut encounters: ResMut<Encounters>,
@@ -59,8 +59,8 @@ pub(crate) fn clear_chart(
     if !visits.is_empty() {
         visits.clear();
     }
-    if !stances.is_empty() {
-        stances.clear();
+    if !relations.is_empty() {
+        relations.clear();
     }
     // The whole record, not the stamp alone: an unmet goal still carries
     // its count of hulls taken.
@@ -130,7 +130,7 @@ pub(crate) fn chart_sensor_finds(
     >,
     clock: Res<WorldClock>,
     mut chart: ResMut<Chart>,
-    mut stances: ResMut<CivilizationStances>,
+    mut relations: ResMut<CivilizationRelations>,
 ) {
     let Ok(contacts) = player.single() else {
         return;
@@ -146,7 +146,7 @@ pub(crate) fn chart_sensor_finds(
                 chart.find_station(id, derelict, owned, civilization, clock.play_seconds);
             }
             if let Some(civilization) = civilization.filter(|_| !derelict) {
-                meet(&mut stances, civilization);
+                meet(&mut relations, civilization);
             }
         } else if chart.wreck(id).is_none() {
             info!("nova_world_base: the chart finds the wreck '{id}'");
@@ -157,10 +157,10 @@ pub(crate) fn chart_sensor_finds(
 
 /// Meet `civilization`, touching the table only when it was not met, so a
 /// sensor sweep of known stations leaves it unchanged.
-fn meet(stances: &mut ResMut<CivilizationStances>, civilization: CivilizationId) {
-    if !stances.met().contains(&civilization) {
+fn meet(relations: &mut ResMut<CivilizationRelations>, civilization: CivilizationId) {
+    if !relations.met().contains(&civilization) {
         info!("nova_world_base: the player meets {}", civilization.name());
-        stances.meet(civilization);
+        relations.meet(civilization);
     }
 }
 
@@ -194,7 +194,7 @@ pub(crate) fn chart_docked_station(
     mut last: Local<LastDockedStation>,
     clock: Res<WorldClock>,
     mut chart: ResMut<Chart>,
-    mut stances: ResMut<CivilizationStances>,
+    mut relations: ResMut<CivilizationRelations>,
 ) {
     let Ok(docked) = player.single() else {
         last.0 = None;
@@ -223,7 +223,7 @@ pub(crate) fn chart_docked_station(
         return;
     };
     if let Some(market) = market.filter(|_| !derelict) {
-        meet(&mut stances, market.civilization);
+        meet(&mut relations, market.civilization);
     }
     // A buy lands the marker, the side and the name together, so a station
     // the chart does not yet hold as owned is recorded again.
@@ -282,7 +282,7 @@ mod tests {
     fn a_dock_at_a_living_station_meets_its_keeper_and_a_dead_one_meets_no_one() {
         let mut app = App::new();
         app.init_resource::<Chart>();
-        app.init_resource::<CivilizationStances>();
+        app.init_resource::<CivilizationRelations>();
         app.init_resource::<WorldClock>();
         app.add_systems(Update, chart_docked_station);
         let civilization = |x: i32| CivilizationId {
@@ -338,7 +338,7 @@ mod tests {
         dock(&mut app, dead);
         assert!(
             app.world()
-                .resource::<CivilizationStances>()
+                .resource::<CivilizationRelations>()
                 .met()
                 .is_empty(),
             "a dead station meets no one"
@@ -346,7 +346,7 @@ mod tests {
         dock(&mut app, living);
         assert_eq!(
             app.world()
-                .resource::<CivilizationStances>()
+                .resource::<CivilizationRelations>()
                 .met()
                 .iter()
                 .copied()
@@ -368,7 +368,7 @@ mod tests {
         app.init_resource::<Jobs>();
         app.init_resource::<JobPostings>();
         app.init_resource::<StationVisits>();
-        app.init_resource::<CivilizationStances>();
+        app.init_resource::<CivilizationRelations>();
         app.init_resource::<GoalRecord>();
         app.init_resource::<GoalProgress>();
         app.init_resource::<Encounters>();

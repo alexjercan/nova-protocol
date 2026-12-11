@@ -67,7 +67,7 @@ The whole vocabulary at a glance:
 | [`OnJobDropped`](#onjobdropped) | `id`, `kind`, `station`, `reward_cr`, `post_key`, `cause` | a held job ends with no hand-in: `cause` is `Lost` (the world took it) or `Abandoned` (the Drop button); a hail job fires none |
 | [`OnGoalStepDone`](#goal-events) | `step`, `reward_cr` | the start role goal's current step reads met and waits for its hand-in; a Load fires none |
 | [`OnGoalStepHandedIn`](#goal-events) | `step`, `reward_cr` | the Jobs pane hands the current goal step in and its reward is paid |
-| [`OnStanceChanged`](#onstancechanged) | `civilization`, `from`, `to` | a civilization's stance toward the player moves; a provocation and a Load fire none |
+| [`OnRelationChanged`](#onrelationchanged) | `civilization`, `from`, `to` | a civilization's relation with the player moves; a provocation and a Load fire none |
 | [`OnSectorEntered`](#onsectorentered) | `sector`, `x`, `y`, `z`, `from` | the player crosses into another sector of a generated world; a New Game and a Load fire none |
 | [`OnInterfaceOpened`](#oninterfaceopened) | - | the player opens the interface from flight; a return from a modal over it and a Load fire none |
 
@@ -225,7 +225,7 @@ changes nothing and writes an error to the log.
 
 | field | type | value |
 |---|---|---|
-| `action` | text | the action's RON name: `GrantCredits`, `GiveItems`, `TakeItems`, `PostJob`, `SetStance` |
+| `action` | text | the action's RON name: `GrantCredits`, `GiveItems`, `TakeItems`, `PostJob`, `SetRelation` |
 | `id` | text | the id the action targeted; for a binding, the id it read from the event |
 | `reason` | text | why, as a stable word: `insufficient_credits`, `credit_overflow`, `hold_full`, `short_items`, `unknown_ship`, `unknown_station`, `no_job_board`, `duplicate_job`, `unknown_body`, `no_civilization` |
 
@@ -250,7 +250,7 @@ Only the actions that list refusal reasons raise it; today those are
 [`GiveItems`](../actions/#giveitems),
 [`TakeItems`](../actions/#takeitems),
 [`PostJob`](../actions/#postjob) and
-[`SetStance`](../actions/#setstance). `id` is the id as authored, so
+[`SetRelation`](../actions/#setrelation). `id` is the id as authored, so
 an [`Entity`](../filters/#entity) filter on `id` matches it. Lint catches
 what it can before the run: an id nothing spawns never reaches this event.
 
@@ -1138,29 +1138,29 @@ whose count was already reached when the step before it was paid fires
 `OnGoalStepDone` right after that hand-in. A scenario with no `world:`
 line that names either event is a lint error: it has no start role.
 
-## OnStanceChanged
+## OnRelationChanged
 
-Fires once each time a civilization's stance toward the player moves on a
+Fires once each time a civilization's relation with the player moves on a
 generated world.
 
 | field | type | value |
 |---|---|---|
 | `civilization` | text | the civilization's id, `civ_<x>_<y>_<z>@<seed>`, a negative index written `n<abs>` |
-| `from` | text | the stance before: `Ally`, `Neutral` or `Enemy` |
-| `to` | text | the stance after: one step from `from`, or any other stance after a `SetStance` |
+| `from` | text | the relation before: `Ally`, `Neutral` or `Enemy` |
+| `to` | text | the relation after: one step from `from`, or any other relation after a `SetRelation` |
 
-| what steps a stance | step |
+| what steps a relation | step |
 |---|---|
 | the third intact hull of a civilization the player neutralizes inside one hour | that civilization one down |
 | the same step, reaching a living neighbour | an Ally of that civilization one down, an Enemy of it one up: one event each |
 | the third job handed in at a civilization's stations | one up |
 | two hours with no new offence against a civilization the player's kills made Enemy | `Enemy` to `Neutral` |
 | a Ceasefire bought on the Factions pane | `Enemy` to `Neutral` |
-| a [`SetStance`](../actions/#setstance) action that names another stance | to that stance, one event |
+| a [`SetRelation`](../actions/#setrelation) action that names another relation | to that relation, one event |
 
 ```ron
 (
-    name: OnStanceChanged,
+    name: OnRelationChanged,
     filters: [
         Expression((Equal(
             Term(Factor(Event("to"))),
@@ -1174,18 +1174,18 @@ generated world.
 <details class="explain">
 <summary>Show explanation</summary>
 
-A step that the stance cannot take fires nothing: an Ally's third merit and
+A step that the relation cannot take fires nothing: an Ally's third merit and
 an Enemy's third offence leave it where it is.
 
 A provocation fires nothing. Fire on a Neutral or Ally body makes its
-civilization's ships act Enemy for fifteen minutes, but the stance the
+civilization's ships act Enemy for fifteen minutes, but the relation the
 table holds does not move, and it is the table this event reports.
 
 A civilization has no authored id, so a handler cannot name one ahead of
 time. Compare `event.civilization` with a value an earlier event stored, or
 gate on `event.from` and `event.to` alone.
 
-A Load restores every stance and fires none. Only a generated world has
+A Load restores every relation and fires none. Only a generated world has
 civilizations: on a `Void` world the event is a lint error.
 
 </details>

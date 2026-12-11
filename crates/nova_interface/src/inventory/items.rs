@@ -787,8 +787,8 @@ pub(crate) fn update_inventory_view(
     stocks: Res<OwnedStocks>,
     mut runtime: ResMut<InventoryRuntime>,
     icons: Res<InterfaceIcons>,
-    (stances, clock, styles): (
-        Option<Res<CivilizationStances>>,
+    (relations, clock, styles): (
+        Option<Res<CivilizationRelations>>,
         Option<Res<WorldClock>>,
         Option<Res<GameStyles>>,
     ),
@@ -1021,12 +1021,12 @@ pub(crate) fn update_inventory_view(
             && ships
                 .pair()
                 .and_then(|pair| ships.trader_market(pair))
-                .zip(stances.as_deref().zip(clock.as_deref()))
-                .is_some_and(|((_, market, _), (stances, clock))| {
+                .zip(relations.as_deref().zip(clock.as_deref()))
+                .is_some_and(|((_, market, _), (relations, clock))| {
                     let seeded = CivilizationField::new(market.civilization.world_seed)
                         .civilization(market.civilization.node)
-                        .stance;
-                    refusal(stances, &market.civilization, seeded, clock.play_seconds).is_some()
+                        .relation;
+                    refusal(relations, &market.civilization, seeded, clock.play_seconds).is_some()
                 });
         let labels: Vec<(InventorySideType, String)> = sources
             .iter()

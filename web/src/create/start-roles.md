@@ -97,7 +97,7 @@ A step has two fields, both required:
 | `CargoRuns` | `jobs` | the player handed in `jobs` Procure, Supply or Escort jobs |
 | `KillList` | `hulls` | the player handed in Neutralize jobs naming `hulls` distinct hulls |
 | `Patrols` | `jobs` | the player handed in `jobs` Distress, Supply or Escort jobs |
-| `Outlaw` | `hulls` | the player or a fleet escort raided `hulls` ships: neutralized them, the last hit theirs and no more than 30 s old (the rule an [offence](../stations/#civilization-stances) is recorded by). Any ship counts, on any side, of any civilization or none: a trader, a patrol, a raider a job put in the world. A station does not count, and neither does a ship of the player's own: a fleet escort, an owned ship, a worker of an owned station |
+| `Outlaw` | `hulls` | the player or a fleet escort raided `hulls` ships: neutralized them, the last hit theirs and no more than 30 s old (the rule an [offence](../stations/#civilization-relations) is recorded by). Any ship counts, on any side, of any civilization or none: a trader, a patrol, a raider a job put in the world. A station does not count, and neither does a ship of the player's own: a fleet escort, an owned ship, a worker of an owned station |
 | `StationsOwned` | `stations` | the player owns `stations` stations, live or kept in a sector left behind |
 
 Every count is a whole number above zero. Each base role has two steps:

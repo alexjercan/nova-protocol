@@ -27,10 +27,11 @@ use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_assets::prelude::LoadedSectionPacks;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
-    open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart, CivilizationStances,
-    ClockFreeze, Encounters, GameEncounters, GameTradeProfiles, GoalProgress, GoalRecord,
-    JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker, PlayerFleetMarker, PlayerResearch,
-    PlayerSpaceshipMarker, RunCheats, ShipCredits, StationMarker, StationVisits, UnsettledBody,
+    open_objectives, CargoCanisterIdAllocator, CargoCanisterRuntimeId, Chart,
+    CivilizationRelations, ClockFreeze, Encounters, GameEncounters, GameTradeProfiles,
+    GoalProgress, GoalRecord, JobPostings, Jobs, OpenObjectiveType, OwnedShipMarker,
+    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, RunCheats, ShipCredits,
+    StationMarker, StationVisits, UnsettledBody,
 };
 use nova_scenario::prelude::{
     freeze_fleet, freeze_ship, save_music, CurrentScenario, FlownTerms, GameShipDesigns,
@@ -317,8 +318,8 @@ pub struct ResumedWorld {
     pub owned_hull_ids_next: u32,
     /// The play-time clock the save holds.
     pub clock: WorldClock,
-    /// The player's table of civilization stances the save holds.
-    pub stances: CivilizationStances,
+    /// The player's table of civilization relations the save holds.
+    pub relations: CivilizationRelations,
     /// The start role's goal record the save holds.
     pub goal: GoalRecord,
     /// The encounter record the save holds.
@@ -364,7 +365,7 @@ pub fn resume_world(
         ledgers,
         research,
         clock,
-        stances,
+        relations,
         goal,
         start,
         encounters,
@@ -384,7 +385,7 @@ pub fn resume_world(
         research,
         owned_hull_ids_next,
         clock,
-        stances,
+        relations,
         goal,
         encounters,
         cheats,
@@ -440,7 +441,7 @@ pub(crate) fn save_systems() -> ScheduleConfigs<ScheduleSystem> {
 }
 
 /// Seed the ledger, the owned hull counter, the chart, the jobs, the
-/// postings, the station visits, the clock, the civilization stances, the
+/// postings, the station visits, the clock, the civilization relations, the
 /// goal record and the encounters `Cleanup` just cleared with the save's, on
 /// the frame the world arms.
 ///
@@ -467,7 +468,7 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
         research,
         owned_hull_ids_next,
         clock,
-        stances,
+        relations,
         goal,
         encounters,
         cheats,
@@ -485,7 +486,7 @@ pub(crate) fn restore_resumed_world(world: &mut World) {
     *world.resource_mut::<OwnedHullIdAllocator>() =
         OwnedHullIdAllocator::restored(owned_hull_ids_next);
     *world.resource_mut::<WorldClock>() = clock;
-    *world.resource_mut::<CivilizationStances>() = stances;
+    *world.resource_mut::<CivilizationRelations>() = relations;
     *world.resource_mut::<GoalRecord>() = goal;
     *world.resource_mut::<Encounters>() = encounters;
     // After the scenario load's teardown began a new run: the Load is the
@@ -776,7 +777,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
     let ledgers = world.resource::<StationLedgers>().clone();
     let player_research = world.resource::<PlayerResearch>().clone();
     let clock = *world.resource::<WorldClock>();
-    let stances = world.resource::<CivilizationStances>().clone();
+    let relations = world.resource::<CivilizationRelations>().clone();
     let rng = world
         .query_filtered::<&WyRand, With<GlobalRng>>()
         .single(world)
@@ -892,7 +893,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
         ledgers,
         research: player_research,
         clock,
-        stances,
+        relations,
         goal,
         start,
         encounters,
@@ -925,7 +926,7 @@ pub(crate) fn snapshot_world(world: &mut World) {
                 .and_then(|()| check_saved_visits(&state))
                 .and_then(|()| check_saved_assignments(&state))
                 .and_then(|()| check_saved_ledgers(&state))
-                .and_then(|()| state.stances.validate(state.clock.play_seconds))
+                .and_then(|()| state.relations.validate(state.clock.play_seconds))
                 .and_then(|()| state.goal.validate(goal_steps, state.clock.play_seconds))
                 .and_then(|()| {
                     state

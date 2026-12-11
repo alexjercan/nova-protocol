@@ -14,7 +14,7 @@
 //! 1. watch ahead: the hostile pair turns on each other and trades fire;
 //! 2. turn round, then fly past the fight: the friendly and the neutral
 //!    pairs hold station;
-//! 3. `F3`: the panel names each ship's civilization, target and relation to
+//! 3. `F3`: the panel names each ship's civilization, target and hostility to
 //!    its partner.
 //!
 //! ```text
@@ -32,7 +32,7 @@ mod civilization_void;
 mod kit;
 
 use bevy::prelude::*;
-use civilization_void::{relation_between, ships, PAIR_LABELS, SHIP_IDS};
+use civilization_void::{hostility_between, ships, PAIR_LABELS, SHIP_IDS};
 use clap::Parser;
 use diagnostics::DiagnosticsPanel;
 use nova_protocol::{nova_debug::diagnostics, prelude::*};
@@ -74,7 +74,7 @@ fn main() -> bevy::app::AppExit {
     app.run()
 }
 
-/// Each ship's civilization, target and relation to its partner.
+/// Each ship's civilization, target and hostility to its partner.
 fn draw_the_pairs(world: &mut World) {
     let Some(roots) = ships(world) else {
         return;
@@ -82,7 +82,10 @@ fn draw_the_pairs(world: &mut World) {
     let mut lines = Vec::new();
     for (pair, label) in PAIR_LABELS.iter().enumerate() {
         let [a, b] = roots[pair];
-        lines.push(format!("{label} pair: {:?}", relation_between(world, a, b)));
+        lines.push(format!(
+            "{label} pair: {:?}",
+            hostility_between(world, a, b)
+        ));
         for (index, root) in [a, b].into_iter().enumerate() {
             let civilization = world
                 .get::<CivilizationHostility>(root)

@@ -13,7 +13,7 @@
 use bevy::prelude::*;
 use nova_events::prelude::CreditChangeCauseType;
 use nova_gameplay::prelude::*;
-use nova_world_base::prelude::{ceasefire, ceasefire_cr, seeded_stance};
+use nova_world_base::prelude::{ceasefire, ceasefire_cr, seeded_relation};
 
 use super::FactionsRuntime;
 use crate::pane::ActionOutcomeType;
@@ -23,18 +23,18 @@ use crate::pane::ActionOutcomeType;
 #[derive(Message, Clone, Debug)]
 pub struct CeasefireCommand {
     /// The civilization to end the war with: one the player has met whose
-    /// table stance toward the player is Enemy.
+    /// table relation toward the player is Enemy.
     pub civilization: CivilizationId,
 }
 
-/// Apply [`CeasefireCommand`]s: a met civilization whose table stance is
+/// Apply [`CeasefireCommand`]s: a met civilization whose table relation is
 /// Enemy and whose price the player ship holds returns to Neutral, the price
 /// leaving the ship with one `Ceasefire` credit change and the step raising
-/// one [`StanceChanged`]. A refusal changes nothing and plays the deny cue.
+/// one [`RelationChanged`]. A refusal changes nothing and plays the deny cue.
 pub(crate) fn apply_ceasefire_commands(
     mut messages: MessageReader<CeasefireCommand>,
     mut runtime: ResMut<FactionsRuntime>,
-    mut stances: ResMut<CivilizationStances>,
+    mut relations: ResMut<CivilizationRelations>,
     clock: Res<WorldClock>,
     mut q_player: Query<
         (&mut ShipCredits, &mut ShipInventoryReports),
@@ -44,17 +44,18 @@ pub(crate) fn apply_ceasefire_commands(
 ) {
     for command in messages.read() {
         let civilization = command.civilization;
-        // The pane lists met civilizations only (`CivilizationStances::met`),
+        // The pane lists met civilizations only (`CivilizationRelations::met`),
         // and the command holds the same rule: no Ceasefire is sold with a
         // civilization the player does not know.
-        if !stances.met().contains(&civilization) {
+        if !relations.met().contains(&civilization) {
             runtime.cue.raise(ActionOutcomeType::Refused);
             continue;
         }
-        // The table stance, not the effective one: a provocation reads Enemy
+        // The table relation, not the effective one: a provocation reads Enemy
         // for its window but `ceasefire` steps only a true Enemy, and a price
         // must never move without a step.
-        if stances.stance(&civilization, seeded_stance(&civilization)) != StanceType::Enemy {
+        if relations.relation(&civilization, seeded_relation(&civilization)) != RelationType::Enemy
+        {
             runtime.cue.raise(ActionOutcomeType::Refused);
             continue;
         }
@@ -69,12 +70,12 @@ pub(crate) fn apply_ceasefire_commands(
             continue;
         };
         own_reports.change_credits(&mut own_cr, left, CreditChangeCauseType::Ceasefire);
-        let step = ceasefire(&mut stances, civilization, clock.play_seconds);
+        let step = ceasefire(&mut relations, civilization, clock.play_seconds);
         if let Some(step) = step {
-            commands.trigger(StanceChanged(step));
+            commands.trigger(RelationChanged(step));
         }
         info!(
-            "stance: ceasefire with {} for {price} cr at {:.1} s of play: {step:?}",
+            "relation: ceasefire with {} for {price} cr at {:.1} s of play: {step:?}",
             civilization.name(),
             clock.play_seconds
         );

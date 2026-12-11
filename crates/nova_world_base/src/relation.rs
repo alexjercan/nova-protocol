@@ -1,4 +1,4 @@
-//! What moves the player's [`CivilizationStances`] while the open world
+//! What moves the player's [`CivilizationRelations`] while the open world
 //! streams, and what the moves reach.
 //!
 //! An offence is an intact generated hull the player's ship or a fleet
@@ -13,12 +13,12 @@
 //! ([`CivilizationField::edge`]): an Ally follows one step down, an Enemy
 //! warms one step up, and nothing reaches further. A merit, a ceasefire
 //! or the decay moves the one civilization alone. A scenario writes a
-//! stance outright ([`apply_stance_request`], on [`SetStanceRequest`]): the
-//! one civilization moves to the stance asked for and nothing propagates.
+//! relation outright ([`apply_relation_request`], on [`SetRelationRequest`]): the
+//! one civilization moves to the relation asked for and nothing propagates.
 //!
-//! [`expire_stances`] lets the play clock pass over the table every frame,
+//! [`expire_relations`] lets the play clock pass over the table every frame,
 //! and [`sync_civilization_sides`] writes each civilization's effective
-//! stance as the [`Allegiance`] of every live generated body it owns, so
+//! relation as the [`Allegiance`] of every live generated body it owns, so
 //! admission, the AI and the HUD keep reading the side alone. A station the
 //! player owns, an escort in the player's fleet and a neutralized hull keep
 //! the side they have: a bought station flies the player's, an escort the
@@ -29,7 +29,7 @@
 //! two ships of civilizations that are Enemy with each other fight on
 //! contact whatever their sides toward the player, and a friendly or neutral
 //! pair does not. The edges never move: the player's events step only the
-//! stance toward the player. The player's ship, a station the player owns,
+//! relation toward the player. The player's ship, a station the player owns,
 //! an escort in the player's fleet and a neutralized hull carry none.
 //!
 //! [`sync_lawful_stations`] marks every living generated station of a lawful
@@ -48,10 +48,10 @@ use std::collections::BTreeMap;
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    Allegiance, CivilizationHostility, CivilizationId, CivilizationStances, DerelictShipMarker,
+    Allegiance, CivilizationHostility, CivilizationId, CivilizationRelations, DerelictShipMarker,
     LawfulStationMarker, NeutralizedMarker, OwnedStationMarker, PlayerFleetMarker,
-    PlayerSpaceshipMarker, SetStanceRequest, StanceChanged, StanceStep, StanceType, StationMarker,
-    TraderMarket, ENEMY_DECAY_SECONDS, PROVOKED_WINDOW_SECONDS,
+    PlayerSpaceshipMarker, RelationChanged, RelationStep, RelationType, SetRelationRequest,
+    StationMarker, TraderMarket, ENEMY_DECAY_SECONDS, PROVOKED_WINDOW_SECONDS,
 };
 use nova_ship::prelude::{LastAttacker, ShipProvoked};
 use nova_world::prelude::WorldClock;
@@ -63,11 +63,11 @@ use crate::civilizations::CivilizationField;
 /// below a 3,000 cr start kit; a core world near 1 asks 10,000 cr.
 pub const CEASEFIRE_CR: (f32, f32) = (1_000.0, 10_000.0);
 
-/// The stance the seed drew for `civilization` toward the player.
-pub fn seeded_stance(civilization: &CivilizationId) -> StanceType {
+/// The relation the seed drew for `civilization` toward the player.
+pub fn seeded_relation(civilization: &CivilizationId) -> RelationType {
     CivilizationField::new(civilization.world_seed)
         .civilization(civilization.node)
-        .stance
+        .relation
 }
 
 /// Whether the seed drew `civilization` lawful: the markets of its living
@@ -89,7 +89,7 @@ pub fn civilization_hostility(civilization: CivilizationId) -> CivilizationHosti
             .neighbours(civilization.node)
             .into_iter()
             .filter(|neighbour| {
-                field.edge(civilization.node, neighbour.id.node) == Some(StanceType::Enemy)
+                field.edge(civilization.node, neighbour.id.node) == Some(RelationType::Enemy)
             })
             .map(|neighbour| neighbour.id)
             .collect(),
@@ -110,22 +110,22 @@ pub fn ceasefire_cr(civilization: &CivilizationId) -> u64 {
 /// recorded and the step it made, if any, reaches the neighbours. Every
 /// step made, the civilization's own first.
 pub fn apply_offence(
-    stances: &mut CivilizationStances,
+    relations: &mut CivilizationRelations,
     civilization: CivilizationId,
     now: f64,
-) -> Vec<StanceStep> {
-    let Some(step) = stances.offence(civilization, seeded_stance(&civilization), now) else {
+) -> Vec<RelationStep> {
+    let Some(step) = relations.offence(civilization, seeded_relation(&civilization), now) else {
         return Vec::new();
     };
     let mut steps = vec![step];
     let field = CivilizationField::new(civilization.world_seed);
     for neighbour in field.neighbours(civilization.node) {
         let by = match field.edge(civilization.node, neighbour.id.node) {
-            Some(StanceType::Ally) => -1,
-            Some(StanceType::Enemy) => 1,
-            Some(StanceType::Neutral) | None => continue,
+            Some(RelationType::Ally) => -1,
+            Some(RelationType::Enemy) => 1,
+            Some(RelationType::Neutral) | None => continue,
         };
-        if let Some(step) = stances.propagate(neighbour.id, neighbour.stance, by, now) {
+        if let Some(step) = relations.propagate(neighbour.id, neighbour.relation, by, now) {
             steps.push(step);
         }
     }
@@ -135,31 +135,31 @@ pub fn apply_offence(
 /// Record a merit for `civilization` at `now`: the player handed in a job
 /// one of its stations posted. The step it made, if any.
 pub fn record_merit(
-    stances: &mut CivilizationStances,
+    relations: &mut CivilizationRelations,
     civilization: CivilizationId,
     now: f64,
-) -> Option<StanceStep> {
-    stances.merit(civilization, seeded_stance(&civilization), now)
+) -> Option<RelationStep> {
+    relations.merit(civilization, seeded_relation(&civilization), now)
 }
 
 /// The player's ceasefire with `civilization` at `now`: its price is paid.
 /// The step it made, or `None` when it was not Enemy.
 pub fn ceasefire(
-    stances: &mut CivilizationStances,
+    relations: &mut CivilizationRelations,
     civilization: CivilizationId,
     now: f64,
-) -> Option<StanceStep> {
-    stances.ceasefire(civilization, seeded_stance(&civilization), now)
+) -> Option<RelationStep> {
+    relations.ceasefire(civilization, seeded_relation(&civilization), now)
 }
 
 /// Where one civilization stands with the player at a play time, and when
 /// that clears, as the Factions pane shows it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StanceStanding {
-    /// The table stance: the seed's, moved by the player's events.
-    pub table: StanceType,
-    /// The stance its bodies act on: Enemy while a provocation holds.
-    pub effective: StanceType,
+pub struct CivilizationRelation {
+    /// The table relation: the seed's, moved by the player's events.
+    pub table: RelationType,
+    /// The relation its bodies act on: Enemy while a provocation holds.
+    pub effective: RelationType,
     /// Play seconds until a provocation stops reading Enemy, while one holds.
     pub provoked_left: Option<f64>,
     /// Play seconds with no new offence until an Enemy by events returns to
@@ -169,23 +169,23 @@ pub struct StanceStanding {
 }
 
 /// How `civilization` stands with the player at `now`.
-pub fn standing(
-    stances: &CivilizationStances,
+pub fn civilization_relation(
+    relations: &CivilizationRelations,
     civilization: &CivilizationId,
     now: f64,
-) -> StanceStanding {
-    let seeded = seeded_stance(civilization);
-    let table = stances.stance(civilization, seeded);
-    let record = stances.record(civilization);
-    StanceStanding {
+) -> CivilizationRelation {
+    let seeded = seeded_relation(civilization);
+    let table = relations.relation(civilization, seeded);
+    let record = relations.record(civilization);
+    CivilizationRelation {
         table,
-        effective: stances.effective(civilization, seeded, now),
+        effective: relations.effective(civilization, seeded, now),
         provoked_left: record
             .and_then(|record| record.provoked_at)
             .map(|at| PROVOKED_WINDOW_SECONDS - (now - at))
             .filter(|left| *left > 0.0),
         decay_left: record
-            .filter(|record| record.stance == StanceType::Enemy)
+            .filter(|record| record.relation == RelationType::Enemy)
             .and_then(|record| record.enemy_since)
             .map(|since| (ENEMY_DECAY_SECONDS - (now - since)).max(0.0)),
     }
@@ -226,13 +226,13 @@ impl PlayerTakedown<'_, '_> {
 /// ([`PlayerTakedown::took_out`]). A station the player owns left its
 /// civilization: its loss is no offence. A hull thawed already neutralized
 /// records nothing. Every step the offence made
-/// raises one [`StanceChanged`], the civilization's own first.
+/// raises one [`RelationChanged`], the civilization's own first.
 pub(crate) fn record_offence(
     add: On<Add<NeutralizedMarker>>,
     hulls: Query<(Option<&Name>, &TraderMarket), Without<OwnedStationMarker>>,
     takedown: PlayerTakedown,
     clock: Res<WorldClock>,
-    mut stances: ResMut<CivilizationStances>,
+    mut relations: ResMut<CivilizationRelations>,
     mut commands: Commands,
 ) {
     let Ok((name, market)) = hulls.get(add.entity) else {
@@ -243,13 +243,13 @@ pub(crate) fn record_offence(
     }
     let label = name.map_or_else(|| format!("{:?}", add.entity), |name| name.to_string());
     info!(
-        "stance: the player neutralized '{label}' of {} at {:.1} s of play",
+        "relation: the player neutralized '{label}' of {} at {:.1} s of play",
         market.civilization.name(),
         clock.play_seconds
     );
-    for step in apply_offence(&mut stances, market.civilization, clock.play_seconds) {
+    for step in apply_offence(&mut relations, market.civilization, clock.play_seconds) {
         log_step(&step, clock.play_seconds);
-        commands.trigger(StanceChanged(step));
+        commands.trigger(RelationChanged(step));
     }
 }
 
@@ -261,7 +261,7 @@ pub(crate) fn record_provocation(
     bodies: Query<(Option<&Name>, &TraderMarket), Without<OwnedStationMarker>>,
     player: Query<(), With<PlayerSpaceshipMarker>>,
     clock: Res<WorldClock>,
-    mut stances: ResMut<CivilizationStances>,
+    mut relations: ResMut<CivilizationRelations>,
 ) {
     if !player.contains(provoked.shooter) {
         return;
@@ -271,65 +271,65 @@ pub(crate) fn record_provocation(
     };
     let label = name.map_or_else(|| format!("{:?}", provoked.ship), |name| name.to_string());
     info!(
-        "stance: the player provoked '{label}' of {} at {:.1} s of play; it reads Enemy for the window",
+        "relation: the player provoked '{label}' of {} at {:.1} s of play; it reads Enemy for the window",
         market.civilization.name(),
         clock.play_seconds
     );
-    stances.provoke(
+    relations.provoke(
         market.civilization,
-        seeded_stance(&market.civilization),
+        seeded_relation(&market.civilization),
         clock.play_seconds,
     );
 }
 
-/// Put a civilization on the stance a scenario asked for
-/// ([`CivilizationStances::set`]) and raise one [`StanceChanged`] when it
-/// moved. A civilization already on that stance raises nothing. The write
+/// Put a civilization on the relation a scenario asked for
+/// ([`CivilizationRelations::set`]) and raise one [`RelationChanged`] when it
+/// moved. A civilization already on that relation raises nothing. The write
 /// reaches no neighbour: a script names each civilization it moves.
-pub(crate) fn apply_stance_request(
-    request: On<SetStanceRequest>,
+pub(crate) fn apply_relation_request(
+    request: On<SetRelationRequest>,
     clock: Res<WorldClock>,
-    mut stances: ResMut<CivilizationStances>,
+    mut relations: ResMut<CivilizationRelations>,
     mut commands: Commands,
 ) {
-    let SetStanceRequest {
+    let SetRelationRequest {
         civilization,
-        stance,
+        relation,
     } = *request;
-    let Some(step) = stances.set(
+    let Some(step) = relations.set(
         civilization,
-        seeded_stance(&civilization),
-        stance,
+        seeded_relation(&civilization),
+        relation,
         clock.play_seconds,
     ) else {
         return;
     };
     log_step(&step, clock.play_seconds);
-    commands.trigger(StanceChanged(step));
+    commands.trigger(RelationChanged(step));
 }
 
 /// Let the play clock pass over the table: windows close and an Enemy by
-/// events decays, raising one [`StanceChanged`] per decay.
-pub(crate) fn expire_stances(
+/// events decays, raising one [`RelationChanged`] per decay.
+pub(crate) fn expire_relations(
     clock: Res<WorldClock>,
-    mut stances: ResMut<CivilizationStances>,
+    mut relations: ResMut<CivilizationRelations>,
     mut commands: Commands,
 ) {
-    if stances.is_empty() {
+    if relations.is_empty() {
         return;
     }
-    for step in stances.expire(clock.play_seconds, seeded_stance) {
+    for step in relations.expire(clock.play_seconds, seeded_relation) {
         log_step(&step, clock.play_seconds);
-        commands.trigger(StanceChanged(step));
+        commands.trigger(RelationChanged(step));
     }
 }
 
-/// Write each civilization's effective stance as the side of every live
-/// generated body it owns. The seed stance of each civilization met is
+/// Write each civilization's effective relation as the side of every live
+/// generated body it owns. The seed relation of each civilization met is
 /// cached: the draw is pure in the id.
 pub(crate) fn sync_civilization_sides(
     clock: Res<WorldClock>,
-    stances: Res<CivilizationStances>,
+    relations: Res<CivilizationRelations>,
     mut bodies: Query<
         (&TraderMarket, &mut Allegiance),
         (
@@ -338,13 +338,13 @@ pub(crate) fn sync_civilization_sides(
             Without<NeutralizedMarker>,
         ),
     >,
-    mut seeded: Local<BTreeMap<CivilizationId, StanceType>>,
+    mut seeded: Local<BTreeMap<CivilizationId, RelationType>>,
 ) {
     for (market, mut allegiance) in &mut bodies {
         let seed = *seeded
             .entry(market.civilization)
-            .or_insert_with(|| seeded_stance(&market.civilization));
-        let side = stances
+            .or_insert_with(|| seeded_relation(&market.civilization));
+        let side = relations
             .effective(&market.civilization, seed, clock.play_seconds)
             .side();
         allegiance.set_if_neq(side);
@@ -438,9 +438,9 @@ pub(crate) fn sync_lawful_stations(
     }
 }
 
-fn log_step(step: &StanceStep, now: f64) {
+fn log_step(step: &RelationStep, now: f64) {
     info!(
-        "stance: {} moved from {:?} to {:?} at {now:.1} s of play",
+        "relation: {} moved from {:?} to {:?} at {now:.1} s of play",
         step.civilization.name(),
         step.from,
         step.to
@@ -451,7 +451,7 @@ fn log_step(step: &StanceStep, now: f64) {
 mod tests {
     use std::collections::BTreeSet;
 
-    use nova_gameplay::prelude::{ship_relation, Relation, RelationParty, OFFENCE_STEP};
+    use nova_gameplay::prelude::{ship_hostility, HostilityParty, HostilityType, OFFENCE_STEP};
 
     use super::*;
     use crate::civilizations::{
@@ -556,7 +556,7 @@ mod tests {
                     let neighbours = field.neighbours(node);
                     let with = |enemy: bool| {
                         neighbours.iter().find(|other| {
-                            (field.edge(node, other.id.node) == Some(StanceType::Enemy)) == enemy
+                            (field.edge(node, other.id.node) == Some(RelationType::Enemy)) == enemy
                         })
                     };
                     Some((field.civilization(node).id, with(true)?.id, with(false)?.id))
@@ -582,29 +582,29 @@ mod tests {
         let unmarked = app.world_mut().spawn(Allegiance::Enemy).id();
         app.update();
 
-        let relation = |app: &App, a: Entity, b: Entity| {
-            let party = |entity| RelationParty {
+        let hostility = |app: &App, a: Entity, b: Entity| {
+            let party = |entity| HostilityParty {
                 entity,
                 allegiance: app.world().get::<Allegiance>(entity),
                 retaliation: None,
                 civilization: app.world().get::<CivilizationHostility>(entity),
             };
-            ship_relation(party(a), party(b))
+            ship_hostility(party(a), party(b))
         };
         assert_eq!(
             app.world().get::<CivilizationHostility>(ours),
             Some(&civilization_hostility(civilization))
         );
-        assert_eq!(relation(&app, ours, theirs), Relation::Hostile);
-        assert_eq!(relation(&app, theirs, ours), Relation::Hostile);
+        assert_eq!(hostility(&app, ours, theirs), HostilityType::Hostile);
+        assert_eq!(hostility(&app, theirs, ours), HostilityType::Hostile);
         assert_eq!(
-            relation(&app, ours, calm),
-            Relation::Own,
+            hostility(&app, ours, calm),
+            HostilityType::Own,
             "a calm edge keeps the sides"
         );
         assert_eq!(
-            relation(&app, ours, unmarked),
-            Relation::Own,
+            hostility(&app, ours, unmarked),
+            HostilityType::Own,
             "a body without a civilization relates by its side"
         );
         assert!(app.world().get::<CivilizationHostility>(unmarked).is_none());
@@ -613,8 +613,8 @@ mod tests {
         app.update();
         assert!(app.world().get::<CivilizationHostility>(theirs).is_none());
         assert_eq!(
-            relation(&app, ours, theirs),
-            Relation::Own,
+            hostility(&app, ours, theirs),
+            HostilityType::Own,
             "the fleet flies its side"
         );
 
@@ -623,8 +623,8 @@ mod tests {
             .remove::<PlayerFleetMarker>();
         app.update();
         assert_eq!(
-            relation(&app, ours, theirs),
-            Relation::Hostile,
+            hostility(&app, ours, theirs),
+            HostilityType::Hostile,
             "derived again"
         );
     }
@@ -642,14 +642,14 @@ mod tests {
             };
             swept += 1;
             let field = CivilizationField::new(seed);
-            let before = seeded_stance(&id);
-            let mut stances = CivilizationStances::default();
+            let before = seeded_relation(&id);
+            let mut relations = CivilizationRelations::default();
             let mut steps = Vec::new();
             for offence in 0..OFFENCE_STEP {
-                steps = apply_offence(&mut stances, id, 10.0 * f64::from(offence));
+                steps = apply_offence(&mut relations, id, 10.0 * f64::from(offence));
             }
             assert_eq!(
-                stances.stance(&id, before),
+                relations.relation(&id, before),
                 before.stepped(-1),
                 "seed {seed}: {} steps down once at the third offence",
                 id.name()
@@ -660,12 +660,13 @@ mod tests {
                 .map(|neighbour| neighbour.id)
                 .chain([id])
                 .collect();
-            let recorded: BTreeSet<CivilizationId> = stances.entries().map(|(id, _)| *id).collect();
+            let recorded: BTreeSet<CivilizationId> =
+                relations.entries().map(|(id, _)| *id).collect();
             assert!(
                 recorded.is_subset(&allowed),
                 "seed {seed}: a flip reached outside the neighbourhood: {recorded:?} vs {allowed:?}"
             );
-            if before == StanceType::Enemy {
+            if before == RelationType::Enemy {
                 // Nothing lies below Enemy: no step, no propagation.
                 assert!(steps.is_empty(), "seed {seed}: an Enemy has no step below");
                 continue;
@@ -673,13 +674,13 @@ mod tests {
             assert_eq!(steps[0].civilization, id, "seed {seed}: the own step leads");
             for neighbour in &neighbours {
                 let expected = match field.edge(id.node, neighbour.id.node) {
-                    Some(StanceType::Ally) => neighbour.stance.stepped(-1),
-                    Some(StanceType::Enemy) => neighbour.stance.stepped(1),
-                    Some(StanceType::Neutral) => neighbour.stance,
+                    Some(RelationType::Ally) => neighbour.relation.stepped(-1),
+                    Some(RelationType::Enemy) => neighbour.relation.stepped(1),
+                    Some(RelationType::Neutral) => neighbour.relation,
                     None => panic!("seed {seed}: a neighbour has an edge"),
                 };
                 assert_eq!(
-                    stances.stance(&neighbour.id, neighbour.stance),
+                    relations.relation(&neighbour.id, neighbour.relation),
                     expected,
                     "seed {seed}: {} follows its edge to {}",
                     neighbour.id.name(),
@@ -698,7 +699,7 @@ mod tests {
     /// reads none, since only a ceasefire clears it.
     #[test]
     fn an_enemy_by_events_reads_time_left_and_a_seeded_enemy_reads_none() {
-        let living = |wanted: StanceType| {
+        let living = |wanted: RelationType| {
             SWEEP_SEEDS
                 .into_iter()
                 .find_map(|seed| {
@@ -706,28 +707,28 @@ mod tests {
                     sweep_nodes().into_iter().find_map(|node| {
                         let civilization = field.civilization(node);
                         (civilization.status == CivilizationStatusType::Living
-                            && civilization.stance == wanted)
+                            && civilization.relation == wanted)
                             .then_some(civilization.id)
                     })
                 })
                 .unwrap_or_else(|| panic!("the sweep holds a living {wanted:?} civilization"))
         };
-        let mut stances = CivilizationStances::default();
+        let mut relations = CivilizationRelations::default();
 
-        let seeded_enemy = living(StanceType::Enemy);
-        let read = standing(&stances, &seeded_enemy, 100.0);
-        assert_eq!(read.table, StanceType::Enemy);
+        let seeded_enemy = living(RelationType::Enemy);
+        let read = civilization_relation(&relations, &seeded_enemy, 100.0);
+        assert_eq!(read.table, RelationType::Enemy);
         assert_eq!(read.decay_left, None, "time never clears a seeded Enemy");
 
-        let neutral = living(StanceType::Neutral);
+        let neutral = living(RelationType::Neutral);
         for offence in 0..OFFENCE_STEP {
-            apply_offence(&mut stances, neutral, 10.0 * f64::from(offence));
+            apply_offence(&mut relations, neutral, 10.0 * f64::from(offence));
         }
         let flipped_at = 10.0 * f64::from(OFFENCE_STEP - 1);
-        let read = standing(&stances, &neutral, flipped_at + 600.0);
-        assert_eq!(read.table, StanceType::Enemy);
+        let read = civilization_relation(&relations, &neutral, flipped_at + 600.0);
+        assert_eq!(read.table, RelationType::Enemy);
         assert!(
-            stances.record(&neutral).unwrap().offences.is_empty(),
+            relations.record(&neutral).unwrap().offences.is_empty(),
             "the step clears the window's tally"
         );
         assert_eq!(
@@ -737,22 +738,22 @@ mod tests {
         );
     }
 
-    /// Every `StanceChanged` raised so far, in order.
+    /// Every `RelationChanged` raised so far, in order.
     #[derive(Resource, Default)]
-    struct Raised(Vec<StanceStep>);
+    struct Raised(Vec<RelationStep>);
 
     /// The offence observer and the expiry system over an empty table at
-    /// zero play seconds, with every `StanceChanged` recorded.
-    fn stance_app() -> App {
+    /// zero play seconds, with every `RelationChanged` recorded.
+    fn relation_app() -> App {
         let mut app = App::new();
         app.init_resource::<WorldClock>();
         app.init_resource::<Time<Virtual>>();
-        app.init_resource::<CivilizationStances>();
+        app.init_resource::<CivilizationRelations>();
         app.init_resource::<Raised>();
         app.add_observer(record_offence);
-        app.add_observer(apply_stance_request);
-        app.add_systems(Update, expire_stances);
-        app.add_observer(|changed: On<StanceChanged>, mut raised: ResMut<Raised>| {
+        app.add_observer(apply_relation_request);
+        app.add_systems(Update, expire_relations);
+        app.add_observer(|changed: On<RelationChanged>, mut raised: ResMut<Raised>| {
             raised.0.push(changed.0);
         });
         app
@@ -767,7 +768,7 @@ mod tests {
                 sweep_nodes().into_iter().find_map(|node| {
                     let civilization = field.civilization(node);
                     (civilization.status == CivilizationStatusType::Living
-                        && civilization.stance == StanceType::Neutral
+                        && civilization.relation == RelationType::Neutral
                         && !field.neighbours(node).is_empty())
                     .then_some(civilization.id)
                 })
@@ -789,16 +790,16 @@ mod tests {
         app.world_mut().flush();
     }
 
-    /// Two offences raise nothing; the third raises one `StanceChanged` per
+    /// Two offences raise nothing; the third raises one `RelationChanged` per
     /// step it made, the civilization's own first and then each neighbour
     /// the step reached.
     #[test]
-    fn the_third_offence_raises_one_stance_changed_per_step_it_made() {
+    fn the_third_offence_raises_one_relation_changed_per_step_it_made() {
         let civilization = a_neutral_civilization_with_neighbours();
-        let mut app = stance_app();
+        let mut app = relation_app();
         let player = app.world_mut().spawn(PlayerSpaceshipMarker).id();
 
-        let mut replay = CivilizationStances::default();
+        let mut replay = CivilizationRelations::default();
         let mut expected = Vec::new();
         for offence in 0..OFFENCE_STEP {
             assert!(
@@ -811,10 +812,10 @@ mod tests {
 
         assert_eq!(
             expected[0],
-            StanceStep {
+            RelationStep {
                 civilization,
-                from: StanceType::Neutral,
-                to: StanceType::Enemy,
+                from: RelationType::Neutral,
+                to: RelationType::Enemy,
             }
         );
         assert_eq!(app.world().resource::<Raised>().0, expected);
@@ -825,7 +826,7 @@ mod tests {
     #[test]
     fn an_owned_station_s_loss_is_no_offence() {
         let civilization = a_neutral_civilization_with_neighbours();
-        let mut app = stance_app();
+        let mut app = relation_app();
         let player = app.world_mut().spawn(PlayerSpaceshipMarker).id();
         for _ in 0..OFFENCE_STEP {
             let station = station_of(&mut app, civilization);
@@ -841,16 +842,16 @@ mod tests {
             app.world_mut().flush();
         }
         assert!(app.world().resource::<Raised>().0.is_empty());
-        assert!(app.world().resource::<CivilizationStances>().is_empty());
+        assert!(app.world().resource::<CivilizationRelations>().is_empty());
     }
 
     /// The frame the decay returns an Enemy by events to Neutral raises one
-    /// `StanceChanged` for it, and the frames around it none.
+    /// `RelationChanged` for it, and the frames around it none.
     #[test]
-    fn a_decayed_enemy_raises_one_stance_changed() {
+    fn a_decayed_enemy_raises_one_relation_changed() {
         let civilization = a_neutral_civilization_with_neighbours();
-        let mut app = stance_app();
-        let mut replay = CivilizationStances::default();
+        let mut app = relation_app();
+        let mut replay = CivilizationRelations::default();
         for _ in 0..OFFENCE_STEP {
             apply_offence(&mut replay, civilization, 0.0);
         }
@@ -866,11 +867,11 @@ mod tests {
         app.world_mut().resource_mut::<WorldClock>().play_seconds = ENEMY_DECAY_SECONDS;
         app.update();
         app.update();
-        let expected = replay.expire(ENEMY_DECAY_SECONDS, seeded_stance);
-        let own = StanceStep {
+        let expected = replay.expire(ENEMY_DECAY_SECONDS, seeded_relation);
+        let own = RelationStep {
             civilization,
-            from: StanceType::Enemy,
-            to: StanceType::Neutral,
+            from: RelationType::Enemy,
+            to: RelationType::Neutral,
         };
         assert_eq!(
             expected.iter().filter(|step| **step == own).count(),
@@ -880,68 +881,68 @@ mod tests {
         assert_eq!(app.world().resource::<Raised>().0, expected);
     }
 
-    /// A stance request moves the one civilization and raises one
-    /// `StanceChanged` for it; a request for the stance it already holds
-    /// changes nothing and raises none; a request for the seed's stance
+    /// A relation request moves the one civilization and raises one
+    /// `RelationChanged` for it; a request for the relation it already holds
+    /// changes nothing and raises none; a request for the seed's relation
     /// leaves no record, and the civilization stays met.
     #[test]
-    fn a_stance_request_moves_one_civilization_and_raises_one_stance_changed() {
+    fn a_relation_request_moves_one_civilization_and_raises_one_relation_changed() {
         let civilization = a_neutral_civilization_with_neighbours();
-        let mut app = stance_app();
+        let mut app = relation_app();
         app.world_mut().resource_mut::<WorldClock>().play_seconds = 30.0;
-        let ask = |app: &mut App, stance: StanceType| {
-            app.world_mut().trigger(SetStanceRequest {
+        let ask = |app: &mut App, relation: RelationType| {
+            app.world_mut().trigger(SetRelationRequest {
                 civilization,
-                stance,
+                relation,
             });
             app.world_mut().flush();
         };
-        let step = |from: StanceType, to: StanceType| StanceStep {
+        let step = |from: RelationType, to: RelationType| RelationStep {
             civilization,
             from,
             to,
         };
 
-        ask(&mut app, StanceType::Neutral);
+        ask(&mut app, RelationType::Neutral);
         assert!(app.world().resource::<Raised>().0.is_empty());
-        assert!(app.world().resource::<CivilizationStances>().is_empty());
+        assert!(app.world().resource::<CivilizationRelations>().is_empty());
 
-        ask(&mut app, StanceType::Enemy);
-        ask(&mut app, StanceType::Enemy);
+        ask(&mut app, RelationType::Enemy);
+        ask(&mut app, RelationType::Enemy);
         assert_eq!(
             app.world().resource::<Raised>().0,
-            [step(StanceType::Neutral, StanceType::Enemy)]
+            [step(RelationType::Neutral, RelationType::Enemy)]
         );
-        let stances = app.world().resource::<CivilizationStances>();
+        let relations = app.world().resource::<CivilizationRelations>();
         assert_eq!(
-            stances.entries().map(|(id, _)| *id).collect::<Vec<_>>(),
+            relations.entries().map(|(id, _)| *id).collect::<Vec<_>>(),
             [civilization],
-            "no neighbour follows a scripted stance"
+            "no neighbour follows a scripted relation"
         );
         assert_eq!(
-            stances
+            relations
                 .record(&civilization)
                 .map(|record| record.enemy_since),
             Some(Some(30.0))
         );
-        assert_eq!(stances.validate(30.0), Ok(()));
+        assert_eq!(relations.validate(30.0), Ok(()));
 
-        ask(&mut app, StanceType::Neutral);
+        ask(&mut app, RelationType::Neutral);
         assert_eq!(
             app.world().resource::<Raised>().0,
             [
-                step(StanceType::Neutral, StanceType::Enemy),
-                step(StanceType::Enemy, StanceType::Neutral)
+                step(RelationType::Neutral, RelationType::Enemy),
+                step(RelationType::Enemy, RelationType::Neutral)
             ]
         );
-        let stances = app.world().resource::<CivilizationStances>();
+        let relations = app.world().resource::<CivilizationRelations>();
         assert_eq!(
-            stances.entries().count(),
+            relations.entries().count(),
             0,
-            "the seed's stance is no record"
+            "the seed's relation is no record"
         );
         assert_eq!(
-            stances.met().iter().copied().collect::<Vec<_>>(),
+            relations.met().iter().copied().collect::<Vec<_>>(),
             [civilization],
             "a civilization a script moved stays met"
         );

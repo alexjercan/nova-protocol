@@ -277,11 +277,11 @@ fn open_world_lessons() -> Vec<Lesson> {
             &["Give your fleet orders in the Ships pane."],
         ),
         world_lesson(
-            "world_stance",
+            "world_relation",
             90,
-            "Civilization stance",
+            "Civilization relation",
             still(
-                "world_stance",
+                "world_relation",
                 "the Factions pane: one civilization Enemy, its detail with the Ceasefire price",
             ),
             "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a \
@@ -289,7 +289,7 @@ fn open_world_lessons() -> Vec<Lesson> {
              a war, paid anywhere. Rival civilizations fight each other.",
             &["interface_toggle"],
             "wiki/interface#factions",
-            &["Jobs handed in at a civilization's stations raise its stance."],
+            &["Jobs handed in at a civilization's stations raise its relation."],
         ),
         world_lesson(
             "world_sos",
@@ -442,13 +442,13 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
                  wearing nothing",
             ),
             "A small triangle above a ship shows its allegiance: green for allies, red for \
-             hostiles, and grey for neutral ships. Your own ship has no triangle.",
+             enemies, and grey for neutral ships. Your own ship has no triangle.",
             &[],
             "wiki/hud#allegiance-markers",
             None,
             &[],
             &[
-                "Triangles mark allegiance: green for allies, red for hostiles, and grey for \
+                "Triangles mark allegiance: green for allies, red for enemies, and grey for \
                  neutral ships.",
             ],
         ),
@@ -776,7 +776,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
                 "a gunship holding station in a rock pocket with a green triangle over a friendly \
                  gunship, a red one over a raider and a grey one over an unaligned salvage hull",
             ),
-            "Ships can be allied, hostile, or neutral to each other. A projectile keeps its \
+            "Ships can be Ally, Neutral or Enemy to each other. A projectile keeps its \
              shooter's allegiance after it is fired, so your own weapons cannot damage your ship.",
             &[],
             "wiki/factions#the-relation-model",
@@ -811,10 +811,10 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
             looping(
                 "combat_cover",
                 "a gunship's tracers crossing to a boulder and dying on it while the red-marked \
-                 hostile beyond the stone sits untouched",
+                 enemy beyond the stone sits untouched",
             ),
             "Asteroids and other obstacles block both weapons and radar. Put one between your ship \
-             and a hostile to break its line of fire and radar lock.",
+             and an enemy to break its line of fire and radar lock.",
             &[],
             "wiki/combat-weapons#cover-line-of-fire",
             None,
@@ -847,7 +847,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
             still(
                 "combat_reaches",
                 "a gunship firing its full battery down a long lane, the tracer streams ending in \
-                 open space well short of the hostile hull they are laid on, and one of that \
+                 open space well short of the enemy hull they are laid on, and one of that \
                  hull's torpedoes already past the point the rounds stop",
             ),
             "A weapon's reach comes from its projectile speed and lifetime. PDC rounds reach about \
@@ -1304,7 +1304,7 @@ pub(crate) fn lesson_catalog() -> Vec<Lesson> {
             "The Map pane",
             looping(
                 "interface_map",
-                "the Map pane turning over local space, one hostile picked with its range and \
+                "the Map pane turning over local space, one enemy picked with its range and \
                  bearing in the panel beside it, then GOTO set on it",
             ),
             "The Map pane plots nearby contacts. Select a contact to see its name, type, range, \

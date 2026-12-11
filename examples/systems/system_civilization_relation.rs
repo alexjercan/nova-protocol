@@ -1,7 +1,7 @@
-//! system_civilization_stance: three intact hulls of one civilization
+//! system_civilization_relation: three intact hulls of one civilization
 //! neutralized inside the offence window turn it Enemy, its station refuses
 //! the dock, its rival neighbour warms to Ally and hires out escorts, a
-//! remote civilization is untouched, the stances outlive a save and a Load,
+//! remote civilization is untouched, the relations outlive a save and a Load,
 //! and the Enemy decays to Neutral after its window.
 //!
 //! Boots the shipped app (via [`editor_app`]), starts New Game on a pinned
@@ -31,7 +31,7 @@
 //! screen, and shows X still refuses, N still allies and R is still
 //! untouched. Finally it sets `WorldClock.play_seconds` past
 //! `ENEMY_DECAY_SECONDS` (disclosed fixture state: a real player cannot
-//! drive the clock, only live through the wait), lets `expire_stances` thaw
+//! drive the clock, only live through the wait), lets `expire_relations` thaw
 //! X to Neutral, and berths again to show the station admits once more. The
 //! other disclosed fixture state is the `TravelLock` the walk puts on the
 //! player before reading the HUD's dock hint: it stands in for the
@@ -39,31 +39,31 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: three neutralized hulls turn their civilization enemy and its station refuses docking` | the station admits the player before the kills; after the third, `CivilizationStances` reads X Enemy, X's station flies the Enemy side, the HUD's dock hint reads `<NAME> REFUSES DOCKING`, a real berth attempt leaves the player undocked, and the pirate's charter reads `Hulls taken` 3 / 3 |
+//! | 1 | `outcome: three neutralized hulls turn their civilization enemy and its station refuses docking` | the station admits the player before the kills; after the third, `CivilizationRelations` reads X Enemy, X's station flies the Enemy side, the HUD's dock hint reads `<NAME> REFUSES DOCKING`, a real berth attempt leaves the player undocked, and the pirate's charter reads `Hulls taken` 3 / 3 |
 //! | 2 | `outcome: the rival neighbour warms to ally and its station hires out escorts` | X's rival N reads Ally in the table, every live hull of N flies the Player side, and `plan_worker_deal` admits N's station as an allied partner |
-//! | 3 | `outcome: the stances survive a save and a load and a remote civilization is untouched` | the leave save's `stances` read X Enemy, N Ally and no record for R; after a real Load the table reads the same and the HUD hint still refuses X's station |
-//! | 4 | `outcome: an enemy by events decays to neutral and the station admits again` | once `WorldClock.play_seconds` passes X's `enemy_since` by `ENEMY_DECAY_SECONDS`, `expire_stances` returns X to Neutral and the station admits the player again |
+//! | 3 | `outcome: the relations survive a save and a load and a remote civilization is untouched` | the leave save's `relations` read X Enemy, N Ally and no record for R; after a real Load the table reads the same and the HUD hint still refuses X's station |
+//! | 4 | `outcome: an enemy by events decays to neutral and the station admits again` | once `WorldClock.play_seconds` passes X's `enemy_since` by `ENEMY_DECAY_SECONDS`, `expire_relations` returns X to Neutral and the station admits the player again |
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
 //! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=3600 \
-//!   cargo run --example system_civilization_stance --features debug
-//! # look for: `civilization stance: PASS the station admits the player again`,
+//!   cargo run --example system_civilization_relation --features debug
+//! # look for: `civilization relation: PASS the station admits the player again`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the refusal HUD line
-//! as `civilization-stance-hud.png`.
+//! as `civilization-relation-hud.png`.
 
 use bevy::prelude::*;
 use clap::Parser;
 
 #[derive(Parser)]
-#[command(name = "system_civilization_stance")]
+#[command(name = "system_civilization_relation")]
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a pinned seed as the pirate: neutralize three hulls of one civilization \
              with the player as the source, show it turns Enemy and its station refuses the dock, \
-             its rival warms to Ally, a remote civilization is untouched, the stances survive a \
+             its rival warms to Ally, a remote civilization is untouched, the relations survive a \
              save and a Load, and the Enemy decays. Autopilot-only correctness range",
     long_about = None
 )]
@@ -102,7 +102,7 @@ fn main() -> bevy::app::AppExit {
         // No frame-time claim: the range holds a table, sides, a HUD line
         // and a docked flag.
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
-        app.add_plugins(walk::StanceWatchPlugin);
+        app.add_plugins(walk::RelationWatchPlugin);
         app.add_plugins(walk::script());
     }
 
@@ -131,7 +131,7 @@ mod walk {
     const STATION_SEED: u32 = 10;
     const NEW_GAME_BUTTON: &str = "New Game Button";
     const WORLD_NAME_FIELD: &str = "World Name Field";
-    const WORLD_NAME: &str = "Civilization Stance World";
+    const WORLD_NAME: &str = "Civilization Relation World";
     const SEED_FIELD: &str = "World Seed Field";
     const CREATE_WORLD_BUTTON: &str = "Create World Button";
     const WORLD_NEXT_BUTTON: &str = "World Next Button";
@@ -144,7 +144,7 @@ mod walk {
     const LOAD_WORLD_BUTTON: &str = "Load World Button";
 
     /// The HUD shot the capture path writes.
-    const HUD_SHOT: &str = "civilization-stance-hud.png";
+    const HUD_SHOT: &str = "civilization-relation-hud.png";
 
     /// How far from the station the player parks before the berth.
     const PARK_DISTANCE: Meters = Meters(2_000.0);
@@ -172,13 +172,13 @@ mod walk {
 
     /// What the run chose and recorded between beats.
     #[derive(Resource, Default, Debug)]
-    struct StanceWatch {
-        /// X: the civilization the walk turns Enemy, and its seeded stance.
-        civilization: Option<(CivilizationId, StanceType)>,
-        /// N: X's rival on an Enemy edge, its seeded stance and its centroid.
-        rival: Option<(CivilizationId, StanceType, Meters3)>,
-        /// R: a living civilization no neighbour of X, and its seeded stance.
-        remote: Option<(CivilizationId, StanceType)>,
+    struct RelationWatch {
+        /// X: the civilization the walk turns Enemy, and its seeded relation.
+        civilization: Option<(CivilizationId, RelationType)>,
+        /// N: X's rival on an Enemy edge, its seeded relation and its centroid.
+        rival: Option<(CivilizationId, RelationType, Meters3)>,
+        /// R: a living civilization no neighbour of X, and its seeded relation.
+        remote: Option<(CivilizationId, RelationType)>,
         /// The station the player docks at, before and after.
         dock_id: Option<GeneratedBodyId>,
         /// The hulls the walk damages to neutralize, in kill order.
@@ -191,11 +191,11 @@ mod walk {
         expected_refusal_line: Option<String>,
     }
 
-    pub(super) struct StanceWatchPlugin;
+    pub(super) struct RelationWatchPlugin;
 
-    impl Plugin for StanceWatchPlugin {
+    impl Plugin for RelationWatchPlugin {
         fn build(&self, app: &mut App) {
-            app.init_resource::<StanceWatch>();
+            app.init_resource::<RelationWatch>();
             app.add_systems(Update, hold_the_walk_clock);
         }
     }
@@ -222,7 +222,7 @@ mod walk {
     }
 
     fn player(world: &World) -> Entity {
-        the_player(world).expect("civilization stance: exactly one player ship")
+        the_player(world).expect("civilization relation: exactly one player ship")
     }
 
     /// The entity wearing a chosen `GeneratedBodyId`, if one stands.
@@ -236,43 +236,43 @@ mod walk {
 
     fn dock_target(world: &World) -> Entity {
         let id = world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .dock_id
             .clone()
-            .expect("civilization stance: the dock target is chosen");
-        body_root(world, &id).expect("civilization stance: the dock target stands")
+            .expect("civilization relation: the dock target is chosen");
+        body_root(world, &id).expect("civilization relation: the dock target stands")
     }
 
     fn kill_target(world: &World, index: usize) -> Entity {
         let id = world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .kill_ids
             .get(index)
             .cloned()
-            .expect("civilization stance: the kill targets are chosen");
+            .expect("civilization relation: the kill targets are chosen");
         body_root(world, &id)
-            .unwrap_or_else(|| panic!("civilization stance: kill target {index} stands"))
+            .unwrap_or_else(|| panic!("civilization relation: kill target {index} stands"))
     }
 
-    fn the_civilization(world: &World) -> (CivilizationId, StanceType) {
+    fn the_civilization(world: &World) -> (CivilizationId, RelationType) {
         world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .civilization
-            .expect("civilization stance: X is chosen")
+            .expect("civilization relation: X is chosen")
     }
 
-    fn the_rival(world: &World) -> (CivilizationId, StanceType, Meters3) {
+    fn the_rival(world: &World) -> (CivilizationId, RelationType, Meters3) {
         world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .rival
-            .expect("civilization stance: N is chosen")
+            .expect("civilization relation: N is chosen")
     }
 
-    fn the_remote(world: &World) -> (CivilizationId, StanceType) {
+    fn the_remote(world: &World) -> (CivilizationId, RelationType) {
         world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .remote
-            .expect("civilization stance: R is chosen")
+            .expect("civilization relation: R is chosen")
     }
 
     fn world_shape(world: &World) -> (Meters, i32) {
@@ -320,7 +320,7 @@ mod walk {
     fn the_dock_target_stands() -> Arc<Predicate> {
         when(|world| {
             world
-                .resource::<StanceWatch>()
+                .resource::<RelationWatch>()
                 .dock_id
                 .as_ref()
                 .and_then(|id| body_root(world, id))
@@ -344,7 +344,7 @@ mod walk {
     fn the_hull_is_neutralized(index: usize) -> Arc<Predicate> {
         when(move |world| {
             world
-                .resource::<StanceWatch>()
+                .resource::<RelationWatch>()
                 .kill_ids
                 .get(index)
                 .and_then(|id| body_root(world, id))
@@ -356,11 +356,13 @@ mod walk {
     fn the_civilization_is_enemy() -> Arc<Predicate> {
         when(|world| {
             let (civ, seeded) = the_civilization(world);
-            let enemy =
-                world.resource::<CivilizationStances>().stance(&civ, seeded) == StanceType::Enemy;
+            let enemy = world
+                .resource::<CivilizationRelations>()
+                .relation(&civ, seeded)
+                == RelationType::Enemy;
             enemy
                 && world
-                    .resource::<StanceWatch>()
+                    .resource::<RelationWatch>()
                     .dock_id
                     .as_ref()
                     .and_then(|id| body_root(world, id))
@@ -373,9 +375,12 @@ mod walk {
     fn the_civilization_is_neutral_again() -> Arc<Predicate> {
         when(|world| {
             let (civ, seeded) = the_civilization(world);
-            world.resource::<CivilizationStances>().stance(&civ, seeded) == StanceType::Neutral
+            world
+                .resource::<CivilizationRelations>()
+                .relation(&civ, seeded)
+                == RelationType::Neutral
                 && world
-                    .resource::<StanceWatch>()
+                    .resource::<RelationWatch>()
                     .dock_id
                     .as_ref()
                     .and_then(|id| body_root(world, id))
@@ -434,7 +439,7 @@ mod walk {
             LinearVelocity::ZERO,
             AngularVelocity::ZERO,
         ));
-        info!("civilization stance: the player jumps to {position:?}");
+        info!("civilization relation: the player jumps to {position:?}");
     }
 
     /// Where the player parks: [`PARK_DISTANCE`] from the dock target toward
@@ -442,9 +447,9 @@ mod walk {
     /// the berth took the player's own docking section in an earlier run.
     fn park_beside(world: &mut World) {
         let position = world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .dock_position
-            .expect("civilization stance: the dock target is chosen");
+            .expect("civilization relation: the dock target is chosen");
         let toward_origin = (-position.get()).normalize_or_zero();
         let beside = Meters3(position.get() + toward_origin * PARK_DISTANCE.get());
         park_player(world, beside);
@@ -456,12 +461,12 @@ mod walk {
         while at != root {
             let transform = world
                 .get::<Transform>(at)
-                .expect("civilization stance: a mounted section has a transform");
+                .expect("civilization relation: a mounted section has a transform");
             position = transform.translation + transform.rotation * position;
             rotation = transform.rotation * rotation;
             at = world
                 .get::<ChildOf>(at)
-                .expect("civilization stance: a section's chain reaches its root")
+                .expect("civilization relation: a section's chain reaches its root")
                 .parent();
         }
         (position, rotation)
@@ -512,7 +517,7 @@ mod walk {
                 .filter(|(port, ..)| mounted_on(world, *port, root))
                 .collect();
             panic!(
-                "civilization stance: {root:?} has no free docking port; its ports as (port, \
+                "civilization relation: {root:?} has no free docking port; its ports as (port, \
                  inactive, docked): {mounted:?}"
             );
         };
@@ -531,7 +536,7 @@ mod walk {
             })
             .max_by(|a, b| a.1.total_cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
             .map(|(port, _)| port)
-            .unwrap_or_else(|| panic!("civilization stance: {target:?} has no free docking port"))
+            .unwrap_or_else(|| panic!("civilization relation: {target:?} has no free docking port"))
     }
 
     /// Put the player on the berth at the dock target's free port, moving and
@@ -548,11 +553,11 @@ mod walk {
         let player_port = free_port(world, player);
         let position = world
             .get::<Position>(station)
-            .expect("civilization stance: the dock target stands")
+            .expect("civilization relation: the dock target stands")
             .0;
         let rotation = world
             .get::<Rotation>(station)
-            .expect("civilization stance: the dock target stands")
+            .expect("civilization relation: the dock target stands")
             .0;
         let velocity = world
             .get::<LinearVelocity>(station)
@@ -604,7 +609,7 @@ mod walk {
         let (_, mut value) = fields
             .iter_mut(world)
             .find(|(found, _)| found.as_str() == name)
-            .unwrap_or_else(|| panic!("civilization stance: no field named '{name}'"));
+            .unwrap_or_else(|| panic!("civilization relation: no field named '{name}'"));
         value.0 = text.to_string();
     }
 
@@ -654,15 +659,17 @@ mod walk {
         let on_enemy_edge: Vec<Civilization> = field
             .neighbours(civ.node)
             .into_iter()
-            .filter(|neighbour| field.edge(civ.node, neighbour.id.node) == Some(StanceType::Enemy))
+            .filter(|neighbour| {
+                field.edge(civ.node, neighbour.id.node) == Some(RelationType::Enemy)
+            })
             .collect();
         on_enemy_edge
             .iter()
-            .find(|neighbour| neighbour.stance == StanceType::Neutral)
+            .find(|neighbour| neighbour.relation == RelationType::Neutral)
             .or_else(|| {
                 on_enemy_edge
                     .iter()
-                    .find(|neighbour| neighbour.stance == StanceType::Ally)
+                    .find(|neighbour| neighbour.relation == RelationType::Ally)
             })
             .copied()
     }
@@ -713,7 +720,7 @@ mod walk {
             });
             let Some(rival) = warming_rival(&field, civ) else {
                 info!(
-                    "civilization stance: {} has no rival that warms to Ally; skipped",
+                    "civilization relation: {} has no rival that warms to Ally; skipped",
                     civ.name()
                 );
                 continue;
@@ -737,7 +744,7 @@ mod walk {
                 });
                 if kills.len() < KILLS as usize {
                     info!(
-                        "civilization stance: {} station '{}' has {} other hull(s) in its window, \
+                        "civilization relation: {} station '{}' has {} other hull(s) in its window, \
                          needs {KILLS}; skipped",
                         civ.name(),
                         dock.name,
@@ -758,14 +765,14 @@ mod walk {
         }
         let (civ, rival, dock, kills) = picked.unwrap_or_else(|| {
             panic!(
-                "civilization stance: the window on seed {STATION_SEED} holds no civilization \
+                "civilization relation: the window on seed {STATION_SEED} holds no civilization \
                  with a living, non-Enemy station, {KILLS} other living, non-Enemy hulls in the \
                  station's window, and a rival that warms to Ally"
             )
         });
         let remote = remote_of(&field, civ.id).unwrap_or_else(|| {
             panic!(
-                "civilization stance: no living civilization within three lattice steps of {} \
+                "civilization relation: no living civilization within three lattice steps of {} \
                  that is not its neighbour",
                 civ.id
             )
@@ -773,24 +780,24 @@ mod walk {
         let cell = SectorCoord::containing(dock.position, edge);
         let expected_refusal_line = format!("{} REFUSES DOCKING", dock.name);
         info!(
-            "civilization stance: chose X '{}' ({}, seeded {:?}); station '{}' to dock at; kills {:?}; \
+            "civilization relation: chose X '{}' ({}, seeded {:?}); station '{}' to dock at; kills {:?}; \
              rival N '{}' ({}, seeded {:?}); remote R '{}' ({}, seeded {:?})",
             civ.id.name(),
             civ.id,
-            civ.stance,
+            civ.relation,
             dock.name,
             kills.iter().map(|k| k.name.as_str()).collect::<Vec<_>>(),
             rival.id.name(),
             rival.id,
-            rival.stance,
+            rival.relation,
             remote.id.name(),
             remote.id,
-            remote.stance
+            remote.relation
         );
-        let mut watch = world.resource_mut::<StanceWatch>();
-        watch.civilization = Some((civ.id, civ.stance));
-        watch.rival = Some((rival.id, rival.stance, rival.centroid));
-        watch.remote = Some((remote.id, remote.stance));
+        let mut watch = world.resource_mut::<RelationWatch>();
+        watch.civilization = Some((civ.id, civ.relation));
+        watch.rival = Some((rival.id, rival.relation, rival.centroid));
+        watch.remote = Some((remote.id, remote.relation));
         watch.dock_id = Some(dock.id);
         watch.kill_ids = kills.into_iter().map(|k| k.id).collect();
         watch.cell = Some(cell);
@@ -843,7 +850,7 @@ mod walk {
         let weapons = weapon_sections(world, target);
         if !weapons.is_empty() {
             info!(
-                "civilization stance: '{target:?}' is armed, zeroing {} weapon section(s)",
+                "civilization relation: '{target:?}' is armed, zeroing {} weapon section(s)",
                 weapons.len()
             );
             for section in weapons {
@@ -859,7 +866,7 @@ mod walk {
         };
         assert!(
             !critical.is_empty(),
-            "civilization stance: the unarmed neutralize target carries no {}",
+            "civilization relation: the unarmed neutralize target carries no {}",
             if station {
                 "controller section"
             } else {
@@ -867,7 +874,7 @@ mod walk {
             }
         );
         info!(
-            "civilization stance: '{target:?}' is unarmed, zeroing {} {} section(s)",
+            "civilization relation: '{target:?}' is unarmed, zeroing {} {} section(s)",
             critical.len(),
             if station { "controller" } else { "thruster" }
         );
@@ -885,7 +892,7 @@ mod walk {
             .find(|step| step.line.label == label)
             .unwrap_or_else(|| {
                 panic!(
-                    "civilization stance: the charter '{}' has no step '{label}': {:?}",
+                    "civilization relation: the charter '{}' has no step '{label}': {:?}",
                     progress.title, progress.steps
                 )
             })
@@ -899,51 +906,51 @@ mod walk {
     fn assert_the_hint(world: &mut World) {
         let (civ, seeded) = the_civilization(world);
         let expected = world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .expected_refusal_line
             .clone()
             .expect("computed");
-        let stances = world.resource::<CivilizationStances>();
+        let relations = world.resource::<CivilizationRelations>();
         assert_eq!(
-            stances.stance(&civ, seeded),
-            StanceType::Enemy,
-            "civilization stance: '{}' reads Enemy after {KILLS} kills",
+            relations.relation(&civ, seeded),
+            RelationType::Enemy,
+            "civilization relation: '{}' reads Enemy after {KILLS} kills",
             civ.name()
         );
-        let record = stances
+        let record = relations
             .record(&civ)
-            .expect("civilization stance: an Enemy by events has a record");
+            .expect("civilization relation: an Enemy by events has a record");
         assert!(
             record.enemy_since.is_some(),
-            "civilization stance: '{}' is Enemy by events",
+            "civilization relation: '{}' is Enemy by events",
             civ.name()
         );
         let line = dock_refusal_text(world);
         assert_eq!(
             line.as_deref(),
             Some(expected.as_str()),
-            "civilization stance: the HUD's dock hint reads the refusal line"
+            "civilization relation: the HUD's dock hint reads the refusal line"
         );
         assert_eq!(
             charter_line(world, "Hulls taken"),
             (u64::from(KILLS), 3),
-            "civilization stance: the pirate's charter counts each hull the player took"
+            "civilization relation: the pirate's charter counts each hull the player took"
         );
-        info!("civilization stance: the HUD reads '{expected}'");
+        info!("civilization relation: the HUD reads '{expected}'");
     }
 
     /// Claim 1, part two: a real berth attempt leaves the player undocked.
     fn assert_the_request_refused(world: &mut World) {
         let (civ, _) = the_civilization(world);
         let expected = world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .expected_refusal_line
             .clone()
             .expect("computed");
         let player = player(world);
         assert!(
             world.get::<DockedShip>(player).is_none(),
-            "civilization stance: the refused request left the player undocked"
+            "civilization relation: the refused request left the player undocked"
         );
         nova_probe::probe_marker(
             world,
@@ -955,7 +962,7 @@ mod walk {
             }),
         );
         info!(
-            "civilization stance: PASS {KILLS} neutralized hulls make '{}' refuse docking ({expected})",
+            "civilization relation: PASS {KILLS} neutralized hulls make '{}' refuse docking ({expected})",
             civ.name()
         );
     }
@@ -972,23 +979,23 @@ mod walk {
         let (rival, seeded, _) = the_rival(world);
         assert_eq!(
             world
-                .resource::<CivilizationStances>()
-                .stance(&rival, seeded),
-            StanceType::Ally,
-            "civilization stance: the rival '{}' warmed to Ally",
+                .resource::<CivilizationRelations>()
+                .relation(&rival, seeded),
+            RelationType::Ally,
+            "civilization relation: the rival '{}' warmed to Ally",
             rival.name()
         );
         let hulls = hulls_of(world, rival);
         assert!(
             !hulls.is_empty(),
-            "civilization stance: a hull of '{}' stands",
+            "civilization relation: a hull of '{}' stands",
             rival.name()
         );
         for (root, side, _, _) in &hulls {
             assert_eq!(
                 *side,
                 Allegiance::Player,
-                "civilization stance: {root:?} of '{}' flies the Player side",
+                "civilization relation: {root:?} of '{}' flies the Player side",
                 rival.name()
             );
         }
@@ -1004,7 +1011,7 @@ mod walk {
         let plan = plan_worker_deal(0, Some(partner), &[], 0);
         assert!(
             plan.is_ok(),
-            "civilization stance: the deal rule admits {root:?} of '{}' as a partner: {plan:?}",
+            "civilization relation: the deal rule admits {root:?} of '{}' as a partner: {plan:?}",
             rival.name()
         );
         nova_probe::probe_marker(
@@ -1017,38 +1024,38 @@ mod walk {
             }),
         );
         info!(
-            "civilization stance: PASS the rival '{}' warmed to Ally; {} hull(s) fly the Player side",
+            "civilization relation: PASS the rival '{}' warmed to Ally; {} hull(s) fly the Player side",
             rival.name(),
             hulls.len()
         );
     }
 
     /// The three facts a save must carry.
-    fn assert_the_table(stances: &CivilizationStances, world: &World, label: &str) {
+    fn assert_the_table(relations: &CivilizationRelations, world: &World, label: &str) {
         let (civ, civ_seeded) = the_civilization(world);
         let (rival, rival_seeded, _) = the_rival(world);
         let (remote, remote_seeded) = the_remote(world);
         assert_eq!(
-            stances.stance(&civ, civ_seeded),
-            StanceType::Enemy,
-            "civilization stance: {label} reads '{}' Enemy",
+            relations.relation(&civ, civ_seeded),
+            RelationType::Enemy,
+            "civilization relation: {label} reads '{}' Enemy",
             civ.name()
         );
         assert_eq!(
-            stances.stance(&rival, rival_seeded),
-            StanceType::Ally,
-            "civilization stance: {label} reads '{}' Ally",
+            relations.relation(&rival, rival_seeded),
+            RelationType::Ally,
+            "civilization relation: {label} reads '{}' Ally",
             rival.name()
         );
         assert!(
-            stances.record(&remote).is_none(),
-            "civilization stance: {label} holds no record for the remote '{}'",
+            relations.record(&remote).is_none(),
+            "civilization relation: {label} holds no record for the remote '{}'",
             remote.name()
         );
         assert_eq!(
-            stances.stance(&remote, remote_seeded),
+            relations.relation(&remote, remote_seeded),
             remote_seeded,
-            "civilization stance: {label} reads the remote '{}' as seeded",
+            "civilization relation: {label} reads the remote '{}' as seeded",
             remote.name()
         );
     }
@@ -1056,7 +1063,7 @@ mod walk {
     /// Claim 3, part one: the leave save's table carries the three facts.
     fn assert_the_save(world: &mut World) {
         let root = nova_assets::storage::worlds_root()
-            .expect("civilization stance: the sandboxed CONFIG_ROOT gives a worlds root");
+            .expect("civilization relation: the sandboxed CONFIG_ROOT gives a worlds root");
         let slug = world_slug(WORLD_NAME).expect("the world name has a slug");
         let (_folder, _lock, header, state) = open_world(
             &root,
@@ -1073,11 +1080,11 @@ mod walk {
             world.resource::<GameResearchTree>(),
         )
         .unwrap_or_else(|refusal| {
-            panic!("civilization stance: cannot open the leave save: {refusal}")
+            panic!("civilization relation: cannot open the leave save: {refusal}")
         });
-        assert_the_table(&state.stances, world, "the leave save");
+        assert_the_table(&state.relations, world, "the leave save");
         info!(
-            "civilization stance: save generation {} (format {}) carries the stances",
+            "civilization relation: save generation {} (format {}) carries the relations",
             header.generation, header.format
         );
     }
@@ -1085,13 +1092,13 @@ mod walk {
     /// Claim 3, part two: after a real Load the table carries the three
     /// facts and the HUD hint still refuses X's station.
     fn assert_the_load(world: &mut World) {
-        let stances = world.resource::<CivilizationStances>().clone();
-        assert_the_table(&stances, world, "the loaded world");
+        let relations = world.resource::<CivilizationRelations>().clone();
+        assert_the_table(&relations, world, "the loaded world");
         let (civ, _) = the_civilization(world);
         let (rival, _, _) = the_rival(world);
         let (remote, _) = the_remote(world);
         let expected = world
-            .resource::<StanceWatch>()
+            .resource::<RelationWatch>()
             .expected_refusal_line
             .clone()
             .expect("computed");
@@ -1099,11 +1106,11 @@ mod walk {
         assert_eq!(
             line.as_deref(),
             Some(expected.as_str()),
-            "civilization stance: the loaded HUD still reads the refusal line"
+            "civilization relation: the loaded HUD still reads the refusal line"
         );
         nova_probe::probe_marker(
             world,
-            "outcome: the stances survive a save and a load and a remote civilization is untouched",
+            "outcome: the relations survive a save and a load and a remote civilization is untouched",
             serde_json::json!({
                 "civilization": civ.name(),
                 "rival": rival.name(),
@@ -1112,7 +1119,7 @@ mod walk {
             }),
         );
         info!(
-            "civilization stance: PASS the stances survive a save and a load; '{}' is untouched",
+            "civilization relation: PASS the relations survive a save and a load; '{}' is untouched",
             remote.name()
         );
     }
@@ -1124,14 +1131,14 @@ mod walk {
     fn advance_past_the_decay(world: &mut World) {
         let (civ, _) = the_civilization(world);
         let since = world
-            .resource::<CivilizationStances>()
+            .resource::<CivilizationRelations>()
             .record(&civ)
             .and_then(|record| record.enemy_since)
-            .expect("civilization stance: X is still Enemy by events");
+            .expect("civilization relation: X is still Enemy by events");
         let mut clock = world.resource_mut::<WorldClock>();
         clock.play_seconds = since + ENEMY_DECAY_SECONDS + 1.0;
         info!(
-            "civilization stance: play time set to {:.1} s, past the {ENEMY_DECAY_SECONDS:.1} s decay \
+            "civilization relation: play time set to {:.1} s, past the {ENEMY_DECAY_SECONDS:.1} s decay \
              from {since:.1} s",
             clock.play_seconds
         );
@@ -1142,15 +1149,17 @@ mod walk {
     fn assert_the_decay(world: &mut World) {
         let (civ, seeded) = the_civilization(world);
         assert_eq!(
-            world.resource::<CivilizationStances>().stance(&civ, seeded),
-            StanceType::Neutral,
-            "civilization stance: '{}' decayed to Neutral",
+            world
+                .resource::<CivilizationRelations>()
+                .relation(&civ, seeded),
+            RelationType::Neutral,
+            "civilization relation: '{}' decayed to Neutral",
             civ.name()
         );
         let player = player(world);
         assert!(
             world.get::<DockedShip>(player).is_some(),
-            "civilization stance: the player docked once the Enemy decayed"
+            "civilization relation: the player docked once the Enemy decayed"
         );
         nova_probe::probe_marker(
             world,
@@ -1158,7 +1167,7 @@ mod walk {
             serde_json::json!({ "civilization": civ.name() }),
         );
         info!(
-            "civilization stance: PASS the station admits the player again, '{}' decayed to Neutral",
+            "civilization relation: PASS the station admits the player again, '{}' decayed to Neutral",
             civ.name()
         );
     }
@@ -1181,54 +1190,54 @@ mod walk {
     /// The walk. Every beat waits on a world value.
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let mut walk = AutopilotPlugin::<GameStates>::new()
-            .step("civilization stance: reach the main menu")
+            .step("civilization relation: reach the main menu")
             .until(ui_node_present(NEW_GAME_BUTTON))
             .deadline(SESSION_SECS)
             .add()
             .click_named(
-                "civilization stance: click New Game",
+                "civilization relation: click New Game",
                 NEW_GAME_BUTTON,
                 ui_node_present(WORLD_NEXT_BUTTON),
                 SESSION_SECS,
             )
-            .step("civilization stance: name the world and enter the seed")
+            .step("civilization relation: name the world and enter the seed")
             .on_enter(|world: &mut World| {
                 set_field_text(world, WORLD_NAME_FIELD, WORLD_NAME);
                 set_field_text(world, SEED_FIELD, &STATION_SEED.to_string());
             })
             .until(frames(2))
             .add()
-            .step("civilization stance: click Next: the seed is drawn")
+            .step("civilization relation: click Next: the seed is drawn")
             .until(world_seed_drawn())
             .deadline(BEAT_DEADLINE_SECS)
             .add()
             .click_named(
-                "civilization stance: click Next",
+                "civilization relation: click Next",
                 WORLD_NEXT_BUTTON,
                 ui_node_present(CREATE_WORLD_BUTTON),
                 SESSION_SECS,
             )
             .click_named(
-                "civilization stance: pick the start role",
+                "civilization relation: pick the start role",
                 START_ROLE_BUTTON,
                 pointer_released(),
                 SESSION_SECS,
             )
             .click_named(
-                "civilization stance: click Create",
+                "civilization relation: click Create",
                 CREATE_WORLD_BUTTON,
                 state_is(GameStates::Playing),
                 SESSION_SECS,
             )
-            .step("civilization stance: the window streams in around the start")
+            .step("civilization relation: the window streams in around the start")
             .until(window_is(start_cell))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: the start docks the player at its starting station")
+            .step("civilization relation: the start docks the player at its starting station")
             .until(and(player_docked(), frames(SETTLE_FRAMES)))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: undock from the starting station")
+            .step("civilization relation: undock from the starting station")
             .on_enter(|world: &mut World| {
                 let player = player(world);
                 world.trigger(DockingReleaseRequest { entity: player });
@@ -1236,37 +1245,37 @@ mod walk {
             .until(and(player_free(), frames(SETTLE_FRAMES)))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: jump to the origin, the spawn before the docked start")
+            .step("civilization relation: jump to the origin, the spawn before the docked start")
             .on_enter(|world: &mut World| park_player(world, Meters3::ZERO))
             .until(window_is(|_| Some(SectorCoord::ORIGIN)))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: choose X, its station, the kills, N and R")
+            .step("civilization relation: choose X, its station, the kills, N and R")
             .on_enter(choose_the_targets)
             .add()
-            .step("civilization stance: jump beside the station")
+            .step("civilization relation: jump beside the station")
             .on_enter(park_beside)
             .until(and(
-                window_is(|world| world.resource::<StanceWatch>().cell),
+                window_is(|world| world.resource::<RelationWatch>().cell),
                 the_dock_target_stands(),
             ))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: berth and dock before the kills")
+            .step("civilization relation: berth and dock before the kills")
             .each(|world, _, _| berth_and_dock(world))
             .until(player_docked())
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: the request was admitted; undock")
+            .step("civilization relation: the request was admitted; undock")
             .on_enter(|world: &mut World| {
-                info!("civilization stance: the player docked before the kills");
+                info!("civilization relation: the player docked before the kills");
                 let player = player(world);
                 world.trigger(DockingReleaseRequest { entity: player });
             })
             .until(player_free())
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: stand off before the kills")
+            .step("civilization relation: stand off before the kills")
             .on_enter(park_beside)
             .until(the_dock_target_stands())
             .deadline(SESSION_SECS)
@@ -1274,7 +1283,7 @@ mod walk {
         for index in 0..KILLS as usize {
             walk = walk
                 .step(format!(
-                    "civilization stance: neutralize hull {}",
+                    "civilization relation: neutralize hull {}",
                     index + 1
                 ))
                 .on_enter(move |world: &mut World| {
@@ -1286,31 +1295,31 @@ mod walk {
                 .deadline(SESSION_SECS)
                 .add();
         }
-        walk.step("civilization stance: X turns Enemy and its station follows")
+        walk.step("civilization relation: X turns Enemy and its station follows")
             .until(the_civilization_is_enemy())
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: lock the station")
+            .step("civilization relation: lock the station")
             .on_enter(lock_the_station)
             .until(frames(1))
             .add()
-            .step("civilization stance: assert the HUD's refusal hint")
+            .step("civilization relation: assert the HUD's refusal hint")
             .on_enter(assert_the_hint)
             .add()
-            .step("civilization stance: shoot the refusal HUD line")
+            .step("civilization relation: shoot the refusal HUD line")
             .on_enter(|world: &mut World| shoot(world, HUD_SHOT))
             .until(shot_written(HUD_SHOT))
             .deadline(SHOT_DEADLINE_SECS)
             .add()
-            .step("civilization stance: a refused berth attempt and the stand-off")
+            .step("civilization relation: a refused berth attempt and the stand-off")
             .on_enter(berth_refused_and_stand_off)
             .until(frames(SETTLE_FRAMES))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: assert the request refused")
+            .step("civilization relation: assert the request refused")
             .on_enter(assert_the_request_refused)
             .add()
-            .step("civilization stance: jump to the rival's centroid")
+            .step("civilization relation: jump to the rival's centroid")
             .on_enter(jump_to_the_rival)
             .until(and(
                 window_is(|world| {
@@ -1322,45 +1331,45 @@ mod walk {
             ))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: assert the rival warmed to Ally")
+            .step("civilization relation: assert the rival warmed to Ally")
             .on_enter(assert_the_rival)
             .add()
-            .step("civilization stance: open the pause menu")
+            .step("civilization relation: open the pause menu")
             .on_enter(press_key(KeyCode::Escape))
             .until(ui_node_present(PAUSE_EXIT_BUTTON))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: let escape go")
+            .step("civilization relation: let escape go")
             .on_enter(release_key(KeyCode::Escape))
             .add()
             .click_named(
-                "civilization stance: click Back to Main Menu",
+                "civilization relation: click Back to Main Menu",
                 BACK_TO_MENU_BUTTON,
                 state_is(GameStates::MainMenu),
                 SESSION_SECS,
             )
-            .step("civilization stance: assert the leave save")
+            .step("civilization relation: assert the leave save")
             .on_enter(assert_the_save)
             .add()
             .click_named(
-                "civilization stance: click Load",
+                "civilization relation: click Load",
                 LOAD_BUTTON,
                 ui_node_present(load_row()),
                 SESSION_SECS,
             )
             .click_named(
-                "civilization stance: select the world",
+                "civilization relation: select the world",
                 &load_row(),
                 frames(2),
                 SESSION_SECS,
             )
             .click_named(
-                "civilization stance: click Load World",
+                "civilization relation: click Load World",
                 LOAD_WORLD_BUTTON,
                 state_is(GameStates::Playing),
                 SESSION_SECS,
             )
-            .step("civilization stance: the resumed window streams in")
+            .step("civilization relation: the resumed window streams in")
             .until(window_is(|world| {
                 let (edge, _) = world_shape(world);
                 let (_, _, centroid) = the_rival(world);
@@ -1368,32 +1377,32 @@ mod walk {
             }))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: jump back beside the station")
+            .step("civilization relation: jump back beside the station")
             .on_enter(park_beside)
             .until(and(
-                window_is(|world| world.resource::<StanceWatch>().cell),
+                window_is(|world| world.resource::<RelationWatch>().cell),
                 the_dock_target_stands(),
             ))
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: lock the station again")
+            .step("civilization relation: lock the station again")
             .on_enter(lock_the_station)
             .until(frames(1))
             .add()
-            .step("civilization stance: assert the loaded stances")
+            .step("civilization relation: assert the loaded relations")
             .on_enter(assert_the_load)
             .add()
-            .step("civilization stance: advance play time past the decay")
+            .step("civilization relation: advance play time past the decay")
             .on_enter(advance_past_the_decay)
             .until(the_civilization_is_neutral_again())
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: berth and dock once the Enemy decayed")
+            .step("civilization relation: berth and dock once the Enemy decayed")
             .each(|world, _, _| berth_and_dock(world))
             .until(player_docked())
             .deadline(SESSION_SECS)
             .add()
-            .step("civilization stance: assert the decay")
+            .step("civilization relation: assert the decay")
             .on_enter(assert_the_decay)
             .add()
     }

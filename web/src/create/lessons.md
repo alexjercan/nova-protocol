@@ -68,7 +68,7 @@ Seven, fixed. A mod adds lessons to them; it does not add an eighth.
 | `Combat` | Finding, locking and shooting things. |
 | `Shipbuilding` | The editor, and what a hull's parts cost. |
 | `Interface` | The TAB interface panes and the `;` command shell. It draws as `INTERFACE`. |
-| `OpenWorld` | The verbs of the open world New Game starts: jobs, stations, the fleet, stance, SOS, crafting, stripping. It draws as `OPEN WORLD`. |
+| `OpenWorld` | The verbs of the open world New Game starts: jobs, stations, the fleet, relation, SOS, crafting, stripping. It draws as `OPEN WORLD`. |
 | `Advanced` | Scenarios, mods, bindings - the game around the game. |
 
 An empty category draws no header, so a mod that only writes Flight lessons does

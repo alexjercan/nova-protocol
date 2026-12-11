@@ -160,7 +160,7 @@ A `<ship>` or `<target>` is a live hull's id, ship or station, as `ships` lists 
 | `0001 COMMS OKONO > Strip it clean.` | A comms line, with its speaker. |
 | `0002 OBJ + Strip it clean.` | An objective posted. |
 | `0003 OBJ x Strip it clean.` | An objective completed. |
-| `0004 SYS ! Combat lock lost: target out of lock range.` | Your ship's own report. Today that is a dropped combat lock, with its reason: target gone, out of range, behind cover, or no longer hostile. |
+| `0004 SYS ! Combat lock lost: target out of lock range.` | Your ship's own report. Today that is a dropped combat lock, with its reason: target gone, out of range, behind cover, or no longer an Enemy. |
 
 The log is empty until something happens. It answers the question a player asks afterwards - "why did I lose my lock?" - without putting anything on screen mid-fight.
 

@@ -7,7 +7,7 @@
 //! the tug at its starting station. The walk stays there: on this seed it
 //! is a Refit station that hires out [`HIRES`] escorts or more, and belongs
 //! to a civilization the seed drew Ally with no record of the player's yet,
-//! so its stance is the seed's alone. No other seeded Ally station that
+//! so its relation is the seed's alone. No other seeded Ally station that
 //! hires two escorts stood round the origin on seeds 1 to 40. The seed is
 //! pinned for that station; a seed that gives it up stops the run, naming
 //! what it saw.
@@ -211,14 +211,14 @@ fn assert_the_station(world: &mut World) {
         .expect("station pane: the station prices goods")
         .civilization;
     assert_eq!(
-        seeded_stance(&civ),
-        StanceType::Ally,
+        seeded_relation(&civ),
+        RelationType::Ally,
         "station pane: '{}' is not seeded Ally",
         civ.name()
     );
     assert!(
         world
-            .resource::<CivilizationStances>()
+            .resource::<CivilizationRelations>()
             .record(&civ)
             .is_none(),
         "station pane: the player moved '{}' before the shot",

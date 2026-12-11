@@ -266,11 +266,11 @@ fn dock_refusal(
             format!("{} is parked at another station", id(hull))
         }
         ClearDockRefusalType::Admission(DockRefusalType::Combat) => {
-            format!("{target_id} is fighting or hostile")
+            format!("{target_id} is fighting or an Enemy")
         }
         ClearDockRefusalType::Admission(
             DockRefusalType::EnemyStation | DockRefusalType::HostileStation,
-        ) => format!("{target_id} is hostile"),
+        ) => format!("{target_id} is an Enemy"),
         ClearDockRefusalType::Admission(DockRefusalType::StationOccupied) => {
             format!("{target_id} has no free docking port for {ship_id}")
         }

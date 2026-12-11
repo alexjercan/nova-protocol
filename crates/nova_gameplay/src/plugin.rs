@@ -82,11 +82,11 @@ impl Plugin for NovaGameplayPlugin {
         // render-gated HUD.
         app.init_resource::<crate::objectives::GameObjectives>();
 
-        // The player's civilization stances, the role goal's record and its
+        // The player's civilization relations, the role goal's record and its
         // progress: the world layer moves them, but the interface reads them
         // in every app, so an app with its own game plugins still gets empty
         // tables.
-        app.init_resource::<crate::civilization::CivilizationStances>();
+        app.init_resource::<crate::civilization::CivilizationRelations>();
         app.init_resource::<crate::goal::GoalRecord>();
         app.init_resource::<crate::goal::GoalProgress>();
 
@@ -131,7 +131,7 @@ impl Plugin for NovaGameplayPlugin {
         app.add_plugins(crate::integrity::NovaIntegrityPlugin);
         app.add_plugins(crate::damage::NovaDamagePlugin);
         app.add_plugins(crate::gravity::NovaGravityPlugin);
-        app.add_plugins(crate::relations::NovaRelationsPlugin);
+        app.add_plugins(crate::hostility::NovaHostilityPlugin);
         app.add_plugins(crate::rounds::NovaRoundPlugin);
         // The audio engine builds before every plugin that plays a sound.
         // `AppBuilder` adds it ahead of this plugin; an app that skips the

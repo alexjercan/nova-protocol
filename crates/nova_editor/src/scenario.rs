@@ -122,7 +122,7 @@ struct Picket {
 
 /// The three pickets. They spawn NEUTRAL with a live AI pilot, which is what
 /// makes them dormant rather than scripted-asleep: the AI's target acquisition
-/// only considers `Relation::Hostile` contacts, and a neutral ship has none.
+/// only considers `HostilityType::Hostile` contacts, and a neutral ship has none.
 /// Flipping the allegiance is the whole wake-up.
 const PICKETS: [Picket; 3] = [
     Picket {

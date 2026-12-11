@@ -17,7 +17,7 @@
 //!   Idle `StationAssignment` to HOME and its civilization's
 //!   `TraderMarket`: what the open world's generator writes on a station's
 //!   workers. Idle keeps them at rest, so they stand on offer;
-//! - HOME flies the Player side, as an Ally stance sets it: the deal and the
+//! - HOME flies the Player side, as an Ally relation sets it: the deal and the
 //!   station buy need an Ally;
 //! - a shift lasts [`SHIFT_SECS`] of play, not the price table's hour
 //!   (`patrol_shift_seconds`);

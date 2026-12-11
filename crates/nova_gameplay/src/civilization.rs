@@ -5,22 +5,22 @@
 //! the open world: the generator draws every trait of the civilization off
 //! streams keyed by it, a generated trader carries it in its
 //! [`crate::market::TraderMarket`], and a frozen record keeps it with the
-//! hull. A civilization holds one [`StanceType`] toward the player, and one
+//! hull. A civilization holds one [`RelationType`] toward the player, and one
 //! toward each living neighbour; never a float. The seed draws both; the
-//! player's events move the first: [`CivilizationStances`] is the player's
-//! saved table of the civilizations whose stance differs from the seed or
+//! player's events move the first: [`CivilizationRelations`] is the player's
+//! saved table of the civilizations whose relation differs from the seed or
 //! that have something pending (offences inside the window, merits toward a
 //! step, a provocation, a decay clock). The world layer stamps it with the
 //! play-time clock, prunes it as the clock passes each window, clears it
 //! with the frozen ledger, saves it with the player and writes the effective
-//! stance's side onto every live body of the civilization, so admission, the
+//! relation's side onto every live body of the civilization, so admission, the
 //! AI and the HUD keep reading `Allegiance` alone.
 //!
 //! The seed's edge between two neighbours never moves. The world layer
 //! writes it on the same bodies as a [`CivilizationHostility`]: the body's
 //! civilization and the neighbours it is Enemy with, so two ships of hostile
 //! civilizations read as hostile to each other
-//! ([`crate::relations::ship_relation`]) whatever their sides.
+//! ([`crate::hostility::ship_hostility`]) whatever their sides.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -31,15 +31,15 @@ use bevy::prelude::*;
 
 use crate::{
     hash::prelude::{Fnv32, SeedStream},
-    relations::Allegiance,
+    hostility::Allegiance,
 };
 
 /// Glob-import surface: `use nova_gameplay::civilization::prelude::*`.
 pub mod prelude {
     pub use super::{
-        seeded_name, CivilizationHostility, CivilizationId, CivilizationStances, SetStanceRequest,
-        StanceChanged, StanceRecord, StanceStep, StanceType, ENEMY_DECAY_SECONDS, MERIT_STEP,
-        OFFENCE_STEP, OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
+        seeded_name, CivilizationHostility, CivilizationId, CivilizationRelations, RelationChanged,
+        RelationRecord, RelationStep, RelationType, SetRelationRequest, ENEMY_DECAY_SECONDS,
+        MERIT_STEP, OFFENCE_STEP, OFFENCE_WINDOW_SECONDS, PROVOKED_WINDOW_SECONDS,
     };
 }
 
@@ -143,7 +143,7 @@ impl fmt::Display for CivilizationId {
 /// whose seeded edge with it is Enemy.
 ///
 /// The world layer writes it on the bodies whose side it writes from their
-/// civilization's stance, and removes it from a body that leaves its
+/// civilization's relation, and removes it from a body that leaves its
 /// civilization: a station the player owns, an escort in the player's fleet,
 /// a neutralized hull. Never saved: it is derived from the civilization id
 /// every frame. Never on the player's ship, so a pair with the player
@@ -168,7 +168,7 @@ impl CivilizationHostility {
 }
 
 /// How many offences inside [`OFFENCE_WINDOW_SECONDS`] step a civilization
-/// down one stance. The first two move nothing: a grace count.
+/// down one relation. The first two move nothing: a grace count.
 pub const OFFENCE_STEP: u32 = 3;
 
 /// The play seconds an offence counts toward a step: one hour. Longer than
@@ -190,12 +190,12 @@ pub const PROVOKED_WINDOW_SECONDS: f64 = 900.0;
 /// player's events made Enemy returns to Neutral: two hours.
 pub const ENEMY_DECAY_SECONDS: f64 = 7_200.0;
 
-/// The stance a civilization holds toward the player, or two neighbouring
+/// The relation a civilization holds toward the player, or two neighbouring
 /// civilizations hold toward each other. Closed: never a float, never shown
 /// as a number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub enum StanceType {
+pub enum RelationType {
     /// Its crews fly the player's side; its stations sell escorts and
     /// themselves.
     Ally,
@@ -205,8 +205,8 @@ pub enum StanceType {
     Enemy,
 }
 
-impl StanceType {
-    /// The stance's name, which is its variant's: what a scenario event's
+impl RelationType {
+    /// The relation's name, which is its variant's: what a scenario event's
     /// `from` and `to` fields carry.
     pub const fn name(self) -> &'static str {
         match self {
@@ -216,7 +216,7 @@ impl StanceType {
         }
     }
 
-    /// The side a body of a civilization on this stance flies.
+    /// The side a body of a civilization on this relation flies.
     pub fn side(self) -> Allegiance {
         match self {
             Self::Ally => Allegiance::Player,
@@ -225,8 +225,8 @@ impl StanceType {
         }
     }
 
-    /// The stance a side reads as: the seed draws a side, the table holds a
-    /// stance.
+    /// The relation a side reads as: the seed draws a side, the table holds a
+    /// relation.
     pub fn from_side(side: Allegiance) -> Self {
         match side {
             Allegiance::Player => Self::Ally,
@@ -251,14 +251,14 @@ impl StanceType {
     }
 }
 
-/// One civilization's saved standing with the player. A civilization with
+/// One civilization's saved relation with the player. A civilization with
 /// no record stands as the seed drew it with nothing pending.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct StanceRecord {
-    /// The table stance: the seed's, moved by the player's events.
-    pub stance: StanceType,
+pub struct RelationRecord {
+    /// The table relation: the seed's, moved by the player's events.
+    pub relation: RelationType,
     /// The play-time stamps of the offences inside the window, oldest first.
     pub offences: Vec<f64>,
     /// Jobs handed in toward the next step up.
@@ -272,10 +272,10 @@ pub struct StanceRecord {
     pub enemy_since: Option<f64>,
 }
 
-impl StanceRecord {
-    fn seeded(stance: StanceType) -> Self {
+impl RelationRecord {
+    fn seeded(relation: RelationType) -> Self {
         Self {
-            stance,
+            relation,
             offences: Vec::new(),
             merits: 0,
             provoked_at: None,
@@ -284,8 +284,8 @@ impl StanceRecord {
     }
 
     /// Whether the record says anything the seed does not.
-    fn is_seeded(&self, seeded: StanceType) -> bool {
-        self.stance == seeded
+    fn is_seeded(&self, seeded: RelationType) -> bool {
+        self.relation == seeded
             && self.offences.is_empty()
             && self.merits == 0
             && self.provoked_at.is_none()
@@ -293,81 +293,81 @@ impl StanceRecord {
     }
 }
 
-/// One change of a civilization's table stance.
+/// One change of a civilization's table relation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StanceStep {
-    /// The civilization whose stance moved.
+pub struct RelationStep {
+    /// The civilization whose relation moved.
     pub civilization: CivilizationId,
-    /// Its stance before.
-    pub from: StanceType,
-    /// Its stance after.
-    pub to: StanceType,
+    /// Its relation before.
+    pub from: RelationType,
+    /// Its relation after.
+    pub to: RelationType,
 }
 
-/// Raised by whatever moved a civilization's table stance, once per
-/// [`StanceStep`]: the open world for an offence, the neighbours it reaches
+/// Raised by whatever moved a civilization's table relation, once per
+/// [`RelationStep`]: the open world for an offence, the neighbours it reaches
 /// and the decay; the Jobs pane for a merit; the Factions pane for a bought
-/// ceasefire; the open world again for a [`SetStanceRequest`] it applied. A
-/// provocation moves no table stance and raises none, and neither does a
+/// ceasefire; the open world again for a [`SetRelationRequest`] it applied. A
+/// provocation moves no table relation and raises none, and neither does a
 /// Load, which restores the table in place.
 #[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StanceChanged(pub StanceStep);
+pub struct RelationChanged(pub RelationStep);
 
-/// Asks the open world to put `civilization` on `stance` toward the player
-/// ([`CivilizationStances::set`]). Raised by the scenario action `SetStance`,
+/// Asks the open world to put `civilization` on `relation` toward the player
+/// ([`CivilizationRelations::set`]). Raised by the scenario action `SetRelation`,
 /// which has resolved the civilization from a body that carries a
 /// [`crate::market::TraderMarket`]. The open world owns the seed's draw, so
-/// it applies the request and raises [`StanceChanged`] when the stance
+/// it applies the request and raises [`RelationChanged`] when the relation
 /// moved.
 #[derive(Event, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SetStanceRequest {
+pub struct SetRelationRequest {
     /// The civilization to move.
     pub civilization: CivilizationId,
-    /// The table stance it takes.
-    pub stance: StanceType,
+    /// The table relation it takes.
+    pub relation: RelationType,
 }
 
-/// The player's table of civilization stances: sparse, one record per
-/// civilization whose standing differs from the seed or has something
+/// The player's table of civilization relations: sparse, one record per
+/// civilization whose relation differs from the seed or has something
 /// pending, and every civilization the player has met. The world layer
 /// moves it; admission never reads it, since the world layer writes each
-/// effective stance's side onto the bodies.
+/// effective relation's side onto the bodies.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct CivilizationStances {
-    records: BTreeMap<CivilizationId, StanceRecord>,
+pub struct CivilizationRelations {
+    records: BTreeMap<CivilizationId, RelationRecord>,
     /// Every civilization met: one that ever held a record, and the keeper
     /// of every living station the player found ([`Self::meet`]). A record
     /// that clears leaves its civilization met.
     met: BTreeSet<CivilizationId>,
 }
 
-impl CivilizationStances {
-    /// The table stance of `civilization`, whose seed drew `seeded`.
-    pub fn stance(&self, civilization: &CivilizationId, seeded: StanceType) -> StanceType {
+impl CivilizationRelations {
+    /// The table relation of `civilization`, whose seed drew `seeded`.
+    pub fn relation(&self, civilization: &CivilizationId, seeded: RelationType) -> RelationType {
         self.records
             .get(civilization)
-            .map_or(seeded, |record| record.stance)
+            .map_or(seeded, |record| record.relation)
     }
 
-    /// The stance the civilization's bodies act on at `now`: Enemy while a
-    /// provocation holds, the table stance otherwise.
+    /// The relation the civilization's bodies act on at `now`: Enemy while a
+    /// provocation holds, the table relation otherwise.
     pub fn effective(
         &self,
         civilization: &CivilizationId,
-        seeded: StanceType,
+        seeded: RelationType,
         now: f64,
-    ) -> StanceType {
+    ) -> RelationType {
         match self.records.get(civilization) {
             Some(record) => {
                 let provoked = record
                     .provoked_at
                     .is_some_and(|at| now - at < PROVOKED_WINDOW_SECONDS);
                 if provoked {
-                    StanceType::Enemy
+                    RelationType::Enemy
                 } else {
-                    record.stance
+                    record.relation
                 }
             }
             None => seeded,
@@ -375,7 +375,7 @@ impl CivilizationStances {
     }
 
     /// The record of `civilization`, if it has one.
-    pub fn record(&self, civilization: &CivilizationId) -> Option<&StanceRecord> {
+    pub fn record(&self, civilization: &CivilizationId) -> Option<&RelationRecord> {
         self.records.get(civilization)
     }
 
@@ -390,14 +390,14 @@ impl CivilizationStances {
         self.met.insert(civilization)
     }
 
-    fn entry(&mut self, civilization: CivilizationId, seeded: StanceType) -> &mut StanceRecord {
+    fn entry(&mut self, civilization: CivilizationId, seeded: RelationType) -> &mut RelationRecord {
         self.met.insert(civilization);
         self.records
             .entry(civilization)
-            .or_insert_with(|| StanceRecord::seeded(seeded))
+            .or_insert_with(|| RelationRecord::seeded(seeded))
     }
 
-    fn prune(&mut self, civilization: &CivilizationId, seeded: StanceType) {
+    fn prune(&mut self, civilization: &CivilizationId, seeded: RelationType) {
         if self
             .records
             .get(civilization)
@@ -413,31 +413,31 @@ impl CivilizationStances {
     fn step(
         &mut self,
         civilization: CivilizationId,
-        seeded: StanceType,
+        seeded: RelationType,
         by: i8,
         now: f64,
-    ) -> Option<StanceStep> {
+    ) -> Option<RelationStep> {
         let record = self.entry(civilization, seeded);
-        let from = record.stance;
+        let from = record.relation;
         let to = from.stepped(by);
         if to == from {
             self.prune(&civilization, seeded);
             return None;
         }
-        record.stance = to;
-        if to == StanceType::Enemy {
+        record.relation = to;
+        if to == RelationType::Enemy {
             record.enemy_since = Some(now);
-        } else if from == StanceType::Enemy {
+        } else if from == RelationType::Enemy {
             record.enemy_since = None;
         }
-        Some(StanceStep {
+        Some(RelationStep {
             civilization,
             from,
             to,
         })
     }
 
-    /// Put `civilization` on the table stance `to` at `now`, whatever moved
+    /// Put `civilization` on the table relation `to` at `now`, whatever moved
     /// it before: a scenario's write, not a step the player earned.
     ///
     /// A civilization already on `to` keeps its record as it is and gives
@@ -446,34 +446,34 @@ impl CivilizationStances {
     ///
     /// Any other write replaces the record. The offences, the merits and the
     /// provocation clear for every target: the civilization starts clean on
-    /// its new stance, so a pending tally cannot step it away one event
+    /// its new relation, so a pending tally cannot step it away one event
     /// later. `enemy_since` is `now`
-    /// when `to` is Enemy and the seed drew another stance, and `None`
+    /// when `to` is Enemy and the seed drew another relation, and `None`
     /// otherwise. So a scripted Enemy is an Enemy by events: it decays to
     /// Neutral after [`ENEMY_DECAY_SECONDS`] with no new offence and a bought
     /// ceasefire ends it. A script that
-    /// wants it held sets it again on the `StanceChanged` the decay raises.
-    /// A write of the seed's own stance leaves nothing the seed does not
+    /// wants it held sets it again on the `RelationChanged` the decay raises.
+    /// A write of the seed's own relation leaves nothing the seed does not
     /// say, so the record is dropped: a seeded Enemy never decays.
     pub fn set(
         &mut self,
         civilization: CivilizationId,
-        seeded: StanceType,
-        to: StanceType,
+        seeded: RelationType,
+        to: RelationType,
         now: f64,
-    ) -> Option<StanceStep> {
-        let from = self.stance(&civilization, seeded);
+    ) -> Option<RelationStep> {
+        let from = self.relation(&civilization, seeded);
         if from == to {
             return None;
         }
-        let mut record = StanceRecord::seeded(to);
-        if to == StanceType::Enemy && seeded != StanceType::Enemy {
+        let mut record = RelationRecord::seeded(to);
+        if to == RelationType::Enemy && seeded != RelationType::Enemy {
             record.enemy_since = Some(now);
         }
         self.met.insert(civilization);
         self.records.insert(civilization, record);
         self.prune(&civilization, seeded);
-        Some(StanceStep {
+        Some(RelationStep {
             civilization,
             from,
             to,
@@ -488,9 +488,9 @@ impl CivilizationStances {
     pub fn offence(
         &mut self,
         civilization: CivilizationId,
-        seeded: StanceType,
+        seeded: RelationType,
         now: f64,
-    ) -> Option<StanceStep> {
+    ) -> Option<RelationStep> {
         let record = self.entry(civilization, seeded);
         record
             .offences
@@ -512,9 +512,9 @@ impl CivilizationStances {
     pub fn merit(
         &mut self,
         civilization: CivilizationId,
-        seeded: StanceType,
+        seeded: RelationType,
         now: f64,
-    ) -> Option<StanceStep> {
+    ) -> Option<RelationStep> {
         let record = self.entry(civilization, seeded);
         record.merits += 1;
         if record.merits < MERIT_STEP {
@@ -529,17 +529,17 @@ impl CivilizationStances {
     pub fn propagate(
         &mut self,
         civilization: CivilizationId,
-        seeded: StanceType,
+        seeded: RelationType,
         by: i8,
         now: f64,
-    ) -> Option<StanceStep> {
+    ) -> Option<RelationStep> {
         self.step(civilization, seeded, by, now)
     }
 
     /// Stamp a provocation at `now`: the player's damage to a body of the
     /// civilization crossed the threshold. Its bodies read Enemy for
     /// [`PROVOKED_WINDOW_SECONDS`]; a later provocation restarts the window.
-    pub fn provoke(&mut self, civilization: CivilizationId, seeded: StanceType, now: f64) {
+    pub fn provoke(&mut self, civilization: CivilizationId, seeded: RelationType, now: f64) {
         self.entry(civilization, seeded).provoked_at = Some(now);
     }
 
@@ -549,13 +549,13 @@ impl CivilizationStances {
     pub fn ceasefire(
         &mut self,
         civilization: CivilizationId,
-        seeded: StanceType,
+        seeded: RelationType,
         now: f64,
-    ) -> Option<StanceStep> {
+    ) -> Option<RelationStep> {
         let record = self.entry(civilization, seeded);
         record.offences.clear();
         record.provoked_at = None;
-        let step = if record.stance == StanceType::Enemy {
+        let step = if record.relation == RelationType::Enemy {
             self.step(civilization, seeded, 1, now)
         } else {
             None
@@ -567,13 +567,13 @@ impl CivilizationStances {
     /// Let the clock pass at `now`: offences older than the window are
     /// forgotten, an expired provocation clears, and a civilization Enemy by
     /// events with no offence for [`ENEMY_DECAY_SECONDS`] returns to
-    /// Neutral. `seeded` gives each civilization's seed stance. The steps
+    /// Neutral. `seeded` gives each civilization's seed relation. The steps
     /// the decay made; they never propagate.
     pub fn expire(
         &mut self,
         now: f64,
-        seeded: impl Fn(&CivilizationId) -> StanceType,
-    ) -> Vec<StanceStep> {
+        seeded: impl Fn(&CivilizationId) -> RelationType,
+    ) -> Vec<RelationStep> {
         let ids: Vec<CivilizationId> = self.records.keys().copied().collect();
         let mut steps = Vec::new();
         for id in ids {
@@ -589,7 +589,7 @@ impl CivilizationStances {
                 {
                     record.provoked_at = None;
                 }
-                record.stance == StanceType::Enemy
+                record.relation == RelationType::Enemy
                     && record
                         .enemy_since
                         .is_some_and(|since| now - since >= ENEMY_DECAY_SECONDS)
@@ -605,7 +605,7 @@ impl CivilizationStances {
     }
 
     /// Every record, in id order.
-    pub fn entries(&self) -> impl Iterator<Item = (&CivilizationId, &StanceRecord)> + '_ {
+    pub fn entries(&self) -> impl Iterator<Item = (&CivilizationId, &RelationRecord)> + '_ {
         self.records.iter()
     }
 
@@ -643,7 +643,7 @@ impl CivilizationStances {
             for at in stamps {
                 if !in_clock(*at) {
                     return Err(format!(
-                        "civilization {id} carries a stance stamp at {at} s of play, outside 0..={clock_seconds}"
+                        "civilization {id} carries a relation stamp at {at} s of play, outside 0..={clock_seconds}"
                     ));
                 }
             }
@@ -662,10 +662,10 @@ impl CivilizationStances {
                     record.merits
                 ));
             }
-            if record.enemy_since.is_some() && record.stance != StanceType::Enemy {
+            if record.enemy_since.is_some() && record.relation != RelationType::Enemy {
                 return Err(format!(
                     "civilization {id} is {:?} but stamped Enemy by events",
-                    record.stance
+                    record.relation
                 ));
             }
         }
@@ -689,13 +689,13 @@ mod tests {
     /// a saved record of a civilization not met is refused.
     #[test]
     fn met_stays_met_after_a_record_clears() {
-        let mut table = CivilizationStances::default();
+        let mut table = CivilizationRelations::default();
         let x = civilization([0, 0, 0]);
         let y = civilization([1, 0, 0]);
-        table.provoke(x, StanceType::Neutral, 0.0);
+        table.provoke(x, RelationType::Neutral, 0.0);
         assert!(table.meet(y), "y is met for the first time");
         assert!(!table.meet(y), "y was already met");
-        table.expire(PROVOKED_WINDOW_SECONDS, |_| StanceType::Neutral);
+        table.expire(PROVOKED_WINDOW_SECONDS, |_| RelationType::Neutral);
         assert!(
             table.record(&x).is_none(),
             "the provocation's record is dropped"
@@ -705,7 +705,7 @@ mod tests {
         assert_eq!(table.validate(PROVOKED_WINDOW_SECONDS), Ok(()));
 
         let mut unmet = table.clone();
-        unmet.provoke(y, StanceType::Neutral, 1.0);
+        unmet.provoke(y, RelationType::Neutral, 1.0);
         unmet.met.remove(&y);
         assert!(unmet.validate(PROVOKED_WINDOW_SECONDS).is_err());
 
@@ -718,18 +718,21 @@ mod tests {
     /// does not count toward the three.
     #[test]
     fn three_offences_inside_the_window_step_a_civilization_down_once() {
-        let mut table = CivilizationStances::default();
+        let mut table = CivilizationRelations::default();
         let x = civilization([0, 0, 0]);
-        assert_eq!(table.offence(x, StanceType::Neutral, 10.0), None);
-        assert_eq!(table.offence(x, StanceType::Neutral, 20.0), None);
-        assert_eq!(table.stance(&x, StanceType::Neutral), StanceType::Neutral);
-        let step = table.offence(x, StanceType::Neutral, 30.0);
+        assert_eq!(table.offence(x, RelationType::Neutral, 10.0), None);
+        assert_eq!(table.offence(x, RelationType::Neutral, 20.0), None);
+        assert_eq!(
+            table.relation(&x, RelationType::Neutral),
+            RelationType::Neutral
+        );
+        let step = table.offence(x, RelationType::Neutral, 30.0);
         assert_eq!(
             step,
-            Some(StanceStep {
+            Some(RelationStep {
                 civilization: x,
-                from: StanceType::Neutral,
-                to: StanceType::Enemy,
+                from: RelationType::Neutral,
+                to: RelationType::Enemy,
             })
         );
         assert_eq!(table.record(&x).unwrap().enemy_since, Some(30.0));
@@ -737,19 +740,19 @@ mod tests {
 
         // From Ally, two stamps fall out of the window before the third.
         let y = civilization([1, 0, 0]);
-        table.offence(y, StanceType::Ally, 0.0);
-        table.offence(y, StanceType::Ally, 1.0);
+        table.offence(y, RelationType::Ally, 0.0);
+        table.offence(y, RelationType::Ally, 1.0);
         assert_eq!(
-            table.offence(y, StanceType::Ally, OFFENCE_WINDOW_SECONDS + 1.0),
+            table.offence(y, RelationType::Ally, OFFENCE_WINDOW_SECONDS + 1.0),
             None
         );
         assert_eq!(table.record(&y).unwrap().offences.len(), 1);
 
         // Already Enemy: a third offence is a saturated step and restarts
         // the decay clock.
-        table.offence(x, StanceType::Neutral, 40.0);
-        table.offence(x, StanceType::Neutral, 41.0);
-        assert_eq!(table.offence(x, StanceType::Neutral, 42.0), None);
+        table.offence(x, RelationType::Neutral, 40.0);
+        table.offence(x, RelationType::Neutral, 41.0);
+        assert_eq!(table.offence(x, RelationType::Neutral, 42.0), None);
         assert_eq!(table.record(&x).unwrap().enemy_since, Some(42.0));
     }
 
@@ -758,78 +761,84 @@ mod tests {
     /// record.
     #[test]
     fn merits_step_up_and_a_ceasefire_returns_an_enemy_to_neutral() {
-        let mut table = CivilizationStances::default();
+        let mut table = CivilizationRelations::default();
         let x = civilization([0, 0, 0]);
-        assert_eq!(table.merit(x, StanceType::Neutral, 1.0), None);
-        assert_eq!(table.merit(x, StanceType::Neutral, 2.0), None);
+        assert_eq!(table.merit(x, RelationType::Neutral, 1.0), None);
+        assert_eq!(table.merit(x, RelationType::Neutral, 2.0), None);
         assert_eq!(
-            table.merit(x, StanceType::Neutral, 3.0).map(|step| step.to),
-            Some(StanceType::Ally)
+            table
+                .merit(x, RelationType::Neutral, 3.0)
+                .map(|step| step.to),
+            Some(RelationType::Ally)
         );
-        assert_eq!(table.merit(x, StanceType::Neutral, 4.0), None);
-        assert_eq!(table.merit(x, StanceType::Neutral, 5.0), None);
+        assert_eq!(table.merit(x, RelationType::Neutral, 4.0), None);
+        assert_eq!(table.merit(x, RelationType::Neutral, 5.0), None);
         assert_eq!(
-            table.merit(x, StanceType::Neutral, 6.0),
+            table.merit(x, RelationType::Neutral, 6.0),
             None,
             "a saturated step is no step"
         );
 
         let e = civilization([2, 0, 0]);
-        table.provoke(e, StanceType::Enemy, 10.0);
+        table.provoke(e, RelationType::Enemy, 10.0);
         assert_eq!(
             table
-                .ceasefire(e, StanceType::Enemy, 11.0)
+                .ceasefire(e, RelationType::Enemy, 11.0)
                 .map(|step| step.to),
-            Some(StanceType::Neutral)
+            Some(RelationType::Neutral)
         );
         let record = table.record(&e).unwrap();
-        assert_eq!(record.stance, StanceType::Neutral);
+        assert_eq!(record.relation, RelationType::Neutral);
         assert_eq!(record.provoked_at, None);
         assert!(record.offences.is_empty());
 
         let n = civilization([3, 0, 0]);
-        table.provoke(n, StanceType::Neutral, 10.0);
-        assert_eq!(table.ceasefire(n, StanceType::Neutral, 11.0), None);
+        table.provoke(n, RelationType::Neutral, 10.0);
+        assert_eq!(table.ceasefire(n, RelationType::Neutral, 11.0), None);
         assert_eq!(table.record(&n), None, "back on the seed, nothing pending");
     }
 
     /// A provoked civilization reads Enemy until its window passes, whatever
-    /// its table stance; the expiry clears the stamp; an Enemy by events
+    /// its table relation; the expiry clears the stamp; an Enemy by events
     /// decays to Neutral and a seeded Enemy does not.
     #[test]
     fn a_provocation_reads_enemy_for_its_window_and_an_enemy_by_events_decays() {
-        let mut table = CivilizationStances::default();
+        let mut table = CivilizationRelations::default();
         let a = civilization([0, 0, 0]);
-        table.provoke(a, StanceType::Ally, 100.0);
-        assert_eq!(table.stance(&a, StanceType::Ally), StanceType::Ally);
+        table.provoke(a, RelationType::Ally, 100.0);
+        assert_eq!(table.relation(&a, RelationType::Ally), RelationType::Ally);
         assert_eq!(
-            table.effective(&a, StanceType::Ally, 100.0 + PROVOKED_WINDOW_SECONDS - 1.0),
-            StanceType::Enemy
+            table.effective(
+                &a,
+                RelationType::Ally,
+                100.0 + PROVOKED_WINDOW_SECONDS - 1.0
+            ),
+            RelationType::Enemy
         );
         assert_eq!(
-            table.effective(&a, StanceType::Ally, 100.0 + PROVOKED_WINDOW_SECONDS),
-            StanceType::Ally
+            table.effective(&a, RelationType::Ally, 100.0 + PROVOKED_WINDOW_SECONDS),
+            RelationType::Ally
         );
         assert!(table
-            .expire(100.0 + PROVOKED_WINDOW_SECONDS, |_| StanceType::Ally)
+            .expire(100.0 + PROVOKED_WINDOW_SECONDS, |_| RelationType::Ally)
             .is_empty());
         assert_eq!(table.record(&a), None);
 
         let x = civilization([1, 0, 0]);
         for at in [0.0, 1.0, 2.0] {
-            table.offence(x, StanceType::Neutral, at);
+            table.offence(x, RelationType::Neutral, at);
         }
-        let steps = table.expire(2.0 + ENEMY_DECAY_SECONDS - 1.0, |_| StanceType::Neutral);
+        let steps = table.expire(2.0 + ENEMY_DECAY_SECONDS - 1.0, |_| RelationType::Neutral);
         assert!(steps.is_empty());
-        let steps = table.expire(2.0 + ENEMY_DECAY_SECONDS, |_| StanceType::Neutral);
+        let steps = table.expire(2.0 + ENEMY_DECAY_SECONDS, |_| RelationType::Neutral);
         assert_eq!(steps.len(), 1);
-        assert_eq!(steps[0].to, StanceType::Neutral);
+        assert_eq!(steps[0].to, RelationType::Neutral);
         assert_eq!(table.record(&x), None, "decayed to its seed");
 
         let seeded_enemy = civilization([2, 0, 0]);
-        table.provoke(seeded_enemy, StanceType::Enemy, 0.0);
+        table.provoke(seeded_enemy, RelationType::Enemy, 0.0);
         assert!(table
-            .expire(ENEMY_DECAY_SECONDS * 2.0, |_| StanceType::Enemy)
+            .expire(ENEMY_DECAY_SECONDS * 2.0, |_| RelationType::Enemy)
             .is_empty());
     }
 
@@ -838,10 +847,10 @@ mod tests {
     /// non-Enemy is a save no session wrote.
     #[test]
     fn a_saved_table_is_refused_when_no_session_could_have_written_it() {
-        let mut table = CivilizationStances::default();
+        let mut table = CivilizationRelations::default();
         let x = civilization([0, 0, 0]);
-        table.offence(x, StanceType::Neutral, 10.0);
-        table.provoke(x, StanceType::Neutral, 20.0);
+        table.offence(x, RelationType::Neutral, 10.0);
+        table.provoke(x, RelationType::Neutral, 20.0);
         assert_eq!(table.validate(20.0), Ok(()));
         assert!(table.validate(19.0).is_err(), "a stamp ahead of the clock");
 
@@ -862,19 +871,23 @@ mod tests {
         assert!(bad.validate(20.0).is_err(), "a stamp below zero");
     }
 
-    /// A set from every table stance to every other, under every seed, over
+    /// A set from every table relation to every other, under every seed, over
     /// a record with every tally pending: the step names both ends, the
     /// record is clean, only an Enemy the seed did not draw is stamped, a
-    /// write of the seed's stance drops the record, and the table is one a
+    /// write of the seed's relation drops the record, and the table is one a
     /// save accepts.
     #[test]
-    fn a_set_moves_any_stance_to_any_other_and_leaves_a_table_a_save_accepts() {
-        const ALL: [StanceType; 3] = [StanceType::Ally, StanceType::Neutral, StanceType::Enemy];
+    fn a_set_moves_any_relation_to_any_other_and_leaves_a_table_a_save_accepts() {
+        const ALL: [RelationType; 3] = [
+            RelationType::Ally,
+            RelationType::Neutral,
+            RelationType::Enemy,
+        ];
         let x = civilization([0, 0, 0]);
         for seeded in ALL {
             for from in ALL {
                 for to in ALL {
-                    let mut table = CivilizationStances::default();
+                    let mut table = CivilizationRelations::default();
                     table.set(x, seeded, from, 5.0);
                     table.offence(x, seeded, 6.0);
                     table.merit(x, seeded, 7.0);
@@ -885,7 +898,7 @@ mod tests {
                     let step = table.set(x, seeded, to, 10.0);
 
                     assert_eq!(table.validate(10.0), Ok(()), "{case}");
-                    assert_eq!(table.stance(&x, seeded), to, "{case}");
+                    assert_eq!(table.relation(&x, seeded), to, "{case}");
                     if from == to {
                         assert_eq!(step, None, "{case}");
                         assert_eq!(table, before, "{case}: nothing pending is cleared");
@@ -893,7 +906,7 @@ mod tests {
                     }
                     assert_eq!(
                         step,
-                        Some(StanceStep {
+                        Some(RelationStep {
                             civilization: x,
                             from,
                             to,
@@ -905,8 +918,8 @@ mod tests {
                         assert_eq!(table.record(&x), None, "{case}: back on the seed");
                         continue;
                     }
-                    let mut expected = StanceRecord::seeded(to);
-                    expected.enemy_since = (to == StanceType::Enemy).then_some(10.0);
+                    let mut expected = RelationRecord::seeded(to);
+                    expected.enemy_since = (to == RelationType::Enemy).then_some(10.0);
                     assert_eq!(table.record(&x), Some(&expected), "{case}");
                 }
             }
@@ -917,25 +930,25 @@ mod tests {
     /// a set of the seed's own Enemy does not.
     #[test]
     fn a_set_enemy_decays_unless_the_seed_drew_it() {
-        let mut table = CivilizationStances::default();
+        let mut table = CivilizationRelations::default();
         let x = civilization([0, 0, 0]);
-        table.set(x, StanceType::Neutral, StanceType::Enemy, 10.0);
+        table.set(x, RelationType::Neutral, RelationType::Enemy, 10.0);
         assert!(table
-            .expire(10.0 + ENEMY_DECAY_SECONDS - 1.0, |_| StanceType::Neutral)
+            .expire(10.0 + ENEMY_DECAY_SECONDS - 1.0, |_| RelationType::Neutral)
             .is_empty());
-        let steps = table.expire(10.0 + ENEMY_DECAY_SECONDS, |_| StanceType::Neutral);
+        let steps = table.expire(10.0 + ENEMY_DECAY_SECONDS, |_| RelationType::Neutral);
         assert_eq!(steps.len(), 1);
-        assert_eq!(steps[0].to, StanceType::Neutral);
+        assert_eq!(steps[0].to, RelationType::Neutral);
 
         let seeded_enemy = civilization([1, 0, 0]);
-        table.set(seeded_enemy, StanceType::Enemy, StanceType::Ally, 10.0);
-        table.set(seeded_enemy, StanceType::Enemy, StanceType::Enemy, 20.0);
+        table.set(seeded_enemy, RelationType::Enemy, RelationType::Ally, 10.0);
+        table.set(seeded_enemy, RelationType::Enemy, RelationType::Enemy, 20.0);
         assert!(table
-            .expire(20.0 + ENEMY_DECAY_SECONDS * 2.0, |_| StanceType::Enemy)
+            .expire(20.0 + ENEMY_DECAY_SECONDS * 2.0, |_| RelationType::Enemy)
             .is_empty());
         assert_eq!(
-            table.stance(&seeded_enemy, StanceType::Enemy),
-            StanceType::Enemy
+            table.relation(&seeded_enemy, RelationType::Enemy),
+            RelationType::Enemy
         );
     }
 
@@ -968,16 +981,20 @@ mod tests {
         );
     }
 
-    /// Steps saturate at both ends and a side maps to its stance and back.
+    /// Steps saturate at both ends and a side maps to its relation and back.
     #[test]
-    fn a_stance_steps_and_saturates_and_maps_to_a_side() {
-        assert_eq!(StanceType::Ally.stepped(-1), StanceType::Neutral);
-        assert_eq!(StanceType::Neutral.stepped(-1), StanceType::Enemy);
-        assert_eq!(StanceType::Enemy.stepped(-1), StanceType::Enemy);
-        assert_eq!(StanceType::Enemy.stepped(1), StanceType::Neutral);
-        assert_eq!(StanceType::Ally.stepped(1), StanceType::Ally);
-        for stance in [StanceType::Ally, StanceType::Neutral, StanceType::Enemy] {
-            assert_eq!(StanceType::from_side(stance.side()), stance);
+    fn a_relation_steps_and_saturates_and_maps_to_a_side() {
+        assert_eq!(RelationType::Ally.stepped(-1), RelationType::Neutral);
+        assert_eq!(RelationType::Neutral.stepped(-1), RelationType::Enemy);
+        assert_eq!(RelationType::Enemy.stepped(-1), RelationType::Enemy);
+        assert_eq!(RelationType::Enemy.stepped(1), RelationType::Neutral);
+        assert_eq!(RelationType::Ally.stepped(1), RelationType::Ally);
+        for relation in [
+            RelationType::Ally,
+            RelationType::Neutral,
+            RelationType::Enemy,
+        ] {
+            assert_eq!(RelationType::from_side(relation.side()), relation);
         }
     }
 }

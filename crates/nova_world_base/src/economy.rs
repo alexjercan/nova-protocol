@@ -8,7 +8,7 @@
 //! (`nova_gameplay::market::restocked_count`). A trader thaws through the
 //! section spawn, which puts its hold on the root once, so the restock keys
 //! on the hold landing. A neutralized or derelict hull keeps its
-//! [`TraderMarket`] for the stance graph (`stance`) but trades no more, so
+//! [`TraderMarket`] for the relation graph (`relation`) but trades no more, so
 //! what the player looted stays looted: the restock skips it. A station
 //! worker's hold is its station's cargo, so the restock skips it as well. A
 //! station the player owns restocks only through its workers and its

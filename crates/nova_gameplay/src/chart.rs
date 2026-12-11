@@ -29,7 +29,7 @@ pub mod prelude {
     };
 }
 
-/// A short, stable, human-readable handle for a map contact (`SELF`, `HOST-1`,
+/// A short, stable, human-readable handle for a map contact (`SELF`, `ENEMY-1`,
 /// `AST-2`), the LABEL shown on its blip and in the contact panel.
 /// Minted by the Map's `assign_map_contact_codes` from the contact kind + a
 /// stable index, and reminted only when the entity crosses the objective

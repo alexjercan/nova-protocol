@@ -354,7 +354,7 @@ fn despawn_player_allegiance_markers(
 /// allegiance lands at spawn-settle (so the grey spawn default becomes the
 /// real colour) AND on a runtime `SetAllegiance` flip (a neutral-until-provoked
 /// hauler turning red). A Neutral ship answering the player's fire reads red
-/// to the player through [`ship_relation`] while it does, and grey again once
+/// to the player through [`ship_hostility`] while it does, and grey again once
 /// it lets go; one answering another ship stays grey. A ship that never
 /// carries an `Allegiance` keeps the grey spawn default.
 #[expect(
@@ -383,22 +383,22 @@ fn recolor_allegiance_markers(
     // view from the player's side, which is the side colours alone. The
     // player's ship flies no civilization, so a civilization edge never
     // decides a pair with it.
-    let viewer = RelationParty {
+    let viewer = HostilityParty {
         entity: q_player.iter().next().unwrap_or(Entity::PLACEHOLDER),
         allegiance: Some(&Allegiance::Player),
         retaliation: None,
         civilization: None,
     };
     for (ship, allegiance, retaliation) in &q_ships {
-        let contact = RelationParty {
+        let contact = HostilityParty {
             entity: ship,
             allegiance: Some(allegiance),
             retaliation,
             civilization: None,
         };
-        let color = match ship_relation(viewer, contact) {
-            Relation::Hostile => THREAT_RED,
-            Relation::Own | Relation::Neutral => allegiance_color(Some(allegiance)),
+        let color = match ship_hostility(viewer, contact) {
+            HostilityType::Hostile => THREAT_RED,
+            HostilityType::Own | HostilityType::Neutral => allegiance_color(Some(allegiance)),
         };
         for (target, mut border) in &mut q_triangles {
             if **target == ship && border.top != color {

@@ -97,42 +97,42 @@ pub fn civilization_pairs() -> CivilizationPairs {
 
 fn pairs_of(seed: u32) -> Option<[[CivilizationId; 2]; 3]> {
     let field = CivilizationField::new(seed);
-    let mut cache: HashMap<([i32; 3], [i32; 3]), Option<StanceType>> = HashMap::new();
+    let mut cache: HashMap<([i32; 3], [i32; 3]), Option<RelationType>> = HashMap::new();
     let mut edge = |a: [i32; 3], b: [i32; 3]| {
         let key = if a <= b { (a, b) } else { (b, a) };
         *cache.entry(key).or_insert_with(|| field.edge(a, b))
     };
-    let mut edges: Vec<([i32; 3], [i32; 3], StanceType)> = Vec::new();
+    let mut edges: Vec<([i32; 3], [i32; 3], RelationType)> = Vec::new();
     for x in -1..=1 {
         for y in -1..=1 {
             for z in -1..=1 {
                 let node = [x, y, z];
                 for other in field.neighbours(node) {
                     if node < other.id.node {
-                        if let Some(stance) = edge(node, other.id.node) {
-                            edges.push((node, other.id.node, stance));
+                        if let Some(relation) = edge(node, other.id.node) {
+                            edges.push((node, other.id.node, relation));
                         }
                     }
                 }
             }
         }
     }
-    let of = |stance: StanceType| -> Vec<[[i32; 3]; 2]> {
+    let of = |relation: RelationType| -> Vec<[[i32; 3]; 2]> {
         edges
             .iter()
-            .filter(|(_, _, found)| *found == stance)
+            .filter(|(_, _, found)| *found == relation)
             .map(|(a, b, _)| [*a, *b])
             .collect()
     };
     let (enemy, ally, neutral) = (
-        of(StanceType::Enemy),
-        of(StanceType::Ally),
-        of(StanceType::Neutral),
+        of(RelationType::Enemy),
+        of(RelationType::Ally),
+        of(RelationType::Neutral),
     );
     let mut calm = |a: [[i32; 3]; 2], b: [[i32; 3]; 2]| {
         a.iter().all(|x| !b.contains(x))
             && a.iter()
-                .all(|x| b.iter().all(|y| edge(*x, *y) != Some(StanceType::Enemy)))
+                .all(|x| b.iter().all(|y| edge(*x, *y) != Some(RelationType::Enemy)))
     };
     for hostile in &enemy {
         for friendly in &ally {
@@ -386,14 +386,14 @@ fn watch_the_fight(world: &mut World) {
     }
 }
 
-/// How the AI reads the pair `a`, `b`: [`ship_relation`] over each ship's
+/// How the AI reads the pair `a`, `b`: [`ship_hostility`] over each ship's
 /// side, retaliation and civilization.
-pub fn relation_between(world: &World, a: Entity, b: Entity) -> Relation {
-    let party = |entity| RelationParty {
+pub fn hostility_between(world: &World, a: Entity, b: Entity) -> HostilityType {
+    let party = |entity| HostilityParty {
         entity,
         allegiance: world.get::<Allegiance>(entity),
         retaliation: world.get::<RetaliationTarget>(entity),
         civilization: world.get::<CivilizationHostility>(entity),
     };
-    ship_relation(party(a), party(b))
+    ship_hostility(party(a), party(b))
 }

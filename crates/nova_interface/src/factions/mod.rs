@@ -3,7 +3,7 @@
 //!
 //! The page splits into the table panel and the detail panel of the picked
 //! row. The table lists one row per met civilization
-//! ([`CivilizationStances::met`]: one that ever held a stance record, or the
+//! ([`CivilizationRelations::met`]: one that ever held a relation record, or the
 //! keeper of a living station the player found; met stays met) under the
 //! columns Name, Relation, Clears, Adv and Ceasefire. The Relation filter in
 //! the section head changes rows only. One row is picked at a time
@@ -44,7 +44,7 @@ use nova_ui::{prelude::*, screen::drive_wheel_scroll, theme::UiColorType};
 
 pub use self::ceasefire::CeasefireCommand;
 pub(crate) use self::{ceasefire::*, detail::*, view::*};
-use crate::pane::ActionCue;
+use crate::{pane::ActionCue, stations::relation_tag};
 
 /// Glob-import surface: `use nova_interface::factions::prelude::*`.
 pub mod prelude {
@@ -54,8 +54,8 @@ pub mod prelude {
             FACTIONS_CEASEFIRE, FACTIONS_CEASEFIRE_BUTTON, FACTIONS_CEASEFIRE_PRICE,
             FACTIONS_NEIGHBOURS,
         },
-        FactionsRuntime, FACTIONS_DETAIL, FACTIONS_PANE, FACTIONS_ROW_PREFIX,
-        FACTIONS_STANDING_PREFIX, FACTIONS_TABLE,
+        FactionsRuntime, FACTIONS_DETAIL, FACTIONS_PANE, FACTIONS_RELATION_PREFIX,
+        FACTIONS_ROW_PREFIX, FACTIONS_TABLE,
     };
 }
 
@@ -72,7 +72,7 @@ pub const FACTIONS_DETAIL: &str = "FactionsDetail";
 pub const FACTIONS_ROW_PREFIX: &str = "FactionsRow-";
 
 /// The name prefix of a Relation filter option; its word follows.
-pub const FACTIONS_STANDING_PREFIX: &str = "FactionsStanding-";
+pub const FACTIONS_RELATION_PREFIX: &str = "FactionsRelation-";
 
 /// The Factions table's columns.
 pub(crate) const FACTION_COLUMNS: &[TableColumn] = &[
@@ -198,11 +198,11 @@ pub(crate) fn factions_body(body: &mut ChildSpawnerCommands) {
         });
 }
 
-/// What the Factions pane reads off the world: the stance table, the clock
+/// What the Factions pane reads off the world: the relation table, the clock
 /// and the player's balance.
 #[derive(SystemParam)]
 pub(crate) struct FactionsReads<'w, 's> {
-    stances: Res<'w, CivilizationStances>,
+    relations: Res<'w, CivilizationRelations>,
     clock: Res<'w, WorldClock>,
     player: Query<
         'w,
@@ -224,7 +224,7 @@ impl FactionsReads<'_, '_> {
         Option<FactionDetail>,
     ) {
         let facts = FactionsFacts {
-            stances: &self.stances,
+            relations: &self.relations,
             now: self.clock.play_seconds,
             own_credits: self
                 .player
@@ -306,13 +306,13 @@ pub(crate) fn update_factions_view(
 fn spawn_head_slot(slot: &mut ChildSpawnerCommands, filter: FactionsFilter) {
     slot.spawn(head_label("Relation"));
     slot.spawn(segmented_container()).with_children(|seg| {
-        for (stance, label) in FactionsFilter::OPTIONS {
+        for (relation, label) in FactionsFilter::OPTIONS {
             let mut option = seg.spawn((
-                Name::new(format!("{FACTIONS_STANDING_PREFIX}{label}")),
+                Name::new(format!("{FACTIONS_RELATION_PREFIX}{label}")),
                 segmented_option_fit(label),
                 ButtonCueType::Owned,
             ));
-            if filter.0 == stance {
+            if filter.0 == relation {
                 option.insert(Selected);
             }
             option.observe(
@@ -320,8 +320,8 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, filter: FactionsFilter) {
                       mut runtime: ResMut<FactionsRuntime>,
                       bank: Option<Res<SoundBank<UiSfx>>>,
                       mut commands: Commands| {
-                    if runtime.filter.0 != stance {
-                        runtime.filter.0 = stance;
+                    if runtime.filter.0 != relation {
+                        runtime.filter.0 = relation;
                         play_menu_select(&mut commands, bank.as_deref());
                     }
                 },
@@ -376,9 +376,10 @@ fn spawn_table_row(table: &mut ChildSpawnerCommands, row: &FactionRow, picked: b
         cells
             .spawn(table_cell(&cols[0]))
             .with_child(cell_text(row.name.clone(), CellInkType::Body));
-        cells
-            .spawn(table_cell(&cols[1]))
-            .with_children(|cell| spawn_standing_tags(cell, row.table, row.hostile));
+        cells.spawn(table_cell(&cols[1])).with_children(|cell| {
+            let (word, tone) = relation_tag(row.relation);
+            cell.spawn(tag(word, tone));
+        });
         cells
             .spawn(table_cell(&cols[2]))
             .with_children(|cell| match row.clears {
@@ -457,7 +458,7 @@ impl Plugin for FactionsPanePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<FactionsRuntime>();
         app.init_resource::<WorldClock>();
-        app.init_resource::<CivilizationStances>();
+        app.init_resource::<CivilizationRelations>();
         app.add_message::<CeasefireCommand>();
         app.add_systems(
             Update,

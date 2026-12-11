@@ -17,7 +17,7 @@
 //!
 //! Map blips carry no `Name` - they are minted per contact. The locator is the
 //! label: each blip's child pill holds a `Text` equal to the contact's
-//! `MapContactCode` ("AST-2", "HOST-1"), the code component sits on the WORLD
+//! `MapContactCode` ("AST-2", "ENEMY-1"), the code component sits on the WORLD
 //! entity, and two `ChildOf` hops up from the label is the blip button. That
 //! is also this range's slice of the snapshot `ui` block: "what can I click" is
 //! the code list with each blip's window px, printed once the zoom-out has

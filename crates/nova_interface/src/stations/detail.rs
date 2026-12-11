@@ -9,7 +9,7 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{HullRenameTargetType, StationLedgerCommand};
 
 use super::{
-    stance_tag, CreditPicker, DetailView, DockedView, OwnedView, StationsRuntime, StockRow,
+    relation_tag, CreditPicker, DetailView, DockedView, OwnedView, StationsRuntime, StockRow,
 };
 use crate::{
     deals::{
@@ -650,8 +650,8 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
             if !view.civilization.is_empty() {
                 head.spawn(detail_sub(view.civilization.clone()));
             }
-            if let Some(stance) = view.stance {
-                let (word, tone) = stance_tag(stance);
+            if let Some(relation) = view.relation {
+                let (word, tone) = relation_tag(relation);
                 head.spawn(tag(word, tone));
             }
         });

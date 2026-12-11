@@ -11,7 +11,7 @@
 //! DISCLOSED FIXTURE STATE, landed once every hull is weighed:
 //!
 //! - every body wears a `GeneratedBodyId`, as the generator writes them;
-//! - SHOP flies the Player side, as an Ally stance sets it, so Buy station is
+//! - SHOP flies the Player side, as an Ally relation sets it, so Buy station is
 //!   open; one SHOP worker stands 500 m off it on an Idle run;
 //! - HOME's two workers stand 500 m off HOME on Idle runs, with their
 //!   civilization's market;

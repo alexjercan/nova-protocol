@@ -37,7 +37,7 @@
 //!   Ships opens the Ships pane with the station picked.
 //!
 //! The docked station the player does not own shows its name, Docked, its
-//! civilization and stance, and while a civilization sells it, its price,
+//! civilization and relation, and while a civilization sells it, its price,
 //! red while the player is short, and Buy station. Buy station asks in
 //! place: Cancel, red, takes its box and Confirm, green, opens at its left,
 //! with the price kept (`crate::deals::station_buy`). Every

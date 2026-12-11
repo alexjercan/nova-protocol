@@ -294,7 +294,7 @@ fn sync_edge_indicators(
         (Entity, Option<&Allegiance>, Option<&ProjectileOwner>),
         (With<TorpedoProjectileMarker>, With<TorpedoTargetChosen>),
     >,
-    q_terms: Query<RelationTerms>,
+    q_terms: Query<HostilityTerms>,
     q_indicators: Query<
         (Entity, &EdgeIndicatorTarget, &EdgeIndicatorKind),
         With<EdgeIndicatorMarker>,
@@ -312,7 +312,7 @@ fn sync_edge_indicators(
             threats,
         ),
         Err(_) => (
-            RelationParty {
+            HostilityParty {
                 entity: Entity::PLACEHOLDER,
                 allegiance: None,
                 retaliation: None,
@@ -330,7 +330,7 @@ fn sync_edge_indicators(
             .iter()
             .filter_map(|(torpedo, allegiance, owner)| {
                 let threat = projectile_party(torpedo, allegiance, owner, &q_terms);
-                (ship_relation(player, threat) == Relation::Hostile).then_some(torpedo)
+                (ship_hostility(player, threat) == HostilityType::Hostile).then_some(torpedo)
             }),
     );
 

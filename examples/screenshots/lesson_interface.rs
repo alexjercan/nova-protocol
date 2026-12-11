@@ -223,10 +223,10 @@ fn the_screen_reads(
     })
 }
 
-/// The kind line the contact panel draws for a picked hostile.
+/// The kind line the contact panel draws for a picked Enemy.
 #[cfg(feature = "debug")]
-fn is_the_hostile_kind(line: &str) -> bool {
-    line == "Hostile"
+fn is_the_enemy_kind(line: &str) -> bool {
+    line == "Enemy"
 }
 
 /// The Bearing row's value the contact panel draws for a picked contact that
@@ -362,25 +362,25 @@ fn interface_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<Gam
         .on_enter(release_action("viewer_next"))
         .until(frames(1))
         .add()
-        // Tap on until the panel reads a hostile: the list has no sort, so
+        // Tap on until the panel reads an Enemy: the list has no sort, so
         // the next contact can be the friendly tender.
         .step("step onto a hostile")
         .each(|world, _, frame| {
-            let hostile = the_screen_reads(is_the_hostile_kind);
+            let hostile = the_screen_reads(is_the_enemy_kind);
             if frame % 2 == 1 && !hostile(&*world) {
                 press_action("viewer_next")(world);
             } else {
                 release_action("viewer_next")(world);
             }
         })
-        .until(the_screen_reads(is_the_hostile_kind))
+        .until(the_screen_reads(is_the_enemy_kind))
         .deadline(STEP_DEADLINE_SECS)
         .add()
         .step("let the select key up and hold the hostile's panel")
         .on_enter(release_action("viewer_next"))
         .until(and(
             and(
-                the_screen_reads(is_the_hostile_kind),
+                the_screen_reads(is_the_enemy_kind),
                 the_screen_reads(is_a_bearing),
             ),
             frames(MAP_PICK_CELLS),

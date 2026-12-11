@@ -29,10 +29,10 @@ mod jobs;
 mod mission;
 mod music;
 pub(crate) mod registry;
+mod relation;
 mod sequence;
 mod ship;
 pub(crate) mod spawn;
-mod stance;
 mod timer;
 mod view;
 
@@ -43,10 +43,10 @@ pub use hold::*;
 pub use jobs::*;
 pub use mission::*;
 pub use music::*;
+pub use relation::*;
 pub use sequence::*;
 pub use ship::*;
 pub use spawn::*;
-pub use stance::*;
 pub use timer::*;
 pub use view::*;
 
@@ -162,7 +162,7 @@ pub const PAYLOAD_OTHER_REFERENCE: &str = "$other_id";
 /// Two spellings and no more: `$id` for the event's subject and `$other_id`
 /// for its other party, the two identity fields every entity event carries.
 /// `$` is outside snake_case, so no authored id can collide with a binding.
-/// The two objective-marker actions, `SetStance`, `PostJob` and `PlaySound`
+/// The two objective-marker actions, `SetRelation`, `PostJob` and `PlaySound`
 /// read a binding; the lint refuses it on every other reference field.
 /// `GrantCredits` takes `$other_id` too, but pays the hull the event bound
 /// ([`GameEventInfo::other_hull`]), not the field's id.
@@ -539,11 +539,11 @@ registry::scenario_actions! {
         effect: Injection,
         inspect: Reflect,
     },
-    /// Set the stance one civilization holds toward the player.
-    SetStance(SetStanceActionConfig) {
-        label: "Set Stance",
+    /// Set the relation one civilization holds toward the player.
+    SetRelation(SetRelationActionConfig) {
+        label: "Set Relation",
         category: World,
-        stem: "stance",
+        stem: "relation",
         effect: Injection,
         inspect: Reflect,
     },

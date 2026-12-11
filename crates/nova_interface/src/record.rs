@@ -379,7 +379,7 @@ pub(crate) fn record_interface(
             },
             factions: SavedFactionsPane {
                 picked: factions.picked,
-                standing: factions.filter.0,
+                relation: factions.filter.0,
                 sort: saved_sort(factions.sort),
             },
         },
@@ -472,6 +472,6 @@ pub(crate) fn apply_resumed_interface(
     production.sort = live_sort(saved_production.sort);
     research.picked = saved_research.picked;
     factions.picked = saved_factions.picked;
-    factions.filter = FactionsFilter(saved_factions.standing);
+    factions.filter = FactionsFilter(saved_factions.relation);
     factions.sort = live_sort(saved_factions.sort);
 }

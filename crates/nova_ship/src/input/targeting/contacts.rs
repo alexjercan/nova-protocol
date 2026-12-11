@@ -127,7 +127,8 @@ pub(super) fn update_contacts_and_locks(
         let before_flip = combat_now;
         combat_now = combat_now.filter(|target| {
             !(q_flipped.get(*target).is_ok()
-                && relation(ship_allegiance, q_allegiances.get(*target).ok()) != Relation::Hostile)
+                && hostility(ship_allegiance, q_allegiances.get(*target).ok())
+                    != HostilityType::Hostile)
         });
         if let (Some(target), None) = (before_flip, combat_now) {
             report_combat_lock_drop(&mut dropped, target, CombatLockDrop::AllegianceFlip);

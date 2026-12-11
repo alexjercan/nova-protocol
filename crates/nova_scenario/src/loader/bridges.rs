@@ -16,8 +16,8 @@
 //! pane [`GoalStepHandedIn`], which fire `OnGoalStepDone` and
 //! `OnGoalStepHandedIn` with the step's number in the chain and its reward.
 //!
-//! The stance event: every site that steps a civilization's table stance
-//! raises [`StanceChanged`], which fires `OnStanceChanged`.
+//! The relation event: every site that steps a civilization's table relation
+//! raises [`RelationChanged`], which fires `OnRelationChanged`.
 //!
 //! The interface event: the interface toggle moves [`PauseStates`] from
 //! flight into the interface, and that transition fires `OnInterfaceOpened`.
@@ -36,7 +36,7 @@ pub(super) fn register_bridged_events(app: &mut App) {
     app.add_observer(fire_job_dropped);
     app.add_observer(fire_goal_step_done);
     app.add_observer(fire_goal_step_handed_in);
-    app.add_observer(fire_stance_changed);
+    app.add_observer(fire_relation_changed);
 }
 
 /// Register the `OnInterfaceOpened` transition system.
@@ -126,9 +126,9 @@ fn fire_goal_step_handed_in(handed_in: On<GoalStepHandedIn>, mut commands: Comma
         .fire::<OnGoalStepHandedInEvent>(goal_step_event_info(handed_in.step, handed_in.reward_cr));
 }
 
-fn fire_stance_changed(changed: On<StanceChanged>, mut commands: Commands) {
-    let StanceChanged(step) = *changed;
-    commands.fire::<OnStanceChangedEvent>(StanceChangedEventInfo {
+fn fire_relation_changed(changed: On<RelationChanged>, mut commands: Commands) {
+    let RelationChanged(step) = *changed;
+    commands.fire::<OnRelationChangedEvent>(RelationChangedEventInfo {
         civilization: step.civilization.to_string(),
         from: step.from.name().to_string(),
         to: step.to.name().to_string(),
@@ -388,27 +388,27 @@ mod tests {
     }
 
     #[test]
-    fn a_stance_step_fires_one_event_with_the_civilization_and_both_stances() {
+    fn a_relation_step_fires_one_event_with_the_civilization_and_both_relations() {
         let mut app = bridge_app();
 
-        app.world_mut().trigger(StanceChanged(StanceStep {
+        app.world_mut().trigger(RelationChanged(RelationStep {
             civilization: CivilizationId {
                 world_seed: 7,
                 node: [1, -2, 0],
             },
-            from: StanceType::Neutral,
-            to: StanceType::Enemy,
+            from: RelationType::Neutral,
+            to: RelationType::Enemy,
         }));
         app.world_mut().flush();
 
         assert_eq!(
             app.world().resource::<Fired>().0,
             [(
-                OnStanceChangedEvent::name(),
+                OnRelationChangedEvent::name(),
                 fields(&[
-                    (STANCE_CIVILIZATION_FIELD_NAME, "civ_1_n2_0@7"),
-                    (STANCE_FROM_FIELD_NAME, "Neutral"),
-                    (STANCE_TO_FIELD_NAME, "Enemy"),
+                    (RELATION_CIVILIZATION_FIELD_NAME, "civ_1_n2_0@7"),
+                    (RELATION_FROM_FIELD_NAME, "Neutral"),
+                    (RELATION_TO_FIELD_NAME, "Enemy"),
                 ]),
             )]
         );

@@ -67,13 +67,13 @@ Hold a combat lock focused for about a second and a half and you can drill into 
 
 ## Clearing locks
 
-Tap <kbd>Ctrl</kbd> (a press under the hold threshold) to clear in stages: with weapons lowered it drops the combat lock first, then the travel lock (which also disengages GOTO); with weapons raised it only ever drops the combat lock. Locks also fall on their own when the target dies, leaves range, turns non-hostile, or goes behind cover.
+Tap <kbd>Ctrl</kbd> (a press under the hold threshold) to clear in stages: with weapons lowered it drops the combat lock first, then the travel lock (which also disengages GOTO); with weapons raised it only ever drops the combat lock. Locks also fall on their own when the target dies, leaves range, stops being an Enemy, or goes behind cover.
 
 A lock does **not** time out. Nothing else takes it: hold one through a long quiet approach, put your weapons away, go and do something else, and it is still on the mark when you come back. Only the world above or your own tap ends it.
 
 ## Line of sight
 
-A lock needs to SEE its target. Asteroids and planets block the radar the same way they block a bullet, and while one sits on the line the radar will not hand you that body at all: holding <kbd>Ctrl</kbd> on a hostile you can plainly see through a gap in the rocks does nothing, with no buzz and no hollow box, because as far as the sweep is concerned there is nothing there. The off-screen threat arrows go quiet on the same rule - they are built from the same sweep - so a hostile behind a rock stops being marked for you.
+A lock needs to SEE its target. Asteroids and planets block the radar the same way they block a bullet, and while one sits on the line the radar will not hand you that body at all: holding <kbd>Ctrl</kbd> on an enemy you can plainly see through a gap in the rocks does nothing, with no buzz and no hollow box, because as far as the sweep is concerned there is nothing there. The off-screen threat arrows go quiet on the same rule - they are built from the same sweep - so an enemy behind a rock stops being marked for you.
 
 A lock you ALREADY hold goes the same way, whichever slot it is in. A lock is a radio link, and the white crosshair is the same link the red reticle is, so the moment cover crosses the line **both** slots let go, and the flight log names cover as the reason it lost the weapons lock. Nothing re-locks by itself when the line clears: hold <kbd>Ctrl</kbd> again and earn a fresh dwell. The one exception is the target of a GOTO you fly: while your white slot is empty, it locks that target the moment it is in sight, with no dwell, so a GOTO set on the map from beyond sensor range is locked for DOCK as you close. A white lock you hold on something else stays.
 

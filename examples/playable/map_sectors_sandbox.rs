@@ -254,7 +254,7 @@ fn neutral_civilization() -> CivilizationId {
             world_seed: 0,
             node: [x, 0, 0],
         })
-        .find(|civilization| seeded_stance(civilization) == StanceType::Neutral)
+        .find(|civilization| seeded_relation(civilization) == RelationType::Neutral)
         .expect("map_sectors_sandbox: seed 0 keeps a Neutral civilization in 64 nodes")
 }
 
@@ -784,7 +784,7 @@ mod smoke {
         .step("map sandbox: pick a ship in the Local view")
         .on_enter(|world: &mut World| {
             pick_the_blip_where(world, "a ship", |text| {
-                ["ALLY-", "NEU-", "HOST-"]
+                ["ALLY-", "NEU-", "ENEMY-"]
                     .iter()
                     .any(|prefix| text.starts_with(prefix))
             });

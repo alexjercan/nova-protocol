@@ -890,7 +890,7 @@ const CREATE_PAGES = [
         toc: true,
         tags: ["modding", "reference"],
         summary:
-            "Everything that can fire a scenario handler: fifty-one event kinds, payloads, lifecycle edges, hold events, job, stance and sector events, and dispatch order.",
+            "Everything that can fire a scenario handler: fifty-one event kinds, payloads, lifecycle edges, hold events, job, relation and sector events, and dispatch order.",
         related: ["filters", "actions", "scenarios"],
         headings: [
             "OnStart",
@@ -928,7 +928,7 @@ const CREATE_PAGES = [
             "OnJobDone",
             "OnJobHandedIn",
             "OnJobDropped",
-            "OnStanceChanged",
+            "OnRelationChanged",
             "OnSectorEntered",
             "OnInterfaceOpened",
             "Dispatch order",
@@ -1012,7 +1012,7 @@ const CREATE_PAGES = [
             "GiveItems",
             "TakeItems",
             "PostJob",
-            "SetStance",
+            "SetRelation",
             "TimerStart",
             "TimerCancel",
             "VariableSet",

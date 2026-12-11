@@ -2459,7 +2459,7 @@ mod tests {
             status: CivilizationStatusType::Living,
             advancement: 1.0,
             role_preference: [1.0; 4],
-            stance: nova_gameplay::prelude::StanceType::Neutral,
+            relation: nova_gameplay::prelude::RelationType::Neutral,
             lawful: false,
         };
         let request = request_of(civilization, 1, StationArchetypeType::Ring, 1.0);
@@ -2560,7 +2560,7 @@ mod tests {
             status: CivilizationStatusType::Living,
             advancement: 0.0,
             role_preference: [1.0; 4],
-            stance: nova_gameplay::prelude::StanceType::Neutral,
+            relation: nova_gameplay::prelude::RelationType::Neutral,
             lawful: false,
         };
         let layout = generate_station(&parts, request).expect("the station generates");
@@ -2686,7 +2686,7 @@ mod tests {
                 status: CivilizationStatusType::Living,
                 advancement: 1.0,
                 role_preference: [1.0; 4],
-                stance: nova_gameplay::prelude::StanceType::Neutral,
+                relation: nova_gameplay::prelude::RelationType::Neutral,
                 lawful,
             };
             let station = generated_station(
@@ -2761,7 +2761,7 @@ mod tests {
             status: CivilizationStatusType::Living,
             advancement: 0.0,
             role_preference: [1.0; 4],
-            stance: nova_gameplay::prelude::StanceType::Neutral,
+            relation: nova_gameplay::prelude::RelationType::Neutral,
             lawful: false,
         };
         let layout = generate_station(&parts, request).expect("the station generates");
@@ -2840,7 +2840,7 @@ mod tests {
             status: CivilizationStatusType::Living,
             advancement: 1.0,
             role_preference: [1.0; 4],
-            stance: nova_gameplay::prelude::StanceType::Neutral,
+            relation: nova_gameplay::prelude::RelationType::Neutral,
             lawful: false,
         };
         let layout = generate_station(&parts, request).expect("the station generates");
@@ -2935,7 +2935,7 @@ mod tests {
             status: CivilizationStatusType::Living,
             advancement,
             role_preference: [1.0; 4],
-            stance: nova_gameplay::prelude::StanceType::Neutral,
+            relation: nova_gameplay::prelude::RelationType::Neutral,
             lawful: false,
         };
         let layout = generate_station(parts, request).expect("the station generates");

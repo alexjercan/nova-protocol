@@ -1073,11 +1073,11 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "system_civilization_stance",
+        "system_civilization_relation",
         &[
             "three neutralized hulls turn their civilization enemy and its station refuses docking",
             "the rival neighbour warms to ally and its station hires out escorts",
-            "the stances survive a save and a load and a remote civilization is untouched",
+            "the relations survive a save and a load and a remote civilization is untouched",
             "an enemy by events decays to neutral and the station admits again",
         ],
     ),
@@ -1307,7 +1307,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "a scenario counts the steps of a job in order",
             "a scenario posts a job that is accepted and handed in under its key",
             "a scenario taking more than the hold carries is refused",
-            "a scenario sets the stance of a docked station's civilization",
+            "a scenario sets the relation of a docked station's civilization",
         ],
     ),
     (

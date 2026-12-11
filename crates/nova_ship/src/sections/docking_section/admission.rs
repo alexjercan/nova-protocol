@@ -14,7 +14,7 @@
 //! the sides; a station the player owns ([`OwnedStationMarker`]) refuses nobody
 //! else; a derelict or neutralized station admits whoever comes to loot it; a
 //! living station refuses while it is on the Enemy side (a civilization's
-//! stance to the player, or a provoked one, decides that side), or while it
+//! relation to the player, or a provoked one, decides that side), or while it
 //! is hostile to the ship asking (by side, or answering its fire). No
 //! station reads the hold of the ship asking. A ship
 //! holds one connection: the port search names no pair for a docked ship. A
@@ -78,7 +78,7 @@ pub enum DockPressRefusalType {
 
 /// The station branch of admission: what a station on `allegiance`'s side
 /// answers, dead or alive, owned or not, with or without a free port, to a
-/// ship that is `hostile` to it ([`ship_relation`]). `dead` is a derelict or
+/// ship that is `hostile` to it ([`ship_hostility`]). `dead` is a derelict or
 /// a neutralized station.
 ///
 /// # Errors
@@ -121,7 +121,7 @@ pub struct DockAdmission<'w, 's> {
         's,
         (
             Option<&'static Allegiance>,
-            RelationTerms,
+            HostilityTerms,
             Option<&'static AIBehaviorState>,
             Has<NeutralizedMarker>,
             Has<StationMarker>,
@@ -232,20 +232,20 @@ impl DockAdmission<'_, '_> {
             (None, (None, None)),
             |(allegiance, terms, _, _, _, _, _)| (allegiance, terms),
         );
-        let hostile = ship_relation(
-            RelationParty {
+        let hostile = ship_hostility(
+            HostilityParty {
                 entity: ship,
                 allegiance: own_allegiance,
                 retaliation: own_answering,
                 civilization: own_civilization,
             },
-            RelationParty {
+            HostilityParty {
                 entity: target,
                 allegiance,
                 retaliation: answering,
                 civilization,
             },
-        ) == Relation::Hostile;
+        ) == HostilityType::Hostile;
         if station {
             let berth = self.parked.get(ship).is_ok_and(|parked| parked.0 == target);
             let kept = self.kept_port(ship, target);

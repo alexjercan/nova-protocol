@@ -1567,9 +1567,9 @@ fn check_action(
                 ));
             }
         }
-        EventActionConfig::SetStance(config) => {
+        EventActionConfig::SetRelation(config) => {
             check_generated_body_reference(
-                "SetStance",
+                "SetRelation",
                 "body",
                 &config.body,
                 "belongs to no civilization",
@@ -1752,7 +1752,7 @@ fn check_object_names(
                     scenario,
                     format!(
                         "{tag} `{}` is '{}', a payload binding only ObjectiveMarkerAttach, \
-                         ObjectiveMarkerDetach, SetStance, PostJob, PlaySound and GrantCredits \
+                         ObjectiveMarkerDetach, SetRelation, PostJob, PlaySound and GrantCredits \
                          read",
                         named.field, named.text
                     ),
@@ -1829,7 +1829,7 @@ fn reads_payload_binding(action: &EventActionConfig) -> bool {
         action,
         EventActionConfig::ObjectiveMarkerAttach(_)
             | EventActionConfig::ObjectiveMarkerDetach(_)
-            | EventActionConfig::SetStance(_)
+            | EventActionConfig::SetRelation(_)
             | EventActionConfig::PostJob(_)
             | EventActionConfig::PlaySound(_)
             | EventActionConfig::GrantCredits(_)
@@ -2465,9 +2465,9 @@ const NO_JOB_BOARD: &str =
 const NO_ROLE_GOAL: &str =
     "only a generated world starts a role with a goal, so the event can never fire";
 
-/// Why no stance event fires on a `Void` world.
+/// Why no relation event fires on a `Void` world.
 const NO_CIVILIZATION: &str =
-    "only a generated world has civilizations, so no stance can move and the event can never fire";
+    "only a generated world has civilizations, so no relation can move and the event can never fire";
 
 /// Why no sector event fires on a `Void` world.
 const NO_SECTOR: &str = "only a generated world has sectors to cross, so the event can never fire";
@@ -2480,7 +2480,7 @@ const NO_CURRENT_SECTOR: &str =
 const NO_JOB_BOARD_TO_POST_ON: &str =
     "only a generated world's stations post job boards, so the action is refused on every run";
 
-/// Why `SetStance` is refused on every run on a `Void` world.
+/// Why `SetRelation` is refused on every run on a `Void` world.
 const NO_CIVILIZATION_TO_SET: &str =
     "only a generated world has civilizations, so the action is refused on every run";
 
@@ -2515,7 +2515,7 @@ const GENERATED_WORLD_ONLY: &[(GeneratedWorldOnlyType, &str)] = &[
         NO_ROLE_GOAL,
     ),
     (
-        GeneratedWorldOnlyType::Event(EventConfig::OnStanceChanged),
+        GeneratedWorldOnlyType::Event(EventConfig::OnRelationChanged),
         NO_CIVILIZATION,
     ),
     (
@@ -2527,7 +2527,7 @@ const GENERATED_WORLD_ONLY: &[(GeneratedWorldOnlyType, &str)] = &[
         NO_CURRENT_SECTOR,
     ),
     (
-        GeneratedWorldOnlyType::Action(ActionTag::SetStance),
+        GeneratedWorldOnlyType::Action(ActionTag::SetRelation),
         NO_CIVILIZATION_TO_SET,
     ),
     (
@@ -2631,8 +2631,8 @@ fn check_action_payload_reads(
     }
     check_payload_fields(&fields, action.tag().label(), scope, scenario, issues);
     match action {
-        EventActionConfig::SetStance(config) => {
-            check_binding_payload("SetStance", "body", &config.body, scope, scenario, issues);
+        EventActionConfig::SetRelation(config) => {
+            check_binding_payload("SetRelation", "body", &config.body, scope, scenario, issues);
         }
         EventActionConfig::PostJob(config) => {
             let station = &config.station;
@@ -3023,7 +3023,7 @@ mod tests {
              'sector_n2_0_0_background_rock_3', which exists only at runtime",
             "object 'sector_n2_0_0_background_rock_3' field 'id' spells a generated body id",
             "DespawnScenarioObject `id` is '$other_id', a payload binding only \
-             ObjectiveMarkerAttach, ObjectiveMarkerDetach, SetStance, PostJob, PlaySound and \
+             ObjectiveMarkerAttach, ObjectiveMarkerDetach, SetRelation, PostJob, PlaySound and \
              GrantCredits read",
             "ObjectiveMarkerDetach `target_id` is '$target'; a payload binding is '$id' or \
              '$other_id'",
@@ -6284,7 +6284,7 @@ mod tests {
 
     /// A void has no station that posts a board, no role goal, no
     /// civilization and no sector, so a handler or a step gate on a job,
-    /// goal, stance or sector event
+    /// goal, relation or sector event
     /// could never run. The same scenario on a generated world may name
     /// them.
     #[test]
@@ -6296,7 +6296,7 @@ mod tests {
             (EventConfig::OnJobDropped, "post job boards"),
             (EventConfig::OnGoalStepDone, "starts a role with a goal"),
             (EventConfig::OnGoalStepHandedIn, "starts a role with a goal"),
-            (EventConfig::OnStanceChanged, "has civilizations"),
+            (EventConfig::OnRelationChanged, "has civilizations"),
             (EventConfig::OnSectorEntered, "has sectors to cross"),
         ] {
             let mut handler = scenario(vec![], vec![]);
@@ -6567,10 +6567,10 @@ mod tests {
         }
     }
 
-    fn set_stance(body: &str) -> EventActionConfig {
-        EventActionConfig::SetStance(SetStanceActionConfig {
+    fn set_relation(body: &str) -> EventActionConfig {
+        EventActionConfig::SetRelation(SetRelationActionConfig {
             body: body.to_string(),
-            stance: nova_gameplay::prelude::StanceType::Enemy,
+            relation: nova_gameplay::prelude::RelationType::Enemy,
         })
     }
 
@@ -6601,45 +6601,45 @@ mod tests {
             .collect()
     }
 
-    /// `SetStance` names a body of a civilization, which only the generator
+    /// `SetRelation` names a body of a civilization, which only the generator
     /// spawns: the reference is a binding the handler's event carries. A
     /// spawned body, a binding the payload lacks and a step with no payload
     /// are each refused on every run, so each is an error.
     #[test]
-    fn set_stance_binds_a_body_the_handler_s_event_carries() {
+    fn set_relation_binds_a_body_the_handler_s_event_carries() {
         for binding in ["$id", "$other_id"] {
-            let found = generated_world_errors(EventConfig::OnDocked, vec![set_stance(binding)]);
+            let found = generated_world_errors(EventConfig::OnDocked, vec![set_relation(binding)]);
             assert!(found.is_empty(), "{binding}: {found:?}");
         }
 
         for (event, action, reason) in [
             (
                 EventConfig::OnDocked,
-                set_stance("freighter"),
-                "SetStance `body` is 'freighter', a body this scenario spawns; an authored body \
+                set_relation("freighter"),
+                "SetRelation `body` is 'freighter', a body this scenario spawns; an authored body \
                  belongs to no civilization",
             ),
             (
                 EventConfig::OnDocked,
-                set_stance("ghost"),
+                set_relation("ghost"),
                 "targets id 'ghost'",
             ),
             (
                 EventConfig::OnTimerEnd,
-                set_stance("$id"),
-                "SetStance `body` is '$id' under OnTimerEnd, whose payload has no 'id'",
+                set_relation("$id"),
+                "SetRelation `body` is '$id' under OnTimerEnd, whose payload has no 'id'",
             ),
             (
                 EventConfig::OnDocked,
                 sequence(
                     "later",
                     vec![SequenceStepConfig {
-                        actions: vec![set_stance("$id")],
+                        actions: vec![set_relation("$id")],
                         deadline: Some(1.0),
                         ..default()
                     }],
                 ),
-                "SetStance `body` is '$id' inside a Sequence or Cinematic step",
+                "SetRelation `body` is '$id' inside a Sequence or Cinematic step",
             ),
         ] {
             let found = generated_world_errors(event, vec![action]);
@@ -6648,16 +6648,16 @@ mod tests {
         }
     }
 
-    /// A void has no civilization, so `SetStance` there is refused on every
+    /// A void has no civilization, so `SetRelation` there is refused on every
     /// run, in a handler or a step.
     #[test]
-    fn set_stance_on_a_void_world_is_an_error() {
-        let mut docked = scenario(vec![set_stance("$id")], vec![]);
+    fn set_relation_on_a_void_world_is_an_error() {
+        let mut docked = scenario(vec![set_relation("$id")], vec![]);
         docked.events[0].name = EventConfig::OnDocked;
         let found = void_world_errors(&docked);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
-            found[0].starts_with("`SetStance` on a `Void` world: only a generated world has"),
+            found[0].starts_with("`SetRelation` on a `Void` world: only a generated world has"),
             "{found:?}"
         );
 

@@ -52,9 +52,9 @@ use nova_gameplay::prelude::{
     GameItems, GamePriceTable, GameRecipes, GameResearchTree, GameTradeProfiles, ItemDesignId,
     ItemTradeType, ItemTransferType, Job, JobField, JobHandInPartner, JobHullFit, JobId,
     JobKindType, JobPostings, JobType, Jobs, NeutralizedMarker, PlayerSpaceshipMarker, PriceTable,
-    RailgunSectionMarker, SectionMarker, ShipInventory, SlotDraw, SpaceshipRootMarker, StanceType,
-    StationMarker, TorpedoSectionMarker, TradePriceType, TraderMarket, TurretSectionMarker,
-    WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
+    RailgunSectionMarker, RelationType, SectionMarker, ShipInventory, SlotDraw,
+    SpaceshipRootMarker, StationMarker, TorpedoSectionMarker, TradePriceType, TraderMarket,
+    TurretSectionMarker, WorldClock, JOBS_PER_BOARD, OFFENCE_STEP,
 };
 use nova_scenario::prelude::{
     ore_for_asteroid_kind, resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession,
@@ -70,7 +70,7 @@ use nova_world::prelude::{
     WorldConfig, WorldGeometry,
 };
 use nova_world_base::prelude::{
-    goal_progress, post_station_boards, seeded_stance, starting_station, CivilizationField,
+    goal_progress, post_station_boards, seeded_relation, starting_station, CivilizationField,
     FieldBodies, GoalFacts, NovaLayeredWorld, PlayerHull, HAULER_CRUISE, OPEN_WORLD_ACTIVE_RADIUS,
     OPEN_WORLD_SECTOR_EDGE,
 };
@@ -237,7 +237,7 @@ struct SeedWorld {
     station_at: Vec3,
     /// The hulls of the start station's civilization the player may take
     /// before the next one steps it to Enemy and its stations refuse the
-    /// dock: [`OFFENCE_STEP`] a step from the seeded stance, less one.
+    /// dock: [`OFFENCE_STEP`] a step from the seeded relation, less one.
     home_spare: u32,
 }
 
@@ -744,10 +744,10 @@ fn seed_world(catalog: &Catalog, seed: u32) -> Result<SeedWorld, String> {
             home: ship.civilization == station.civilization,
         })
         .collect();
-    let home_spare = match seeded_stance(&station.civilization) {
-        StanceType::Ally => 2 * OFFENCE_STEP - 1,
-        StanceType::Neutral => OFFENCE_STEP - 1,
-        StanceType::Enemy => 0,
+    let home_spare = match seeded_relation(&station.civilization) {
+        RelationType::Ally => 2 * OFFENCE_STEP - 1,
+        RelationType::Neutral => OFFENCE_STEP - 1,
+        RelationType::Enemy => 0,
     };
     Ok(SeedWorld {
         seed,
@@ -1973,7 +1973,7 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          taken, so every board of the window renews, the start board whole. Kit, credits and \
          station stock stay as at the start for every posting.\n\
          - Visit postings, scenario postings, hails and encounters do not exist here. No \
-         stance changes. No restock.\n\
+         relation changes. No restock.\n\
          - Goal: a row counts when `goal_progress` over that one job alone moves the role's \
          own line, the first. Stations owned is 0. For a goal that reads hulls taken, every \
          ship a job neutralizes counts as one raid, whatever its side and whether it carries \
@@ -1983,9 +1983,9 @@ fn report_header(out: &mut String, catalog: &Catalog, measured: usize, refused: 
          the nearest trading hull of the window (an intact ship with a market, at its \
          manifest position), then the nearest left, one flip and burn and one fight each, no \
          dock, no job. The run that keeps its dock: {OFFENCE_STEP} hulls of one civilization \
-         inside the offence window step it one stance down and an Enemy station refuses the \
+         inside the offence window step it one relation down and an Enemy station refuses the \
          dock, so that run passes over a hull of the start station's civilization once the \
-         next one would step it to Enemy from its seeded stance. The free run takes the \
+         next one would step it to Enemy from its seeded relation. The free run takes the \
          nearest hull whatever its side. A hunt earns nothing, so it is an upper bound \
          beside the greedy run, not a part of it. Traffic moves after the manifest, the steps \
          a kill passes to a neighbour civilization are not applied, and a trading hull's own \

@@ -17,9 +17,9 @@
 use bevy::prelude::*;
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::{
-    CivilizationId, CivilizationStances, GameItems, GameRecipes, GameResearchTree,
-    ItemCategoryType, ItemDesignId, JobId, PlayerSpaceshipMarker, RecipeDesignId,
-    ResearchNodeDesignId, SavedBodyRef, SavedTargetRef, StanceType, UnsettledBody,
+    CivilizationId, CivilizationRelations, GameItems, GameRecipes, GameResearchTree,
+    ItemCategoryType, ItemDesignId, JobId, PlayerSpaceshipMarker, RecipeDesignId, RelationType,
+    ResearchNodeDesignId, SavedBodyRef, SavedTargetRef, UnsettledBody,
 };
 use nova_ship::prelude::GalleryCategory;
 use nova_world::prelude::{CurrentSector, SectorSnapshotError};
@@ -317,14 +317,14 @@ pub struct SavedResearchPane {
     pub picked: Option<ResearchNodeDesignId>,
 }
 
-/// The Factions pane: its pick, Standing filter and sort.
+/// The Factions pane: its pick, Relation filter and sort.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedFactionsPane {
     /// The picked civilization; `None` picks the first row.
     pub picked: Option<CivilizationId>,
-    /// The Standing filter: only this stance.
-    pub standing: Option<StanceType>,
+    /// The Relation filter: only this relation.
+    pub relation: Option<RelationType>,
     /// The table's sort.
     pub sort: Option<SavedTableSort>,
 }
@@ -671,14 +671,14 @@ pub(super) fn freeze_interface(
         }
     })?;
     let ledgers = world.get_resource::<StationLedgers>();
-    let stances = world.get_resource::<CivilizationStances>();
+    let relations = world.get_resource::<CivilizationRelations>();
     interface.drop_unowned(
         &|id| {
             ledgers
                 .and_then(|ledgers| ledgers.get(id))
                 .map(|ledger| ledger.slots.len())
         },
-        &|civ| stances.is_some_and(|stances| stances.met().contains(civ)),
+        &|civ| relations.is_some_and(|relations| relations.met().contains(civ)),
     );
     Ok(interface)
 }
@@ -691,7 +691,7 @@ pub(super) struct SavedInterfaceReferents<'a> {
     /// The owned stations' books.
     pub(super) ledgers: &'a StationLedgers,
     /// The civilizations the player met.
-    pub(super) stances: &'a CivilizationStances,
+    pub(super) relations: &'a CivilizationRelations,
 }
 
 /// The record names only what the save keeps (see
@@ -753,7 +753,7 @@ pub(super) fn validate_interface(
         owned("the Production station filter", id)?;
     }
     if let Some(civ) = &interface.factions.picked {
-        if !saved.stances.met().contains(civ) {
+        if !saved.relations.met().contains(civ) {
             return Err(format!("the Factions pick {civ:?} is not met"));
         }
     }

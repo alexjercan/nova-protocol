@@ -651,7 +651,7 @@ fn generate_row(
             status: CivilizationStatusType::Living,
             advancement,
             role_preference: [1.0; 4],
-            stance: StanceType::Neutral,
+            relation: RelationType::Neutral,
             lawful: false,
         };
         let mut station = match generated_station(

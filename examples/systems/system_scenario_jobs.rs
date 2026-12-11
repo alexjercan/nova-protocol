@@ -1,6 +1,6 @@
 //! system_scenario_jobs: a scenario follows a job from the accept to the
 //! hand-in, posts a job of its own, and writes the hold and a civilization's
-//! stance.
+//! relation.
 //!
 //! Boots the shipped app (via [`editor_app`]) and starts New Game on a pinned
 //! seed as the `scavenger` start role. New Game plays `scenario_jobs_fixture`:
@@ -19,10 +19,10 @@
 //! | 5 | `outcome: a scenario counts the steps of a job in order` | `OnJobAccepted`, `OnJobDone` and `OnJobHandedIn` each fired once and in that order: the order variable reads 3 |
 //! | 6 | `outcome: a scenario posts a job that is accepted and handed in under its key` | on the dock `PostJob` puts a procurement under the key `walk` on the station's board, `GiveItems` puts the goods aboard, a second `PostJob` of the key is refused as `duplicate_job`; the Jobs tab accepts and hands in the job and `OnJobHandedIn` reads `event.post_key == "walk"` |
 //! | 7 | `outcome: a scenario taking more than the hold carries is refused` | `TakeItems` above the held count records `short_items` and the hold reads as before; the handler-written `entity("player").credits` equals the real balance |
-//! | 8 | `outcome: a scenario sets the stance of a docked station's civilization` | `SetStance` on the docked station records `event.to == "Enemy"` and `CivilizationStances` reads Enemy; on the undock a second `SetStance` puts the first stance back |
+//! | 8 | `outcome: a scenario sets the relation of a docked station's civilization` | `SetRelation` on the docked station records `event.to == "Enemy"` and `CivilizationRelations` reads Enemy; on the undock a second `SetRelation` puts the first relation back |
 //!
 //! ONE SUBJECT: that the job events, `PostJob`, `GiveItems`, `TakeItems`,
-//! `GrantCredits` and `SetStance` do in the live open world what their
+//! `GrantCredits` and `SetRelation` do in the live open world what their
 //! payloads and refusals promise. The board, the Jobs pane and the located
 //! kinds are other ranges'.
 //!
@@ -46,7 +46,7 @@ pub mod located_jobs;
 #[command(version = "1.0.0")]
 #[command(
     about = "New Game on a fixture of the open world whose handlers count a job's steps, post a \
-             job, write the hold and set a stance; the walk reads each variable beside the real \
+             job, write the hold and set a relation; the walk reads each variable beside the real \
              world state. Autopilot-only correctness range",
     long_about = None
 )]
@@ -175,8 +175,8 @@ mod chain {
     const POST_REFUSAL: &str = "post_refusal";
     const TAKE_REFUSALS: &str = "take_refusals";
     const TAKE_REFUSAL: &str = "take_refusal";
-    const STANCE_CHANGES: &str = "stance_changes";
-    const STANCE_TO: &str = "stance_to";
+    const RELATION_CHANGES: &str = "relation_changes";
+    const RELATION_TO: &str = "relation_to";
     const PLAYER_CR: &str = "player_cr";
 
     /// The value of `beat` that arms the posting dock.
@@ -188,12 +188,12 @@ mod chain {
     /// Arms the dock that turns the civilization Enemy.
     const BEAT_ENEMY: f64 = 4.0;
 
-    /// The value of `beat` that arms the undock that sets `stance` back.
-    fn beat_back_to(stance: StanceType) -> f64 {
-        match stance {
-            StanceType::Ally => 5.0,
-            StanceType::Neutral => 6.0,
-            StanceType::Enemy => panic!("scenario jobs: no dock is made with an Enemy"),
+    /// The value of `beat` that arms the undock that sets `relation` back.
+    fn beat_back_to(relation: RelationType) -> f64 {
+        match relation {
+            RelationType::Ally => 5.0,
+            RelationType::Neutral => 6.0,
+            RelationType::Enemy => panic!("scenario jobs: no dock is made with an Enemy"),
         }
     }
 
@@ -211,9 +211,9 @@ mod chain {
         post_cr_before: Option<(u32, u32)>,
         /// The player's count of [`GOODS`] before the short take.
         goods_before_take: Option<u32>,
-        /// The station's civilization, its seed stance, its table stance
-        /// before the walk moved it, and the stance changes counted by then.
-        stance: Option<(CivilizationId, StanceType, StanceType, f64)>,
+        /// The station's civilization, its seed relation, its table relation
+        /// before the walk moved it, and the relation changes counted by then.
+        relation: Option<(CivilizationId, RelationType, RelationType, f64)>,
     }
 
     /// The fixture scenario, the New Game pin and the walk's record.
@@ -300,10 +300,10 @@ mod chain {
         })
     }
 
-    fn set_stance(stance: StanceType) -> EventActionConfig {
-        EventActionConfig::SetStance(SetStanceActionConfig {
+    fn set_relation(relation: RelationType) -> EventActionConfig {
+        EventActionConfig::SetRelation(SetRelationActionConfig {
             body: "$id".to_string(),
-            stance,
+            relation,
         })
     }
 
@@ -330,7 +330,7 @@ mod chain {
             KEYED_HAND_INS,
             POST_REFUSALS,
             TAKE_REFUSALS,
-            STANCE_CHANGES,
+            RELATION_CHANGES,
         ] {
             start.actions.push(set(key, "0"));
         }
@@ -419,11 +419,11 @@ mod chain {
                 vec![count(TAKE_REFUSALS), set(TAKE_REFUSAL, "event.reason")],
             ),
             handler(
-                "keep where a stance went",
-                EventConfig::OnStanceChanged,
+                "keep where a relation went",
+                EventConfig::OnRelationChanged,
                 false,
                 vec![],
-                vec![count(STANCE_CHANGES), set(STANCE_TO, "event.to")],
+                vec![count(RELATION_CHANGES), set(RELATION_TO, "event.to")],
             ),
             handler(
                 "post the job, give the goods, post again",
@@ -451,21 +451,21 @@ mod chain {
                 EventConfig::OnDocked,
                 false,
                 player_docking_at(BEAT_ENEMY),
-                vec![set(BEAT, "40"), set_stance(StanceType::Enemy)],
+                vec![set(BEAT, "40"), set_relation(RelationType::Enemy)],
             ),
             handler(
-                "set the stance back to Ally",
+                "set the relation back to Ally",
                 EventConfig::OnUndocked,
                 false,
-                player_docking_at(beat_back_to(StanceType::Ally)),
-                vec![set(BEAT, "50"), set_stance(StanceType::Ally)],
+                player_docking_at(beat_back_to(RelationType::Ally)),
+                vec![set(BEAT, "50"), set_relation(RelationType::Ally)],
             ),
             handler(
-                "set the stance back to Neutral",
+                "set the relation back to Neutral",
                 EventConfig::OnUndocked,
                 false,
-                player_docking_at(beat_back_to(StanceType::Neutral)),
-                vec![set(BEAT, "60"), set_stance(StanceType::Neutral)],
+                player_docking_at(beat_back_to(RelationType::Neutral)),
+                vec![set(BEAT, "60"), set_relation(RelationType::Neutral)],
             ),
         ]);
         scenarios.insert(FIXTURE_SCENARIO_ID.to_string(), scenario);
@@ -511,8 +511,8 @@ mod chain {
             POST_REFUSAL,
             TAKE_REFUSALS,
             TAKE_REFUSAL,
-            STANCE_CHANGES,
-            STANCE_TO,
+            RELATION_CHANGES,
+            RELATION_TO,
             PLAYER_CR,
         ]
         .iter()
@@ -563,17 +563,17 @@ mod chain {
         world.trigger(DockingReleaseRequest { entity: player });
     }
 
-    /// The station's civilization, its seed stance and its table stance.
-    fn the_stance(world: &World) -> (CivilizationId, StanceType, StanceType) {
+    /// The station's civilization, its seed relation and its table relation.
+    fn the_relation(world: &World) -> (CivilizationId, RelationType, RelationType) {
         let civilization = world
             .get::<TraderMarket>(station(world))
             .expect("scenario jobs: a living generated station has a market")
             .civilization;
-        let seeded = seeded_stance(&civilization);
-        let stance = world
-            .resource::<CivilizationStances>()
-            .stance(&civilization, seeded);
-        (civilization, seeded, stance)
+        let seeded = seeded_relation(&civilization);
+        let relation = world
+            .resource::<CivilizationRelations>()
+            .relation(&civilization, seeded);
+        (civilization, seeded, relation)
     }
 
     /// Arm the posting dock and note what the hand-in dock will move.
@@ -869,77 +869,78 @@ mod chain {
     }
 
     fn arm_the_enemy_dock(world: &mut World) {
-        let (civilization, seeded, stance) = the_stance(world);
+        let (civilization, seeded, relation) = the_relation(world);
         assert_ne!(
-            stance,
-            StanceType::Enemy,
+            relation,
+            RelationType::Enemy,
             "scenario jobs: the station that paid is no Enemy"
         );
-        let changes = number(world, STANCE_CHANGES);
-        world.resource_mut::<ChainWatch>().stance = Some((civilization, seeded, stance, changes));
+        let changes = number(world, RELATION_CHANGES);
+        world.resource_mut::<ChainWatch>().relation =
+            Some((civilization, seeded, relation, changes));
         info!(
-            "scenario jobs: {} stands {stance:?} (seed {seeded:?}) after {changes} changes",
+            "scenario jobs: {} stands {relation:?} (seed {seeded:?}) after {changes} changes",
             civilization.name()
         );
         raise_the_beat(world, BEAT_ENEMY);
     }
 
-    fn the_noted_stance(world: &World) -> (CivilizationId, StanceType, StanceType, f64) {
-        world.resource::<ChainWatch>().stance.expect("noted")
+    fn the_noted_relation(world: &World) -> (CivilizationId, RelationType, RelationType, f64) {
+        world.resource::<ChainWatch>().relation.expect("noted")
     }
 
-    fn the_table_reads(stance: fn(&World) -> StanceType) -> Arc<Predicate> {
-        when(move |world| the_stance(world).2 == stance(world))
+    fn the_table_reads(relation: fn(&World) -> RelationType) -> Arc<Predicate> {
+        when(move |world| the_relation(world).2 == relation(world))
     }
 
     /// The first half of claim 8: the dock turned the civilization Enemy in
     /// the variable and in the table. Then arm the way back and undock.
     fn assert_the_enemy_and_undock(world: &mut World) {
-        let (civilization, seeded, before, changes) = the_noted_stance(world);
+        let (civilization, seeded, before, changes) = the_noted_relation(world);
         assert_eq!(
             (
-                number(world, STANCE_CHANGES),
-                text(world, STANCE_TO).as_deref()
+                number(world, RELATION_CHANGES),
+                text(world, RELATION_TO).as_deref()
             ),
             (changes + 1.0, Some("Enemy")),
-            "scenario jobs: OnStanceChanged fired once with to == Enemy"
+            "scenario jobs: OnRelationChanged fired once with to == Enemy"
         );
-        let stances = world.resource::<CivilizationStances>();
+        let relations = world.resource::<CivilizationRelations>();
         assert_eq!(
-            stances.stance(&civilization, seeded),
-            StanceType::Enemy,
+            relations.relation(&civilization, seeded),
+            RelationType::Enemy,
             "scenario jobs: the table reads Enemy"
         );
         info!(
             "scenario jobs: {} reads Enemy in the table, record {:?}",
             civilization.name(),
-            stances.record(&civilization)
+            relations.record(&civilization)
         );
         raise_the_beat(world, beat_back_to(before));
         release_the_dock(world);
     }
 
-    /// Claim 8: the undock put the first stance back.
-    fn assert_the_stance_is_back(world: &mut World) {
-        let (civilization, seeded, before, changes) = the_noted_stance(world);
+    /// Claim 8: the undock put the first relation back.
+    fn assert_the_relation_is_back(world: &mut World) {
+        let (civilization, seeded, before, changes) = the_noted_relation(world);
         assert_eq!(
             (
-                number(world, STANCE_CHANGES),
-                text(world, STANCE_TO).as_deref()
+                number(world, RELATION_CHANGES),
+                text(world, RELATION_TO).as_deref()
             ),
             (changes + 2.0, Some(before.name())),
-            "scenario jobs: OnStanceChanged fired a second time, back to the first stance"
+            "scenario jobs: OnRelationChanged fired a second time, back to the first relation"
         );
         assert_eq!(
             world
-                .resource::<CivilizationStances>()
-                .stance(&civilization, seeded),
+                .resource::<CivilizationRelations>()
+                .relation(&civilization, seeded),
             before,
-            "scenario jobs: the table reads the first stance again"
+            "scenario jobs: the table reads the first relation again"
         );
         nova_probe::probe_marker(
             world,
-            "outcome: a scenario sets the stance of a docked station's civilization",
+            "outcome: a scenario sets the relation of a docked station's civilization",
             serde_json::json!({
                 "civilization": civilization.to_string(),
                 "from": before.name(),
@@ -1056,23 +1057,23 @@ mod chain {
             .add()
             .step("scenario jobs: the dock turns the civilization Enemy")
             .until(and(
-                text_is(STANCE_TO, "Enemy"),
-                the_table_reads(|_| StanceType::Enemy),
+                text_is(RELATION_TO, "Enemy"),
+                the_table_reads(|_| RelationType::Enemy),
             ))
             .diagnose(describe_the_variables)
             .deadline(BEAT_SECS)
             .add()
-            .step("scenario jobs: assert the Enemy stance and undock")
+            .step("scenario jobs: assert the Enemy relation and undock")
             .on_enter(assert_the_enemy_and_undock)
             .until(and(
                 player_free(),
-                the_table_reads(|world| the_noted_stance(world).2),
+                the_table_reads(|world| the_noted_relation(world).2),
             ))
             .diagnose(describe_the_variables)
             .deadline(SESSION_SECS)
             .add()
-            .step("scenario jobs: assert the stance is back")
-            .on_enter(assert_the_stance_is_back)
+            .step("scenario jobs: assert the relation is back")
+            .on_enter(assert_the_relation_is_back)
             .add()
     }
 }

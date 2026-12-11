@@ -8,8 +8,8 @@
 //!
 //! The tree is one root, a spine T1 core -> T2 metallurgy -> T3 composites,
 //! and branch nodes between. T2 metallurgy and T3 composites mark the first
-//! nodes of the T2 and T3 research bands: every other node of a band needs
-//! its marker, and a marker needs only lower bands. A marker moves no
+//! nodes of the T2 and T3 research tiers: every other node of a tier needs
+//! its marker, and a marker needs only lower tiers. A marker moves no
 //! station's tier, which comes from the station's advancement. Every base
 //! section is opened by exactly one node. A station crafts every station
 //! recipe at or below its own tier; a node that opens a station recipe above
@@ -133,8 +133,8 @@ impl Node {
     }
 }
 
-/// The base research tree, in row order: the T1 band, the T2 band, then the
-/// T3 band.
+/// The base research tree, in row order: the T1 tier, the T2 tier, then the
+/// T3 tier.
 pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
     use CraftTierType::{T1, T2, T3};
     use Draw::{Always, Drawn};
@@ -409,7 +409,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
             repeats: false,
             draw: Always(0.25),
         },
-        // Carbon fibre and Composite open T3 recipes from the T2 band, in the
+        // Carbon fibre and Composite open T3 recipes from the T2 tier, in the
         // Production of every station the player owns; T3 composites needs
         // them, so they are Always at the T3 floor.
         Node {

@@ -3,7 +3,7 @@
 //! Enemy, paid docked or in flight.
 //!
 //! The void is `shared/ships_stations_void.rs`'s base cast, whose module doc
-//! lists its DISCLOSED FIXTURE STATE, with this example's chart and stances
+//! lists its DISCLOSED FIXTURE STATE, with this example's chart and relations
 //! on top, landed once the player docks at SHOP and HOME is the player's.
 //! [`cast`] picks, from the seeds alone, a keeper K at node `[0, 0, 0]` of a
 //! seed with two living neighbours the seed reads Neutral, W and P, and a
@@ -13,11 +13,11 @@
 //! - the chart holds SHOP (`STN-1`, seen docked, so it reads its name), HOME
 //!   (`STN-2`, owned), and two stations the sensors found with no body in
 //!   the void: [`YARD_ID`] (`STN-3`) of B and [`WAR_YARD_ID`] (`STN-4`) of W.
-//!   W's station keeps it met after its Ceasefire, when its stance record
+//!   W's station keeps it met after its Ceasefire, when its relation record
 //!   says nothing the seed does not and is dropped;
-//! - the stance table holds one offence against K, W made Enemy
+//! - the relation table holds one offence against K, W made Enemy
 //!   [`WAR_AGE`] seconds ago (it clears on the decay), and P provoked
-//!   [`PROVOKED_AGE`] seconds ago (Hostile, no Ceasefire). B is Enemy by its
+//!   [`PROVOKED_AGE`] seconds ago (Enemy for now, no Ceasefire). B is Enemy by its
 //!   seed (it never clears);
 //! - [`ChartSectorEdge`] is [`SECTOR_EDGE`], as a streamed world sets it.
 //!
@@ -27,7 +27,7 @@
 //!    Clears, Adv and, for W and B, the Ceasefire price. The Relation filter
 //!    narrows the rows;
 //! 2. pick K: Neighbours reads W and P `Neutral`, their seeded edges with K,
-//!    while the table reads W `Enemy` and P `Neutral` `Hostile` toward you;
+//!    while the table reads both `Enemy` toward you;
 //! 3. pick W: the head reads its name and `Adv n %` only. Neighbours lists
 //!    K and W's other living neighbours, each with its edge to W. Ceasefire
 //!    reads the price, and the button is live: press it, W turns Neutral and
@@ -81,7 +81,7 @@ const YARD_ID: &str = "enemy_yard";
 const WAR_YARD_ID: &str = "war_yard";
 /// Play seconds since W was made Enemy, so its Clears reads the decay left.
 const WAR_AGE: f64 = 1_800.0;
-/// Play seconds since P was provoked, so it reads Hostile with time left.
+/// Play seconds since P was provoked, so it reads Enemy with time left.
 const PROVOKED_AGE: f64 = 140.0;
 /// What the player holds over W's price once ready.
 const SPARE_CR: u32 = 8_250;
@@ -93,7 +93,7 @@ struct Cast {
     keeper: CivilizationId,
     /// A Neutral neighbour of the keeper's, made Enemy.
     war: CivilizationId,
-    /// A Neutral neighbour of the keeper's, provoked: Hostile.
+    /// A Neutral neighbour of the keeper's, provoked: Enemy for now.
     provoked: CivilizationId,
     /// A seeded Enemy no neighbour of the keeper's.
     seeded_enemy: CivilizationId,
@@ -107,14 +107,15 @@ fn cast() -> Cast {
         .find_map(|seed| {
             let field = CivilizationField::new(seed);
             let keeper = field.civilization([0, 0, 0]);
-            if keeper.status != CivilizationStatusType::Living || keeper.stance == StanceType::Enemy
+            if keeper.status != CivilizationStatusType::Living
+                || keeper.relation == RelationType::Enemy
             {
                 return None;
             }
             let neighbours = field.neighbours([0, 0, 0]);
             let neutrals: Vec<CivilizationId> = neighbours
                 .iter()
-                .filter(|neighbour| neighbour.stance == StanceType::Neutral)
+                .filter(|neighbour| neighbour.relation == RelationType::Neutral)
                 .map(|neighbour| neighbour.id)
                 .collect();
             if neutrals.len() < 2 {
@@ -125,7 +126,7 @@ fn cast() -> Cast {
                     world_seed: seed,
                     node: [x, 0, 0],
                 };
-                (seeded_stance(&id) == StanceType::Enemy
+                (seeded_relation(&id) == RelationType::Enemy
                     && neighbours.iter().all(|neighbour| neighbour.id != id))
                 .then_some(id)
             })?;
@@ -144,7 +145,7 @@ fn war_price() -> u32 {
     u32::try_from(ceasefire_cr(&cast().war)).expect("factions_sandbox: a price fits a balance")
 }
 
-/// Whether the chart and stance fixture landed.
+/// Whether the chart and relation fixture landed.
 #[derive(Resource, Default, Debug)]
 struct FactionsStaging {
     landed: bool,
@@ -195,7 +196,7 @@ fn main() -> bevy::app::AppExit {
 
 /// Once the player is docked at SHOP and HOME is the player's: give SHOP the
 /// keeper's market, chart the three stations and the origin, and write the
-/// stance table.
+/// relation table.
 fn stage_the_factions(world: &mut World) {
     let staging = world.resource::<Staging>();
     if !staging.docked || !staging.owned || world.resource::<FactionsStaging>().landed {
@@ -248,21 +249,21 @@ fn stage_the_factions(world: &mut World) {
     }
     let war_at = (now - WAR_AGE).max(0.0);
     let provoked_at = (now - PROVOKED_AGE).max(0.0);
-    let mut stances = world.resource_mut::<CivilizationStances>();
-    stances.set(
+    let mut relations = world.resource_mut::<CivilizationRelations>();
+    relations.set(
         cast.war,
-        seeded_stance(&cast.war),
-        StanceType::Enemy,
+        seeded_relation(&cast.war),
+        RelationType::Enemy,
         war_at,
     );
-    apply_offence(&mut stances, cast.keeper, now);
-    stances.provoke(cast.provoked, seeded_stance(&cast.provoked), provoked_at);
+    apply_offence(&mut relations, cast.keeper, now);
+    relations.provoke(cast.provoked, seeded_relation(&cast.provoked), provoked_at);
     // The void runs no open world to meet the charted keepers.
     for civilization in [cast.keeper, cast.seeded_enemy, cast.war] {
-        stances.meet(civilization);
+        relations.meet(civilization);
     }
     info!(
-        "factions_sandbox: the chart and stances are staged: keeper {}, war {} at {} cr, \
+        "factions_sandbox: the chart and relations are staged: keeper {}, war {} at {} cr, \
          provoked {}, seeded Enemy {}",
         cast.keeper.name(),
         cast.war.name(),
@@ -364,10 +365,15 @@ mod smoke {
         })
     }
 
-    /// The table stance of `civilization` now.
-    fn table_of(world: &World, civilization: CivilizationId) -> StanceType {
+    /// The table relation of `civilization` now.
+    fn table_of(world: &World, civilization: CivilizationId) -> RelationType {
         let now = world.resource::<WorldClock>().play_seconds;
-        standing(world.resource::<CivilizationStances>(), &civilization, now).table
+        civilization_relation(
+            world.resource::<CivilizationRelations>(),
+            &civilization,
+            now,
+        )
+        .table
     }
 
     /// The Ceasefire section stands with every word of `words`, its button
@@ -516,11 +522,19 @@ mod smoke {
                         civilization.name()
                     );
                 }
+                let provoked = cast.provoked.name();
+                let cells: Vec<&String> = table
+                    .iter()
+                    .skip_while(|text| **text != provoked)
+                    .skip(1)
+                    .take(2)
+                    .collect();
                 assert!(
-                    table
-                        .iter()
-                        .any(|text| text.eq_ignore_ascii_case("hostile")),
-                    "factions_sandbox: the provoked Neutral reads Hostile: {table:?}"
+                    cells.len() == 2
+                        && cells[0].eq_ignore_ascii_case("enemy")
+                        && cells[1].contains(':'),
+                    "factions_sandbox: the provoked Neutral reads one Enemy tag, then its \
+                     Clears: {table:?}"
                 );
                 assert!(
                     table.iter().any(|text| text == "Never"),
@@ -585,7 +599,7 @@ mod smoke {
             .click_named(
                 "factions sandbox: press Ceasefire",
                 FACTIONS_CEASEFIRE_BUTTON,
-                when(move |world| table_of(world, cast.war) == StanceType::Neutral),
+                when(move |world| table_of(world, cast.war) == RelationType::Neutral),
                 BEAT_SECS,
             )
             .step("factions sandbox: settle the Ceasefire")

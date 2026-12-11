@@ -53,6 +53,7 @@ pub mod freeze;
 pub mod goal;
 pub mod gravity;
 pub mod hash;
+pub mod hostility;
 pub mod impact_sound;
 pub mod impact_spark;
 pub mod integrity;
@@ -71,7 +72,6 @@ pub mod open_objectives;
 pub mod plugin;
 pub mod position_carry;
 pub mod projectile_hooks;
-pub mod relations;
 pub mod render_target;
 pub mod rescue;
 pub mod research;
@@ -142,12 +142,12 @@ pub mod prelude {
         consumable::prelude::*, contact_carry::prelude::*, contact_model::prelude::*,
         cooldown::prelude::*, crafting::prelude::*, damage::prelude::*, encounter::prelude::*,
         freeze::prelude::*, goal::prelude::*, gravity::prelude::*, hash::prelude::*,
-        impact_sound::prelude::*, impact_spark::prelude::*, integrity::prelude::*,
-        interface_features::prelude::*, inventory::prelude::*, jobs::prelude::*, juice::prelude::*,
-        lifetime::prelude::*, markers::prelude::*, market::prelude::*, math::prelude::*,
-        mesh::prelude::*, narrative_accent::prelude::*, objectives::prelude::*,
-        open_objectives::prelude::*, plugin::prelude::*, position_carry::prelude::*,
-        projectile_hooks::prelude::*, relations::prelude::*, render_target::prelude::*,
+        hostility::prelude::*, impact_sound::prelude::*, impact_spark::prelude::*,
+        integrity::prelude::*, interface_features::prelude::*, inventory::prelude::*,
+        jobs::prelude::*, juice::prelude::*, lifetime::prelude::*, markers::prelude::*,
+        market::prelude::*, math::prelude::*, mesh::prelude::*, narrative_accent::prelude::*,
+        objectives::prelude::*, open_objectives::prelude::*, plugin::prelude::*,
+        position_carry::prelude::*, projectile_hooks::prelude::*, render_target::prelude::*,
         rescue::prelude::*, research::prelude::*, role_icon::prelude::*, rounds::prelude::*,
         saved_refs::prelude::*, settings::prelude::*, shake::prelude::*, soft_dot::prelude::*,
         station_fleet::prelude::*, station_visits::prelude::*, trade_profile::prelude::*,

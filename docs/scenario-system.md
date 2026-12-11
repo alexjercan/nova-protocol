@@ -148,8 +148,8 @@ that posts a job board, no civilization and no sector. `GENERATED_WORLD_ONLY`
 `Void` scenario that names a row - as a handler's event, a step's `until`
 gate, a query or an action - is a lint Error, because the handler could never
 run or the action is refused on every run. Today the rows are the four job
-events, `OnStanceChanged`, `OnSectorEntered`, the `scenario.sector` query and
-the `SetStance` and `PostJob` actions.
+events, `OnRelationChanged`, `OnSectorEntered`, the `scenario.sector` query and
+the `SetRelation` and `PostJob` actions.
 
 `nova_world_base::sync_open_world` arms `WorldConfig` from this block and the
 player ship, and disarms it under a `Void` scenario or none. The base bundle's
@@ -458,7 +458,7 @@ at a key before it lights up.
 
 Actions fan out to one submodule per family beside `actions/mod.rs` -
 `audio`, `cinematic`, `flow`, `hold`, `jobs`, `mission`, `sequence`, `ship`,
-`spawn`, `stance`, `timer`, `view` - plus `registry`, which is the macro and the table rather than a family.
+`spawn`, `relation`, `timer`, `view` - plus `registry`, which is the macro and the table rather than a family.
 Adding one is [Extend the scenario engine](guide-extend-scenarios.md).
 
 ### A beat chain keeps its cursor in the engine
@@ -1103,23 +1103,23 @@ board slot posts a `Supply`: `PostJob` and a visit post procurements. Each fires
 that moved the job. A Load restores `Jobs` in place and raises none of the
 gameplay events, so it fires none of these.
 
-`OnStanceChanged` crosses the same way. Every site that steps a civilization's
-table stance raises the gameplay event `StanceChanged(StanceStep)` once per
-step: `record_offence` and `expire_stances` (`nova_world_base/src/stance.rs`),
+`OnRelationChanged` crosses the same way. Every site that steps a civilization's
+table relation raises the gameplay event `RelationChanged(RelationStep)` once per
+step: `record_offence` and `expire_relations` (`nova_world_base/src/relation.rs`),
 the hand-in's merit (`nova_interface/src/jobs.rs`) and the bought Ceasefire
 (`nova_interface/src/factions/ceasefire.rs`). `loader/bridges.rs` observes it and
-fires `OnStanceChanged` with the civilization's id text and both stance names.
-A provocation moves no table stance and a Load restores the table in place, so
+fires `OnRelationChanged` with the civilization's id text and both relation names.
+A provocation moves no table relation and a Load restores the table in place, so
 neither raises it.
 
-`SetStance` crosses the other way, by a request. The seed's draw of a stance
-(`seeded_stance`) lives in `nova_world_base`, above `nova_scenario`, so the
+`SetRelation` crosses the other way, by a request. The seed's draw of a relation
+(`seeded_relation`) lives in `nova_world_base`, above `nova_scenario`, so the
 action cannot write the table. It binds its `body` from the payload, finds
 the body and its `TraderMarket`, refuses `unknown_body` or `no_civilization`
 through `refuse_action`, and raises the gameplay event
-`SetStanceRequest { civilization, stance }`. `apply_stance_request`
-(`nova_world_base/src/stance.rs`) calls `CivilizationStances::set` and raises
-`StanceChanged` when the stance moved, so `OnStanceChanged` fires through the
+`SetRelationRequest { civilization, relation }`. `apply_relation_request`
+(`nova_world_base/src/relation.rs`) calls `CivilizationRelations::set` and raises
+`RelationChanged` when the relation moved, so `OnRelationChanged` fires through the
 same bridge. An action that binds a payload reference joins
 `reads_payload_binding` in `lint/scenario.rs`.
 
@@ -1156,14 +1156,14 @@ completes its held `take_a_job` objective there.
   `OnNeutralized` fires from `nova_gameplay`'s integrity stack, a rock's
   `OnDestroyed` from `objects/asteroid_carve.rs` when its field is exhausted,
   the hold events from `track_ship_inventory_reports` in `trackers.rs`,
-  `OnMined` from `mining.rs`, the job events and `OnStanceChanged` from the
+  `OnMined` from `mining.rs`, the job events and `OnRelationChanged` from the
   observers in `loader/bridges.rs`, and `OnSectorEntered` from `nova_world`'s
   `fire_sector_entered`). An event only a generated world can raise also gets a
   row in `GENERATED_WORLD_ONLY`. A new occurrence below `nova_scenario` pushes a
   `ShipInventoryReport` variant; it does not get a second queue.
 - Action: config struct + `EventAction<NovaEventWorld>` impl in the right
   `actions/` submodule (`audio`/`cinematic`/`flow`/`hold`/`jobs`/`mission`/
-  `sequence`/`ship`/`spawn`/`stance`/`timer`/`view`), plus a row in the `registry::scenario_actions!`
+  `sequence`/`ship`/`spawn`/`relation`/`timer`/`view`), plus a row in the `registry::scenario_actions!`
   table in `actions/mod.rs`. The `EventActionConfig` variant is GENERATED from
   that row - writing one by hand collides with the macro. An action that can
   be impossible at run time checks before it writes and calls `refuse_action`

@@ -1,7 +1,7 @@
 //! The start, and the station berth a fresh or rescued player ship takes.
 //!
 //! New Game picks the station once per seed ([`starting_station`]): the
-//! living station nearest the origin whose civilization's seeded stance is
+//! living station nearest the origin whose civilization's seeded relation is
 //! Ally, of the civilizations in the 3x3x3 lattice block round the origin.
 //! A seed with no such station is refused at generation, before anything
 //! streams; nothing falls back to a Neutral station or to open space. The
@@ -26,7 +26,7 @@ use nova_events::prelude::{EntityId, GeneratedBodyId};
 use nova_events::prelude::{Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
     CivilizationId, ClusterType, GameConsumables, GameItems, GameRecipes, GameResearchTree,
-    GameTradeProfiles, StanceType,
+    GameTradeProfiles, RelationType,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_gameplay::prelude::{SectionInactiveMarker, SectionMarker, StationKeptPort};
@@ -160,7 +160,7 @@ pub fn starting_station(
 ) -> Result<StartingStation, SectorFault> {
     let stations = block_stations(seed, generator, [0, 0, 0], |civilization| {
         civilization.status == CivilizationStatusType::Living
-            && civilization.stance == StanceType::Ally
+            && civilization.relation == RelationType::Ally
     })?;
     nearest_station(stations, Meters3::ZERO)
         .map(|(start, _)| start)
@@ -653,7 +653,7 @@ fn hull_envelopes_round(
 
 #[cfg(test)]
 mod tests {
-    use nova_gameplay::prelude::StanceType;
+    use nova_gameplay::prelude::RelationType;
 
     use super::*;
     use crate::{civilizations::CivilizationStatusType, tests::fixture_world};
@@ -671,7 +671,7 @@ mod tests {
                 for z in span.clone() {
                     let civilization = civilizations.civilization([x, y, z]);
                     if civilization.status == CivilizationStatusType::Living
-                        && civilization.stance == StanceType::Ally
+                        && civilization.relation == RelationType::Ally
                     {
                         allies += 1;
                     }

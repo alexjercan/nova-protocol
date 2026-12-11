@@ -165,7 +165,7 @@ LESSONS = [
     ("world_station_deals", "Hiring ships, buying stations", "still"),
     ("world_station_books", "Running a station", "still"),
     ("world_fleet", "Your fleet", "still"),
-    ("world_stance", "Civilization stance", "still"),
+    ("world_relation", "Civilization relation", "still"),
     ("world_sos", "Calling SOS", "still"),
     ("world_craft", "Crafting", "still"),
     ("world_strip", "Stripping a wreck", "still"),

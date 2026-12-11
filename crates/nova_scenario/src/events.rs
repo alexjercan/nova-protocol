@@ -321,13 +321,13 @@ scenario_events! {
     /// (`step`, `reward_cr`). Once per hand-in; a refused hand-in fires
     /// none. Generated worlds only.
     OnGoalStepHandedIn => OnGoalStepHandedInEvent { label: "On Goal Step Handed In", category: Mission },
-    /// A civilization's stance toward the player moved
+    /// A civilization's relation toward the player moved
     /// (`civilization` = its id text, `from` and `to` = `Ally`, `Neutral` or
     /// `Enemy`). Once per step: an offence's, each neighbour's it reached, a
-    /// merit's, the decay's and a bought ceasefire's, and once per `SetStance` that
+    /// merit's, the decay's and a bought ceasefire's, and once per `SetRelation` that
     /// moved it; a provocation fires none.
     /// Generated worlds only.
-    OnStanceChanged => OnStanceChangedEvent { label: "On Stance Changed", category: World },
+    OnRelationChanged => OnRelationChangedEvent { label: "On Relation Changed", category: World },
     /// The player crossed into another sector of a generated world (`sector`
     /// = the entered sector's id text, `x`, `y`, `z` = its indices, `from` =
     /// the sector left). Once per crossing; the sector a New Game or a Load

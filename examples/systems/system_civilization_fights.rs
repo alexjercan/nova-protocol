@@ -11,14 +11,14 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: two ships of hostile civilizations target each other` | each ship of the Enemy pair carries its civilization's `CivilizationHostility`, reads the other `Hostile` through `ship_relation` while their sides alone read `Neutral`, and takes it as its `AITarget` |
+//! | 1 | `outcome: two ships of hostile civilizations target each other` | each ship of the Enemy pair carries its civilization's `CivilizationHostility`, reads the other `Hostile` through `ship_hostility` while their sides alone read `Neutral`, and takes it as its `AITarget` |
 //! | 2 | `outcome: a hit lands between the hostile pair` | one ship of the Enemy pair takes a hit the other fired (`LastAttacker`) |
 //! | 3 | `outcome: the friendly and the neutral pairs hold their fire` | over the whole run, no ship of the Ally or the Neutral pair takes an `AITarget` or an attributed hit, and each pair reads `Neutral` |
 //! | 4 | `outcome: the civilization fight is recorded` | RECORD: seconds of play from the fixture to each target and to the first hit |
 //!
 //! ONE SUBJECT: who fights whom. The rule is the unit tests in
-//! `nova_gameplay::relations` and the writer's ECS test in
-//! `nova_world_base::stance`.
+//! `nova_gameplay::hostility` and the writer's ECS test in
+//! `nova_world_base::relation`.
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -37,7 +37,7 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 #[cfg(feature = "debug")]
-use civilization_void::{relation_between, ships, FightLog, PAIR_LABELS, SHIP_IDS};
+use civilization_void::{hostility_between, ships, FightLog, PAIR_LABELS, SHIP_IDS};
 use clap::Parser;
 use nova_protocol::prelude::*;
 
@@ -100,13 +100,13 @@ fn assert_the_targets(world: &mut World) {
         );
     }
     assert_eq!(
-        relation(world.get::<Allegiance>(a), world.get::<Allegiance>(b)),
-        Relation::Neutral,
+        hostility(world.get::<Allegiance>(a), world.get::<Allegiance>(b)),
+        HostilityType::Neutral,
         "civilization fights: the sides alone make no fight"
     );
     assert_eq!(
-        relation_between(world, a, b),
-        Relation::Hostile,
+        hostility_between(world, a, b),
+        HostilityType::Hostile,
         "civilization fights: the Enemy edge makes the pair hostile"
     );
     let target = |root| world.get::<AITarget>(root).and_then(|target| target.0);
@@ -155,8 +155,8 @@ fn assert_the_calm_pairs(world: &mut World) {
             "civilization fights: the writer gave the {label} pair its civilizations"
         );
         assert_eq!(
-            relation_between(world, a, b),
-            Relation::Neutral,
+            hostility_between(world, a, b),
+            HostilityType::Neutral,
             "civilization fights: the {label} pair reads Neutral"
         );
     }

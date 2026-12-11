@@ -34,7 +34,7 @@
 //! | 1 | grace | the raider holds its passive routine while `AIEngageGrace` runs, then engages once it finishes |
 //! | 2 | patrol hold | the picket arrives at a waypoint, holds (`AIPatrolRoute.hold` is `Some`), then advances |
 //! | 3 | calm dock | the player's admitted request to the trader docks, then releases |
-//! | 4 | retaliation | hitting the picket sets its `RetaliationTarget`, makes `ship_relation` read Hostile, paints its HUD triangle threat red while its side stays Neutral, and, set port to port, its dock request is refused |
+//! | 4 | retaliation | hitting the picket sets its `RetaliationTarget`, makes `ship_hostility` read Hostile, paints its HUD triangle threat red while its side stays Neutral, and, set port to port, its dock request is refused |
 //! | 5 | calm bystander | the warden, Neutral like the picket, answers nobody and does not engage while the picket answers the player |
 //! | 6 | newest shooter | a hit from the hulk replaces the player as the picket's target; the warden stays calm |
 //! | 7 | leash | the hulk leaving the picket's territory clears the target and returns the picket to a passive routine |
@@ -760,17 +760,17 @@ fn answering(world: &World, ship: Entity) -> Option<Entity> {
         .and_then(|target| target.0)
 }
 
-/// `ship_relation` between two staged hulls, read the way the AI and HUD read
+/// `ship_hostility` between two staged hulls, read the way the AI and HUD read
 /// it.
 #[cfg(feature = "debug")]
-fn relation_between(world: &World, a: Entity, b: Entity) -> Relation {
-    let party = |entity| RelationParty {
+fn hostility_between(world: &World, a: Entity, b: Entity) -> HostilityType {
+    let party = |entity| HostilityParty {
         entity,
         allegiance: world.get::<Allegiance>(entity),
         retaliation: world.get::<RetaliationTarget>(entity),
         civilization: world.get::<CivilizationHostility>(entity),
     };
-    ship_relation(party(a), party(b))
+    ship_hostility(party(a), party(b))
 }
 
 /// The painted colour of `ship`'s HUD allegiance triangle, if it has one.
@@ -1285,11 +1285,11 @@ fn assert_warden_calm(world: &World, beat: &str) {
         !engages(state),
         "world_encounters: {beat}: the warden is engaging ({state:?})"
     );
-    let relation = relation_between(world, player, warden);
+    let hostility = hostility_between(world, player, warden);
     assert_eq!(
-        relation,
-        Relation::Neutral,
-        "world_encounters: {beat}: ship_relation(player, warden) is {relation:?}"
+        hostility,
+        HostilityType::Neutral,
+        "world_encounters: {beat}: ship_hostility(player, warden) is {hostility:?}"
     );
 }
 
@@ -1403,17 +1403,17 @@ fn record_calm_dock_beat(world: &mut World) {
 fn assert_retaliation_hostile_then_request_dock(world: &mut World) {
     let player = hull(world, PLAYER_ID);
     let picket = hull(world, PICKET_ID);
-    let relation = relation_between(world, player, picket);
+    let hostility = hostility_between(world, player, picket);
     assert_eq!(
-        relation,
-        Relation::Hostile,
-        "world_encounters: beat 4: ship_relation(player, picket) is {relation:?}, not Hostile"
+        hostility,
+        HostilityType::Hostile,
+        "world_encounters: beat 4: ship_hostility(player, picket) is {hostility:?}, not Hostile"
     );
     assert!(
         !dock_admits(world, player, picket),
         "world_encounters: beat 4: DockAdmission admits the player to a picket answering it"
     );
-    info!("encounters: ship_relation(player, picket) reads {relation:?} after the hit; DockAdmission refuses the player");
+    info!("encounters: ship_hostility(player, picket) reads {hostility:?} after the hit; DockAdmission refuses the player");
     assert_aligned_dock_refused(world, picket, "beat 4");
 }
 
@@ -1439,7 +1439,7 @@ fn record_retaliation_beat(world: &mut World) {
     probe_marker(
         world,
         "outcome: an armed Neutral ship retaliates and refuses the shooter a dock",
-        serde_json::json!({ "retaliation_target": format!("{player:?}"), "relation": "Hostile", "marker": "threat", "dock_refused": true }),
+        serde_json::json!({ "retaliation_target": format!("{player:?}"), "hostility": "Hostile", "marker": "threat", "dock_refused": true }),
     );
     capture(world, &retaliation_shot(), picket);
 }
@@ -1503,17 +1503,17 @@ fn record_leash_beat(world: &mut World) {
         "world_encounters: beat 7: the hulk is {beyond_m:.0} m from the leash centre, inside its {radius_m:.0} m"
     );
     let state = behavior(world, picket);
-    let relation = relation_between(world, player, picket);
+    let hostility = hostility_between(world, player, picket);
     assert_eq!(
-        relation,
-        Relation::Neutral,
-        "world_encounters: beat 7: ship_relation(player, picket) is {relation:?} after the release"
+        hostility,
+        HostilityType::Neutral,
+        "world_encounters: beat 7: ship_hostility(player, picket) is {hostility:?} after the release"
     );
     info!("encounters: PASS leash: the hulk stands {beyond_m:.0} m from the picket's leash centre (radius {radius_m:.0} m); the picket answers nobody and returned to {state:?}");
     probe_marker(
         world,
         "outcome: a target leaving the territory ends a Neutral ship's retaliation",
-        serde_json::json!({ "state": format!("{state:?}"), "relation_to_player": format!("{relation:?}") }),
+        serde_json::json!({ "state": format!("{state:?}"), "hostility_to_player": format!("{hostility:?}") }),
     );
     capture(world, &leash_shot(), picket);
 }
@@ -1590,11 +1590,11 @@ fn record_ally_engages_beat(world: &mut World) {
             .count()
     };
     let (escort_hits, marauder_hits) = (count(escort, marauder), count(marauder, escort));
-    let relation = relation_between(world, player, escort);
+    let hostility = hostility_between(world, player, escort);
     assert_eq!(
-        relation,
-        Relation::Own,
-        "world_encounters: beat 9: ship_relation(player, escort) is {relation:?}"
+        hostility,
+        HostilityType::Own,
+        "world_encounters: beat 9: ship_hostility(player, escort) is {hostility:?}"
     );
     info!("encounters: PASS ally engages: the escort and the marauder target each other and engage; fired-round hit events at the root escort->marauder {escort_hits}, marauder->escort {marauder_hits}; rounds in flight escort {escort_rounds}, marauder {marauder_rounds}");
     probe_marker(
@@ -1628,11 +1628,11 @@ fn record_ally_stays_allied_beat(world: &mut World) {
         None,
         "world_encounters: beat 10: the escort answers a ship after the player hit it"
     );
-    let relation = relation_between(world, player, escort);
+    let hostility = hostility_between(world, player, escort);
     assert_eq!(
-        relation,
-        Relation::Own,
-        "world_encounters: beat 10: ship_relation(player, escort) is {relation:?} after the hit"
+        hostility,
+        HostilityType::Own,
+        "world_encounters: beat 10: ship_hostility(player, escort) is {hostility:?} after the hit"
     );
     assert_eq!(
         world.get::<Allegiance>(escort),
@@ -1640,12 +1640,12 @@ fn record_ally_stays_allied_beat(world: &mut World) {
         "world_encounters: beat 10: the escort changed side"
     );
     let marauder_neutralized = world.get::<NeutralizedMarker>(marauder).is_some();
-    info!("encounters: PASS ally stays allied: after the player's mid-fight hit the escort answers nobody, kept the marauder as its target through an exchange of fire, and reads {relation:?}; marauder neutralized: {marauder_neutralized}");
+    info!("encounters: PASS ally stays allied: after the player's mid-fight hit the escort answers nobody, kept the marauder as its target through an exchange of fire, and reads {hostility:?}; marauder neutralized: {marauder_neutralized}");
     probe_marker(
         world,
         "outcome: a Player-aligned ship hit by the player stays allied",
         serde_json::json!({
-            "relation": format!("{relation:?}"),
+            "hostility": format!("{hostility:?}"),
             "kept_marauder_target": true,
             "marauder_neutralized": marauder_neutralized,
         }),

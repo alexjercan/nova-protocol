@@ -749,11 +749,11 @@ pub fn warm_to_ally(world: &mut World, station: Entity, label: &str) {
         .unwrap_or_else(|| panic!("{label}: the chosen station prices goods"))
         .civilization;
     let now = world.resource::<WorldClock>().play_seconds;
-    let seeded = seeded_stance(&civ);
-    let mut stances = world.resource_mut::<CivilizationStances>();
+    let seeded = seeded_relation(&civ);
+    let mut relations = world.resource_mut::<CivilizationRelations>();
     let mut merits = 0;
-    while stances.effective(&civ, seeded, now) != StanceType::Ally {
-        record_merit(&mut stances, civ, now);
+    while relations.effective(&civ, seeded, now) != RelationType::Ally {
+        record_merit(&mut relations, civ, now);
         merits += 1;
         assert!(
             merits <= 2 * MERIT_STEP,

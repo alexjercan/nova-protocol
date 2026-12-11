@@ -55,7 +55,7 @@
 //! ([`PlayerResearch::fault`]) or a settle clock past the saved play clock,
 //! the
 //! [`WorldClock`], the play time every frozen body's stamp and every
-//! posting reads against, the player's [`CivilizationStances`], refused when
+//! posting reads against, the player's [`CivilizationRelations`], refused when
 //! a stamp is ahead of that clock, and the role goal's [`GoalRecord`],
 //! refused when it pays more steps than the role's goal has or a step is
 //! stamped out of order or ahead of the clock.
@@ -72,7 +72,7 @@ use bevy_rand::prelude::WyRand;
 use nova_assets::{prelude::LoadedSectionPacks, storage::write_atomic};
 use nova_events::prelude::{EntityId, GeneratedBodyId, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    kg_text, ship_recipes, CargoCanisterRuntimeId, Chart, CivilizationStances, ClusterType,
+    kg_text, ship_recipes, CargoCanisterRuntimeId, Chart, CivilizationRelations, ClusterType,
     Encounters, GameConsumables, GameEncounters, GameItems, GameRecipes, GameResearchTree,
     GameTradeProfiles, GoalRecord, ItemDesignId, JobPostings, JobSourceType, Jobs, MineOreType,
     PlayerResearch, RecipeDesignId, ResearchNodeDesignId, RunCheats, SavedBodyRef, SavedOwner,
@@ -363,7 +363,7 @@ pub struct WorldSaveState {
     /// Every combat transient in flight in the window.
     pub transients: Vec<FrozenTransient>,
     /// What every live ship in the window was fighting: an AI ship's picks
-    /// and stance, each turret's defence pick and target track.
+    /// and relation, each turret's defence pick and target track.
     pub combat: Vec<SavedShipCombat>,
     /// The Dock and Mine helm orders the window's own ships fly: a station
     /// worker's run, a visitor's Dock.
@@ -403,9 +403,9 @@ pub struct WorldSaveState {
     /// has seen. Every frozen body's `frozen_at`, every posting's stamp and
     /// every visit's bind reads against it.
     pub clock: WorldClock,
-    /// The player's table of civilization stances: every civilization whose
-    /// standing differs from the seed or has something pending.
-    pub stances: CivilizationStances,
+    /// The player's table of civilization relations: every civilization whose
+    /// relation differs from the seed or has something pending.
+    pub relations: CivilizationRelations,
     /// The start role's goal: the clock reading of each paid step.
     pub goal: GoalRecord,
     /// The allied station the player started docked at: the one board that
@@ -827,7 +827,7 @@ fn read_state(
         .and_then(|()| check_saved_markets(&state, profiles))
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     state
-        .stances
+        .relations
         .validate(state.clock.play_seconds)
         .map_err(|fault| WorldRefusal::Unreadable(format!("{state_name}: {fault}")))?;
     // `read_header` refused a role the catalog does not hold.
@@ -984,7 +984,7 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
         &interface::SavedInterfaceReferents {
             body: &picked,
             ledgers: &state.ledgers,
-            stances: &state.stances,
+            relations: &state.relations,
         },
     )
 }

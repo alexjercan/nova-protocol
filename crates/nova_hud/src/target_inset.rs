@@ -240,14 +240,14 @@ pub struct LockLines {
 
 impl LockLines {
     /// Whether the lines take the threat look: a combat lock on a hostile,
-    /// neutralized or not.
+    /// alive or a wreck.
     pub fn threat(&self) -> bool {
         self.slot == InsetSlotType::Combat
             && matches!(
                 self.status,
                 Some(
-                    LockStatusType::Relation(Relation::Hostile)
-                        | LockStatusType::Neutralized(Relation::Hostile)
+                    LockStatusType::Hostility(HostilityType::Hostile)
+                        | LockStatusType::Wreck(Some(HostilityType::Hostile))
                 )
             )
     }
@@ -256,19 +256,18 @@ impl LockLines {
 /// The short status on line 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
 pub enum LockStatusType {
-    /// A live ship, by its relation to you.
-    Relation(Relation),
-    /// A neutralized ship. Keeps its relation's tone: neutralization is
-    /// combat state, not a side.
-    Neutralized(Relation),
+    /// A live ship, by its hostility to you.
+    Hostility(HostilityType),
     /// A ship or a station you own.
     Owned,
     /// A living station you do not own.
     Station,
     /// A nav beacon.
     Beacon,
-    /// A dead hull: a neutralized or derelict ship or station.
-    Wreck,
+    /// A dead hull: a neutralized or derelict ship or station. A combat lock
+    /// keeps the hull's hostility for its tone: death is combat state, not a
+    /// side.
+    Wreck(Option<HostilityType>),
     /// An asteroid.
     Rock,
     /// A planet.
@@ -279,14 +278,13 @@ impl LockStatusType {
     /// The word line 1 shows.
     pub fn word(self) -> &'static str {
         match self {
-            Self::Relation(Relation::Hostile) => "HOSTILE",
-            Self::Relation(Relation::Neutral) => "NEUTRAL",
-            Self::Relation(Relation::Own) => "OWN",
-            Self::Neutralized(_) => "NEUTRALIZED",
+            Self::Hostility(HostilityType::Hostile) => "ENEMY",
+            Self::Hostility(HostilityType::Neutral) => "NEUTRAL",
+            Self::Hostility(HostilityType::Own) => "OWN",
             Self::Owned => "OWNED",
             Self::Station => "STATION",
             Self::Beacon => "BEACON",
-            Self::Wreck => "WRECK",
+            Self::Wreck(_) => "WRECK",
             Self::Rock => "ROCK",
             Self::Planet => "PLANET",
         }
@@ -295,13 +293,13 @@ impl LockStatusType {
     /// The theme colour the word takes.
     pub fn tone(self) -> UiColorType {
         match self {
-            Self::Relation(relation) | Self::Neutralized(relation) => match relation {
-                Relation::Hostile => UiColorType::Danger,
-                Relation::Own => UiColorType::Nominal,
-                Relation::Neutral => UiColorType::TextSecondary,
+            Self::Hostility(hostility) | Self::Wreck(Some(hostility)) => match hostility {
+                HostilityType::Hostile => UiColorType::Danger,
+                HostilityType::Own => UiColorType::Nominal,
+                HostilityType::Neutral => UiColorType::TextSecondary,
             },
             Self::Owned => UiColorType::Nav,
-            Self::Station | Self::Beacon | Self::Wreck | Self::Rock | Self::Planet => {
+            Self::Station | Self::Beacon | Self::Wreck(None) | Self::Rock | Self::Planet => {
                 UiColorType::TextSecondary
             }
         }
@@ -337,8 +335,8 @@ impl LockTimerType {
     }
 }
 
-/// Brief confirmation shown over the inset when its locked target becomes a
-/// neutralized wreck.
+/// Brief `WRECK` confirmation shown over the inset when its locked target is
+/// neutralized.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct TargetInsetNeutralizedFlashMarker {
     /// Seconds left before the confirmation hides.
@@ -605,7 +603,7 @@ pub fn target_inset_hud(image: Handle<Image>) -> impl Bundle {
             (
                 Name::new("InsetNeutralizedFlash"),
                 TargetInsetNeutralizedFlashMarker { remaining: 0.0 },
-                Text::new("NEUTRALIZED"),
+                Text::new("WRECK"),
                 TextFont::from_font_size(nova_ui::hud::CHIP_FONT),
                 UiText,
                 TextColor(Color::NONE),
@@ -889,7 +887,7 @@ fn inset_camera_bundle(image: Handle<Image>, pose: Transform) -> impl Bundle {
 /// The lock slot the inset shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Reflect)]
 pub enum InsetSlotType {
-    /// The [`CombatLock`]: relation, neutralization and the kill cam.
+    /// The [`CombatLock`]: hostility, neutralization and the kill cam.
     Combat,
     /// The [`TravelLock`]: quiet details only.
     Travel,
@@ -1237,8 +1235,6 @@ pub struct LockKind {
     pub owned: bool,
     /// Neutralized or derelict.
     pub dead: bool,
-    /// Neutralized in combat (a live hull that lost its fight).
-    pub neutralized: bool,
     /// A nav beacon.
     pub beacon: bool,
     /// An asteroid.
@@ -1247,24 +1243,24 @@ pub struct LockKind {
     pub planet: bool,
 }
 
-/// The status word for a target of `kind` at `relation` in lock `slot`.
-/// A combat lock on a ship reads its relation, or NEUTRALIZED in that
-/// relation's tone. Every other lock reads what the body is: a wreck first,
-/// then owned, a station, a beacon, a ship's relation, a rock or a planet.
+/// The status word for a target of `kind` at `hostility` in lock `slot`.
+/// A combat lock on a ship reads its hostility, or WRECK in that hostility's
+/// tone. Every other lock reads what the body is: a wreck first, then owned,
+/// a station, a beacon, a ship's hostility, a rock or a planet.
 pub fn lock_status(
     slot: InsetSlotType,
     kind: LockKind,
-    relation: Relation,
+    hostility: HostilityType,
 ) -> Option<LockStatusType> {
     if slot == InsetSlotType::Combat && kind.ship {
-        return Some(if kind.neutralized {
-            LockStatusType::Neutralized(relation)
+        return Some(if kind.dead {
+            LockStatusType::Wreck(Some(hostility))
         } else {
-            LockStatusType::Relation(relation)
+            LockStatusType::Hostility(hostility)
         });
     }
     if kind.dead && (kind.ship || kind.station) {
-        Some(LockStatusType::Wreck)
+        Some(LockStatusType::Wreck(None))
     } else if kind.owned {
         Some(LockStatusType::Owned)
     } else if kind.station {
@@ -1272,7 +1268,7 @@ pub fn lock_status(
     } else if kind.beacon {
         Some(LockStatusType::Beacon)
     } else if kind.ship {
-        Some(LockStatusType::Relation(relation))
+        Some(LockStatusType::Hostility(hostility))
     } else if kind.rock {
         Some(LockStatusType::Rock)
     } else if kind.planet {
@@ -1339,14 +1335,14 @@ fn drive_lock_lines(
             let item = q_target.get(target).ok()?;
             // The player's ship flies no civilization, so a civilization
             // edge never decides a pair with it.
-            let relation = ship_relation(
-                RelationParty {
+            let hostility = ship_hostility(
+                HostilityParty {
                     entity: player,
                     allegiance: player_allegiance,
                     retaliation: None,
                     civilization: None,
                 },
-                RelationParty {
+                HostilityParty {
                     entity: target,
                     allegiance: item.allegiance,
                     retaliation: item.retaliation,
@@ -1359,7 +1355,6 @@ fn drive_lock_lines(
                 station: item.station,
                 owned: item.owned_station || item.owned_ship || item.fleet,
                 dead: item.neutralized || item.derelict,
-                neutralized: item.neutralized,
                 beacon: item.beacon,
                 rock: type_name == Some(ASTEROID_TYPE_NAME),
                 planet: type_name == Some(PLANET_TYPE_NAME),
@@ -1376,7 +1371,7 @@ fn drive_lock_lines(
                 slot,
                 target,
                 name: item.name.map(ToString::to_string),
-                status: lock_status(slot, kind, relation),
+                status: lock_status(slot, kind, hostility),
                 hull: item.health.and_then(hull_share),
                 range: ship_pos.distance(target_pos),
                 closing,
@@ -1708,7 +1703,7 @@ mod tests {
         LockLines {
             slot: InsetSlotType::Combat,
             name: "RAIDER 1".to_string(),
-            status: Some(LockStatusType::Neutralized(Relation::Hostile)),
+            status: Some(LockStatusType::Wreck(Some(HostilityType::Hostile))),
             hull: Some(0.4),
             range: "12.50 km".to_string(),
             closing: Some("+100.0 m/s".to_string()),
@@ -1777,7 +1772,7 @@ mod tests {
             slot,
             target,
             name: Some("RAIDER".to_string()),
-            status: Some(LockStatusType::Relation(Relation::Hostile)),
+            status: Some(LockStatusType::Hostility(HostilityType::Hostile)),
             hull: Some(0.75),
             range: 150.0,
             closing: Some(4.2),
@@ -1794,7 +1789,7 @@ mod tests {
             LockLines {
                 slot: InsetSlotType::Combat,
                 name: "RAIDER".to_string(),
-                status: Some(LockStatusType::Relation(Relation::Hostile)),
+                status: Some(LockStatusType::Hostility(HostilityType::Hostile)),
                 hull: Some(0.75),
                 range: "1.50 km".to_string(),
                 closing: Some("+42.0 m/s".to_string()),
@@ -1872,30 +1867,26 @@ mod tests {
             ..default()
         };
         assert_eq!(
-            lock_status(Combat, ship, Relation::Hostile),
-            Some(LockStatusType::Relation(Relation::Hostile))
+            lock_status(Combat, ship, HostilityType::Hostile),
+            Some(LockStatusType::Hostility(HostilityType::Hostile))
         );
         assert_eq!(
             lock_status(
                 Combat,
-                LockKind {
-                    neutralized: true,
-                    dead: true,
-                    ..ship
-                },
-                Relation::Hostile
+                LockKind { dead: true, ..ship },
+                HostilityType::Hostile
             ),
-            Some(LockStatusType::Neutralized(Relation::Hostile)),
-            "a combat lock on a neutralized ship keeps its side's tone"
+            Some(LockStatusType::Wreck(Some(HostilityType::Hostile))),
+            "a combat lock on a dead hull keeps its side's tone"
         );
-        let travel = |kind: LockKind| lock_status(Travel, kind, Relation::Neutral);
+        let travel = |kind: LockKind| lock_status(Travel, kind, HostilityType::Neutral);
         assert_eq!(
             travel(LockKind {
                 dead: true,
                 owned: true,
                 ..ship
             }),
-            Some(LockStatusType::Wreck),
+            Some(LockStatusType::Wreck(None)),
             "a dead hull is a wreck before it is yours"
         );
         assert_eq!(
@@ -1922,7 +1913,7 @@ mod tests {
         );
         assert_eq!(
             travel(ship),
-            Some(LockStatusType::Relation(Relation::Neutral))
+            Some(LockStatusType::Hostility(HostilityType::Neutral))
         );
         assert_eq!(
             travel(LockKind {
@@ -1938,7 +1929,7 @@ mod tests {
                     rock: true,
                     ..default()
                 },
-                Relation::Neutral
+                HostilityType::Neutral
             ),
             Some(LockStatusType::Rock),
             "a combat lock on a rock reads ROCK"
@@ -2012,10 +2003,7 @@ mod tests {
             nova_ui::hud::ChipTone::Threat.text(&theme),
             "a hostile combat lock names in the threat ink"
         );
-        assert_eq!(
-            text(&mut world, TargetInsetLockPartType::Status),
-            "NEUTRALIZED"
-        );
+        assert_eq!(text(&mut world, TargetInsetLockPartType::Status), "WRECK");
         assert_eq!(
             ink(&mut world, TargetInsetLockPartType::Status),
             theme.color(UiColorType::Danger)
@@ -2699,7 +2687,7 @@ mod tests {
             Some(LockLines {
                 slot: InsetSlotType::Combat,
                 name: "SCAVENGER".to_string(),
-                status: Some(LockStatusType::Relation(Relation::Hostile)),
+                status: Some(LockStatusType::Hostility(HostilityType::Hostile)),
                 hull: Some(0.25),
                 range: "1.00 km".to_string(),
                 closing: None,
@@ -2711,8 +2699,17 @@ mod tests {
         world.entity_mut(target).insert(NeutralizedMarker);
         assert_eq!(
             lines(&mut world).and_then(|lines| lines.status),
-            Some(LockStatusType::Neutralized(Relation::Hostile)),
+            Some(LockStatusType::Wreck(Some(HostilityType::Hostile))),
             "neutralization is combat state, not allegiance"
+        );
+        world
+            .entity_mut(target)
+            .remove::<NeutralizedMarker>()
+            .insert(DerelictShipMarker);
+        assert_eq!(
+            lines(&mut world).and_then(|lines| lines.status),
+            Some(LockStatusType::Wreck(Some(HostilityType::Hostile))),
+            "a derelict reads the same word as a neutralized ship"
         );
         assert_eq!(
             world.entity(player).get::<CombatLock>().unwrap().0,

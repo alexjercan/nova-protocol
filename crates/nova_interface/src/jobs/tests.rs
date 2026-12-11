@@ -63,7 +63,7 @@ fn jobs_app() -> App {
     app.init_resource::<Jobs>();
     app.init_resource::<JobPostings>();
     app.init_resource::<WorldClock>();
-    app.init_resource::<CivilizationStances>();
+    app.init_resource::<CivilizationRelations>();
     app.add_message::<JobAcceptCommand>();
     app.add_message::<JobHandInCommand>();
     app.add_message::<JobDropCommand>();
@@ -75,7 +75,7 @@ fn jobs_app() -> App {
     app
 }
 
-/// A living civilization whose seeded stance is Neutral: one step up is
+/// A living civilization whose seeded relation is Neutral: one step up is
 /// Ally.
 fn neutral_civilization() -> CivilizationId {
     for seed in 0..64u32 {
@@ -85,7 +85,7 @@ fn neutral_civilization() -> CivilizationId {
                 for z in -2..=2i32 {
                     let civilization = field.civilization([x, y, z]);
                     if civilization.status == CivilizationStatusType::Living
-                        && civilization.stance == StanceType::Neutral
+                        && civilization.relation == RelationType::Neutral
                     {
                         return civilization.id;
                     }
@@ -117,10 +117,10 @@ fn hand_in_fixture(app: &mut App, civilization: CivilizationId) -> (Entity, Job)
     };
     let world = app.world_mut();
     world.resource_mut::<Jobs>().accept(job.clone());
-    let mut stances = world.resource_mut::<CivilizationStances>();
+    let mut relations = world.resource_mut::<CivilizationRelations>();
     for _ in 1..MERIT_STEP {
         assert_eq!(
-            record_merit(&mut stances, civilization, 0.0),
+            record_merit(&mut relations, civilization, 0.0),
             None,
             "the fixture stops one merit short of a step"
         );
@@ -694,17 +694,17 @@ fn an_accept_command_for_a_job_the_hull_cannot_do_is_refused() {
 }
 
 /// The hand-in that takes a civilization's third merit raises one
-/// `StanceChanged` with its step up.
+/// `RelationChanged` with its step up.
 #[test]
-fn a_hand_in_that_steps_a_stance_raises_one_stance_changed() {
+fn a_hand_in_that_steps_a_relation_raises_one_relation_changed() {
     #[derive(Resource, Default)]
-    struct StanceSteps(Vec<StanceStep>);
+    struct RelationSteps(Vec<RelationStep>);
 
     let civilization = neutral_civilization();
     let mut app = jobs_app();
-    app.init_resource::<StanceSteps>();
+    app.init_resource::<RelationSteps>();
     app.add_observer(
-        |changed: On<StanceChanged>, mut steps: ResMut<StanceSteps>| {
+        |changed: On<RelationChanged>, mut steps: ResMut<RelationSteps>| {
             steps.0.push(changed.0);
         },
     );
@@ -715,11 +715,11 @@ fn a_hand_in_that_steps_a_stance_raises_one_stance_changed() {
     app.update();
     app.update();
     assert_eq!(
-        app.world().resource::<StanceSteps>().0,
-        [StanceStep {
+        app.world().resource::<RelationSteps>().0,
+        [RelationStep {
             civilization,
-            from: StanceType::Neutral,
-            to: StanceType::Ally,
+            from: RelationType::Neutral,
+            to: RelationType::Ally,
         }]
     );
 }

@@ -652,7 +652,7 @@ impl MusicShipFacts<'_, '_> {
         };
         // The player's ship flies no civilization, so a civilization edge
         // never decides a pair with it.
-        let us = RelationParty {
+        let us = HostilityParty {
             entity: player,
             allegiance: mine,
             retaliation: None,
@@ -662,7 +662,7 @@ impl MusicShipFacts<'_, '_> {
             .q_lockers
             .iter()
             .any(|(entity, lock, theirs, answering)| {
-                let them = RelationParty {
+                let them = HostilityParty {
                     entity,
                     allegiance: theirs,
                     retaliation: answering,
@@ -674,7 +674,7 @@ impl MusicShipFacts<'_, '_> {
             .q_hunters
             .iter()
             .any(|(entity, target, state, theirs, answering)| {
-                let them = RelationParty {
+                let them = HostilityParty {
                     entity,
                     allegiance: theirs,
                     retaliation: answering,
@@ -682,7 +682,7 @@ impl MusicShipFacts<'_, '_> {
                 };
                 target.0 == Some(player)
                     && state.engages()
-                    && ship_relation(them, us) == Relation::Hostile
+                    && ship_hostility(them, us) == HostilityType::Hostile
             });
         let at_station =
             docked.is_some_and(|docked| self.q_station_docks.contains(docked.connection));
@@ -784,7 +784,7 @@ pub fn direct_music(
 }
 
 /// Note a combat hit: weapon fire between the player's ship and a ship
-/// hostile to it, either way. Hostile is [`ship_relation`], the rule the AI's
+/// hostile to it, either way. Hostile is [`ship_hostility`], the rule the AI's
 /// under-fire memory and the threat signal read, so a civilization the
 /// player turned Enemy or a Neutral answering the player counts, and a
 /// Neutral, a friend or the player's own fleet does not. A ram or a scrape
@@ -800,7 +800,7 @@ pub fn hear_music_hits(
     q_allegiance: Query<&Allegiance>,
     q_parent: Query<&ChildOf>,
     q_ship_root: Query<(), With<SpaceshipRootMarker>>,
-    q_terms: Query<RelationTerms>,
+    q_terms: Query<HostilityTerms>,
     q_player: Query<(), With<PlayerSpaceshipMarker>>,
     mut hits: ResMut<MusicHits>,
 ) {
@@ -827,7 +827,7 @@ pub fn hear_music_hits(
     }
     let them = ship_party(shooter, attacker.allegiance.as_ref(), &q_terms);
     let us = ship_party(victim, q_allegiance.get(victim).ok(), &q_terms);
-    if ship_relation(them, us) == Relation::Hostile {
+    if ship_hostility(them, us) == HostilityType::Hostile {
         hits.0 = true;
     }
 }

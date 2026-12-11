@@ -728,10 +728,10 @@ export function hudElements(s: HudSituationsModel): HudElementState[] {
     ];
 }
 
-// The three-state relation model (crates/nova_gameplay/src/relations.rs:53-61).
+// The three-state hostility model (crates/nova_gameplay/src/hostility.rs `hostility`).
 // "none" = a body with no allegiance at all (asteroids, debris).
 export type Side = "player" | "enemy" | "neutral" | "none";
-export function relation(a: Side, b: Side): "own" | "hostile" | "neutral" {
+export function hostility(a: Side, b: Side): "own" | "hostile" | "neutral" {
     const combatant = (s: Side): boolean => s === "player" || s === "enemy";
     if (!combatant(a) || !combatant(b)) return "neutral";
     return a === b ? "own" : "hostile";
@@ -5066,7 +5066,7 @@ function initLockSweep(host: HTMLElement): void {
             "sweep picks the nearest body under the screen centre - the " +
             "first hull the centre ray meets, or a body within the pick - " +
             "and holds a candidate in a circle twice as wide. A lock never times out; in game it also drops " +
-            "when the target dies, leaves range, turns non-hostile or goes " +
+            "when the target dies, leaves range, stops being an Enemy or goes " +
             "behind cover, which the trainer leaves out."
     );
 
@@ -5078,11 +5078,34 @@ function initLockSweep(host: HTMLElement): void {
     paint();
 }
 
-// ---- relation-matrix ------------------------------------------------------
+// ---- allegiance-matrix ----------------------------------------------------
 
 // The whole faction model in one grid: pick any pair of sides and read the
 // relation, the marker tint and what combat does with it.
-function initRelationMatrix(host: HTMLElement): void {
+interface AllegianceMatrixWords {
+    title: string;
+    hostile: string;
+    hostiles: string;
+}
+
+const CURRENT_MATRIX_WORDS: AllegianceMatrixWords = {
+    title: "Allegiance matrix",
+    hostile: "ENEMY",
+    hostiles: "enemies",
+};
+
+// ARCHIVE ONLY: the words the v0.16.0 news page shipped with. No current page
+// mounts them.
+const RELATION_MATRIX_0160_WORDS: AllegianceMatrixWords = {
+    title: "Relation matrix",
+    hostile: "HOSTILE",
+    hostiles: "hostiles",
+};
+
+function initAllegianceMatrix(
+    host: HTMLElement,
+    words: AllegianceMatrixWords
+): void {
     const SIDES: { key: Side; label: string }[] = [
         { key: "player", label: "PLAYER" },
         { key: "enemy", label: "ENEMY" },
@@ -5091,8 +5114,8 @@ function initRelationMatrix(host: HTMLElement): void {
     ];
     header(
         host,
-        "Relation matrix",
-        "Any two things resolve to one of three relations: OWN, HOSTILE " +
+        words.title,
+        `Any two things resolve to one of three relations: OWN, ${words.hostile} ` +
             "or NEUTRAL. Only the combatant sides relate strongly - " +
             "anything Neutral or unmarked (asteroids, debris, salvage) " +
             "resolves NEUTRAL, even against itself. Pick a pair."
@@ -5109,10 +5132,11 @@ function initRelationMatrix(host: HTMLElement): void {
         matrix.appendChild(el("span", "widget__mhead", rowSide.label));
         const row: HTMLButtonElement[] = [];
         SIDES.forEach((colSide, c) => {
-            const rel = relation(rowSide.key, colSide.key);
+            const rel = hostility(rowSide.key, colSide.key);
             const cell = el("button", `widget__mcell is-${rel}`);
             cell.type = "button";
-            cell.textContent = rel.toUpperCase();
+            cell.textContent =
+                rel === "hostile" ? words.hostile : rel.toUpperCase();
             cell.addEventListener("click", () => {
                 selected = [r, c];
                 update();
@@ -5132,7 +5156,7 @@ function initRelationMatrix(host: HTMLElement): void {
         );
         const a = SIDES[r];
         const b = SIDES[c];
-        const rel = relation(a.key, b.key);
+        const rel = hostility(a.key, b.key);
         if (rel === "own") {
             readout.textContent =
                 `${a.label} vs ${b.label}: OWN - the same combatant side. ` +
@@ -5141,7 +5165,7 @@ function initRelationMatrix(host: HTMLElement): void {
                 "and never tempts your point defense.";
         } else if (rel === "hostile") {
             readout.textContent =
-                `${a.label} vs ${b.label}: HOSTILE - valid targets for each ` +
+                `${a.label} vs ${b.label}: ${words.hostile} - valid targets for each ` +
                 "other. This is what AI acquisition hunts, what raises an " +
                 "enemy's weapons, and what the HUD paints threat-red.";
         } else {
@@ -5159,7 +5183,7 @@ function initRelationMatrix(host: HTMLElement): void {
         "widget__note",
         "The marker triangle over a ship wears the relation palette: ally " +
             "green for your side (AI wingmen included), threat red for " +
-            "hostiles, light steel for neutral or unmarked. The viewfinder " +
+            `${words.hostiles}, light steel for neutral or unmarked. The viewfinder ` +
             "caption carries the same relation as text."
     );
 
@@ -13466,32 +13490,32 @@ function initPriceFactors(host: HTMLElement): void {
     update();
 }
 
-// ---- stance-ledger: how deeds move a civilization's stance ----------------
+// ---- relation-ledger: how deeds move a civilization's relation ----------------
 
 // The table rules, from crates/nova_gameplay/src/civilization.rs:
 // OFFENCE_STEP :128, OFFENCE_WINDOW_SECONDS :133, MERIT_STEP :136,
 // PROVOKED_WINDOW_SECONDS :143, ENEMY_DECAY_SECONDS :147, and
-// `CivilizationStances::{offence, merit, provoke, settle, expire, effective}`.
+// `CivilizationRelations::{offence, merit, provoke, settle, expire, effective}`.
 // One-hop propagation of an offence's step down by the seeded edge is
-// crates/nova_world_base/src/stance.rs `apply_offence`.
+// crates/nova_world_base/src/relation.rs `apply_offence`.
 export const OFFENCE_STEP = 3;
 export const OFFENCE_WINDOW_SECONDS = 3600;
 export const MERIT_STEP = 3;
 export const PROVOKED_WINDOW_SECONDS = 900;
 export const ENEMY_DECAY_SECONDS = 7200;
 /** The play seconds one "+1 h" press lets pass. */
-const STANCE_HOUR_SECONDS = 3600;
+const RELATION_HOUR_SECONDS = 3600;
 
-/** A stance toward the player or along an edge. Never a number. */
-export type StanceType = "Ally" | "Neutral" | "Enemy";
+/** A relation toward the player or along an edge. Never a number. */
+export type RelationType = "Ally" | "Neutral" | "Enemy";
 
-/** One civilization's standing with the player (`StanceRecord`). */
-export interface StanceCivilization {
+/** One civilization's relation with the player (`RelationRecord`). */
+export interface RelationCivilization {
     name: string;
-    /** The stance the seed drew. */
-    seeded: StanceType;
-    /** The table stance: the seed's, moved by events. */
-    stance: StanceType;
+    /** The relation the seed drew. */
+    seeded: RelationType;
+    /** The table relation: the seed's, moved by events. */
+    relation: RelationType;
     /** Play-time stamps of the offences inside the window, oldest first. */
     offences: number[];
     merits: number;
@@ -13501,52 +13525,52 @@ export interface StanceCivilization {
 }
 
 /** Civilizations, their seeded edges and the play clock. */
-export interface StanceWorld {
+export interface RelationWorld {
     now: number;
-    civilizations: StanceCivilization[];
+    civilizations: RelationCivilization[];
     /** `edges[a][b]`: the seeded edge, null for not neighbours. */
-    edges: (StanceType | null)[][];
+    edges: (RelationType | null)[][];
 }
 
 /** A deed against one civilization, or an hour of play. */
-export type StanceEvent =
+export type RelationEvent =
     | { kind: "offence" | "merit" | "provoke" | "settle"; civilization: number }
     | { kind: "hour" };
 
-/** One change of a table stance. */
-export interface StanceChange {
+/** One change of a table relation. */
+export interface RelationChange {
     civilization: number;
-    from: StanceType;
-    to: StanceType;
+    from: RelationType;
+    to: RelationType;
 }
 
-const STANCE_RANK: StanceType[] = ["Enemy", "Neutral", "Ally"];
+const RELATION_RANK: RelationType[] = ["Enemy", "Neutral", "Ally"];
 
-function stanceStepped(stance: StanceType, by: number): StanceType {
-    const rank = Math.min(2, Math.max(0, STANCE_RANK.indexOf(stance) + by));
-    return STANCE_RANK[rank];
+function relationStepped(relation: RelationType, by: number): RelationType {
+    const rank = Math.min(2, Math.max(0, RELATION_RANK.indexOf(relation) + by));
+    return RELATION_RANK[rank];
 }
 
-/** The stance a civilization's bodies act on: Enemy while provoked. */
-export function effectiveStance(
-    civ: StanceCivilization,
+/** The relation a civilization's bodies act on: Enemy while provoked. */
+export function effectiveRelation(
+    civ: RelationCivilization,
     now: number
-): StanceType {
+): RelationType {
     return civ.provokedAt !== null &&
         now - civ.provokedAt < PROVOKED_WINDOW_SECONDS
         ? "Enemy"
-        : civ.stance;
+        : civ.relation;
 }
 
 /**
- * Apply one event to `world`, as the game's stance table does, and return
- * the new world with every table stance it moved, the target's own first.
+ * Apply one event to `world`, as the game's relation table does, and return
+ * the new world with every table relation it moved, the target's own first.
  */
-export function stanceStep(
-    world: StanceWorld,
-    event: StanceEvent
-): { world: StanceWorld; changes: StanceChange[] } {
-    const next: StanceWorld = {
+export function relationStep(
+    world: RelationWorld,
+    event: RelationEvent
+): { world: RelationWorld; changes: RelationChange[] } {
+    const next: RelationWorld = {
         now: world.now,
         civilizations: world.civilizations.map((civ) => ({
             ...civ,
@@ -13555,20 +13579,20 @@ export function stanceStep(
         edges: world.edges,
     };
     const now = next.now;
-    const changes: StanceChange[] = [];
+    const changes: RelationChange[] = [];
     const step = (index: number, by: number): boolean => {
         const civ = next.civilizations[index];
-        const from = civ.stance;
-        const to = stanceStepped(from, by);
+        const from = civ.relation;
+        const to = relationStepped(from, by);
         if (to === from) return false;
-        civ.stance = to;
+        civ.relation = to;
         if (to === "Enemy") civ.enemySince = now;
         else if (from === "Enemy") civ.enemySince = null;
         changes.push({ civilization: index, from, to });
         return true;
     };
     if (event.kind === "hour") {
-        next.now = now + STANCE_HOUR_SECONDS;
+        next.now = now + RELATION_HOUR_SECONDS;
         for (const [index, civ] of next.civilizations.entries()) {
             civ.offences = civ.offences.filter(
                 (at) => next.now - at < OFFENCE_WINDOW_SECONDS
@@ -13579,14 +13603,14 @@ export function stanceStep(
             )
                 civ.provokedAt = null;
             if (
-                civ.stance === "Enemy" &&
+                civ.relation === "Enemy" &&
                 civ.enemySince !== null &&
                 next.now - civ.enemySince >= ENEMY_DECAY_SECONDS
             ) {
-                const from = civ.stance;
-                civ.stance = stanceStepped(from, 1);
+                const from = civ.relation;
+                civ.relation = relationStepped(from, 1);
                 civ.enemySince = null;
-                changes.push({ civilization: index, from, to: civ.stance });
+                changes.push({ civilization: index, from, to: civ.relation });
             }
         }
         return { world: next, changes };
@@ -13623,7 +13647,7 @@ export function stanceStep(
         case "settle":
             civ.offences = [];
             civ.provokedAt = null;
-            if (civ.stance === "Enemy") step(target, 1);
+            if (civ.relation === "Enemy") step(target, 1);
             break;
     }
     return { world: next, changes };
@@ -13633,11 +13657,11 @@ export function stanceStep(
 // Ally edge to A and C on an Enemy edge to it. All three are neighbours, and
 // B-C is an Enemy edge because a civilization with no Enemy edge designates
 // a rival (crates/nova_world_base/src/civilizations.rs `edge`, `rival`).
-function stanceSeedWorld(): StanceWorld {
-    const civ = (name: string, seeded: StanceType): StanceCivilization => ({
+function relationSeedWorld(): RelationWorld {
+    const civ = (name: string, seeded: RelationType): RelationCivilization => ({
         name,
         seeded,
-        stance: seeded,
+        relation: seeded,
         offences: [],
         merits: 0,
         provokedAt: null,
@@ -13654,24 +13678,48 @@ function stanceSeedWorld(): StanceWorld {
     };
 }
 
-const STANCE_SEED_WORDS = "0:00 A is Ally to you, B Ally, C Enemy by its seed.";
+const RELATION_SEED_WORDS =
+    "0:00 A is Ally to you, B Ally, C Enemy by its seed.";
 
 function playClock(seconds: number): string {
     const minutes = Math.round(seconds / 60);
     return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function initStanceLedger(host: HTMLElement): void {
+interface RelationLedgerWords {
+    title: string;
+    subject: string;
+    provoked: string;
+}
+
+const RELATION_LEDGER_WORDS: RelationLedgerWords = {
+    title: "Relation ledger: three neighbours",
+    subject: "relation",
+    provoked: "provoked",
+};
+
+// ARCHIVE ONLY: the words the v0.16.0 news page shipped with. No current page
+// mounts them.
+const STANCE_LEDGER_0160_WORDS: RelationLedgerWords = {
+    title: "Stance ledger: three neighbours",
+    subject: "stance",
+    provoked: "hostile",
+};
+
+function initRelationLedger(
+    host: HTMLElement,
+    words: RelationLedgerWords
+): void {
     header(
         host,
-        "Stance ledger: three neighbours",
+        words.title,
         "Three civilizations that are each other's neighbours, with seeded " +
             "edges. Neutralize their hulls, hand in their jobs, provoke " +
             "them, pay a fine or let an hour of play pass, and read every " +
-            "stance that moves."
+            `${words.subject} that moves.`
     );
 
-    let world = stanceSeedWorld();
+    let world = relationSeedWorld();
     let lines: string[] = [];
     const board = el("div", "widget__stack widget__stack--board");
     const edges = el("div", "widget__stats");
@@ -13690,27 +13738,27 @@ function initStanceLedger(host: HTMLElement): void {
             world.edges[a][b] ?? "none";
     }
 
-    const apply = (event: StanceEvent): void => {
+    const apply = (event: RelationEvent): void => {
         const before = world;
         const at = playClock(before.now);
         let line: string;
         if (event.kind === "hour") {
-            const result = stanceStep(before, event);
+            const result = relationStep(before, event);
             world = result.world;
             line = `${playClock(world.now)} an hour of play passes`;
             for (const change of result.changes)
                 line += `; ${world.civilizations[change.civilization].name} thaws ${change.from} to ${change.to}`;
         } else {
             const civ = before.civilizations[event.civilization];
-            const effective = effectiveStance(civ, before.now);
+            const effective = effectiveRelation(civ, before.now);
             if (event.kind === "merit" && effective === "Enemy") {
                 line = `${at} ${civ.name} refuses your dock: no job hands in`;
             } else if (event.kind === "provoke" && effective === "Enemy") {
                 line = `${at} ${civ.name}'s crews already fight you: nothing to provoke`;
-            } else if (event.kind === "settle" && civ.stance !== "Enemy") {
+            } else if (event.kind === "settle" && civ.relation !== "Enemy") {
                 line = `${at} ${civ.name} is not Enemy: no fine is asked`;
             } else {
-                const result = stanceStep(before, event);
+                const result = relationStep(before, event);
                 world = result.world;
                 const after = world.civilizations[event.civilization];
                 const own = result.changes.find(
@@ -13756,7 +13804,7 @@ function initStanceLedger(host: HTMLElement): void {
         const now = world.now;
         board.replaceChildren(
             ...world.civilizations.map((civ, index) => {
-                const effective = effectiveStance(civ, now);
+                const effective = effectiveRelation(civ, now);
                 const cell = el("div", "widget__cell widget__cell--board");
                 cell.classList.add(
                     effective === "Enemy"
@@ -13783,9 +13831,9 @@ function initStanceLedger(host: HTMLElement): void {
                 ];
                 if (civ.provokedAt !== null && effective === "Enemy")
                     facts.push(
-                        `hostile ${playClock(PROVOKED_WINDOW_SECONDS - (now - civ.provokedAt))} left`
+                        `${words.provoked} ${playClock(PROVOKED_WINDOW_SECONDS - (now - civ.provokedAt))} left`
                     );
-                if (civ.stance === "Enemy")
+                if (civ.relation === "Enemy")
                     facts.push(
                         civ.enemySince === null
                             ? "seeded Enemy: only a fine thaws it"
@@ -13793,13 +13841,15 @@ function initStanceLedger(host: HTMLElement): void {
                     );
                 cell.appendChild(document.createTextNode(facts.join(", ")));
                 const keys = el("div", "widget__keys");
-                const deeds: [Exclude<StanceEvent["kind"], "hour">, string][] =
-                    [
-                        ["offence", "OFFENCE"],
-                        ["merit", "MERIT"],
-                        ["provoke", "PROVOKE"],
-                        ["settle", "SETTLE"],
-                    ];
+                const deeds: [
+                    Exclude<RelationEvent["kind"], "hour">,
+                    string,
+                ][] = [
+                    ["offence", "OFFENCE"],
+                    ["merit", "MERIT"],
+                    ["provoke", "PROVOKE"],
+                    ["settle", "SETTLE"],
+                ];
                 for (const [slot, [kind, word]] of deeds.entries()) {
                     const button = el("button", "widget__btn", word);
                     button.type = "button";
@@ -13833,9 +13883,9 @@ function initStanceLedger(host: HTMLElement): void {
     const reset = el("button", "widget__btn", "RESET");
     reset.type = "button";
     reset.addEventListener("click", () => {
-        world = stanceSeedWorld();
+        world = relationSeedWorld();
         lines = [];
-        readout.textContent = STANCE_SEED_WORDS;
+        readout.textContent = RELATION_SEED_WORDS;
         update();
     });
     clockKeys.appendChild(hour);
@@ -13860,7 +13910,7 @@ function initStanceLedger(host: HTMLElement): void {
                 "at a neighbour's station that admits you."
         )
     );
-    readout.textContent = STANCE_SEED_WORDS;
+    readout.textContent = RELATION_SEED_WORDS;
     update();
 }
 
@@ -15668,7 +15718,10 @@ const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "dominant-well": initDominantWell,
     "goto-verb": initGotoVerb,
     "lock-sweep": initLockSweep,
-    "relation-matrix": initRelationMatrix,
+    "allegiance-matrix": (host) =>
+        initAllegianceMatrix(host, CURRENT_MATRIX_WORDS),
+    "relation-matrix": (host) =>
+        initAllegianceMatrix(host, RELATION_MATRIX_0160_WORDS),
     "hud-context": initHudContext,
     "ignition-delay": initIgnitionDelay,
     "pulse-sleep": initPulseSleep,
@@ -15688,7 +15741,10 @@ const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "mining-beam-checks": initMiningBeamChecks,
     "generated-ship-roles": initGeneratedShipRoles,
     "price-factors": initPriceFactors,
-    "stance-ledger": initStanceLedger,
+    "relation-ledger": (host) =>
+        initRelationLedger(host, RELATION_LEDGER_WORDS),
+    "stance-ledger": (host) =>
+        initRelationLedger(host, STANCE_LEDGER_0160_WORDS),
     "advancement-gates": initAdvancementGates,
     "key-row": initKeyRow,
     "sound-levels": initSoundLevels,

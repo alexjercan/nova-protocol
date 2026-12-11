@@ -18,9 +18,9 @@
 use bevy::prelude::*;
 
 use crate::{
+    hostility::prelude::Allegiance,
     integrity::prelude::{DamageMarks, IntegrityRoot},
     inventory::prelude::{ShipCredits, ShipInventory, ShipInventoryReports, ShipSalvage},
-    relations::prelude::Allegiance,
 };
 
 /// The whole module - every marker is part of the shared vocabulary.

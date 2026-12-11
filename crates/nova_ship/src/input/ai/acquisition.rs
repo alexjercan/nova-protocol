@@ -310,7 +310,7 @@ pub(super) fn update_point_defense_target(
         ),
         (With<TorpedoProjectileMarker>, With<TorpedoTargetChosen>),
     >,
-    q_terms: Query<RelationTerms>,
+    q_terms: Query<HostilityTerms>,
     mut q_spaceship: Query<
         (
             Entity,
@@ -338,7 +338,7 @@ pub(super) fn update_point_defense_target(
         let candidates = q_torpedoes.iter().filter_map(
             |(entity, t_transform, allegiance, owner, torpedo_target)| {
                 let threat = projectile_party(entity, allegiance, owner, &q_terms);
-                if ship_relation(own, threat) != Relation::Hostile {
+                if ship_hostility(own, threat) != HostilityType::Hostile {
                     return None;
                 }
                 let targeting_me = torpedo_target.map(|t| **t) == Some(ship);

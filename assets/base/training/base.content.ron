@@ -93,10 +93,10 @@
             image: "self://training/start_markers.webp",
             alt: "four hulls in one row at the same range against black, three of them with their markers up: a green triangle over a wingman, a red one over a raider, a grey one over an unaligned hauler, and the nearest hull - the reader\'s own - wearing nothing",
         ),
-        body: "A small triangle above a ship shows its allegiance: green for allies, red for hostiles, and grey for neutral ships. Your own ship has no triangle.",
+        body: "A small triangle above a ship shows its allegiance: green for allies, red for enemies, and grey for neutral ships. Your own ship has no triangle.",
         wiki_path: "wiki/hud#allegiance-markers",
         field_notes: [
-            "Triangles mark allegiance: green for allies, red for hostiles, and grey for neutral ships.",
+            "Triangles mark allegiance: green for allies, red for enemies, and grey for neutral ships.",
         ],
     )),
     Lesson((
@@ -499,7 +499,7 @@
             image: "self://training/combat_allegiance.webp",
             alt: "a gunship holding station in a rock pocket with a green triangle over a friendly gunship, a red one over a raider and a grey one over an unaligned salvage hull",
         ),
-        body: "Ships can be allied, hostile, or neutral to each other. A projectile keeps its shooter\'s allegiance after it is fired, so your own weapons cannot damage your ship.",
+        body: "Ships can be Ally, Neutral or Enemy to each other. A projectile keeps its shooter\'s allegiance after it is fired, so your own weapons cannot damage your ship.",
         wiki_path: "wiki/factions#the-relation-model",
         field_notes: [
             "A projectile keeps its shooter\'s allegiance after it is fired.",
@@ -543,9 +543,9 @@
             rows: 5,
             frames: 20,
             frames_per_second: 10.0,
-            alt: "a gunship\'s tracers crossing to a boulder and dying on it while the red-marked hostile beyond the stone sits untouched",
+            alt: "a gunship\'s tracers crossing to a boulder and dying on it while the red-marked enemy beyond the stone sits untouched",
         ),
-        body: "Asteroids and other obstacles block both weapons and radar. Put one between your ship and a hostile to break its line of fire and radar lock.",
+        body: "Asteroids and other obstacles block both weapons and radar. Put one between your ship and an enemy to break its line of fire and radar lock.",
         wiki_path: "wiki/combat-weapons#cover-line-of-fire",
         field_notes: [
             "Cover blocks both weapons and radar.",
@@ -585,7 +585,7 @@
         title: "How far each weapon reaches",
         media: Image(
             image: "self://training/combat_reaches.webp",
-            alt: "a gunship firing its full battery down a long lane, the tracer streams ending in open space well short of the hostile hull they are laid on, and one of that hull\'s torpedoes already past the point the rounds stop",
+            alt: "a gunship firing its full battery down a long lane, the tracer streams ending in open space well short of the enemy hull they are laid on, and one of that hull\'s torpedoes already past the point the rounds stop",
         ),
         body: "A weapon\'s reach comes from its projectile speed and lifetime. PDC rounds reach about 2 kilometers, railgun rounds reach 18 kilometers, and torpedoes reach about 30 kilometers.",
         wiki_path: "wiki/combat-weapons#three-reaches",
@@ -1017,7 +1017,7 @@
             rows: 5,
             frames: 20,
             frames_per_second: 10.0,
-            alt: "the Map pane turning over local space, one hostile picked with its range and bearing in the panel beside it, then GOTO set on it",
+            alt: "the Map pane turning over local space, one enemy picked with its range and bearing in the panel beside it, then GOTO set on it",
         ),
         body: "The Map pane plots nearby contacts. Select a contact to see its name, type, range, and bearing. Go to engages the autopilot without creating a radar lock. Switch panes with the top buttons or the next-pane key.",
         actions: [
@@ -1457,12 +1457,12 @@
         ],
     )),
     Lesson((
-        id: "world_stance",
+        id: "world_relation",
         category: OpenWorld,
         order: 90,
-        title: "Civilization stance",
+        title: "Civilization relation",
         media: Image(
-            image: "self://training/world_stance.webp",
+            image: "self://training/world_relation.webp",
             alt: "the Factions pane: one civilization Enemy, its detail with the Ceasefire price",
         ),
         body: "Each civilization is Ally, Neutral or Enemy to you. Attacks on its ships drop it a step. Jobs handed in at its stations raise it. Ceasefire in the Factions pane ends a war, paid anywhere. Rival civilizations fight each other.",
@@ -1471,7 +1471,7 @@
         ],
         wiki_path: "wiki/interface#factions",
         field_notes: [
-            "Jobs handed in at a civilization\'s stations raise its stance.",
+            "Jobs handed in at a civilization\'s stations raise its relation.",
         ],
     )),
     Lesson((

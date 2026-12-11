@@ -354,7 +354,7 @@ fn on_map_layer_step(
 }
 
 /// The slot [`refresh_map_legend`](super::refresh_map_legend) fills: the
-/// bodies and stances the Local view plots, or the Sectors view's cell tones
+/// bodies and relations the Local view plots, or the Sectors view's cell tones
 /// and marks.
 #[derive(Component)]
 pub(crate) struct MapLegendMarker;
@@ -400,7 +400,7 @@ pub(crate) struct MapBlip {
     pub(crate) contact: Entity,
     /// What the blip's icon draws.
     pub(crate) body: BodyIconType,
-    /// The stance its icon is tinted for.
+    /// The relation its icon is tinted for.
     pub(crate) kind: MapContactKind,
     /// The code its label shows: a station's turns from `STN` to `STN-n`
     /// when the chart finds it.

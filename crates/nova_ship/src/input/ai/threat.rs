@@ -508,7 +508,7 @@ pub(super) fn on_damage_stamp_attacker(
 /// shooter is the player. A Neutral ship then answers that ship as well: the
 /// latest ship over the threshold replaces the one before in
 /// [`RetaliationTarget`], and the hit counts as hostile through
-/// [`ship_relation`]; an unarmed Neutral stays out of the fight and answers
+/// [`ship_hostility`]; an unarmed Neutral stays out of the fight and answers
 /// nobody. Any other side keeps its allegiance rule: a Player-aligned ship
 /// hit by the player does not turn on it, but its civilization is told.
 ///
@@ -596,19 +596,19 @@ pub(super) fn on_damage_track_threat(
             }
         }
     }
-    let own = RelationParty {
+    let own = HostilityParty {
         entity: ship,
         allegiance: Some(own_allegiance),
         retaliation: q_retaliation.get(ship).ok(),
         civilization: q_civilization.get(ship).ok(),
     };
-    let other = RelationParty {
+    let other = HostilityParty {
         entity: attacker.unwrap_or(Entity::PLACEHOLDER),
         allegiance: attacker_allegiance.as_ref(),
         retaliation: attacker.and_then(|attacker| q_retaliation.get(attacker).ok()),
         civilization: attacker.and_then(|attacker| q_civilization.get(attacker).ok()),
     };
-    let hostile = ship_relation(own, other) == Relation::Hostile;
+    let hostile = ship_hostility(own, other) == HostilityType::Hostile;
     if hostile {
         threat.record(attacker);
     }

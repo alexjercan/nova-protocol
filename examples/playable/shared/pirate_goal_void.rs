@@ -78,7 +78,7 @@ pub struct RaidCivilizations {
 ///
 /// # Panics
 ///
-/// When no seed up to [`SEARCH_SEEDS`] holds both: the stance draw changed.
+/// When no seed up to [`SEARCH_SEEDS`] holds both: the relation draw changed.
 pub fn civilizations() -> RaidCivilizations {
     for seed in 1..=SEARCH_SEEDS {
         let field = CivilizationField::new(seed);
@@ -90,14 +90,14 @@ pub fn civilizations() -> RaidCivilizations {
                     if civilization.status != CivilizationStatusType::Living {
                         continue;
                     }
-                    match civilization.stance {
-                        StanceType::Neutral => {
+                    match civilization.relation {
+                        RelationType::Neutral => {
                             found.0.get_or_insert(civilization.id);
                         }
-                        StanceType::Ally => {
+                        RelationType::Ally => {
                             found.1.get_or_insert(civilization.id);
                         }
-                        StanceType::Enemy => {}
+                        RelationType::Enemy => {}
                     }
                 }
             }

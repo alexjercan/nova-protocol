@@ -48,12 +48,12 @@ use nova_core::AppBuilder;
 use nova_editor::EditorLogFeed;
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::{
-    Chart, CivilizationStances, EncounterFireCommand, Encounters, GameConsumables, GameEncounters,
-    GameItems, GameMode, GameRecipes, GameResearchTree, GameStates, GameTradeProfiles, GoalRecord,
-    HireContract, ItemDesignId, JobBoard, JobPostings, Jobs, OwnedStationMarker, PauseStates,
-    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType,
-    ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory, SpaceshipRootMarker,
-    StationAssignment, StationMarker, StationVisits,
+    Chart, CivilizationRelations, EncounterFireCommand, Encounters, GameConsumables,
+    GameEncounters, GameItems, GameMode, GameRecipes, GameResearchTree, GameStates,
+    GameTradeProfiles, GoalRecord, HireContract, ItemDesignId, JobBoard, JobPostings, Jobs,
+    OwnedStationMarker, PauseStates, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker,
+    ResearchMoveType, ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory,
+    SpaceshipRootMarker, StationAssignment, StationMarker, StationVisits,
 };
 use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
 use nova_interface::{
@@ -426,7 +426,7 @@ fn stage_interface(app: &mut App) {
     let plate: ItemDesignId = nova_gameplay::prelude::ItemRoleType::HullPlate.id().into();
     let met = app
         .world()
-        .resource::<CivilizationStances>()
+        .resource::<CivilizationRelations>()
         .met()
         .first()
         .copied();
@@ -490,7 +490,7 @@ fn stage_interface(app: &mut App) {
             },
             factions: SavedFactionsPane {
                 picked: met,
-                standing: Some(nova_gameplay::prelude::StanceType::Neutral),
+                relation: Some(nova_gameplay::prelude::RelationType::Neutral),
                 sort: sort(0),
             },
         }));
@@ -1406,8 +1406,8 @@ fn digest(world: &mut World) -> BTreeMap<String, String> {
         format!("{:?}", world.resource::<StationVisits>()),
     );
     resource(
-        "CivilizationStances",
-        format!("{:?}", world.resource::<CivilizationStances>()),
+        "CivilizationRelations",
+        format!("{:?}", world.resource::<CivilizationRelations>()),
     );
     resource(
         "Encounters",

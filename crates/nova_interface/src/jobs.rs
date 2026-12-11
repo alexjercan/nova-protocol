@@ -1415,7 +1415,7 @@ fn play_jobs_cue(
 /// station carries no `ShipCredits`: a station the board lists always does.
 #[expect(
     clippy::too_many_arguments,
-    reason = "one system reading the four commands, the board, the jobs, the postings, the clock, the table, the site, the ids, the targets, the hold, both balances, the count-up and the stances"
+    reason = "one system reading the four commands, the board, the jobs, the postings, the clock, the table, the site, the ids, the targets, the hold, both balances, the count-up and the relations"
 )]
 #[expect(
     clippy::type_complexity,
@@ -1446,10 +1446,10 @@ fn apply_job_commands(
         Query<(&mut ShipCredits, &mut ShipInventoryReports)>,
     )>,
     // The civilization a hand-in merits: the station's, read with the
-    // player's table of stances.
-    (q_markets, mut stances): (
+    // player's table of relations.
+    (q_markets, mut relations): (
         Query<&TraderMarket, Without<OwnedStationMarker>>,
-        ResMut<CivilizationStances>,
+        ResMut<CivilizationRelations>,
     ),
 ) {
     if accepts.is_empty() && hand_ins.is_empty() && drops.is_empty() && refreshes.is_empty() {
@@ -1572,11 +1572,12 @@ fn apply_job_commands(
         // A station the player owns left its civilization: its hand-in
         // earns that civilization no merit.
         if let Ok(market) = q_markets.get(*station) {
-            if let Some(step) = record_merit(&mut stances, market.civilization, clock.play_seconds)
+            if let Some(step) =
+                record_merit(&mut relations, market.civilization, clock.play_seconds)
             {
-                commands.trigger(StanceChanged(step));
+                commands.trigger(RelationChanged(step));
                 info!(
-                    "stance: {} moved from {:?} to {:?} on the hand-in at {:.1} s of play",
+                    "relation: {} moved from {:?} to {:?} on the hand-in at {:.1} s of play",
                     step.civilization.name(),
                     step.from,
                     step.to,

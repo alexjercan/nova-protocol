@@ -1,5 +1,5 @@
 //! scenario_vocabulary_sandbox: play the open world under a scenario that
-//! answers each job, stance, sector and refusal event with a comms line, and
+//! answers each job, relation, sector and refusal event with a comms line, and
 //! trigger each one by hand.
 //!
 //! Boots the shipped app and starts New Game on a pinned seed as the bounty
@@ -18,7 +18,7 @@
 //! | `OnJobDropped`, `event.cause` | accept another job, pick it under Assigned, Drop, Confirm: `Abandoned`. A job the world takes reads `Lost` |
 //! | `OnJobDone` | do the work of a located job (recover, escort, distress, neutralize). A procurement has no such step |
 //! | `OnUndocked`: `TakeItems`, then `OnActionRefused` | undock: the scenario asks for 1000 Rations and is refused `short_items` |
-//! | `SetStance`, then `OnStanceChanged` | the first undock after a hand-in asks for Neutral with the station's civilization, which starts Ally; the next dock asks for Ally again |
+//! | `SetRelation`, then `OnRelationChanged` | the first undock after a hand-in asks for Neutral with the station's civilization, which starts Ally; the next dock asks for Ally again |
 //! | `OnSectorEntered` | fly across a sector face; `--start edge` starts 300 m from one |
 //!
 //! `--start docked` (default) leaves the player docked at the starting
@@ -36,7 +36,7 @@
 //! walk waits for the staging and checks it. Docked, the posted job stands
 //! on the board with its goods in the hold; the walk then accepts it and
 //! hands it in by the messages the Jobs tab writes, undocks, and reads each
-//! counter and the stance. From the edge, the refusal is counted and a jump
+//! counter and the relation. From the edge, the refusal is counted and a jump
 //! across the face counts one sector. `NOVA_CAPTURE=1` shoots
 //! `scenario-vocabulary-sandbox.png` and, docked,
 //! `scenario-vocabulary-sandbox-chain.png`.
@@ -84,7 +84,7 @@ impl SandboxStartType {
 #[command(name = "scenario_vocabulary_sandbox")]
 #[command(version = "1.0.0")]
 #[command(
-    about = "Play the open world under a scenario that answers each job, stance, sector and \
+    about = "Play the open world under a scenario that answers each job, relation, sector and \
              refusal event with a comms line, and trigger each one by hand",
     long_about = None
 )]
@@ -114,11 +114,11 @@ const POST_REWARD_CR: u32 = 40;
 const HAND_IN_GRANT_CR: i32 = 25;
 /// What the undock asks for: more than any hold carries.
 const GOODS_TAKEN: u32 = 1_000;
-/// The stance the undock after a hand-in asks for. The start role's
+/// The relation the undock after a hand-in asks for. The start role's
 /// civilization starts Ally, and a Neutral station still docks and trades.
-/// The next dock asks for [`STANCE_HOME`] again.
-const STANCE_ASKED: StanceType = StanceType::Neutral;
-const STANCE_HOME: StanceType = StanceType::Ally;
+/// The next dock asks for [`RELATION_HOME`] again.
+const RELATION_ASKED: RelationType = RelationType::Neutral;
+const RELATION_HOME: RelationType = RelationType::Ally;
 /// Seconds a line of this sandbox stays in comms.
 const CUE_DWELL_SECS: f32 = 10.0;
 /// How far inside the sector face `--start edge` puts the player.
@@ -143,11 +143,15 @@ const BLOCKS: [(&str, &str, &str); 10] = [
         "undock",
     ),
     (
-        "stance_asked",
-        "SetStance",
+        "relation_asked",
+        "SetRelation",
         "undock after a hand-in, then dock",
     ),
-    ("stance_changed", "OnStanceChanged", "follows SetStance"),
+    (
+        "relation_changed",
+        "OnRelationChanged",
+        "follows SetRelation",
+    ),
     ("sectors", "OnSectorEntered", "fly across a sector face"),
 ];
 
@@ -366,37 +370,37 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
             ],
         ),
         handler(
-            "ask for a stance on the undock after a hand-in",
+            "ask for a relation on the undock after a hand-in",
             EventConfig::OnUndocked,
             true,
             vec![by_the_player(), only_if("handed_in > 0")],
             vec![
                 // Under `OnUndocked` the hull let go of is `id`.
-                EventActionConfig::SetStance(SetStanceActionConfig {
+                EventActionConfig::SetRelation(SetRelationActionConfig {
                     body: "$id".to_string(),
-                    stance: STANCE_ASKED,
+                    relation: RELATION_ASKED,
                 }),
-                count("stance_asked"),
+                count("relation_asked"),
                 say(
-                    "SetStance",
+                    "SetRelation",
                     "After a hand-in the scenario asks for Neutral with this station's \
                      civilization. Dock again and it asks for Ally.",
                 ),
             ],
         ),
         handler(
-            "ask for the first stance again on the next dock",
+            "ask for the first relation again on the next dock",
             EventConfig::OnDocked,
             true,
-            vec![by_the_player(), only_if("stance_asked > 0")],
+            vec![by_the_player(), only_if("relation_asked > 0")],
             vec![
-                EventActionConfig::SetStance(SetStanceActionConfig {
+                EventActionConfig::SetRelation(SetRelationActionConfig {
                     body: "$id".to_string(),
-                    stance: STANCE_HOME,
+                    relation: RELATION_HOME,
                 }),
-                count("stance_asked"),
+                count("relation_asked"),
                 say(
-                    "SetStance",
+                    "SetRelation",
                     "The scenario asks for Ally with this station's civilization again.",
                 ),
             ],
@@ -427,15 +431,15 @@ fn the_handlers() -> Vec<ScenarioEventConfig> {
             vec![count("dropped"), say("OnJobDropped", text)],
         ));
     }
-    for stance in ["Ally", "Neutral", "Enemy"] {
+    for relation in ["Ally", "Neutral", "Enemy"] {
         handlers.push(handler(
-            &format!("answer a stance that moved to {stance}"),
-            EventConfig::OnStanceChanged,
+            &format!("answer a relation that moved to {relation}"),
+            EventConfig::OnRelationChanged,
             false,
-            vec![only_if(&format!("event.to == \"{stance}\""))],
+            vec![only_if(&format!("event.to == \"{relation}\""))],
             vec![
-                count("stance_changed"),
-                say("OnStanceChanged", &format!("event.to is {stance}.")),
+                count("relation_changed"),
+                say("OnRelationChanged", &format!("event.to is {relation}.")),
             ],
         ));
     }
@@ -666,7 +670,7 @@ mod smoke {
 
     /// The docked staging: the first dock posted the job on the starting
     /// station's board and gave its goods, and the station's civilization
-    /// has the stance the scenario sets back, so both `SetStance` asks move
+    /// has the relation the scenario sets back, so both `SetRelation` asks move
     /// it.
     fn assert_the_docked_start(world: &mut World) {
         let player =
@@ -711,19 +715,19 @@ mod smoke {
             .expect("scenario_vocabulary_sandbox: the starting station prices goods")
             .civilization;
         let now = world.resource::<WorldClock>().play_seconds;
-        let stance =
+        let relation =
             world
-                .resource::<CivilizationStances>()
-                .effective(&civ, seeded_stance(&civ), now);
+                .resource::<CivilizationRelations>()
+                .effective(&civ, seeded_relation(&civ), now);
         assert_eq!(
-            stance,
-            STANCE_HOME,
-            "scenario_vocabulary_sandbox: '{}' starts at the stance the scenario sets back",
+            relation,
+            RELATION_HOME,
+            "scenario_vocabulary_sandbox: '{}' starts at the relation the scenario sets back",
             civ.name()
         );
         info!(
             "scenario_vocabulary_sandbox: PASS docked with the posted job on the board, {held} \
-             {GOODS} aboard, '{}' at {stance:?}",
+             {GOODS} aboard, '{}' at {relation:?}",
             civ.name()
         );
     }
@@ -770,7 +774,7 @@ mod smoke {
     struct BalanceBefore(u32);
 
     /// After the accept, the hand-in and the undock: each block ran once,
-    /// the hand-in paid the reward and the grant, and the stance moved.
+    /// the hand-in paid the reward and the grant, and the relation moved.
     fn assert_the_chain(world: &mut World) {
         let counts: Vec<(&str, u32)> = BLOCKS
             .iter()
@@ -784,8 +788,8 @@ mod smoke {
             ("granted", 1),
             ("dropped", 0),
             ("refused", 1),
-            ("stance_asked", 1),
-            ("stance_changed", 1),
+            ("relation_asked", 1),
+            ("relation_changed", 1),
             ("sectors", 0),
         ];
         assert_eq!(counts, wanted, "scenario_vocabulary_sandbox: the counters");
@@ -795,13 +799,13 @@ mod smoke {
             .expect("scenario_vocabulary_sandbox: the starting station prices goods")
             .civilization;
         let now = world.resource::<WorldClock>().play_seconds;
-        let stance =
+        let relation =
             world
-                .resource::<CivilizationStances>()
-                .effective(&civ, seeded_stance(&civ), now);
+                .resource::<CivilizationRelations>()
+                .effective(&civ, seeded_relation(&civ), now);
         assert_eq!(
-            stance, STANCE_ASKED,
-            "scenario_vocabulary_sandbox: SetStance moved the stance"
+            relation, RELATION_ASKED,
+            "scenario_vocabulary_sandbox: SetRelation moved the relation"
         );
         let before = world.resource::<BalanceBefore>().0;
         let paid = credits(world) - before;
@@ -811,7 +815,7 @@ mod smoke {
         );
         info!(
             "scenario_vocabulary_sandbox: PASS accept, hand-in (+{paid} cr), refused take and \
-             SetStance to {stance:?} each ran once"
+             SetRelation to {relation:?} each ran once"
         );
     }
 
@@ -851,7 +855,7 @@ mod smoke {
                 world.trigger(DockingReleaseRequest { entity: player });
             })
             .until(when(|world| {
-                block(world, "refused") == 1 && block(world, "stance_changed") == 1
+                block(world, "refused") == 1 && block(world, "relation_changed") == 1
             }))
             .deadline(BEAT_SECS)
             .add()

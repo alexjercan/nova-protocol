@@ -37,7 +37,7 @@ pub enum MapContactKind {
     /// A ship on the player's side.
     Ally,
     /// A ship on the enemy side.
-    Hostile,
+    Enemy,
     /// Anything other than the own ship that wears an objective marker: a
     /// marked ship, station or body, or a standalone nav marker.
     Objective,
@@ -55,7 +55,7 @@ impl MapContactKind {
         match self {
             MapContactKind::OwnShip => "Own ship",
             MapContactKind::Ally => "Ally",
-            MapContactKind::Hostile => "Hostile",
+            MapContactKind::Enemy => "Enemy",
             MapContactKind::Objective => "Objective",
             MapContactKind::Terrain => "Terrain",
             MapContactKind::Neutral => "Neutral",
@@ -69,7 +69,7 @@ impl MapContactKind {
         match self {
             MapContactKind::OwnShip => UiColorType::Text,
             MapContactKind::Ally => UiColorType::Info,
-            MapContactKind::Hostile => UiColorType::Danger,
+            MapContactKind::Enemy => UiColorType::Danger,
             MapContactKind::Objective => UiColorType::Accent,
             MapContactKind::Terrain | MapContactKind::Neutral | MapContactKind::Planet => {
                 UiColorType::TextSecondary
@@ -77,14 +77,14 @@ impl MapContactKind {
         }
     }
 
-    /// The code prefix for this kind (`SELF`, `ALLY`, `HOST`, `OBJ`, `AST`,
+    /// The code prefix for this kind (`SELF`, `ALLY`, `ENEMY`, `OBJ`, `AST`,
     /// `NEU`, `PLN`), the
     /// stem of the unique per-contact [`MapContactCode`] labels.
     pub(crate) fn code_prefix(self) -> &'static str {
         match self {
             MapContactKind::OwnShip => "SELF",
             MapContactKind::Ally => "ALLY",
-            MapContactKind::Hostile => "HOST",
+            MapContactKind::Enemy => "ENEMY",
             MapContactKind::Objective => "OBJ",
             MapContactKind::Terrain => "AST",
             MapContactKind::Neutral => "NEU",
@@ -97,7 +97,7 @@ impl MapContactKind {
         match self {
             MapContactKind::OwnShip => 0,
             MapContactKind::Ally => 1,
-            MapContactKind::Hostile => 2,
+            MapContactKind::Enemy => 2,
             MapContactKind::Objective => 3,
             MapContactKind::Terrain => 4,
             MapContactKind::Neutral => 5,
@@ -108,21 +108,21 @@ impl MapContactKind {
 
 /// Classify a non-player ship by how it stands to the player's side, shared by
 /// the contact model and the code-minting pass so the two never disagree on a
-/// ship's kind. A Neutral ship answering the `player`'s fire is Hostile while
+/// ship's kind. A Neutral ship answering the `player`'s fire is Enemy while
 /// it does; `player` is a placeholder when no player ship exists.
-pub(crate) fn ship_contact_kind(player: Entity, ship: RelationParty<'_>) -> MapContactKind {
+pub(crate) fn ship_contact_kind(player: Entity, ship: HostilityParty<'_>) -> MapContactKind {
     // The player's ship flies no civilization, so a civilization edge never
     // decides a pair with it.
-    let viewer = RelationParty {
+    let viewer = HostilityParty {
         entity: player,
         allegiance: Some(&Allegiance::Player),
         retaliation: None,
         civilization: None,
     };
-    match ship_relation(viewer, ship) {
-        Relation::Hostile => MapContactKind::Hostile,
-        Relation::Own => MapContactKind::Ally,
-        Relation::Neutral => MapContactKind::Neutral,
+    match ship_hostility(viewer, ship) {
+        HostilityType::Hostile => MapContactKind::Enemy,
+        HostilityType::Own => MapContactKind::Ally,
+        HostilityType::Neutral => MapContactKind::Neutral,
     }
 }
 
@@ -137,10 +137,10 @@ pub struct MapContact {
     /// How the contact stands to the player apart from any objective: the
     /// kind it reads once its marker and its jobs are gone. A job head's
     /// Target row tags it.
-    pub(crate) stance: MapContactKind,
+    pub(crate) relation: MapContactKind,
     /// What the contact is drawn as.
     pub(crate) body: BodyIconType,
-    /// The label (`SELF`, `HOST-1`, ...), as `assign_map_contact_codes`
+    /// The label (`SELF`, `ENEMY-1`, ...), as `assign_map_contact_codes`
     /// minted it, or a station's chart code. Unique except the bare `STN` of
     /// every station the chart has not found.
     pub code: String,
@@ -152,9 +152,9 @@ pub struct MapContact {
     /// transforms. It crosses to meters where it is rendered, and the shared
     /// distance policy formats it from there.
     pub range: f32,
-    /// A ship that wears [`NeutralizedMarker`]. A spawned derelict does not:
-    /// it was never in a fight.
-    pub(crate) neutralized: bool,
+    /// A dead hull: a ship or station that wears [`NeutralizedMarker`] or
+    /// [`DerelictShipMarker`], which the target inset reads `WRECK` too.
+    pub(crate) wreck: bool,
 }
 
 impl MapContact {
@@ -177,6 +177,7 @@ pub struct MapContacts<'w, 's> {
             &'static GlobalTransform,
             Option<&'static Name>,
             Has<NeutralizedMarker>,
+            Has<DerelictShipMarker>,
         ),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
@@ -192,6 +193,7 @@ pub struct MapContacts<'w, 's> {
             Option<&'static GeneratedBodyId>,
             Has<StationMarker>,
             Has<NeutralizedMarker>,
+            Has<DerelictShipMarker>,
         ),
         (With<SpaceshipRootMarker>, Without<PlayerSpaceshipMarker>),
     >,
@@ -215,7 +217,7 @@ pub struct MapContacts<'w, 's> {
         ),
         Without<SpaceshipRootMarker>,
     >,
-    /// The marker on a ship or a piece of terrain, which the stance and
+    /// The marker on a ship or a piece of terrain, which the relation and
     /// terrain loops plot as an Objective.
     pub(crate) markers: Query<'w, 's, &'static ObjectiveMarkerTarget>,
     /// The generated id the panel looks up held jobs by.
@@ -272,7 +274,7 @@ impl MapContacts<'_, '_> {
         self.markers.contains(entity) || self.job_code(entity).is_some()
     }
 
-    /// Whether the own-ship, stance or terrain loop plots `entity`, so the
+    /// Whether the own-ship, relation or terrain loop plots `entity`, so the
     /// objective loop leaves its marker to that one contact.
     fn plots_as_body(&self, entity: Entity) -> bool {
         self.player.contains(entity)
@@ -294,7 +296,7 @@ impl MapContacts<'_, '_> {
         self.player
             .iter()
             .next()
-            .map(|(entity, gt, _, _)| (entity, gt.translation()))
+            .map(|(entity, gt, ..)| (entity, gt.translation()))
     }
 
     /// The minted code for an entity. The own ship is always `SELF`; any
@@ -329,7 +331,7 @@ impl MapContacts<'_, '_> {
         if let Some(player) = player {
             out.push((player, MapContactKind::OwnShip, self.sort_key(player)));
         }
-        for (entity, _, _, allegiance, retaliation, _, station, _) in &self.ships {
+        for (entity, _, _, allegiance, retaliation, _, station, ..) in &self.ships {
             // A station reads its chart code, so it takes no ship index.
             if station {
                 continue;
@@ -339,7 +341,7 @@ impl MapContacts<'_, '_> {
             } else {
                 ship_contact_kind(
                     player.unwrap_or(Entity::PLACEHOLDER),
-                    RelationParty {
+                    HostilityParty {
                         entity,
                         allegiance,
                         retaliation,
@@ -385,7 +387,7 @@ impl MapContacts<'_, '_> {
             .unwrap_or((Entity::PLACEHOLDER, Vec3::ZERO));
 
         let mut contacts = Vec::new();
-        if let Some((_, _, name, neutralized)) = self.player.iter().next() {
+        if let Some((_, _, name, neutralized, derelict)) = self.player.iter().next() {
             let name = name
                 .map(|n| n.as_str().to_string())
                 .unwrap_or_else(|| "NOVA".to_string());
@@ -395,23 +397,32 @@ impl MapContacts<'_, '_> {
             contacts.push(MapContact {
                 entity: player_entity,
                 kind: MapContactKind::OwnShip,
-                stance: MapContactKind::OwnShip,
+                relation: MapContactKind::OwnShip,
                 body: BodyIconType::Ship,
                 code,
                 name,
                 world_pos: player_pos,
                 range: 0.0,
-                neutralized,
+                wreck: neutralized || derelict,
             });
         }
-        for (entity, gt, name, allegiance, retaliation, generated, station, neutralized) in
-            &self.ships
+        for (
+            entity,
+            gt,
+            name,
+            allegiance,
+            retaliation,
+            generated,
+            station,
+            neutralized,
+            derelict,
+        ) in &self.ships
         {
             let world_pos = gt.translation();
             let range = world_pos.distance(player_pos);
-            let stance = ship_contact_kind(
+            let relation = ship_contact_kind(
                 player_entity,
-                RelationParty {
+                HostilityParty {
                     entity,
                     allegiance,
                     retaliation,
@@ -423,9 +434,9 @@ impl MapContacts<'_, '_> {
             let kind = if self.markers.contains(entity) || job.is_some() {
                 MapContactKind::Objective
             } else {
-                stance
+                relation
             };
-            // A station keeps its stance colour but reads the chart's code.
+            // A station keeps its relation colour but reads the chart's code.
             // An authored station has no generated id and the chart finds
             // only generated ones, so it reads the bare stem for good.
             let code = if station {
@@ -448,7 +459,7 @@ impl MapContacts<'_, '_> {
             contacts.push(MapContact {
                 entity,
                 kind,
-                stance,
+                relation,
                 body: if station {
                     BodyIconType::Station
                 } else {
@@ -458,7 +469,7 @@ impl MapContacts<'_, '_> {
                 name,
                 world_pos,
                 range,
-                neutralized,
+                wreck: neutralized || derelict,
             });
         }
         for (entity, gt, marker) in &self.objectives {
@@ -474,13 +485,13 @@ impl MapContacts<'_, '_> {
             contacts.push(MapContact {
                 entity,
                 kind: MapContactKind::Objective,
-                stance: MapContactKind::Objective,
+                relation: MapContactKind::Objective,
                 body: BodyIconType::Objective,
                 code,
                 name,
                 world_pos,
                 range,
-                neutralized: false,
+                wreck: false,
             });
         }
         for (entity, gt, type_name, name) in &self.terrain {
@@ -489,12 +500,12 @@ impl MapContacts<'_, '_> {
             }
             let world_pos = gt.translation();
             let range = world_pos.distance(player_pos);
-            let stance = terrain_kind(type_name);
+            let relation = terrain_kind(type_name);
             let job = self.job_code(entity);
             let kind = if self.markers.contains(entity) || job.is_some() {
                 MapContactKind::Objective
             } else {
-                stance
+                relation
             };
             let Some(code) = job.or_else(|| self.code_for(entity, kind)) else {
                 continue;
@@ -509,7 +520,7 @@ impl MapContacts<'_, '_> {
             contacts.push(MapContact {
                 entity,
                 kind,
-                stance,
+                relation,
                 body: if type_name.0 == PLANET_TYPE_NAME {
                     BodyIconType::Planet
                 } else {
@@ -519,7 +530,7 @@ impl MapContacts<'_, '_> {
                 name,
                 world_pos,
                 range,
-                neutralized: false,
+                wreck: false,
             });
         }
         contacts
@@ -552,7 +563,7 @@ pub(crate) fn body_jobs<'a>(
 pub(crate) fn assign_map_contact_codes(mut commands: Commands, contacts: MapContacts) {
     // The highest index already handed out per prefix, so new contacts continue
     // the sequence rather than colliding. Counted by the stored prefix, not the
-    // live kind: a retaliating Neutral reads Hostile but keeps its `NEU-n`.
+    // live kind: a retaliating Neutral reads Enemy but keeps its `NEU-n`.
     let mut next: HashMap<&str, u32> = HashMap::new();
     let mut unassigned: Vec<(Entity, MapContactKind, String)> = Vec::new();
     let objective = MapContactKind::Objective.code_prefix();

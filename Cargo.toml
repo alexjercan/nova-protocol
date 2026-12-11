@@ -498,7 +498,7 @@ name = "escort_job_sandbox"
 path = "examples/playable/escort_job_sandbox.rs"
 required-features = ["debug"]
 
-# The scenario job, stance, sector and refusal blocks by hand: New Game under
+# The scenario job, relation, sector and refusal blocks by hand: New Game under
 # the open world plus handlers that answer each event with a comms line;
 # --start edge starts 300 m inside a sector face. Nothing ends it; under
 # NOVA_AUTOPILOT a smoke walk checks the posted job or the counted crossing.
@@ -1287,11 +1287,11 @@ required-features = ["debug"]
 
 # Three hulls of one civilization neutralized inside the offence window turn it
 # Enemy: its station refuses the dock with a HUD line, its rival neighbour warms
-# to Ally, a remote civilization is untouched, the stances survive a save and a
+# to Ally, a remote civilization is untouched, the relations survive a save and a
 # Load, and the Enemy decays to Neutral once its window of play time passes.
 [[example]]
-name = "system_civilization_stance"
-path = "examples/systems/system_civilization_stance.rs"
+name = "system_civilization_relation"
+path = "examples/systems/system_civilization_relation.rs"
 required-features = ["debug"]
 
 # Two armed ships of civilizations whose seeded edge is Enemy target each other
@@ -1471,7 +1471,7 @@ path = "examples/systems/system_role_goals.rs"
 required-features = ["debug"]
 
 # A fixture of the open world whose handlers count a job's steps, post a job
-# under a key, write the hold and set a civilization's stance; the walk reads
+# under a key, write the hold and set a civilization's relation; the walk reads
 # each handler-written variable beside the real world state.
 [[example]]
 name = "system_scenario_jobs"

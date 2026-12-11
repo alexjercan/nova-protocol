@@ -91,7 +91,7 @@ const SANDBOX_SEED: u32 = 10;
 const SANDBOX_ROLE: &str = "scavenger";
 /// What the player holds above the station's price, to trade at it after.
 const SPARE_CREDITS: u32 = 50_000;
-/// How far from the station a ship gets a relation line, engine units:
+/// How far from the station a ship gets a hostility line, engine units:
 /// 10 km.
 const NEARBY_RANGE: f32 = 1_000.0;
 
@@ -211,12 +211,12 @@ fn side_text(side: Option<&Allegiance>) -> String {
     side.map_or("none".to_string(), |side| format!("{side:?}"))
 }
 
-/// The colour of a relation: hostile red, own green, neutral grey.
-fn relation_color(relation: Relation) -> Color {
-    match relation {
-        Relation::Hostile => palette::ALERT,
-        Relation::Own => palette::OK,
-        Relation::Neutral => palette::MUTED,
+/// The colour of a hostility: hostile red, own green, neutral grey.
+fn hostility_color(hostility: HostilityType) -> Color {
+    match hostility {
+        HostilityType::Hostile => palette::ALERT,
+        HostilityType::Own => palette::OK,
+        HostilityType::Neutral => palette::MUTED,
     }
 }
 
@@ -240,7 +240,7 @@ fn draw_the_station(
         &GeneratedBodyId,
         &Name,
         Option<&Allegiance>,
-        RelationTerms,
+        HostilityTerms,
         Has<OwnedStationMarker>,
         Has<DerelictShipMarker>,
         &ShipCredits,
@@ -251,7 +251,12 @@ fn draw_the_station(
     q_sections: Query<&SectionBuildConfig>,
     q_player: Query<(Entity, &ShipCredits), With<PlayerSpaceshipMarker>>,
     q_ships: Query<
-        (Entity, &GlobalTransform, Option<&Allegiance>, RelationTerms),
+        (
+            Entity,
+            &GlobalTransform,
+            Option<&Allegiance>,
+            HostilityTerms,
+        ),
         With<SpaceshipRootMarker>,
     >,
 ) {
@@ -278,7 +283,7 @@ fn draw_the_station(
         return;
     };
     let centre = transform.translation();
-    let station_party = RelationParty {
+    let station_party = HostilityParty {
         entity: station,
         allegiance: side,
         retaliation,
@@ -303,16 +308,16 @@ fn draw_the_station(
         if ship == station || at.distance(centre) > NEARBY_RANGE {
             continue;
         }
-        let relation = ship_relation(
+        let hostility = ship_hostility(
             station_party,
-            RelationParty {
+            HostilityParty {
                 entity: ship,
                 allegiance: ship_side,
                 retaliation: ship_retaliation,
                 civilization: ship_civilization,
             },
         );
-        gizmos.line(centre, at, relation_color(relation));
+        gizmos.line(centre, at, hostility_color(hostility));
     }
 
     let civilization = if owned {
@@ -338,15 +343,15 @@ fn draw_the_station(
         });
     panel.detail(format!("chart: {charted}"));
 
-    let enemy_hostile = ship_relation(
+    let enemy_hostile = ship_hostility(
         station_party,
-        RelationParty {
+        HostilityParty {
             entity: Entity::PLACEHOLDER,
             allegiance: Some(&Allegiance::Enemy),
             retaliation: None,
             civilization: None,
         },
-    ) == Relation::Hostile;
+    ) == HostilityType::Hostile;
     let enemy_flagged =
         station_admission(side.copied(), derelict, false, owned, enemy_hostile).err();
     let for_player = player.and_then(|(player, _)| admission.refusal(player, station));

@@ -333,7 +333,7 @@ fn a_dropped_combat_lock_says_why_in_the_flight_log() {
         .collect();
     assert!(lines[0].contains("target is gone"), "{}", lines[0]);
     assert!(lines[1].contains("out of lock range"), "{}", lines[1]);
-    assert!(lines[2].contains("no longer hostile"), "{}", lines[2]);
+    assert!(lines[2].contains("no longer an Enemy"), "{}", lines[2]);
     assert!(lines[3].contains("behind cover"), "{}", lines[3]);
 
     app.update();

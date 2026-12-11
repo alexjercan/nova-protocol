@@ -13,7 +13,7 @@
 use bevy::prelude::*;
 use nova_events::prelude::{GeneratedBodyId, Meters3};
 use nova_gameplay::prelude::{
-    CivilizationId, CivilizationStances, DerelictShipMarker, NeutralizedMarker, StanceType,
+    CivilizationId, CivilizationRelations, DerelictShipMarker, NeutralizedMarker, RelationType,
     WorldClock,
 };
 use nova_world::prelude::{FrozenBodyType, FrozenSectors, SectorFault, WorldConfig};
@@ -21,7 +21,7 @@ use nova_world::prelude::{FrozenBodyType, FrozenSectors, SectorFault, WorldConfi
 use crate::{
     civilizations::{CivilizationStatusType, CIVILIZATION_LATTICE},
     layered::NovaLayeredWorld,
-    stance::seeded_stance,
+    relation::seeded_relation,
     start::block_stations,
 };
 
@@ -44,21 +44,21 @@ fn lattice_node(at: Meters3) -> [i32; 3] {
         .map(|axis| (axis / CIVILIZATION_LATTICE.0).round() as i32)
 }
 
-/// Whether `civilization` answers the player now: any stance but Enemy.
+/// Whether `civilization` answers the player now: any relation but Enemy.
 ///
 /// # Panics
 ///
-/// Without a [`WorldClock`] or [`CivilizationStances`]: the world and
+/// Without a [`WorldClock`] or [`CivilizationRelations`]: the world and
 /// gameplay plugins insert both, and a rescue is asked for only in an armed
 /// open world.
 fn answers(world: &World, civilization: &CivilizationId) -> bool {
     let now = world.resource::<WorldClock>().play_seconds;
-    let stance = world.resource::<CivilizationStances>().effective(
+    let relation = world.resource::<CivilizationRelations>().effective(
         civilization,
-        seeded_stance(civilization),
+        seeded_relation(civilization),
         now,
     );
-    stance != StanceType::Enemy
+    relation != RelationType::Enemy
 }
 
 /// Whether the generated station `id` still stands: live and not
@@ -254,7 +254,7 @@ mod answer {
 
     /// Why `call`'s station would not admit `ship` now, or `None` when it
     /// would. A station out of play keeps no fire to answer, so only its
-    /// life and its civilization's stance judge it.
+    /// life and its civilization's relation judge it.
     fn refusal(world: &mut World, ship: Entity, call: &ShipRescueCall) -> Option<&'static str> {
         if !station_alive(world, &call.station) {
             return Some("it is dead");
@@ -430,7 +430,7 @@ mod tests {
             active_radius: 1,
             generator: fixture_world(),
         });
-        world.init_resource::<CivilizationStances>();
+        world.init_resource::<CivilizationRelations>();
         world.init_resource::<WorldClock>();
         let find = |world: &mut World| {
             find_rescue_station(world, Meters3::ZERO)
@@ -440,10 +440,10 @@ mod tests {
 
         let nearest = find(&mut world);
         let hostile = nearest.civilization;
-        world.resource_mut::<CivilizationStances>().set(
+        world.resource_mut::<CivilizationRelations>().set(
             hostile,
-            seeded_stance(&hostile),
-            StanceType::Enemy,
+            seeded_relation(&hostile),
+            RelationType::Enemy,
             0.0,
         );
         let next = find(&mut world);
@@ -480,7 +480,7 @@ mod tests {
         let panel = ItemDesignId::from("Panel");
         let mut world = World::new();
         world.insert_resource(items.clone());
-        world.init_resource::<CivilizationStances>();
+        world.init_resource::<CivilizationRelations>();
         world.init_resource::<WorldClock>();
         world.init_resource::<Messages<RescueCallEnded>>();
         let station = GeneratedBodyId::new(SectorCoord::new(9, 9, 9), "cluster_station", 0);
@@ -488,11 +488,11 @@ mod tests {
             world_seed: SEED,
             node: [0, 0, 0],
         };
-        let stance = |world: &mut World, stance| {
-            world.resource_mut::<CivilizationStances>().set(
+        let relation = |world: &mut World, relation| {
+            world.resource_mut::<CivilizationRelations>().set(
                 civilization,
-                seeded_stance(&civilization),
-                stance,
+                seeded_relation(&civilization),
+                relation,
                 0.0,
             );
         };
@@ -552,12 +552,12 @@ mod tests {
             )
         };
 
-        stance(&mut world, StanceType::Enemy);
+        relation(&mut world, RelationType::Enemy);
         assert_eq!(call(&mut world), vec![RescueEndType::Refused]);
         assert_eq!(state(&world), (1_000, 3, false));
 
         // A Neutral station in play that answers the player's fire.
-        stance(&mut world, StanceType::Neutral);
+        relation(&mut world, RelationType::Neutral);
         let angered = world
             .spawn((
                 station.clone(),

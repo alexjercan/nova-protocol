@@ -57,7 +57,7 @@ never panics a scenario). All 62 at a glance:
 | [`GiveItems`](#giveitems) | [ship state](#ship-state) | put items into the cargo of a ship or a station |
 | [`TakeItems`](#takeitems) | [ship state](#ship-state) | take items out of the cargo of a ship or a station |
 | [`PostJob`](#postjob) | [ship state](#ship-state) | post a procurement on the job board of a generated station |
-| [`SetStance`](#setstance) | [ship state](#ship-state) | set the stance a civilization holds toward the player |
+| [`SetRelation`](#setrelation) | [ship state](#ship-state) | set the relation a civilization holds with the player |
 | [`VariableSet`](#variableset) | [variables](#variables-timers-debugging) | evaluate an expression and store the result in a variable |
 | [`TimerStart`](#timerstart) | [variables](#variables-timers-debugging) | start (or restart) a keyed scenario timer |
 | [`TimerCancel`](#timercancel) | [variables](#variables-timers-debugging) | cancel a running timer |
@@ -161,7 +161,7 @@ through the event that names it, such as `$other_id`; an `OnDestroyed`
 handler reads its `controlled` field.
 
 It takes no position: the ship spawns at the session's starting station,
-the nearest station of a civilization whose seeded stance is Ally, one
+the nearest station of a civilization whose seeded relation is Ally, one
 berth standoff outside its open side and facing it, and the open world docks
 it there as soon as the station streams in. New Game picks that station with
 the seed, and refuses a seed that keeps no allied station in the civilization
@@ -1746,15 +1746,15 @@ mod defines, and a `PostJob` in a scenario with no generated `world`.
 
 </details>
 
-### SetStance
+### SetRelation
 
-Set the stance one civilization of a generated world holds toward the
+Set the relation one civilization of a generated world holds with the
 player: `Ally`, `Neutral` or `Enemy`.
 
 ```ron
 (
     name: OnDocked,
-    actions: [SetStance((body: "$id", stance: Enemy))],
+    actions: [SetRelation((body: "$id", relation: Enemy))],
 ),
 ```
 
@@ -1764,7 +1764,7 @@ player: `Ally`, `Neutral` or `Enemy`.
 | field | type | default | meaning |
 |---|---|---|---|
 | `body` | binding | required | `$id` or `$other_id`: a body of the civilization, read from the event |
-| `stance` | `Ally` / `Neutral` / `Enemy` | required | the stance the civilization takes |
+| `relation` | `Ally` / `Neutral` / `Enemy` | required | the relation the civilization takes |
 
 A civilization has no id an author can write. The action names a body, and
 the civilization is the one that body belongs to: a living generated station
@@ -1773,19 +1773,19 @@ or an intact generated ship. `$id` is the subject of the event and
 [`OnDocked`](../events/#docking-lifecycle) `$id` is the station the player
 docked with.
 
-The civilization takes the stance at once. Its pending offences, merits and
+The civilization takes the relation at once. Its pending offences, merits and
 provocation clear. Its ships and stations change side on the same frame, and
-[`OnStanceChanged`](../events/#onstancechanged) fires with `from` and `to`.
-No neighbour follows. A civilization already on the stance is left as it is
+[`OnRelationChanged`](../events/#onrelationchanged) fires with `from` and `to`.
+No neighbour follows. A civilization already on the relation is left as it is
 and fires nothing.
 
 An `Enemy` the action makes is like one the player earned: it returns to
 `Neutral` after two hours of play with no new offence, and a bought
-Ceasefire ends it. To hold it, set it again from an `OnStanceChanged` handler. A
-civilization set back to the stance its world drew keeps that stance with no
+Ceasefire ends it. To hold it, set it again from an `OnRelationChanged` handler. A
+civilization set back to the relation its world drew keeps that relation with no
 clock.
 
-An action that cannot run moves no stance, logs an error and raises
+An action that cannot run moves no relation, logs an error and raises
 [`OnActionRefused`](../events/#onactionrefused):
 
 | `reason` | when |
@@ -1794,9 +1794,9 @@ An action that cannot run moves no stance, logs an error and raises
 | `no_civilization` | the body belongs to none: an authored station, a rock, a dead hull |
 
 Lint, then load, refuses a `body` that is not a binding, a binding the
-event's payload does not carry, a `SetStance` inside a
+event's payload does not carry, a `SetRelation` inside a
 [`Sequence`](#sequence) or [`Cinematic`](#cinematic) step (a step has no
-payload), and a `SetStance` in a scenario with no generated `world`.
+payload), and a `SetRelation` in a scenario with no generated `world`.
 
 </details>
 

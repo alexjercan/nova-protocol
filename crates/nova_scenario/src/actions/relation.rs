@@ -1,10 +1,10 @@
-//! The scenario write to a civilization's stance toward the player.
+//! The scenario write to a civilization's relation toward the player.
 //!
 //! A civilization has no authored id, so the action names a body and the
 //! civilization is the one that body belongs to. The seed's draw lives in
 //! the open world crate, above this one: the action resolves the body and
 //! its civilization, refuses what it cannot resolve, and raises a
-//! [`SetStanceRequest`] the open world applies.
+//! [`SetRelationRequest`] the open world applies.
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
@@ -12,39 +12,40 @@ use nova_gameplay::prelude::*;
 
 use crate::prelude::*;
 
-/// Set the stance one civilization holds toward the player.
+/// Set the relation one civilization holds toward the player.
 ///
 /// `body` names a live body of the civilization: a living generated station
 /// or an intact generated ship. No author can write such an id, so `body` is
 /// `$id` or `$other_id`, bound from the firing event: `$id` under `OnDocked`
 /// is the station docked with. The civilization takes
-/// `stance` at once, with nothing pending, and `OnStanceChanged` fires. A
-/// civilization already on `stance` is left as it is and fires nothing.
+/// `relation` at once, with nothing pending, and `OnRelationChanged` fires. A
+/// civilization already on `relation` is left as it is and fires nothing.
 ///
 /// Refused with `unknown_body` when the event carries no such field or no
 /// live body wears the id, and with `no_civilization` when the body belongs
 /// to none: an authored station, a rock, a dead hull. A refused action moves
-/// no stance.
+/// no relation.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct SetStanceActionConfig {
+pub struct SetRelationActionConfig {
     /// `$id` or `$other_id`: the firing event's subject or other party, a
     /// body of the civilization to move.
     #[reflect(@Names::Object)]
     pub body: String,
-    /// The stance the civilization takes.
-    pub stance: StanceType,
+    /// The relation the civilization takes.
+    pub relation: RelationType,
 }
 
-impl EventAction<NovaEventWorld> for SetStanceActionConfig {
+impl EventAction<NovaEventWorld> for SetRelationActionConfig {
     fn action(&self, world: &mut NovaEventWorld, info: &GameEventInfo) {
         let reference = self.body.clone();
         let bound = bind_object_reference(&self.body, info);
-        let stance = self.stance;
-        debug!("SetStance: '{reference}' ({bound:?}) -> {stance:?}");
+        let relation = self.relation;
+        debug!("SetRelation: '{reference}' ({bound:?}) -> {relation:?}");
 
         world.push_command(move |commands| {
-            commands.queue(move |world: &mut World| set_stance(world, &reference, bound, stance));
+            commands
+                .queue(move |world: &mut World| set_relation(world, &reference, bound, relation));
         });
     }
 }
@@ -52,8 +53,8 @@ impl EventAction<NovaEventWorld> for SetStanceActionConfig {
 /// Ask the open world to move the civilization of the body `bound` names, or
 /// refuse and change nothing. Both refusals are found here, before the
 /// request: the observer that applies it has nothing left to refuse.
-fn set_stance(world: &mut World, reference: &str, bound: Option<String>, stance: StanceType) {
-    const ACTION: &str = "SetStance";
+fn set_relation(world: &mut World, reference: &str, bound: Option<String>, relation: RelationType) {
+    const ACTION: &str = "SetRelation";
 
     let Some(id) = bound else {
         refuse_action(
@@ -92,9 +93,9 @@ fn set_stance(world: &mut World, reference: &str, bound: Option<String>, stance:
         );
         return;
     };
-    world.trigger(SetStanceRequest {
+    world.trigger(SetRelationRequest {
         civilization,
-        stance,
+        relation,
     });
 }
 
@@ -104,10 +105,10 @@ mod tests {
 
     use super::*;
 
-    /// Every stance request and every refusal raised, in order.
+    /// Every relation request and every refusal raised, in order.
     #[derive(Resource, Default)]
     struct Raised {
-        requests: Vec<SetStanceRequest>,
+        requests: Vec<SetRelationRequest>,
         refusals: Vec<(String, String)>,
     }
 
@@ -131,7 +132,7 @@ mod tests {
         world.init_resource::<GameObjectives>();
         world.init_resource::<Raised>();
         world.add_observer(
-            |request: On<SetStanceRequest>, mut raised: ResMut<Raised>| {
+            |request: On<SetRelationRequest>, mut raised: ResMut<Raised>| {
                 raised.requests.push(*request);
             },
         );
@@ -172,17 +173,17 @@ mod tests {
         GeneratedBodyId::new(SectorCoord::new(0, 0, 0), "background_rock", 3)
     }
 
-    /// Run `SetStance` on `body` under an `OnDocked` of the player with the
+    /// Run `SetRelation` on `body` under an `OnDocked` of the player with the
     /// hull `docked_with`.
-    fn run(world: &mut World, body: &str, docked_with: &str, stance: StanceType) {
+    fn run(world: &mut World, body: &str, docked_with: &str, relation: RelationType) {
         let info = GameEventInfo::from_data(DockingEventInfo {
             id: docked_with.to_string(),
             other_id: "player".to_string(),
             ..default()
         });
-        let action = SetStanceActionConfig {
+        let action = SetRelationActionConfig {
             body: body.to_string(),
-            stance,
+            relation,
         };
         let mut event_world = world.resource_mut::<NovaEventWorld>();
         action.action(&mut event_world, &info);
@@ -191,22 +192,22 @@ mod tests {
     }
 
     #[test]
-    fn a_bound_body_with_a_market_asks_for_its_civilization_s_stance() {
+    fn a_bound_body_with_a_market_asks_for_its_civilization_s_relation() {
         let mut world = world_with_bodies();
 
         run(
             &mut world,
             "$id",
             &station_id().to_string(),
-            StanceType::Enemy,
+            RelationType::Enemy,
         );
 
         let raised = world.resource::<Raised>();
         assert_eq!(
             raised.requests,
-            [SetStanceRequest {
+            [SetRelationRequest {
                 civilization: civilization(),
-                stance: StanceType::Enemy,
+                relation: RelationType::Enemy,
             }]
         );
         assert!(raised.refusals.is_empty(), "{:?}", raised.refusals);
@@ -223,7 +224,7 @@ mod tests {
         ] {
             let mut world = world_with_bodies();
 
-            run(&mut world, "$id", &docked_with, StanceType::Ally);
+            run(&mut world, "$id", &docked_with, RelationType::Ally);
 
             let raised = world.resource::<Raised>();
             assert!(
@@ -240,9 +241,9 @@ mod tests {
     #[test]
     fn a_binding_the_event_does_not_carry_is_refused_as_an_unknown_body() {
         let mut world = world_with_bodies();
-        let action = SetStanceActionConfig {
+        let action = SetRelationActionConfig {
             body: "$other_id".to_string(),
-            stance: StanceType::Ally,
+            relation: RelationType::Ally,
         };
 
         let mut event_world = world.resource_mut::<NovaEventWorld>();

@@ -60,17 +60,17 @@ pub mod prelude {
         OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo, OnJettisonedEvent, OnJobAcceptedEvent,
         OnJobDoneEvent, OnJobDroppedEvent, OnJobHandedInEvent, OnMinedEvent, OnNeutralizedEvent,
         OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent,
-        OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent, OnRepairedEvent,
-        OnResumeEvent, OnResumeEventInfo, OnSectorEnteredEvent, OnShipOrderCanceledEvent,
-        OnShipOrderCanceledEventInfo, OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo,
-        OnShipOrderFailedEvent, OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent,
-        OnShipOrderInterruptedEventInfo, OnShipOrderResumedEvent, OnShipOrderResumedEventInfo,
-        OnStanceChangedEvent, OnStartEvent, OnStartEventInfo, OnStationBoughtEvent,
-        OnStopCompleteEvent, OnStopCompleteEventInfo, OnStoredEvent, OnStrippedEvent,
-        OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent, OnTravelLockEndEvent,
+        OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent,
+        OnRelationChangedEvent, OnRepairedEvent, OnResumeEvent, OnResumeEventInfo,
+        OnSectorEnteredEvent, OnShipOrderCanceledEvent, OnShipOrderCanceledEventInfo,
+        OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo, OnShipOrderFailedEvent,
+        OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent, OnShipOrderInterruptedEventInfo,
+        OnShipOrderResumedEvent, OnShipOrderResumedEventInfo, OnStartEvent, OnStartEventInfo,
+        OnStationBoughtEvent, OnStopCompleteEvent, OnStopCompleteEventInfo, OnStoredEvent,
+        OnStrippedEvent, OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent, OnTravelLockEndEvent,
         OnTravelLockStartEvent, OnUndockedEvent, OnUpdateEvent, OnUpdateEventInfo,
-        OnWithdrawnEvent, OrbitEventInfo, RebuiltEventInfo, RepairedEventInfo,
-        ScenarioAddressableMarker, SectorEnteredEventInfo, ShipOrderKind, StanceChangedEventInfo,
+        OnWithdrawnEvent, OrbitEventInfo, RebuiltEventInfo, RelationChangedEventInfo,
+        RepairedEventInfo, ScenarioAddressableMarker, SectorEnteredEventInfo, ShipOrderKind,
         StationBoughtEventInfo, StorageEventInfo, StrippedEventInfo, TradedEventInfo,
         ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME, CANISTER_FIELD_NAME,
         CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME, CURRENT_CREDITS_FIELD_NAME,
@@ -80,10 +80,10 @@ pub mod prelude {
         JOB_DROP_CAUSE_FIELD_NAME, JOB_KIND_FIELD_NAME, JOB_POST_KEY_FIELD_NAME,
         JOB_REWARD_FIELD_NAME, JOB_STATION_FIELD_NAME, LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME,
         LOCK_ALIAS, PLANET_TYPE_NAME, PLAYER_ALIAS, PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME,
-        REFUSAL_REASON_FIELD_NAME, REFUSED_ACTION_FIELD_NAME, SECTION_FIELD_NAME,
-        SECTOR_FIELD_NAME, SECTOR_FROM_FIELD_NAME, SHIP_ORDER_FIELD_NAME,
-        SHIP_ORDER_KIND_FIELD_NAME, SPACESHIP_TYPE_NAME, STANCE_CIVILIZATION_FIELD_NAME,
-        STANCE_FROM_FIELD_NAME, STANCE_TO_FIELD_NAME, TIMER_KEY_FIELD_NAME, TRADE_FIELD_NAME,
+        REFUSAL_REASON_FIELD_NAME, REFUSED_ACTION_FIELD_NAME, RELATION_CIVILIZATION_FIELD_NAME,
+        RELATION_FROM_FIELD_NAME, RELATION_TO_FIELD_NAME, SECTION_FIELD_NAME, SECTOR_FIELD_NAME,
+        SECTOR_FROM_FIELD_NAME, SHIP_ORDER_FIELD_NAME, SHIP_ORDER_KIND_FIELD_NAME,
+        SPACESHIP_TYPE_NAME, TIMER_KEY_FIELD_NAME, TRADE_FIELD_NAME,
     };
 }
 
@@ -942,12 +942,12 @@ pub const JOB_REWARD_FIELD_NAME: &str = "reward_cr";
 pub const JOB_POST_KEY_FIELD_NAME: &str = "post_key";
 /// Field name for the [`JobDropCauseType`] of a dropped job.
 pub const JOB_DROP_CAUSE_FIELD_NAME: &str = "cause";
-/// Field name for the id text of the civilization a stance event names.
-pub const STANCE_CIVILIZATION_FIELD_NAME: &str = "civilization";
-/// Field name for the stance a stance event's civilization held before.
-pub const STANCE_FROM_FIELD_NAME: &str = "from";
-/// Field name for the stance a stance event's civilization holds after.
-pub const STANCE_TO_FIELD_NAME: &str = "to";
+/// Field name for the id text of the civilization a relation event names.
+pub const RELATION_CIVILIZATION_FIELD_NAME: &str = "civilization";
+/// Field name for the relation a relation event's civilization held before.
+pub const RELATION_FROM_FIELD_NAME: &str = "from";
+/// Field name for the relation a relation event's civilization holds after.
+pub const RELATION_TO_FIELD_NAME: &str = "to";
 /// Field name for the slug of the sector a sector event's observer entered.
 pub const SECTOR_FIELD_NAME: &str = "sector";
 /// Field name for the slug of the sector a sector event's observer left.
@@ -1605,28 +1605,28 @@ impl JobHandedInEventInfo {
     }
 }
 
-/// A civilization's table stance toward the player moved one step
-/// (`onstancechanged`).
+/// A civilization's table relation toward the player moved one step
+/// (`onrelationchanged`).
 ///
 /// One event per step: an offence's, each neighbour's it reached, a
 /// merit's, the decay's and a bought ceasefire's. A provocation moves no table
-/// stance and fires nothing, and neither does a Load.
+/// relation and fires nothing, and neither does a Load.
 #[derive(Debug, Clone, EventKind, Reflect)]
-#[event_name("onstancechanged")]
-#[event_info(StanceChangedEventInfo)]
-pub struct OnStanceChangedEvent;
+#[event_name("onrelationchanged")]
+#[event_info(RelationChangedEventInfo)]
+pub struct OnRelationChangedEvent;
 
-/// Payload for [`OnStanceChangedEvent`]: the civilization and the step.
+/// Payload for [`OnRelationChangedEvent`]: the civilization and the step.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default, Reflect)]
-pub struct StanceChangedEventInfo {
+pub struct RelationChangedEventInfo {
     /// The civilization's id text, `civ_<x>_<y>_<z>@<seed>`, a negative
     /// index written `n<abs>`.
     #[serde(rename = "civilization")]
     pub civilization: String,
-    /// The stance before the step: `Ally`, `Neutral` or `Enemy`.
+    /// The relation before the step: `Ally`, `Neutral` or `Enemy`.
     #[serde(rename = "from")]
     pub from: String,
-    /// The stance after the step: `Ally`, `Neutral` or `Enemy`.
+    /// The relation after the step: `Ally`, `Neutral` or `Enemy`.
     #[serde(rename = "to")]
     pub to: String,
 }

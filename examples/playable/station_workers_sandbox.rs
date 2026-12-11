@@ -4,7 +4,7 @@
 //! One shipped waystation, HOME, stands in a void with three catalog light
 //! freighters 500 m off it, at rest: its workers. Your tender spawns on
 //! HOME's berth and docks. HOME'S SIDE AND WORKERS ARE DISCLOSED FIXTURE
-//! STATE: HOME flies the Player side, as an Ally stance sets it, and each
+//! STATE: HOME flies the Player side, as an Ally relation sets it, and each
 //! freighter wears a generated id, an Idle assignment to HOME and its
 //! civilization's market, as the open world's generator writes them. A
 //! shift lasts [`SHIFT_SECS`] of play here, not the price table's hour. You

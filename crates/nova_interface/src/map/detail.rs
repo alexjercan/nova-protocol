@@ -4,7 +4,8 @@
 //! name), an image well under it (a still of the picked body, or the pick's
 //! icon at the mask's own size when it has no live body to film,
 //! [`picture_body`]) and a few key values: Distance for every pick. No pick
-//! reads a Relation. A neutralized ship's head adds a `Neutralized` tag. A
+//! reads a Relation. A neutralized or derelict hull's head adds a `Wreck` tag,
+//! a job's target included. A
 //! Sectors cell heads with its coordinates and its class
 //! ([`SectorVisitType`]), or Not visited, reads its Distance, and lists the
 //! jobs the player holds there (kind icon, `JOB-n` and job, Assigned or
@@ -13,7 +14,7 @@
 //!
 //! A body a held job marks heads with the job, the first by accept order
 //! ([`body_jobs`]): `JOB-n`, its title, its kind and Assigned or Done; the
-//! body moves to a Target row with its stance tag, and the job adds its
+//! body moves to a Target row with its relation tag, and the job adds its
 //! Reward and where it hands in. With nothing picked the body is empty in
 //! either view.
 //!
@@ -72,7 +73,7 @@ pub const MAP_DETAIL_WELL: &str = "MapDetailWell";
 enum FactValueType {
     /// A figure and its unit.
     Figure(String, &'static str),
-    /// A job's target: the body's name and its stance tag.
+    /// A job's target: the body's name and its relation tag.
     Target(String, &'static str, UiColorType),
 }
 
@@ -116,9 +117,11 @@ pub(crate) struct PickView {
     icon: (PickIconType, UiColorType),
     code: String,
     name: String,
-    /// The head's tag: a held job's kind, or `Neutralized` for a neutralized
-    /// ship.
+    /// The head's tag: a held job's kind.
     tag: Option<(&'static str, UiColorType)>,
+    /// The tone of the head's `Wreck` tag; none for a pick that is no dead
+    /// hull ([`MapContact::wreck`]).
+    wreck: Option<UiColorType>,
     chip: Option<(&'static str, StateChipType)>,
     facts: Vec<(&'static str, FactValueType)>,
     /// A Sectors cell's held jobs; empty for any other pick.
@@ -128,14 +131,14 @@ pub(crate) struct PickView {
 }
 
 /// What the body was last computed for, so it is computed again only on a
-/// difference. The stance table is held by value: `expire_stances` writes it
+/// difference. The relation table is held by value: `expire_relations` writes it
 /// every frame it holds a record, so its change tick says nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct MapDetailBuild {
     chart_view: bool,
     selected: Option<Entity>,
     chart_selected: Option<MapChartMarkType>,
-    stances: CivilizationStances,
+    relations: CivilizationRelations,
     second: u64,
     /// The body the well films: a body that despawns or leaves the stream
     /// rebuilds the body onto its icon.
@@ -147,7 +150,7 @@ struct DetailFacts<'a> {
     chart: &'a Chart,
     jobs: &'a Jobs,
     encounters: &'a Encounters,
-    stances: &'a CivilizationStances,
+    relations: &'a CivilizationRelations,
     items: Option<&'a GameItems>,
     /// The held jobs of each cell that holds one.
     stacks: &'a [ChartJobStack],
@@ -221,12 +224,13 @@ impl DetailFacts<'_> {
             icon: (
                 PickIconType::Chart(ChartIconType::Station),
                 station.map_or(UiColorType::TextSecondary, |station| {
-                    map_station_color(station, self.stances, self.now)
+                    map_station_color(station, self.relations, self.now)
                 }),
             ),
             code,
             name,
             tag: None,
+            wreck: None,
             chip: None,
             facts: self.distance(id.origin, at),
             jobs: Vec::new(),
@@ -273,6 +277,7 @@ impl DetailFacts<'_> {
             code: sector_text(cell),
             name: class.map_or_else(String::new, |class| class.label().to_string()),
             tag: None,
+            wreck: None,
             chip: class
                 .is_none()
                 .then_some(("Not visited", StateChipType::Off)),
@@ -285,8 +290,7 @@ impl DetailFacts<'_> {
     /// A Local contact's pick: a charted station reads its station pick at
     /// its live range; a body a held job marks heads with the first job and
     /// reads its Target, range, the job's Reward and where it hands in;
-    /// anything else its range, with a `Neutralized` tag on a neutralized
-    /// ship.
+    /// anything else its range. Each adds a `Wreck` tag on a dead hull.
     fn contact(&self, contact: &MapContact, body: Option<&GeneratedBodyId>) -> PickView {
         let station = body.filter(|id| self.chart.station(id).is_some());
         let held = match (station, body) {
@@ -300,14 +304,15 @@ impl DetailFacts<'_> {
                 code: self.code(&job.id),
                 name: job_title(job, self.items),
                 tag: Some((job.kind.display_name(), UiColorType::Accent)),
+                wreck: None,
                 chip: Some(held_state(self.jobs, job, self.hold)),
                 facts: vec![
                     (
                         "Target",
                         FactValueType::Target(
                             contact.name.clone(),
-                            contact.stance.label(),
-                            contact.stance.color(),
+                            contact.relation.label(),
+                            contact.relation.color(),
                         ),
                     ),
                     distance_fact(contact.range_text()),
@@ -319,15 +324,15 @@ impl DetailFacts<'_> {
                 icon: (PickIconType::Body(contact.body), contact.kind.color()),
                 code: contact.code.clone(),
                 name: contact.name.clone(),
-                tag: contact
-                    .neutralized
-                    .then_some(("Neutralized", contact.stance.color())),
+                tag: None,
+                wreck: None,
                 chip: None,
                 facts: vec![distance_fact(contact.range_text())],
                 jobs: Vec::new(),
                 picture: None,
             },
         };
+        view.wreck = contact.wreck.then(|| contact.relation.color());
         // The head leads with the blip's own icon and tone.
         view.icon = (PickIconType::Body(contact.body), contact.kind.color());
         if view.name.is_empty() {
@@ -349,7 +354,7 @@ impl DetailFacts<'_> {
 
 /// Rebuild the detail body from the pick whenever what it reads changes:
 /// the Local contact or the Sectors mark, the chart, the jobs, the player's
-/// hold, the stances, the body the well films or the play second.
+/// hold, the relations, the body the well films or the play second.
 /// With no pick the body is empty (`None`). Respawns the body only on a
 /// difference.
 #[expect(
@@ -360,12 +365,12 @@ pub(crate) fn update_map_detail(
     mut commands: Commands,
     runtime: Res<MapRuntime>,
     contacts: MapContacts,
-    (chart, jobs, encounters, clock, stances): (
+    (chart, jobs, encounters, clock, relations): (
         Res<Chart>,
         Res<Jobs>,
         Res<Encounters>,
         Res<WorldClock>,
-        Res<CivilizationStances>,
+        Res<CivilizationRelations>,
     ),
     (edge, items): (Option<Res<ChartSectorEdge>>, Option<Res<GameItems>>),
     q_player: Query<
@@ -391,7 +396,7 @@ pub(crate) fn update_map_detail(
         chart_view: runtime.chart,
         selected: runtime.selected,
         chart_selected: runtime.chart_selected.clone(),
-        stances: stances.clone(),
+        relations: relations.clone(),
         second: clock.play_seconds.max(0.0).floor() as u64,
         // A rig with no render assets has no picture to show.
         picture: runtime.picture.as_ref().and_then(|_| bodies.of(&runtime)),
@@ -410,7 +415,7 @@ pub(crate) fn update_map_detail(
         chart: &chart,
         jobs: &jobs,
         encounters: &encounters,
-        stances: &stances,
+        relations: &relations,
         items: items.as_deref(),
         stacks: &runtime.chart_jobs,
         now: clock.play_seconds,
@@ -487,6 +492,9 @@ fn spawn_pick(
         }
         if let Some((word, tone)) = pick.tag {
             head.spawn(tag(word, tone));
+        }
+        if let Some(tone) = pick.wreck {
+            head.spawn(tag("Wreck", tone));
         }
         if let Some((word, state)) = pick.chip {
             head.spawn(state_chip(word, state));

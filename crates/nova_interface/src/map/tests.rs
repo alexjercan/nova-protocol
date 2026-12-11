@@ -41,13 +41,13 @@ fn map_range_renders_in_meters_and_kilometers() {
     // 50 world units = 500 m (below the km threshold).
     let near = MapContact {
         entity,
-        kind: MapContactKind::Hostile,
-        stance: MapContactKind::Hostile,
-        code: "HOST-1".to_string(),
+        kind: MapContactKind::Enemy,
+        relation: MapContactKind::Enemy,
+        code: "ENEMY-1".to_string(),
         name: "RAIDER".to_string(),
         world_pos: Vec3::ZERO,
         range: 50.0,
-        neutralized: false,
+        wreck: false,
         body: BodyIconType::Ship,
     };
     assert_eq!(near.range_text(), "500 m");
@@ -115,7 +115,7 @@ fn map_contacts_report_kinds_and_range() {
     assert_eq!(contacts[0].range, 0.0);
 
     let find = |kind: MapContactKind| contacts.iter().find(|c| c.kind == kind).unwrap();
-    let hostile = find(MapContactKind::Hostile);
+    let hostile = find(MapContactKind::Enemy);
     assert_eq!(hostile.entity, raider);
     assert!((hostile.range - 50.0).abs() < 0.01);
 
@@ -179,7 +179,7 @@ fn map_contact_codes_are_unique_and_stable() {
 
     // The own ship is the bare SELF; each other kind counts from 1.
     assert!(codes.contains(&"SELF".to_string()));
-    assert!(codes.contains(&"HOST-1".to_string()) && codes.contains(&"HOST-2".to_string()));
+    assert!(codes.contains(&"ENEMY-1".to_string()) && codes.contains(&"ENEMY-2".to_string()));
     assert!(codes.contains(&"AST-1".to_string()) && codes.contains(&"AST-2".to_string()));
     assert!(codes.contains(&"OBJ-1".to_string()));
 
@@ -192,7 +192,7 @@ fn map_contact_codes_are_unique_and_stable() {
     after.sort();
     assert_eq!(before, after, "codes are stable across minting passes");
 
-    // A Neutral answering the player reads Hostile but keeps its NEU code, so
+    // A Neutral answering the player reads Enemy but keeps its NEU code, so
     // the next Neutral must not mint that code again.
     let player = world
         .run_system_once(|c: MapContacts| c.player_frame().unwrap().0)
@@ -400,7 +400,7 @@ fn a_contact_code_follows_its_marker() {
 
 /// A found station draws the chart's cube at every side: its code is its
 /// 1-based place in the chart's FOUND order, never spawn order, and it never
-/// mints a [`MapContactCode`]. A ship beside it still mints `HOST-1`.
+/// mints a [`MapContactCode`]. A ship beside it still mints `ENEMY-1`.
 #[test]
 fn a_station_draws_its_cube_and_chart_code_at_every_side() {
     let mut world = World::new();
@@ -460,7 +460,7 @@ fn a_station_draws_its_cube_and_chart_code_at_every_side() {
     for (entity, want_kind, want_code) in [
         (neutral, MapContactKind::Neutral, "STN-1"),
         (ally, MapContactKind::Ally, "STN-2"),
-        (hostile, MapContactKind::Hostile, "STN-3"),
+        (hostile, MapContactKind::Enemy, "STN-3"),
     ] {
         let contact = find(entity);
         assert_eq!(contact.body, BodyIconType::Station, "{entity:?}");
@@ -474,7 +474,7 @@ fn a_station_draws_its_cube_and_chart_code_at_every_side() {
 
     assert_eq!(
         find(raider).code,
-        "HOST-1",
+        "ENEMY-1",
         "a plain ship still mints its usual code"
     );
 }
@@ -1106,7 +1106,7 @@ fn a_goto_set_on_the_map_stays_set_over_the_next_frames() {
     };
     let set = (
         Some(AutopilotAction::Goto { target: raider }),
-        "GOTO HOST-1  500 m".to_string(),
+        "GOTO ENEMY-1  500 m".to_string(),
     );
 
     key(app, ButtonState::Pressed);
@@ -1344,7 +1344,7 @@ fn the_goto_button_sets_the_goto_the_key_sets() {
             Some(TravelLock(Some(raider)))
         ),
     );
-    assert_eq!(destination_text(rig.app.world_mut()), "GOTO HOST-1  500 m");
+    assert_eq!(destination_text(rig.app.world_mut()), "GOTO ENEMY-1  500 m");
     assert_eq!(
         gate(&rig, cancel_button),
         Some(VerbGate::Ready),
@@ -1392,7 +1392,7 @@ fn the_map_shows_no_diplomacy_verb() {
                 .and_then(|neighbours| {
                     neighbours
                         .into_iter()
-                        .find(|neighbour| neighbour.stance == StanceType::Enemy)
+                        .find(|neighbour| neighbour.relation == RelationType::Enemy)
                 })
                 .map(|enemy| (civilization.id, enemy.id))
         })
@@ -2481,13 +2481,13 @@ fn rig_map_viewport(rig: &mut PanePointerRig) -> Entity {
 fn rig_contact(entity: Entity, code: &str) -> MapContact {
     MapContact {
         entity,
-        kind: MapContactKind::Hostile,
-        stance: MapContactKind::Hostile,
+        kind: MapContactKind::Enemy,
+        relation: MapContactKind::Enemy,
         code: code.to_string(),
         name: code.to_string(),
         world_pos: Vec3::ZERO,
         range: 100.0,
-        neutralized: false,
+        wreck: false,
         body: BodyIconType::Ship,
     }
 }
@@ -2575,7 +2575,7 @@ fn map_contact_label_and_dot_are_one_unbroken_target() {
     let viewport = rig_map_viewport(&mut rig);
 
     let target_id = rig.app.world_mut().spawn_empty().id();
-    let contact = rig_contact(target_id, "HOST-1");
+    let contact = rig_contact(target_id, "ENEMY-1");
     let blip = rig_place_blip(&mut rig, viewport, &contact, Vec2::new(448.0, 324.0));
     let label = rig_label_of(&rig, blip);
 
@@ -2688,7 +2688,7 @@ fn map_contacts_straddling_the_viewport_edge_are_pickable_over_their_visible_hal
     let viewport = rig_inset_map_viewport(&mut rig, inset);
 
     let target_id = rig.app.world_mut().spawn_empty().id();
-    let contact = rig_contact(target_id, "HOST-1");
+    let contact = rig_contact(target_id, "ENEMY-1");
     // Straddle the viewport's right edge: half the dot inside, half outside.
     // `place` is viewport-local; the rects below are in window space.
     let blip = rig_place_blip(
@@ -2744,8 +2744,8 @@ fn overlapping_map_contacts_select_the_topmost() {
     let over_id = rig.app.world_mut().spawn_empty().id();
     let at = Vec2::new(576.0, 360.0);
     // Spawned first = lower in the UI stack; the second sits exactly on top.
-    rig_place_blip(&mut rig, viewport, &rig_contact(under_id, "HOST-1"), at);
-    rig_place_blip(&mut rig, viewport, &rig_contact(over_id, "HOST-2"), at);
+    rig_place_blip(&mut rig, viewport, &rig_contact(under_id, "ENEMY-1"), at);
+    rig_place_blip(&mut rig, viewport, &rig_contact(over_id, "ENEMY-2"), at);
 
     click_at(&mut rig, RIG_PANEL_MIN + at);
     assert_eq!(
@@ -2908,7 +2908,7 @@ fn named(world: &mut World, name: &str) -> Option<Entity> {
 /// Add what the detail panel reads to a map rig.
 fn detail_resources(app: &mut App) {
     app.init_resource::<WorldClock>();
-    app.init_resource::<CivilizationStances>();
+    app.init_resource::<CivilizationRelations>();
     app.init_resource::<nova_scenario::prelude::OwnedHullIdAllocator>();
 }
 
@@ -3181,8 +3181,9 @@ fn a_body_lists_the_held_jobs_that_mark_it_in_accept_order() {
 
 /// A Local pick of a body a held job marks heads with the job: `JOB-n` on
 /// its blip and its head, the job's title, kind and state, the body in a
-/// Target row with its stance, the Reward and where it hands in. A charted
-/// station keeps its own head.
+/// Target row with its relation, the Reward and where it hands in. A charted
+/// station keeps its own head. A derelict job target and a neutralized ship
+/// both head with one `WRECK` tag.
 #[test]
 fn a_job_marked_pick_heads_with_its_job() {
     let mut rig = pane_pointer_rig();
@@ -3259,6 +3260,17 @@ fn a_job_marked_pick_heads_with_its_job() {
             GlobalTransform::from(Transform::from_xyz(0.0, 0.0, -50.0)),
             Name::new("Drifting spar"),
             wreck_id.clone(),
+            DerelictShipMarker,
+        ))
+        .id();
+    let beaten = app
+        .world_mut()
+        .spawn((
+            SpaceshipRootMarker,
+            Allegiance::Enemy,
+            GlobalTransform::from(Transform::from_xyz(0.0, 50.0, 0.0)),
+            Name::new("Raider"),
+            NeutralizedMarker,
         ))
         .id();
     let station = app
@@ -3301,6 +3313,7 @@ fn a_job_marked_pick_heads_with_its_job() {
         "JOB-1",
         "Recover 3 HullPlate from Drifting spar",
         "SALVAGE",
+        "WRECK",
         "Assigned",
         "Target",
         "Drifting spar",
@@ -3314,6 +3327,13 @@ fn a_job_marked_pick_heads_with_its_job() {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
 
+    app.world_mut().resource_mut::<MapRuntime>().selected = Some(beaten);
+    settle(app);
+    let texts = detail_texts(app.world_mut());
+    for want in ["ENEMY-1", "Raider", "WRECK"] {
+        assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
+    }
+
     app.world_mut().resource_mut::<MapRuntime>().selected = Some(station);
     settle(app);
     let texts = detail_texts(app.world_mut());
@@ -3321,7 +3341,9 @@ fn a_job_marked_pick_heads_with_its_job() {
         assert!(texts.iter().any(|text| text == want), "{want} in {texts:?}");
     }
     assert!(
-        !texts.iter().any(|text| text == "SALVAGE"),
+        !texts
+            .iter()
+            .any(|text| text == "SALVAGE" || text == "WRECK"),
         "a charted station keeps its own head: {texts:?}"
     );
 }

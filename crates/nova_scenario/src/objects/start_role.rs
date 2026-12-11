@@ -99,7 +99,7 @@ impl OpenWorldSession {
 }
 
 /// The station the player starts docked at: the living station nearest the
-/// seed's origin whose civilization's seeded stance is Ally.
+/// seed's origin whose civilization's seeded relation is Ally.
 ///
 /// World generation picks it once per seed (`starting_station` in
 /// `nova_world_base`) and refuses a seed with no such station; the world save

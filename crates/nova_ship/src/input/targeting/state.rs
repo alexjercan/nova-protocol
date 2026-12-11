@@ -3,7 +3,7 @@
 //! [`TargetingSettings`] range model, and the messages the HUD reads.
 
 use bevy::prelude::*;
-use nova_gameplay::prelude::{ship_relation, Relation, RelationParty};
+use nova_gameplay::prelude::{ship_hostility, HostilityParty, HostilityType};
 
 use crate::prelude::*;
 
@@ -108,11 +108,11 @@ pub struct CombatLock(pub Option<Entity>);
 
 impl CombatLock {
     /// Whether this lock, held by `holder`, is a hostile lock on `target`:
-    /// it names `target` and the two read as [`Relation::Hostile`] by
-    /// [`ship_relation`]. The lock alarm and the music's threat test read
+    /// it names `target` and the two read as [`HostilityType::Hostile`] by
+    /// [`ship_hostility`]. The lock alarm and the music's threat test read
     /// it, so both hear the same lock.
-    pub fn is_hostile_on(&self, holder: RelationParty<'_>, target: RelationParty<'_>) -> bool {
-        self.0 == Some(target.entity) && ship_relation(holder, target) == Relation::Hostile
+    pub fn is_hostile_on(&self, holder: HostilityParty<'_>, target: HostilityParty<'_>) -> bool {
+        self.0 == Some(target.entity) && ship_hostility(holder, target) == HostilityType::Hostile
     }
 }
 

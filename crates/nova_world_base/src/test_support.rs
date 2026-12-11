@@ -13,7 +13,7 @@ use bevy_rand::prelude::{GlobalRng, RngSeed, SeedSource, WyRand};
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack, LoadedSectionPacks};
 use nova_events::prelude::{EntityId, WorldExtentType};
 use nova_gameplay::prelude::{
-    CargoCanisterIdAllocator, Chart, CivilizationStances, ClockFreeze, DamageMarks,
+    CargoCanisterIdAllocator, Chart, CivilizationRelations, ClockFreeze, DamageMarks,
     GameTradeProfiles, GoalRecord, JobMixType, JobPostings, Jobs, PlayerSpaceshipMarker,
     PointRotationOutput, RoleIconType, ShipInventory, ShipInventoryStock, ShipRoleType,
     StationVisits,
@@ -254,7 +254,7 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
     world.init_resource::<nova_gameplay::prelude::GameConsumables>();
     world.init_resource::<nova_gameplay::prelude::GameEncounters>();
     world.init_resource::<nova_gameplay::prelude::Encounters>();
-    world.init_resource::<CivilizationStances>();
+    world.init_resource::<CivilizationRelations>();
     world.init_resource::<GoalRecord>();
     // The catalog the save names a prototype hull by; the fixture ship is
     // inline, so the save names it by the ship.

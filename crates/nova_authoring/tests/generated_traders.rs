@@ -20,8 +20,8 @@ use nova_authoring::{
 use nova_events::prelude::Meters3;
 use nova_gameplay::prelude::{
     apply_visit_trades, CivilizationId, ClusterType, GameConsumables, GameItems, GameRecipes,
-    GameTradeProfiles, ItemDesignId, ItemTradeType, ShipInventory, ShipInventoryStock,
-    ShipRoleType, StanceType, TraderMarket,
+    GameTradeProfiles, ItemDesignId, ItemTradeType, RelationType, ShipInventory,
+    ShipInventoryStock, ShipRoleType, TraderMarket,
 };
 use nova_scenario::prelude::{resolve_ship_design, GameShipDesigns, ShipDesign, ShipDesignSource};
 use nova_ship::prelude::GameSections;
@@ -54,7 +54,7 @@ fn civilization(lawful: bool) -> Civilization {
         status: CivilizationStatusType::Living,
         advancement: 0.5,
         role_preference: [1.0; 4],
-        stance: StanceType::Neutral,
+        relation: RelationType::Neutral,
         lawful,
     }
 }
