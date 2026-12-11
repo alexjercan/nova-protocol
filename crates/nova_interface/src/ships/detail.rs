@@ -32,8 +32,8 @@
 //!   ([`HireDismissCommand`]). A hire renews each shift while the player can
 //!   pay; a shift the player cannot pay ends it like Dismiss.
 //! - A worker for hire: Hire, beside its fee and the shift. Hire asks once:
-//!   a confirm and a cancel take its place, and the confirm raises
-//!   [`WorkerDealCommand`], whose handler plans the deal again.
+//!   a confirm takes its place, a cancel stands at its left, and the confirm
+//!   raises [`WorkerDealCommand`], whose handler plans the deal again.
 
 use bevy::{
     picking::hover::Hovered,
@@ -71,7 +71,7 @@ pub const SHIPS_DISMISS: &str = "ShipsDismiss";
 pub const SHIPS_HIRE: &str = "ShipsHire";
 /// The name of the confirm that stands in Hire's place while it asks.
 pub const SHIPS_HIRE_CONFIRM: &str = "ShipsHireConfirm";
-/// The name of the cancel beside the confirm while Hire asks.
+/// The name of the cancel at the confirm's left while Hire asks.
 pub const SHIPS_HIRE_CANCEL: &str = "ShipsHireCancel";
 /// The name of the Info row's Switch.
 pub const SHIPS_SWITCH: &str = "ShipsSwitch";
@@ -598,6 +598,11 @@ fn spawn_hire_terms(panel: &mut ChildSpawnerCommands, escort: Entity) {
     });
 }
 
+/// The width of the offer's verbs while Hire asks: the cancel, the gap and
+/// the confirm in Hire's box. Hire takes it too, so the line wraps the same
+/// way in both states and the confirm stands where Hire was pressed.
+const HIRE_VERBS_PX: f32 = ICON_BUTTON_PX + metrics::GAP + metrics::VERB_MIN_W;
+
 /// The offer a Hire block hires: the worker, its shift fee and length, the
 /// deal's gate, and whether the balance is short of the fee.
 struct OfferHire<'a> {
@@ -613,8 +618,8 @@ const HIRE_HINT: &str = "Joins your fleet and follows you. Each shift renews whi
 
 /// Hire of a worker on offer: one line of the fee, red while the balance is
 /// short, the shift it pays for, and Hire, which asks: the confirm raises the
-/// deal, the cancel puts Hire back. The ask's two icons fit in Hire's box, so
-/// the second press of a double click lands on the one under it.
+/// deal, the cancel puts Hire back. The confirm fills Hire's whole box, so a
+/// double click on Hire hires.
 fn spawn_offer_hire(panel: &mut ChildSpawnerCommands, offer: OfferHire, confirm: bool) {
     let OfferHire {
         worker,
@@ -632,7 +637,7 @@ fn spawn_offer_hire(panel: &mut ChildSpawnerCommands, offer: OfferHire, confirm:
                     quote.spawn(dim_line(format!("{shift} shift")));
                 });
             line.spawn(Node {
-                min_width: px(metrics::VERB_MIN_W),
+                min_width: px(HIRE_VERBS_PX),
                 ..pay_verbs()
             })
             .with_children(|verbs| {
@@ -657,6 +662,17 @@ fn spawn_offer_hire(panel: &mut ChildSpawnerCommands, offer: OfferHire, confirm:
                 }
                 verbs
                     .spawn((
+                        Name::new(SHIPS_HIRE_CANCEL),
+                        icon_button(IconButtonType::Dismiss, CLOSE_GLYPH, "Cancel"),
+                        ButtonCueType::Back,
+                    ))
+                    .observe(
+                        |_activate: On<Activate>, mut runtime: ResMut<ShipsRuntime>| {
+                            runtime.hire_confirm = false;
+                        },
+                    );
+                verbs
+                    .spawn((
                         Name::new(SHIPS_HIRE_CONFIRM),
                         icon_button(IconButtonType::Confirm, CHECK_GLYPH, "Hire"),
                         ButtonCueType::Owned,
@@ -669,18 +685,12 @@ fn spawn_offer_hire(panel: &mut ChildSpawnerCommands, offer: OfferHire, confirm:
                             runtime.hire_confirm = false;
                             writer.write(WorkerDealCommand { worker });
                         },
-                    );
-                verbs
-                    .spawn((
-                        Name::new(SHIPS_HIRE_CANCEL),
-                        icon_button(IconButtonType::Dismiss, CLOSE_GLYPH, "Cancel"),
-                        ButtonCueType::Back,
-                    ))
-                    .observe(
-                        |_activate: On<Activate>, mut runtime: ResMut<ShipsRuntime>| {
-                            runtime.hire_confirm = false;
-                        },
-                    );
+                    )
+                    .entry::<Node>()
+                    .and_modify(|mut node| {
+                        node.width = px(metrics::VERB_MIN_W);
+                        node.height = px(metrics::CONTROL_H);
+                    });
             });
         });
     });

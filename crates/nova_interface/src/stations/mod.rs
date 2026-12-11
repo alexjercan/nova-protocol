@@ -40,7 +40,7 @@
 //! The docked station the player does not own shows its name, Docked, its
 //! civilization and relation, and while a civilization sells it, its price,
 //! red while the player is short, and Buy station. Buy station asks in
-//! place: Cancel, red, takes its box and Confirm, green, opens at its left,
+//! place: Confirm, green, takes its box and Cancel, red, opens at its left,
 //! with the price kept (`crate::deals::station_buy`). Every
 //! living station offers every service, so the detail lists none.
 //!

@@ -33,9 +33,10 @@
 //! ```
 //!
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
-//! walk opens the Ships tab on For hire, picks the first offer, clicks its
-//! Hire and its confirm, checks it
-//! joined the fleet under a contract, shoots `station-workers-sandbox.png`
+//! walk opens the Ships tab on For hire, picks the first offer and clicks its
+//! Hire, checks that the confirm stands in Hire's box and cancels with
+//! nobody hired. Then it double clicks Hire, checks that the worker
+//! joined the fleet under one contract, shoots `station-workers-sandbox.png`
 //! with `NOVA_CAPTURE=1`, and exits.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -307,7 +308,9 @@ mod smoke {
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_interface::{
             pane::InterfacePaneType,
-            ships::prelude::{ShipJobFilterType, ShipsRuntime, SHIPS_HIRE, SHIPS_HIRE_CONFIRM},
+            ships::prelude::{
+                ShipJobFilterType, ShipsRuntime, SHIPS_HIRE, SHIPS_HIRE_CANCEL, SHIPS_HIRE_CONFIRM,
+            },
         },
     };
 
@@ -336,6 +339,37 @@ mod smoke {
                     .map(|(id, contract)| (id.clone(), *contract))
                     .collect()
             })
+    }
+
+    /// Hire's box on screen before its first press.
+    #[derive(Resource)]
+    struct HireBox(Rect);
+
+    /// The box on screen of the node named `name`.
+    fn the_box(world: &World, name: &str) -> Rect {
+        ui_node_rect(world, name)
+            .unwrap_or_else(|| panic!("station_workers_sandbox: {name} is laid out"))
+    }
+
+    /// The first press put the confirm in Hire's box, with the cancel clear
+    /// of it, and hired nobody.
+    fn assert_the_confirm_stands_in_the_box(world: &mut World) {
+        let hire = world.resource::<HireBox>().0;
+        assert_eq!(
+            the_box(world, SHIPS_HIRE_CONFIRM),
+            hire,
+            "station_workers_sandbox: the confirm takes Hire's box"
+        );
+        let cancel = the_box(world, SHIPS_HIRE_CANCEL);
+        assert!(
+            cancel.max.x <= hire.min.x,
+            "station_workers_sandbox: the cancel {cancel:?} stands at the left of {hire:?}"
+        );
+        assert!(
+            hired(world).is_empty(),
+            "station_workers_sandbox: the first press hires nobody"
+        );
+        info!("station_workers_sandbox: PASS the confirm stands in Hire's {hire:?}");
     }
 
     /// The first worker joined the fleet on a contract for one shift.
@@ -380,18 +414,48 @@ mod smoke {
             .step("station workers sandbox: settle the lists")
             .until(frames(SETTLE_FRAMES))
             .add()
+            .step("station workers sandbox: note Hire's box")
+            .on_enter(|world: &mut World| {
+                let hire = the_box(world, SHIPS_HIRE);
+                world.insert_resource(HireBox(hire));
+            })
+            .add()
             .click_named(
-                "station workers sandbox: hire the first worker",
+                "station workers sandbox: ask to hire the first worker",
                 SHIPS_HIRE,
                 ui_node_present(SHIPS_HIRE_CONFIRM),
                 BEAT_SECS,
             )
+            .step("station workers sandbox: settle the ask")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("station workers sandbox: the confirm stands in Hire's box")
+            .on_enter(assert_the_confirm_stands_in_the_box)
+            .add()
             .click_named(
-                "station workers sandbox: confirm the hire",
-                SHIPS_HIRE_CONFIRM,
-                when(|world| !hired(world).is_empty()),
+                "station workers sandbox: cancel the hire",
+                SHIPS_HIRE_CANCEL,
+                ui_node_present(SHIPS_HIRE),
                 BEAT_SECS,
             )
+            .step("station workers sandbox: the cancel hires nobody")
+            .on_enter(|world: &mut World| {
+                assert!(
+                    hired(world).is_empty(),
+                    "station_workers_sandbox: the cancel hires nobody"
+                );
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .double_click_named(
+                "station workers sandbox: double click Hire",
+                SHIPS_HIRE,
+                BEAT_SECS,
+            )
+            .step("station workers sandbox: the double click hires")
+            .until(when(|world| !hired(world).is_empty()))
+            .deadline(BEAT_SECS)
+            .add()
             .step("station workers sandbox: check the hire")
             .on_enter(assert_the_hire)
             .add()

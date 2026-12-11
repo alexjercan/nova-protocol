@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     deals::{
-        on_station_buy_button, ShipSwitchCommand, BUY_BOX_PX, BUY_CONFIRM_PX, BUY_VERBS_PX,
+        on_station_buy_button, ShipSwitchCommand, BUY_BOX_PX, BUY_CANCEL_PX, BUY_VERBS_PX,
         STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON,
     },
     icons::InterfaceIcons,
@@ -598,7 +598,7 @@ fn spawn_ships(panel: &mut ChildSpawnerCommands, view: &OwnedView) {
 
 /// The docked station the player does not own: the head, then one line of
 /// its price and Buy station while a civilization sells it. The first press
-/// arms the buy: Cancel takes Buy's box, and Confirm opens at its left, or
+/// arms the buy: Confirm takes Buy's box, and Cancel opens at its left, or
 /// under it in a pane too narrow for both.
 fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
     panel
@@ -621,7 +621,7 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
         line.spawn(Node {
             width: px(BUY_VERBS_PX),
             max_width: percent(100),
-            min_width: px(BUY_CONFIRM_PX),
+            min_width: px(BUY_CANCEL_PX),
             flex_wrap: FlexWrap::WrapReverse,
             row_gap: px(metrics::GAP_S),
             ..pay_verbs()
@@ -637,29 +637,28 @@ fn spawn_docked(panel: &mut ChildSpawnerCommands, view: &DockedView) {
                 .observe(on_station_buy_button);
                 return;
             }
-            verbs
-                .spawn((
+            let slot = |width| Node {
+                width: px(width),
+                flex_shrink: 0.0,
+                ..default()
+            };
+            // Any button but Buy disarms, so Cancel needs no handler of its
+            // own.
+            verbs.spawn(slot(BUY_CANCEL_PX)).with_child((
+                Name::new(STATION_BUY_CANCEL_BUTTON),
+                button(ButtonSpec::control("Cancel").danger().fill()),
+                ButtonCueType::Back,
+            ));
+            // Confirm takes the whole box Buy had, so it stands under the
+            // pointer that pressed Buy.
+            verbs.spawn(slot(BUY_BOX_PX)).with_children(|slot| {
+                slot.spawn((
                     Name::new(STATION_BUY_BUTTON),
-                    button(ButtonSpec::control("Confirm").nominal()),
+                    button(ButtonSpec::control("Confirm").nominal().fill()),
                     ButtonCueType::Owned,
                 ))
                 .observe(on_station_buy_button);
-            // Cancel takes the whole box Buy had, so the second press of a
-            // double click lands on it, not on Confirm. Any button but Buy
-            // disarms, so it needs no handler of its own.
-            verbs
-                .spawn(Node {
-                    width: px(BUY_BOX_PX),
-                    flex_shrink: 0.0,
-                    ..default()
-                })
-                .with_children(|slot| {
-                    slot.spawn((
-                        Name::new(STATION_BUY_CANCEL_BUTTON),
-                        button(ButtonSpec::control("Cancel").danger().fill()),
-                        ButtonCueType::Back,
-                    ));
-                });
+            });
         });
     });
 }

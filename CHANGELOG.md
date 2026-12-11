@@ -248,7 +248,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Ships pane: Mine starts on Nearest; the Ore list picks Nearest or one ore in reach, each in its own colour. A picked ore is the only one cut, and none left idles it. Saves keep Ore.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours, by name and tags. An owned one moves credits In or Out, buys a slot from its `+` row, lists slots, stock and ships, and Shows on map.
-- Stations pane: the docked station you do not own shows Buy station and its price. The first press puts a red Cancel in its place and a green Confirm beside it.
+- Stations pane: the docked station you do not own shows Buy station and its price. The first press puts a green Confirm in its place and a red Cancel beside it.
 - Production pane: every slot of your stations on one table: state with any missing input beside it, progress, time left. An empty slot lists only recipes its station runs; a set one has Stop.
 - Production and Stations panes: a `+` row arms a slot buy with a check and X; the check or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
 - Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.

@@ -49,8 +49,8 @@
 //! - `station-own-sandbox-unaffordable.png`: the balance set one credit
 //!   short, Buy station disabled and the price red; the balance is then set
 //!   back;
-//! - `station-own-sandbox-armed.png`: after Buy station, red Cancel in its
-//!   box and green Confirm beside it;
+//! - `station-own-sandbox-armed.png`: after Buy station, green Confirm in
+//!   its box and red Cancel beside it;
 //! - `station-own-sandbox-cancelled.png`: Cancel puts Buy station back and
 //!   buys nothing;
 //! - `station-own-sandbox-bought.png`: Buy station, then Confirm: the
@@ -592,6 +592,37 @@ mod smoke {
         docked(world).is_some_and(|station| world.get::<OwnedStationMarker>(station).is_none())
     }
 
+    /// Buy station's box on screen before its first press.
+    #[derive(Resource)]
+    struct BuyBox(Rect);
+
+    /// The box on screen of the node named `name`.
+    fn the_box(world: &World, name: &str) -> Rect {
+        ui_node_rect(world, name)
+            .unwrap_or_else(|| panic!("station own sandbox: {name} is laid out"))
+    }
+
+    /// The first press put Confirm over all of Buy station's box, with Cancel
+    /// clear of it, and bought nothing.
+    fn assert_confirm_stands_in_the_box(world: &mut World) {
+        let buy = world.resource::<BuyBox>().0;
+        let confirm = the_box(world, STATION_BUY_BUTTON);
+        assert!(
+            confirm.contains(buy.min) && confirm.contains(buy.max),
+            "station own sandbox: Confirm {confirm:?} covers Buy station's box {buy:?}"
+        );
+        let cancel = the_box(world, STATION_BUY_CANCEL_BUTTON);
+        assert!(
+            cancel.max.x <= buy.min.x,
+            "station own sandbox: Cancel {cancel:?} stands at the left of Confirm {buy:?}"
+        );
+        assert!(
+            not_owned(world),
+            "station own sandbox: the first press buys nothing"
+        );
+        info!("station own sandbox: PASS Confirm {confirm:?} covers Buy station's {buy:?}");
+    }
+
     /// Shoot `name` after the scene settles.
     fn shot(
         script: AutopilotPlugin<GameStates>,
@@ -720,22 +751,32 @@ mod smoke {
             }))
             .deadline(BEAT_SECS)
             .add()
+            .step("station own sandbox: note Buy station's box")
+            .on_enter(|world: &mut World| {
+                let buy = the_box(world, STATION_BUY_BUTTON);
+                world.insert_resource(BuyBox(buy));
+            })
+            .add()
             .click_named(
                 "station own sandbox: ask to buy the station",
                 STATION_BUY_BUTTON,
                 ui_node_present(STATION_BUY_CANCEL_BUTTON),
                 BEAT_SECS,
             );
-        let script = shot(script, ARMED_SHOT).click_named(
-            "station own sandbox: cancel the buy",
-            STATION_BUY_CANCEL_BUTTON,
-            when(|world| {
-                !ui_node_present(STATION_BUY_CANCEL_BUTTON)(world)
-                    && disabled(world, STATION_BUY_BUTTON) == Some(false)
-                    && not_owned(world)
-            }),
-            BEAT_SECS,
-        );
+        let script = shot(script, ARMED_SHOT)
+            .step("station own sandbox: Confirm covers Buy station's box")
+            .on_enter(assert_confirm_stands_in_the_box)
+            .add()
+            .click_named(
+                "station own sandbox: cancel the buy",
+                STATION_BUY_CANCEL_BUTTON,
+                when(|world| {
+                    !ui_node_present(STATION_BUY_CANCEL_BUTTON)(world)
+                        && disabled(world, STATION_BUY_BUTTON) == Some(false)
+                        && not_owned(world)
+                }),
+                BEAT_SECS,
+            );
         let script = shot(script, CANCELLED_SHOT)
             .click_named(
                 "station own sandbox: ask to buy the station again",
