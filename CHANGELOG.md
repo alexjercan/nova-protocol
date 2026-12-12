@@ -277,7 +277,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Terminal ship commands take `@player` for the hull you control and `@lock` for its travel-lock target, e.g. `give @player HullPlate 12`. Tab completes both; the answer names the real id.
 - **(breaking)** New Terminal forms replace the old: `credits <target> add 500`, `ammo <ship> refill`, `give <target> <item> [count]`. `bind` takes `flight.main_drive`, not `main_drive`.
 - Terminal: new reads `stations`, `station`, `inventory`, `credits`, `research`, `where` and `encounters`, for your hull by default; `ships` has column headers and marks your hull.
-- Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node|T2|T3>`, which grants a node and all it needs. Cheats wear `[CHEAT]` in help and Tab lists.
+- Terminal: new cheats `take`, `rcs <target> refill` and `research unlock <node|T2|T3>`. Unlock finishes missing prerequisites and adds one level to the named repeatable. Cheats wear `[CHEAT]`.
 - Terminal cheats `teleport <ship> near <target>` or `to <sector> <x> <y> <z>`, `dock <ship> <target> [port]` and `undock <ship>` place ships. A blocked place is refused; `where` prints a place.
 - Terminal cheat `repair <target> [section]` restores a hull's surviving sections, or one, to full health. It rebuilds no lost section.
 

@@ -179,7 +179,7 @@ Every one of these is refused until you run `cheats enable`. That command is the
 | `ammo <ship> infinite <on\|off>` | unlimited ammunition on one hull's weapons |
 | `rcs <target> refill` | fill a hull's RCS budget |
 | `repair <target> [section]` | restore every surviving section of a hull to full health, or one, e.g. `repair @lock` |
-| `research unlock <node\|T2\|T3>` | finish a research node and everything it needs |
+| `research unlock <node\|T2\|T3>` | finish one level of a node and its missing prerequisites |
 | `encounter start <id>` | put one [encounter](../ships/#encounters) ahead of your ship at once, e.g. `encounter start base/ambush`. Open world only; refused while an encounter is live or you hold a hail job |
 | `teleport <ship> near <target>` | put a ship beside another hull, moving as that hull moves |
 | `teleport <ship> to <sector> <x> <y> <z>` | put a ship at rest, meters off a loaded sector's centre, e.g. `teleport @player to sector_1_0_n2 0 -500 12000`. Open world only |
@@ -220,7 +220,7 @@ Every one of these is refused until you run `cheats enable`. That command is the
 
 **`repair` rebuilds nothing.** It spends no hull plate and works on any live ship or station, away from a dock. A lost section stays lost, and so does one that is breaking off: naming either is refused. A dead hull, such as a derelict, is refused whole.
 
-**`research unlock` finishes the whole chain.** It needs no station. It grants the node you name and every node that one needs, takes them out of the research queue, and lists what it gave. `T2` and `T3` name the node that opens the tier, not every node in it. A node you already hold changes nothing, and no station changes its tier.
+**`research unlock` completes research without packs or a station.** It finishes the named node and its missing prerequisites. A repeatable node starts at level 1; each later unlock of that node adds one level and lists it. A held prerequisite never gains a level, a finished non-repeatable node stays finished, and start-role grants stay grants. Only completed nodes leave the queue and lose their partial progress. An unlock beyond the supported level or unit limit is refused without changes. `T2` and `T3` name the node that opens the tier, not every node in it. No station changes its tier.
 
 **What `teleport` refuses.** A station, a docked ship and a ship that waits for its berth do not move, and neither does a ship with something in the place it would stand. In the open world every sector the hull would reach into must be loaded; <kbd>Tab</kbd> lists those. `to` counts its meters from the centre of the sector, and an offset that leaves the sector is refused. `near` leaves 200 m between the two hulls, takes the side the ship is on first, and does not dock. A refusal moves nothing.
 

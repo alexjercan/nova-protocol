@@ -48,7 +48,8 @@ pub mod prelude {
         GameResearchTree, PlayerResearch, ResearchEffectType, ResearchFault,
         ResearchGenerationType, ResearchMoveType, ResearchNodeDesign, ResearchNodeDesignId,
         ResearchNodePlace, ResearchPackDesign, ResearchSectionFacts, ResearchSettle,
-        ResearchStatType, SectionFitRefusalType, SectionFitting, StationResearch, KNOWN_CHANCE,
+        ResearchStatType, ResearchUnlockRefusalType, SectionFitRefusalType, SectionFitting,
+        StationResearch, KNOWN_CHANCE,
     };
 }
 
@@ -801,6 +802,13 @@ pub struct ResearchSettle {
     pub completed: Vec<ResearchNodeDesignId>,
 }
 
+/// Why a cheat unlock did not complete any research.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResearchUnlockRefusalType {
+    /// The named repeatable's next level or its unit count does not fit a `u32`.
+    NextLevelDoesNotFit,
+}
+
 /// The player's research: one done set and one queue for the whole run,
 /// saved with the world.
 ///
@@ -959,34 +967,56 @@ impl PlayerResearch {
         self.queue = queue;
     }
 
-    /// Finish `node` and every node it needs, spending no packs, and return
-    /// the ones that were not held, in tree order.
+    /// Finish `node` and its missing prerequisites without spending packs.
+    /// An already done repeatable gains one level only when named directly.
+    /// Grants stay grants. Returns the completed nodes in tree order.
     ///
-    /// A finished node leaves the queue and drops its kept units, so the
-    /// research stays one [`Self::fault`] passes. A held node gains no level
-    /// and a grant stays a grant. `node` must be in `tree`.
+    /// Each completion removes that node from the queue and clears its kept
+    /// units. `node` must be in `tree`.
+    ///
+    /// # Errors
+    ///
+    /// Refuses the whole unlock if the named repeatable's next level does not fit.
     pub fn unlock(
         &mut self,
         tree: &GameResearchTree,
         node: &ResearchNodeDesignId,
-    ) -> Vec<ResearchNodeDesignId> {
+    ) -> Result<Vec<ResearchNodeDesignId>, ResearchUnlockRefusalType> {
+        let repeat = self.done.contains(node)
+            && tree
+                .get(node)
+                .is_some_and(|design| self.researchable_again(node, design));
+        if repeat && self.next_units(tree, node).is_none() {
+            return Err(ResearchUnlockRefusalType::NextLevelDoesNotFit);
+        }
         let needed = tree.closure(node);
         let unlocked: Vec<ResearchNodeDesignId> = tree
             .iter()
             .map(|node| &node.id)
-            .filter(|id| needed.contains(*id) && !self.holds(id))
+            .filter(|id| needed.contains(*id) && (!self.holds(id) || (repeat && *id == node)))
             .cloned()
             .collect();
-        self.units.retain(|id, _| !unlocked.contains(id));
-        let queue = self
-            .queue
-            .iter()
-            .filter(|id| !unlocked.contains(id))
-            .cloned()
-            .collect();
-        self.set_queue(queue);
-        self.done.extend(unlocked.iter().cloned());
-        unlocked
+        if !unlocked.is_empty() {
+            let queue = self
+                .queue
+                .iter()
+                .filter(|id| !unlocked.contains(id))
+                .cloned()
+                .collect();
+            self.set_queue(queue);
+            for id in &unlocked {
+                self.complete_level(id);
+            }
+        }
+        Ok(unlocked)
+    }
+
+    /// Record one completion after the caller has checked that its level fits.
+    fn complete_level(&mut self, node: &ResearchNodeDesignId) {
+        self.units.remove(node);
+        if !self.done.insert(node.clone()) {
+            *self.levels.entry(node.clone()).or_insert(0) += 1;
+        }
     }
 
     /// The first fault of this research against `tree`: a grant of an
@@ -1168,13 +1198,8 @@ impl PlayerResearch {
             let units = self.units.entry(id.clone()).or_insert(0);
             *units += 1;
             if *units >= target {
-                self.units.remove(&id);
                 self.queue.remove(0);
-                if !self.done.insert(id.clone()) {
-                    // Load and Research refuse a level past `next_units`, so
-                    // the count fits.
-                    *self.levels.entry(id.clone()).or_insert(0) += 1;
-                }
+                self.complete_level(&id);
                 done.completed.push(id);
             }
         }
@@ -2551,9 +2576,9 @@ mod tests {
         };
         let tree = GameResearchTree::new([
             root,
-            needs("base/a", &["base/t1_core"], false),
+            needs("base/a", &["base/t1_core"], true),
             needs("base/b", &["base/a"], false),
-            needs("base/c", &["base/a", "base/b"], true),
+            needs("base/c", &["base/b"], true),
             needs("base/d", &["base/t1_core"], false),
             needs("base/e", &["base/a"], false),
         ]);
@@ -2564,8 +2589,11 @@ mod tests {
         assert_eq!(research.fault(&tree), None);
 
         // The granted need stays granted; the need behind it still comes.
-        let unlocked = research.unlock(&tree, &"base/c".into());
-        assert_eq!(unlocked, ["base/a".into(), "base/c".into()]);
+        let c = ResearchNodeDesignId::from("base/c");
+        let unlocked = research.unlock(&tree, &c).unwrap();
+        assert_eq!(unlocked, ["base/a".into(), c.clone()]);
+        assert_eq!(research.level(&c), 1);
+        assert!(research.levels.is_empty());
         assert_eq!(research.fault(&tree), None);
         assert_eq!(research.done, ids(&["base/t1_core", "base/a", "base/c"]));
         assert_eq!(research.granted, ids(&["base/b"]));
@@ -2573,17 +2601,57 @@ mod tests {
         assert_eq!(research.units, [("base/d".into(), 4)].into());
         assert_eq!(research.banked_seconds, 0.0, "the head changed");
 
-        // A held node gains no level, even one that repeats.
+        // Completing a later level leaves held prerequisites and the head alone.
+        let a = ResearchNodeDesignId::from("base/a");
+        research.set_queue(vec![a.clone(), c.clone(), "base/d".into(), "base/e".into()]);
+        research.units.extend([(a.clone(), 2), (c.clone(), 1)]);
         research.banked_seconds = 0.5;
-        let before = research.clone();
-        assert!(research.unlock(&tree, &"base/c".into()).is_empty());
-        assert_eq!(research, before);
-
-        // The running head keeps its time when it stays the head.
-        assert_eq!(research.unlock(&tree, &"base/e".into()), ["base/e".into()]);
-        assert_eq!(research.queue, ["base/d".into()]);
-        assert_eq!(research.banked_seconds, 0.5);
+        research.settled_at = 9.0;
+        assert_eq!(research.unlock(&tree, &c).unwrap(), [c.clone()]);
+        assert_eq!((research.level(&a), research.level(&c)), (1, 2));
+        assert_eq!(
+            research.queue,
+            [a.clone(), "base/d".into(), "base/e".into()]
+        );
+        assert_eq!(research.units, [(a, 2), ("base/d".into(), 4)].into());
+        assert_eq!((research.banked_seconds, research.settled_at), (0.5, 9.0));
         assert_eq!(research.fault(&tree), None);
+    }
+
+    #[test]
+    fn an_exhausted_repeat_unlock_does_not_finish_missing_prerequisites() {
+        let a = ResearchNodeDesignId::from("base/a");
+        let b = ResearchNodeDesignId::from("base/b");
+        let limit = ResearchNodeDesignId::from("base/limit");
+        let tree = GameResearchTree::new([
+            ResearchNodeDesign {
+                needs: Vec::new(),
+                ..node("base/t1_core", false, Vec::new())
+            },
+            node("base/a", false, Vec::new()),
+            ResearchNodeDesign {
+                needs: vec![a.clone()],
+                ..node("base/b", true, Vec::new())
+            },
+            ResearchNodeDesign {
+                needs: vec![b.clone()],
+                units: u32::MAX,
+                ..node("base/limit", true, Vec::new())
+            },
+        ]);
+        let mut research = PlayerResearch::new(&tree, &[b]);
+        research.done.insert(limit.clone());
+        research.queue = vec![a.clone()];
+        research.units.insert(a, 1);
+        research.banked_seconds = 0.5;
+        assert_eq!(research.fault(&tree), None);
+        let before = research.clone();
+
+        assert_eq!(
+            research.unlock(&tree, &limit),
+            Err(ResearchUnlockRefusalType::NextLevelDoesNotFit)
+        );
+        assert_eq!(research, before);
     }
 
     #[test]

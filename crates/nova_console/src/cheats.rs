@@ -516,9 +516,9 @@ pub fn scenario_load(world: &mut World, id: &str) -> CommandResult {
 /// opens its band. T1 is the root, which every run holds.
 pub(crate) const UNLOCK_BANDS: [CraftTierType; 2] = [CraftTierType::T2, CraftTierType::T3];
 
-/// `research unlock <node|T2|T3>`: finish a node, or a band's marker, and
-/// every node it needs ([`PlayerResearch::unlock`]). It touches no grant, no
-/// repeat level and no station's tier.
+/// `research unlock <node|T2|T3>`: finish a node or tier marker and its
+/// missing prerequisites, or add one level to the named repeatable
+/// ([`PlayerResearch::unlock`]). This does not change grants or station tiers.
 pub fn research_unlock(world: &mut World, word: &str) -> CommandResult {
     const NAME: &str = "research unlock";
     // The research belongs to a run. Outside one the next run replaces it.
@@ -545,8 +545,20 @@ pub fn research_unlock(world: &mut World, word: &str) -> CommandResult {
         );
     };
     let mut research = world.resource_mut::<PlayerResearch>();
-    // The panes rebuild on a change, so an unlock of nothing is not one.
-    let unlocked = research.bypass_change_detection().unlock(&tree, &node.id);
+    // The panes rebuild on a change, so mark only actual completions.
+    let unlocked = match research.bypass_change_detection().unlock(&tree, &node.id) {
+        Ok(unlocked) => unlocked,
+        Err(ResearchUnlockRefusalType::NextLevelDoesNotFit) => {
+            return CommandResult::refused(
+                NAME,
+                CLASS,
+                format!(
+                    "{}: next research level exceeds the supported limit",
+                    node.id
+                ),
+            );
+        }
+    };
     if unlocked.is_empty() {
         return CommandResult::ok(NAME, CLASS, format!("{}: already held", node.id)).with_rows(
             vec![TerminalRow::warn(format!(
@@ -556,18 +568,20 @@ pub fn research_unlock(world: &mut World, word: &str) -> CommandResult {
         );
     }
     research.set_changed();
+    let level = (node.repeats && unlocked.contains(&node.id)).then(|| research.level(&node.id));
     let mut rows = vec![TerminalRow::warn(format!("{} unlocked:", unlocked.len()))];
-    rows.extend(
-        unlocked
-            .iter()
-            .map(|id| TerminalRow::output(format!("  {id}"))),
-    );
-    CommandResult::ok(
-        NAME,
-        CLASS,
-        format!("{}: {} nodes unlocked", node.id, unlocked.len()),
-    )
-    .with_rows(rows)
+    rows.extend(unlocked.iter().map(|id| {
+        if let Some(level) = level.filter(|_| *id == node.id) {
+            TerminalRow::output(format!("  {id}: level {level}"))
+        } else {
+            TerminalRow::output(format!("  {id}"))
+        }
+    }));
+    let detail = match level {
+        Some(level) => format!("{}: level {level} unlocked", node.id),
+        None => format!("{}: {} nodes unlocked", node.id, unlocked.len()),
+    };
+    CommandResult::ok(NAME, CLASS, detail).with_rows(rows)
 }
 
 /// `encounter start <id>`: ask the open world's director to fire an encounter
@@ -1036,9 +1050,15 @@ mod tests {
         assert_eq!(research.queue, ["base/b".into()]);
         assert_eq!(research.fault(world.resource::<GameResearchTree>()), None);
 
+        let changed = world.resource_ref::<PlayerResearch>().last_changed();
+        world.increment_change_tick();
         let again = run(&mut world, "research unlock base/t2");
         assert_eq!(again.status, CommandStatus::Ok);
         assert!(again.detail.contains("already held"), "{}", again.detail);
+        assert_eq!(
+            world.resource_ref::<PlayerResearch>().last_changed(),
+            changed
+        );
         for (line, status) in [
             ("research unlock base/nope", CommandStatus::Error),
             ("research unlock T3", CommandStatus::Error),
@@ -1049,6 +1069,43 @@ mod tests {
         let refused = run(&mut world, "research unlock base/b");
         assert_eq!(refused.status, CommandStatus::Refused);
         assert_eq!(*world.resource::<PlayerResearch>(), research);
+    }
+
+    #[test]
+    fn research_unlock_reports_one_level_and_refuses_past_the_limit() {
+        let mut world = world_with_research(true);
+        let repeat = ResearchNodeDesignId::from("base/b");
+        let tree = GameResearchTree::new(world.resource::<GameResearchTree>().iter().cloned().map(
+            |mut node| {
+                if node.id == repeat {
+                    node.repeats = true;
+                    node.units = u32::MAX - 5;
+                }
+                node
+            },
+        ));
+        world.insert_resource(tree);
+        let mut changed = world.resource_ref::<PlayerResearch>().last_changed();
+
+        for level in 1..=2 {
+            world.increment_change_tick();
+            let result = run(&mut world, "research unlock base/b");
+            assert_eq!(result.status, CommandStatus::Ok);
+            assert_eq!(result.detail, format!("base/b: level {level} unlocked"));
+            let research = world.resource_ref::<PlayerResearch>();
+            assert_eq!(research.level(&repeat), level);
+            assert_eq!(research.fault(world.resource::<GameResearchTree>()), None);
+            assert_ne!(research.last_changed(), changed);
+            changed = research.last_changed();
+        }
+
+        let before = world.resource::<PlayerResearch>().clone();
+        world.increment_change_tick();
+        let refused = run(&mut world, "research unlock base/b");
+        assert_eq!(refused.status, CommandStatus::Refused);
+        let research = world.resource_ref::<PlayerResearch>();
+        assert_eq!(*research, before);
+        assert_eq!(research.last_changed(), changed);
     }
 
     /// Every typed cheat is refused unarmed and touches nothing: not the hold,

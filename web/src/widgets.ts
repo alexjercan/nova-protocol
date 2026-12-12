@@ -11200,7 +11200,7 @@ export const COMMAND_ROWS: CommandRow[] = [
         name: "research unlock",
         usage: "research unlock <node|T2|T3>",
         cls: "Cheat",
-        what: "finish a node and everything it needs",
+        what: "finish one level of a node and its missing prerequisites",
     },
     {
         name: "encounter start",

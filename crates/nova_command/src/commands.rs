@@ -649,7 +649,7 @@ pub const COMMAND_CATALOG: &[CommandSpec] = &[
     CommandSpec {
         name: "research unlock",
         usage: "research unlock <node|T2|T3>",
-        summary: "Finish a node and everything it needs",
+        summary: "Finish one level of a node and its missing prerequisites",
         class: CommandClass::Cheat,
         form: &[
             CommandWord::Word("research"),
