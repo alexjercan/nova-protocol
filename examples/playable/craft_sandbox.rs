@@ -738,7 +738,7 @@ mod smoke {
                 "1",
                 " x ",
                 "Circuit",
-                "Missing inputs",
+                "MISSING INPUTS",
                 "0/2",
                 " x ",
                 "Stone ore"
@@ -1167,7 +1167,18 @@ mod smoke {
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("craft sandbox: check the rows")
-            .on_enter(assert_the_rows)
+            .on_enter(|world: &mut World| {
+                assert_the_rows(world);
+                const CRAFT_LIST: &str = "InventoryList-Craft";
+                if ui_node_rect(world, CRAFT_LIST).is_some() {
+                    let list = world
+                        .query::<(Entity, &Name)>()
+                        .iter(world)
+                        .find_map(|(entity, name)| (name.as_str() == CRAFT_LIST).then_some(entity))
+                        .expect("the narrow pane has a Craft list switch");
+                    world.trigger(Activate { entity: list });
+                }
+            })
             .until(frames(1))
             .add()
             .into_view("craft sandbox: pick the circuit row", row(CIRCUIT_RECIPE))
