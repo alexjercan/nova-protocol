@@ -247,20 +247,18 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
             let need = pack_need(pack);
             block
                 .spawn(Node {
+                    display: Display::Grid,
+                    grid_template_columns: vec![GridTrack::flex(1.0), GridTrack::auto()],
                     align_items: AlignItems::Center,
                     column_gap: px(metrics::GAP_S),
                     ..default()
                 })
                 .with_children(|line| {
-                    line.spawn(Node {
-                        flex_grow: 1.0,
-                        min_width: px(0),
-                        ..default()
-                    })
-                    .with_child(recipe_plan_need(need));
+                    line.spawn(recipe_plan_need(need));
                     line.spawn((
                         super::ResearchPackTime(row.id.clone()),
                         text(super::clock_text(row.left_secs(progress)), TextRole::Label),
+                        TextLayout::no_wrap(),
                         Tooltip(super::WORK_TIME_TIP.to_string()),
                         Pickable {
                             should_block_lower: false,
@@ -284,7 +282,7 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                 })
                 .with_child((
                     super::ResearchBar(row.id.clone()),
-                    time_bar(row.time_bar(progress)),
+                    time_bar_slim(row.time_bar(progress)),
                 ));
                 line.spawn((
                     ResearchPercent(row.id.clone()),

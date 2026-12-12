@@ -28,12 +28,12 @@
 //! picks the node and cancels it as its Cancel verb does. The detail panel shows the player's
 //! research: the Bonuses and the packs the queue needs against the
 //! controlled hull's hold. A picked node's detail holds the only verbs (`detail`):
-//! Research or Cancel at the end of the time-left bar, and First, Up and Down
-//! for a queued node.
+//! Research or Cancel on the title row, then packs and work time, progress,
+//! and First, Up and Down for a queued node.
 //!
 //! Each frame [`update_research_view`] rebuilds the head, the tree or the detail only
 //! where its part changed; [`sync_research_runs`] moves the time-left bars,
-//! shares and times of the running unit in place between rebuilds.
+//! shares and remaining work times in place between rebuilds.
 //!
 //! # Module layout
 //!
