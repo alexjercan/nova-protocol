@@ -7,8 +7,8 @@
 //! filter. Each row is one part: its family icon and
 //! name, its type, size, mass, armor, price and Preparation. Preparation
 //! says what stands between the player and Place ([`PartPreparationType`]):
-//! Ready (every recipe part is in the ship's hold), Buy (Place buys the rest
-//! from the station's stock), Queued (the craft queue already makes every
+//! Ready (owned cargo and Storage cover the recipe), Buy (Place buys the rest
+//! from a public station), Queued (the craft queue already makes every
 //! part the hold and the station lack), Craft (Craft can make them now) and
 //! Unavailable (no valid plan makes them now, Place can never pay for the
 //! parts the holds cover, or the part's tier is above what the site fits;
@@ -21,11 +21,9 @@
 //! detail panel shows the picked part, top to bottom:
 //!
 //! 1. its name and type, with its Preparation chip at the right end;
-//! 2. its turning 3D preview and its Size, Mass, Armor and Sockets;
-//! 3. the authored Recipe and Place on its title row, with the live place
-//!    quote where one is known;
-//! 4. a separate Craft title and verb when parts must be made, with only
-//!    its accepted purchases and steps or the refusal that prevents them.
+//! 2. its turning 3D preview, Size, Mass, Armor, Sockets and authored recipe;
+//! 3. one live plan with Place or Craft on its title row, the totals for that
+//!    action, and the final section first. Craft queues its parts, not the section.
 //!
 //! The preview turns on its own until the player drags it with the right
 //! button over it; the part's sockets draw on it.
@@ -36,11 +34,10 @@
 //! step. Craft queues the section's parts as items; the section itself is
 //! never queued, only Place makes it.
 //!
-//! What counts and what pays: Place pays from the controlled hull's hold,
-//! then buys the rest from the station's stock at each part's reference
-//! ask, not the station's quote ([`plan_recipe_payment`]), and checks its
-//! price against the balance. A part in the station's Storage or an own
-//! docked ship does not count for Place. Craft takes inputs from the hold
+//! Place takes from the controlled hull's cargo, then owned Storage, then
+//! station cargo. Only the public station's cargo is bought at the reference
+//! ask ([`plan_place_payment`]). Other docked ships cannot supply Place.
+//! Craft takes inputs from the hold
 //! less what repairs hold back, Storage, an owned station's hold and own
 //! docked ships, then the market, and checks the balance against its own
 //! fees and buys only; nothing checks Craft and Place together. Queued
@@ -88,14 +85,14 @@ use super::{
 };
 use crate::{
     craft::{
-        over_job_panel, parts_build, player_site, queue_output_units, queue_pending_g, queue_view,
-        recipe_credit, recipe_ingredient, section_parts_build, side_column, side_panel,
-        spawn_job_head, spawn_job_panel, spawn_parts_plan, spawn_steps, CraftAskType, CraftSite,
-        CraftStartCommand, PartsPlanKey, PartsPlanView, PartsRefusalType, PlayerCraftQuery,
-        QueueView,
+        craft_total_time_tip, live_time_pick, over_job_panel, parts_build, player_site,
+        queue_output_units, queue_pending_g, queue_view, recipe_ingredient, section_parts_build,
+        side_column, side_panel, spawn_job_head, spawn_job_panel, spawn_steps, CraftAskType,
+        CraftSite, CraftStartCommand, PartsPlanKey, PartsPlanView, PartsRefusalType,
+        PlayerCraftQuery, QueueView, CRAFT_CHAIN,
     },
     icons::{InterfaceIcons, SectionIconType},
-    inventory::InventoryShips,
+    inventory::{catalog_item_card, duration_text, InventoryShips},
     pane::{gated_verb, InterfacePaneType},
     terminal::NovaOsAppInput,
     viewer::{orbit_eye, OrbitGesture},
@@ -173,15 +170,15 @@ impl Default for CatalogueState {
 }
 
 /// What stands between the player and Place for a part, by
-/// [`plan_recipe_payment`] over the hold and the station's stock, then for a
+/// [`plan_place_payment`] over cargo and owned Storage, then for a
 /// missing part by the craft queue and [`PartsBuild::plan`].
 ///
 /// [`PartsBuild::plan`]: crate::craft::PartsBuild::plan
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PartPreparationType {
-    /// Every recipe part is in the ship's hold.
+    /// Owned cargo and Storage cover every recipe part.
     Ready,
-    /// Place buys the parts the hold lacks from the station's stock.
+    /// Place buys some or all of the parts from a public station.
     Buy,
     /// The craft queue already makes every part the hold and the station's
     /// stock lack.
@@ -247,12 +244,10 @@ pub(crate) struct PartRow {
     /// The part's tier, while it is above what the site fits: the row is
     /// then Unavailable and Place is tagged with it.
     pub(crate) above_tier: Option<CraftTierType>,
-    /// Credits in the authored section recipe, before purchases or waivers.
-    credits: u32,
     /// Recipe item id, name, category, count, own and station stock.
     needs: Vec<(ItemDesignId, String, ItemCategoryType, u32, u32, u32)>,
     /// What Place takes from the hold and buys from the station's stock;
-    /// `None` while [`plan_recipe_payment`] refuses even an unbounded
+    /// `None` while [`plan_place_payment`] refuses even an unbounded
     /// balance, or the part is above the site's tier. Only Buy buys any
     /// part.
     pub(crate) payment: Option<RecipePayment>,
@@ -266,7 +261,7 @@ impl PartRow {
 }
 
 /// The row for `offered` against the station's `stock`/`stock_cr` and the
-/// ship's `own`/`own_cr`, by [`plan_recipe_payment`]'s split, the ship's
+/// ship's `own`/`own_cr`, by [`plan_place_payment`]'s split, the ship's
 /// hold first. The split is planned against an unbounded balance, so a part
 /// the ship cannot pay for still shows its price and its Preparation. While
 /// the holds miss a part, `missing` gives the Preparation: queued, craftable
@@ -274,34 +269,40 @@ impl PartRow {
 pub(crate) fn part_row(
     items: &GameItems,
     offered: &SectionConfig,
-    (stock, stock_cr): (&ShipInventory, u32),
+    (stock, stock_cr, owned, storage): (&ShipInventory, u32, bool, Option<&StationStorage>),
     (own, own_cr): (&ShipInventory, u32),
     missing: impl FnOnce() -> PartPreparationType,
 ) -> PartRow {
     let recipe = &offered.base.build;
-    let (price_cr, preparation, payment) =
-        match plan_recipe_payment(items, recipe, stock, stock_cr, own, u32::MAX) {
-            Ok(payment) => {
-                let preparation = if payment.bought.is_empty() {
-                    PartPreparationType::Ready
-                } else {
-                    PartPreparationType::Buy
-                };
-                (
-                    Some(u64::from(payment.price_cr)),
-                    preparation,
-                    Some(payment),
-                )
-            }
-            Err(RecipePaymentRefusalType::MissingParts { .. }) => (None, missing(), None),
-            // The price is past any balance: no buy can make Place pay it.
-            Err(RecipePaymentRefusalType::InsufficientCredits { need, .. }) => {
-                (Some(need), PartPreparationType::Unavailable, None)
-            }
-            Err(RecipePaymentRefusalType::CreditOverflow) => {
-                (None, PartPreparationType::Unavailable, None)
-            }
-        };
+    let (price_cr, preparation, payment) = match plan_place_payment(
+        items,
+        recipe,
+        (stock, stock_cr),
+        (own, u32::MAX),
+        owned,
+        storage,
+    ) {
+        Ok(payment) => {
+            let preparation = if payment.bought.is_empty() {
+                PartPreparationType::Ready
+            } else {
+                PartPreparationType::Buy
+            };
+            (
+                Some(u64::from(payment.price_cr)),
+                preparation,
+                Some(payment),
+            )
+        }
+        Err(RecipePaymentRefusalType::MissingParts { .. }) => (None, missing(), None),
+        // The price is past any balance: no buy can make Place pay it.
+        Err(RecipePaymentRefusalType::InsufficientCredits { need, .. }) => {
+            (Some(need), PartPreparationType::Unavailable, None)
+        }
+        Err(RecipePaymentRefusalType::CreditOverflow) => {
+            (None, PartPreparationType::Unavailable, None)
+        }
+    };
     let collider = offered.base.collider.unwrap_or_default();
     PartRow {
         id: offered.base.id.clone(),
@@ -316,7 +317,6 @@ pub(crate) fn part_row(
         short: price_cr.is_some_and(|price| price > u64::from(own_cr)),
         preparation,
         above_tier: None,
-        credits: recipe.credits,
         needs: recipe
             .parts
             .iter()
@@ -328,7 +328,9 @@ pub(crate) fn part_row(
                     design.category,
                     count,
                     own.count(item),
-                    stock.count(item),
+                    stock
+                        .count(item)
+                        .saturating_add(storage.map_or(0, |storage| storage.count(item))),
                 )
             })
             .collect(),
@@ -342,7 +344,6 @@ pub(crate) fn section_card(
     section: &SectionConfig,
     items: &GameItems,
     icons: &InterfaceIcons,
-    ship: Option<&CraftSite>,
 ) -> TooltipCard {
     let base = &section.base;
     let family = SectionIconType::of(section.kind.class());
@@ -363,55 +364,35 @@ pub(crate) fn section_card(
             place: String::new(),
             about: base.description.clone(),
         },
-        blocks: vec![TooltipBlock {
-            title: "Recipe".to_string(),
-            tag: if ship.is_some() {
-                "Ship hold".to_string()
-            } else {
-                String::new()
-            },
-            recipe: Some(section_recipe(
-                &base.name,
-                family,
-                base.build.credits,
-                base.build
-                    .parts
-                    .iter()
-                    .map(|(item, &count)| {
-                        let design = items.design(item);
-                        recipe_ingredient(
-                            design,
-                            count,
-                            ship.map_or(RecipeTallyType::Count, |site| {
-                                RecipeTallyType::Have(site.held(item))
-                            }),
-                            icons,
-                            false,
-                        )
-                    })
-                    .collect(),
-                icons,
-            )),
-            ..default()
-        }],
+        recipes: vec![section_recipe(
+            &base.name,
+            family,
+            base.build
+                .parts
+                .iter()
+                .map(|(item, &count)| {
+                    let design = items.design(item);
+                    icons.recipe_need(&design.name, design.category, count, RecipeTallyType::Count)
+                })
+                .collect(),
+            icons,
+        )],
+        blocks: Vec::new(),
     }
 }
 
-/// An authored section operation (Place, Rebuild or a blueprint hover).
+/// A section conversion. Fees belong to the live quote, not the blueprint.
 pub(super) fn section_recipe(
     name: &str,
     family: SectionIconType,
-    credits: u32,
     needs: Vec<RecipeNeed>,
     icons: &InterfaceIcons,
 ) -> RecipePlanStep {
-    let mut recipe = RecipePlanStep::counted(
+    RecipePlanStep::counted(
         needs,
         String::new(),
         RecipeNeed::count(name, icons.section(family), family.color(), 1),
-    );
-    recipe.credit = recipe_credit(u64::from(credits), icons);
-    recipe
+    )
 }
 
 /// The sort key of `row` in `column`: a figure column sorts by its figure,
@@ -472,6 +453,7 @@ pub(crate) struct CatalogueRowsKey {
     own_cr: u32,
     stock: ShipInventory,
     stock_cr: u32,
+    storage: Option<StationStorage>,
     craft: PartsPlanKey,
 }
 
@@ -517,6 +499,7 @@ fn station_rows(
         let (_, stock, _, credits) = ships.ship(site);
         Some((stock, credits))
     })?;
+    let storage = ships.place_storage(partner);
     let key = CatalogueRowsKey {
         player: resolved.player,
         partner,
@@ -528,6 +511,7 @@ fn station_rows(
         own_cr,
         stock: stock.clone(),
         stock_cr,
+        storage: storage.cloned(),
         craft: craft.parts_key(queue),
     };
     if let Some((cached, rows)) = &cache.0 {
@@ -552,25 +536,31 @@ fn station_rows(
         .filter(|(offered, _)| !offered.base.hide_in_editor)
         .map(|(offered, tier)| {
             let above_tier = fitting.allows(&offered.base.id).is_err().then_some(tier);
-            let row = part_row(items, offered, (stock, stock_cr), (own, own_cr), || {
-                if above_tier.is_some() {
-                    return PartPreparationType::Unavailable;
-                }
-                let build = parts_build(
-                    recipes,
-                    &offered.base.build.parts,
-                    (own, stock),
-                    queue,
-                    craft,
-                );
-                if !build.wants() {
-                    return PartPreparationType::Queued;
-                }
-                match build.plan(recipes, items, craft, pending_g) {
-                    Ok(_) => PartPreparationType::Craft,
-                    Err(_) => PartPreparationType::Unavailable,
-                }
-            });
+            let row = part_row(
+                items,
+                offered,
+                (stock, stock_cr, resolved.owned, storage),
+                (own, own_cr),
+                || {
+                    if above_tier.is_some() {
+                        return PartPreparationType::Unavailable;
+                    }
+                    let build = parts_build(
+                        recipes,
+                        &offered.base.build.parts,
+                        (own, stock, storage),
+                        queue,
+                        craft,
+                    );
+                    if !build.wants() {
+                        return PartPreparationType::Queued;
+                    }
+                    match build.plan(recipes, items, craft, pending_g) {
+                        Ok(_) => PartPreparationType::Craft,
+                        Err(_) => PartPreparationType::Unavailable,
+                    }
+                },
+            );
             match above_tier {
                 Some(tier) => PartRow {
                     preparation: PartPreparationType::Unavailable,
@@ -920,7 +910,7 @@ pub(crate) fn update_hull_catalogue(
         if let Some(detail) = &detail {
             commands
                 .entity(entity)
-                .with_children(|panel| spawn_part_detail(panel, detail, items, &icons));
+                .with_children(|panel| spawn_part_detail(panel, detail, items, &recipes, &icons));
         }
         drawn.0.clone_from(&detail);
     }
@@ -1019,7 +1009,13 @@ fn build_view(
                 _ => VerbGate::Disabled,
             };
             BuildView {
-                plan: PartsPlanView::Refused(parts_refusal_reason(&refusal, items)),
+                plan: PartsPlanView::Refused(match &refusal {
+                    PartsRefusalType::Uncraftable { .. }
+                    | PartsRefusalType::Planner(CraftRefusalType::ShortInput { .. }) => {
+                        String::new()
+                    }
+                    _ => parts_refusal_reason(&refusal, items),
+                }),
                 gate,
             }
         }
@@ -1180,12 +1176,13 @@ fn spawn_part_row(
 }
 
 /// Spawn the detail panel from `detail`, top to bottom: the head with the
-/// Preparation chip at its right end, the preview, the facts, the action
-/// slot, then the recipe area ([`spawn_part_recipe`]).
+/// Preparation chip at its right end, the preview, the facts and authored
+/// parts, then the live Place and Craft area.
 fn spawn_part_detail(
     panel: &mut ChildSpawnerCommands,
     detail: &DetailView,
     items: &GameItems,
+    recipes: &GameRecipes,
     icons: &InterfaceIcons,
 ) {
     let row = &detail.row;
@@ -1234,72 +1231,170 @@ fn spawn_part_detail(
                 text(row.sockets.to_string(), TextRole::Value),
             );
         });
+    let needs = row
+        .needs
+        .iter()
+        .map(|(item, _, _, count, _, _)| {
+            RecipeNeed::carded(
+                catalog_item_card(items.design(item), items, Some(recipes), icons),
+                *count,
+                RecipeTallyType::Count,
+            )
+        })
+        .collect();
+    panel.spawn(recipe_plan(vec![section_recipe(
+        &row.name, row.family, needs, icons,
+    )]));
     panel
         .spawn((Name::new(HULL_CRAFT_CARD), block()))
-        .with_children(|area| {
-            spawn_block_header(area, "Recipe", "", |slot| spawn_place(slot, row));
-            let needs = row
-                .needs
-                .iter()
-                .map(|(item, _, _, need, own, stock)| {
-                    let (queued, craft) = detail.cover.get(item).copied().unwrap_or_default();
-                    let tally = if row.ready() {
-                        RecipeTallyType::Availability {
-                            total: *need,
-                            have: *own,
-                            buy: row
-                                .payment
-                                .as_ref()
-                                .and_then(|payment| payment.bought.get(item))
-                                .copied()
-                                .unwrap_or(0),
-                            craft: 0,
-                        }
-                    } else {
-                        RecipeTallyType::CountPending {
-                            have: own.saturating_add(*stock),
-                            queued,
-                            craft,
-                        }
-                    };
-                    recipe_ingredient(items.design(item), *need, tally, icons, true)
-                })
-                .collect();
-            area.spawn(recipe_plan(vec![section_recipe(
-                &row.name,
-                row.family,
-                row.credits,
-                needs,
-                icons,
-            )]));
-            if let Some(price) = row.price_cr {
-                let tone = if row.short {
+        .with_children(|area| spawn_part_plan(area, detail, (items, recipes), icons));
+}
+
+/// The selected action's cost is payable now; a later Place is priced again.
+fn spawn_part_plan(
+    area: &mut ChildSpawnerCommands,
+    detail: &DetailView,
+    (items, recipes): (&GameItems, &GameRecipes),
+    icons: &InterfaceIcons,
+) {
+    let row = &detail.row;
+    if let Some(build) = detail
+        .build
+        .as_ref()
+        .filter(|build| build.gate == VerbGate::Ready)
+    {
+        spawn_block_header(area, "Craft", "", |slot| spawn_craft(slot, build, &row.id));
+    } else {
+        spawn_block_header(area, "Place", "", |slot| {
+            spawn_place(slot, row, detail.build.as_ref())
+        });
+    }
+    let (time, cost, short) = match detail.build.as_ref().map(|build| &build.plan) {
+        Some(PartsPlanView::Ready { secs, cost, .. }) => (Some(*secs), Some(*cost), false),
+        Some(PartsPlanView::Refused(_)) => (None, None, false),
+        None => (row.ready().then_some(0.0), row.price_cr, row.short),
+    };
+    let time_tip = match &detail.build {
+        Some(BuildView {
+            plan: PartsPlanView::Ready { secs, .. },
+            ..
+        }) => craft_total_time_tip(*secs),
+        _ => String::new(),
+    };
+    spawn_kv(
+        area,
+        "Total time",
+        (Node::default(), Tooltip(time_tip), live_time_pick()),
+    )
+    .with_child(text(
+        time.map_or_else(|| "-".to_string(), duration_text),
+        TextRole::Value,
+    ));
+    spawn_kv(
+        area,
+        "Total cost",
+        (
+            Name::new(HULL_PART_PRICE),
+            text_toned(
+                cost.map_or_else(|| "-".to_string(), |cost| format!("{} cr", cr_digits(cost))),
+                TextRole::Value,
+                if short {
                     UiColorType::Danger
                 } else {
-                    UiColorType::Text
-                };
-                spawn_kv(
-                    area,
-                    "Place cost",
-                    (
-                        Name::new(HULL_PART_PRICE),
-                        value_unit_toned(cr_digits(price), "cr", tone),
-                    ),
-                );
+                    UiColorType::TextBody
+                },
+            ),
+        ),
+    );
+    let needs = row
+        .needs
+        .iter()
+        .map(|(item, _, _, need, own, stock)| {
+            let tally = match &row.payment {
+                Some(payment) => RecipeTallyType::Availability {
+                    total: *need,
+                    have: [
+                        &payment.from_hold,
+                        &payment.from_storage,
+                        &payment.from_station,
+                    ]
+                    .into_iter()
+                    .filter_map(|source| source.get(item))
+                    .sum(),
+                    buy: payment.bought.get(item).copied().unwrap_or(0),
+                    craft: 0,
+                },
+                None => {
+                    let (queued, craft) = detail.cover.get(item).copied().unwrap_or_default();
+                    RecipeTallyType::CountPending {
+                        have: own.saturating_add(*stock),
+                        queued,
+                        craft,
+                    }
+                }
+            };
+            let mut line = recipe_ingredient(items.design(item), *need, tally, icons, true);
+            let card = line.card.as_mut().expect("an item has a presentation");
+            card.recipes =
+                catalog_item_card(items.design(item), items, Some(recipes), icons).recipes;
+            if let Some(payment) = &row.payment {
+                let figures = [
+                    ("Storage", &payment.from_storage),
+                    ("Station cargo", &payment.from_station),
+                ]
+                .into_iter()
+                .filter_map(|(source, parts)| {
+                    parts.get(item).map(|count| format!("{source} {count}"))
+                })
+                .collect::<Vec<_>>();
+                if !figures.is_empty() {
+                    card.blocks.push(TooltipBlock {
+                        figures,
+                        ..default()
+                    });
+                }
             }
-            if let Some(build) = &detail.build {
-                area.spawn(divider());
-                spawn_block_header(area, "Craft", "", |slot| spawn_craft(slot, build, &row.id));
-                spawn_parts_plan(area, &build.plan);
-            }
-        });
+            line
+        })
+        .collect();
+    let final_step = section_recipe(&row.name, row.family, needs, icons);
+    if let Some(BuildView {
+        plan:
+            PartsPlanView::Ready {
+                steps: prerequisites,
+                purchases,
+                ..
+            },
+        ..
+    }) = &detail.build
+    {
+        let steps = std::iter::once(final_step)
+            .chain(prerequisites.iter().rev().cloned().map(|mut step| {
+                step.credit = None;
+                step
+            }))
+            .collect();
+        area.spawn((Name::new(CRAFT_CHAIN), recipe_plan(steps)));
+        for purchase in purchases {
+            let RecipePlanOutputType::Count(output) = &purchase.out else {
+                unreachable!("a purchase supplies a counted item");
+            };
+            area.spawn(text_toned(
+                format!("Buy {} x {}", output.need, output.name),
+                TextRole::Label,
+                UiColorType::Accent,
+            ));
+        }
+    } else {
+        area.spawn(recipe_plan(vec![final_step]));
+    }
 }
 
 /// Spawn the price of `row`, then Place, ready while [`PartRow::ready`], which
 /// puts the part in hand and returns to the Sections view. Above the site's
 /// tier it is tagged with the tier it needs. On any other Unavailable row,
 /// whose price cannot be paid, it is tagged `PRICE`.
-fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow) {
+fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow, refused: Option<&BuildView>) {
     let gate = if let Some(needs) = row.above_tier {
         VerbGate::Tagged(match needs {
             CraftTierType::T1 => unreachable!("every Refit site fits T1"),
@@ -1316,7 +1411,7 @@ fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow) {
     {
         VerbGate::Tagged("PRICE")
     } else {
-        VerbGate::Disabled
+        refused.map_or(VerbGate::Disabled, |build| build.gate.clone())
     };
     let id = row.id.clone();
     gated_verb(
@@ -1325,6 +1420,28 @@ fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow) {
         ButtonSpec::control("Place"),
         gate,
     )
+    .insert(Tooltip(if row.above_tier.is_some() {
+        "The station's Refit tier is too low".to_string()
+    } else if row.short {
+        "Not enough credits".to_string()
+    } else if row.preparation == PartPreparationType::Queued {
+        "Waiting for queued parts".to_string()
+    } else if row.payment.is_none()
+        && row
+            .needs
+            .iter()
+            .all(|need| need.4.saturating_add(need.5) >= need.3)
+    {
+        "Station credit balance limit".to_string()
+    } else if let Some(BuildView {
+        plan: PartsPlanView::Refused(reason),
+        ..
+    }) = refused
+    {
+        reason.clone()
+    } else {
+        String::new()
+    }))
     .observe(
         move |activate: On<Activate>,
               q_gate: Query<&VerbGate>,
@@ -1355,6 +1472,10 @@ fn spawn_craft(line: &mut ChildSpawnerCommands, build: &BuildView, prototype: &s
         ButtonSpec::control("Craft"),
         build.gate.clone(),
     )
+    .insert(Tooltip(match &build.plan {
+        PartsPlanView::Ready { .. } => "Queue parts only. Place is paid separately.".to_string(),
+        PartsPlanView::Refused(reason) => reason.clone(),
+    }))
     .observe(
         move |activate: On<Activate>,
               q_gate: Query<&VerbGate>,
@@ -1675,7 +1796,13 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Composite", 1), ("Capacitor", 1), ("Panel", 2)]);
         let stock = hold(&items, &[]);
-        let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
+        let row = part_row(
+            &items,
+            &pdc(),
+            (&stock, 0, false, None),
+            (&own, 10_000),
+            covered,
+        );
 
         assert_eq!(row.preparation, PartPreparationType::Ready);
         assert_eq!(row.price_cr, Some(100));
@@ -1689,7 +1816,13 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
         let stock = hold(&items, &[("Composite", 3)]);
-        let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
+        let row = part_row(
+            &items,
+            &pdc(),
+            (&stock, 0, false, None),
+            (&own, 10_000),
+            covered,
+        );
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
         assert_eq!(row.price_cr, Some(100 + 342));
@@ -1734,9 +1867,13 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 1)]);
         let stock = hold(&items, &[("Composite", 1), ("Capacitor", 1)]);
-        let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), || {
-            PartPreparationType::Queued
-        });
+        let row = part_row(
+            &items,
+            &pdc(),
+            (&stock, 0, false, None),
+            (&own, 10_000),
+            || PartPreparationType::Queued,
+        );
 
         assert_eq!(row.preparation, PartPreparationType::Queued);
         assert_eq!(row.price_cr, None);
@@ -1750,7 +1887,13 @@ mod tests {
         let items = test_items();
         let own = hold(&items, &[("Panel", 2), ("Capacitor", 1)]);
         let stock = hold(&items, &[("Composite", 1)]);
-        let row = part_row(&items, &pdc(), (&stock, 0), (&own, 50), covered);
+        let row = part_row(
+            &items,
+            &pdc(),
+            (&stock, 0, false, None),
+            (&own, 50),
+            covered,
+        );
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
         assert_eq!(row.price_cr, Some(100 + 342));
@@ -1772,11 +1915,17 @@ mod tests {
             part_row(
                 &items,
                 &pdc(),
-                (&stock, 0),
+                (&stock, 0, false, None),
                 (&hold(&items, &[]), 10_000),
                 || PartPreparationType::Queued,
             ),
-            part_row(&items, &hull, (&stock, 0), (&full, 10_000), covered),
+            part_row(
+                &items,
+                &hull,
+                (&stock, 0, false, None),
+                (&full, 10_000),
+                covered,
+            ),
         ];
 
         let sorted = shown_rows(

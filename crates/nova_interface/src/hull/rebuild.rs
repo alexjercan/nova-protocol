@@ -51,7 +51,7 @@ use super::{
     sections::{HullSubjectType, HullViewSubject, ShipSectionCodes},
 };
 use crate::{
-    craft::{recipe_ingredient, PartsPlanView, PartsRefusalType},
+    craft::{recipe_credit, recipe_ingredient, PartsPlanView, PartsRefusalType},
     icons::{InterfaceIcons, SectionIconType},
     pane::gated_verb,
 };
@@ -200,6 +200,8 @@ pub(crate) struct ResolvedSite<'a> {
     held_codes: Option<&'a ShipSectionCodes>,
     pub(crate) live: Vec<LiveSection>,
     pub(crate) partner: Option<(Entity, bool, &'a [String])>,
+    /// Whether Place may take the site's stock without buying it.
+    pub(crate) owned: bool,
     /// `Some` only for a [`StationSiteType::Refit`] site that offers it.
     pub(crate) fitting: Option<Arc<SectionFitting>>,
     /// The controlled hull's port the dock holds by, while it is docked.
@@ -387,6 +389,8 @@ impl StationSite<'_, '_> {
             held_codes,
             live,
             partner,
+            owned: partner
+                .is_some_and(|(at, ..)| self.stations.get(at).is_ok_and(|(_, _, _, owned)| owned)),
             fitting,
             port,
         })
@@ -803,13 +807,9 @@ fn spawn_rebuild_card(
             recipe_ingredient(items.design(item), *need, *tally, icons, true)
         })
         .collect();
-    block.spawn(recipe_plan(vec![section_recipe(
-        &view.code,
-        view.family,
-        view.credits,
-        needs,
-        icons,
-    )]));
+    let mut conversion = section_recipe(&view.code, view.family, needs, icons);
+    conversion.credit = recipe_credit(u64::from(view.credits), icons);
+    block.spawn(recipe_plan(vec![conversion]));
     if let Some(price) = view.price_cr {
         spawn_kv(
             block,

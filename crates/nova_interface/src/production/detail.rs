@@ -10,7 +10,7 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
 use super::{SlotDetail, SlotKey, SlotRun};
-use crate::{craft::recipe_ingredient, icons::InterfaceIcons, pane::gated_verb};
+use crate::{icons::InterfaceIcons, inventory::catalog_item_card, pane::gated_verb};
 
 /// The name prefix of a row of the detail's recipe table; the recipe id
 /// follows.
@@ -93,7 +93,7 @@ pub(crate) fn spawn_detail(
     panel: &mut ChildSpawnerCommands,
     view: &SlotDetail,
     run: &SlotRun,
-    (items, icons): (&GameItems, &InterfaceIcons),
+    (items, recipes, icons): (&GameItems, &GameRecipes, &InterfaceIcons),
     cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let row = &view.row;
@@ -126,7 +126,7 @@ pub(crate) fn spawn_detail(
             .entry::<Node>()
             .and_modify(|mut node| node.justify_self = JustifySelf::End);
     });
-    spawn_recipe(panel, view, run, (items, icons), cards);
+    spawn_recipe(panel, view, run, (items, recipes, icons), cards);
 }
 
 /// An empty slot has a recipe table. A configured slot has Stop on Recipe's
@@ -137,12 +137,12 @@ fn spawn_recipe(
     panel: &mut ChildSpawnerCommands,
     view: &SlotDetail,
     run: &SlotRun,
-    (items, icons): (&GameItems, &InterfaceIcons),
+    (items, recipes, icons): (&GameItems, &GameRecipes, &InterfaceIcons),
     cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let key = view.row.key.clone();
     panel.spawn(block()).with_children(|block| {
-        let Some((out, category, count)) = &view.makes else {
+        let Some((_, _, count)) = &view.makes else {
             block.spawn(block_header("Recipe", ""));
             spawn_recipe_table(block, view, &key, icons, cards);
             return;
@@ -173,11 +173,27 @@ fn spawn_recipe(
                     } else {
                         RecipeTallyType::Have(need.have)
                     };
-                    recipe_ingredient(items.design(&need.item), need.need, tally, icons, false)
+                    RecipeNeed::carded(
+                        catalog_item_card(items.design(&need.item), items, Some(recipes), icons),
+                        need.need,
+                        tally,
+                    )
                 })
                 .collect(),
             arrow_words(run),
-            icons.recipe_need(out, *category, *count, RecipeTallyType::Count),
+            RecipeNeed::carded(
+                cards(
+                    &view
+                        .row
+                        .recipe
+                        .as_ref()
+                        .expect("a configured slot has a recipe")
+                        .id,
+                )
+                .expect("a configured slot can describe its recipe"),
+                *count,
+                RecipeTallyType::Count,
+            ),
         );
         row.progress = run.left_secs.map(|_| run.progress);
         if row.progress.is_some() {

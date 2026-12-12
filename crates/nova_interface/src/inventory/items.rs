@@ -51,8 +51,8 @@ use super::{
 };
 use crate::{
     craft::{
-        box_rows, over_job_panel, side_column, side_panel, spawn_craft_card, spawn_craft_column,
-        spawn_job_panel, CraftViewport, JobHead, JobPanel, JobRows,
+        authored_recipe, box_rows, over_job_panel, side_column, side_panel, spawn_craft_card,
+        spawn_craft_column, spawn_job_panel, CraftViewport, JobHead, JobPanel, JobRows,
     },
     icons::InterfaceIcons,
     pane::{gated_verb, interface_shown, InterfacePaneType},
@@ -311,7 +311,7 @@ pub(crate) enum DetailView {
 pub(crate) struct ItemDetailView {
     side: InventorySideType,
     item: ItemDesignId,
-    head: ItemHeadSpec,
+    presentation: TooltipCard,
     draft: Option<DraftShape>,
     /// The player's own row of an item Use takes.
     usable: bool,
@@ -753,11 +753,12 @@ pub(crate) fn update_inventory_view(
     stocks: Res<OwnedStocks>,
     mut runtime: ResMut<InventoryRuntime>,
     icons: Res<InterfaceIcons>,
-    (relations, clock, styles, consumables): (
+    (relations, clock, styles, consumables, recipes): (
         Option<Res<CivilizationRelations>>,
         Option<Res<WorldClock>>,
         Option<Res<GameStyles>>,
         Option<Res<GameConsumables>>,
+        Option<Res<GameRecipes>>,
     ),
     q_style: Query<&ShipStyle>,
     mut q_parts: ParamSet<(
@@ -811,12 +812,13 @@ pub(crate) fn update_inventory_view(
         .filter(|(item, _)| shown(item))
         .map(|(item, count)| {
             let design = items.design(item);
-            let mut blocks = vec![held_block("Your ship", design, count)];
+            let mut card = catalog_item_card(design, items, recipes.as_deref(), &icons);
+            add_stack_weight(&mut card, design, count);
             if let Some(quote) = (market && ships.deals_in(pair, item))
                 .then(|| ships.quote(pair, item))
                 .flatten()
             {
-                blocks.push(price_block(vec![
+                card.blocks.push(price_block(vec![
                     TooltipRow {
                         label: "Sell at".to_string(),
                         value: lot_price(quote.price.bid_cr, quote.price.lot),
@@ -836,7 +838,7 @@ pub(crate) fn update_inventory_view(
                 name: design.name.clone(),
                 category: design.category,
                 count,
-                card: item_card(design, &icons, blocks),
+                card,
             }
         })
         .collect();
@@ -866,9 +868,10 @@ pub(crate) fn update_inventory_view(
                     .then(|| ships.deals_in(pair, item))
                     .filter(|deals| *deals)
                     .and_then(|_| ships.quote(pair, item));
-                let mut blocks = vec![held_block("Target", design, *count)];
+                let mut card = catalog_item_card(design, items, recipes.as_deref(), &icons);
+                add_stack_weight(&mut card, design, *count);
                 if let Some(quote) = quote {
-                    blocks.push(price_block(vec![TooltipRow {
+                    card.blocks.push(price_block(vec![TooltipRow {
                         label: "Buy at".to_string(),
                         value: lot_price(quote.price.ask_cr, quote.price.lot),
                         note: reference_note(quote.price.ask_cr, design.traded_price().ask_cr),
@@ -881,7 +884,7 @@ pub(crate) fn update_inventory_view(
                     name: design.name.clone(),
                     category: design.category,
                     count: *count,
-                    card: item_card(design, &icons, blocks),
+                    card,
                 }
             })
             .collect();
@@ -1050,18 +1053,22 @@ pub(crate) fn update_inventory_view(
 
     // The detail.
     let detail = match &picked {
-        Some((side, item)) => DetailView::Item(detail_view(
-            side,
-            item,
-            runtime,
-            &ships,
-            pair,
-            terms.as_ref(),
-            &stocks,
-            &own_name,
-            &icons,
-            consumables.as_deref(),
-        )),
+        Some((side, item)) => {
+            let row = runtime
+                .view
+                .own
+                .iter()
+                .chain(runtime.view.partner.iter().flatten())
+                .flat_map(|section| &section.rows)
+                .find(|row| row.side == *side && row.item == *item)
+                .expect("an item pick has a visible row");
+            let place = if *side == InventorySideType::Own {
+                own_name.clone()
+            } else {
+                source_label(side, terms.as_ref(), pair, &ships, &stocks)
+            };
+            DetailView::Item(detail_view(row, place, runtime, consumables.as_deref()))
+        }
         None => DetailView::Hold(HoldView {
             name: own_name.clone(),
             class: q_style
@@ -1129,33 +1136,17 @@ fn settle_draft(
     let _ = (ships, pair);
 }
 
-/// The detail of the row of `item` on `side`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the row, the pane state and the reads that name its figures"
-)]
+/// The visible row's presentation, with a place instead of hover quotes.
 fn detail_view(
-    side: &InventorySideType,
-    item: &ItemDesignId,
+    row: &RowView,
+    place: String,
     runtime: &InventoryRuntime,
-    ships: &InventoryShips,
-    pair: InventoryPair,
-    terms: Option<&PartnerTerms>,
-    stocks: &OwnedStocks,
-    own_name: &str,
-    icons: &InterfaceIcons,
     consumables: Option<&GameConsumables>,
 ) -> ItemDetailView {
-    let items = ships.items();
-    let design = items.design(item);
-    let own_row = *side == InventorySideType::Own;
-    let mut head = item_head(design, icons);
-    head.facts.push(ref_price_fact(design));
-    head.place = if own_row {
-        own_name.to_string()
-    } else {
-        source_label(side, terms, pair, ships, stocks)
-    };
+    let mut presentation = row.card.clone();
+    presentation.item.place = place;
+    presentation.blocks.clear();
+    let item = &row.item;
     let draft = runtime
         .draft
         .as_ref()
@@ -1169,9 +1160,9 @@ fn detail_view(
             }),
         });
     ItemDetailView {
-        side: side.clone(),
+        side: row.side.clone(),
         item: item.clone(),
-        head,
+        presentation,
         draft,
         usable: consumables
             .is_some_and(|consumables| selected_consumable(runtime, consumables).is_some()),
@@ -1443,7 +1434,7 @@ pub(crate) fn row_name(side: &InventorySideType, item: &ItemDesignId) -> String 
 
 /// What `design` is. The one place that reads the item, so every list, hover
 /// and detail shows the same facts of it.
-pub(crate) fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHeadSpec {
+fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHeadSpec {
     // `mass_text` drops the part of a kilogram, so a round would weigh 0 kg.
     let each = kg_text(design.mass_g.into());
     let each = each.trim_end_matches(" kg").to_string();
@@ -1452,34 +1443,50 @@ pub(crate) fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHead
         tone: design.category.tone(),
         name: design.name.clone(),
         category: category_label(design.category).to_string(),
-        facts: vec![("Weight each".to_string(), each, "kg".to_string())],
+        facts: vec![
+            ("Weight each".to_string(), each, "kg".to_string()),
+            ref_price_fact(design),
+        ],
         place: String::new(),
         about: design.about.clone(),
     }
 }
 
-/// The hover of a row of `design`: what the item is, over `blocks`.
+/// Build the item presentation shared by details and hover cards.
 pub(crate) fn item_card(
     design: &ItemDesign,
     icons: &InterfaceIcons,
-    blocks: Vec<TooltipBlock>,
+    recipes: Vec<RecipePlanStep>,
 ) -> TooltipCard {
     TooltipCard {
         item: item_head(design, icons),
-        blocks,
+        recipes,
+        blocks: Vec::new(),
     }
 }
 
-/// A hover's block for the `count` units of `design` a list holds.
-fn held_block(title: &str, design: &ItemDesign, count: u32) -> TooltipBlock {
-    TooltipBlock {
-        title: title.to_string(),
-        figures: vec![
-            format!("x{}", cr_digits(count.into())),
-            kg_text(design.stack_mass_g(count)),
-        ],
-        ..default()
-    }
+/// Present the item with each original batch that produces it.
+pub(crate) fn catalog_item_card(
+    design: &ItemDesign,
+    items: &GameItems,
+    recipes: Option<&GameRecipes>,
+    icons: &InterfaceIcons,
+) -> TooltipCard {
+    let batches = recipes
+        .into_iter()
+        .flat_map(GameRecipes::iter)
+        .filter(|recipe| recipe.output_item() == &design.id)
+        .map(|recipe| authored_recipe(recipe, items, icons))
+        .collect();
+    item_card(design, icons, batches)
+}
+
+fn add_stack_weight(card: &mut TooltipCard, design: &ItemDesign, count: u32) {
+    card.item.facts.push((
+        "Stack weight".to_string(),
+        kg_text(design.stack_mass_g(count)),
+        String::new(),
+    ));
 }
 
 /// A hover's block for what a docked market deals an item at.
@@ -1630,7 +1637,13 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
 
 /// Spawn the item identity and its visible actions on the detail surface.
 fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
-    spawn_item_head(panel, &view.head, TextRole::Title, metrics::DETAIL_ICON);
+    spawn_item_presentation(
+        panel,
+        &view.presentation,
+        TextRole::Title,
+        metrics::DETAIL_ICON,
+        None,
+    );
     if view.draft.is_none() && !view.usable {
         return;
     }

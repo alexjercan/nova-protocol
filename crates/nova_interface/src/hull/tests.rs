@@ -3616,6 +3616,63 @@ fn a_direct_place_of_an_unresearched_section_changes_nothing_where_a_granted_one
     assert_eq!(partner, (panels(5), 1_100), "the station is paid");
 }
 
+#[test]
+fn place_takes_the_players_storage_parts_at_public_and_owned_sites() {
+    assert_storage_payment(false);
+    assert_storage_payment(true);
+}
+
+fn assert_storage_payment(owned: bool) {
+    let (mut app, ship) = thruster_trio_app();
+    add_fitting_content(&mut app);
+    app.add_message::<SectionAddCommand>();
+    app.add_systems(Update, apply_hull_add_commands);
+    let station = dock_at_refit(&mut app, ship, CraftTierType::T1.floor(), owned);
+    let items = test_items();
+    let panel = ItemDesignId::from("Panel");
+    let mut storage = StationStorage::new(1_000_000);
+    storage.add(&items, &panel, 2);
+    app.world_mut().entity_mut(station).insert(storage);
+    let place = |app: &mut App| {
+        app.world_mut().write_message(SectionAddCommand {
+            section: "core".to_string(),
+            point: "ny".to_string(),
+            prototype: "light_hull".to_string(),
+            mount: MountPose::default(),
+        });
+        frames(app);
+    };
+    let design_len = |app: &App| app.world().get::<ShipDesignSections>(ship).unwrap().0.len();
+    let before = design_len(&app);
+    let station_balance = app.world().get::<ShipCredits>(station).unwrap().0;
+    let station_cargo = app
+        .world()
+        .get::<ShipInventory>(station)
+        .unwrap()
+        .count(&panel);
+    place(&mut app);
+    assert_eq!(design_len(&app), before + 1);
+    assert_eq!(app.world().get::<ShipCredits>(ship).unwrap().0, 900);
+    assert_eq!(
+        app.world().get::<ShipCredits>(station).unwrap().0,
+        station_balance + 100
+    );
+    assert_eq!(
+        app.world()
+            .get::<StationStorage>(station)
+            .unwrap()
+            .count(&panel),
+        0
+    );
+    assert_eq!(
+        app.world()
+            .get::<ShipInventory>(station)
+            .unwrap()
+            .count(&panel),
+        station_cargo
+    );
+}
+
 /// The hold has no panel and a board recipe makes them, so Craft of a part
 /// that may be fitted queues; nothing queues for one that may not.
 #[test]

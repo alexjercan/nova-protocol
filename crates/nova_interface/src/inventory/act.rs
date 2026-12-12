@@ -319,6 +319,11 @@ impl InventoryShips<'_, '_> {
             .map(|(_, storage, _)| storage)
     }
 
+    /// The player's Storage at a resolved Refit site, including self-refit.
+    pub(crate) fn place_storage(&self, site: Entity) -> Option<&StationStorage> {
+        self.stations.get(site).ok().map(|(_, storage, _)| storage)
+    }
+
     /// Every stack one side shows, or `None` for a partner or a storage that
     /// is not there.
     pub(crate) fn side_stacks(

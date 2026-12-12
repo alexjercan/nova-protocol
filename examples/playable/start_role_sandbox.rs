@@ -1107,6 +1107,7 @@ mod smoke {
             &fitting,
             &own,
             own_cr,
+            (false, None),
         )
     }
 

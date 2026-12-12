@@ -242,6 +242,7 @@ impl ResolvedSite<'_> {
         own: &ShipInventory,
         own_cr: u32,
         partner: Option<(&ShipInventory, u32)>,
+        storage: Option<&StationStorage>,
     ) -> Result<SectionAddPlan, SectionAddRefusalType> {
         let partner = self.station_partner(partner);
         // A site with no fitting offers no Refit, which the plan refuses
@@ -263,13 +264,14 @@ impl ResolvedSite<'_> {
             fitting,
             own,
             own_cr,
+            (self.owned, storage),
         )
     }
 }
 
 /// Apply [`SectionAddCommand`]s by the [`section_add_fit`] and
-/// [`plan_section_add`] rules: take the hold's parts, buy the rest from the
-/// station at ask, pay the price to the station, queue one `Added` report,
+/// [`plan_section_add`] rules: debit the quoted cargo, owned Storage and
+/// purchases, pay the station, queue one `Added` report,
 /// and raise the [`SectionAddRequest`] that mounts the part at full health
 /// under [`added_section_id`]. A refusal changes nothing and buzzes.
 #[expect(
@@ -285,6 +287,7 @@ pub(crate) fn apply_hull_add_commands(
     site: StationSite,
     q_bindings: Query<SectionBindingRow, With<SectionMarker>>,
     mut q_holds: SiteHolds,
+    mut q_storage: Query<&mut StationStorage, With<StationMarker>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
 ) {
     if messages.is_empty() {
@@ -354,7 +357,10 @@ pub(crate) fn apply_hull_add_commands(
                     .ok()
                     .map(|(stock, credits, _)| (stock, credits.0))
             });
-            resolved.plan_add(&items, offered, fit, &bound, own, own_cr.0, partner)
+            let storage = resolved.partner.and_then(|(at, ..)| q_storage.get(at).ok());
+            resolved.plan_add(
+                &items, offered, fit, &bound, own, own_cr.0, partner, storage,
+            )
         };
         let plan = match planned {
             Ok(plan) => plan,
@@ -365,6 +371,14 @@ pub(crate) fn apply_hull_add_commands(
         };
         let payment = &plan.payment;
         let (site, ..) = resolved.partner.expect("a planned add has a site");
+        if !payment.from_storage.is_empty() {
+            let mut storage = q_storage
+                .get_mut(site)
+                .expect("Place planned against owned Storage");
+            for (item, &count) in &payment.from_storage {
+                storage.remove(item, count);
+            }
+        }
         pay_at_site(
             &mut q_holds,
             resolved.player,

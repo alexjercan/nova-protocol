@@ -86,7 +86,7 @@ pub(crate) fn spawn_hull_held_block(panel: &mut ChildSpawnerCommands, icons: &In
         block.spawn((HullHeldField::Name, text("", TextRole::Title)));
         for (label, field) in [
             ("Price", HullHeldField::Price),
-            ("Cargo", HullHeldField::FromHold),
+            ("Owned parts", HullHeldField::FromHold),
             ("Bought", HullHeldField::Bought),
             ("Socket", HullHeldField::Socket),
             ("Roll", HullHeldField::Roll),
@@ -115,6 +115,7 @@ pub(crate) fn update_hull_held_block(
     icons: Res<InterfaceIcons>,
     site: StationSite,
     q_holds: Query<(&ShipInventory, &ShipCredits)>,
+    q_storage: Query<&StationStorage, With<StationMarker>>,
     mut q_block: Query<
         (&mut Node, Has<HullHeldBlock>),
         Or<(With<HullHeldBlock>, With<HullSelectionBlock>)>,
@@ -161,13 +162,13 @@ pub(crate) fn update_hull_held_block(
                 .ok()
                 .map(|(stock, credits)| (stock, credits.0))
         })?;
-        Some(plan_recipe_payment(
+        Some(plan_place_payment(
             items,
             &offered.base.build,
-            stock,
-            stock_cr,
-            own,
-            own_cr.0,
+            (stock, stock_cr),
+            (own, own_cr.0),
+            resolved.owned,
+            resolved.partner.and_then(|(at, ..)| q_storage.get(at).ok()),
         ))
     });
     let parts = |count: u32| {
@@ -180,7 +181,14 @@ pub(crate) fn update_hull_held_block(
     let (price, from_hold, bought, price_color) = match &payment {
         Some(Ok(payment)) => (
             cr_text(payment.price_cr),
-            parts(payment.from_hold.values().sum()),
+            parts(
+                payment
+                    .from_hold
+                    .values()
+                    .chain(payment.from_storage.values())
+                    .chain(payment.from_station.values())
+                    .sum(),
+            ),
             parts(payment.bought.values().sum()),
             UiColorType::Text,
         ),

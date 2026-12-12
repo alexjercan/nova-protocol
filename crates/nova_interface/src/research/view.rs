@@ -9,15 +9,15 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::GameSections;
 use nova_ui::{
-    prelude::{StateChipType, TimeBar, TooltipBlock, TooltipCard},
+    prelude::{StateChipType, TimeBar, TooltipCard},
     theme::UiColorType,
 };
 
 use crate::{
-    craft::{ingredient_availability, recipe_block, runs_here, CraftSite},
+    craft::authored_recipe,
     hull::section_card,
     icons::InterfaceIcons,
-    inventory::item_card,
+    inventory::{catalog_item_card, item_card},
     stations::StationsReads,
 };
 
@@ -99,6 +99,8 @@ pub(crate) struct NodeRow {
     /// Seconds one unit takes under the player's research; on a queued
     /// node, under the research the queue ahead of it leaves done.
     pub(crate) unit_secs: f32,
+    /// Original work time before research effects.
+    pub(crate) base_unit_secs: f32,
     /// Whether the node repeats.
     pub(crate) repeats: bool,
 }
@@ -121,16 +123,27 @@ impl NodeRow {
     /// Seconds to the node's end on the play clock, with `head` the
     /// running unit's share while the node is the running head.
     pub(crate) fn left_secs(&self, head: f32) -> f32 {
+        self.left_units(head) * self.unit_secs
+    }
+
+    fn left_units(&self, head: f32) -> f32 {
         let running = if self.state == NodeStateType::Running {
             head
         } else {
             0.0
         };
-        ((self.total.saturating_sub(self.units)) as f32 - running).max(0.0) * self.unit_secs
+        ((self.total.saturating_sub(self.units)) as f32 - running).max(0.0)
     }
 
-    /// The node's time-left bar, with `head` the running unit's share: its
-    /// share done, and its time left while it runs.
+    /// Explain the projected work time and the duration scale of one unit.
+    pub(crate) fn work_time_tip(&self) -> String {
+        let units = self.total.saturating_sub(self.units);
+        let scale = self.unit_secs / self.base_unit_secs;
+        format!("Base: {} s per unit\nResearch duration: {scale:.2}x ({:+.1}%)\nEffective: {:.2} s per unit\n{units} remaining units: {:.2} s before current progress\n{WORK_TIME_TIP}",
+            self.base_unit_secs, (scale - 1.0) * 100.0, self.unit_secs, units as f32 * self.unit_secs)
+    }
+
+    /// The node's progress and its time left while it runs.
     pub(crate) fn time_bar(&self, head: f32) -> TimeBar {
         TimeBar {
             progress: self.fraction(head),
@@ -187,6 +200,16 @@ impl PlayerResearchView {
     /// running unit's share.
     pub(crate) fn queue_secs(&self, head: f32) -> f32 {
         self.queued().map(|row| row.left_secs(head)).sum()
+    }
+
+    /// Explain the queue estimate without treating different node modifiers as one effect.
+    pub(crate) fn queue_time_tip(&self, head: f32) -> String {
+        let base: f32 = self
+            .queued()
+            .map(|row| row.left_units(head) * row.base_unit_secs)
+            .sum();
+        let effective = self.queue_secs(head);
+        format!("Base remaining: {}\nEffective remaining: {}\nEach node uses the Research duration modifier when it reaches the front.\n{WORK_TIME_TIP}", clock_text(base), clock_text(effective))
     }
 }
 
@@ -259,6 +282,7 @@ pub(crate) fn player_research(
                 .get(&node.id)
                 .copied()
                 .unwrap_or_else(|| research.unit_secs(tree, node)) as f32,
+            base_unit_secs: node.unit_secs,
             repeats: node.repeats,
         })
         .collect();
@@ -360,14 +384,13 @@ impl ResearchReads<'_, '_> {
 
     /// What the detail's icons and hovers read. `None` before the content
     /// loads.
-    fn content<'a>(&'a self, craft: Option<(&'a CraftSite, u64)>) -> Option<ResearchContent<'a>> {
+    fn content(&self) -> Option<ResearchContent<'_>> {
         Some(ResearchContent {
             tree: self.stations.research.as_deref()?,
             items: self.stations.items.as_deref()?,
             recipes: self.stations.recipes.as_deref()?,
             sections: self.sections.as_deref()?,
             icons: &self.icons,
-            craft,
         })
     }
 
@@ -404,22 +427,14 @@ impl ResearchReads<'_, '_> {
 
     /// The effects of `node`: what it gives the player and every owned
     /// station.
-    pub(crate) fn effects(
-        &self,
-        node: &ResearchNodeDesignId,
-        craft: Option<(&CraftSite, u64)>,
-    ) -> Vec<EffectRow> {
-        self.content(craft)
+    pub(crate) fn effects(&self, node: &ResearchNodeDesignId) -> Vec<EffectRow> {
+        self.content()
             .map_or_else(Vec::new, |content| content.effects(node))
     }
 
     /// The Packs rows of `view`: what the queue spends of each pack.
-    pub(crate) fn queue_packs(
-        &self,
-        view: &PlayerResearchView,
-        craft: Option<(&CraftSite, u64)>,
-    ) -> Vec<PackNeed> {
-        let Some(content) = self.content(craft) else {
+    pub(crate) fn queue_packs(&self, view: &PlayerResearchView) -> Vec<PackNeed> {
+        let Some(content) = self.content() else {
             return Vec::new();
         };
         view.packs
@@ -434,12 +449,8 @@ impl ResearchReads<'_, '_> {
 
     /// The pack card's needs of `row`: each pack one unit spends, times
     /// the units not done, against the controlled hull's hold.
-    pub(crate) fn unit_packs(
-        &self,
-        row: &NodeRow,
-        craft: Option<(&CraftSite, u64)>,
-    ) -> Vec<PackNeed> {
-        let Some(content) = self.content(craft) else {
+    pub(crate) fn unit_packs(&self, row: &NodeRow) -> Vec<PackNeed> {
+        let Some(content) = self.content() else {
             return Vec::new();
         };
         let Some(node) = content.tree.get(&row.id) else {
@@ -467,8 +478,6 @@ pub(crate) struct ResearchContent<'a> {
     pub(crate) recipes: &'a GameRecipes,
     pub(crate) sections: &'a GameSections,
     pub(crate) icons: &'a InterfaceIcons,
-    /// A real Inventory craft site and its pending cargo, if available.
-    pub(crate) craft: Option<(&'a CraftSite, u64)>,
 }
 
 impl ResearchContent<'_> {
@@ -515,7 +524,7 @@ impl ResearchContent<'_> {
                     hover: EffectHoverType::Card(item_card(
                         output,
                         self.icons,
-                        vec![self.recipe_block(recipe)],
+                        vec![authored_recipe(recipe, self.items, self.icons)],
                     )),
                 }
             }
@@ -563,34 +572,16 @@ impl ResearchContent<'_> {
             .sections
             .get_section(id)
             .unwrap_or_else(|| panic!("section '{id}' is not in the loaded section catalog"));
-        section_card(
-            section,
-            self.items,
-            self.icons,
-            self.craft.map(|(site, _)| site),
-        )
-    }
-
-    fn recipe_block(&self, recipe: &RecipeDesign) -> TooltipBlock {
-        let availability = self
-            .craft
-            .filter(|(site, _)| runs_here(recipe, site))
-            .map_or_else(Vec::new, |(site, pending_g)| {
-                ingredient_availability(self.recipes, recipe, self.items, site, 1, pending_g)
-            });
-        recipe_block(recipe, self.items, self.icons, &availability)
+        section_card(section, self.items, self.icons)
     }
 
     /// The hover of a pack: the item card over each recipe that makes it.
     pub(crate) fn pack_card(&self, pack: &ItemDesignId) -> TooltipCard {
-        item_card(
+        catalog_item_card(
             self.items.design(pack),
+            self.items,
+            Some(self.recipes),
             self.icons,
-            self.recipes
-                .iter()
-                .filter(|recipe| recipe.output_item() == pack)
-                .map(|recipe| self.recipe_block(recipe))
-                .collect(),
         )
     }
 }

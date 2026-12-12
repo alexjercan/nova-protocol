@@ -281,6 +281,8 @@ pub struct RecipePlanStep {
     pub credit: Option<RecipePlanCredit>,
     /// The batch time over the arrow: `92 s`.
     pub over: String,
+    /// Explanation of a live operation's time, not an authored recipe fact.
+    pub time_tip: Option<String>,
     /// Total batch time below the arrow when showing time left.
     pub under: String,
     /// Live progress, if the batch runs.
@@ -296,6 +298,7 @@ impl RecipePlanStep {
             needs,
             credit: None,
             over,
+            time_tip: None,
             under: String::new(),
             progress: None,
             out: RecipePlanOutputType::Count(out),
@@ -425,10 +428,9 @@ pub fn recipe_need_tiles(needs: Vec<RecipeNeed>) -> impl Bundle {
 /// A compact recipe plan for a side panel,
 /// with no well. One row per step in the order given, a divider apart: each
 /// input on a line of its own, the step's time over its arrow, and the
-/// output group aligns right when it fits. Each line reads `N x Name` without
-/// wrapping; at target widths the name tail clips, preserving its count and
-/// icon. The whole name remains available in the tooltip or need's card. A
-/// short need reads red. A pending or bought need has an amber count.
+/// output aligns right and wraps long names. An input reads `N x Name`
+/// on one line and clips its name if needed. The tooltip keeps the whole
+/// name. A short need reads red; a sourced shortage has an amber count.
 pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
     (
         Node {
@@ -448,6 +450,7 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
                     needs,
                     credit,
                     over,
+                    time_tip,
                     under,
                     progress,
                     out,
@@ -491,7 +494,10 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
                                     arrow((RecipeArrowOver, RecipeArrowUnder), over, under, 0.0),
                                 ));
                             } else {
-                                row.spawn(arrow(((), ()), over, under, 0.0));
+                                let mut arrow = row.spawn(arrow(((), ()), over, under, 0.0));
+                                if let Some(tip) = time_tip {
+                                    arrow.insert((Tooltip(tip), tile_pick()));
+                                }
                             }
                         }),
                         Spawn(side(
@@ -582,7 +588,18 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
             Spawn((
                 UiText,
                 Text::new(""),
-                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                TextLayout::new(
+                    if output {
+                        Justify::Right
+                    } else {
+                        Justify::Left
+                    },
+                    if output {
+                        LineBreak::WordBoundary
+                    } else {
+                        LineBreak::NoWrap
+                    },
+                ),
                 TextFont {
                     font_size: FontSize::Px(TextRole::Body.size()),
                     ..default()

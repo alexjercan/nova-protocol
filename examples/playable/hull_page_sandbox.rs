@@ -861,15 +861,15 @@ mod smoke {
 
     /// The three refusals that tag a verb, from the Unavailable Mining Beam,
     /// each by disclosed walk state that is taken back after its frame:
-    /// `CARGO` on Craft with a full hold, `PRICE` on Craft when the craft fees
-    /// would not fit the station's balance, and `PRICE` on Place when the
-    /// price of a covered part would not.
+    /// `CARGO` on the disabled Place with a full hold, `PRICE` when the craft
+    /// fees would not fit the station's balance, and `PRICE` when the price
+    /// of a covered part would not.
     fn refused_crafts(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
         let script = wait_for_gate(
             script,
             "fill the hold, the Capacitor inputs in Storage",
             fill_the_hold,
-            HULL_CRAFT,
+            "HullPlace",
             VerbGate::Tagged("CARGO"),
         );
         let script = check_card(
@@ -877,7 +877,7 @@ mod smoke {
             Card {
                 part: CRAFTED_PART,
                 chip: "Unavailable",
-                craft: true,
+                craft: false,
                 gate: VerbGate::Tagged("CARGO"),
             },
             "hull-catalogue-hold",
@@ -886,7 +886,7 @@ mod smoke {
             script,
             "empty the filler",
             empty_the_filler,
-            HULL_CRAFT,
+            "HullPlace",
             VerbGate::Disabled,
         );
         let script = wait_for_gate(
@@ -903,7 +903,7 @@ mod smoke {
                 let before = set_station_balance(world, u32::MAX);
                 world.insert_resource(StationBalance(before));
             },
-            HULL_CRAFT,
+            "HullPlace",
             VerbGate::Tagged("PRICE"),
         );
         let script = check_card(
@@ -911,7 +911,7 @@ mod smoke {
             Card {
                 part: CRAFTED_PART,
                 chip: "Unavailable",
-                craft: true,
+                craft: false,
                 gate: VerbGate::Tagged("PRICE"),
             },
             "hull-catalogue-price-craft",
@@ -947,7 +947,7 @@ mod smoke {
             script,
             "take the ores back",
             |world| change_the_hold(world, &CAPACITOR_ORES, false),
-            HULL_CRAFT,
+            "HullPlace",
             VerbGate::Disabled,
         )
     }
@@ -1119,8 +1119,8 @@ mod smoke {
             .add()
     }
 
-    /// The Recipe and Craft actions reflect separate transactions. Refusal
-    /// must not leave a speculative chain or quoted totals on screen.
+    /// Show only the current transaction. A refusal keeps the final needs,
+    /// not a speculative chain.
     fn assert_card(world: &mut World, card: Card) {
         let chips = assert_no_chip_hover(world);
         let name = part_name(world, card.part);
@@ -1135,15 +1135,17 @@ mod smoke {
         let detail = world.get::<ChildOf>(area).unwrap().parent();
         let nodes = nodes_under(world, area);
         let said = words(world, &nodes);
-        let place = found(world, area, "HullPlace").expect("Place is on Recipe's title row");
-        let recipe = text_node(world, &nodes, "Recipe").expect("Recipe has a title");
-        assert!((rect(world, recipe).center().y - rect(world, place).center().y).abs() <= 2.0);
         assert_eq!(found(world, area, HULL_CRAFT).is_some(), card.craft);
-        if card.craft {
-            assert_eq!(world.get::<VerbGate>(place), Some(&VerbGate::Disabled));
-        }
-        let verb = if card.craft { HULL_CRAFT } else { "HullPlace" };
+        assert_eq!(found(world, area, "HullPlace").is_some(), !card.craft);
+        assert!(text_node(world, &nodes, "Recipe").is_none());
+        let (verb, label) = if card.craft {
+            (HULL_CRAFT, "Craft")
+        } else {
+            ("HullPlace", "Place")
+        };
         let button = found(world, area, verb).expect("the transaction has its action");
+        let header = text_node(world, &nodes, label).expect("the action has a title");
+        assert!((rect(world, header).center().y - rect(world, button).center().y).abs() <= 2.0);
         assert_eq!(
             world.get::<VerbGate>(button),
             Some(&card.gate),
@@ -1166,7 +1168,7 @@ mod smoke {
             .is_some_and(|line| line.output)));
         if let Some(payment) = payment {
             assert!(
-                said.contains(&cr_digits(u64::from(payment.price_cr))),
+                said.contains(&format!("{} cr", cr_digits(u64::from(payment.price_cr)))),
                 "Buy shows its actual quote"
             );
             for (item, bought) in payment.bought {
@@ -1178,19 +1180,21 @@ mod smoke {
             }
         }
         let chain = found(world, area, CRAFT_CHAIN);
-        if card.craft {
-            let time =
-                text_node(world, &nodes, "Total time").expect("Craft has its own total time");
-            let cost =
-                text_node(world, &nodes, "Total cost").expect("Craft has its own total cost");
-            assert!(rect(world, button).center().y < rect(world, time).center().y);
-            assert!(rect(world, time).center().y < rect(world, cost).center().y);
-            assert_eq!(
-                chain.is_some(),
-                card.gate == VerbGate::Ready,
-                "only the executable Craft plan has steps"
-            );
-        }
+        let time = text_node(world, &nodes, "Total time").expect("the action shows total time");
+        let cost = text_node(world, &nodes, "Total cost").expect("the action shows total cost");
+        assert!(rect(world, button).center().y < rect(world, time).center().y);
+        assert!(rect(world, time).center().y < rect(world, cost).center().y);
+        assert_eq!(chain.is_some(), card.craft && card.gate == VerbGate::Ready);
+        let first = nodes
+            .iter()
+            .copied()
+            .find(|&at| {
+                world
+                    .get::<RecipePlanLine>(at)
+                    .is_some_and(|line| line.output)
+            })
+            .expect("the plan has the final output");
+        assert!(words(world, &nodes_under(world, first)).contains(&name));
         info!("hull_page_sandbox: PASS {state} {name}: {verb} {:?}; {chips} chips without hover; {said:?}", card.gate);
     }
 
@@ -2484,7 +2488,7 @@ mod smoke {
             Card {
                 part: CRAFTED_PART,
                 chip: "Unavailable",
-                craft: true,
+                craft: false,
                 gate: VerbGate::Disabled,
             },
             "hull-catalogue-unavailable",

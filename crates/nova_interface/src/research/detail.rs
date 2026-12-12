@@ -19,7 +19,7 @@ use super::{
     percent_done, percent_text, stat_word, EffectHoverType, EffectRow, NodeRow, NodeStateType,
     PackNeed, PlayerResearchView, ResearchPercent, ResearchReads,
 };
-use crate::{craft::CraftSite, pane::gated_verb};
+use crate::pane::gated_verb;
 
 /// The name of the detail's Research.
 pub const RESEARCH_START: &str = "ResearchStart";
@@ -65,17 +65,16 @@ pub(crate) fn research_detail(
     reads: &ResearchReads,
     view: PlayerResearchView,
     picked: Option<&ResearchNodeDesignId>,
-    craft: Option<(&CraftSite, u64)>,
 ) -> ResearchDetailView {
     let Some(row) = picked.and_then(|id| view.node(id)).cloned() else {
-        let packs = reads.queue_packs(&view, craft);
+        let packs = reads.queue_packs(&view);
         return ResearchDetailView::Player(view, packs);
     };
     let queued = row.state.place().is_some();
     ResearchDetailView::Node(NodeDetail {
         moves: MOVES.map(|(to, ..)| queued && reads.moved(&row.id, to).is_some()),
-        effects: reads.effects(&row.id, craft),
-        packs: reads.unit_packs(&row, craft),
+        effects: reads.effects(&row.id),
+        packs: reads.unit_packs(&row),
         row,
     })
 }
@@ -262,7 +261,7 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                             flex_shrink: 0.0,
                             ..default()
                         },
-                        Tooltip(super::WORK_TIME_TIP.to_string()),
+                        Tooltip(row.work_time_tip()),
                         Pickable {
                             should_block_lower: false,
                             is_hoverable: true,

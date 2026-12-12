@@ -45,23 +45,21 @@ pub struct Tooltip(pub String);
 pub struct TooltipCard {
     /// The item, as its detail shows it, with no place.
     pub item: ItemHeadSpec,
-    /// The blocks under the item, in order. A fact with no data has none.
+    /// Original batches, directly below the description.
+    pub recipes: Vec<RecipePlanStep>,
+    /// Context outside the item presentation, such as a market quote.
     pub blocks: Vec<TooltipBlock>,
 }
 
-/// One block of a [`TooltipCard`]: a heading over its rows and its recipe.
+/// Context below the item presentation, such as a market quote.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TooltipBlock {
     /// The heading.
     pub title: String,
-    /// The word beside the heading, such as a tier; empty for none.
-    pub tag: String,
     /// The figures at the heading's right end, such as `x8` and `128 kg`.
     pub figures: Vec<String>,
     /// The rows under the heading.
     pub rows: Vec<TooltipRow>,
-    /// The recipe under the rows.
-    pub recipe: Option<RecipePlanStep>,
 }
 
 /// One row of a [`TooltipBlock`]: a label, its value and a note.
@@ -272,7 +270,7 @@ pub(super) fn sync_tooltip_cards(
                 continue;
             }
             node.display = Display::Flex;
-            let recipe = card.blocks.iter().any(|block| block.recipe.is_some());
+            let recipe = !card.recipes.is_empty();
             node.width = Val::Px(if recipe { TOOLTIP_RECIPE_W } else { TOOLTIP_W });
             commands
                 .entity(panel)
@@ -286,9 +284,27 @@ pub(super) fn sync_tooltip_cards(
     }
 }
 
-/// Spawn a card's parts: the item, then its blocks.
+/// Draw the same item presentation in a detail or in a hover. The optional
+/// `recipe_name` identifies the recipe node for callers that address it.
+pub fn spawn_item_presentation(
+    panel: &mut ChildSpawnerCommands,
+    card: &TooltipCard,
+    role: TextRole,
+    icon_px: f32,
+    recipe_name: Option<&'static str>,
+) {
+    spawn_item_head(panel, &card.item, role, icon_px);
+    if !card.recipes.is_empty() {
+        let mut recipe = panel.spawn(recipe_plan(card.recipes.clone()));
+        if let Some(name) = recipe_name {
+            recipe.insert(Name::new(name));
+        }
+    }
+}
+
+/// Spawn a card's item presentation and any contextual blocks.
 fn spawn_card(panel: &mut ChildSpawnerCommands, card: &TooltipCard) {
-    spawn_item_head(panel, &card.item, TextRole::Value, TABLE_ICON_PX);
+    spawn_item_presentation(panel, card, TextRole::Value, TABLE_ICON_PX, None);
     for block in &card.blocks {
         spawn_card_block(panel, block);
     }
@@ -318,9 +334,6 @@ fn spawn_card_block(panel: &mut ChildSpawnerCommands, block: &TooltipBlock) {
                 })
                 .with_children(|head| {
                     head.spawn(text(&block.title, TextRole::Heading));
-                    if !block.tag.is_empty() {
-                        head.spawn(text(&block.tag, TextRole::Label));
-                    }
                     // Takes the rest of the line, so the figures end it.
                     head.spawn(Node {
                         flex_grow: 1.0,
@@ -347,14 +360,6 @@ fn spawn_card_block(panel: &mut ChildSpawnerCommands, block: &TooltipBlock) {
                             spawn_card_row(grid, row);
                         }
                     });
-            }
-            if let Some(recipe) = &block.recipe {
-                let mut row = parts.spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    margin: UiRect::vertical(px(GAP_S)),
-                    ..default()
-                });
-                row.with_child(recipe_plan(vec![recipe.clone()]));
             }
         });
 }

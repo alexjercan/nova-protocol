@@ -51,7 +51,6 @@ mod view;
 
 use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
-use nova_ship::prelude::CraftStations;
 use nova_sound::prelude::*;
 use nova_ui::{
     prelude::*,
@@ -62,12 +61,7 @@ use nova_ui::{
 use nova_world_base::prelude::ResearchCommand;
 
 pub(crate) use self::{detail::*, tree::*, view::*};
-use crate::{
-    craft::{player_site, queue_pending_g, PlayerCraftQuery},
-    inventory::InventoryShips,
-    pane::InterfacePaneType,
-    ships::close_pane_popups,
-};
+use crate::{pane::InterfacePaneType, ships::close_pane_popups};
 
 /// Glob-import surface: `use nova_interface::research::prelude::*`.
 pub mod prelude {
@@ -303,15 +297,7 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
 #[expect(clippy::type_complexity, reason = "the containers in one set")]
 pub(crate) fn update_research_view(
     mut commands: Commands,
-    mut context: ParamSet<(
-        ResearchReads,
-        (
-            Option<InventoryShips>,
-            PlayerCraftQuery,
-            CraftStations,
-            Option<Res<GameRecipes>>,
-        ),
-    )>,
+    reads: ResearchReads,
     mut runtime: ResMut<ResearchRuntime>,
     mut q_parts: ParamSet<(
         Query<Entity, With<ResearchHead>>,
@@ -332,25 +318,6 @@ pub(crate) fn update_research_view(
         };
     }
     let runtime = &mut *runtime;
-    let has_hold = context.p0().hold().is_some();
-    let site = if has_hold {
-        let (ships, q_player, stations, recipes) = context.p1();
-        ships
-            .as_ref()
-            .zip(recipes.as_deref())
-            .and_then(|(ships, recipes)| {
-                let site = player_site(ships, &q_player, &stations)?;
-                let pending = q_player
-                    .get(site.ship)
-                    .ok()?
-                    .1
-                    .map_or(0, |queue| queue_pending_g(queue, recipes, ships.items()));
-                Some((site, pending))
-            })
-    } else {
-        None
-    };
-    let reads = context.p0();
     let shown = reads.view();
     if runtime
         .picked
@@ -402,8 +369,7 @@ pub(crate) fn update_research_view(
         }
         runtime.view.tree = Some(tree);
     }
-    let craft = site.as_ref().map(|(site, pending)| (site, *pending));
-    let detail = shown.map(|view| research_detail(&reads, view, runtime.picked.as_ref(), craft));
+    let detail = shown.map(|view| research_detail(&reads, view, runtime.picked.as_ref()));
     if runtime.view.detail.as_ref() != Some(&detail) {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
@@ -641,7 +607,7 @@ fn spawn_queue(
                 column_gap: px(metrics::GAP_S),
                 ..default()
             },
-            Tooltip(WORK_TIME_TIP.to_string()),
+            Tooltip(view.queue_time_tip(progress)),
             Pickable {
                 should_block_lower: false,
                 is_hoverable: true,

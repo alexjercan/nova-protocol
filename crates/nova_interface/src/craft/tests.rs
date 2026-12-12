@@ -201,10 +201,10 @@ fn hovered_recipe(world: &World, row: Entity) -> RecipePlanStep {
     let card = world
         .get::<TooltipCard>(row)
         .expect("a Craft row has a hover");
-    let Some(recipe) = &card.blocks[0].recipe else {
-        panic!("a Craft row's hover shows its authored recipe");
-    };
-    recipe.clone()
+    card.recipes
+        .first()
+        .expect("a Craft row's hover shows its authored recipe")
+        .clone()
 }
 
 /// Every text under `root`, depth first.
@@ -358,7 +358,7 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
     let row = named(world, &craft_row_name(&station_steel().id));
     assert_eq!(texts_of(world, row), ["Steel", "x1"]);
     let hover = world.get::<TooltipCard>(row).expect("a Craft row hovers");
-    assert!(hover.blocks[0].rows.is_empty());
+    assert!(hover.blocks.is_empty());
     let step = hovered_recipe(world, row);
     let card = world
         .resource::<CraftRuntime>()
@@ -373,21 +373,28 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
         .map(|need| (need.name.as_str(), need.need))
         .collect();
     assert_eq!(needs, [("Iron plate", 2), ("Graphite", 1)]);
-    let detail_needs: Vec<(&str, u32)> = card
-        .recipe
+    let selected = &card.presentation.recipes[0];
+    let detail_needs: Vec<(&str, u32)> = selected
         .needs
         .iter()
         .map(|need| (need.name.as_str(), need.need))
         .collect();
     assert_eq!(detail_needs, needs);
-    assert_eq!(card.recipe.over, step.over);
-    assert_eq!(card.recipe.out, step.out);
+    assert_eq!(selected.over, step.over);
+    let counted = |output: &RecipePlanOutputType| match output {
+        RecipePlanOutputType::Count(need) => (need.name.clone(), need.need),
+        _ => panic!("a craft has a counted output"),
+    };
+    assert_eq!(counted(&selected.out), counted(&step.out));
+    assert_eq!(selected.credit, None);
+    assert_eq!(step.credit, None);
+    assert_eq!(hover.item.about, card.presentation.item.about);
+    assert_eq!(hover.item.facts, card.presentation.item.facts);
     assert!(step
         .needs
         .iter()
-        .any(|need| need.tally != RecipeTallyType::Count));
-    assert!(card
-        .recipe
+        .all(|need| need.tally == RecipeTallyType::Count));
+    assert!(selected
         .needs
         .iter()
         .all(|need| need.tally == RecipeTallyType::Count));
@@ -701,13 +708,14 @@ fn a_merged_step_shows_once_with_its_summed_output() {
     app.update();
     app.update();
     let items = test_items();
-    let chain = |ins: &[(&str, u32)], out: (&str, ItemCategoryType, u32), secs| ChainStepView {
-        ins: ins
-            .iter()
-            .map(|(item, count)| PlanItem::new(&items, &ItemDesignId::from(*item), *count))
-            .collect(),
-        out: (out.0.to_string(), out.1, out.2),
-        secs,
+    let chain = |ins: &[(&str, u32)], out: (&str, ItemCategoryType, u32), secs| {
+        (
+            ins.iter()
+                .map(|(item, count)| PlanItem::new(&items, &ItemDesignId::from(*item), *count))
+                .collect::<Vec<_>>(),
+            (out.0.to_string(), out.1, out.2),
+            secs,
+        )
     };
     use ItemCategoryType::{Parts, Repair};
     let card = app
@@ -725,18 +733,43 @@ fn a_merged_step_shows_once_with_its_summed_output() {
         panic!("the kit can run");
     };
     assert_eq!(
-        plan_steps,
-        &[
-            chain(&[("IronOre", 8)], ("Hull plate", Repair, 4), 32),
-            chain(&[("HullPlate", 2)], ("Panel", Parts, 1), 6),
+        plan_steps
+            .iter()
+            .map(|step| (step.ins.clone(), step.out.clone(), step.secs))
+            .collect::<Vec<_>>(),
+        [
+            chain(&[("IronOre", 8)], ("Hull plate", Repair, 4), 32.0),
+            chain(&[("HullPlate", 2)], ("Panel", Parts, 1), 6.0),
             chain(
                 &[("HullPlate", 2), ("Panel", 1)],
                 ("Repair kit", Repair, 1),
-                12
+                12.0
             ),
         ]
     );
-    named(app.world_mut(), CRAFT_CHAIN);
+    let world = app.world_mut();
+    let drawn = named(world, CRAFT_CHAIN);
+    let mut outputs = Vec::new();
+    let mut pending = vec![drawn];
+    while let Some(entity) = pending.pop() {
+        let children = world.get::<Children>(entity).into_iter().flatten();
+        if world
+            .get::<RecipePlanLine>(entity)
+            .is_some_and(|line| line.output)
+        {
+            let spans =
+                children.flat_map(|child| world.get::<Children>(*child).into_iter().flatten());
+            outputs.push(
+                spans
+                    .filter_map(|child| world.get::<TextSpan>(*child))
+                    .map(|span| span.0.as_str())
+                    .collect::<String>(),
+            );
+        } else {
+            pending.extend(children.rev());
+        }
+    }
+    assert_eq!(outputs, ["1 x Repair kit", "1 x Panel", "4 x Hull plate"]);
     app.world_mut().write_message(CraftStartCommand {
         ask: CraftAskType::Recipe {
             recipe: ship_kit().id,
@@ -1206,29 +1239,39 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         "",
         &InterfaceIcons::blank(),
     );
-    let step = |input: &str, used, out: &str, out_category, made, secs| ChainStepView {
-        ins: vec![PlanItem::new(&items, &ItemDesignId::from(input), used)],
-        out: (out.to_string(), out_category, made),
-        secs,
-    };
+    let step =
+        |input: &str, used, out_id: &str, out_category, made, batch_secs, held| ChainStepView {
+            ins: vec![PlanItem::new(&items, &ItemDesignId::from(input), used)],
+            out: (
+                items.design(&out_id.into()).name.clone(),
+                out_category,
+                made,
+            ),
+            out_id: out_id.into(),
+            secs: batch_secs * made as f32,
+            batch_secs,
+            batches: made,
+            held: Some([(ItemDesignId::from(input), held)].into()),
+        };
     use ItemCategoryType::{Material, Repair};
     let quote = site.stocks.market[&ore].price.buy_cr(30);
     assert_eq!(
         card.plan,
         CardPlanType::Ready {
             chain: vec![
-                step("IronOre", 42, "Iron plate", Material, 21, 126),
-                step("IronPlate", 23, "Hull plate", Repair, 23, 92),
+                step("IronOre", 42, "IronPlate", Material, 21, 6.0, 42),
+                step("IronPlate", 23, "HullPlate", Repair, 23, 4.0, 2),
             ],
             buys: vec![(PlanItem::new(&items, &ore, 30), quote)],
             secs: 218.0,
             cost_cr: quote,
         }
     );
-    let RecipePlanOutputType::Count(out) = &card.recipe.out else {
+    let selected = &card.presentation.recipes[0];
+    let RecipePlanOutputType::Count(out) = &selected.out else {
         panic!("a craft has a counted output")
     };
-    assert_eq!((card.recipe.needs[0].need, out.need), (1, 1));
+    assert_eq!((selected.needs[0].need, out.need), (1, 1));
 }
 
 /// A ship recipe: 1 iron plate makes 1 hull plate in 4 s.
@@ -1314,7 +1357,7 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
         "",
         &InterfaceIcons::blank(),
     );
-    assert!(card.recipe.needs[0]
+    assert!(card.presentation.recipes[0].needs[0]
         .card
         .as_ref()
         .unwrap()
@@ -1346,7 +1389,7 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
 }
 
 #[test]
-fn a_short_ingredient_shows_its_own_live_recipe_instead_of_a_separate_shortage() {
+fn an_ingredient_hovers_the_same_authored_recipe_in_live_and_authored_rows() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([
         ship_hull_from_plate(),
@@ -1392,36 +1435,29 @@ fn a_short_ingredient_shows_its_own_live_recipe_instead_of_a_separate_shortage()
         hover.item.about,
         items.design(&ItemDesignId::from("IronPlate")).about
     );
-    assert_eq!(card.recipe.needs[0].card.as_ref(), Some(hover));
-    let RecipePlanOutputType::Count(out) = &card.recipe.out else {
+    let selected = &card.presentation.recipes[0];
+    assert_eq!(selected.needs[0].card.as_ref(), Some(hover));
+    let RecipePlanOutputType::Count(out) = &selected.out else {
         panic!("the selected recipe row uses a neutral count");
     };
     assert_eq!(out.need, 1);
-    assert_eq!(card.recipe.needs[0].tally, RecipeTallyType::Count);
+    assert_eq!(selected.needs[0].tally, RecipeTallyType::Count);
     assert!(matches!(
         requested.needs[0].tally,
         RecipeTallyType::Availability { have: 0, .. }
     ));
-    let [block] = hover.blocks.as_slice() else {
-        panic!("the hover only adds the ingredient recipe");
+    assert!(hover.blocks.is_empty());
+    let [recipe] = hover.recipes.as_slice() else {
+        panic!("the hover shows one original batch");
     };
-    assert!(block.figures.is_empty());
-    let recipe = block.recipe.as_ref().unwrap();
+    assert!(recipe.credit.is_none());
     assert_eq!(recipe.over, "6 s");
     let [ore] = recipe.needs.as_slice() else {
         panic!("only iron ore makes iron plate");
     };
     assert_eq!(ore.name, "Iron ore");
     assert_eq!(ore.need, 2);
-    assert_eq!(
-        ore.tally,
-        RecipeTallyType::Availability {
-            total: 2,
-            have: 1,
-            buy: 0,
-            craft: 0,
-        }
-    );
+    assert_eq!(ore.tally, RecipeTallyType::Count);
     assert!(ore.card.is_none());
     assert!(
         matches!(&recipe.out, RecipePlanOutputType::Count(out) if out.name == "Iron plate" && out.need == 1)
@@ -1439,14 +1475,14 @@ fn a_short_ingredient_shows_its_own_live_recipe_instead_of_a_separate_shortage()
     let mut hovers = BTreeMap::new();
     while let Some(node) = stack.pop() {
         if let Some(card) = world.get::<TooltipCard>(node) {
-            hovers.insert(card.item.name.as_str(), &card.blocks);
+            hovers.insert(card.item.name.as_str(), &card.recipes);
         }
         if let Some(children) = world.get::<Children>(node) {
             stack.extend(children.iter());
         }
     }
     assert!(hovers["Iron ore"].is_empty());
-    let now = hovers["Iron plate"][0].recipe.as_ref().unwrap();
+    let now = &hovers["Iron plate"][0];
     assert_eq!(now.over, "6 s");
     assert!(!now.needs[0].is_short());
 }

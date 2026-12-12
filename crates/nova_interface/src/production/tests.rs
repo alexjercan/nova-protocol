@@ -359,7 +359,11 @@ fn the_station_select_and_a_recipe_row_click() {
                     panel,
                     &detail,
                     &run,
-                    (&test_items(), &InterfaceIcons::blank()),
+                    (
+                        &test_items(),
+                        &GameRecipes::new([rounds_recipe()]),
+                        &InterfaceIcons::blank(),
+                    ),
                     &|_| None,
                 );
             });

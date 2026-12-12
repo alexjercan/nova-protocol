@@ -121,8 +121,8 @@ pub fn pay_at_site(
         let (mut own, mut own_cr, mut reports) =
             holds.get_mut(ship).expect("the paying hull carries a hold");
         assert!(
-            payment.bought.is_empty(),
-            "a station refitting at itself buys nothing"
+            payment.bought.is_empty() && payment.from_station.is_empty(),
+            "a station refitting at itself uses its own cargo directly"
         );
         for (item, &count) in &payment.from_hold {
             own.remove(item, count);
@@ -139,7 +139,7 @@ pub fn pay_at_site(
     for (item, &count) in &payment.from_hold {
         own.remove(item, count);
     }
-    for (item, &count) in &payment.bought {
+    for (item, &count) in payment.from_station.iter().chain(&payment.bought) {
         stock.remove(item, count);
     }
     let paid_cr = own_cr.0 - payment.price_cr;

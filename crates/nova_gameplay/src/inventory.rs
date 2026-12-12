@@ -46,7 +46,7 @@ pub mod prelude {
     pub use super::{
         cr_digits, cr_text, kg_text, lot_cr_text, market_deals_in, plan_credit_take,
         plan_hull_strip, plan_item_jettison, plan_item_storage, plan_item_trade,
-        plan_item_transfer, plan_loot_take, plan_plate_repair, plan_plate_step,
+        plan_item_transfer, plan_loot_take, plan_place_payment, plan_plate_repair, plan_plate_step,
         plan_recipe_payment, plan_section_rebuild, plan_section_yield, plan_strip_step,
         strip_duration_secs, trade_price_cr, BuildRecipe, CargoCanister, CargoCanisterIdAllocator,
         CargoCanisterRuntimeId, CreditTakeRefusalType, GameItems, HullStrip, HullStripPartner,
@@ -2346,6 +2346,10 @@ pub struct StationPartner<'a> {
 pub struct RecipePayment {
     /// Parts to remove from the ship's hold.
     pub from_hold: BTreeMap<ItemDesignId, u32>,
+    /// Parts to take at no item charge from the player's Storage at the site.
+    pub from_storage: BTreeMap<ItemDesignId, u32>,
+    /// Parts to take at no item charge from the owned site's cargo.
+    pub from_station: BTreeMap<ItemDesignId, u32>,
     /// Parts to remove from the station's hold, paid at ask.
     pub bought: BTreeMap<ItemDesignId, u32>,
     /// Credits to remove from the ship and add to the station: the recipe's
@@ -2356,7 +2360,7 @@ pub struct RecipePayment {
 /// Why a recipe cannot be paid, in check order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecipePaymentRefusalType {
-    /// Neither hold has enough of a part.
+    /// The eligible stocks cannot cover a part.
     MissingParts {
         /// The first part, in id order, the holds cannot cover.
         item: ItemDesignId,
@@ -2391,12 +2395,31 @@ pub fn plan_recipe_payment(
     own: &ShipInventory,
     own_cr: u32,
 ) -> Result<RecipePayment, RecipePaymentRefusalType> {
+    plan_place_payment(items, recipe, (stock, stock_cr), (own, own_cr), false, None)
+}
+
+/// Quote Place against cargo, then the player's Storage at the site, then
+/// the site's cargo. Only cargo taken from a public site is purchased. The build fee and
+/// balance checks are the same as for a Rebuild.
+pub fn plan_place_payment(
+    items: &GameItems,
+    recipe: &BuildRecipe,
+    (stock, stock_cr): (&ShipInventory, u32),
+    (own, own_cr): (&ShipInventory, u32),
+    owned: bool,
+    storage: Option<&StationStorage>,
+) -> Result<RecipePayment, RecipePaymentRefusalType> {
     let mut from_hold = BTreeMap::new();
+    let mut from_storage = BTreeMap::new();
+    let mut from_station = BTreeMap::new();
     let mut bought = BTreeMap::new();
     let mut price = u64::from(recipe.credits);
     for (item, &count) in &recipe.parts {
         let held = own.count(item).min(count);
-        let missing = count - held;
+        let stored = storage
+            .map_or(0, |storage| storage.count(item))
+            .min(count - held);
+        let missing = count - held - stored;
         let stocked = stock.count(item);
         if missing > stocked {
             return Err(RecipePaymentRefusalType::MissingParts {
@@ -2407,9 +2430,16 @@ pub fn plan_recipe_payment(
         if held > 0 {
             from_hold.insert(item.clone(), held);
         }
+        if stored > 0 {
+            from_storage.insert(item.clone(), stored);
+        }
         if missing > 0 {
-            bought.insert(item.clone(), missing);
-            price += items.design(item).traded_price().buy_cr(missing);
+            if owned {
+                from_station.insert(item.clone(), missing);
+            } else {
+                bought.insert(item.clone(), missing);
+                price += items.design(item).traded_price().buy_cr(missing);
+            }
         }
     }
     if price > u64::from(own_cr) {
@@ -2425,6 +2455,8 @@ pub fn plan_recipe_payment(
     }
     Ok(RecipePayment {
         from_hold,
+        from_storage,
+        from_station,
         bought,
         price_cr,
     })

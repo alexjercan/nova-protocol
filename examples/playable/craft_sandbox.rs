@@ -789,16 +789,13 @@ mod smoke {
             .resource::<GameItems>()
             .design(&ItemDesignId::from("Silicon"));
         assert_eq!(line.1.item.about, design.about);
-        let [block] = line.1.blocks.as_slice() else {
-            panic!("the Silicon hover adds only its own recipe");
+        assert!(line.1.blocks.is_empty());
+        let [recipe] = line.1.recipes.as_slice() else {
+            panic!("the Silicon hover shows one original batch");
         };
-        assert!(block.figures.is_empty());
-        let recipe = block.recipe.as_ref().unwrap();
         assert_eq!(recipe.over, "8 s");
-        assert!(recipe
-            .needs
-            .iter()
-            .any(|need| need.name == "Stone ore" && need.is_short()));
+        assert!(recipe.credit.is_none());
+        assert!(recipe.needs.iter().all(|need| !need.is_short()));
         assert!(recipe.needs.iter().all(|need| need.card.is_none()));
         world.entity_mut(line.0).insert(Name::new(SILICON_HOVER));
     }

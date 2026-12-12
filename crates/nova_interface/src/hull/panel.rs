@@ -177,7 +177,7 @@ pub(super) fn card_craft(
     let stock = stock.unwrap_or(&empty);
     let recipes = &*planner.recipes;
     let items = planner.ships.items();
-    let build = parts_build(recipes, parts, (&own, stock), queue, &site);
+    let build = parts_build(recipes, parts, (&own, stock, None), queue, &site);
     let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
     let plan = build
         .wants()
@@ -303,7 +303,7 @@ impl CardPlanner<'_, '_> {
             *parts.entry(item.clone()).or_insert(0) += count;
         }
         let own = claimed_hold(hold, &claim.held);
-        let build = parts_build(recipes, &parts, (&own, stock), None, &site);
+        let build = parts_build(recipes, &parts, (&own, stock, None), None, &site);
         if !build.wants() {
             return Ok(None);
         }
@@ -1206,6 +1206,7 @@ pub(crate) fn update_hull_section_views(
                 )],
                 credit: None,
                 over: "+".to_string(),
+                time_tip: None,
                 under: String::new(),
                 progress: None,
                 out: RecipePlanOutputType::Refund(
@@ -1240,6 +1241,7 @@ fn repair_card_spec(
         needs: vec![recipe_ingredient(plate, card.need, card.tally, icons, true)],
         credit: None,
         over: format!("{} s", card.secs),
+        time_tip: None,
         under: String::new(),
         progress: None,
         out: RecipePlanOutputType::Repair(RecipeOut {

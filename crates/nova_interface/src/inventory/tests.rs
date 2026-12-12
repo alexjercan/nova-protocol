@@ -1529,6 +1529,11 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
         ["Hull plate".to_string(), "x40".to_string()]
     );
     let hover = row_hover(world, &InventorySideType::Partner, &plate);
+    assert!(hover
+        .item
+        .facts
+        .iter()
+        .any(|(label, ..)| label == "Stack weight"));
     let blocks: Vec<(&str, Vec<&str>)> = hover
         .blocks
         .iter()
@@ -1537,10 +1542,7 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
             (block.title.as_str(), labels)
         })
         .collect();
-    assert_eq!(
-        blocks,
-        [("Target", vec![]), ("Market price", vec!["Buy at"])]
-    );
+    assert_eq!(blocks, [("Market price", vec!["Buy at"])]);
 
     click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
     let world = rig.app.world_mut();

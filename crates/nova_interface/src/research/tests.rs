@@ -222,40 +222,35 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
         recipes: &recipes,
         sections: &sections,
         icons: &icons,
-        craft: None,
     };
-    // A card's item, with the recipe each of its blocks shows.
     let read = |card: &TooltipCard| {
+        assert!(card.blocks.is_empty());
         let blocks: Vec<_> = card
-            .blocks
+            .recipes
             .iter()
-            .map(|block| {
-                let step = block
-                    .recipe
-                    .as_ref()
-                    .expect("a research block shows a compact recipe");
+            .map(|step| {
                 let nova_ui::prelude::RecipePlanOutputType::Count(out) = &step.out else {
                     panic!("a research recipe has a counted output");
                 };
-                assert_eq!(block.rows, [], "a block has no stock row");
+                assert!(step.credit.is_none());
+                assert!(step
+                    .needs
+                    .iter()
+                    .all(|need| need.tally == nova_ui::prelude::RecipeTallyType::Count));
                 let needs: Vec<_> = step
                     .needs
                     .iter()
                     .map(|need| (need.name.clone(), need.need))
                     .collect();
-                (block.tag.clone(), needs, out.name.clone())
+                (needs, out.name.clone())
             })
             .collect();
         (card.item.name.clone(), blocks)
     };
-    let step = |tag: &str, need: &str, out: &str| {
+    let step = |need: &str, out: &str| {
         (
             out.to_string(),
-            vec![(
-                tag.to_string(),
-                vec![(need.to_string(), 2)],
-                out.to_string(),
-            )],
+            vec![(vec![(need.to_string(), 2)], out.to_string())],
         )
     };
     let effects: Vec<_> = content
@@ -275,12 +270,12 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
             (
                 "Steel".to_string(),
                 "Recipe",
-                Ok(step("T2", "Iron plate", "Steel"))
+                Ok(step("Iron plate", "Steel"))
             ),
             (
                 "Torpedo bay with root".to_string(),
                 "Section",
-                Ok(step("", "Panel", "Torpedo bay"))
+                Ok(step("Panel", "Torpedo bay"))
             ),
             (
                 "Recipe time -10 %".to_string(),
@@ -291,7 +286,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
     );
     assert_eq!(
         read(&content.pack_card(&pack())),
-        step("T2", "Iron plate", "Research pack")
+        step("Iron plate", "Research pack")
     );
 }
 
@@ -317,6 +312,35 @@ fn pack_rows_show_work_left_in_the_node_not_just_the_current_unit() {
     assert_eq!(bays.left_secs(0.4), (bays.total as f32 - 0.4) * 30.0);
     let speed = view.node(&id("speed")).expect("speed is in the tree");
     assert_eq!(speed.left_secs(0.4), speed.total as f32 * 30.0);
+}
+
+#[test]
+fn a_queued_research_time_explains_the_duration_it_inherits_from_the_queue() {
+    let tree = GameResearchTree::new([
+        node("root", &[], 1, vec![]),
+        node(
+            "speed",
+            &["root"],
+            1,
+            vec![ResearchEffectType::Bonus {
+                stat: ResearchStatType::ResearchTime,
+                percent: -10,
+            }],
+        ),
+        node("bays", &["root"], 4, vec![]),
+    ]);
+    let view = player_research(
+        &tree,
+        Some(&hold(9)),
+        &player(&["root"], &["speed", "bays"], &[]),
+    );
+    let bays = view.node(&id("bays")).unwrap();
+    assert_eq!(bays.left_secs(0.0), 108.0);
+    let tip = bays.work_time_tip();
+    assert!(tip.contains("Base: 30 s per unit"));
+    assert!(tip.contains("Research duration: 0.90x (-10.0%)"));
+    assert!(tip.contains("Effective: 27.00 s per unit"));
+    assert!(tip.contains("4 remaining units: 108.00 s"));
 }
 
 fn place(node: &str, tier: CraftTierType, depth: u32, row: u32) -> ResearchNodePlace {
