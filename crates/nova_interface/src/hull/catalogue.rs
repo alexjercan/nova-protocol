@@ -89,9 +89,10 @@ use super::{
 use crate::{
     craft::{
         over_job_panel, parts_build, player_site, queue_output_units, queue_pending_g, queue_view,
-        recipe_credit, section_parts_build, side_column, side_panel, spawn_job_head,
-        spawn_job_panel, spawn_parts_plan, spawn_steps, CraftAskType, CraftSite, CraftStartCommand,
-        PartsPlanKey, PartsPlanView, PartsRefusalType, PlayerCraftQuery, QueueView,
+        recipe_credit, recipe_ingredient, section_parts_build, side_column, side_panel,
+        spawn_job_head, spawn_job_panel, spawn_parts_plan, spawn_steps, CraftAskType, CraftSite,
+        CraftStartCommand, PartsPlanKey, PartsPlanView, PartsRefusalType, PlayerCraftQuery,
+        QueueView,
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::InventoryShips,
@@ -378,13 +379,14 @@ pub(crate) fn section_card(
                     .iter()
                     .map(|(item, &count)| {
                         let design = items.design(item);
-                        icons.recipe_need(
-                            &design.name,
-                            design.category,
+                        recipe_ingredient(
+                            design,
                             count,
                             ship.map_or(RecipeTallyType::Count, |site| {
                                 RecipeTallyType::Have(site.held(item))
                             }),
+                            icons,
+                            false,
                         )
                     })
                     .collect(),
@@ -918,7 +920,7 @@ pub(crate) fn update_hull_catalogue(
         if let Some(detail) = &detail {
             commands
                 .entity(entity)
-                .with_children(|panel| spawn_part_detail(panel, detail, &icons));
+                .with_children(|panel| spawn_part_detail(panel, detail, items, &icons));
         }
         drawn.0.clone_from(&detail);
     }
@@ -1183,6 +1185,7 @@ fn spawn_part_row(
 fn spawn_part_detail(
     panel: &mut ChildSpawnerCommands,
     detail: &DetailView,
+    items: &GameItems,
     icons: &InterfaceIcons,
 ) {
     let row = &detail.row;
@@ -1238,7 +1241,7 @@ fn spawn_part_detail(
             let needs = row
                 .needs
                 .iter()
-                .map(|(item, name, category, need, own, stock)| {
+                .map(|(item, _, _, need, own, stock)| {
                     let (queued, craft) = detail.cover.get(item).copied().unwrap_or_default();
                     let tally = if row.ready() {
                         RecipeTallyType::Availability {
@@ -1259,7 +1262,7 @@ fn spawn_part_detail(
                             craft,
                         }
                     };
-                    icons.recipe_need(name, *category, *need, tally)
+                    recipe_ingredient(items.design(item), *need, tally, icons, true)
                 })
                 .collect();
             area.spawn(recipe_plan(vec![section_recipe(

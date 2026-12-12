@@ -372,13 +372,13 @@ pub(crate) fn update_production_view(
     if runtime.view.detail != detail {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
-            if let Some(detail) = &detail {
+            if let (Some(detail), Some(items)) = (&detail, reads.items.as_deref()) {
                 let key = detail.row.key.clone();
                 let run = run_of(&key);
                 commands.entity(panel).insert(SlotCard(key));
-                commands
-                    .entity(panel)
-                    .with_children(|panel| spawn_detail(panel, detail, &run, &icons, &cards));
+                commands.entity(panel).with_children(|panel| {
+                    spawn_detail(panel, detail, &run, (items, &icons), &cards)
+                });
             }
         }
         runtime.view.detail = detail;

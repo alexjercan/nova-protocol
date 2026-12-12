@@ -10,7 +10,7 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
 use super::{SlotDetail, SlotKey, SlotRun};
-use crate::{icons::InterfaceIcons, pane::gated_verb};
+use crate::{craft::recipe_ingredient, icons::InterfaceIcons, pane::gated_verb};
 
 /// The name prefix of a row of the detail's recipe table; the recipe id
 /// follows.
@@ -93,7 +93,7 @@ pub(crate) fn spawn_detail(
     panel: &mut ChildSpawnerCommands,
     view: &SlotDetail,
     run: &SlotRun,
-    icons: &InterfaceIcons,
+    (items, icons): (&GameItems, &InterfaceIcons),
     cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let row = &view.row;
@@ -126,7 +126,7 @@ pub(crate) fn spawn_detail(
             .entry::<Node>()
             .and_modify(|mut node| node.justify_self = JustifySelf::End);
     });
-    spawn_recipe(panel, view, run, icons, cards);
+    spawn_recipe(panel, view, run, (items, icons), cards);
 }
 
 /// An empty slot has a recipe table. A configured slot has Stop on Recipe's
@@ -137,7 +137,7 @@ fn spawn_recipe(
     panel: &mut ChildSpawnerCommands,
     view: &SlotDetail,
     run: &SlotRun,
-    icons: &InterfaceIcons,
+    (items, icons): (&GameItems, &InterfaceIcons),
     cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let key = view.row.key.clone();
@@ -173,7 +173,7 @@ fn spawn_recipe(
                     } else {
                         RecipeTallyType::Have(need.have)
                     };
-                    icons.recipe_need(&need.name, need.category, need.need, tally)
+                    recipe_ingredient(items.design(&need.item), need.need, tally, icons, false)
                 })
                 .collect(),
             arrow_words(run),

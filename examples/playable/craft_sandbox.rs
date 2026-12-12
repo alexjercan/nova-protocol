@@ -228,7 +228,7 @@ mod smoke {
         nova_interface::{craft::prelude::*, inventory::InventoryRuntime, pane::InterfacePaneType},
     };
     use nova_ui::{
-        prelude::{Amount, TooltipPanel, VerbGate},
+        prelude::{Amount, TooltipCard, TooltipPanel, VerbGate},
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -727,8 +727,23 @@ mod smoke {
             .collect();
         assert_eq!(
             plan,
-            ["0/2", " x ", "Stone ore", "Blocked", "1", " x ", "Circuit"],
-            "craft_sandbox: the blocked Circuit plan pairs its shortage with its output, not a chain"
+            [
+                "0/1",
+                " x ",
+                "Silicon",
+                "1",
+                " x ",
+                "Iron plate",
+                "10 s",
+                "1",
+                " x ",
+                "Circuit",
+                "Missing inputs",
+                "0/2",
+                " x ",
+                "Stone ore"
+            ],
+            "the requested batch has its own time and inputs; the dependency shortage is separate"
         );
         info!("craft_sandbox: PASS the blocked Circuit plan: {plan:?}");
         let recipe: Vec<String> = drawn_texts_under(world, CRAFT_RECIPE)
@@ -752,6 +767,47 @@ mod smoke {
             "craft_sandbox: the Recipe box shows the Circuit and its uncovered Silicon"
         );
         info!("craft_sandbox: PASS the Recipe box reads one circuit batch: {recipe:?}");
+    }
+
+    const SILICON_HOVER: &str = "CraftSandboxSilicon";
+    const SILICON_SHOT: &str = "craft-zero-silicon.png";
+
+    fn show_silicon_hover(world: &mut World) {
+        let line = world
+            .query::<(Entity, &TooltipCard)>()
+            .iter(world)
+            .find_map(|(entity, card)| {
+                (card.item.name == "Silicon"
+                    && std::iter::successors(Some(entity), |at| {
+                        world.get::<ChildOf>(*at).map(ChildOf::parent)
+                    })
+                    .any(|at| {
+                        world
+                            .get::<Name>(at)
+                            .is_some_and(|name| name.as_str() == CRAFT_RECIPE)
+                    }))
+                .then_some((entity, card.clone()))
+            })
+            .expect("the authored Recipe has a Silicon ingredient hover");
+        let design = world
+            .resource::<GameItems>()
+            .design(&ItemDesignId::from("Silicon"));
+        assert_eq!(line.1.item.about, design.about);
+        assert!(line.1.blocks.is_empty());
+        world.entity_mut(line.0).insert(Name::new(SILICON_HOVER));
+    }
+
+    fn silicon_hover_shown(world: &World) -> bool {
+        world
+            .try_query_filtered::<(&ChildOf, &Node), With<TooltipPanel>>()
+            .is_some_and(|mut query| {
+                query.iter(world).any(|(parent, node)| {
+                    node.display == Display::Flex
+                        && world
+                            .get::<Name>(parent.parent())
+                            .is_some_and(|name| name.as_str() == SILICON_HOVER)
+                })
+            })
     }
 
     /// Undocked, only the Ship recipes the player's research runs on board
@@ -1129,6 +1185,20 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "craft-zero")
+            .step("craft sandbox: hover the short Silicon ingredient")
+            .on_enter(show_silicon_hover)
+            .each(|world, _, _| keep_hovering_named(SILICON_HOVER)(world))
+            .until(when(silicon_hover_shown))
+            .deadline(BEAT_SECS)
+            .add()
+            .step("craft sandbox: capture Silicon's item information")
+            .on_enter(|world: &mut World| {
+                assert!(silicon_hover_shown(world));
+                shoot(world, SILICON_SHOT);
+            })
+            .until(shot_written(SILICON_SHOT))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
             .into_view("craft sandbox: pick the PDC round row", row(PDC_RECIPE))
             .click_named(
                 "craft sandbox: pick the PDC round row",

@@ -683,18 +683,16 @@ fn a_merged_step_shows_once_with_its_summed_output() {
         Some(InventoryPickType::Recipe(ship_kit().id));
     app.update();
     app.update();
-    let chain =
-        |ins: &[(&str, ItemCategoryType, u32)], out: (&str, ItemCategoryType, u32), secs| {
-            ChainStepView {
-                ins: ins
-                    .iter()
-                    .map(|(name, category, count)| (name.to_string(), *category, *count))
-                    .collect(),
-                out: (out.0.to_string(), out.1, out.2),
-                secs,
-            }
-        };
-    use ItemCategoryType::{Parts, Raw, Repair};
+    let items = test_items();
+    let chain = |ins: &[(&str, u32)], out: (&str, ItemCategoryType, u32), secs| ChainStepView {
+        ins: ins
+            .iter()
+            .map(|(item, count)| PlanItem::new(&items, &ItemDesignId::from(*item), *count))
+            .collect(),
+        out: (out.0.to_string(), out.1, out.2),
+        secs,
+    };
+    use ItemCategoryType::{Parts, Repair};
     let card = app
         .world()
         .resource::<CraftRuntime>()
@@ -712,10 +710,10 @@ fn a_merged_step_shows_once_with_its_summed_output() {
     assert_eq!(
         plan_steps,
         &[
-            chain(&[("Iron ore", Raw, 8)], ("Hull plate", Repair, 4), 32),
-            chain(&[("Hull plate", Repair, 2)], ("Panel", Parts, 1), 6),
+            chain(&[("IronOre", 8)], ("Hull plate", Repair, 4), 32),
+            chain(&[("HullPlate", 2)], ("Panel", Parts, 1), 6),
             chain(
-                &[("Hull plate", Repair, 2), ("Panel", Parts, 1)],
+                &[("HullPlate", 2), ("Panel", 1)],
                 ("Repair kit", Repair, 1),
                 12
             ),
@@ -1191,19 +1189,19 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         "",
         &InterfaceIcons::blank(),
     );
-    let step = |input: &str, category, used, out: &str, out_category, made, secs| ChainStepView {
-        ins: vec![(input.to_string(), category, used)],
+    let step = |input: &str, used, out: &str, out_category, made, secs| ChainStepView {
+        ins: vec![PlanItem::new(&items, &ItemDesignId::from(input), used)],
         out: (out.to_string(), out_category, made),
         secs,
     };
-    use ItemCategoryType::{Material, Raw, Repair};
+    use ItemCategoryType::{Material, Repair};
     let quote = site.stocks.market[&ore].price.buy_cr(30);
     assert_eq!(
         card.plan,
         CardPlanType::Ready {
             chain: vec![
-                step("Iron ore", Raw, 42, "Iron plate", Material, 21, 126),
-                step("Iron plate", Material, 23, "Hull plate", Repair, 23, 92),
+                step("IronOre", 42, "Iron plate", Material, 21, 126),
+                step("IronPlate", 23, "Hull plate", Repair, 23, 92),
             ],
             buys: vec![(PlanItem::new(&items, &ore, 30), quote)],
             secs: 218.0,
@@ -1318,13 +1316,12 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
                 needed: PlanItem::new(&items, &stone, 1),
                 have: Some(0),
             }],
-            requested: PlanItem::new(&items, &ItemRoleType::PdcRound.into(), 100),
         },
     );
 }
 
 #[test]
-fn at_zero_of_zero_the_blocker_reports_one_batch_without_a_chain() {
+fn a_short_plan_shows_the_requested_batch_time_and_keeps_dependency_shortages_separate() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([
         ship_hull_from_plate(),
@@ -1358,9 +1355,25 @@ fn at_zero_of_zero_the_blocker_reports_one_batch_without_a_chain() {
                     needed: PlanItem::new(&items, &ItemRoleType::IronOre.into(), 2),
                     have: Some(1),
                 }],
-                requested: PlanItem::new(&items, &ItemRoleType::HullPlate.into(), 1),
             },
             would_buy: vec![],
         }
+    );
+    let requested = card
+        .requested
+        .as_ref()
+        .expect("only the requested batch is shown");
+    assert_eq!(requested.over, "4 s");
+    let need = &requested.needs[0];
+    assert_eq!(need.name, "Iron plate");
+    assert!(need.is_short());
+    let hover = need.card.as_ref().expect("the input has an item hover");
+    assert_eq!(
+        hover.item.about,
+        items.design(&ItemDesignId::from("IronPlate")).about
+    );
+    assert!(
+        hover.blocks.is_empty(),
+        "the hover does not restate the shortage"
     );
 }

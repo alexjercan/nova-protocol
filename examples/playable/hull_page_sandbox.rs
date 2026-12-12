@@ -322,7 +322,10 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{Amount, GateTagOf, RecipePlanLine, StateChip, Tooltip, TooltipPanel, VerbGate},
+        prelude::{
+            Amount, GateTagOf, RecipePlanLine, StateChip, Tooltip, TooltipCard, TooltipPanel,
+            VerbGate,
+        },
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -494,21 +497,18 @@ mod smoke {
         );
         let card = texts_under(world, HULL_REPAIR_CARD);
         let root = named(world, HULL_REPAIR_CARD).expect("hull_page_sandbox: the Repair card");
-        let short_none = world
-            .try_query::<(Entity, &Tooltip)>()
-            .expect("hull_page_sandbox: tooltips")
-            .iter(world)
-            .filter(|(_, tooltip)| tooltip.0 == "Hull plate\nHave 0\nMissing 6")
-            .any(|(entity, _)| {
-                std::iter::successors(Some(entity), |at| {
-                    world.get::<ChildOf>(*at).map(ChildOf::parent)
-                })
-                .any(|at| at == root)
-            });
-        assert!(
-            short_none && !card.iter().any(|text| text.trim() == "need"),
-            "hull_page_sandbox: the card counts xN and has no plates: {card:?}"
-        );
+        let nodes = nodes_under(world, root);
+        assert!(words(world, &nodes).contains(&"0/6".to_string()));
+        let plate = world
+            .resource::<GameItems>()
+            .design(&ItemDesignId::from(ItemRoleType::HullPlate));
+        assert!(nodes.iter().any(
+            |&node| world
+                .get::<TooltipCard>(node)
+                .is_some_and(|card| card.item.name == plate.name
+                    && card.item.about == plate.about
+                    && card.blocks.is_empty())
+        ));
         assert_eq!(
             repair_amount(world),
             Amount {

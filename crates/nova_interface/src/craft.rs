@@ -434,7 +434,7 @@ pub(crate) struct QueueView {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ChainStepView {
     /// Each input: name, category, units.
-    ins: Vec<(String, ItemCategoryType, u32)>,
+    ins: Vec<PlanItem>,
     /// The output: name, category, units.
     out: (String, ItemCategoryType, u32),
     secs: u32,
@@ -447,6 +447,8 @@ pub(crate) struct CardView {
     head: ItemHeadSpec,
     /// The recipe as authored: what one batch takes and makes, and its time.
     recipe: RecipePlanStep,
+    /// Batch-scaled requested operation for a short-input plan.
+    requested: Option<RecipePlanStep>,
     plan: CardPlanType,
 }
 
@@ -466,10 +468,7 @@ enum CardPlanType {
 
 #[derive(Clone, Debug, PartialEq)]
 enum CraftBlockerType {
-    Inputs {
-        missing: Vec<PlanShortage>,
-        requested: PlanItem,
-    },
+    Inputs { missing: Vec<PlanShortage> },
     Credits(u64),
     CreditOverflow,
     CargoRoom,
@@ -486,8 +485,8 @@ struct PlanShortage {
 
 #[derive(Clone, Debug, PartialEq)]
 struct PlanItem {
+    id: ItemDesignId,
     name: String,
-    category: ItemCategoryType,
     count: u32,
 }
 
@@ -495,8 +494,8 @@ impl PlanItem {
     fn new(items: &GameItems, item: &ItemDesignId, count: u32) -> Self {
         let design = items.design(item);
         Self {
+            id: item.clone(),
             name: design.name.clone(),
-            category: design.category,
             count,
         }
     }
@@ -505,8 +504,13 @@ impl PlanItem {
         format!("{} x {}", cr_digits(u64::from(self.count)), self.name)
     }
 
-    fn line(&self, icons: &InterfaceIcons, tally: RecipeTallyType) -> RecipeNeed {
-        icons.recipe_need(&self.name, self.category, self.count, tally)
+    fn ingredient(
+        &self,
+        items: &GameItems,
+        icons: &InterfaceIcons,
+        tally: RecipeTallyType,
+    ) -> RecipeNeed {
+        recipe_ingredient(items.design(&self.id), self.count, tally, icons, false)
     }
 }
 
@@ -632,22 +636,11 @@ fn makes_name(recipe: &RecipeDesign, items: &GameItems) -> String {
 }
 
 /// Each input of `recipe` for `batches` batches: name, category, units.
-fn inputs_of(
-    recipe: &RecipeDesign,
-    items: &GameItems,
-    batches: u32,
-) -> Vec<(String, ItemCategoryType, u32)> {
+fn inputs_of(recipe: &RecipeDesign, items: &GameItems, batches: u32) -> Vec<PlanItem> {
     recipe
         .inputs
         .iter()
-        .map(|(item, count)| {
-            let design = items.design(item);
-            (
-                design.name.clone(),
-                design.category,
-                count.saturating_mul(batches),
-            )
-        })
+        .map(|(item, count)| PlanItem::new(items, item, count.saturating_mul(batches)))
         .collect()
 }
 
@@ -719,11 +712,63 @@ fn authored_recipe(
     icons: &InterfaceIcons,
     availability: &[RecipeTallyType],
 ) -> RecipePlanStep {
-    let mut row = plan_step(&chain_step(recipe, items, 1), icons);
-    for (need, tally) in row.needs.iter_mut().zip(availability) {
-        need.tally = *tally;
+    recipe_batch(recipe, items, icons, 1, availability, true)
+}
+
+fn recipe_batch(
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    icons: &InterfaceIcons,
+    batches: u32,
+    availability: &[RecipeTallyType],
+    show_sources: bool,
+) -> RecipePlanStep {
+    let mut row = plan_step(&chain_step(recipe, items, batches), items, icons);
+    for ((need, (item, _)), tally) in row.needs.iter_mut().zip(&recipe.inputs).zip(availability) {
+        *need = recipe_ingredient(items.design(item), need.need, *tally, icons, show_sources);
     }
     row
+}
+
+/// The ingredient's real identity and description, without restating the row's
+/// ratio. Show an actionable source split only on the authored operation.
+pub(crate) fn recipe_ingredient(
+    item: &ItemDesign,
+    count: u32,
+    tally: RecipeTallyType,
+    icons: &InterfaceIcons,
+    show_sources: bool,
+) -> RecipeNeed {
+    let mut figures = Vec::new();
+    if show_sources {
+        match tally {
+            RecipeTallyType::Availability { buy, craft, .. } => {
+                if buy > 0 {
+                    figures.push(format!("Buy {buy}"));
+                }
+                if craft > 0 {
+                    figures.push(format!("Craft {craft}"));
+                }
+            }
+            RecipeTallyType::CountPending { queued, craft, .. } => {
+                if queued > 0 {
+                    figures.push(format!("Queued {queued}"));
+                }
+                if craft > 0 {
+                    figures.push(format!("Craft {craft}"));
+                }
+            }
+            _ => {}
+        }
+    }
+    let blocks = (!figures.is_empty())
+        .then(|| TooltipBlock {
+            figures,
+            ..default()
+        })
+        .into_iter()
+        .collect();
+    RecipeNeed::carded(item_card(item, icons, blocks), count, tally)
 }
 
 /// The selected batch count colours the authored inputs without scaling the
@@ -1129,7 +1174,7 @@ impl PartsPlanView {
             });
         let steps = plan.steps.iter().map(|step| {
             let recipe = recipes.design(&step.recipe);
-            let mut row = plan_step(&chain_step(recipe, items, step.batches), icons);
+            let mut row = plan_step(&chain_step(recipe, items, step.batches), items, icons);
             let fee = u64::from(recipe.fee_in(step.mode, site.owned())) * u64::from(step.batches);
             row.credit = recipe_credit(fee, icons);
             row
@@ -1333,12 +1378,7 @@ fn card_plan(
                     have: None,
                 });
             }
-            let requested = PlanItem::new(
-                items,
-                recipe.output_item(),
-                recipe.output_count().saturating_mul(batches),
-            );
-            (CraftBlockerType::Inputs { missing, requested }, short)
+            (CraftBlockerType::Inputs { missing }, short)
         }
         Err(CraftRefusalType::ShortCredits { need, have }) => (
             CraftBlockerType::Credits(need - u64::from(have)),
@@ -1371,10 +1411,42 @@ pub(crate) fn card_view(
     head.name = makes_name(recipe, items);
     head.place = ship_name.to_string();
     head.facts.push(ref_price_fact(output));
+    let mut plan = card_plan(recipes, (recipe, batches), items, site, pending_g);
+    let requested = if let CardPlanType::Blocked {
+        reason: CraftBlockerType::Inputs { missing },
+        ..
+    } = &mut plan
+    {
+        // Do not list a direct shortage twice. A different aggregate count
+        // is still useful when dependencies take more of the same item.
+        missing.retain(|short| {
+            !recipe
+                .inputs
+                .iter()
+                .zip(availability)
+                .any(|((item, _), tally)| {
+                    *item == short.needed.id
+                        && matches!(*tally,
+                RecipeTallyType::Availability { have, total, buy: 0, craft: 0 }
+                if short.have == Some(have) && total == short.needed.count)
+                })
+        });
+        Some(recipe_batch(
+            recipe,
+            items,
+            icons,
+            batches,
+            availability,
+            false,
+        ))
+    } else {
+        None
+    };
     CardView {
         head,
         recipe: authored_recipe(recipe, items, icons, availability),
-        plan: card_plan(recipes, (recipe, batches), items, site, pending_g),
+        requested,
+        plan,
     }
 }
 
@@ -1931,14 +2003,12 @@ pub(crate) fn spawn_step_row(
 }
 
 /// The lines of one chain row, for a [`recipe_plan`].
-fn plan_step(step: &ChainStepView, icons: &InterfaceIcons) -> RecipePlanStep {
+fn plan_step(step: &ChainStepView, items: &GameItems, icons: &InterfaceIcons) -> RecipePlanStep {
     let (name, category, count) = &step.out;
     RecipePlanStep::counted(
         step.ins
             .iter()
-            .map(|(name, category, count)| {
-                icons.recipe_need(name, *category, *count, RecipeTallyType::Count)
-            })
+            .map(|input| input.ingredient(items, icons, RecipeTallyType::Count))
             .collect(),
         format!("{} s", step.secs),
         icons.recipe_need(name, *category, *count, RecipeTallyType::Count),
@@ -1952,8 +2022,13 @@ fn spawn_card_recipe(block: &mut ChildSpawnerCommands, recipe: &RecipePlanStep) 
 }
 
 /// Show market orders and runnable steps, or a plan-level refusal.
-fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: &InterfaceIcons) {
-    match plan {
+fn spawn_card_plan(
+    area: &mut ChildSpawnerCommands,
+    card: &CardView,
+    items: &GameItems,
+    icons: &InterfaceIcons,
+) {
+    match &card.plan {
         CardPlanType::Ready { chain, buys, .. } => {
             for (item, cr) in buys {
                 area.spawn(text(
@@ -1963,7 +2038,12 @@ fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: 
             }
             area.spawn((
                 Name::new(CRAFT_CHAIN),
-                recipe_plan(chain.iter().map(|step| plan_step(step, icons)).collect()),
+                recipe_plan(
+                    chain
+                        .iter()
+                        .map(|step| plan_step(step, items, icons))
+                        .collect(),
+                ),
             ));
         }
         CardPlanType::Blocked { reason, would_buy } => {
@@ -1974,29 +2054,29 @@ fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: 
                 ));
             }
             let message = match reason {
-                CraftBlockerType::Inputs { missing, requested } => {
-                    // The planner reports shortages across the plan, not per step.
-                    // Pair them with the request, never with a recipe or a time.
-                    area.spawn(recipe_plan(vec![RecipePlanStep::counted(
-                        missing
-                            .iter()
-                            .map(|short| {
-                                short.needed.line(
-                                    icons,
-                                    short.have.map_or(RecipeTallyType::CountShort, |have| {
-                                        RecipeTallyType::Availability {
-                                            total: short.needed.count,
-                                            have,
-                                            buy: 0,
-                                            craft: 0,
-                                        }
-                                    }),
-                                )
-                            })
-                            .collect(),
-                        "Blocked".to_string(),
-                        requested.line(icons, RecipeTallyType::Count),
-                    )]));
+                CraftBlockerType::Inputs { missing } => {
+                    area.spawn(recipe_plan(vec![card
+                        .requested
+                        .clone()
+                        .expect("a short-input plan has a requested batch")]));
+                    if !missing.is_empty() {
+                        // These shortages are across the plan, not inputs of the
+                        // requested operation. Do not put them on its arrow.
+                        area.spawn(block_header("Missing inputs", ""));
+                        for short in missing {
+                            let tally = short.have.map_or(RecipeTallyType::CountShort, |have| {
+                                RecipeTallyType::Availability {
+                                    total: short.needed.count,
+                                    have,
+                                    buy: 0,
+                                    craft: 0,
+                                }
+                            });
+                            area.spawn(recipe_plan_need(
+                                short.needed.ingredient(items, icons, tally),
+                            ));
+                        }
+                    }
                     return;
                 }
                 CraftBlockerType::Credits(cr) => format!("Short {} cr", cr_digits(*cr)),
@@ -2234,7 +2314,7 @@ pub(crate) fn update_craft_view(
             commands.entity(entity).despawn_children();
             if let Some(card) = &card {
                 commands.entity(entity).with_children(|block| {
-                    spawn_card_plan(block, &card.plan, &icons);
+                    spawn_card_plan(block, card, items, &icons);
                 });
             }
         }

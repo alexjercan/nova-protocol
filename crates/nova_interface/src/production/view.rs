@@ -255,8 +255,7 @@ pub(crate) fn picked_row(shown: &[&SlotRow], picked: Option<&SlotKey>) -> Option
 /// One input of the picked slot's recipe, with what the station holds.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NeedView {
-    pub(crate) name: String,
-    pub(crate) category: ItemCategoryType,
+    pub(crate) item: ItemDesignId,
     pub(crate) need: u32,
     pub(crate) have: u32,
 }
@@ -377,7 +376,6 @@ impl StationsReads<'_, '_> {
 
     /// The detail of `row`.
     pub(crate) fn slot_detail(&self, row: &SlotRow) -> Option<SlotDetail> {
-        let items = self.items.as_deref()?;
         let recipes = self.recipes.as_deref()?;
         let station = self.owned_station(&row.key.station)?;
         let recipe = row.recipe.as_ref().and_then(|each| recipes.get(&each.id));
@@ -386,10 +384,7 @@ impl StationsReads<'_, '_> {
                 .inputs
                 .iter()
                 .map(|(item, need)| NeedView {
-                    name: item_name(items, item),
-                    category: items
-                        .get(item)
-                        .map_or(ItemCategoryType::Raw, |design| design.category),
+                    item: item.clone(),
                     need: *need,
                     have: station.hold.count(item),
                 })

@@ -277,7 +277,7 @@ pub struct RecipePlanStep {
     pub needs: Vec<RecipeNeed>,
     /// Credits paid by this operation, if any.
     pub credit: Option<RecipePlanCredit>,
-    /// Time or state over the arrow: `92 s` or `Blocked`.
+    /// The batch time over the arrow: `92 s`.
     pub over: String,
     /// Total batch time below the arrow when showing time left.
     pub under: String,
@@ -524,8 +524,8 @@ pub fn recipe_plan_need(need: RecipeNeed) -> impl Bundle {
 }
 
 /// Spawn one [`recipe_plan`] line: the item's icon, then
-/// `N x Name`, its count in the need's tone. It hovers the need's card,
-/// else a tooltip with the name and the shortage.
+/// `N x Name`, its count in the need's tone. It hovers the need's card
+/// or the whole name. The visible ratio is not repeated on hover.
 fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, output: bool) {
     let pending = need.is_pending();
     let short = need.is_short() && !pending;
@@ -554,10 +554,7 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
     } else {
         (UiColorType::TextSecondary, UiColorType::TextBody)
     };
-    let tip = need_tally(&need).map_or_else(
-        || need.name.clone(),
-        |tally| format!("{}\n{tally}", need.name),
-    );
+    let tip = need.name.clone();
     let card = need.card.take();
     let RecipeNeed {
         name, icon, tone, ..

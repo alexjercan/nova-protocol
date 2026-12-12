@@ -52,8 +52,8 @@ use super::{
 use crate::{
     craft::{
         craft_amount, parts_build, player_site, queue_output_units, queue_pending_g,
-        spawn_parts_plan, take_craft_inputs, CraftSite, PartsPlanView, PartsRefusalType,
-        PlayerCraftQuery,
+        recipe_ingredient, spawn_parts_plan, take_craft_inputs, CraftSite, PartsPlanView,
+        PartsRefusalType, PlayerCraftQuery,
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::InventoryShips,
@@ -118,8 +118,6 @@ pub(crate) struct HullRepairCard(Option<RepairCardView>);
 pub(crate) struct RepairCardView {
     code: String,
     family: SectionIconType,
-    plate: String,
-    category: ItemCategoryType,
     need: u32,
     tally: RecipeTallyType,
     secs: u32,
@@ -1078,7 +1076,6 @@ pub(crate) fn update_hull_section_views(
                 (repair.current / health.max).clamp(0.0, 1.0)
             });
         let plate_id = ItemDesignId::from(ItemRoleType::HullPlate);
-        let plate = items.design(&plate_id);
         let parts = BTreeMap::from([(plate_id.clone(), need)]);
         // The Catalogue view and a hidden Repair form show no card.
         let plan_parts =
@@ -1093,8 +1090,6 @@ pub(crate) fn update_hull_section_views(
         RepairCardView {
             code: view.code.clone(),
             family: SectionIconType::of(view.kind),
-            plate: plate.name.clone(),
-            category: plate.category,
             need,
             tally: RecipeTallyType::CountPending {
                 have: stock,
@@ -1114,7 +1109,8 @@ pub(crate) fn update_hull_section_views(
         commands.entity(entity).despawn_children();
         if let Some(card) = &card {
             commands.entity(entity).with_children(|area| {
-                area.spawn(recipe_plan(vec![repair_card_spec(card, &icons)]));
+                let plate = items.design(&ItemDesignId::from(ItemRoleType::HullPlate));
+                area.spawn(recipe_plan(vec![repair_card_spec(card, plate, &icons)]));
                 if let Some(rows) = &card.craft {
                     spawn_card_craft(area, rows);
                 }
@@ -1176,9 +1172,13 @@ pub(crate) fn update_hull_section_views(
 
 /// The Repair card for `card`: the plates in, the seconds over the arrow,
 /// the section's integrity from and to out, with its gain bar.
-fn repair_card_spec(card: &RepairCardView, icons: &InterfaceIcons) -> RecipePlanStep {
+fn repair_card_spec(
+    card: &RepairCardView,
+    plate: &ItemDesign,
+    icons: &InterfaceIcons,
+) -> RecipePlanStep {
     RecipePlanStep {
-        needs: vec![icons.recipe_need(&card.plate, card.category, card.need, card.tally)],
+        needs: vec![recipe_ingredient(plate, card.need, card.tally, icons, true)],
         credit: None,
         over: format!("{} s", card.secs),
         under: String::new(),

@@ -51,7 +51,7 @@ use super::{
     sections::{HullSubjectType, HullViewSubject, ShipSectionCodes},
 };
 use crate::{
-    craft::{PartsPlanView, PartsRefusalType},
+    craft::{recipe_ingredient, PartsPlanView, PartsRefusalType},
     icons::{InterfaceIcons, SectionIconType},
     pane::gated_verb,
 };
@@ -70,9 +70,8 @@ pub(crate) struct RebuildCardView {
     section: String,
     code: String,
     family: SectionIconType,
-    /// Each recipe part: its name, category, count and tally. The tally
-    /// holds what the hold and the station have.
-    needs: Vec<(String, ItemCategoryType, u32, RecipeTallyType)>,
+    /// Each recipe part, its count and the real availability at the site.
+    needs: Vec<(ItemDesignId, u32, RecipeTallyType)>,
     /// The Craft block under the card, while a part is missing.
     craft: Option<PartsPlanView>,
     credits: u32,
@@ -602,9 +601,14 @@ pub(crate) fn update_hull_rebuild_card(
         }
         commands.entity(entity).despawn_children();
         if let Some(view) = &view {
-            commands
-                .entity(entity)
-                .with_children(|block| spawn_rebuild_card(block, view, &icons));
+            commands.entity(entity).with_children(|block| {
+                spawn_rebuild_card(
+                    block,
+                    view,
+                    items.as_deref().expect("a drawn Rebuild has items"),
+                    &icons,
+                )
+            });
         }
         shown.0.clone_from(&view);
     }
@@ -729,7 +733,6 @@ fn rebuild_card_view(
         .parts
         .iter()
         .map(|(item, &count)| {
-            let design = items.design(item);
             let tally = match (&job_held, &job_queued) {
                 (Some(job_held), Some(job_queued)) => RecipeTallyType::CountPending {
                     have: job_held.get(item).copied().unwrap_or(0),
@@ -750,7 +753,7 @@ fn rebuild_card_view(
                     },
                 },
             };
-            (design.name.clone(), design.category, count, tally)
+            (item.clone(), count, tally)
         })
         .collect();
     Some(RebuildCardView {
@@ -790,12 +793,15 @@ fn spawn_rebuild_verb(slot: &mut ChildSpawnerCommands, view: &RebuildCardView) {
 fn spawn_rebuild_card(
     block: &mut ChildSpawnerCommands,
     view: &RebuildCardView,
+    items: &GameItems,
     icons: &InterfaceIcons,
 ) {
     let needs = view
         .needs
         .iter()
-        .map(|(name, category, need, tally)| icons.recipe_need(name, *category, *need, *tally))
+        .map(|(item, need, tally)| {
+            recipe_ingredient(items.design(item), *need, *tally, icons, true)
+        })
         .collect();
     block.spawn(recipe_plan(vec![section_recipe(
         &view.code,
