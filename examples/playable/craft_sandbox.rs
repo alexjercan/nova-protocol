@@ -25,8 +25,8 @@
 //!    the speed chip shows the front step as a diamond in a ring.
 //!
 //! A recipe the stocks cannot cover, the circuit here, reads `0 / 0` with
-//! an empty meter, and Max and Craft are disabled. The plan reports only
-//! the missing stone ore. A repair kit with only
+//! an empty meter, and Max and Craft are disabled. Hover Silicon to see
+//! the stone ore it needs. A repair kit with only
 //! materials aboard queues its hull plates and panel first. Press D to
 //! undock: every recipe the player's research does not run on board
 //! leaves the list, and a queued Station step waits
@@ -737,13 +737,9 @@ mod smoke {
                 "10 s",
                 "1",
                 " x ",
-                "Circuit",
-                "MISSING INPUTS",
-                "0/2",
-                " x ",
-                "Stone ore"
+                "Circuit"
             ],
-            "the requested batch has its own time and inputs; the dependency shortage is separate"
+            "the requested batch has only its own time and inputs"
         );
         info!("craft_sandbox: PASS the blocked Circuit plan: {plan:?}");
         let recipe: Vec<String> = drawn_texts_under(world, CRAFT_RECIPE)
@@ -793,7 +789,17 @@ mod smoke {
             .resource::<GameItems>()
             .design(&ItemDesignId::from("Silicon"));
         assert_eq!(line.1.item.about, design.about);
-        assert!(line.1.blocks.is_empty());
+        let [block] = line.1.blocks.as_slice() else {
+            panic!("the Silicon hover adds only its own recipe");
+        };
+        assert!(block.figures.is_empty());
+        let recipe = block.recipe.as_ref().unwrap();
+        assert_eq!(recipe.over, "8 s");
+        assert!(recipe
+            .needs
+            .iter()
+            .any(|need| need.name == "Stone ore" && need.is_short()));
+        assert!(recipe.needs.iter().all(|need| need.card.is_none()));
         world.entity_mut(line.0).insert(Name::new(SILICON_HOVER));
     }
 

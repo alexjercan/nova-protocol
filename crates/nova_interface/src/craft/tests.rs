@@ -1287,6 +1287,23 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
             },
         ]
     );
+    let availability = ingredient_availability(&recipes, &rounds, &items, &site, 1, 0);
+    let card = card_view(
+        &recipes,
+        &rounds,
+        &items,
+        &site,
+        (1, 0, &availability),
+        "",
+        &InterfaceIcons::blank(),
+    );
+    assert!(card.recipe.needs[0]
+        .card
+        .as_ref()
+        .unwrap()
+        .blocks
+        .is_empty());
+
     let blocked = |reason| CardPlanType::Blocked {
         reason,
         would_buy: vec![PlanItem::new(&items, &ore, 1)],
@@ -1308,20 +1325,11 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
     assert_blocked(&site, site.load_g.1, CraftBlockerType::CargoRoom);
 
     site.stocks.stocks[0].remove(&stone);
-    assert_blocked(
-        &site,
-        0,
-        CraftBlockerType::Inputs {
-            missing: vec![PlanShortage {
-                needed: PlanItem::new(&items, &stone, 1),
-                have: Some(0),
-            }],
-        },
-    );
+    assert_blocked(&site, 0, CraftBlockerType::Inputs);
 }
 
 #[test]
-fn a_short_plan_shows_the_requested_batch_time_and_keeps_dependency_shortages_separate() {
+fn a_short_ingredient_shows_its_own_live_recipe_instead_of_a_separate_shortage() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([
         ship_hull_from_plate(),
@@ -1350,12 +1358,7 @@ fn a_short_plan_shows_the_requested_batch_time_and_keeps_dependency_shortages_se
     assert_eq!(
         card.plan,
         CardPlanType::Blocked {
-            reason: CraftBlockerType::Inputs {
-                missing: vec![PlanShortage {
-                    needed: PlanItem::new(&items, &ItemRoleType::IronOre.into(), 2),
-                    have: Some(1),
-                }],
-            },
+            reason: CraftBlockerType::Inputs,
             would_buy: vec![],
         }
     );
@@ -1372,8 +1375,52 @@ fn a_short_plan_shows_the_requested_batch_time_and_keeps_dependency_shortages_se
         hover.item.about,
         items.design(&ItemDesignId::from("IronPlate")).about
     );
-    assert!(
-        hover.blocks.is_empty(),
-        "the hover does not restate the shortage"
+    assert_eq!(card.recipe.needs[0].card.as_ref(), Some(hover));
+    let [block] = hover.blocks.as_slice() else {
+        panic!("the hover only adds the ingredient recipe");
+    };
+    assert!(block.figures.is_empty());
+    let recipe = block.recipe.as_ref().unwrap();
+    assert_eq!(recipe.over, "6 s");
+    let [ore] = recipe.needs.as_slice() else {
+        panic!("only iron ore makes iron plate");
+    };
+    assert_eq!(ore.name, "Iron ore");
+    assert_eq!(ore.need, 2);
+    assert_eq!(
+        ore.tally,
+        RecipeTallyType::Availability {
+            total: 2,
+            have: 1,
+            buy: 0,
+            craft: 0,
+        }
     );
+    assert!(ore.card.is_none());
+    assert!(
+        matches!(&recipe.out, RecipePlanOutputType::Count(out) if out.name == "Iron plate" && out.need == 1)
+    );
+
+    app.world_mut().entity_mut(ship).insert(ShipInventory::new(
+        &items,
+        400_000,
+        [(ItemDesignId::from(ItemRoleType::IronOre), 2)],
+    ));
+    app.update();
+    let world = app.world_mut();
+    let chain = named(world, CRAFT_CHAIN);
+    let mut stack = vec![chain];
+    let mut hovers = BTreeMap::new();
+    while let Some(node) = stack.pop() {
+        if let Some(card) = world.get::<TooltipCard>(node) {
+            hovers.insert(card.item.name.as_str(), &card.blocks);
+        }
+        if let Some(children) = world.get::<Children>(node) {
+            stack.extend(children.iter());
+        }
+    }
+    assert!(hovers["Iron ore"].is_empty());
+    let now = hovers["Iron plate"][0].recipe.as_ref().unwrap();
+    assert_eq!(now.over, "6 s");
+    assert!(!now.needs[0].is_short());
 }
