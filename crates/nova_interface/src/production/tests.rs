@@ -355,7 +355,7 @@ fn the_station_select_and_a_recipe_row_click() {
                     left_secs: None,
                     duration_secs: None,
                 };
-                detail::spawn_detail(panel, &detail, &run, &InterfaceIcons::blank());
+                detail::spawn_detail(panel, &detail, &run, &InterfaceIcons::blank(), &|_| None);
             });
         })
         .expect("the head slot and the detail spawn");

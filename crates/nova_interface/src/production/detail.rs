@@ -15,8 +15,7 @@ use crate::{icons::InterfaceIcons, pane::gated_verb};
 /// The name prefix of a row of the detail's recipe table; the recipe id
 /// follows.
 pub const PRODUCTION_RECIPE_ROW_PREFIX: &str = "ProductionRecipeRow-";
-/// The name of the detail's recipe name, shown in place of the recipe table
-/// while the slot runs a recipe.
+/// The name of the configured slot's recipe title.
 pub const PRODUCTION_RECIPE_NAME: &str = "ProductionRecipeName";
 /// The name of the detail's Stop.
 pub const PRODUCTION_STOP: &str = "ProductionStop";
@@ -71,6 +70,8 @@ fn head_cell(hint: Option<String>) -> impl Bundle {
     (
         Node {
             min_width: px(0),
+            align_items: AlignItems::Center,
+            column_gap: px(metrics::GAP_S),
             overflow: Overflow::clip(),
             ..default()
         },
@@ -93,6 +94,7 @@ pub(crate) fn spawn_detail(
     view: &SlotDetail,
     run: &SlotRun,
     icons: &InterfaceIcons,
+    cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let row = &view.row;
     let name = row
@@ -102,24 +104,33 @@ pub(crate) fn spawn_detail(
     panel.spawn(head_tracks()).with_children(|head| {
         // A long recipe ends in an ellipsis; its hover reads it whole.
         let hint = row.recipe.as_ref().map(|recipe| recipe.name.clone());
-        head.spawn(head_cell(hint)).with_child((
-            DetailName,
-            text_toned(name, TextRole::Title, UiColorType::Text),
-            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-            EllipsisText(name.to_string()),
-        ));
+        head.spawn(head_cell(hint)).with_children(|cell| {
+            if let Some(recipe) = row.recipe.as_ref() {
+                cell.spawn(cell_icon(
+                    icons.item_categories.icon(recipe.category),
+                    recipe.category.tone(),
+                ));
+            }
+            let mut title = cell.spawn((
+                DetailName,
+                text_toned(name, TextRole::Title, UiColorType::Text),
+                TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                EllipsisText(name.to_string()),
+            ));
+            if row.recipe.is_some() {
+                title.insert(Name::new(PRODUCTION_RECIPE_NAME));
+            }
+        });
         head.spawn((Name::new(PRODUCTION_HEAD_STATE), head_cell(None)))
             .with_child(state_chip(row.state.word(), row.state.chip()))
             .entry::<Node>()
             .and_modify(|mut node| node.justify_self = JustifySelf::End);
     });
-    spawn_recipe(panel, view, run, icons);
+    spawn_recipe(panel, view, run, icons, cards);
 }
 
-/// Recipe: on an empty slot the recipe table alone; on a slot that runs a
-/// recipe, Running or Blocked, its name and Stop, which empties the slot
-/// ([`StationLedgerCommand::Make`] with no recipe). Then the recipe card,
-/// its sides unlabeled as in Inventory Craft.
+/// An empty slot has a recipe table. A configured slot has Stop on Recipe's
+/// title row and a compact batch with the station's input availability.
 /// The table is the panel's last part, so a long one scrolls with the
 /// detail panel and pushes no control out of view.
 fn spawn_recipe(
@@ -127,72 +138,58 @@ fn spawn_recipe(
     view: &SlotDetail,
     run: &SlotRun,
     icons: &InterfaceIcons,
+    cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     let key = view.row.key.clone();
     panel.spawn(block()).with_children(|block| {
-        block.spawn(block_header("Recipe", ""));
-        let Some(recipe) = &view.row.recipe else {
-            spawn_recipe_table(block, view, &key, icons);
-            return;
-        };
-        block
-            .spawn(Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: px(metrics::GAP),
-                flex_shrink: 0.0,
-                ..default()
-            })
-            .with_children(|line| {
-                line.spawn((
-                    Name::new(PRODUCTION_RECIPE_NAME),
-                    text(recipe.name.clone(), TextRole::Value),
-                    // Grow from a zero basis: a shrink-only Text beside a
-                    // button can lay out at no size.
-                    Node {
-                        flex_grow: 1.0,
-                        flex_basis: px(0.0),
-                        ..default()
-                    },
-                ));
-                gated_verb(
-                    line,
-                    PRODUCTION_STOP.to_string(),
-                    ButtonSpec::control("Stop"),
-                    VerbGate::Ready,
-                )
-                .observe(
-                    move |_activate: On<Activate>,
-                          mut writer: MessageWriter<StationLedgerCommand>,
-                          bank: Option<Res<SoundBank<UiSfx>>>,
-                          mut commands: Commands| {
-                        writer.write(make(&key, None));
-                        play_menu_select(&mut commands, bank.as_deref());
-                    },
-                );
-            });
         let Some((out, category, count)) = &view.makes else {
+            block.spawn(block_header("Recipe", ""));
+            spawn_recipe_table(block, view, &key, icons, cards);
             return;
         };
-        block.spawn(recipe_card(RecipeSpec {
-            needs: view
-                .needs
+        spawn_block_header(block, "Recipe", "", |slot| {
+            gated_verb(
+                slot,
+                PRODUCTION_STOP.to_string(),
+                ButtonSpec::control("Stop"),
+                VerbGate::Ready,
+            )
+            .observe(
+                move |_activate: On<Activate>,
+                      mut writer: MessageWriter<StationLedgerCommand>,
+                      bank: Option<Res<SoundBank<UiSfx>>>,
+                      mut commands: Commands| {
+                    writer.write(make(&key, None));
+                    play_menu_select(&mut commands, bank.as_deref());
+                },
+            );
+        });
+        let mut row = RecipePlanStep::counted(
+            view.needs
                 .iter()
                 .map(|need| {
-                    icons.recipe_need(
-                        &need.name,
-                        need.category,
-                        need.need,
-                        RecipeTallyType::Have(need.have),
-                    )
+                    let tally = if run.left_secs.is_some() {
+                        RecipeTallyType::Count
+                    } else {
+                        RecipeTallyType::Have(need.have)
+                    };
+                    icons.recipe_need(&need.name, need.category, need.need, tally)
                 })
                 .collect(),
-            over: arrow_words(run),
-            under: String::new(),
-            progress: run.left_secs.map(|_| run.progress),
-            out_label: None,
-            outs: vec![icons.recipe_out(out, *category, *count)],
-        }));
+            arrow_words(run),
+            icons.recipe_need(out, *category, *count, RecipeTallyType::Count),
+        );
+        row.progress = run.left_secs.map(|_| run.progress);
+        if row.progress.is_some() {
+            row.under = format!(
+                "of {} s",
+                secs(
+                    run.duration_secs
+                        .expect("a running slot has a batch duration")
+                )
+            );
+        }
+        block.spawn(recipe_plan(vec![row]));
     });
 }
 
@@ -213,6 +210,7 @@ fn spawn_recipe_table(
     view: &SlotDetail,
     key: &SlotKey,
     icons: &InterfaceIcons,
+    cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     block
         .spawn(data_table(RECIPE_COLUMNS, None))
@@ -222,6 +220,9 @@ fn spawn_recipe_table(
                     Name::new(format!("{PRODUCTION_RECIPE_ROW_PREFIX}{id}")),
                     table_row(),
                 ));
+                if let Some(card) = cards(id) {
+                    row.insert(card);
+                }
                 row.with_children(|cells| {
                     cells
                         .spawn(table_cell(&RECIPE_COLUMNS[0]))

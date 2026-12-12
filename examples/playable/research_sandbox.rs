@@ -21,7 +21,7 @@
 //!    each unit paid from the tender's hold, its bar fills and the Queue overlay over the tree's foot
 //!    counts its Work time down. Pick Ammo time I and press Research;
 //! 3. pick T2 metallurgy: it is Locked, and the Research head reads
-//!    `Queue +2`. Research queues Electronics, then T2 metallurgy. First
+//!    Research queues Electronics, then T2 metallurgy. First
 //!    on T2 metallurgy moves it ahead of Ammo time I with Electronics;
 //!    Up and Down move it one place, and a move with no place to go is
 //!    disabled. Cancel takes a node out and keeps its units;
@@ -319,15 +319,18 @@ mod smoke {
             .add()
             .step("research sandbox: check the Locked node")
             .on_enter(|world: &mut World| {
-                for word in ["Locked", "Queue +2", "Effects", "Research T2"] {
+                for word in ["Locked", "Effects", "Research T2"] {
                     assert!(
                         detail_reads(world, word),
                         "research_sandbox: T2 metallurgy's detail reads {word}: {:?}",
                         texts_under(world, RESEARCH_DETAIL)
                     );
                 }
+                assert!(!texts_under(world, RESEARCH_DETAIL)
+                    .iter()
+                    .any(|text| text.starts_with("Queue +")));
                 info!(
-                    "research_sandbox: PASS a Locked node reads Locked, Queue +2 and its Effects"
+                    "research_sandbox: PASS a Locked node shows its effects without a queue count"
                 );
             })
             .until(frames(1))

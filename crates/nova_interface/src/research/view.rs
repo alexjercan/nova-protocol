@@ -8,10 +8,16 @@ use std::collections::BTreeMap;
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::GameSections;
-use nova_ui::prelude::{StateChipType, TimeBar, TooltipCard};
+use nova_ui::{
+    prelude::{StateChipType, TimeBar, TooltipBlock, TooltipCard},
+    theme::UiColorType,
+};
 
 use crate::{
-    craft::recipe_block, hull::section_card, icons::InterfaceIcons, inventory::item_card,
+    craft::{ingredient_availability, recipe_block, runs_here, CraftSite},
+    hull::section_card,
+    icons::InterfaceIcons,
+    inventory::item_card,
     stations::StationsReads,
 };
 
@@ -354,13 +360,14 @@ impl ResearchReads<'_, '_> {
 
     /// What the detail's icons and hovers read. `None` before the content
     /// loads.
-    fn content(&self) -> Option<ResearchContent<'_>> {
+    fn content<'a>(&'a self, craft: Option<(&'a CraftSite, u64)>) -> Option<ResearchContent<'a>> {
         Some(ResearchContent {
             tree: self.stations.research.as_deref()?,
             items: self.stations.items.as_deref()?,
             recipes: self.stations.recipes.as_deref()?,
             sections: self.sections.as_deref()?,
             icons: &self.icons,
+            craft,
         })
     }
 
@@ -395,28 +402,24 @@ impl ResearchReads<'_, '_> {
         research_queue_move(tree, &research.held(), &research.queue, node, to)
     }
 
-    /// What Research on `node` adds to the queue.
-    pub(crate) fn adds(&self, node: &ResearchNodeDesignId) -> usize {
-        let (Some(tree), Some(research)) = (self.stations.research.as_deref(), self.research())
-        else {
-            return 0;
-        };
-        if research.queue.contains(node) || !research.researchable(tree, node) {
-            return 0;
-        }
-        research_queue_adds(tree, &research.held(), &research.queue, node).len()
-    }
-
     /// The effects of `node`: what it gives the player and every owned
     /// station.
-    pub(crate) fn effects(&self, node: &ResearchNodeDesignId) -> Vec<EffectRow> {
-        self.content()
+    pub(crate) fn effects(
+        &self,
+        node: &ResearchNodeDesignId,
+        craft: Option<(&CraftSite, u64)>,
+    ) -> Vec<EffectRow> {
+        self.content(craft)
             .map_or_else(Vec::new, |content| content.effects(node))
     }
 
     /// The Packs rows of `view`: what the queue spends of each pack.
-    pub(crate) fn queue_packs(&self, view: &PlayerResearchView) -> Vec<PackNeed> {
-        let Some(content) = self.content() else {
+    pub(crate) fn queue_packs(
+        &self,
+        view: &PlayerResearchView,
+        craft: Option<(&CraftSite, u64)>,
+    ) -> Vec<PackNeed> {
+        let Some(content) = self.content(craft) else {
             return Vec::new();
         };
         view.packs
@@ -431,8 +434,12 @@ impl ResearchReads<'_, '_> {
 
     /// The pack card's needs of `row`: each pack one unit spends, times
     /// the units not done, against the controlled hull's hold.
-    pub(crate) fn unit_packs(&self, row: &NodeRow) -> Vec<PackNeed> {
-        let Some(content) = self.content() else {
+    pub(crate) fn unit_packs(
+        &self,
+        row: &NodeRow,
+        craft: Option<(&CraftSite, u64)>,
+    ) -> Vec<PackNeed> {
+        let Some(content) = self.content(craft) else {
             return Vec::new();
         };
         let Some(node) = content.tree.get(&row.id) else {
@@ -460,6 +467,8 @@ pub(crate) struct ResearchContent<'a> {
     pub(crate) recipes: &'a GameRecipes,
     pub(crate) sections: &'a GameSections,
     pub(crate) icons: &'a InterfaceIcons,
+    /// A real Inventory craft site and its pending cargo, if available.
+    pub(crate) craft: Option<(&'a CraftSite, u64)>,
 }
 
 impl ResearchContent<'_> {
@@ -476,10 +485,22 @@ impl ResearchContent<'_> {
 
     /// One `effect` of `node`.
     fn effect(&self, node: &ResearchNodeDesign, effect: &ResearchEffectType) -> EffectRow {
-        let about = |label: String, kind: &'static str| EffectRow {
-            label,
-            kind,
-            hover: EffectHoverType::About(node.about.clone()),
+        let about = |label: String, kind: &'static str| {
+            let (icon, tone) = if kind == "Tier" {
+                (self.icons.research_tier.clone(), UiColorType::Research)
+            } else {
+                (self.icons.research_bonus.clone(), UiColorType::Nav)
+            };
+            let body = if node.about.is_empty() || node.about == label {
+                label.clone()
+            } else {
+                format!("{label}\n{}", node.about)
+            };
+            EffectRow {
+                label,
+                kind,
+                hover: EffectHoverType::About { body, icon, tone },
+            }
         };
         match effect {
             ResearchEffectType::ResearchTier(tier) => {
@@ -494,7 +515,7 @@ impl ResearchContent<'_> {
                     hover: EffectHoverType::Card(item_card(
                         output,
                         self.icons,
-                        vec![recipe_block(recipe, self.items, self.icons)],
+                        vec![self.recipe_block(recipe)],
                     )),
                 }
             }
@@ -542,7 +563,22 @@ impl ResearchContent<'_> {
             .sections
             .get_section(id)
             .unwrap_or_else(|| panic!("section '{id}' is not in the loaded section catalog"));
-        section_card(section, self.items, self.icons)
+        section_card(
+            section,
+            self.items,
+            self.icons,
+            self.craft.map(|(site, _)| site),
+        )
+    }
+
+    fn recipe_block(&self, recipe: &RecipeDesign) -> TooltipBlock {
+        let availability = self
+            .craft
+            .filter(|(site, _)| runs_here(recipe, site))
+            .map_or_else(Vec::new, |(site, pending_g)| {
+                ingredient_availability(self.recipes, recipe, self.items, site, 1, pending_g)
+            });
+        recipe_block(recipe, self.items, self.icons, &availability)
     }
 
     /// The hover of a pack: the item card over each recipe that makes it.
@@ -553,7 +589,7 @@ impl ResearchContent<'_> {
             self.recipes
                 .iter()
                 .filter(|recipe| recipe.output_item() == pack)
-                .map(|recipe| recipe_block(recipe, self.items, self.icons))
+                .map(|recipe| self.recipe_block(recipe))
                 .collect(),
         )
     }
@@ -575,8 +611,12 @@ pub(crate) enum EffectHoverType {
     /// The item or the section the effect opens, over its recipe. The row
     /// takes the card's icon.
     Card(TooltipCard),
-    /// The node's description: the effect opens no item and no section.
-    About(String),
+    /// A tier or bonus with its own symbol and an explanation.
+    About {
+        body: String,
+        icon: Handle<Image>,
+        tone: UiColorType,
+    },
 }
 
 /// One pack's `need` against the controlled hull's hold.

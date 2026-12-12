@@ -160,7 +160,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Interface & HUD
 
-- A paid action shows its price at the left of its button, red while credits are short: Hire, Buy station, Ceasefire, Place, Rebuild and Hull Craft. Production lists a slot price under State.
+- Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
+- Hull uses compact Repair, Rebuild and Place recipes with title-row actions. Catalogue shows the actual Craft steps and totals, or the refusal, instead of Raw.
+- Production uses compact batch rows and recipe hovers. Research uses compact pack rows, title-row actions, and distinct tier and bonus icons.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
 - The key row's DRIVE chip reads THRUST with the Space keycap; W still burns. Main Drive bound without Space shows its own key. Scenarios still pulse it as `DRIVE`.

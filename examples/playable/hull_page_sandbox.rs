@@ -32,12 +32,9 @@
 //!    parts table with its type filter and its Preparation column; the Light
 //!    Hull Section reads Ready, a part the station sells reads Buy. Click a
 //!    row: the detail shows its name with the Preparation chip at the right,
-//!    its preview and facts, a price beside one verb (Place or Craft), Total
-//!    time under Craft, and the part's recipe card. To change a fitted part,
-//!    select it, Remove it, then Place the new one on its socket. On Buy the
-//!    bought parts carry a credit tag and a
-//!    Raw table lists them; on Craft and Unavailable a Craft head shows the
-//!    component chain and Raw. In progress under the detail shows only while
+//!    its preview and facts, then Recipe with Place and a separate Craft
+//!    block when parts must be made. The Craft block shows real steps and
+//!    totals or a refusal. In progress under the detail shows only while
 //!    the craft queue holds a step.
 //!
 //! The diagnostics layer (F3) is on at start: in flight, the hull plates
@@ -57,9 +54,8 @@
 //! the detail card's layout in each Preparation state, and that no card shows
 //! a Swap or an Against text: Ready on the Light Hull Section with the bow
 //! selected, Buy on the Basic Thruster Section,
-//! then Unavailable on the Mining Beam Section, whose card it scrolls to the
-//! Raw table. Before the scroll it checks the tagged verbs, each by walk
-//! state it takes back: `CARGO` on Craft with the hold filled with Rations
+//! then Unavailable on the Mining Beam Section. It also checks the tagged
+//! verbs, each by walk state it takes back: `CARGO` on Craft with the hold filled with Rations
 //! and the Capacitor's inputs in the station's Storage, `PRICE` on Craft
 //! with the chain's ores in the hold and the station's balance at the `u32`
 //! limit, and at that balance `PRICE` on the Light Hull Section's Place. It
@@ -70,7 +66,7 @@
 //! under that tall detail, at its head and its end, then presses the step's
 //! Cancel. It checks Buy on the kinetic PDC, presses Place, adds the part at a free
 //! socket and checks the charge against the shown price. It checks that
-//! Remove on that only gun is disabled and untagged under the gun's refund
+//! Remove on that only gun is disabled and untagged above the gun's refund
 //! card, that a click leaves it on, and that its tooltip reads `Last weapon`,
 //! places a second kinetic PDC
 //! from a recipe put in the hold (disclosed walk state), selects it, presses
@@ -86,7 +82,6 @@
 //! `hull-catalogue-buy-*.png`, `hull-catalogue-unavailable-*.png`,
 //! `hull-catalogue-hold-*.png`, `hull-catalogue-price-craft-*.png`,
 //! `hull-catalogue-price-place-*.png`,
-//! `hull-catalogue-unavailable-raw-*.png` (the detail panel scrolled),
 //! `hull-catalogue-in-progress-tall-*.png`,
 //! `hull-catalogue-craft-*.png`, `hull-catalogue-queued-*.png`,
 //! `hull-catalogue-buy-pdc-*.png`, `hull-catalogue-placed-*.png`,
@@ -316,7 +311,7 @@ mod smoke {
             press_action, release_action, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS,
         },
         nova_interface::{
-            craft::prelude::{craft_cancel_name, CRAFT_CHAIN, CRAFT_RAW},
+            craft::prelude::{craft_cancel_name, CRAFT_CHAIN},
             hull::prelude::{
                 hull_ghost_aim, hull_view_window_px, HullRuntime, HullViewType, SectionCode,
                 HULL_CRAFT, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
@@ -327,11 +322,8 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::{
-            Amount, GateTagOf, RecipeNeedTile, StateChip, TableRow, ThemedBorder, Tooltip,
-            TooltipPanel, VerbGate,
-        },
-        theme::{SelectedUiTheme, UiColorType, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
+        prelude::{Amount, GateTagOf, RecipePlanLine, StateChip, Tooltip, TooltipPanel, VerbGate},
+        theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
     use super::*;
@@ -630,10 +622,6 @@ mod smoke {
             .clone()
     }
 
-    fn item_name(world: &World, item: &ItemDesignId) -> String {
-        world.resource::<GameItems>().design(item).name.clone()
-    }
-
     /// The hold and balance of `ship`.
     fn books(world: &World, ship: Entity) -> (ShipInventory, u32) {
         (
@@ -728,10 +716,6 @@ mod smoke {
         )
     }
 
-    /// A Raw table's head words, its Credits row's words and each item
-    /// row's words.
-    type RawTable = (Vec<String>, Option<Vec<String>>, Vec<Vec<String>>);
-
     /// What the detail card shows in one Preparation state.
     #[derive(Clone)]
     struct Card {
@@ -740,77 +724,6 @@ mod smoke {
         /// The verb is Craft, not Place.
         craft: bool,
         gate: VerbGate,
-    }
-
-    /// The Raw table under `area`: its head words, the Credits row's words
-    /// while it shows, then each item row's words.
-    fn raw_table(world: &World, area: Entity) -> Option<RawTable> {
-        let table = found(world, area, CRAFT_RAW)?;
-        let (mut head, mut rows) = (Vec::new(), Vec::new());
-        for &child in world.get::<Children>(table).expect("a built table") {
-            // The Credits row holds its parts twice, in the cells and
-            // labeled after its label; `place_raw_prices` hides one of them.
-            let drawn: Vec<Entity> = nodes_under(world, child)
-                .into_iter()
-                .filter(|&node| {
-                    std::iter::successors(Some(node), |&at| {
-                        (at != child)
-                            .then(|| world.get::<ChildOf>(at).map(ChildOf::parent))
-                            .flatten()
-                    })
-                    .all(|at| {
-                        world
-                            .get::<Node>(at)
-                            .is_none_or(|each| each.display != Display::None)
-                    })
-                })
-                .collect();
-            let said = words(world, &drawn);
-            if world.get::<TableRow>(child).is_some() {
-                rows.push(said);
-            } else {
-                head.extend(said);
-            }
-        }
-        let credits = rows
-            .first()
-            .is_some_and(|row| row.first().is_some_and(|word| word == "Credits"))
-            .then(|| rows.remove(0));
-        Some((head, credits, rows))
-    }
-
-    /// The items of the need tiles under `root` that wear the amber frame of
-    /// a bought need. The frame holds no credit mark and no count: Raw lists
-    /// how many Place buys.
-    fn tagged_tiles(world: &World, root: Entity) -> Vec<String> {
-        let mut tagged = Vec::new();
-        for tile in nodes_under(world, root) {
-            if world.get::<RecipeNeedTile>(tile).is_none() {
-                continue;
-            }
-            let Some(frame) = world.get::<Children>(tile).and_then(|children| {
-                children.iter().find(|&child| {
-                    world
-                        .get::<ThemedBorder>(child)
-                        .is_some_and(|border| border.color == UiColorType::Accent)
-                })
-            }) else {
-                continue;
-            };
-            let item = world
-                .get::<Tooltip>(tile)
-                .and_then(|tip| tip.0.lines().next().map(str::to_string))
-                .expect("hull_page_sandbox: a tile names its item");
-            assert!(
-                world
-                    .get::<Children>(frame)
-                    .is_none_or(|inside| inside.is_empty()),
-                "hull_page_sandbox: the frame of {item} holds no credit mark or count"
-            );
-            tagged.push(item);
-        }
-        tagged.sort();
-        tagged
     }
 
     /// A [`VerbGate::Tagged`] verb shows its word right before itself, on its
@@ -1039,10 +952,8 @@ mod smoke {
         )
     }
 
-    /// In progress keeps its whole height under a detail taller than its
-    /// share: every row and Cancel stand inside the panel, the column and the
-    /// window, and the detail above takes the rest, at least half, and has
-    /// more content than it shows.
+    /// The queue and Cancel stay inside their panel and the column, even
+    /// when the detail above them scrolls.
     fn assert_the_queue_under_a_tall_detail(world: &mut World) {
         let progress = named(world, HULL_PROGRESS_PANEL).expect("hull_page_sandbox: In progress");
         let detail = named(world, DETAIL).expect("hull_page_sandbox: the detail");
@@ -1062,7 +973,11 @@ mod smoke {
             nodes.contains(&cancel),
             "hull_page_sandbox: Cancel is its row's"
         );
-        let window = Rect::new(0.0, 0.0, 1920.0, 1080.0);
+        let window = world
+            .query_filtered::<&Window, With<bevy::window::PrimaryWindow>>()
+            .single(world)
+            .expect("one primary window");
+        let window = Rect::new(0.0, 0.0, window.width(), window.height());
         let [panel, held, above] = [progress, column, detail].map(|at| rect(world, at));
         let inside = |outer: Rect, inner: Rect| {
             inner.min.x >= outer.min.x - 0.5
@@ -1128,9 +1043,8 @@ mod smoke {
         let spare =
             (computed.content_size().y - computed.size().y) * computed.inverse_scale_factor();
         assert!(
-            spare > 0.0 && above.height() >= held.height() * 0.5 - 1.0,
-            "hull_page_sandbox: the tall detail overflows its share: {spare} px, {above:?} of \
-             {held:?}"
+            above.height() >= held.height() * 0.5 - 1.0,
+            "hull_page_sandbox: detail keeps at least half of the column: {above:?} of {held:?}"
         );
         info!(
             "hull_page_sandbox: PASS In progress whole under a tall detail at scroll {}: panel \
@@ -1148,9 +1062,8 @@ mod smoke {
             })
     }
 
-    /// With the Capacitor queued, pick the Twin PDC Turret, whose Unavailable
-    /// card is taller than the detail's share: check In progress at the
-    /// detail's head and at its end, and shoot it.
+    /// With the Capacitor queued, pick the Twin PDC Turret. Check that the
+    /// detail does not hide the queue, including after any detail scroll.
     fn queue_under_a_tall_detail(
         script: AutopilotPlugin<GameStates>,
     ) -> AutopilotPlugin<GameStates> {
@@ -1206,8 +1119,8 @@ mod smoke {
             .add()
     }
 
-    /// The detail card of `card`, top to bottom, as the approved layout draws
-    /// its Preparation state.
+    /// The Recipe and Craft actions reflect separate transactions. Refusal
+    /// must not leave a speculative chain or quoted totals on screen.
     fn assert_card(world: &mut World, card: Card) {
         let chips = assert_no_chip_hover(world);
         let name = part_name(world, card.part);
@@ -1216,212 +1129,69 @@ mod smoke {
         let (on_row, boxes) = head_row(world, &name);
         assert!(
             on_row,
-            "hull_page_sandbox: {state} {name}: the chip stands on the head row: {boxes}"
+            "{state} {name}: the chip stands on the head row: {boxes}"
         );
-        let area = named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
-        let detail = world
-            .get::<ChildOf>(area)
-            .expect("the area sits in the detail")
-            .parent();
-        let parts = world
-            .get::<Children>(detail)
-            .expect("a built detail")
-            .to_vec();
-        let nodes = nodes_under(world, detail);
+        let area = named(world, HULL_CRAFT_CARD).expect("the recipe and Craft area");
+        let detail = world.get::<ChildOf>(area).unwrap().parent();
+        let nodes = nodes_under(world, area);
         let said = words(world, &nodes);
-        let head_words = words(world, &nodes_under(world, parts[0]));
-        assert!(
-            head_words.iter().any(|word| word == state),
-            "hull_page_sandbox: the chip reads {state}: {head_words:?}"
-        );
-        let (verb, other) = if card.craft {
-            (HULL_CRAFT, "HullPlace")
-        } else {
-            ("HullPlace", HULL_CRAFT)
-        };
-        assert!(
-            found(world, detail, other).is_none(),
-            "hull_page_sandbox: {state} shows one verb, not {other}"
-        );
-        let button = found(world, detail, verb)
-            .unwrap_or_else(|| panic!("hull_page_sandbox: {state} shows {verb}"));
-        let gate = world.get::<VerbGate>(button).cloned();
+        let place = found(world, area, "HullPlace").expect("Place is on Recipe's title row");
+        let recipe = text_node(world, &nodes, "Recipe").expect("Recipe has a title");
+        assert!((rect(world, recipe).center().y - rect(world, place).center().y).abs() <= 2.0);
+        assert_eq!(found(world, area, HULL_CRAFT).is_some(), card.craft);
+        if card.craft {
+            assert_eq!(world.get::<VerbGate>(place), Some(&VerbGate::Disabled));
+        }
+        let verb = if card.craft { HULL_CRAFT } else { "HullPlace" };
+        let button = found(world, area, verb).expect("the transaction has its action");
         assert_eq!(
-            gate,
-            Some(card.gate.clone()),
-            "hull_page_sandbox: {state} {verb}"
+            world.get::<VerbGate>(button),
+            Some(&card.gate),
+            "{state} {verb}"
         );
         assert_eq!(
             world.get::<InteractionDisabled>(button).is_some(),
-            card.gate != VerbGate::Ready,
-            "hull_page_sandbox: {state} {verb} takes a press only while Ready"
+            card.gate != VerbGate::Ready
         );
         assert_the_gate_tag(world, detail, button, &card.gate);
-        let selection = assert_no_swap_or_against(world);
-        // An Unavailable Place has every part covered: nothing to craft.
-        let craft_state = card.craft && matches!(state, "Craft" | "Unavailable");
-        assert_eq!(
-            said.iter().any(|each| each == "Total time"),
-            craft_state,
-            "hull_page_sandbox: {state} Total time: {said:?}"
-        );
-        let price = found(world, detail, HULL_PART_PRICE)
-            .unwrap_or_else(|| panic!("hull_page_sandbox: {state} shows a price: {said:?}"));
+        assert_no_swap_or_against(world);
         assert!(
-            !said.iter().any(|word| {
-                let word = word.to_ascii_lowercase();
-                word == "needs"
-                    || word == "makes"
-                    || word.starts_with("buys")
-                    || word.contains("materials needed")
-            }),
-            "hull_page_sandbox: {state} has no old label: {said:?}"
+            !said
+                .iter()
+                .any(|word| matches!(word.as_str(), "Raw" | "Needs" | "Makes")),
+            "{said:?}"
         );
-        let recipe = world.get::<Children>(area).expect("a built recipe area")[0];
-        let tags = tagged_tiles(world, recipe);
-        let mut bought: Vec<String> = payment.as_ref().map_or_else(Vec::new, |payment| {
-            payment
-                .bought
-                .keys()
-                .map(|item| item_name(world, item))
-                .collect()
-        });
-        bought.sort();
-        assert_eq!(
-            tags, bought,
-            "hull_page_sandbox: {state} tags what Place buys"
-        );
-        assert_eq!(
-            tagged_tiles(world, area),
-            bought,
-            "hull_page_sandbox: {state} tags the section recipe alone"
-        );
-        let raw = raw_table(world, area);
-        assert_eq!(
-            raw.is_some(),
-            craft_state || state == "Buy",
-            "hull_page_sandbox: {state} Raw table"
-        );
-        if let (Some(payment), Some((head, credits, rows))) = (&payment, &raw) {
-            // Place always draws Buy, so the Credits row heads the rows: the
-            // whole price Place pays, the recipe's credits and the buys.
-            assert_eq!(
-                credits,
-                &Some(vec![
-                    "Credits".to_string(),
-                    cr_digits(u64::from(payment.price_cr)),
-                ]),
-                "hull_page_sandbox: the Buy Raw Credits row"
+        assert!(nodes.iter().any(|&node| world
+            .get::<RecipePlanLine>(node)
+            .is_some_and(|line| line.output)));
+        if let Some(payment) = payment {
+            assert!(
+                said.contains(&cr_digits(u64::from(payment.price_cr))),
+                "Buy shows its actual quote"
             );
-            let mut items: Vec<ItemDesignId> = payment
-                .from_hold
-                .keys()
-                .chain(payment.bought.keys())
-                .cloned()
-                .collect();
-            items.sort();
-            items.dedup();
-            assert_eq!(
-                rows.len(),
-                items.len(),
-                "hull_page_sandbox: Buy Raw rows: {rows:?}"
-            );
-            for (item, row) in items.iter().zip(rows) {
-                let held = payment.from_hold.get(item).copied().unwrap_or(0);
-                let buys = payment.bought.get(item).copied().unwrap_or(0);
-                let cell = |count: u32| {
-                    if count == 0 {
-                        "-".to_string()
-                    } else {
-                        count.to_string()
-                    }
-                };
-                // Each head's cell; no part row carries a price.
-                let expected: Vec<String> = head
-                    .iter()
-                    .map(|word| match word.as_str() {
-                        "Item" => item_name(world, item),
-                        "Need" => cell(held + buys),
-                        "Storage" => cell(held),
-                        "Buy" => cell(buys),
-                        "Ships" | "Craft" | "Missing" => "-".to_string(),
-                        other => panic!("hull_page_sandbox: a Raw head {other}"),
-                    })
-                    .collect();
-                assert_eq!(row, &expected, "hull_page_sandbox: the Buy Raw row");
+            for (item, bought) in payment.bought {
+                let held = payment.from_hold.get(&item).copied().unwrap_or(0);
+                assert!(
+                    said.contains(&format!("{held}/{}", held + bought)),
+                    "Buy shows the hold ratio"
+                );
             }
         }
-        // The Craft head and the chain, outside the Raw table, whose head has
-        // a Craft column.
-        let table = found(world, area, CRAFT_RAW);
         let chain = found(world, area, CRAFT_CHAIN);
-        let outside: Vec<Entity> = nodes_under(world, area)
-            .into_iter()
-            .filter(|&at| {
-                !std::iter::successors(Some(at), |&at| {
-                    world.get::<ChildOf>(at).map(ChildOf::parent)
-                })
-                .any(|at| Some(at) == table)
-            })
-            .collect();
-        let craft_head = text_node(world, &outside, "Craft");
-        assert_eq!(
-            (craft_head.is_some(), chain.is_some()),
-            (craft_state, craft_state),
-            "hull_page_sandbox: {state} Craft head and chain"
-        );
-        let mut order = vec![("head", parts[0])];
-        let mut mark = |word: &'static str, at: Option<Entity>| {
-            if let Some(at) = at {
-                order.push((word, at));
-            }
-        };
-        mark("preview", found(world, detail, "HullPartPreview"));
-        mark("Size", text_node(world, &nodes, "Size"));
-        mark("verb", Some(button));
-        mark("Total time", text_node(world, &nodes, "Total time"));
-        mark("recipe", Some(recipe));
-        mark("Craft", craft_head);
-        mark("chain", chain);
-        mark("Raw", text_node(world, &nodes_under(world, area), "Raw"));
-        mark("Raw table", table);
-        let tops: Vec<(&str, f32)> = order
-            .iter()
-            .map(|&(word, at)| (word, rect(world, at).min.y))
-            .collect();
-        assert!(
-            tops.windows(2).all(|pair| pair[0].1 < pair[1].1),
-            "hull_page_sandbox: {state} order: {tops:?}"
-        );
-        let panel = world
-            .get::<ComputedNode>(detail)
-            .expect("a laid-out detail");
-        let scale = panel.inverse_scale_factor();
-        let spare = (panel.content_size().y - panel.size().y) * scale;
-        let figures: Vec<&String> = said
-            .iter()
-            .skip_while(|word| *word != "Total time")
-            .take_while(|_| craft_state)
-            .take(2)
-            .collect();
-        let tiles: Vec<String> = nodes_under(world, recipe)
-            .into_iter()
-            .filter(|&at| world.get::<RecipeNeedTile>(at).is_some())
-            .filter_map(|at| {
-                world
-                    .get::<Tooltip>(at)
-                    .map(|tip| tip.0.replace('\n', ", "))
-            })
-            .collect();
-        let price = world.get::<Text>(price).map(|text| text.0.clone());
-        let chain_words = chain.map(|chain| words(world, &nodes_under(world, chain)));
-        info!(
-            "hull_page_sandbox: PASS {state} card of {name}: {verb} {:?}, {selection}, figures \
-             {figures:?}, tiles {tiles:?}, price {price:?}, tags {tags:?}, chain {chain_words:?}, \
-             Raw {raw:?}; order {tops:?}; {boxes}; detail content minus panel {spare} px; \
-             {chips} chips with no hover",
-            gate
-        );
+        if card.craft {
+            let time =
+                text_node(world, &nodes, "Total time").expect("Craft has its own total time");
+            let cost =
+                text_node(world, &nodes, "Total cost").expect("Craft has its own total cost");
+            assert!(rect(world, button).center().y < rect(world, time).center().y);
+            assert!(rect(world, time).center().y < rect(world, cost).center().y);
+            assert_eq!(
+                chain.is_some(),
+                card.gate == VerbGate::Ready,
+                "only the executable Craft plan has steps"
+            );
+        }
+        info!("hull_page_sandbox: PASS {state} {name}: {verb} {:?}; {chips} chips without hover; {said:?}", card.gate);
     }
 
     /// No node offers a swap or compares against the selection: no text or
@@ -1470,90 +1240,13 @@ mod smoke {
 
     const DETAIL: &str = "HullCatalogueDetail";
 
-    /// The whole Raw table stands inside the detail panel.
-    fn raw_in_view(world: &World) -> bool {
-        match (ui_node_rect(world, CRAFT_RAW), ui_node_rect(world, DETAIL)) {
-            (Some(raw), Some(detail)) => raw.min.y >= detail.min.y && raw.max.y <= detail.max.y,
-            _ => false,
-        }
-    }
-
     fn detail_scroll(world: &World) -> f32 {
         named(world, DETAIL)
             .and_then(|detail| world.get::<ScrollPosition>(detail))
             .map_or(0.0, |scroll| scroll.0.y)
     }
 
-    /// The Unavailable card is taller than the panel: turn the wheel over it
-    /// until the whole Raw table shows, check its Missing cells, shoot it and
     /// turn back to the head.
-    fn scroll_to_the_raw_table(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
-        let script = script
-            .step("hull page sandbox: point at the detail panel")
-            .each(|world, _, _| keep_hovering_named(DETAIL)(world))
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("hull page sandbox: scroll the detail to the Raw table")
-            .each(|world, _, frame| {
-                keep_hovering_named(DETAIL)(world);
-                if frame % 2 == 1 && !raw_in_view(world) {
-                    scroll_lines(-1.0)(world);
-                }
-            })
-            .until(when(raw_in_view))
-            .diagnose(|world| {
-                format!(
-                    "raw {:?}, detail {:?}",
-                    ui_node_rect(world, CRAFT_RAW),
-                    ui_node_rect(world, DETAIL)
-                )
-            })
-            .deadline(BEAT_SECS)
-            .add()
-            .step("hull page sandbox: settle the Raw table")
-            .until(frames(SETTLE_FRAMES))
-            .add()
-            .step("hull page sandbox: check the Missing cells")
-            .on_enter(|world: &mut World| {
-                assert!(
-                    raw_in_view(world),
-                    "hull_page_sandbox: the Raw table stays in view"
-                );
-                let area =
-                    named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
-                let (head, _, rows) =
-                    raw_table(world, area).expect("hull_page_sandbox: a Raw table");
-                let missing = head
-                    .iter()
-                    .position(|word| word == "Missing")
-                    .expect("hull_page_sandbox: the Raw head has Missing");
-                let short: Vec<&Vec<String>> =
-                    rows.iter().filter(|row| row[missing] != "-").collect();
-                assert!(
-                    !short.is_empty(),
-                    "hull_page_sandbox: Unavailable lists what is missing: {rows:?}"
-                );
-                info!(
-                    "hull_page_sandbox: PASS the wheel brought the Raw table into the detail \
-                     panel at scroll {}: Missing {short:?}",
-                    detail_scroll(world)
-                );
-            })
-            .add();
-        shots(script, "hull-catalogue-unavailable-raw")
-            .step("hull page sandbox: scroll the detail back to its head")
-            .each(|world, _, frame| {
-                keep_hovering_named(DETAIL)(world);
-                if frame % 2 == 1 && detail_scroll(world) > 0.0 {
-                    scroll_lines(1.0)(world);
-                }
-            })
-            .until(when(|world| detail_scroll(world) == 0.0))
-            .diagnose(|world| format!("scroll {}", detail_scroll(world)))
-            .deadline(BEAT_SECS)
-            .add()
-    }
-
     /// The check of one card as a script step.
     fn check_card(
         script: AutopilotPlugin<GameStates>,
@@ -2010,7 +1703,7 @@ mod smoke {
             .map(|text| text.0.clone())
     }
 
-    /// Remove on the only gun: disabled and untagged, hinting why, under the
+    /// Remove on the only gun: disabled and untagged, above the
     /// card of what the gun would give back.
     fn assert_the_last_gun_refused(world: &mut World) {
         assert_eq!(
@@ -2790,7 +2483,7 @@ mod smoke {
             },
             "hull-catalogue-unavailable",
         );
-        let script = scroll_to_the_raw_table(refused_crafts(script));
+        let script = refused_crafts(script);
         let script = script
             .step("hull page sandbox: hand the Capacitor inputs")
             .on_enter(|world: &mut World| {

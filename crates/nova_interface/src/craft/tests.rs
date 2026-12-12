@@ -68,7 +68,6 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
         },
         load_g: (0, 400_000),
         free_g: 400_000,
-        trades: false,
     };
     let ids = |site: &CraftSite| -> Vec<RecipeDesignId> {
         shown_recipes(&recipes, &items, site, None)
@@ -202,7 +201,7 @@ fn hovered_recipe(world: &World, row: Entity) -> RecipePlanStep {
     let card = world
         .get::<TooltipCard>(row)
         .expect("a Craft row has a hover");
-    let Some(TooltipRecipeType::Authored(recipe)) = &card.blocks[0].recipe else {
+    let Some(recipe) = &card.blocks[0].recipe else {
         panic!("a Craft row's hover shows its authored recipe");
     };
     recipe.clone()
@@ -1004,7 +1003,6 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
         },
         load_g: (u64::from(hold) * 10_000, u64::from(hold) * 10_000 + 35_000),
         free_g: 35_000,
-        trades: false,
     };
     let plate = ship_plate();
     let from_storage = site(0, 100);
@@ -1173,7 +1171,6 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         },
         load_g: (0, 10_000_000),
         free_g: 10_000_000,
-        trades: true,
     };
     let availability = ingredient_availability(&recipes, &hull_plate, &items, &site, 23, 0);
     assert_eq!(
@@ -1213,38 +1210,10 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             cost_cr: quote,
         }
     );
-    assert_eq!((card.recipe.needs[0].need, card.recipe.out.need), (1, 1));
-}
-
-/// The Cost names each non-zero part of its split, fees then buy, even when
-/// only one part is non-zero (owner, 2026-11-30), and skips a zero part.
-#[test]
-fn the_cost_lists_each_non_zero_part_and_skips_zero_parts() {
-    assert_eq!(cost_unit(2, 0), "cr, fees 2");
-    assert_eq!(cost_unit(0, 288), "cr, buy 288");
-    assert_eq!(cost_unit(210, 288), "cr, fees 210, buy 288");
-    assert_eq!(cost_unit(0, 0), "cr");
-}
-
-#[test]
-fn a_zero_cost_stays_neutral_while_a_gate_other_than_credits_refuses_craft() {
-    let mut world = World::new();
-    let tone = |world: &mut World, cost, actionable| {
-        let entity = world.spawn(cost_value(cost, actionable)).id();
-        world.get::<ThemedText>(entity).map(|themed| themed.color)
+    let RecipePlanOutputType::Count(out) = &card.recipe.out else {
+        panic!("a craft has a counted output")
     };
-    assert_eq!(
-        tone(&mut world, Some((0, 0)), false),
-        Some(UiColorType::Text)
-    );
-    assert_eq!(
-        tone(&mut world, Some((2, 0)), false),
-        Some(UiColorType::Danger)
-    );
-    assert_eq!(
-        tone(&mut world, Some((2, 0)), true),
-        Some(UiColorType::Text)
-    );
+    assert_eq!((card.recipe.needs[0].need, out.need), (1, 1));
 }
 
 /// A ship recipe: 1 iron plate makes 1 hull plate in 4 s.
@@ -1286,7 +1255,6 @@ fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
         },
         load_g: (0, 400_000),
         free_g: 400_000,
-        trades: false,
     }
 }
 

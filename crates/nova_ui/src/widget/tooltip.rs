@@ -23,10 +23,8 @@ use bevy::{
 
 use super::{
     metrics::{GAP, GAP_S},
-    recipe::recipe_hover,
-    recipe_plan, spawn_item_head, text, text_toned, value_unit_toned, ItemHeadSpec,
-    RecipeChainStep, RecipePlanStep, TextRole, ThemedRadius, ThemedRoleBorder, UiPaintType,
-    TABLE_ICON_PX,
+    recipe_plan, spawn_item_head, text, text_toned, value_unit_toned, ItemHeadSpec, RecipePlanStep,
+    TextRole, ThemedRadius, ThemedRoleBorder, UiPaintType, TABLE_ICON_PX,
 };
 use crate::{
     layer::TOOLTIP_Z,
@@ -63,16 +61,7 @@ pub struct TooltipBlock {
     /// The rows under the heading.
     pub rows: Vec<TooltipRow>,
     /// The recipe under the rows.
-    pub recipe: Option<TooltipRecipeType>,
-}
-
-/// The renderer and data for a tooltip's recipe.
-#[derive(Clone, Debug, PartialEq)]
-pub enum TooltipRecipeType {
-    /// A framed recipe with tiles.
-    Tiles(RecipeChainStep),
-    /// An authored operation without live stock or pricing.
-    Authored(RecipePlanStep),
+    pub recipe: Option<RecipePlanStep>,
 }
 
 /// One row of a [`TooltipBlock`]: a label, its value and a note.
@@ -365,14 +354,7 @@ fn spawn_card_block(panel: &mut ChildSpawnerCommands, block: &TooltipBlock) {
                     margin: UiRect::vertical(px(GAP_S)),
                     ..default()
                 });
-                match recipe {
-                    TooltipRecipeType::Tiles(step) => {
-                        row.with_child(recipe_hover(step.clone()));
-                    }
-                    TooltipRecipeType::Authored(step) => {
-                        row.with_child(recipe_plan(vec![step.clone()]));
-                    }
-                }
+                row.with_child(recipe_plan(vec![recipe.clone()]));
             }
         });
 }

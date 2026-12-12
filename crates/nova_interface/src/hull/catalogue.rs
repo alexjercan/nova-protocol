@@ -22,31 +22,10 @@
 //!
 //! 1. its name and type, with its Preparation chip at the right end;
 //! 2. its turning 3D preview and its Size, Mass, Armor and Sockets;
-//! 3. the action slot, one line of a price and one verb by Preparation:
-//!    Place for Ready, Buy and Queued, Craft for Craft and for Unavailable
-//!    with a short recipe part. Unavailable with every part covered has a
-//!    price that cannot be paid: Place, tagged `PRICE`. A part above the
-//!    site's tier shows Place only, tagged `NEEDS T2 REFIT` or
-//!    `NEEDS T3 REFIT`. A Craft refused for a full hold is tagged `CARGO`,
-//!    for fees the station balance cannot take `PRICE`. Place's price is red
-//!    while the ship cannot pay it. Craft's is the fees and purchases of what
-//!    it queues: red while Craft is refused and it is above 0, `-` while a
-//!    unit is short, absent where Craft charges nothing. Under Craft, the
-//!    Total time of what it queues, while its plan has one;
-//! 4. the section's recipe card, with no side labels: each recipe part as
-//!    `xN`, in the danger tone while the hold and the station's stock
-//!    together fall short. While Place buys parts, each tile it buys from
-//!    takes the amber frame;
-//! 5. for Buy, the Raw table of the recipe parts: what the hold gives under
-//!    Storage, what Place buys under Buy, headed by the Credits row of the
-//!    whole Place price: the recipe's credits and each bought part at its
-//!    reference price, split by the ship's balance into Buy and a red
-//!    Missing ([`spawn_steps_and_raw`]). Where the slot holds Craft,
-//!    Craft: the step chain and the Raw table of the missing parts' plan
-//!    alone ([`PartsBuild::rows`]). Nothing the hold has, Place buys or the
-//!    queue owes is in them. While no valid plan exists, they show what the
-//!    planner would take, with the units nothing covers as Missing, and
-//!    Craft is disabled.
+//! 3. the authored Recipe and Place on its title row, with the live place
+//!    quote where one is known;
+//! 4. a separate Craft title and verb when parts must be made, with only
+//!    its accepted purchases and steps or the refusal that prevents them.
 //!
 //! The preview turns on its own until the player drags it with the right
 //! button over it; the part's sockets draw on it.
@@ -81,7 +60,8 @@
 //!
 //! Touch this module when changing what the catalogue lists or shows.
 //!
-//! [`PartsBuild::rows`]: crate::craft::PartsBuild::rows
+
+use std::collections::BTreeMap;
 
 use bevy::{
     app::Propagate, camera::visibility::RenderLayers, ecs::change_detection::Tick,
@@ -103,18 +83,18 @@ use nova_ui::{
 use super::{
     app::{spawn_hull_view_switch, HullCataloguePage, HullScrollMarker},
     panel::{mass_text, size_text, MASS_UNIT},
-    rebuild::{StationSite, StationSiteType},
+    rebuild::{parts_refusal_reason, StationSite, StationSiteType},
     scene::{HullCameraMarker, HullRuntime, HullViewType},
 };
 use crate::{
     craft::{
-        cost_value, over_job_panel, parts_build, place_raw, player_site, queue_pending_g,
-        queue_view, section_parts_build, side_column, side_panel, spawn_job_head, spawn_job_panel,
-        spawn_steps, spawn_steps_and_raw, CraftAskType, CraftSite, CraftStartCommand, PartsPlanKey,
-        PartsRefusalType, PartsRowsView, PlayerCraftQuery, QueueView, RawView,
+        over_job_panel, parts_build, player_site, queue_output_units, queue_pending_g, queue_view,
+        recipe_credit, section_parts_build, side_column, side_panel, spawn_job_head,
+        spawn_job_panel, spawn_parts_plan, spawn_steps, CraftAskType, CraftSite, CraftStartCommand,
+        PartsPlanKey, PartsPlanView, PartsRefusalType, PlayerCraftQuery, QueueView,
     },
     icons::{InterfaceIcons, SectionIconType},
-    inventory::{duration_text, InventoryShips},
+    inventory::InventoryShips,
     pane::{gated_verb, InterfacePaneType},
     terminal::NovaOsAppInput,
     viewer::{orbit_eye, OrbitGesture},
@@ -142,8 +122,7 @@ const PRICE_COLUMN: usize = 5;
 pub const HULL_PART_PREFIX: &str = "HullPart-";
 /// The prefix of a filter option's name: `ShipPartFilter-<label>`.
 pub const HULL_PART_FILTER_PREFIX: &str = "HullPartFilter-";
-/// The name of the detail panel's recipe area, for driven runs: the section's
-/// recipe card, then Buy's Raw table or the Craft block.
+/// The name of the detail panel's recipe and craft area, for driven runs.
 pub const HULL_CRAFT_CARD: &str = "HullCraftCard";
 /// The name of the detail panel's price, for driven runs: Place's, or what
 /// Craft charges.
@@ -267,9 +246,10 @@ pub(crate) struct PartRow {
     /// The part's tier, while it is above what the site fits: the row is
     /// then Unavailable and Place is tagged with it.
     pub(crate) above_tier: Option<CraftTierType>,
-    /// Each recipe item: its id, name, category, count, and whether the hold
-    /// and the station's stock together have fewer.
-    pub(crate) needs: Vec<(ItemDesignId, String, ItemCategoryType, u32, bool)>,
+    /// Credits in the authored section recipe, before purchases or waivers.
+    credits: u32,
+    /// Recipe item id, name, category, count, own and station stock.
+    needs: Vec<(ItemDesignId, String, ItemCategoryType, u32, u32, u32)>,
     /// What Place takes from the hold and buys from the station's stock;
     /// `None` while [`plan_recipe_payment`] refuses even an unbounded
     /// balance, or the part is above the site's tier. Only Buy buys any
@@ -335,6 +315,7 @@ pub(crate) fn part_row(
         short: price_cr.is_some_and(|price| price > u64::from(own_cr)),
         preparation,
         above_tier: None,
+        credits: recipe.credits,
         needs: recipe
             .parts
             .iter()
@@ -345,7 +326,8 @@ pub(crate) fn part_row(
                     design.name.clone(),
                     design.category,
                     count,
-                    own.count(item) + stock.count(item) < count,
+                    own.count(item),
+                    stock.count(item),
                 )
             })
             .collect(),
@@ -359,6 +341,7 @@ pub(crate) fn section_card(
     section: &SectionConfig,
     items: &GameItems,
     icons: &InterfaceIcons,
+    ship: Option<&CraftSite>,
 ) -> TooltipCard {
     let base = &section.base;
     let family = SectionIconType::of(section.kind.class());
@@ -381,9 +364,16 @@ pub(crate) fn section_card(
         },
         blocks: vec![TooltipBlock {
             title: "Recipe".to_string(),
-            recipe: Some(TooltipRecipeType::Tiles(RecipeChainStep {
-                needs: base
-                    .build
+            tag: if ship.is_some() {
+                "Ship hold".to_string()
+            } else {
+                String::new()
+            },
+            recipe: Some(section_recipe(
+                &base.name,
+                family,
+                base.build.credits,
+                base.build
                     .parts
                     .iter()
                     .map(|(item, &count)| {
@@ -392,16 +382,34 @@ pub(crate) fn section_card(
                             &design.name,
                             design.category,
                             count,
-                            RecipeTallyType::Count,
+                            ship.map_or(RecipeTallyType::Count, |site| {
+                                RecipeTallyType::Have(site.held(item))
+                            }),
                         )
                     })
                     .collect(),
-                over: String::new(),
-                out: RecipeOut::count(&base.name, icons.section(family), family.color(), 1),
-            })),
+                icons,
+            )),
             ..default()
         }],
     }
+}
+
+/// An authored section operation (Place, Rebuild or a blueprint hover).
+pub(super) fn section_recipe(
+    name: &str,
+    family: SectionIconType,
+    credits: u32,
+    needs: Vec<RecipeNeed>,
+    icons: &InterfaceIcons,
+) -> RecipePlanStep {
+    let mut recipe = RecipePlanStep::counted(
+        needs,
+        String::new(),
+        RecipeNeed::count(name, icons.section(family), family.color(), 1),
+    );
+    recipe.credit = recipe_credit(u64::from(credits), icons);
+    recipe
 }
 
 /// The sort key of `row` in `column`: a figure column sorts by its figure,
@@ -613,9 +621,8 @@ pub(crate) struct HullJobRows(Option<Option<QueueView>>);
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct DetailView {
     row: PartRow,
-    /// Buy's Raw table of what Place takes and buys ([`place_raw`]); `None`
-    /// for every other Preparation.
-    place_raw: Option<RawView>,
+    /// Queued and craftable units for each missing part.
+    cover: BTreeMap<ItemDesignId, (u32, u32)>,
     /// `None` with no craft site or while the part may not be fitted at the
     /// Refit site.
     build: Option<BuildView>,
@@ -625,12 +632,7 @@ pub(crate) struct DetailView {
 /// its gate.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct BuildView {
-    /// The step chain, the Raw table and the totals of the parts the hold,
-    /// the station's stock and the queue miss; `None` while none is missing.
-    missing: Option<PartsRowsView>,
-    /// Why Craft is refused; `None` while it is ready or nothing is
-    /// missing. A Cost above 0 is red while it is `Some`.
-    refusal: Option<PartsRefusalType>,
+    plan: PartsPlanView,
     gate: VerbGate,
 }
 
@@ -897,24 +899,16 @@ pub(crate) fn update_hull_catalogue(
     let detail = picked
         .and_then(|id| rows.into_iter().find(|row| row.id == id))
         .map(|row| {
-            let build = build_view(
+            let (cover, build) = build_view(
                 (&recipes, &sections),
-                &row.id,
+                &row,
                 &site,
                 &ships,
                 &q_player,
                 (&craft, queue),
+                &icons,
             );
-            let place_raw = row
-                .payment
-                .as_ref()
-                .filter(|_| row.preparation == PartPreparationType::Buy)
-                .map(|payment| place_raw(payment, items, &craft));
-            DetailView {
-                row,
-                place_raw,
-                build,
-            }
+            DetailView { row, cover, build }
         });
     for (entity, mut drawn) in &mut q_detail {
         if drawn.0 == detail {
@@ -961,46 +955,74 @@ pub(crate) fn update_hull_catalogue(
     }
 }
 
-/// The Craft plan of the part `prototype` at the player's craft site: the
-/// plan of its missing parts alone ([`PartsBuild::rows`]), Craft's refusal
-/// and gate, Ready while [`PartsBuild::plan`] would queue and tagged for a
-/// full hold or a fee overflow, at the player's craft `site` with its
-/// `queue`. `None` while `prototype` may not be fitted at the Refit site.
-///
-/// [`PartsBuild::rows`]: crate::craft::PartsBuild::rows
-/// [`PartsBuild::plan`]: crate::craft::PartsBuild::plan
+/// Read the same multi-ask plan as the Hull Craft command. If the command
+/// cannot queue it, show why, never the steps of a diagnostic plan.
 fn build_view(
     (recipes, sections): (&GameRecipes, &GameSections),
-    prototype: &str,
+    row: &PartRow,
     place: &StationSite,
     ships: &InventoryShips,
     q_player: &PlayerCraftQuery,
     (site, queue): (&CraftSite, Option<&ShipCraftQueue>),
-) -> Option<BuildView> {
+    icons: &InterfaceIcons,
+) -> (BTreeMap<ItemDesignId, (u32, u32)>, Option<BuildView>) {
+    if row.above_tier.is_some()
+        || !row
+            .needs
+            .iter()
+            .any(|need| need.4.saturating_add(need.5) < need.3)
+    {
+        return (BTreeMap::new(), None);
+    }
     let items = ships.items();
-    let parts = section_parts_build(recipes, sections, prototype, ships, q_player, place, site)?;
-    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
-    let refusal = parts
-        .wants()
-        .then(|| parts.plan(recipes, items, site, pending_g).err())
-        .flatten();
-    // A refusal the card shows no other cause for tags Craft. A short part or
-    // a red Cost shows the rest, but `BadBatches`, which has no tag word and
-    // is only logged.
-    let gate = match &refusal {
-        Some(PartsRefusalType::HoldFull { .. }) => VerbGate::Tagged("CARGO"),
-        Some(PartsRefusalType::Planner(CraftRefusalType::CreditOverflow)) => {
-            VerbGate::Tagged("PRICE")
-        }
-        Some(_) => VerbGate::Disabled,
-        None if parts.wants() => VerbGate::Ready,
-        None => VerbGate::Disabled,
+    let Some(parts) = section_parts_build(recipes, sections, &row.id, ships, q_player, place, site)
+    else {
+        return (BTreeMap::new(), None);
     };
-    Some(BuildView {
-        missing: parts.rows(recipes, items, site),
-        refusal,
-        gate,
-    })
+    let pending_g = queue.map_or(0, |queue| queue_pending_g(queue, recipes, items));
+    let plan = parts
+        .wants()
+        .then(|| parts.plan(recipes, items, site, pending_g));
+    let cover = row
+        .needs
+        .iter()
+        .map(|(item, _, _, need, own, stock)| {
+            let short = need.saturating_sub(*own).saturating_sub(*stock);
+            let queued = queue
+                .map_or(0, |queue| queue_output_units(queue, recipes, item))
+                .min(short);
+            let craft = if matches!(plan, Some(Ok(_))) {
+                parts.units(item).0.min(short - queued)
+            } else {
+                0
+            };
+            (item.clone(), (queued, craft))
+        })
+        .collect();
+    let build = plan.map(|plan| match plan {
+        Ok(plan) => BuildView {
+            plan: PartsPlanView::ready(&plan, recipes, items, site, icons),
+            gate: VerbGate::Ready,
+        },
+        Err(refusal) => {
+            let gate = match &refusal {
+                PartsRefusalType::HoldFull { .. } => VerbGate::Tagged("CARGO"),
+                PartsRefusalType::Planner(CraftRefusalType::CreditOverflow) => {
+                    VerbGate::Tagged("PRICE")
+                }
+                PartsRefusalType::Planner(CraftRefusalType::BadBatches) => {
+                    error!("Craft batch limit for section '{}'", row.id);
+                    VerbGate::Disabled
+                }
+                _ => VerbGate::Disabled,
+            };
+            BuildView {
+                plan: PartsPlanView::Refused(parts_refusal_reason(&refusal, items)),
+                gate,
+            }
+        }
+    });
+    (cover, build)
 }
 
 /// Spawn the list panel's head from `list`: the view switch, the Parts
@@ -1209,49 +1231,65 @@ fn spawn_part_detail(
                 text(row.sockets.to_string(), TextRole::Value),
             );
         });
-    let refusal = detail
-        .build
-        .as_ref()
-        .and_then(|build| build.refusal.as_ref());
-    if let Some(PartsRefusalType::Planner(CraftRefusalType::BadBatches)) = refusal {
-        // Lint and Load refuse a section recipe past the batch limit at
-        // every authored station tier; a station that researched part of a
-        // tier can still reach one.
-        error!(
-            "spawn_part_detail: the planner refuses the missing parts of '{}': {refusal:?}",
-            row.name
-        );
-    }
-    panel.spawn(block()).with_children(|slot| {
-        slot.spawn(pay_line()).with_children(|line| {
-            // Unavailable with every recipe part covered is a price Place
-            // cannot pay: nothing to craft.
-            let covered = !row.needs.iter().any(|need| need.4);
-            match row.preparation {
-                // Nothing is crafted for a part Place cannot fit here.
-                _ if row.above_tier.is_some() => spawn_place(line, row),
-                PartPreparationType::Ready
-                | PartPreparationType::Buy
-                | PartPreparationType::Queued => spawn_place(line, row),
-                PartPreparationType::Unavailable if covered => spawn_place(line, row),
-                PartPreparationType::Craft | PartPreparationType::Unavailable => {
-                    spawn_craft(line, detail.build.as_ref(), &row.id);
-                }
+    panel
+        .spawn((Name::new(HULL_CRAFT_CARD), block()))
+        .with_children(|area| {
+            spawn_block_header(area, "Recipe", "", |slot| spawn_place(slot, row));
+            let needs = row
+                .needs
+                .iter()
+                .map(|(item, name, category, need, own, stock)| {
+                    let (queued, craft) = detail.cover.get(item).copied().unwrap_or_default();
+                    let tally = if row.ready() {
+                        RecipeTallyType::Availability {
+                            total: *need,
+                            have: *own,
+                            buy: row
+                                .payment
+                                .as_ref()
+                                .and_then(|payment| payment.bought.get(item))
+                                .copied()
+                                .unwrap_or(0),
+                            craft: 0,
+                        }
+                    } else {
+                        RecipeTallyType::CountPending {
+                            have: own.saturating_add(*stock),
+                            queued,
+                            craft,
+                        }
+                    };
+                    icons.recipe_need(name, *category, *need, tally)
+                })
+                .collect();
+            area.spawn(recipe_plan(vec![section_recipe(
+                &row.name,
+                row.family,
+                row.credits,
+                needs,
+                icons,
+            )]));
+            if let Some(price) = row.price_cr {
+                let tone = if row.short {
+                    UiColorType::Danger
+                } else {
+                    UiColorType::Text
+                };
+                spawn_kv(
+                    area,
+                    "Place cost",
+                    (
+                        Name::new(HULL_PART_PRICE),
+                        value_unit_toned(cr_digits(price), "cr", tone),
+                    ),
+                );
+            }
+            if let Some(build) = &detail.build {
+                area.spawn(divider());
+                spawn_block_header(area, "Craft", "", |slot| spawn_craft(slot, build, &row.id));
+                spawn_parts_plan(area, &build.plan);
             }
         });
-        let missing = detail
-            .build
-            .as_ref()
-            .and_then(|build| build.missing.as_ref());
-        if let Some((secs, _)) = missing.and_then(|missing| missing.totals) {
-            spawn_kv(
-                slot,
-                "Total time",
-                text(duration_text(secs), TextRole::Value),
-            );
-        }
-    });
-    spawn_part_recipe(panel, detail, icons);
 }
 
 /// Spawn the price of `row`, then Place, ready while [`PartRow::ready`], which
@@ -1267,163 +1305,73 @@ fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow) {
         })
     } else if row.ready() {
         VerbGate::Ready
-    } else if matches!(row.preparation, PartPreparationType::Unavailable) {
+    } else if matches!(row.preparation, PartPreparationType::Unavailable)
+        && row
+            .needs
+            .iter()
+            .all(|need| need.4.saturating_add(need.5) >= need.3)
+    {
         VerbGate::Tagged("PRICE")
     } else {
         VerbGate::Disabled
     };
-    let (figure, unit, tone) = match row.price_cr {
-        Some(price) if row.short => (cr_digits(price), "cr", UiColorType::Danger),
-        Some(price) => (cr_digits(price), "cr", UiColorType::Text),
-        None => ("-".to_string(), "", UiColorType::TextSecondary),
-    };
-    line.spawn((
-        Name::new(HULL_PART_PRICE),
-        value_unit_toned(figure, unit, tone),
-    ));
     let id = row.id.clone();
-    line.spawn(pay_verbs()).with_children(|verbs| {
-        gated_verb(
-            verbs,
-            "HullPlace".to_string(),
-            ButtonSpec::control("Place").primary(),
-            gate,
-        )
-        .observe(
-            move |activate: On<Activate>,
-                  q_gate: Query<&VerbGate>,
-                  mut held: ResMut<HeldPart>,
-                  mut runtime: ResMut<HullRuntime>,
-                  bank: Option<Res<SoundBank<UiSfx>>>,
-                  mut commands: Commands| {
-                if q_gate
-                    .get(activate.entity)
-                    .is_ok_and(|gate| *gate != VerbGate::Ready)
-                {
-                    play_menu_deny(&mut commands, bank.as_deref());
-                    return;
-                }
-                held.0 = Some(id.clone());
-                runtime.view = HullViewType::Sections;
-                play_menu_select(&mut commands, bank.as_deref());
-            },
-        );
-    });
+    gated_verb(
+        line,
+        "HullPlace".to_string(),
+        ButtonSpec::control("Place").primary(),
+        gate,
+    )
+    .observe(
+        move |activate: On<Activate>,
+              q_gate: Query<&VerbGate>,
+              mut held: ResMut<HeldPart>,
+              mut runtime: ResMut<HullRuntime>,
+              bank: Option<Res<SoundBank<UiSfx>>>,
+              mut commands: Commands| {
+            if q_gate
+                .get(activate.entity)
+                .is_ok_and(|gate| *gate != VerbGate::Ready)
+            {
+                play_menu_deny(&mut commands, bank.as_deref());
+                return;
+            }
+            held.0 = Some(id.clone());
+            runtime.view = HullViewType::Sections;
+            play_menu_select(&mut commands, bank.as_deref());
+        },
+    );
 }
 
-/// Spawn what Craft charges, then Craft, the Craft panel's button, under the
-/// gate of `build`, which writes a [`CraftStartCommand`] for the parts of
-/// `prototype`.
-fn spawn_craft(line: &mut ChildSpawnerCommands, build: Option<&BuildView>, prototype: &str) {
-    let missing = build.and_then(|build| build.missing.as_ref());
-    // A plan that charges nothing has no price.
-    if missing.is_none_or(|missing| missing.raw.charges) {
-        line.spawn((
-            Name::new(HULL_PART_PRICE),
-            cost_value(
-                missing.and_then(|missing| missing.totals?.1),
-                build.is_some_and(|build| build.refusal.is_none()),
-            ),
-        ));
-    }
-    let gate = build.map_or(VerbGate::Disabled, |build| build.gate.clone());
+/// Craft writes the existing request for the missing parts, not the section.
+fn spawn_craft(line: &mut ChildSpawnerCommands, build: &BuildView, prototype: &str) {
     let prototype = prototype.to_string();
-    // The craft start plays the outcome cue; a press on a gate that is not
-    // ready buzzes here.
-    line.spawn(pay_verbs()).with_children(|verbs| {
-        gated_verb(
-            verbs,
-            HULL_CRAFT.to_string(),
-            ButtonSpec::control("Craft").primary(),
-            gate,
-        )
-        .observe(
-            move |activate: On<Activate>,
-                  q_gate: Query<&VerbGate>,
-                  mut starts: MessageWriter<CraftStartCommand>,
-                  bank: Option<Res<SoundBank<UiSfx>>>,
-                  mut commands: Commands| {
-                if q_gate
-                    .get(activate.entity)
-                    .is_ok_and(|gate| *gate != VerbGate::Ready)
-                {
-                    play_menu_deny(&mut commands, bank.as_deref());
-                    return;
-                }
-                starts.write(CraftStartCommand {
-                    ask: CraftAskType::SectionParts {
-                        prototype: prototype.clone(),
-                    },
-                });
-            },
-        );
-    });
-}
-
-/// Spawn the recipe area of `detail`: the section's recipe card, with the
-/// bought tag on each part Place buys; then Buy's Raw table, or the Craft
-/// block with the step chain and the Raw table of the missing parts.
-fn spawn_part_recipe(
-    panel: &mut ChildSpawnerCommands,
-    detail: &DetailView,
-    icons: &InterfaceIcons,
-) {
-    let row = &detail.row;
-    panel
-        .spawn((
-            Name::new(HULL_CRAFT_CARD),
-            Node {
-                flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(metrics::GAP),
-                flex_shrink: 0.0,
-                ..default()
-            },
-        ))
-        .with_children(|area| {
-            area.spawn(recipe_card(RecipeSpec {
-                needs: row
-                    .needs
-                    .iter()
-                    .map(|(item, name, category, need, short)| {
-                        let tally = if *short {
-                            RecipeTallyType::CountShort
-                        } else {
-                            RecipeTallyType::Count
-                        };
-                        RecipeNeed {
-                            bought: row
-                                .payment
-                                .as_ref()
-                                .is_some_and(|payment| payment.bought.contains_key(item)),
-                            ..icons.recipe_need(name, *category, *need, tally)
-                        }
-                    })
-                    .collect(),
-                over: String::new(),
-                under: String::new(),
-                progress: None,
-                out_label: None,
-                outs: vec![RecipeOut::count(
-                    &row.name,
-                    icons.section(row.family),
-                    row.family.color(),
-                    1,
-                )],
-            }));
-            if let Some(raw) = &detail.place_raw {
-                spawn_steps_and_raw(area, &[], Some(raw), icons);
+    gated_verb(
+        line,
+        HULL_CRAFT.to_string(),
+        ButtonSpec::control("Craft").primary(),
+        build.gate.clone(),
+    )
+    .observe(
+        move |activate: On<Activate>,
+              q_gate: Query<&VerbGate>,
+              mut starts: MessageWriter<CraftStartCommand>,
+              bank: Option<Res<SoundBank<UiSfx>>>,
+              mut commands: Commands| {
+            if q_gate
+                .get(activate.entity)
+                .is_ok_and(|gate| *gate != VerbGate::Ready)
+            {
+                play_menu_deny(&mut commands, bank.as_deref());
+                return;
             }
-            let missing = detail
-                .build
-                .as_ref()
-                .and_then(|build| build.missing.as_ref());
-            if let Some(missing) = missing {
-                area.spawn(block()).with_children(|craft| {
-                    craft.spawn(block_header("Craft", ""));
-                    spawn_steps_and_raw(craft, &missing.chain, Some(&missing.raw), icons);
-                });
-            }
-        });
+            starts.write(CraftStartCommand {
+                ask: CraftAskType::SectionParts {
+                    prototype: prototype.clone(),
+                },
+            });
+        },
+    );
 }
 
 /// Keep the picked part's 3D preview while the Catalogue view shows: a
@@ -1753,21 +1701,24 @@ mod tests {
                     "Capacitor".to_string(),
                     items.design(&"Capacitor".into()).category,
                     1,
-                    false
+                    1,
+                    0
                 ),
                 (
                     "Composite".into(),
                     "Composite".to_string(),
                     items.design(&"Composite".into()).category,
                     1,
-                    false
+                    0,
+                    3
                 ),
                 (
                     "Panel".into(),
                     "Panel".to_string(),
                     items.design(&"Panel".into()).category,
                     2,
-                    false
+                    2,
+                    0
                 ),
             ]
         );

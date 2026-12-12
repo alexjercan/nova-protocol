@@ -85,14 +85,12 @@ pub mod prelude {
     pub use super::{
         craft_cancel_name, craft_row_name, craft_step_name, CraftAskType, CraftRuntime,
         CraftStartCommand, CRAFT_BATCHES, CRAFT_BUTTON, CRAFT_CHAIN, CRAFT_COST, CRAFT_DONE_IN,
-        CRAFT_MAX, CRAFT_PLAN, CRAFT_RAW, CRAFT_RECIPE, CRAFT_RECIPES, CRAFT_SLIDER,
+        CRAFT_MAX, CRAFT_PLAN, CRAFT_RECIPE, CRAFT_RECIPES, CRAFT_SLIDER,
     };
 }
 
 /// The name of the Recipes table.
 pub const CRAFT_RECIPES: &str = "CraftRecipes";
-/// The name of the Hull Raw table.
-pub const CRAFT_RAW: &str = "CraftRaw";
 /// The name of the Craft panel's scrolling plan.
 pub const CRAFT_PLAN: &str = "CraftPlan";
 /// The name of the Craft panel's step chain.
@@ -149,70 +147,6 @@ pub(crate) const JOB_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Px(80.0)),
     TableColumn::new("", ColumnWidthType::Px(CANCEL_COLUMN_PX)).end(),
 ];
-
-/// A Raw count column: its head word and its width in logical px.
-const fn raw_column(label: &'static str, px: f32) -> TableColumn {
-    TableColumn::new(label, ColumnWidthType::Px(px)).end()
-}
-
-/// The width of a Raw count column with a head of up to five glyphs. Each
-/// count column takes its head's width, so the Item column keeps room for a
-/// name such as `Iron plate` in the side column with every count shown.
-const RAW_SHORT_PX: f32 = 40.0;
-
-/// The width of a Raw count column with a seven-glyph head.
-const RAW_LONG_PX: f32 = 48.0;
-
-/// The width of the Buy column while a Credits Buy part of six or seven
-/// glyphs, such as `24,800`, stands in it.
-const RAW_BUY_WIDE_PX: f32 = 52.0;
-
-/// The Buy column, and the Buy column at [`RAW_BUY_WIDE_PX`].
-const RAW_BUY: TableColumn = raw_column("Buy", RAW_SHORT_PX);
-const RAW_BUY_WIDE: TableColumn = raw_column("Buy", RAW_BUY_WIDE_PX);
-
-/// The advance of one glyph of a Raw figure: the monospace face at body
-/// size.
-const RAW_GLYPH_PX: f32 = 6.0;
-
-/// What a count cell shows while its count is wider than its column and
-/// stands in full on the row's labeled line instead: a mark that is no
-/// figure, so no cut or rounded number reads as the count.
-const RAW_SPILLED: &str = "*";
-
-/// The most glyphs of a figure a fixed Raw `column` shows whole: its width
-/// less the cell's [`metrics::PAD_X`] at its end, at [`RAW_GLYPH_PX`] a
-/// glyph. A figure held at the column's end runs into the start padding,
-/// which the cell's clip still holds. A longer count stands on a line of
-/// the row's own instead; a longer Credits Buy part widens Buy to
-/// [`RAW_BUY_WIDE_PX`], or past that both Credits parts stand after the
-/// label, as they do for a Missing part wider than Missing.
-fn raw_glyphs(column: TableColumn) -> usize {
-    let ColumnWidthType::Px(width) = column.width else {
-        unreachable!("a Raw figure column has a fixed width");
-    };
-    ((width - metrics::PAD_X) / RAW_GLYPH_PX) as usize
-}
-
-/// The Raw table's columns, indexed by [`RawColumnsType::index`]: Ships
-/// while own ships are docked here; Buy while the docked partner trades, at
-/// [`RAW_BUY_WIDE_PX`] while the Credits Buy part needs it.
-const RAW_COLUMNS: [&[TableColumn]; 6] = {
-    const ITEM: TableColumn = TableColumn::new("Item", ColumnWidthType::Share(1.0));
-    const NEED: TableColumn = raw_column("Need", RAW_SHORT_PX);
-    const STORAGE: TableColumn = raw_column("Storage", RAW_LONG_PX);
-    const SHIPS: TableColumn = raw_column("Ships", RAW_SHORT_PX);
-    const CRAFT: TableColumn = raw_column("Craft", RAW_SHORT_PX);
-    const MISSING: TableColumn = raw_column("Missing", RAW_LONG_PX);
-    [
-        &[ITEM, NEED, STORAGE, CRAFT, MISSING],
-        &[ITEM, NEED, STORAGE, SHIPS, CRAFT, MISSING],
-        &[ITEM, NEED, STORAGE, CRAFT, RAW_BUY, MISSING],
-        &[ITEM, NEED, STORAGE, SHIPS, CRAFT, RAW_BUY, MISSING],
-        &[ITEM, NEED, STORAGE, CRAFT, RAW_BUY_WIDE, MISSING],
-        &[ITEM, NEED, STORAGE, SHIPS, CRAFT, RAW_BUY_WIDE, MISSING],
-    ]
-};
 
 /// The Craft list's and panel's state.
 #[derive(Resource, Debug)]
@@ -381,8 +315,7 @@ pub enum CraftAskType {
     },
 }
 
-/// One own stock a craft takes from: the Raw table's Storage column sums
-/// every one but [`CraftSourceType::Fleet`], its Ships column.
+/// One own stock a craft takes from on confirmation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum CraftSourceType {
     /// The player ship's hold, less what running repair jobs hold back.
@@ -394,37 +327,6 @@ pub(crate) enum CraftSourceType {
     /// The hold of an own ship docked at the same station, or the docked
     /// own ship itself.
     Fleet(Entity),
-}
-
-/// The optional columns the Raw table draws.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct RawColumnsType {
-    /// Own ships docked here are a source.
-    ships: bool,
-    /// The Buy column: a craft plan can buy while the docked partner trades;
-    /// [`place_raw`] always draws it.
-    buy: bool,
-}
-
-impl RawColumnsType {
-    /// The columns `site` needs.
-    fn of(site: &CraftSite) -> Self {
-        Self {
-            ships: site
-                .sources
-                .iter()
-                .any(|source| matches!(source, CraftSourceType::Fleet(_))),
-            buy: site.trades,
-        }
-    }
-
-    /// The index of these columns in [`RAW_COLUMNS`], the Buy column at
-    /// [`RAW_BUY_WIDE_PX`] when `wide_buy`.
-    fn index(self, wide_buy: bool) -> usize {
-        usize::from(self.ships)
-            | usize::from(self.buy && !wide_buy) << 1
-            | usize::from(self.buy && wide_buy) << 2
-    }
 }
 
 /// What the view's checks read off the player ship and where it is docked.
@@ -442,11 +344,20 @@ pub(crate) struct CraftSite {
     load_g: (u64, u64),
     /// The hold's free room, which a Cancel's refund must fit.
     free_g: u32,
-    /// The docked partner trades: the plan can buy from its market.
-    trades: bool,
 }
 
 impl CraftSite {
+    /// Free units in the controlled hull, excluding claims of repair jobs.
+    pub(crate) fn held(&self, item: &ItemDesignId) -> u32 {
+        self.sources
+            .iter()
+            .zip(&self.stocks.stocks)
+            .find_map(|(source, stock)| {
+                (*source == CraftSourceType::Ship).then(|| stock.get(item).copied().unwrap_or(0))
+            })
+            .expect("a craft site starts with the controlled hull's stock")
+    }
+
     /// The player owns the docked station, which takes no fee
     /// ([`CraftStationAt::owned`](nova_gameplay::prelude::CraftStationAt::owned)).
     fn owned(&self) -> bool {
@@ -527,52 +438,6 @@ pub(crate) struct ChainStepView {
     /// The output: name, category, units.
     out: (String, ItemCategoryType, u32),
     secs: u32,
-}
-
-/// One Raw row as drawn: where the units of one item come from. Each count
-/// is what the plan takes, not what a stock holds.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct RawRow {
-    name: String,
-    category: ItemCategoryType,
-    /// Units from the hull, the station's Storage and an owned station's
-    /// hold.
-    storage: u32,
-    /// Units from own ships docked here.
-    ships: u32,
-    made: u32,
-    bought: u32,
-    /// Units nothing covers, in the danger tone.
-    short: u32,
-}
-
-impl RawRow {
-    /// Every unit the row takes, from wherever it comes.
-    fn need(&self) -> u32 {
-        self.storage + self.ships + self.made + self.bought + self.short
-    }
-}
-
-/// The Raw table as drawn.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct RawView {
-    columns: RawColumnsType,
-    /// A craft plan's rows: each item the chain takes in craft order, each
-    /// item the craft asks for, then each uncraftable one. [`place_raw`]'s
-    /// rows: the recipe parts in id order, with no asked item.
-    rows: Vec<RawRow>,
-    /// What the action pays in all, as it charges it, for the Credits row: a
-    /// craft's Cost (its fees and buys, [`CraftPlan::fee_cr`] and
-    /// [`CraftPlan::buy_cr`]), Place's price ([`RecipePayment::price_cr`]).
-    /// `None` while a unit is short, so no partial sum reads as a price.
-    cost: Option<u64>,
-    /// The payer's balance the action checks: the Credits row splits `cost`
-    /// into the part it covers, under Buy, and the rest, under Missing.
-    balance_cr: u64,
-    /// The action can charge credits: Place always, a craft while
-    /// [`charges`] holds. The Credits row and the Cost show only then, so a
-    /// free ship-mode craft shows neither, docked or not.
-    pub(crate) charges: bool,
 }
 
 /// The Craft panel as drawn; its amount and gate are written in place.
@@ -786,22 +651,29 @@ fn inputs_of(
         .collect()
 }
 
-/// A hover's block for `recipe`: its tier, and what one batch takes and
-/// makes. It asks no plan, so it reads the same at every site.
+/// The authored batch in a hover. Only the caller knows which stocks apply.
 pub(crate) fn recipe_block(
     recipe: &RecipeDesign,
     items: &GameItems,
     icons: &InterfaceIcons,
+    availability: &[RecipeTallyType],
 ) -> TooltipBlock {
+    let mut row = authored_recipe(recipe, items, icons, availability);
+    row.credit = recipe_credit(u64::from(recipe.station_fee_cr), icons);
     TooltipBlock {
         title: "Recipe".to_string(),
         tag: recipe.tier.tag().to_string(),
-        recipe: Some(TooltipRecipeType::Tiles(step_tiles(
-            &chain_step(recipe, items, 1),
-            icons,
-        ))),
+        recipe: Some(row),
         ..default()
     }
+}
+
+/// The credit input of a compact recipe, absent for a free operation.
+pub(crate) fn recipe_credit(credits: u64, icons: &InterfaceIcons) -> Option<RecipePlanCredit> {
+    (credits > 0).then(|| RecipePlanCredit {
+        icon: icons.credit(),
+        figure: cr_digits(credits),
+    })
 }
 
 /// The Craft row of `recipe`, which can run `most` batches now.
@@ -823,12 +695,7 @@ fn recipe_row(
             icons,
             vec![TooltipBlock {
                 title: "Recipe".to_string(),
-                recipe: Some(TooltipRecipeType::Authored(authored_recipe(
-                    recipe,
-                    items,
-                    icons,
-                    availability,
-                ))),
+                recipe: Some(authored_recipe(recipe, items, icons, availability)),
                 ..default()
             }],
         ),
@@ -861,7 +728,7 @@ fn authored_recipe(
 
 /// The selected batch count colours the authored inputs without scaling the
 /// recipe row. Use the planner's ask-local sources, not merged chain counts.
-fn ingredient_availability(
+pub(crate) fn ingredient_availability(
     recipes: &GameRecipes,
     recipe: &RecipeDesign,
     items: &GameItems,
@@ -1221,17 +1088,86 @@ pub(crate) enum PartsRefusalType {
     HoldFull { need_g: u64, capacity_g: u64 },
 }
 
-/// The step chain, the Raw table and the totals of what the catalogue's
-/// Craft would queue for a section's missing parts, as [`PartsBuild::rows`]
-/// builds them.
+/// What Hull can queue now, or the real refusal without a hypothetical chain.
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct PartsRowsView {
-    pub(crate) chain: Vec<ChainStepView>,
-    pub(crate) raw: RawView,
-    /// The plan's game seconds, and its fees and buys while it prices every
-    /// unit (no input short, no part uncraftable); `None` while no plan of
-    /// the craftable parts can be made, even one short of inputs.
-    pub(crate) totals: Option<(f32, Option<(u64, u64)>)>,
+pub(crate) enum PartsPlanView {
+    Ready {
+        steps: Vec<RecipePlanStep>,
+        secs: f32,
+        cost: u64,
+    },
+    Refused(String),
+}
+
+impl PartsPlanView {
+    /// Present only the purchases and steps of the accepted transaction.
+    pub(crate) fn ready(
+        plan: &CraftPlan,
+        recipes: &GameRecipes,
+        items: &GameItems,
+        site: &CraftSite,
+        icons: &InterfaceIcons,
+    ) -> Self {
+        let buys = plan
+            .takes
+            .iter()
+            .filter(|take| take.bought > 0)
+            .map(|take| {
+                let item = items.design(&take.item);
+                let mut row = RecipePlanStep::counted(
+                    vec![],
+                    String::new(),
+                    icons.recipe_need(
+                        &item.name,
+                        item.category,
+                        take.bought,
+                        RecipeTallyType::Count,
+                    ),
+                );
+                row.credit = recipe_credit(take.bought_cr, icons);
+                row
+            });
+        let steps = plan.steps.iter().map(|step| {
+            let recipe = recipes.design(&step.recipe);
+            let mut row = plan_step(&chain_step(recipe, items, step.batches), icons);
+            let fee = u64::from(recipe.fee_in(step.mode, site.owned())) * u64::from(step.batches);
+            row.credit = recipe_credit(fee, icons);
+            row
+        });
+        Self::Ready {
+            steps: buys.chain(steps).collect(),
+            secs: plan.secs,
+            cost: plan.cost_cr(),
+        }
+    }
+}
+
+/// Render a Hull plan's totals and the same compact rows as Inventory Craft.
+pub(crate) fn spawn_parts_plan(area: &mut ChildSpawnerCommands, plan: &PartsPlanView) {
+    let (time, cost) = match plan {
+        PartsPlanView::Ready { secs, cost, .. } => {
+            (duration_text(*secs), format!("{} cr", cr_digits(*cost)))
+        }
+        PartsPlanView::Refused(_) => ("-".to_string(), "-".to_string()),
+    };
+    spawn_kv(area, "Total time", text(time, TextRole::Value));
+    spawn_kv(
+        area,
+        "Total cost",
+        (Name::new("HullCraftCost"), text(cost, TextRole::Value)),
+    );
+    match plan {
+        PartsPlanView::Ready { steps, .. } => {
+            area.spawn((Name::new(CRAFT_CHAIN), recipe_plan(steps.clone())));
+        }
+        PartsPlanView::Refused(reason) => {
+            area.spawn(text_toned(
+                reason.clone(),
+                TextRole::Body,
+                UiColorType::Danger,
+            ));
+        }
+    }
 }
 
 impl PartsBuild<'_> {
@@ -1292,69 +1228,6 @@ impl PartsBuild<'_> {
         }
         Ok(plan)
     }
-
-    /// The step chain and the Raw table of the missing parts alone, from the
-    /// plan [`Self::plan`] makes, or, while [`plan_craft`] refuses, from
-    /// what [`plan_craft_short`] plans with the units nothing covers, as
-    /// the Craft panel shows a refused craft. Each missing part no recipe
-    /// here makes follows as a Raw row of Missing units. Nothing held,
-    /// bought for Place or owed by the queue counts. `None` while nothing is
-    /// to build, or while no plan at all can be made, so no empty Raw table
-    /// shows.
-    pub(crate) fn rows(
-        &self,
-        recipes: &GameRecipes,
-        items: &GameItems,
-        site: &CraftSite,
-    ) -> Option<PartsRowsView> {
-        if !self.wants() {
-            return None;
-        }
-        let plan = (!self.asks.is_empty())
-            .then(|| {
-                plan_craft(recipes, &self.asks, &self.stocks)
-                    .or_else(|_| plan_craft_short(recipes, &self.asks, &self.stocks))
-                    .ok()
-            })
-            .flatten();
-        let (chain, mut raw, totals) = match &plan {
-            Some(plan) => {
-                let (chain, mut raw) = plan_rows(plan, &self.asks, recipes, items, site);
-                let cost = (self.uncraftable.is_empty() && priced(plan))
-                    .then_some((plan.fee_cr, plan.buy_cr));
-                raw.cost = cost.map(|(fee_cr, buy_cr)| fee_cr + buy_cr);
-                (chain, raw, Some((plan.secs, cost)))
-            }
-            None => (
-                Vec::new(),
-                RawView {
-                    columns: RawColumnsType::of(site),
-                    rows: Vec::new(),
-                    cost: None,
-                    balance_cr: u64::from(self.stocks.own_cr),
-                    charges: false,
-                },
-                None,
-            ),
-        };
-        raw.rows
-            .extend(self.uncraftable.iter().map(|(item, count)| {
-                let design = items.design(item);
-                RawRow {
-                    name: design.name.clone(),
-                    category: design.category,
-                    storage: 0,
-                    ships: 0,
-                    made: 0,
-                    bought: 0,
-                    short: *count,
-                }
-            }));
-        if chain.is_empty() && raw.rows.is_empty() {
-            return None;
-        }
-        Some(PartsRowsView { chain, raw, totals })
-    }
 }
 
 /// Every value [`parts_build`] and [`PartsBuild::plan`] read off a craft
@@ -1365,9 +1238,7 @@ impl PartsBuild<'_> {
 /// station's recipes, tier and ownership (fees), both balances, the hold's
 /// load and capacity, and each queue step's recipe and unmade output past
 /// what it owes the steps it feeds. A step's elapsed time is left out: no
-/// plan reads it. The partner's trade flag is left out too: only
-/// [`PartsBuild::rows`] reads it, for its Raw columns, so a key that also
-/// covers the rows must add it.
+/// plan reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PartsPlanKey {
     ship: Entity,
@@ -1396,152 +1267,6 @@ impl CraftSite {
             }),
         }
     }
-}
-
-/// The Raw table of what Place takes and buys by `payment` for `recipe` at
-/// `site`: one row per part, in id order, with the units from the ship's
-/// hold under Storage, the units from the station's stock under Buy, and
-/// Place's whole price, the recipe's credits and the bought units, as the
-/// Credits row's quote. The Buy column shows whether or not the docked partner
-/// trades, as Place buys from its stock.
-pub(crate) fn place_raw(payment: &RecipePayment, items: &GameItems, site: &CraftSite) -> RawView {
-    let parts: BTreeSet<&ItemDesignId> = payment
-        .from_hold
-        .keys()
-        .chain(payment.bought.keys())
-        .collect();
-    let units = |taken: &std::collections::BTreeMap<ItemDesignId, u32>, item: &ItemDesignId| {
-        taken.get(item).copied().unwrap_or(0)
-    };
-    RawView {
-        columns: RawColumnsType {
-            buy: true,
-            ..RawColumnsType::of(site)
-        },
-        rows: parts
-            .into_iter()
-            .map(|item| {
-                let design = items.design(item);
-                RawRow {
-                    name: design.name.clone(),
-                    category: design.category,
-                    storage: units(&payment.from_hold, item),
-                    ships: 0,
-                    made: 0,
-                    bought: units(&payment.bought, item),
-                    short: 0,
-                }
-            })
-            .collect(),
-        cost: Some(u64::from(payment.price_cr)),
-        balance_cr: u64::from(site.stocks.own_cr),
-        charges: true,
-    }
-}
-
-/// `plan` prices every unit it takes: no input is short.
-fn priced(plan: &CraftPlan) -> bool {
-    plan.takes.iter().all(|take| take.short == 0)
-}
-
-/// `plan` can charge credits: a step runs at the station, which takes its
-/// fee or waives it to 0, or the plan buys from the market. A plan of ship
-/// steps that buys nothing is free, docked or not.
-fn charges(plan: &CraftPlan) -> bool {
-    plan.takes.iter().any(|take| take.bought > 0)
-        || plan
-            .steps
-            .iter()
-            .any(|step| step.mode == CraftModeType::Station)
-}
-
-/// The items of `plan` in craft order: each input no step makes, in the
-/// order the steps first take it (run order, each recipe's inputs as
-/// authored), then each made input in the order its step runs. An asked
-/// item no other step takes is not among them.
-fn craft_order<'a>(plan: &'a CraftPlan, recipes: &'a GameRecipes) -> Vec<&'a CraftTake> {
-    let take = |item: &ItemDesignId| plan.takes.iter().find(|take| take.item == *item);
-    let mut order: Vec<&CraftTake> = Vec::with_capacity(plan.takes.len());
-    for step in &plan.steps {
-        for (item, _) in &recipes.design(&step.recipe).inputs {
-            if let Some(take) = take(item).filter(|take| take.made == 0) {
-                if !order.contains(&take) {
-                    order.push(take);
-                }
-            }
-        }
-    }
-    for step in &plan.steps {
-        let output = recipes.design(&step.recipe).output_item();
-        if let Some(take) = take(output).filter(|take| take.made > 0) {
-            if !order.contains(&take) {
-                order.push(take);
-            }
-        }
-    }
-    order
-}
-
-/// The step chain and the Raw table of `plan`, planned for `asks` at
-/// `site`: the chain in run order; the Raw rows in craft order, then each
-/// asked item's units as made, in ask order; the plan's Cost while it
-/// prices every unit.
-fn plan_rows(
-    plan: &CraftPlan,
-    asks: &[(&RecipeDesign, u32)],
-    recipes: &GameRecipes,
-    items: &GameItems,
-    site: &CraftSite,
-) -> (Vec<ChainStepView>, RawView) {
-    let inputs = craft_order(plan, recipes).into_iter().map(|take| {
-        let design = items.design(&take.item);
-        let (mut storage, mut ships) = (0, 0);
-        for (source, count) in site.sources.iter().zip(&take.from) {
-            match source {
-                CraftSourceType::Fleet(_) => ships += count,
-                CraftSourceType::Ship | CraftSourceType::Storage | CraftSourceType::Station => {
-                    storage += count;
-                }
-            }
-        }
-        RawRow {
-            name: design.name.clone(),
-            category: design.category,
-            storage,
-            ships,
-            made: take.made,
-            bought: take.bought,
-            short: take.short,
-        }
-    });
-    let asked = asks.iter().map(|(recipe, batches)| {
-        let output = items.design(recipe.output_item());
-        RawRow {
-            name: output.name.clone(),
-            category: output.category,
-            storage: 0,
-            ships: 0,
-            made: recipe.output_count().saturating_mul(*batches),
-            bought: 0,
-            short: 0,
-        }
-    });
-    let chain = plan
-        .steps
-        .iter()
-        .map(|step| chain_step(recipes.design(&step.recipe), items, step.batches))
-        .collect();
-    let cost = priced(plan).then_some(plan.cost_cr());
-    (
-        chain,
-        RawView {
-            columns: RawColumnsType::of(site),
-            rows: inputs.chain(asked).collect(),
-            cost,
-            balance_cr: u64::from(site.stocks.own_cr),
-            charges: charges(plan),
-        },
-    )
 }
 
 /// Show the accepted plan or the reason these batches cannot queue.
@@ -1801,7 +1526,6 @@ pub(crate) fn player_site(
         },
         load_g: (u64::from(hold.used_g(items)), u64::from(hold.capacity_g())),
         free_g: hold.free_g(items),
-        trades: terms.as_ref().is_some_and(|terms| terms.trades),
     })
 }
 
@@ -2206,36 +1930,19 @@ pub(crate) fn spawn_step_row(
         });
 }
 
-/// The tiles of one chain row.
-fn step_tiles(step: &ChainStepView, icons: &InterfaceIcons) -> RecipeChainStep {
-    let (name, category, count) = &step.out;
-    RecipeChainStep {
-        needs: step
-            .ins
-            .iter()
-            .map(|(name, category, count)| {
-                icons.recipe_need(name, *category, *count, RecipeTallyType::Count)
-            })
-            .collect(),
-        over: format!("{} s", step.secs),
-        out: icons.recipe_out(name, *category, *count),
-    }
-}
-
 /// The lines of one chain row, for a [`recipe_plan`].
 fn plan_step(step: &ChainStepView, icons: &InterfaceIcons) -> RecipePlanStep {
     let (name, category, count) = &step.out;
-    RecipePlanStep {
-        needs: step
-            .ins
+    RecipePlanStep::counted(
+        step.ins
             .iter()
             .map(|(name, category, count)| {
                 icons.recipe_need(name, *category, *count, RecipeTallyType::Count)
             })
             .collect(),
-        over: format!("{} s", step.secs),
-        out: icons.recipe_need(name, *category, *count, RecipeTallyType::Count),
-    }
+        format!("{} s", step.secs),
+        icons.recipe_need(name, *category, *count, RecipeTallyType::Count),
+    )
 }
 
 /// Spawn the same authored row as the Craft tooltip.
@@ -2270,8 +1977,8 @@ fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: 
                 CraftBlockerType::Inputs { missing, requested } => {
                     // The planner reports shortages across the plan, not per step.
                     // Pair them with the request, never with a recipe or a time.
-                    area.spawn(recipe_plan(vec![RecipePlanStep {
-                        needs: missing
+                    area.spawn(recipe_plan(vec![RecipePlanStep::counted(
+                        missing
                             .iter()
                             .map(|short| {
                                 short.needed.line(
@@ -2287,9 +1994,9 @@ fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: 
                                 )
                             })
                             .collect(),
-                        over: "Blocked".to_string(),
-                        out: requested.line(icons, RecipeTallyType::Count),
-                    }]));
+                        "Blocked".to_string(),
+                        requested.line(icons, RecipeTallyType::Count),
+                    )]));
                     return;
                 }
                 CraftBlockerType::Credits(cr) => format!("Short {} cr", cr_digits(*cr)),
@@ -2301,464 +2008,6 @@ fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: 
             area.spawn(text_toned(message, TextRole::Body, UiColorType::Danger));
         }
     }
-}
-
-/// Spawn a step chain, one row per step; then the Raw table under its
-/// head, its rows in [`RawView`] order. A row reads the units it takes
-/// (Need), then where they come from: Storage, Ships, made by a step
-/// (Craft), bought (Buy: a craft plan's estimate, exact from [`place_raw`]),
-/// and covered by nothing (Missing, in the danger tone), a dim `-` for
-/// none. While the Buy column shows or the [`RawView::cost`] is a quote
-/// above 0, the Credits row ([`spawn_raw_credits`]) heads the rows with the
-/// cost split by [`RawView::balance_cr`] under Buy and Missing. The
-/// column heads name each source; the head has no hover. A row
-/// whose name does not fit the Item column beside the counts wraps: its
-/// name takes the first line and the counts the second, so nothing is cut.
-/// A count wider than its column wraps the row too: it stands in full on a
-/// labeled line between the two, and its cell shows [`RAW_SPILLED`].
-pub(crate) fn spawn_steps_and_raw(
-    block: &mut ChildSpawnerCommands,
-    chain: &[ChainStepView],
-    raw: Option<&RawView>,
-    icons: &InterfaceIcons,
-) {
-    // An empty chain draws no well: the Hull catalogue's missing parts can
-    // all lack a recipe here, so only their Raw rows show.
-    if !chain.is_empty() {
-        block.spawn((
-            Name::new(CRAFT_CHAIN),
-            recipe_chain(chain.iter().map(|step| step_tiles(step, icons)).collect()),
-        ));
-    }
-    if let Some(raw) = raw {
-        spawn_raw(block, raw, icons);
-    }
-}
-
-/// Spawn the Raw table under a divider and its head, its rows in
-/// [`RawView`] order, as [`spawn_steps_and_raw`] tells.
-fn spawn_raw(block: &mut ChildSpawnerCommands, raw: &RawView, icons: &InterfaceIcons) {
-    block.spawn(divider());
-    block.spawn(block_header("Raw", ""));
-    // One line of a row: at least a one-line row's height inside its border.
-    let line_h = px(metrics::LIST_ROW_H - 2.0 * nova_ui::theme::BORDER_W);
-    // The Credits row's split while a quote prices the action: the part the
-    // payer's balance covers (Buy) and the rest (Missing).
-    let split = raw.cost.map(|cost| {
-        let buy = cost.min(raw.balance_cr);
-        (buy, cost - buy)
-    });
-    let glyphs = |cr: u64| cr_digits(cr).chars().count();
-    let (short_buy, wide_buy_glyphs) = (raw_glyphs(RAW_BUY), raw_glyphs(RAW_BUY_WIDE));
-    // Missing is the last column of every Raw table.
-    let missing_glyphs = raw_glyphs(RAW_COLUMNS[0][RAW_COLUMNS[0].len() - 1]);
-    // Both parts stand after the label while one does not fit its column;
-    // Buy then keeps its narrow width, as it holds no Credits part.
-    let after_label = !raw.columns.buy
-        || split.is_some_and(|(buy, missing)| {
-            glyphs(buy) > wide_buy_glyphs || glyphs(missing) > missing_glyphs
-        });
-    let wide_buy = !after_label
-        && split.is_some_and(|(buy, _)| (short_buy + 1..=wide_buy_glyphs).contains(&glyphs(buy)));
-    let cols = RAW_COLUMNS[raw.columns.index(wide_buy)];
-    block
-        .spawn((Name::new(CRAFT_RAW), data_table(cols, None)))
-        .with_children(|table| {
-            // With no Buy column the quote stands after the label, so no
-            // material column changes for it.
-            if raw.charges {
-                spawn_raw_credits(
-                    table,
-                    cols,
-                    (split, after_label, raw.columns.buy),
-                    line_h,
-                    icons,
-                );
-            }
-            for row in &raw.rows {
-                // Each count beside its column, and whether it is Missing.
-                let mut figures = vec![row.need(), row.storage];
-                if raw.columns.ships {
-                    figures.push(row.ships);
-                }
-                figures.push(row.made);
-                if raw.columns.buy {
-                    figures.push(row.bought);
-                }
-                figures.push(row.short);
-                let short_at = figures.len() - 1;
-                let counts: Vec<(TableColumn, u32, bool, bool)> = cols[1..]
-                    .iter()
-                    .zip(figures)
-                    .enumerate()
-                    .map(|(at, (column, count))| {
-                        let spilled =
-                            cr_digits(u64::from(count)).chars().count() > raw_glyphs(*column);
-                        (*column, count, at == short_at, spilled)
-                    })
-                    .collect();
-                // The row wraps: the name part takes the Item column while it
-                // fits there beside the counts; else it takes the whole first
-                // line and wraps its name, and the counts move under it, still
-                // under their heads. A count wider than its column moves them
-                // too: it stands in full on a labeled line under the name, and
-                // its cell shows [`RAW_SPILLED`].
-                let spill = counts.iter().any(|(_, _, _, spilled)| *spilled);
-                let mut line = spawn_raw_line(table);
-                line.with_children(|parts| {
-                    let mut name = parts.spawn(table_cell(&cols[0]));
-                    name.entry::<Node>().and_modify(move |mut node| {
-                        node.flex_basis = if spill { percent(100) } else { Val::Auto };
-                        node.min_height = line_h;
-                    });
-                    name.insert((
-                        Tooltip(row.name.clone()),
-                        Pickable {
-                            should_block_lower: false,
-                            is_hoverable: true,
-                        },
-                    ));
-                    name.with_children(|cell| {
-                        cell.spawn(cell_icon(
-                            icons.item_categories.icon(row.category),
-                            row.category.tone(),
-                        ));
-                        cell.spawn(cell_text(&row.name, CellInkType::Body))
-                            .insert(TextLayout::new(Justify::Left, LineBreak::WordBoundary));
-                    });
-                    if spill {
-                        parts
-                            .spawn((
-                                Node {
-                                    flex_basis: percent(100),
-                                    flex_wrap: FlexWrap::Wrap,
-                                    align_items: AlignItems::Center,
-                                    column_gap: px(metrics::GAP_L),
-                                    padding: UiRect::axes(px(metrics::PAD_X), px(0)),
-                                    min_height: line_h,
-                                    ..default()
-                                },
-                                Pickable::IGNORE,
-                            ))
-                            .with_children(|spilled_line| {
-                                for (column, count, danger, _) in
-                                    counts.iter().filter(|(_, _, _, spilled)| *spilled)
-                                {
-                                    spilled_line
-                                        .spawn((
-                                            Node {
-                                                column_gap: px(metrics::GAP_S),
-                                                ..default()
-                                            },
-                                            Pickable::IGNORE,
-                                        ))
-                                        .with_children(|entry| {
-                                            entry.spawn(cell_text(column.label, CellInkType::Dim));
-                                            spawn_raw_count(entry, *count, *danger);
-                                        });
-                                }
-                            });
-                    }
-                    parts.spawn(raw_cells(line_h)).with_children(|cells| {
-                        for (column, count, danger, spilled) in &counts {
-                            let mut cell = cells.spawn(table_cell(column));
-                            if *spilled {
-                                cell.with_child(cell_text(RAW_SPILLED, CellInkType::Body));
-                            } else {
-                                cell.with_children(|cell| {
-                                    spawn_raw_count(cell, *count, *danger);
-                                });
-                            }
-                        }
-                    });
-                });
-            }
-        });
-}
-
-/// Spawn a Raw row into `table`: one line at least, its parts wrapping onto
-/// more lines from the row's end.
-fn spawn_raw_line<'a>(table: &'a mut ChildSpawnerCommands) -> EntityCommands<'a> {
-    let mut line = table.spawn(table_row());
-    line.entry::<Node>().and_modify(|mut node| {
-        node.height = Val::Auto;
-        node.min_height = px(metrics::LIST_ROW_H);
-        node.flex_wrap = FlexWrap::Wrap;
-        node.justify_content = JustifyContent::FlexEnd;
-    });
-    line
-}
-
-/// The part of a Raw row that holds its count cells, one line of `line_h`.
-fn raw_cells(line_h: Val) -> impl Bundle {
-    (
-        Node {
-            flex_shrink: 0.0,
-            min_height: line_h,
-            ..default()
-        },
-        Pickable::IGNORE,
-    )
-}
-
-/// Spawn the Raw table's Credits row into `table` of `cols`, over the item
-/// rows: the credit mark and `Credits`, then the action's whole quote split
-/// by the payer's balance, the `split` of the part it covers and the rest.
-/// The covered part stands under Buy in Body ink, such as `100`, and `0`
-/// while the balance is empty; the rest stands under Missing in Danger ink,
-/// as a Missing count does, and the cell is blank while it is 0. A dim `-`
-/// under Buy reads no quote, so no partial sum reads as a price. With no
-/// Buy column, or a part wider than its column, both parts stand
-/// `after_label` instead, each with its column's word, such as
-/// `Buy 100  Missing 55`; parts that fit their columns move there by
-/// [`place_raw_prices`] while the row wraps, the cells hidden.
-fn spawn_raw_credits(
-    table: &mut ChildSpawnerCommands,
-    cols: &[TableColumn],
-    (split, after_label, buys): (Option<(u64, u64)>, bool, bool),
-    line_h: Val,
-    icons: &InterfaceIcons,
-) {
-    // Buy is the column before Missing, the last.
-    let (buy_at, missing_at) = (cols.len() - 2, cols.len() - 1);
-    let mut line = spawn_raw_line(table);
-    let mut placed = None;
-    line.with_children(|parts| {
-        let mut name = parts.spawn(table_cell(&cols[0]));
-        name.entry::<Node>().and_modify(move |mut node| {
-            node.flex_basis = if after_label { percent(100) } else { Val::Auto };
-            node.flex_wrap = FlexWrap::Wrap;
-            node.min_height = line_h;
-        });
-        let name_id = name.id();
-        let mut labeled = None;
-        name.with_children(|cell| {
-            cell.spawn(cell_icon(icons.credit(), UiColorType::Accent));
-            cell.spawn(cell_text("Credits", CellInkType::Body));
-            if let Some((buy, missing)) = split {
-                labeled = Some(spawn_raw_labeled_cr(
-                    cell,
-                    (buy, missing),
-                    (after_label, buys),
-                ));
-            } else if after_label {
-                // No quote prices the craft and no Buy column holds its
-                // dash: the dash stands after the label.
-                cell.spawn((
-                    cell_text("-", CellInkType::Dim),
-                    Node {
-                        margin: UiRect::left(Val::Auto),
-                        ..default()
-                    },
-                ));
-            }
-        });
-        if after_label {
-            return;
-        }
-        let mut cells = parts.spawn(raw_cells(line_h));
-        let counts_id = cells.id();
-        cells.with_children(|cells| {
-            for (at, column) in cols.iter().enumerate().skip(1) {
-                let mut cell = cells.spawn(table_cell(column));
-                match split {
-                    Some((buy, _)) if at == buy_at => {
-                        cell.with_children(|cell| {
-                            spawn_raw_price(cell, &cr_digits(buy), false);
-                        });
-                    }
-                    Some((_, missing)) if at == missing_at && missing > 0 => {
-                        cell.with_children(|cell| {
-                            spawn_raw_price(cell, &cr_digits(missing), true);
-                        });
-                    }
-                    None if at == buy_at => {
-                        cell.with_child(cell_text("-", CellInkType::Dim));
-                    }
-                    _ => {}
-                }
-            }
-        });
-        placed = labeled.map(|labeled| RawPricePlace {
-            name: name_id,
-            counts: counts_id,
-            labeled,
-            wrapped_at: None,
-        });
-    });
-    if let Some(placed) = placed {
-        line.insert(placed);
-    }
-}
-
-/// Spawn the Credits row's labeled parts into its name cell `parent`, after
-/// the label and pushed to the row's end: the covered part, after `Buy`
-/// while a market sells (`buys`), then `Missing` and the rest while it is
-/// not 0, each word dim and each figure in its column's ink. With no market
-/// the quote is fees alone, so no `Buy` word names it. The two parts wrap
-/// apart, the second under the first, so no figure is cut. Shown while
-/// `shown`; [`place_raw_prices`] shows it while the row wraps.
-fn spawn_raw_labeled_cr(
-    parent: &mut ChildSpawnerCommands,
-    (buy, missing): (u64, u64),
-    (shown, buys): (bool, bool),
-) -> Entity {
-    parent
-        .spawn((
-            Node {
-                display: if shown { Display::Flex } else { Display::None },
-                margin: UiRect::left(Val::Auto),
-                flex_wrap: FlexWrap::Wrap,
-                justify_content: JustifyContent::FlexEnd,
-                align_items: AlignItems::Center,
-                column_gap: px(metrics::GAP_L),
-                ..default()
-            },
-            Pickable::IGNORE,
-        ))
-        .with_children(|group| {
-            for (word, cr, danger) in [("Buy", buy, false), ("Missing", missing, true)] {
-                if danger && cr == 0 {
-                    continue;
-                }
-                group
-                    .spawn((
-                        Node {
-                            flex_shrink: 0.0,
-                            column_gap: px(metrics::GAP_S),
-                            ..default()
-                        },
-                        Pickable::IGNORE,
-                    ))
-                    .with_children(|part| {
-                        if danger || buys {
-                            part.spawn(cell_text(word, CellInkType::Dim));
-                        }
-                        spawn_raw_price(part, &cr_digits(cr), danger);
-                    });
-            }
-        })
-        .id()
-}
-
-/// Spawn a Raw count into `parent`: a dim `-` for 0, else the count, in
-/// Danger ink while `danger` (Missing).
-fn spawn_raw_count(parent: &mut ChildSpawnerCommands, count: u32, danger: bool) {
-    if count == 0 {
-        parent.spawn(cell_text("-", CellInkType::Dim));
-    } else if danger {
-        parent.spawn((
-            text_toned(
-                cr_digits(u64::from(count)),
-                TextRole::Body,
-                UiColorType::Danger,
-            ),
-            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-            Pickable::IGNORE,
-        ));
-    } else {
-        parent.spawn(cell_text(cr_digits(u64::from(count)), CellInkType::Body));
-    }
-}
-
-/// Spawn a Credits row figure, such as `270`, into `parent`, pushed to its
-/// end: in Danger ink while `danger` (Missing), as [`spawn_raw_count`] draws
-/// a Missing count, else in Body ink.
-fn spawn_raw_price(parent: &mut ChildSpawnerCommands, price: &str, danger: bool) {
-    let node = Node {
-        margin: UiRect::left(Val::Auto),
-        flex_shrink: 0.0,
-        ..default()
-    };
-    if danger {
-        parent.spawn((
-            text_toned(price.to_string(), TextRole::Body, UiColorType::Danger),
-            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-            Pickable::IGNORE,
-            node,
-        ));
-    } else {
-        parent.spawn((cell_text(price.to_string(), CellInkType::Body), node));
-    }
-}
-
-/// The Credits row whose parts fit their cells: [`place_raw_prices`] shows
-/// the labeled parts after the label and hides the cells while the row
-/// wraps, and undoes both once it does not.
-#[derive(Component, Debug)]
-pub(crate) struct RawPricePlace {
-    /// The name part: the credit mark and the label.
-    name: Entity,
-    /// The count cells.
-    counts: Entity,
-    /// The labeled parts after the label, `Buy 100  Missing 55`.
-    labeled: Entity,
-    /// The row's width, in physical px, when its name part did not fit
-    /// beside the cells, the labeled parts showed and the cells hid; `None`
-    /// while the parts stand in their cells.
-    wrapped_at: Option<f32>,
-}
-
-/// Show each [`RawPricePlace`]'s labeled parts after its row's label once
-/// the cells wrap under the name part, and hide the cells, so the row is
-/// the label and the labeled parts on a line of their own, which wrap
-/// apart; once the row is wider
-/// than when it wrapped, hide the labeled parts and show the cells, and
-/// the next layout decides again. Only one of the two shows, so no figure
-/// reads twice. The hidden cells do not change the row's width, so the row
-/// does not flip back and forth. It reads this frame's layout, so the
-/// switch draws one frame later.
-pub(crate) fn place_raw_prices(
-    mut rows: Query<(&mut RawPricePlace, &ComputedNode)>,
-    nodes: Query<(&ComputedNode, &UiGlobalTransform)>,
-    mut cells: Query<&mut Node>,
-) {
-    for (mut place, row) in &mut rows {
-        let width = row.size().x;
-        let (Ok((name, name_at)), Ok((counts, counts_at))) =
-            (nodes.get(place.name), nodes.get(place.counts))
-        else {
-            continue;
-        };
-        if width <= 0.0 {
-            continue;
-        }
-        let wrapped = counts_at.translation.y - counts.size().y / 2.0
-            >= name_at.translation.y + name.size().y / 2.0 - 0.5;
-        let shown = match place.wrapped_at {
-            None if wrapped => {
-                place.wrapped_at = Some(width);
-                true
-            }
-            Some(at) if width > at + 0.5 => {
-                place.wrapped_at = None;
-                false
-            }
-            _ => continue,
-        };
-        for (entity, on) in [(place.labeled, shown), (place.counts, !shown)] {
-            if let Ok(mut node) = cells.get_mut(entity) {
-                node.display = if on { Display::Flex } else { Display::None };
-            }
-        }
-        // The name part takes the whole line while the labeled parts show,
-        // so they wrap apart within it rather than push the label out.
-        if let Ok(mut node) = cells.get_mut(place.name) {
-            node.flex_basis = if shown { percent(100) } else { Val::Auto };
-        }
-    }
-}
-
-/// The unit after the Cost figure: `cr`, then each non-zero part of the
-/// split, `fees` then `buy`, so `2 cr, fees 2` shows where a lone part goes.
-pub(crate) fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
-    let mut unit = "cr".to_string();
-    for (word, part) in [("fees", fee_cr), ("buy", buy_cr)] {
-        if part > 0 {
-            unit.push_str(&format!(", {word} {}", cr_digits(part)));
-        }
-    }
-    unit
 }
 
 /// Put both totals on the same right edge, including an unquoted dash.
@@ -2782,24 +2031,6 @@ fn spawn_card_foot(foot: &mut ChildSpawnerCommands, plan: &CardPlanType) {
             text_toned(cost, TextRole::Value, tone),
         ),
     );
-}
-
-/// The Cost figure of `cost`, the fees and the buys: red while the action
-/// does not take it now and it is above 0, `-` while no quote prices every
-/// unit. A Cost of 0 stays neutral while a gate other than credits, such as
-/// room, refuses the action.
-pub(crate) fn cost_value(cost: Option<(u64, u64)>, actionable: bool) -> impl Bundle {
-    match cost {
-        Some((fee_cr, buy_cr)) => {
-            let tone = if actionable || fee_cr + buy_cr == 0 {
-                UiColorType::Text
-            } else {
-                UiColorType::Danger
-            };
-            value_unit_toned(cr_digits(fee_cr + buy_cr), &cost_unit(fee_cr, buy_cr), tone)
-        }
-        None => value_unit_toned("-".to_string(), "", UiColorType::TextSecondary),
-    }
 }
 
 /// The containers the view fills, in one set.
@@ -3466,10 +2697,6 @@ impl Plugin for CraftViewPlugin {
                 .in_set(CraftViewSystems),
         );
         // Reads the frame's Raw layout, which the UI writes in PostLayout.
-        app.add_systems(
-            PostUpdate,
-            place_raw_prices.after(bevy::ui::UiSystems::PostLayout),
-        );
     }
 }
 

@@ -222,6 +222,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
         recipes: &recipes,
         sections: &sections,
         icons: &icons,
+        craft: None,
     };
     // A card's item, with the recipe each of its blocks shows.
     let read = |card: &TooltipCard| {
@@ -229,8 +230,12 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
             .blocks
             .iter()
             .map(|block| {
-                let Some(nova_ui::prelude::TooltipRecipeType::Tiles(step)) = &block.recipe else {
-                    panic!("a research block shows a tiled recipe");
+                let step = block
+                    .recipe
+                    .as_ref()
+                    .expect("a research block shows a compact recipe");
+                let nova_ui::prelude::RecipePlanOutputType::Count(out) = &step.out else {
+                    panic!("a research recipe has a counted output");
                 };
                 assert_eq!(block.rows, [], "a block has no stock row");
                 let needs: Vec<_> = step
@@ -238,7 +243,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
                     .iter()
                     .map(|need| (need.name.clone(), need.need))
                     .collect();
-                (block.tag.clone(), needs, step.out.name.clone())
+                (block.tag.clone(), needs, out.name.clone())
             })
             .collect();
         (card.item.name.clone(), blocks)
@@ -259,7 +264,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
         .map(|effect| {
             let hover = match &effect.hover {
                 EffectHoverType::Card(card) => Ok(read(card)),
-                EffectHoverType::About(about) => Err(about.clone()),
+                EffectHoverType::About { body, .. } => Err(body.clone()),
             };
             (effect.label, effect.kind, hover)
         })
@@ -280,7 +285,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
             (
                 "Recipe time -10 %".to_string(),
                 "Bonus",
-                Err("steel for tests.".to_string())
+                Err("Recipe time -10 %\nsteel for tests.".to_string())
             ),
         ]
     );
@@ -301,7 +306,7 @@ fn the_queue_time_reads_minutes_and_hours() {
 }
 
 #[test]
-fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_time() {
+fn pack_rows_show_work_left_in_the_node_not_just_the_current_unit() {
     let tree = tree();
     let view = player_research(
         &tree,
@@ -309,15 +314,9 @@ fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_
         &player(&["root"], &["bays", "speed"], &[]),
     );
     let bays = view.node(&id("bays")).expect("bays is in the tree");
-    assert_eq!(
-        unit_words(bays, 0.4),
-        ("18 s".to_string(), "of 30 s".to_string(), Some(0.4))
-    );
+    assert_eq!(bays.left_secs(0.4), (bays.total as f32 - 0.4) * 30.0);
     let speed = view.node(&id("speed")).expect("speed is in the tree");
-    assert_eq!(
-        unit_words(speed, 0.4),
-        ("30 s".to_string(), String::new(), None)
-    );
+    assert_eq!(speed.left_secs(0.4), speed.total as f32 * 30.0);
 }
 
 fn place(node: &str, tier: CraftTierType, depth: u32, row: u32) -> ResearchNodePlace {

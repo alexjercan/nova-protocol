@@ -51,7 +51,9 @@ use nova_world_base::prelude::StationLedgerCommand;
 pub use self::view::{SlotKey, SlotStateType};
 pub(crate) use self::{detail::*, view::*};
 use crate::{
+    craft::recipe_block,
     icons::InterfaceIcons,
+    inventory::item_card,
     pane::{interface_shown, InterfacePaneType},
     ships::close_pane_popups,
     slot_buy::{spawn_add_slot_row, AddSlotRow, SlotBuyRuntime},
@@ -339,6 +341,15 @@ pub(crate) fn update_production_view(
             .map(|(_, run)| *run)
             .unwrap_or_default()
     };
+    let cards = |id: &RecipeDesignId| {
+        let recipe = reads.recipes.as_deref()?.design(id);
+        let items = reads.items.as_deref()?;
+        Some(item_card(
+            items.design(recipe.output_item()),
+            &icons,
+            vec![recipe_block(recipe, items, &icons, &[])],
+        ))
+    };
     let armed_station = slot_buy.armed_in(InterfacePaneType::Production).cloned();
     let table = (shown, picked, runtime.sort, adds, armed_station);
     if runtime.view.table.as_ref() != Some(&table) {
@@ -352,6 +363,7 @@ pub(crate) fn update_production_view(
                     table.2,
                     &run_of,
                     &icons,
+                    &cards,
                 );
             });
         }
@@ -366,7 +378,7 @@ pub(crate) fn update_production_view(
                 commands.entity(panel).insert(SlotCard(key));
                 commands
                     .entity(panel)
-                    .with_children(|panel| spawn_detail(panel, detail, &run, &icons));
+                    .with_children(|panel| spawn_detail(panel, detail, &run, &icons, &cards));
             }
         }
         runtime.view.detail = detail;
@@ -453,6 +465,7 @@ fn spawn_table(
     sort: Option<TableSort>,
     run_of: &dyn Fn(&SlotKey) -> SlotRun,
     icons: &InterfaceIcons,
+    cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
     scroll
         .spawn((Name::new(PRODUCTION_TABLE), data_table(SLOT_COLUMNS, sort)))
@@ -469,6 +482,7 @@ fn spawn_table(
                     picked == Some(&row.key),
                     &run_of(&row.key),
                     icons,
+                    row.recipe.as_ref().and_then(|recipe| cards(&recipe.id)),
                 );
             }
             for add in adds {
@@ -512,6 +526,7 @@ fn spawn_table_row(
     picked: bool,
     run: &SlotRun,
     icons: &InterfaceIcons,
+    card: Option<TooltipCard>,
 ) {
     let mut entity = table.spawn((
         Name::new(row_name(row)),
@@ -525,6 +540,9 @@ fn spawn_table_row(
     let empty = row.recipe.is_none();
     if empty {
         entity.insert(TableRow { muted: true });
+    }
+    if let Some(card) = card {
+        entity.insert(card);
     }
     entity.observe(on_production_row);
     entity.with_children(|cells| {
@@ -582,7 +600,8 @@ fn slot_time_bar(run: &SlotRun) -> TimeBar {
 pub(crate) fn sync_slot_runs(
     reads: StationsReads,
     mut q_bars: Query<(&SlotBar, &mut TimeBar)>,
-    q_card: Query<&SlotCard>,
+    q_card: Query<(Entity, &SlotCard)>,
+    q_children: Query<&Children>,
     mut q_arrow: Query<&mut RecipeArrow>,
     mut q_over: Query<&mut Text, With<RecipeArrowOver>>,
 ) {
@@ -600,19 +619,25 @@ pub(crate) fn sync_slot_runs(
             bar.set_if_neq(slot_time_bar(&run));
         }
     }
-    let Some(run) = q_card.iter().next().and_then(|SlotCard(key)| run_of(key)) else {
+    let Some((panel, run)) = q_card
+        .iter()
+        .next()
+        .and_then(|(panel, SlotCard(key))| Some((panel, run_of(key)?)))
+    else {
         return;
     };
     let progress = run.left_secs.map(|_| run.progress);
-    for mut arrow in &mut q_arrow {
-        if arrow.progress != progress {
-            arrow.progress = progress;
-        }
-    }
     let over = arrow_words(&run);
-    for mut text in &mut q_over {
-        if text.0 != over {
-            text.0.clone_from(&over);
+    for child in q_children.iter_descendants(panel) {
+        if let Ok(mut arrow) = q_arrow.get_mut(child) {
+            if arrow.progress != progress {
+                arrow.progress = progress;
+            }
+        }
+        if let Ok(mut text) = q_over.get_mut(child) {
+            if text.0 != over {
+                text.0.clone_from(&over);
+            }
         }
     }
 }

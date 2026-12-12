@@ -84,6 +84,8 @@ pub struct InterfaceIcons {
     pub(crate) jobs: [Handle<Image>; JobIconType::ALL.len()],
     pub(crate) roles: [Handle<Image>; ROLE_ICONS.len()],
     pub(crate) credit: Handle<Image>,
+    pub(crate) research_bonus: Handle<Image>,
+    pub(crate) research_tier: Handle<Image>,
     pub(crate) pen: Handle<Image>,
     pub(crate) hatch: Handle<Image>,
 }
@@ -177,6 +179,8 @@ impl InterfaceIcons {
             jobs: std::array::from_fn(|_| Handle::default()),
             roles: std::array::from_fn(|_| Handle::default()),
             credit: Handle::default(),
+            research_bonus: Handle::default(),
+            research_tier: Handle::default(),
             pen: Handle::default(),
             hatch: Handle::default(),
         }
@@ -714,6 +718,33 @@ fn credit_coverage(p: Vec2, px: f32) -> f32 {
     solid(ring.min(bar), px)
 }
 
+/// Two upward chevrons distinguish a bonus from a tier unlock.
+fn research_bonus_coverage(p: Vec2, px: f32) -> f32 {
+    let chevron = |y: f32| {
+        let peak = Vec2::new(0.0, y - 0.6);
+        segment(p, Vec2::new(-0.7, y + 0.1), peak, 0.22).min(segment(
+            p,
+            peak,
+            Vec2::new(0.7, y + 0.1),
+            0.22,
+        ))
+    };
+    solid(chevron(0.0).min(chevron(0.6)), px)
+}
+
+/// Three ascending bars identify a research tier unlock.
+fn research_tier_coverage(p: Vec2, px: f32) -> f32 {
+    [(-0.58, 0.2), (0.0, -0.3), (0.58, -0.8)]
+        .into_iter()
+        .map(|(x, top)| {
+            solid(
+                segment(p, Vec2::new(x, top + 0.22), Vec2::new(x, 0.53), 0.44),
+                px,
+            )
+        })
+        .fold(0.0, f32::max)
+}
+
 /// A pencil leaning right, its tip at the lower left, so the mark reads as
 /// "write here" beside a name at 14 px.
 fn pen_coverage(p: Vec2, px: f32) -> f32 {
@@ -777,6 +808,8 @@ pub fn init_interface_icons(
         jobs: JobIconType::ALL.map(|icon| icon_mask(&mut images, |p, px| icon.coverage(p, px))),
         roles: ROLE_ICONS.map(|icon| icon_mask(&mut images, |p, px| role_coverage(icon, p, px))),
         credit: icon_mask(&mut images, credit_coverage),
+        research_bonus: icon_mask(&mut images, research_bonus_coverage),
+        research_tier: icon_mask(&mut images, research_tier_coverage),
         pen: icon_mask(&mut images, pen_coverage),
         hatch: hatch_mask(&mut images),
     });

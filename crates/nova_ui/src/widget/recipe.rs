@@ -13,16 +13,11 @@
 //! Its tooltip lists `Have`, then `Queued`, `Craft` and `Missing`, each of
 //! the last three only above zero; short past them it draws red. A need the
 //! caller buys ([`RecipeNeed::bought`]) takes the same amber frame and tint;
-//! the caller's Raw table shows how many it buys. A need with a
+//! the caller supplies the source. A need with a
 //! [`RecipeNeed::card`] hovers that item card in place of the tooltip. The
 //! arrow runs empty while the recipe waits and fills while it runs
 //! ([`RecipeArrow`]). A repair's out tile carries a gain bar: what the part
 //! has, and what the repair adds.
-//!
-//! A [`recipe_chain`] is the count-only form: one row per craft step, each
-//! tile reading only `xN`, what the step uses or makes, with the step's time
-//! over its arrow and no side labels. A count tile can be short too
-//! ([`RecipeTallyType::CountShort`]): the caller's plan does not cover it.
 //!
 //! A [`recipe_plan`] is the compact form for a side panel: one row per
 //! step, each item a line `N x Name`, no tiles and no well.
@@ -257,26 +252,60 @@ pub struct RecipeSpec {
     pub outs: Vec<RecipeOut>,
 }
 
-/// One row of a [`recipe_chain`]: one craft step.
+/// What a compact recipe produces.
 #[derive(Clone, Debug, PartialEq)]
-pub struct RecipeChainStep {
-    /// What the step uses, each [`RecipeNeed::count`].
-    pub needs: Vec<RecipeNeed>,
-    /// The step's time over its arrow: `92 s`.
-    pub over: String,
-    /// What the step makes, a [`RecipeOut::count`].
-    pub out: RecipeOut,
+pub enum RecipePlanOutputType {
+    /// A counted item or section.
+    Count(RecipeNeed),
+    /// A section's condition after repair, with a gain bar.
+    Repair(RecipeOut),
 }
 
-/// One row of a [`recipe_plan`]: one craft step, in lines.
+/// A credit line in a compact recipe, after the material inputs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecipePlanCredit {
+    /// The theme-tinted credit icon.
+    pub icon: Handle<Image>,
+    /// The formatted amount, without its unit.
+    pub figure: String,
+}
+
+/// One row of a [`recipe_plan`]: one operation, in lines.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecipePlanStep {
     /// What the step uses, each a line.
     pub needs: Vec<RecipeNeed>,
-    /// The step's time over its arrow: `92 s`.
+    /// Credits paid by this operation, if any.
+    pub credit: Option<RecipePlanCredit>,
+    /// Time or state over the arrow: `92 s` or `Blocked`.
     pub over: String,
-    /// What the step makes, as a line: [`RecipeNeed::count`] of the output.
-    pub out: RecipeNeed,
+    /// Total batch time below the arrow when showing time left.
+    pub under: String,
+    /// Live progress, if the batch runs.
+    pub progress: Option<f32>,
+    /// What the step produces.
+    pub out: RecipePlanOutputType,
+}
+
+impl RecipePlanStep {
+    /// A row with a counted output and no live clock or credit line.
+    pub fn counted(needs: Vec<RecipeNeed>, over: String, out: RecipeNeed) -> Self {
+        Self {
+            needs,
+            credit: None,
+            over,
+            under: String::new(),
+            progress: None,
+            out: RecipePlanOutputType::Count(out),
+        }
+    }
+}
+
+/// A quantity line in a compact plan; `output` distinguishes the right side.
+#[derive(Component)]
+pub struct RecipePlanLine {
+    /// The line is a step's output rather than an input.
+    pub output: bool,
 }
 
 /// A recipe card's arrow and its run. Write `progress` to move the fill;
@@ -391,22 +420,7 @@ pub fn recipe_need_tiles(needs: Vec<RecipeNeed>) -> impl Bundle {
     )
 }
 
-/// A recipe chain: the framed dark well of a [`recipe_card`] holding one
-/// row per step in the order given, each its inputs, an arrow with the
-/// step's time and its output. The arrow stands at the middle of the row's
-/// height.
-pub fn recipe_chain(steps: Vec<RecipeChainStep>) -> impl Bundle {
-    (
-        chain_well(),
-        Children::spawn(SpawnIter(steps.into_iter().map(
-            |RecipeChainStep { needs, over, out }| {
-                chain_row(need_tiles(needs), over, Spawn(out_tile(out)))
-            },
-        ))),
-    )
-}
-
-/// A recipe plan: the compact form of a [`recipe_chain`] for a side panel,
+/// A compact recipe plan for a side panel,
 /// with no well. One row per step in the order given, a divider apart: each
 /// input on a line of its own, the step's time over its arrow, and the
 /// output group aligns right when it fits. Each line reads `N x Name` without
@@ -424,22 +438,87 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
         },
         Pickable::IGNORE,
         Children::spawn(SpawnWith(move |rows: &mut RelatedSpawner<ChildOf>| {
-            for (at, RecipePlanStep { needs, over, out }) in steps.into_iter().enumerate() {
+            for (at, step) in steps.into_iter().enumerate() {
                 if at > 0 {
                     rows.spawn(super::divider());
                 }
-                rows.spawn(chain_row(
-                    SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
-                        for need in needs {
-                            spawn_plan_line(lines, need, false);
-                        }
-                    }),
+                let RecipePlanStep {
+                    needs,
+                    credit,
                     over,
-                    SpawnWith(move |line: &mut RelatedSpawner<ChildOf>| {
-                        spawn_plan_line(line, out, true);
-                    }),
+                    under,
+                    progress,
+                    out,
+                } = step;
+                rows.spawn((
+                    Node {
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(TILE_GAP),
+                        min_width: px(0),
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                    Children::spawn((
+                        Spawn(side(
+                            None,
+                            SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
+                                for need in needs {
+                                    spawn_plan_line(lines, need, false);
+                                }
+                                if let Some(credit) = credit {
+                                    lines.spawn((
+                                        Node {
+                                            align_items: AlignItems::Center,
+                                            column_gap: px(TILE_GAP),
+                                            ..default()
+                                        },
+                                        Pickable::IGNORE,
+                                        children![
+                                            plan_icon(credit.icon, UiColorType::Accent, false),
+                                            super::value_unit(credit.figure, "cr"),
+                                        ],
+                                    ));
+                                }
+                            }),
+                        )),
+                        SpawnWith(move |row: &mut RelatedSpawner<ChildOf>| {
+                            if progress.is_some() {
+                                row.spawn((
+                                    RecipeArrow { progress },
+                                    arrow((RecipeArrowOver, RecipeArrowUnder), over, under, 0.0),
+                                ));
+                            } else {
+                                row.spawn(arrow(((), ()), over, under, 0.0));
+                            }
+                        }),
+                        Spawn(side(
+                            None,
+                            SpawnWith(move |line: &mut RelatedSpawner<ChildOf>| match out {
+                                RecipePlanOutputType::Count(out) => {
+                                    spawn_plan_line(line, out, true)
+                                }
+                                RecipePlanOutputType::Repair(out) => spawn_plan_repair(line, out),
+                            }),
+                        )),
+                    )),
                 ));
             }
+        })),
+    )
+}
+
+/// A standalone input line, for a cost with no recipe output.
+pub fn recipe_plan_need(need: RecipeNeed) -> impl Bundle {
+    (
+        Node {
+            min_width: px(0),
+            flex_direction: FlexDirection::Column,
+            ..default()
+        },
+        Pickable::IGNORE,
+        Children::spawn(SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
+            spawn_plan_line(lines, need, false);
         })),
     )
 }
@@ -462,6 +541,11 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
     let (count_text, live_tally) = match need.tally {
         RecipeTallyType::Availability { have, total, .. } if have < total => {
             (format!("{have}/{total}"), true)
+        }
+        RecipeTallyType::Have(have) | RecipeTallyType::CountPending { have, .. }
+            if have < need.need =>
+        {
+            (format!("{have}/{}", need.need), true)
         }
         _ => (need.need.to_string(), false),
     };
@@ -487,20 +571,10 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
             overflow: Overflow::clip(),
             ..default()
         },
+        RecipePlanLine { output },
         tile_pick(),
         Children::spawn((
-            Spawn((
-                ImageNode::new(icon),
-                Node {
-                    width: px(PLAN_ICON_PX),
-                    height: px(PLAN_ICON_PX),
-                    flex_shrink: 0.0,
-                    margin: UiRect::left(if output { Val::Auto } else { px(0) }),
-                    ..default()
-                },
-                ThemedImageTint::new(tone),
-                Pickable::IGNORE,
-            )),
+            Spawn(plan_icon(icon, tone, output)),
             Spawn((
                 UiText,
                 Text::new(""),
@@ -539,63 +613,68 @@ fn plan_span(run: String, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// One step as a [`recipe_chain`] draws it, for a hover: its tiles wrap the
-/// whole name, as a hover cannot be hovered for it.
-pub(super) fn recipe_hover(step: RecipeChainStep) -> impl Bundle {
-    let RecipeChainStep { needs, over, out } = step;
+fn plan_icon(icon: Handle<Image>, tone: UiColorType, align_right: bool) -> impl Bundle {
     (
-        chain_well(),
-        Children::spawn(Spawn(chain_row(
-            SpawnIter(
-                needs
-                    .into_iter()
-                    .map(|need| need_face(need, LineBreak::WordOrCharacter)),
-            ),
-            over,
-            Spawn(out_face(out, LineBreak::WordOrCharacter)),
-        ))),
-    )
-}
-
-/// The framed dark well of a chain.
-fn chain_well() -> impl Bundle {
-    (
+        ImageNode::new(icon),
         Node {
-            flex_direction: FlexDirection::Column,
-            padding: UiRect::all(px(8)),
-            row_gap: px(8),
-            border: UiRect::all(px(BORDER_W)),
-            min_width: px(0),
+            width: px(PLAN_ICON_PX),
+            height: px(PLAN_ICON_PX),
             flex_shrink: 0.0,
+            margin: UiRect::left(if align_right { Val::Auto } else { px(0) }),
             ..default()
         },
-        BorderColor::all(Color::NONE),
-        BackgroundColor(Color::NONE),
-        ThemedSurface(UiSurfaceType::RecipeCard),
+        ThemedImageTint::new(tone),
+        Pickable::IGNORE,
     )
 }
 
-/// One [`recipe_chain`] row: its inputs, the arrow, its output.
-fn chain_row(
-    needs: impl SpawnableList<ChildOf> + Send + Sync + 'static,
-    over: String,
-    out: impl SpawnableList<ChildOf> + Send + Sync + 'static,
-) -> impl Bundle {
-    (
+fn spawn_plan_repair(line: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
+    let RecipeOut {
+        name,
+        icon,
+        tone,
+        line: words,
+        gain,
+    } = out;
+    let mut group = line.spawn((
+        RecipePlanLine { output: true },
         Node {
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
-            column_gap: px(TILE_GAP),
+            flex_direction: FlexDirection::Column,
             min_width: px(0),
+            row_gap: px(2),
             ..default()
         },
         Pickable::IGNORE,
-        Children::spawn((
-            Spawn(side(None, needs)),
-            Spawn(arrow(((), ()), over, String::new(), 0.0)),
-            Spawn(side(None, out)),
-        )),
-    )
+        Children::spawn(Spawn((
+            Node {
+                align_items: AlignItems::Center,
+                column_gap: px(TILE_GAP),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            Pickable::IGNORE,
+            Children::spawn((
+                Spawn(plan_icon(icon, tone, true)),
+                Spawn((
+                    text(
+                        format!(
+                            "{name} {}",
+                            words
+                                .iter()
+                                .map(|(word, _)| word.as_str())
+                                .collect::<String>()
+                        ),
+                        TextRole::Body,
+                    ),
+                    TextLayout::new(Justify::Left, LineBreak::NoWrap),
+                    Pickable::IGNORE,
+                )),
+            )),
+        ))),
+    ));
+    if let Some(gain) = gain {
+        group.with_child(gain_bar(gain));
+    }
 }
 
 /// A card side: its dim label, if any, then its tiles, [`SIDE_GAP`] apart.
@@ -1099,11 +1178,11 @@ mod tests {
     #[test]
     fn a_hover_recipe_has_no_arrow_a_running_card_writes() {
         let mut world = World::new();
-        world.spawn(recipe_hover(RecipeChainStep {
-            needs: Vec::new(),
-            over: "12 s".to_string(),
-            out: RecipeOut::count("Research pack", Handle::default(), UiColorType::Text, 1),
-        }));
+        world.spawn(recipe_plan(vec![RecipePlanStep::counted(
+            Vec::new(),
+            "12 s".to_string(),
+            RecipeNeed::count("Research pack", Handle::default(), UiColorType::Text, 1),
+        )]));
         assert!(world
             .query::<&Text>()
             .iter(&world)

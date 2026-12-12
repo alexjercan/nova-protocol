@@ -51,6 +51,7 @@ mod view;
 
 use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
+use nova_ship::prelude::CraftStations;
 use nova_sound::prelude::*;
 use nova_ui::{
     prelude::*,
@@ -61,7 +62,12 @@ use nova_ui::{
 use nova_world_base::prelude::ResearchCommand;
 
 pub(crate) use self::{detail::*, tree::*, view::*};
-use crate::{pane::InterfacePaneType, ships::close_pane_popups};
+use crate::{
+    craft::{player_site, queue_pending_g, PlayerCraftQuery},
+    inventory::InventoryShips,
+    pane::InterfacePaneType,
+    ships::close_pane_popups,
+};
 
 /// Glob-import surface: `use nova_interface::research::prelude::*`.
 pub mod prelude {
@@ -205,7 +211,7 @@ pub(crate) struct ResearchQueueTime;
 /// The node whose pack card the detail panel shows, for
 /// [`sync_research_runs`].
 #[derive(Component, Clone, Debug)]
-pub(crate) struct ResearchCard(pub(crate) ResearchNodeDesignId);
+pub(crate) struct ResearchPackTime(pub(crate) ResearchNodeDesignId);
 
 /// Build the Research pane body: the tree panel and the detail panel.
 pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
@@ -297,7 +303,15 @@ pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
 #[expect(clippy::type_complexity, reason = "the containers in one set")]
 pub(crate) fn update_research_view(
     mut commands: Commands,
-    reads: ResearchReads,
+    mut context: ParamSet<(
+        ResearchReads,
+        (
+            Option<InventoryShips>,
+            PlayerCraftQuery,
+            CraftStations,
+            Option<Res<GameRecipes>>,
+        ),
+    )>,
     mut runtime: ResMut<ResearchRuntime>,
     mut q_parts: ParamSet<(
         Query<Entity, With<ResearchHead>>,
@@ -318,6 +332,25 @@ pub(crate) fn update_research_view(
         };
     }
     let runtime = &mut *runtime;
+    let has_hold = context.p0().hold().is_some();
+    let site = if has_hold {
+        let (ships, q_player, stations, recipes) = context.p1();
+        ships
+            .as_ref()
+            .zip(recipes.as_deref())
+            .and_then(|(ships, recipes)| {
+                let site = player_site(ships, &q_player, &stations)?;
+                let pending = q_player
+                    .get(site.ship)
+                    .ok()?
+                    .1
+                    .map_or(0, |queue| queue_pending_g(queue, recipes, ships.items()));
+                Some((site, pending))
+            })
+    } else {
+        None
+    };
+    let reads = context.p0();
     let shown = reads.view();
     if runtime
         .picked
@@ -369,17 +402,12 @@ pub(crate) fn update_research_view(
         }
         runtime.view.tree = Some(tree);
     }
-    let detail = shown.map(|view| research_detail(&reads, view, runtime.picked.as_ref()));
+    let craft = site.as_ref().map(|(site, pending)| (site, *pending));
+    let detail = shown.map(|view| research_detail(&reads, view, runtime.picked.as_ref(), craft));
     if runtime.view.detail.as_ref() != Some(&detail) {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
-            commands.entity(panel).remove::<ResearchCard>();
             if let Some(detail) = &detail {
-                if let ResearchDetailView::Node(node) = detail {
-                    commands
-                        .entity(panel)
-                        .insert(ResearchCard(node.row.id.clone()));
-                }
                 commands
                     .entity(panel)
                     .with_children(|panel| spawn_research_detail(panel, detail, progress));
@@ -702,11 +730,8 @@ pub(crate) fn sync_research_runs(
     mut q_texts: ParamSet<(
         Query<(&ResearchPercent, &mut Text)>,
         Query<(&ResearchQueueTime, &mut Text)>,
-        Query<&mut Text, With<RecipeArrowOver>>,
-        Query<&mut Text, With<RecipeArrowUnder>>,
+        Query<(&ResearchPackTime, &mut Text)>,
     )>,
-    q_card: Query<&ResearchCard>,
-    mut q_arrow: Query<&mut RecipeArrow>,
 ) {
     // The pane's tree holds the view while the pane is up.
     let Some(view) = runtime
@@ -731,24 +756,10 @@ pub(crate) fn sync_research_runs(
     for (_, mut text) in &mut q_texts.p1() {
         set_text(&mut text, clock_text(view.queue_secs(progress)));
     }
-    let Some(row) = q_card
-        .iter()
-        .next()
-        .and_then(|ResearchCard(id)| view.node(id))
-    else {
-        return;
-    };
-    let (over, under, arrow) = unit_words(row, progress);
-    for mut each in &mut q_arrow {
-        if each.progress != arrow {
-            each.progress = arrow;
+    for (ResearchPackTime(id), mut text) in &mut q_texts.p2() {
+        if let Some(row) = view.node(id) {
+            set_text(&mut text, clock_text(row.left_secs(progress)));
         }
-    }
-    for mut text in &mut q_texts.p2() {
-        set_text(&mut text, over.clone());
-    }
-    for mut text in &mut q_texts.p3() {
-        set_text(&mut text, under.clone());
     }
 }
 
