@@ -161,7 +161,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Interface & HUD
 
 - Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
-- Hull uses compact Repair, Rebuild and Place recipes with title-row actions. Catalogue shows the actual Craft steps and totals, or the refusal, instead of Raw.
+- Hull uses compact Repair, Rebuild and Place recipes with title-row actions. Disabled recovery actions explain why on hover. Catalogue shows the actual Craft steps and totals, or the refusal.
 - Production uses compact batch rows and recipe hovers. Research uses compact pack rows, title-row actions, and distinct tier and bonus icons.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
@@ -172,10 +172,10 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull In progress, at the foot of the side column, holds the craft queue with repairs and rebuilds, each with Cancel. In flight the speed chip shows the first job; a notice says how each ends.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
-- Inventory: one detail panel and title-row actions. Craft shows live ratios, batch times even when short, item info on ingredient hover, and a compact plan with time and cost totals.
+- Inventory: one detail panel with item facts and title-row actions. A refused move shows the room or balance in red.
+- Craft shows live ratios, batch times even when short, item info on ingredient hover, and a compact plan with time and cost totals.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
-- Inventory: an item or recipe detail is two panels: icon, name, holder, category, Weight each and Ref price at the reference bid, then its verb. A refused move shows the room or balance in red.
 - Inventory: the Strip block aligns Strip, Take all and Take credits in a left column beside Total, Cargo and Credits; bars share one width. Where it is hidden, the verbs sit in a row over the lists.
 - Inventory: the Strip Cargo meter stacks Onboard, Target cargo and Salvage est. to a capacity mark, with Free after and Over by. Strip's refusal and a held strip's need are hovers.
 - The speed chip shows a kit icon while a repair kit runs. The Inventory item detail gains Use; it is disabled while a use would be refused.
@@ -196,15 +196,14 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. `encounters` lists them; the cheat `encounter start <id>` fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
 - Hull page: the ship you fly, blocks toned by health, lost ones dark to pick. Sections lists Hull %, jobs, keys, Repair, Remove with parts back and a refusal tooltip; Catalogue: 3D preview, Place.
-- Hull Repair and Rebuild: the action over its recipe card; a disabled one names its cause on hover. A short part is yellow when the queue or a craft here makes it, else red; craft chain and Raw follow.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull pane, open world: Remove takes a lost section out of your design, docked or not, no refund. Refused while an SOS, a lost mount or your last thruster, controller or port needs it.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull Catalogue lists only parts you have researched. Place needs your blueprint and a Refit up to its tier: the station's tier, or your research tier at a station you own.
-- Hull Catalogue card: Ready, Buy, Queued, Craft or Unavailable, with one slot for Place or Craft. Buy tags bought parts and lists Raw. Craft queues only missing parts; In progress below.
+- Hull Catalogue: Ready, Buy, Queued, Craft or Unavailable. Buy shows covered shortages and a Place quote. Craft queues only missing parts; In progress appears below.
 - Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
-- Repair is a recipe card: plates as xN, name and held on hover, the time, the integrity from and to, over the amount row. With no free plates it reads 0 / 0 and Repair is disabled.
+- Repair shows the time and predicted integrity below the plate amount. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - Jobs pane: Available, Assigned, Goal tables. Types: Delivery, Salvage, Escort, Distress, Bounty, Supply. Rows open their sector or station on the Map, refused Accept hovers why, Hand in is green.
 - Jobs pane: an X hovers `Discard`, with its price when it has one. It asks first: Back takes the verb's place and a red X confirms where you clicked. Before, it asked `Drop job?`.
