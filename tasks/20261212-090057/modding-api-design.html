@@ -1,0 +1,1934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova Protocol — Public .nova Modding API Specification (v5)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f7f4;
+      --surface: #ffffff;
+      --surface-alt: #f0f1ec;
+      --surface-code: #161922;
+      --surface-code-bar: #1f2431;
+      --ink: #1a1d24;
+      --ink-muted: #525968;
+      --ink-code: #e6ebf5;
+      --border: #d8dce3;
+      --border-strong: #b6becb;
+      --accent: #1d5fd6;
+      --accent-soft: #e7effd;
+      --accent-ink: #13429a;
+      --fact-bg: #e6f4ea;
+      --fact-ink: #135c2d;
+      --fact-border: #9fd3ae;
+      --prop-bg: #eef2ff;
+      --prop-ink: #2c3f99;
+      --prop-border: #b6c4f8;
+      --dec-bg: #fef3dc;
+      --dec-ink: #804a00;
+      --dec-border: #ecc87a;
+      --ban-bg: #fdebec;
+      --ban-ink: #8f1d27;
+      --ban-border: #f0b1b6;
+      --derived-bg: #efe8fb;
+      --derived-ink: #53268c;
+      --derived-border: #cbb3f0;
+      --focus: #d96b00;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 20px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sidebar-w: 274px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f1219;
+      --surface: #161b26;
+      --surface-alt: #1d2332;
+      --surface-code: #0b0e14;
+      --surface-code-bar: #151a24;
+      --ink: #e8ecf4;
+      --ink-muted: #9aa5ba;
+      --ink-code: #e6ebf5;
+      --border: #2a3346;
+      --border-strong: #3e4b66;
+      --accent: #6ea8ff;
+      --accent-soft: #1a2944;
+      --accent-ink: #9cc4ff;
+      --fact-bg: #132c1e;
+      --fact-ink: #7ee2a3;
+      --fact-border: #23593a;
+      --prop-bg: #1a2240;
+      --prop-ink: #a2b8ff;
+      --prop-border: #2f3f75;
+      --dec-bg: #33240d;
+      --dec-ink: #f7c56b;
+      --dec-border: #694916;
+      --ban-bg: #36161b;
+      --ban-ink: #ff9ba3;
+      --ban-border: #6e2933;
+      --derived-bg: #26193c;
+      --derived-ink: #cda8ff;
+      --derived-border: #4d307a;
+      --focus: #ffb347;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; font-size: 16px; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0.75rem;
+      z-index: 1000;
+      padding: 0.65rem 1rem;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+    }
+    .skip-link:focus { left: 0.75rem; outline: 3px solid var(--focus); outline-offset: 2px; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+    .shell {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      min-height: 100vh;
+      max-width: 1460px;
+      margin: 0 auto;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 1.4rem 1.15rem 1.8rem;
+      border-right: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+
+    .brand { display: flex; flex-direction: column; gap: 0.25rem; padding-bottom: 0.9rem; border-bottom: 1px solid var(--border); }
+    .brand-kicker { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
+    .brand-title { font-size: 1.05rem; font-weight: 800; line-height: 1.25; margin: 0; }
+    .brand-meta { font-size: 0.76rem; color: var(--ink-muted); font-family: var(--font-mono); }
+
+    .toc-nav { display: flex; flex-direction: column; gap: 0.18rem; }
+    .toc-group-label { font-size: 0.69rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-muted); margin: 0.65rem 0 0.2rem 0.5rem; }
+    .toc-nav a {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      padding: 0.34rem 0.55rem;
+      border-radius: var(--radius-sm);
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-size: 0.86rem;
+      line-height: 1.35;
+      border-left: 2px solid transparent;
+    }
+    .toc-nav code { white-space: nowrap; overflow-wrap: normal; font-size: 0.82em; }
+    .toc-nav a:hover { background: var(--surface-alt); color: var(--ink); }
+    .toc-nav a[aria-current="true"] {
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+      font-weight: 650;
+      border-left-color: var(--accent);
+    }
+    .toc-num { font-family: var(--font-mono); font-size: 0.74rem; opacity: 0.75; flex: 0 0 auto; }
+
+    .sidebar-footer { margin-top: auto; padding-top: 0.9rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.55rem; }
+    .theme-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--ink);
+      padding: 0.45rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+    }
+    .theme-btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+    .mobile-bar { display: none; position: sticky; top: 0; z-index: 200; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.65rem 1rem; }
+    .mobile-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .mobile-toc { margin-top: 0.55rem; }
+    .mobile-toc summary {
+      cursor: pointer;
+      font-weight: 650;
+      font-size: 0.88rem;
+      padding: 0.38rem 0.6rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .mobile-toc summary::-webkit-details-marker { display: none; }
+    .mobile-toc[open] summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+    .mobile-toc-list {
+      border: 1px solid var(--border);
+      border-top: 0;
+      border-bottom-left-radius: var(--radius-sm);
+      border-bottom-right-radius: var(--radius-sm);
+      background: var(--surface);
+      padding: 0.45rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.25rem;
+      max-height: 60vh;
+      overflow-y: auto;
+    }
+    .mobile-toc-list a { padding: 0.35rem 0.5rem; border-radius: 4px; color: var(--ink); text-decoration: none; font-size: 0.84rem; }
+    .mobile-toc-list a:hover { background: var(--surface-alt); }
+
+    main { padding: 2.15rem clamp(1.1rem, 3.5vw, 3.25rem) 4.5rem; min-width: 0; }
+    .content-wrap { max-width: 940px; margin: 0 auto; }
+
+    section { scroll-margin-top: 1.5rem; margin-top: 3.1rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+    section:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+
+    h1 { font-size: clamp(1.72rem, 3.1vw, 2.38rem); line-height: 1.18; letter-spacing: -0.02em; margin: 0.35rem 0 0.75rem; }
+    h2 { font-size: clamp(1.3rem, 2.2vw, 1.62rem); line-height: 1.25; letter-spacing: -0.015em; margin: 0 0 0.85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
+    h3 { font-size: 1.11rem; line-height: 1.3; margin: 1.55rem 0 0.5rem; }
+    h4 { font-size: 0.97rem; line-height: 1.35; margin: 1.05rem 0 0.35rem; }
+    p { margin: 0 0 0.92rem; max-width: 76ch; }
+    ul, ol { margin: 0 0 1rem; padding-left: 1.35rem; max-width: 76ch; }
+    li { margin-bottom: 0.34rem; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 0.08em 0.35em;
+      border-radius: 4px;
+      overflow-wrap: anywhere;
+    }
+    a { color: var(--accent-ink); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 0.17rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .badge-fact { background: var(--fact-bg); color: var(--fact-ink); border-color: var(--fact-border); }
+    .badge-prop { background: var(--prop-bg); color: var(--prop-ink); border-color: var(--prop-border); }
+    .badge-dec { background: var(--dec-bg); color: var(--dec-ink); border-color: var(--dec-border); }
+    .badge-ban { background: var(--ban-bg); color: var(--ban-ink); border-color: var(--ban-border); }
+    .badge-derived { background: var(--derived-bg); color: var(--derived-ink); border-color: var(--derived-border); }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: clamp(1.25rem, 3vw, 2rem);
+      margin-bottom: 2rem;
+      box-shadow: var(--shadow);
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.7rem; }
+    .hero-lead { font-size: 1.04rem; color: var(--ink-muted); margin-bottom: 1.15rem; max-width: 72ch; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.75rem; margin-top: 1.05rem; }
+    .kpi { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.7rem 0.85rem; }
+    .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); font-weight: 700; }
+    .kpi-val { font-size: 1.02rem; font-weight: 800; margin-top: 0.15rem; }
+
+    .callout { border-radius: var(--radius); padding: 1rem 1.15rem; margin: 1.1rem 0; border: 1px solid var(--border); background: var(--surface); }
+    .callout-fact { background: var(--fact-bg); border-color: var(--fact-border); }
+    .callout-prop { background: var(--prop-bg); border-color: var(--prop-border); }
+    .callout-ban { background: var(--ban-bg); border-color: var(--ban-border); }
+    .callout-title { font-weight: 750; font-size: 0.92rem; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.05rem 1.2rem; box-shadow: var(--shadow); min-width: 0; }
+    .card h3, .card h4 { margin-top: 0; }
+    .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+
+    .code-wrap { margin: 0.95rem 0 1.2rem; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border-strong); background: var(--surface-code); box-shadow: var(--shadow); }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.45rem 0.85rem;
+      background: var(--surface-code-bar);
+      color: #c8d2e5;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .code-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .copy-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: #e6ebf5;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 5px;
+      padding: 0.22rem 0.55rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+    pre { margin: 0; padding: 0.9rem 1.05rem; overflow-x: auto; color: var(--ink-code); font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.54; tab-size: 2; }
+    pre code { background: transparent; border: 0; padding: 0; color: inherit; font-size: inherit; overflow-wrap: normal; white-space: pre; }
+
+    .tok-kw { color: #7dc4ff; font-weight: 600; }
+    .tok-id { color: #f8d486; }
+    .tok-str { color: #9be39e; }
+    .tok-num { color: #f6bd60; }
+    .tok-key { color: #d5b8ff; }
+    .tok-fn { color: #72e0d1; }
+    .tok-com { color: #7f8ca6; font-style: italic; }
+
+    .table-wrap { overflow-x: auto; margin: 0.95rem 0 1.2rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; text-align: left; }
+    th, td { padding: 0.62rem 0.78rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    td:first-child code, td:nth-child(2) code { white-space: nowrap; overflow-wrap: normal; }
+    th { background: var(--surface-alt); font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+
+    .diagram-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; margin: 1.1rem 0; box-shadow: var(--shadow); overflow-x: auto; }
+    .diagram-card svg { display: block; width: 100%; height: auto; min-width: 650px; }
+    .diagram-caption { font-size: 0.82rem; color: var(--ink-muted); margin-top: 0.65rem; }
+
+    .sim-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem; margin: 1.15rem 0; box-shadow: var(--shadow); }
+    .sim-grid { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.25fr); gap: 1.2rem; align-items: start; }
+    .control-row { margin-bottom: 0.8rem; }
+    .control-row label { display: flex; justify-content: space-between; font-size: 0.83rem; font-weight: 600; margin-bottom: 0.25rem; }
+    .control-row input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .sim-readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.55rem; margin-top: 0.8rem; }
+    .sim-stat { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.5rem 0.6rem; }
+    .sim-stat-k { font-size: 0.7rem; color: var(--ink-muted); text-transform: uppercase; font-weight: 700; }
+    .sim-stat-v { font-family: var(--font-mono); font-size: 1rem; font-weight: 800; margin-top: 0.1rem; }
+
+    .pill-bar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.95rem 0; }
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 0.34rem 0.68rem;
+      border-radius: 999px;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+    .pill-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    [data-theme="dark"] .pill-btn[aria-pressed="true"] { color: #0b1220; }
+    .world-slice[hidden] { display: none; }
+
+    .walkthrough { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.15rem; margin: 0.85rem 0; box-shadow: var(--shadow); }
+    .wt-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.55rem; }
+    .wt-title { font-weight: 750; font-size: 0.98rem; margin: 0; }
+    .wt-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.75rem; margin-top: 0.6rem; }
+    .wt-cell { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.62rem 0.78rem; font-size: 0.85rem; }
+    .wt-cell-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 750; color: var(--ink-muted); margin-bottom: 0.22rem; }
+
+    /* Research UI band mockup */
+    .ui-bands {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.85rem;
+      margin: 1rem 0 1.25rem;
+    }
+    .ui-band {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-top: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 0.95rem;
+      box-shadow: var(--shadow);
+    }
+    .ui-band-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--accent-ink);
+      margin-bottom: 0.55rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .ui-node {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 0.45rem 0.6rem;
+      margin-bottom: 0.45rem;
+      font-size: 0.82rem;
+    }
+    .ui-node:last-child { margin-bottom: 0; }
+    .ui-node strong { display: block; font-size: 0.84rem; }
+    .ui-node span { font-family: var(--font-mono); font-size: 0.73rem; color: var(--ink-muted); }
+
+    @media (max-width: 1020px) {
+      .shell { display: block; }
+      .sidebar { display: none; }
+      .mobile-bar { display: block; }
+      main { padding: 1.2rem 1rem 3.5rem; }
+      section { scroll-margin-top: 4.5rem; }
+    }
+    @media (max-width: 720px) {
+      .sim-grid { grid-template-columns: 1fr; }
+      .sim-readout { grid-template-columns: 1fr; }
+      .diagram-card svg { min-width: 580px; }
+    }
+    @media print {
+      .sidebar, .mobile-bar, .copy-btn, .pill-bar, .theme-btn { display: none !important; }
+      .shell { display: block; }
+      main { padding: 0; }
+      .world-slice[hidden] { display: block !important; }
+      .card, .hero, .walkthrough, .code-wrap, .table-wrap { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="mobile-bar">
+    <div class="mobile-bar-row">
+      <div>
+        <div class="brand-kicker">Nova Protocol · .nova Modding API</div>
+        <strong style="font-size:0.94rem;">Public API Spec (v5)</strong>
+      </div>
+      <button type="button" class="theme-btn" data-theme-toggle="short" aria-label="Toggle color theme">Dark</button>
+    </div>
+    <details class="mobile-toc" id="mobile-toc">
+      <summary><span>Jump to section</span><span aria-hidden="true">▾</span></summary>
+      <nav class="mobile-toc-list" aria-label="Mobile table of contents">
+        <a href="#overview">01. Architecture (v5)</a>
+        <a href="#model">02. Ownership Graph</a>
+        <a href="#global-events">03. Global Events &amp; Wildcards</a>
+        <a href="#recipes-research">04. Recipes &amp; Research Bands</a>
+        <a href="#cargo-pricing">05. Consts, Cargo &amp; Prices</a>
+        <a href="#blueprints">06. Pure Blueprints vs Instances</a>
+        <a href="#jobs-roles">07. Jobs, Rewards &amp; Goals</a>
+        <a href="#example-world">08. Complete .nova Mod</a>
+        <a href="#walkthroughs">09. Walkthroughs</a>
+        <a href="#anti-patterns">10. What Dies</a>
+      </nav>
+    </details>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="Document navigation">
+      <div class="brand">
+        <span class="brand-kicker">Greenfield Spec · v5</span>
+        <p class="brand-title">Nova <code>.nova</code> Modding API</p>
+        <span class="brand-meta">todo #730 · 20261212-090057</span>
+      </div>
+
+      <nav class="toc-nav" aria-label="Table of contents">
+        <div class="toc-group-label">Core Contract</div>
+        <a href="#overview"><span class="toc-num">01</span>Architecture (v5)</a>
+        <a href="#model"><span class="toc-num">02</span>Ownership &amp; Graph</a>
+        <a href="#global-events"><span class="toc-num">03</span>Global Events &amp; Wildcards</a>
+        <a href="#recipes-research"><span class="toc-num">04</span>Recipes &amp; Research Bands</a>
+        <a href="#cargo-pricing"><span class="toc-num">05</span>Consts, <code>cargo</code> &amp; Prices</a>
+        <a href="#blueprints"><span class="toc-num">06</span>Pure Blueprints vs Instances</a>
+        <a href="#jobs-roles"><span class="toc-num">07</span>Jobs, Formulas &amp; Goals</a>
+
+        <div class="toc-group-label">Proof &amp; Guardrails</div>
+        <a href="#example-world"><span class="toc-num">08</span>Complete <code>.nova</code> Example</a>
+        <a href="#walkthroughs"><span class="toc-num">09</span>Outcome Walkthroughs</a>
+        <a href="#anti-patterns"><span class="toc-num">10</span>What Dies Permanently</a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="theme-btn" data-theme-toggle aria-label="Toggle color theme">Switch to Dark Theme</button>
+        <div style="font-size:0.74rem;color:var(--ink-muted);line-height:1.4;">
+          Global <code>on Event</code> handlers, pure 3D blueprints, single-list <code>cargo</code>, formula jobs &amp; auto-banded research UI.
+        </div>
+      </div>
+    </aside>
+
+    <main id="main" tabindex="-1">
+      <div class="content-wrap">
+
+        <!-- 1. OVERVIEW -->
+        <section id="overview">
+          <div class="hero">
+            <div class="hero-meta">
+              <span class="badge badge-fact">v5 Refined Contract</span>
+              <span class="badge badge-prop">Global on Event Handlers</span>
+              <span class="badge badge-derived">Consistent cargo = items + credits</span>
+            </div>
+            <h1>Nova Protocol: Public <code>.nova</code> Modding API (v5)</h1>
+            <p class="hero-lead">
+              A minimal, programmer-lexical modding surface with <strong>zero engine dependency on <code>base</code></strong>:
+              <strong>global <code>on Event</code> handlers</strong> unify consumables, mining, wrecks, and scenarios;
+              <strong><code>ship</code> and <code>station</code> are pure 3D blueprints</strong>;
+              <strong><code>cargo</code> always means <code>items + credits</code></strong> (with advancement scaling via <code>consts cargo</code>);
+              <strong><code>job</code> formulas</strong> drive boards and <code>start_role</code> goals; and the Research UI derives
+              visual tier bands automatically from <strong>item crafting complexity</strong>.
+            </p>
+            <div class="kpi-grid">
+              <div class="kpi">
+                <div class="kpi-label">Engine Mod IDs</div>
+                <div class="kpi-val">0 (not even <code>base</code>)</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label"><code>cargo</code> Invariant</div>
+                <div class="kpi-val">Always items + credits</div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Ship / Station</div>
+                <div class="kpi-val">Pure <code>name</code> + <code>sections</code></div>
+              </div>
+              <div class="kpi">
+                <div class="kpi-label">Research UI Bands</div>
+                <div class="kpi-val">Item craft complexity</div>
+              </div>
+            </div>
+          </div>
+
+          <h2>01. Core Contract Summary (v5) <span class="badge badge-fact">Owner Feedback Applied</span></h2>
+          <div class="table-wrap" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  <th>v5 Design Contract</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>Global on Event</code></td>
+                  <td>Top-level <code>on OnItemUsed</code>, <code>on OnAsteroidMined</code>, <code>on OnDestroyed</code>, <code>on OnNeutralized</code>, and <code>on OnDamage</code> use the <strong>exact same syntax</strong> as scenario events — replacing bespoke <code>on_use</code> and <code>asteroid.on_mined</code> blocks.</td>
+                </tr>
+                <tr>
+                  <td><code>Wildcard *</code></td>
+                  <td><code>hull_repair *</code> defines the fallback section repair binding; <code>hull_repair frontier/ion_thruster</code> overrides a specific section (specificity: exact ID &gt; <code>mod/*</code> &gt; <code>*</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>Recipe outputs</code></td>
+                  <td><code>outputs { item ... }</code> routes to Inventory (Craft pane); <code>outputs { section ... }</code> routes to Hull assembly (instant when <code>duration</code> is omitted).</td>
+                </tr>
+                <tr>
+                  <td><code>Research UI</code></td>
+                  <td><strong>Visual bands derived from item crafting complexity:</strong> raw items have complexity <code>0</code>, crafted items have <code>1 + max(input complexities)</code>. Sorting research nodes by the max complexity of items in their <code>cost</code> produces automatic tiers (Band 1, Band 2, …) with zero <code>T1</code>/<code>T2</code>/<code>T3</code> fields.</td>
+                </tr>
+                <tr>
+                  <td><code>cargo</code></td>
+                  <td><strong>Always <code>items + credits</code> everywhere</strong> (named tables, <code>faction_profile.roles</code>, <code>start_role</code>, spawns — never a split <code>credits</code> field beside <code>cargo</code>). Single <code>items = [...]</code> list (omit <code>weight</code> = guaranteed). Advancement scaling lives in <code>consts cargo</code>, keeping tables concise.</td>
+                </tr>
+                <tr>
+                  <td><code>ship</code> / <code>station</code></td>
+                  <td><strong>Pure 3D blueprints</strong> (<code>name</code> + <code>sections</code> only). Removed <code>style</code>, <code>cargo</code>, and <code>integrity</code> — supplied at instantiation (<code>faction_profile.roles</code>, <code>start_role</code>, <code>spawn_ship</code> / <code>spawn_station</code>) or in-engine defaults (<code>collapse_threshold = 0.1</code> + <code>on OnDamage</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>faction_profile</code></td>
+                  <td><code>style</code> lives per role: <code>roles { civilian = { colors, style, blueprints, cargo }, station = { ... } }</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>job</code> &amp; <code>goal</code></td>
+                  <td>Uses Nova's new job names (<code>delivery</code>, <code>salvage</code>, <code>escort</code>, <code>distress</code>, <code>bounty</code>, <code>supply</code>, <code>own_station</code>). Rewards use <strong>formulas</strong> (<code>ceil(qty * item_ask_cr * 1.5)</code>). <code>start_role.goal.steps</code> reference <code>job</code> IDs directly; <code>weight = 0</code> keeps milestone jobs off random boards.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 2. OWNERSHIP GRAPH -->
+        <section id="model">
+          <h2>02. Ownership &amp; Reference Graph <span class="badge badge-prop">v5 Schema</span></h2>
+          <div class="diagram-card">
+            <svg viewBox="0 0 900 420" role="img" aria-labelledby="g4-title g4-desc">
+              <title id="g4-title">Nova v5 .nova Ownership Graph</title>
+              <desc id="g4-desc">Global on Event handlers, scenarios, research, and hull_repair sit at the top. Pure items, 3D sections, standalone recipes, and single-list cargo tables sit in the center. Pure ship/station blueprints, styles, faction_profile roles, jobs, and start_roles compose them cleanly.</desc>
+              <defs>
+                <marker id="arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"></path>
+                </marker>
+              </defs>
+              <style>
+                .v-box { fill: var(--surface-alt); stroke: var(--border-strong); stroke-width: 1.5; rx: 8; }
+                .v-core { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+                .v-der { fill: var(--derived-bg); stroke: var(--derived-border); stroke-width: 1.5; stroke-dasharray: 5 3; rx: 8; }
+                .v-t { font: 700 11.5px var(--font-mono); fill: var(--ink); }
+                .v-s { font: 400 10.5px var(--font-sans); fill: var(--ink-muted); }
+                .v-dt { font: 700 11px var(--font-mono); fill: var(--derived-ink); }
+                .v-ln { fill: none; stroke: var(--ink-muted); stroke-width: 1.35; marker-end: url(#arr4); }
+                .v-hi { fill: none; stroke: var(--accent); stroke-width: 1.75; marker-end: url(#arr4); }
+                .v-lb { font: 600 9.5px var(--font-mono); fill: var(--ink-muted); }
+              </style>
+
+              <!-- Row 1 -->
+              <rect class="v-box" x="18" y="18" width="184" height="62"></rect>
+              <text class="v-t" x="110" y="42" text-anchor="middle">research</text>
+              <text class="v-s" x="110" y="60" text-anchor="middle">parallel costs, repeat_scale, effects</text>
+
+              <rect class="v-box" x="222" y="18" width="214" height="62"></rect>
+              <text class="v-t" x="329" y="42" text-anchor="middle">global on Event / scenario</text>
+              <text class="v-s" x="329" y="60" text-anchor="middle">ItemUsed, AsteroidMined, Destroyed</text>
+
+              <rect class="v-box" x="456" y="18" width="188" height="62"></rect>
+              <text class="v-t" x="550" y="42" text-anchor="middle">start_role / job</text>
+              <text class="v-s" x="550" y="60" text-anchor="middle">instantiates ship+style+cargo, goals</text>
+
+              <rect class="v-box" x="664" y="18" width="218" height="62"></rect>
+              <text class="v-t" x="773" y="42" text-anchor="middle">consts + hull_repair *</text>
+              <text class="v-s" x="773" y="60" text-anchor="middle">pricing, salvage, cargo, wildcards</text>
+
+              <!-- Row 2 -->
+              <rect class="v-box" x="18" y="148" width="180" height="68"></rect>
+              <text class="v-t" x="108" y="172" text-anchor="middle">recipe</text>
+              <text class="v-s" x="108" y="190" text-anchor="middle">item → Inventory | section → Hull</text>
+              <text class="v-s" x="108" y="205" text-anchor="middle">(duration? optional = instant)</text>
+
+              <rect class="v-core" x="256" y="148" width="154" height="68"></rect>
+              <text class="v-t" x="333" y="172" text-anchor="middle">item</text>
+              <text class="v-s" x="333" y="190" text-anchor="middle">name, description, mass_g,</text>
+              <text class="v-s" x="333" y="205" text-anchor="middle">target_price_cr? (100% pure)</text>
+
+              <rect class="v-core" x="456" y="148" width="174" height="68"></rect>
+              <text class="v-t" x="543" y="172" text-anchor="middle">section</text>
+              <text class="v-s" x="543" y="190" text-anchor="middle">3D collider, link_points,</text>
+              <text class="v-s" x="543" y="205" text-anchor="middle">health, density, 9 kinds</text>
+
+              <rect class="v-core" x="690" y="148" width="192" height="68"></rect>
+              <text class="v-t" x="786" y="172" text-anchor="middle">cargo (single list)</text>
+              <text class="v-s" x="786" y="190" text-anchor="middle">credits?, rolls?, items[...]</text>
+              <text class="v-s" x="786" y="205" text-anchor="middle">(no weight = guaranteed)</text>
+
+              <!-- Row 3 -->
+              <rect class="v-der" x="18" y="294" width="294" height="108"></rect>
+              <text class="v-dt" x="32" y="315">DERIVED &amp; IN-ENGINE (ZERO FLAGS)</text>
+              <text class="v-s" x="32" y="334">• Inventory "Use" ← global on OnItemUsed</text>
+              <text class="v-s" x="32" y="352">• Research UI bands ← item craft complexity</text>
+              <text class="v-s" x="32" y="370">• Default collapse_threshold = 0.1 + skin on</text>
+              <text class="v-s" x="32" y="388">• Locks, station flow, free port, Bid/Ask</text>
+
+              <rect class="v-box" x="338" y="302" width="174" height="92"></rect>
+              <text class="v-t" x="425" y="328" text-anchor="middle">ship / station</text>
+              <text class="v-s" x="425" y="346" text-anchor="middle">pure 3D blueprint:</text>
+              <text class="v-s" x="425" y="362" text-anchor="middle">name + sections[]</text>
+              <text class="v-s" x="425" y="378" text-anchor="middle">(no style, cargo, integrity)</text>
+
+              <rect class="v-box" x="534" y="302" width="142" height="92"></rect>
+              <text class="v-t" x="605" y="328" text-anchor="middle">asteroid / style</text>
+              <text class="v-s" x="605" y="346" text-anchor="middle">rock visuals; plate</text>
+              <text class="v-s" x="605" y="362" text-anchor="middle">finishes, fixtures,</text>
+              <text class="v-s" x="605" y="378" text-anchor="middle">WFC greebles</text>
+
+              <rect class="v-box" x="698" y="302" width="184" height="92"></rect>
+              <text class="v-t" x="790" y="328" text-anchor="middle">faction_profile</text>
+              <text class="v-s" x="790" y="346" text-anchor="middle">name_variants,</text>
+              <text class="v-s" x="790" y="362" text-anchor="middle">roles { colors, style,</text>
+              <text class="v-s" x="790" y="378" text-anchor="middle">blueprints, cargo }</text>
+
+              <!-- Clean non-crossing arrows -->
+              <path class="v-hi" d="M 92 80 L 92 145"></path>
+              <text class="v-lb" x="12" y="116">unlock_recipe</text>
+
+              <path class="v-ln" d="M 160 80 C 205 110, 245 122, 290 146"></path>
+              <text class="v-lb" x="234" y="106">cost</text>
+
+              <path class="v-hi" d="M 278 80 C 235 114, 195 128, 150 146"></path>
+              <path class="v-ln" d="M 332 80 L 332 145"></path>
+
+              <path class="v-hi" d="M 198 182 L 253 182"></path>
+              <text class="v-lb" x="225" y="175" text-anchor="middle">in / out</text>
+
+              <path class="v-hi" d="M 168 216 C 230 256, 428 256, 492 218"></path>
+              <text class="v-lb" x="334" y="262" text-anchor="middle">outputs section</text>
+
+              <path class="v-ln" d="M 465 80 C 435 140, 430 230, 425 299"></path>
+              <text class="v-lb" x="454" y="106">ship</text>
+
+              <path class="v-ln" d="M 465 302 L 520 219"></path>
+              <path class="v-ln" d="M 690 136 C 595 108, 455 108, 378 146"></path>
+              <text class="v-lb" x="556" y="107">items</text>
+
+              <path class="v-ln" d="M 786 80 L 786 145"></path>
+              <text class="v-lb" x="794" y="116">prices</text>
+
+              <path class="v-ln" d="M 790 302 L 790 219"></path>
+              <path class="v-ln" d="M 698 350 L 679 350"></path>
+              <path class="v-ln" d="M 712 302 C 660 272, 560 272, 480 299"></path>
+              <text class="v-lb" x="595" y="274" text-anchor="middle">blueprints</text>
+            </svg>
+            <div class="diagram-caption">
+              <strong>Figure 1.</strong> v4 ownership graph. Blueprints (<code>ship</code>, <code>station</code>) point only to <code>section</code>s; instantiation points (<code>faction_profile.roles</code>, <code>start_role</code>, <code>scenario</code>) attach <code>style</code>, <code>colors</code>, and <code>cargo</code>.
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. GLOBAL EVENTS & WILDCARDS -->
+        <section id="global-events">
+          <h2>03. Global <code>on Event</code> Handlers &amp; Wildcard <code>*</code> Bindings <span class="badge badge-fact">New in v4</span></h2>
+          <p>
+            Instead of separate mini-languages for consumables, asteroid drops, wreck canisters, and scenarios,
+            mods declare <strong>global <code>on &lt;Event&gt;</code> handlers</strong> at top level using the
+            exact same event/filter/action syntax as <code>scenario</code>s.
+          </p>
+
+          <div class="code-wrap">
+            <div class="code-head"><span class="code-title">Global mod event handlers (active across all worlds &amp; scenarios)</span></div>
+            <pre tabindex="0"><code><span class="tok-com">// 1. Field consumable: Inventory automatically enables "Use" for any item matched here</span>
+<span class="tok-kw">on</span> <span class="tok-fn">OnItemUsed</span> {
+  <span class="tok-key">filter</span> <span class="tok-fn">item</span>(<span class="tok-key">id</span> = <span class="tok-id">base/repair_kit</span>)
+  <span class="tok-fn">consume_item</span>(<span class="tok-id">base/repair_kit</span>, <span class="tok-num">1</span>)
+  <span class="tok-fn">repair_section</span>(<span class="tok-key">target</span> = <span class="tok-key">most_damaged</span>, <span class="tok-key">health</span> = <span class="tok-num">80.0</span>, <span class="tok-key">duration</span> = <span class="tok-num">10s</span>)
+}
+
+<span class="tok-com">// 2. Asteroid mining drops: rocks stay pure visuals; mining yield is an event</span>
+<span class="tok-kw">on</span> <span class="tok-fn">OnAsteroidMined</span> {
+  <span class="tok-key">filter</span> <span class="tok-fn">asteroid</span>(<span class="tok-key">id</span> = <span class="tok-id">base/metal_asteroid</span>)
+  <span class="tok-fn">spawn_canister</span>(<span class="tok-key">cargo</span> = <span class="tok-id">base/metal_asteroid_drop</span>)
+}
+
+<span class="tok-com">// 3. Destroyed ships eject their live cargo as canisters</span>
+<span class="tok-kw">on</span> <span class="tok-fn">OnDestroyed</span> {
+  <span class="tok-key">filter</span> <span class="tok-fn">entity</span>(<span class="tok-key">type</span> = <span class="tok-key">ship</span>)
+  <span class="tok-fn">spawn_canister</span>(<span class="tok-key">cargo</span> = <span class="tok-key">entity.cargo</span>)
+}</code></pre>
+          </div>
+
+          <h3>Wildcard <code>*</code> Section Bindings (<code>hull_repair</code>)</h3>
+          <p>
+            Because the Hull pane's <strong>Repair</strong> button is an engine feature that needs to know which item
+            patches a section, <code>hull_repair</code> supports <strong>ID wildcards</strong> with deterministic specificity:
+            exact section ID (<code>frontier/ion_thruster</code>) &gt; namespace wildcard (<code>frontier/*</code>) &gt; global fallback (<code>*</code>).
+          </p>
+          <div class="code-wrap">
+            <div class="code-head"><span class="code-title">Wildcard fallback + per-section repair override</span></div>
+            <pre tabindex="0"><code><span class="tok-kw">hull_repair</span> * {
+  <span class="tok-key">item</span>     = <span class="tok-id">base/iron_plate</span>
+  <span class="tok-key">health</span>   = <span class="tok-num">45.0</span>
+  <span class="tok-key">duration</span> = <span class="tok-num">4s</span>
+}
+
+<span class="tok-kw">hull_repair</span> <span class="tok-id">frontier/ion_thruster</span> {
+  <span class="tok-key">item</span>     = <span class="tok-id">base/steel</span>
+  <span class="tok-key">health</span>   = <span class="tok-num">40.0</span>
+  <span class="tok-key">duration</span> = <span class="tok-num">6s</span>
+}</code></pre>
+          </div>
+        </section>
+
+        <!-- 4. OUTPUT-ROUTED RECIPES & AUTO-BANDED RESEARCH UI -->
+        <section id="recipes-research">
+          <h2>04. Output-Routed Recipes &amp; Auto-Banded Research UI <span class="badge badge-prop">Zero Tier Flags</span></h2>
+
+          <h3>4.1 Output Type Routes Recipes Automatically</h3>
+          <ul>
+            <li><strong><code>outputs { item &lt;id&gt; = N }</code></strong> → produces into <strong>Inventory</strong> (shown in the Craft pane; runs for <code>duration</code>).</li>
+            <li><strong><code>outputs { section &lt;id&gt; = 1 }</code></strong> → assembles directly onto the <strong>Hull</strong> (shown in the Hull / Refit pane; <strong>instant</strong> when <code>duration</code> is omitted).</li>
+          </ul>
+
+          <h3>4.2 How the Research UI Gets Visual Tiers Without <code>T1</code> / <code>T2</code> / <code>T3</code> Fields</h3>
+          <p>
+            Instead of authoring manual tier labels, the engine sorts items by their <strong>crafting complexity</strong>
+            directly from the recipe graph — and groups research nodes into visual bands by the complexity of the items
+            they consume:
+          </p>
+          <ol>
+            <li><strong>Item crafting complexity:</strong> Raw/uncraftable items have <code>complexity = 0</code> (<code>base/iron_ore = 0</code>, <code>base/carbon_ore = 0</code>). Any crafted item has <code>complexity(i) = 1 + max(complexity(in))</code> across its recipe inputs (taking the minimum if multiple recipes produce <code>i</code>):
+              <code>iron_ore (0) → iron_plate (1) → steel &amp; research_pack (2) → advanced_research_pack (3)</code>.
+            </li>
+            <li><strong>Research node band = max item complexity in <code>cost</code>:</strong> A node consuming items up to complexity 2 (<code>base/research_pack</code>) sits in <strong>Band 1</strong>; a node consuming complexity 3 (<code>base/advanced_research_pack</code>) sits in <strong>Band 2</strong>. Even if a mod uses raw ores (complexity 0) for early research and packs (complexity 2) for later research, they separate automatically!</li>
+            <li><strong>Ordering within each band:</strong> Sorted left-to-right by topological <code>needs</code> DAG depth (which also drives open-world civilization advancement proportionally).</li>
+          </ol>
+
+          <!-- Visual Research Pane Preview -->
+          <div class="ui-bands" role="region" aria-label="Derived Research UI visual band layout preview">
+            <div class="ui-band">
+              <div class="ui-band-head"><span>BAND 1 · Cost complexity 2 (research_pack)</span><span>Depth 0–1</span></div>
+              <div class="ui-node"><strong>PDC Munitions</strong><span>8× research_pack (15s) → unlock base/pdc_round</span></div>
+              <div class="ui-node"><strong>Steel Smelting</strong><span>10× research_pack (15s) → unlock base/steel</span></div>
+              <div class="ui-node"><strong>Advanced Metallurgy</strong><span>needs: steel_smelting · 25× research_pack → unlocks advanced_research_pack</span></div>
+              <div class="ui-node"><strong>Salvage Recovery ∞</strong><span>repeat_scale = 1.0 + 0.5 * level</span></div>
+            </div>
+            <div class="ui-band">
+              <div class="ui-band-head"><span>BAND 2 · Cost complexity 3 (advanced_research_pack)</span><span>Depth 2</span></div>
+              <div class="ui-node"><strong>Ion Propulsion</strong><span>parallel: 12× research_pack (20s) + 6× advanced_research_pack (30s)</span></div>
+            </div>
+          </div>
+          <p style="font-size:0.84rem;color:var(--ink-muted);">
+            <strong>Result:</strong> Clean visual tier bands emerge purely from the recipe graph — zero <code>T1</code>/<code>T2</code>/<code>T3</code> tags, works for any item or modded pack, and can never drift out of sync with crafting recipes.
+          </p>
+        </section>
+
+        <!-- 5. SPLIT CONSTS, WORKED PRICE MATH & SINGLE-LIST CARGO -->
+        <section id="cargo-pricing">
+          <h2>05. Split <code>consts</code>, Worked Price Math &amp; Consistent <code>cargo</code> <span class="badge badge-fact">Updated v5</span></h2>
+
+          <h3>5.1 Domain-Split Constants</h3>
+          <div class="table-wrap" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Block &amp; Field</th>
+                  <th>Default</th>
+                  <th>Plain-English Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>consts pricing</code> · <code>labor_rate_per_sec</code></td>
+                  <td><code>0.5</code></td>
+                  <td>Credits added per second of recipe <code>duration</code> when deriving an omitted <code>target_price_cr</code>. Instant recipes add 0 labor.</td>
+                </tr>
+                <tr>
+                  <td><code>consts pricing</code> · <code>bid_ask_spread</code></td>
+                  <td><code>0.08</code></td>
+                  <td>Gap between Ask (player buys, <code>+4%</code>) and Bid (player sells, <code>-4%</code>). Prevents buy-sell arbitrage.</td>
+                </tr>
+                <tr>
+                  <td><code>consts pricing</code> · <code>scarcity_curve</code></td>
+                  <td><code>0.8</code></td>
+                  <td>Exponent (<code>α</code>) setting how steeply shortages raise prices and surpluses lower them.</td>
+                </tr>
+                <tr>
+                  <td><code>consts pricing</code> · <code>empty_stock_buffer</code></td>
+                  <td><code>0.25</code></td>
+                  <td>Smoothing cushion <code>k = 0.25 × T</code> so empty stock (<code>q = 0</code>) never divides by zero.</td>
+                </tr>
+                <tr>
+                  <td><code>consts pricing</code> · <code>price_mult_range</code></td>
+                  <td><code>0.4..2.5</code></td>
+                  <td>Hard floor (40% in deep surplus) and ceiling (250% in severe shortage).</td>
+                </tr>
+                <tr>
+                  <td><code>consts salvage</code> · <code>default_strip_yield</code></td>
+                  <td><code>0.5</code></td>
+                  <td>Default share of recipe input items returned when stripping a full-health section.</td>
+                </tr>
+                <tr>
+                  <td><code>consts cargo</code> · <code>hull_section_cargo_g</code></td>
+                  <td><code>100000</code></td>
+                  <td>Cargo capacity (grams) per <code>hull</code> section on ships and stations (100 kg/block).</td>
+                </tr>
+                <tr>
+                  <td><code>consts cargo</code> · <code>canister_max_mass_g</code></td>
+                  <td><code>1000000</code></td>
+                  <td>Max mass (grams) of one cargo canister; lint ensures every item fits inside one canister.</td>
+                </tr>
+                <tr>
+                  <td><code>consts cargo</code> · <code>credits_adv_scale</code></td>
+                  <td><code>1.0 + 3.0 * adv</code></td>
+                  <td>Multiplies rolled <code>cargo.credits</code> by sector advancement <code>adv ∈ [0, 1]</code> (<code>1×</code> at 0% adv → <code>4×</code> at 100% adv).</td>
+                </tr>
+                <tr>
+                  <td><code>consts cargo</code> · <code>item_qty_adv_scale</code></td>
+                  <td><code>1.0 + 1.0 * adv</code></td>
+                  <td>Multiplies rolled <code>cargo.items</code> quantities by <code>adv</code> (<code>1×</code> at 0% adv → <code>2×</code> at 100% adv, rounded).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>5.2 Worked Price Derivation: <code>iron_plate = 39 cr</code> &amp; <code>steel = 67 cr</code></h3>
+          <div class="callout callout-prop">
+            <div class="callout-title"><span class="badge badge-derived">Step-by-Step Math</span> <code>round((Σ (qty_in × P_in) + duration_secs × labor_rate_per_sec) / qty_out)</code></div>
+            <ul>
+              <li><strong>Raw anchors:</strong> <code>base/iron_ore = 18 cr</code>, <code>base/carbon_ore = 22 cr</code> (authored via <code>target_price_cr</code>).</li>
+              <li><strong><code>base/iron_plate</code> (omits <code>target_price_cr</code>):</strong> <code>2 × 18 = 36 cr</code> inputs + <code>6s × 0.5 = 3 cr</code> time ⇒ <strong><code>39 cr</code></strong>.</li>
+              <li><strong><code>base/steel</code> (omits <code>target_price_cr</code>):</strong> <code>1 × 39 + 1 × 22 = 61 cr</code> inputs + <code>12s × 0.5 = 6 cr</code> time ⇒ <strong><code>67 cr</code></strong>.</li>
+              <li><strong>Override &amp; multi-recipe rule:</strong> Authoring <code>target_price_cr</code> always overrides; stocked items with &gt; 1 recipe require an explicit <code>target_price_cr</code> at lint.</li>
+            </ul>
+          </div>
+
+          <h3>5.3 Consistent <code>cargo</code> (Always <code>items + credits</code>) &amp; Advancement Scaling</h3>
+          <p>
+            <strong>Universal invariant:</strong> <code>cargo</code> <strong>always</strong> means <code>items + credits</code>
+            everywhere in <code>.nova</code> — named <code>cargo</code> tables, <code>faction_profile.roles</code>,
+            <code>start_role</code> (either by table ID <code>cargo = base/courier_cargo</code> or inline
+            <code>cargo { credits = ..., items = [...] }</code>), and <code>spawn_ship</code> / <code>spawn_station</code>.
+            There is never a separate top-level <code>credits</code> field beside <code>cargo</code>.
+          </p>
+          <p>
+            Every <code>cargo</code> block uses one <code>items = [...]</code> list plus optional <code>credits</code> and
+            <code>rolls</code>: <strong>omit <code>weight</code> ⇒ guaranteed</strong>; <strong>include <code>weight</code> ⇒
+            rolled via <code>rolls</code></strong>. Resource flow stays in-engine (no <code>regen_per_min</code>), and a
+            station's scarcity target <code>T</code> is the midpoint of each item's <code>qty</code> range.
+          </p>
+
+          <h4>How <code>cargo</code> Scales with Civilization Advancement (<code>adv ∈ [0.0, 1.0]</code>)</h4>
+          <p>
+            Scaling lives in <code>consts cargo</code> — not duplicated inside every <code>cargo</code> table. Two clean ways to apply <code>adv</code> to <code>cargo base/raider_wreck</code> (<code>credits = 200..450</code>, <code>qty = 1..3</code>):
+          </p>
+          <div class="grid-2">
+            <div class="card">
+              <h4>Option A: Roll base range × <code>consts cargo</code> formula <span class="badge badge-prop">Recommended</span></h4>
+              <p>Author 0% advancement baseline ranges in <code>cargo</code>; multiply rolled results by <code>credits_adv_scale</code> (<code>1 + 3*adv</code>) and <code>item_qty_adv_scale</code> (<code>1 + adv</code>).</p>
+              <ul>
+                <li><code>adv = 0%</code> (start / void): <code>200..450 cr</code>, <code>1..3</code> items (exact authored values!).</li>
+                <li><code>adv = 50%</code> (mid sector): <code>500..1125 cr</code>, <code>2..5</code> items.</li>
+                <li><code>adv = 100%</code> (core sector): <code>800..1800 cr</code>, <code>2..6</code> items.</li>
+              </ul>
+              <p style="font-size:0.83rem;color:var(--ink-muted);">Keeps tables readable at baseline, preserves random variance at every level, and makes <code>start_role</code> exact at <code>adv = 0</code> with zero special cases.</p>
+            </div>
+            <div class="card">
+              <h4>Option B: Interpolate <code>min..max</code> by <code>adv</code> ± jitter</h4>
+              <p>Author the entire 0%→100% span directly in <code>cargo</code> (e.g. <code>credits = 200..1800</code>) and evaluate <code>lerp(min, max, adv) * (1 ± jitter)</code>.</p>
+              <ul>
+                <li><code>adv = 0%</code>: <code>~200 cr</code> ± 15%.</li>
+                <li><code>adv = 50%</code>: <code>~1000 cr</code> ± 15%.</li>
+                <li><code>adv = 100%</code>: <code>~1800 cr</code> ± 15%.</li>
+              </ul>
+              <p style="font-size:0.83rem;color:var(--ink-muted);">Simpler formula, but forces every table to embed endgame max values and gives <code>min..max</code> a different meaning than ordinary random ranges.</p>
+            </div>
+          </div>
+
+          <div class="sim-box" aria-labelledby="sim-heading">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.8rem;">
+              <h3 id="sim-heading" style="margin:0;">Interactive Scarcity Price Explorer</h3>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <button type="button" class="pill-btn" data-preset="mine">Surplus (140 / T=100)</button>
+                <button type="button" class="pill-btn" data-preset="foundry">Deficit (50 / T=100)</button>
+                <button type="button" class="pill-btn" data-preset="shortage">Shortage (5 / T=100)</button>
+              </div>
+            </div>
+
+            <div class="sim-grid">
+              <div>
+                <div class="control-row">
+                  <label for="sim-price"><span>Anchor Price (<code>P</code>)</span><span id="out-price">18 cr</span></label>
+                  <input id="sim-price" type="range" min="5" max="200" step="1" value="18">
+                </div>
+                <div class="control-row">
+                  <label for="sim-ratio"><span>Live Cargo Ratio (<code>q / T</code>)</span><span id="out-ratio">50% (50 / 100)</span></label>
+                  <input id="sim-ratio" type="range" min="0" max="250" step="5" value="50">
+                </div>
+                <div class="control-row">
+                  <label for="sim-alpha"><span><code>scarcity_curve</code> (<code>α</code>)</span><span id="out-alpha">0.80</span></label>
+                  <input id="sim-alpha" type="range" min="0.2" max="1.6" step="0.05" value="0.80">
+                </div>
+                <div class="control-row">
+                  <label for="sim-spread"><span><code>bid_ask_spread</code></span><span id="out-spread">8%</span></label>
+                  <input id="sim-spread" type="range" min="2" max="24" step="2" value="8">
+                </div>
+                <div class="sim-readout">
+                  <div class="sim-stat"><div class="sim-stat-k">Multiplier</div><div class="sim-stat-v" id="out-mult">1.50×</div></div>
+                  <div class="sim-stat"><div class="sim-stat-k">Ask (Buy)</div><div class="sim-stat-v" id="out-ask">28 cr</div></div>
+                  <div class="sim-stat"><div class="sim-stat-k">Bid (Sell)</div><div class="sim-stat-v" id="out-bid">26 cr</div></div>
+                </div>
+              </div>
+
+              <div>
+                <svg id="scarcity-svg" viewBox="0 0 420 220" role="img" aria-label="Scarcity price multiplier curve from 0% to 250% stock" style="width:100%;height:auto;display:block;background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;">
+                  <line x1="46" y1="20" x2="46" y2="185" stroke="var(--border-strong)" stroke-width="1.2"></line>
+                  <line x1="46" y1="185" x2="402" y2="185" stroke="var(--border-strong)" stroke-width="1.2"></line>
+                  <line x1="188" y1="20" x2="188" y2="185" stroke="var(--border-strong)" stroke-dasharray="4 3" stroke-width="1"></line>
+                  <line x1="46" y1="125" x2="402" y2="125" stroke="var(--border-strong)" stroke-dasharray="4 3" stroke-width="1"></line>
+                  <text x="40" y="28" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="var(--ink-muted)">2.5×</text>
+                  <text x="40" y="129" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="var(--ink-muted)">1.0×</text>
+                  <text x="40" y="166" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="var(--ink-muted)">0.4×</text>
+                  <text x="46" y="203" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--ink-muted)">0%</text>
+                  <text x="188" y="203" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--ink-muted)">100% (T)</text>
+                  <text x="400" y="203" text-anchor="end" font-size="10" font-family="var(--font-mono)" fill="var(--ink-muted)">250%</text>
+                  <path id="curve-path" d="M 46 25 L 117 92 L 188 125 L 330 151 L 402 158" fill="none" stroke="var(--accent)" stroke-width="2.5"></path>
+                  <circle id="curve-dot" cx="117" cy="92" r="5.5" fill="var(--focus)" stroke="var(--surface)" stroke-width="2"></circle>
+                  <text id="curve-tag" x="127" y="86" font-size="10.5" font-weight="700" font-family="var(--font-mono)" fill="var(--ink)">q/T=50% → 1.50×</text>
+                </svg>
+                <p style="font-size:0.8rem;color:var(--ink-muted);margin:0.5rem 0 0;">
+                  <code>empty_stock_buffer = 0.25</code>, <code>price_mult_range = 0.4..2.5</code>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. PURE BLUEPRINTS VS INSTANTIATION -->
+        <section id="blueprints">
+          <h2>06. Pure Blueprints (<code>ship</code> / <code>station</code>) vs Instantiation <span class="badge badge-fact">New in v4</span></h2>
+          <p>
+            A <code>ship</code> or <code>station</code> is strictly a <strong>3D structural blueprint</strong>:
+            just <code>name</code> and <code>sections = [...]</code>. Everything about a specific spawned instance —
+            cladding <code>style</code>, faction <code>colors</code>, initial <code>cargo</code>, <code>controller</code>,
+            and 3D world <code>pos</code> — is supplied at instantiation time.
+            Structural collapse defaults in-engine to <code>0.10</code> (10% remaining hull), and scripted missions
+            (such as a 1v1 duel) can react at any HP threshold via <code>on OnDamage</code> with <code>hp_fraction</code>.
+          </p>
+
+          <div class="table-wrap" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Instantiation Site</th>
+                  <th>Supplies</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>faction_profile.roles.&lt;role&gt;</code></td>
+                  <td><code>colors</code>, <code>style</code>, <code>blueprints</code> (list of <code>ship</code> or <code>station</code>), and <code>cargo</code> table pool.</td>
+                </tr>
+                <tr>
+                  <td><code>start_role</code></td>
+                  <td><code>ship</code>, <code>style</code>, starting <code>cargo</code> (items + credits, named or inline), <code>goal</code>, and <code>grants</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>scenario</code> (<code>spawn_ship</code> / <code>spawn_station</code>)</td>
+                  <td><code>ship</code> / <code>station</code>, <code>style</code>, optional <code>cargo</code>, <code>controller</code>, and 3D <code>pos</code> in meters.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 7. UNIFIED JOBS, FORMULA REWARDS & START-ROLE GOALS -->
+        <section id="jobs-roles">
+          <h2>07. Unified <code>job</code> Definitions, Formula Rewards &amp; <code>start_role</code> Goals <span class="badge badge-fact">New in v4</span></h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>New Job Names &amp; Reward Formulas</h3>
+              <ul>
+                <li>Uses Nova's player-facing job kinds: <code>delivery</code>, <code>salvage</code>, <code>escort</code>, <code>distress</code>, <code>bounty</code>, <code>supply</code>, plus milestone kinds like <code>own_station</code>.</li>
+                <li><strong>Formula rewards:</strong> <code>reward_cr</code> takes a pure arithmetic expression over rolled job parameters — e.g. <code>ceil(qty * item_ask_cr * 1.5)</code> for <code>delivery</code> (100 ore scales 10× over 10 ore automatically) or <code>1200 + target_sections * 250</code> for <code>bounty</code>.</li>
+                <li><code>player_filter</code> (<code>any</code>, <code>armed</code>, <code>has_section(cargo_intake)</code>, …) replaces <code>job_bias</code>.</li>
+              </ul>
+            </div>
+
+            <div class="card">
+              <h3><code>start_role.goal.steps</code> = Job References!</h3>
+              <ul>
+                <li>No separate <code>GoalStepKind</code> enum! Goal steps simply reference <code>job</code> IDs with a count: <code>3 x base/ore_delivery</code>, <code>1 x base/first_station</code>.</li>
+                <li><strong><code>weight = 0</code> keeps milestone jobs off station boards</strong> so they exist purely for <code>start_role</code> goals or scripted missions.</li>
+                <li><code>grants</code> reuses the shared effect vocabulary (e.g. <code>grant_research(base/pdc_ammo)</code> — single node only, no cascading prerequisites or children).</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. COMPLETE .NOVA EXAMPLE -->
+        <section id="example-world">
+          <h2>08. Complete Coherent <code>.nova</code> Example (<code>base</code> + <code>frontier</code>) <span class="badge badge-prop">Runnable-in-Principle</span></h2>
+          <p>
+            Ten concise, zero-dangling-ID files demonstrating the entire v5 contract.
+          </p>
+
+          <div class="pill-bar" role="group" aria-label="Filter .nova example files">
+            <button type="button" class="pill-btn" data-filter="all" aria-pressed="true">Show All (10 files)</button>
+            <button type="button" class="pill-btn" data-filter="consts" aria-pressed="false">1. Consts &amp; Repair *</button>
+            <button type="button" class="pill-btn" data-filter="items" aria-pressed="false">2. Items</button>
+            <button type="button" class="pill-btn" data-filter="sections" aria-pressed="false">3. Sections (3D)</button>
+            <button type="button" class="pill-btn" data-filter="recipes" aria-pressed="false">4. Recipes</button>
+            <button type="button" class="pill-btn" data-filter="research" aria-pressed="false">5. Research</button>
+            <button type="button" class="pill-btn" data-filter="cargo" aria-pressed="false">6. Cargo &amp; Asteroids</button>
+            <button type="button" class="pill-btn" data-filter="events-global" aria-pressed="false">7. Global Events</button>
+            <button type="button" class="pill-btn" data-filter="factions" aria-pressed="false">8. Styles &amp; Factions</button>
+            <button type="button" class="pill-btn" data-filter="hulls" aria-pressed="false">9. Pure Blueprints</button>
+            <button type="button" class="pill-btn" data-filter="roles" aria-pressed="false">10. Jobs, Roles &amp; Scenario</button>
+          </div>
+
+          <!-- 1. Consts & Wildcard Repair -->
+          <div class="world-slice" data-slice="consts">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">base/consts.nova — Domain-split constants &amp; wildcard hull_repair</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">mod</span> <span class="tok-str">"base"</span>
+
+<span class="tok-kw">consts</span> <span class="tok-key">pricing</span> {
+  <span class="tok-key">labor_rate_per_sec</span> = <span class="tok-num">0.5</span>
+  <span class="tok-key">bid_ask_spread</span>     = <span class="tok-num">0.08</span>
+  <span class="tok-key">scarcity_curve</span>     = <span class="tok-num">0.8</span>
+  <span class="tok-key">empty_stock_buffer</span> = <span class="tok-num">0.25</span>
+  <span class="tok-key">price_mult_range</span>   = <span class="tok-num">0.4..2.5</span>
+}
+
+<span class="tok-kw">consts</span> <span class="tok-key">salvage</span> {
+  <span class="tok-key">default_strip_yield</span> = <span class="tok-num">0.5</span>
+}
+
+<span class="tok-kw">consts</span> <span class="tok-key">cargo</span> {
+  <span class="tok-key">hull_section_cargo_g</span> = <span class="tok-num">100000</span>
+  <span class="tok-key">canister_max_mass_g</span>  = <span class="tok-num">1000000</span>
+  <span class="tok-key">credits_adv_scale</span>    = <span class="tok-num">1.0</span> + <span class="tok-num">3.0</span> * <span class="tok-key">adv</span>
+  <span class="tok-key">item_qty_adv_scale</span>   = <span class="tok-num">1.0</span> + <span class="tok-num">1.0</span> * <span class="tok-key">adv</span>
+}
+
+<span class="tok-com">// Wildcard fallback for Hull pane "Repair" + specific section override</span>
+<span class="tok-kw">hull_repair</span> * {
+  <span class="tok-key">item</span>     = <span class="tok-id">base/iron_plate</span>
+  <span class="tok-key">health</span>   = <span class="tok-num">45.0</span>
+  <span class="tok-key">duration</span> = <span class="tok-num">4s</span>
+}
+
+<span class="tok-kw">hull_repair</span> <span class="tok-id">frontier/ion_thruster</span> {
+  <span class="tok-key">item</span>     = <span class="tok-id">base/steel</span>
+  <span class="tok-key">health</span>   = <span class="tok-num">40.0</span>
+  <span class="tok-key">duration</span> = <span class="tok-num">6s</span>
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 2. Pure Items -->
+          <div class="world-slice" data-slice="items">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">base/items.nova — 100% pure item definitions (zero flags, zero nested behavior)</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">item</span> <span class="tok-id">base/iron_ore</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Iron Ore"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Mined ferric rock."</span>
+  <span class="tok-key">mass_g</span> = <span class="tok-num">12000</span>, <span class="tok-key">target_price_cr</span> = <span class="tok-num">18</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/carbon_ore</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Carbon Ore"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Carbonaceous asteroid."</span>
+  <span class="tok-key">mass_g</span> = <span class="tok-num">10000</span>, <span class="tok-key">target_price_cr</span> = <span class="tok-num">22</span>
+}
+
+<span class="tok-com">// Derived anchor prices: iron_plate = 39 cr, steel = 67 cr</span>
+<span class="tok-kw">item</span> <span class="tok-id">base/iron_plate</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Iron Plate"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Smelted hull plating."</span>, <span class="tok-key">mass_g</span> = <span class="tok-num">15000</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/steel</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Steel"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Carbon-hardened alloy."</span>, <span class="tok-key">mass_g</span> = <span class="tok-num">16000</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/frame</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Frame"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Structural hull truss."</span>
+  <span class="tok-key">mass_g</span> = <span class="tok-num">20000</span>, <span class="tok-key">target_price_cr</span> = <span class="tok-num">60</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/panel</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Panel"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Exterior bulkhead."</span>
+  <span class="tok-key">mass_g</span> = <span class="tok-num">14000</span>, <span class="tok-key">target_price_cr</span> = <span class="tok-num">44</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/nozzle</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Nozzle"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Thruster bell assembly."</span>
+  <span class="tok-key">mass_g</span> = <span class="tok-num">18000</span>, <span class="tok-key">target_price_cr</span> = <span class="tok-num">75</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/pdc_round</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"PDC Round"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Point-defense slug."</span>
+  <span class="tok-key">mass_g</span> = <span class="tok-num">50</span>, <span class="tok-key">target_price_cr</span> = <span class="tok-num">1</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/repair_kit</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Repair Kit"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Field-patch kit for damaged sections."</span>
+  <span class="tok-key">mass_g</span> = <span class="tok-num">8000</span>, <span class="tok-key">target_price_cr</span> = <span class="tok-num">120</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/research_pack</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Research Pack"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Baseline lab telemetry package."</span>, <span class="tok-key">mass_g</span> = <span class="tok-num">1000</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/advanced_research_pack</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Advanced Research Pack"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Metallurgical analysis package."</span>, <span class="tok-key">mass_g</span> = <span class="tok-num">1000</span>
+}
+
+<span class="tok-kw">item</span> <span class="tok-id">base/salvaged_parts</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Salvaged Parts"</span>, <span class="tok-key">description</span> = <span class="tok-str">"Recovered wreck hardware."</span>, <span class="tok-key">mass_g</span> = <span class="tok-num">15000</span>
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 3. Sections -->
+          <div class="world-slice" data-slice="sections">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">sections.nova — 3D ship &amp; station sections (nested link_points + kind)</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">section</span> <span class="tok-id">base/basic_controller</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Flight Controller"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Core flight computer and reaction wheel."</span>
+  <span class="tok-key">health</span>      = <span class="tok-num">120.0</span>
+  <span class="tok-key">density</span>     = <span class="tok-num">1.0</span>
+  <span class="tok-key">link_points</span> = [
+    <span class="tok-fn">socket</span>(<span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">-0.5</span>), <span class="tok-key">normal</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">-1</span>)),
+    <span class="tok-fn">socket</span>(<span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>,  <span class="tok-num">0.5</span>), <span class="tok-key">normal</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>,  <span class="tok-num">1</span>)),
+    <span class="tok-fn">socket</span>(<span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">-0.5</span>, <span class="tok-num">0</span>), <span class="tok-key">normal</span> = (<span class="tok-num">0</span>, <span class="tok-num">-1</span>, <span class="tok-num">0</span>)),
+  ]
+  <span class="tok-key">kind</span> = <span class="tok-fn">controller</span>(<span class="tok-key">torque</span> = <span class="tok-num">1.0</span>)
+}
+
+<span class="tok-kw">section</span> <span class="tok-id">base/hull_block</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Structural Hull"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Pressurized 10 m cargo-bearing frame."</span>
+  <span class="tok-key">health</span>      = <span class="tok-num">150.0</span>
+  <span class="tok-key">density</span>     = <span class="tok-num">1.0</span>
+  <span class="tok-key">collider</span>    = <span class="tok-fn">cuboid</span>(<span class="tok-num">1.0</span>, <span class="tok-num">1.0</span>, <span class="tok-num">1.0</span>)
+  <span class="tok-key">link_points</span> = <span class="tok-fn">all_six_faces</span>()
+  <span class="tok-key">render_mesh</span> = <span class="tok-str">"dep://base/gltf/hull-01.glb#Scene0"</span>
+  <span class="tok-key">strip_keep</span>  = <span class="tok-id">base/panel</span>
+  <span class="tok-key">kind</span>        = <span class="tok-fn">hull</span>()
+}
+
+<span class="tok-kw">section</span> <span class="tok-id">base/basic_thruster</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Compact Thruster"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Standard chemical drive."</span>
+  <span class="tok-key">health</span>      = <span class="tok-num">70.0</span>
+  <span class="tok-key">density</span>     = <span class="tok-num">1.0</span>
+  <span class="tok-key">link_points</span> = [<span class="tok-fn">socket</span>(<span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0.5</span>), <span class="tok-key">normal</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">1</span>))]
+  <span class="tok-key">kind</span>        = <span class="tok-fn">thruster</span>(<span class="tok-key">magnitude</span> = <span class="tok-num">1.0</span>)
+}
+
+<span class="tok-kw">section</span> <span class="tok-id">base/docking_port</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Docking Collar"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Clamping berth for ships and stations."</span>
+  <span class="tok-key">health</span>      = <span class="tok-num">100.0</span>
+  <span class="tok-key">density</span>     = <span class="tok-num">1.0</span>
+  <span class="tok-key">link_points</span> = [<span class="tok-fn">socket</span>(<span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">-0.5</span>), <span class="tok-key">normal</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">-1</span>))]
+  <span class="tok-key">kind</span>        = <span class="tok-fn">docking</span>(<span class="tok-key">capture_radius_m</span> = <span class="tok-num">18.0</span>)
+}
+
+<span class="tok-kw">section</span> <span class="tok-id">base/cargo_intake</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Cargo Intake"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Scoops and jettisons cargo canisters."</span>
+  <span class="tok-key">health</span>      = <span class="tok-num">80.0</span>
+  <span class="tok-key">density</span>     = <span class="tok-num">0.9</span>
+  <span class="tok-key">link_points</span> = [<span class="tok-fn">socket</span>(<span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0.5</span>, <span class="tok-num">0</span>), <span class="tok-key">normal</span> = (<span class="tok-num">0</span>, <span class="tok-num">1</span>, <span class="tok-num">0</span>))]
+  <span class="tok-key">kind</span>        = <span class="tok-fn">cargo_intake</span>(<span class="tok-key">reach_m</span> = <span class="tok-num">35.0</span>)
+}
+
+<span class="tok-kw">section</span> <span class="tok-id">base/pdc_turret</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"PDC Turret"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Point-defense autocannon."</span>
+  <span class="tok-key">health</span>      = <span class="tok-num">90.0</span>
+  <span class="tok-key">density</span>     = <span class="tok-num">1.1</span>
+  <span class="tok-key">link_points</span> = [<span class="tok-fn">socket</span>(<span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">-0.5</span>, <span class="tok-num">0</span>), <span class="tok-key">normal</span> = (<span class="tok-num">0</span>, <span class="tok-num">-1</span>, <span class="tok-num">0</span>))]
+  <span class="tok-key">kind</span>        = <span class="tok-fn">turret</span>(<span class="tok-key">ammo</span> = <span class="tok-id">base/pdc_round</span>, <span class="tok-key">rpm</span> = <span class="tok-num">300</span>, <span class="tok-key">range_m</span> = <span class="tok-num">900.0</span>)
+}
+
+<span class="tok-kw">section</span> <span class="tok-id">frontier/ion_thruster</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Ion Thruster"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"High-thrust electrostatic drive."</span>
+  <span class="tok-key">health</span>      = <span class="tok-num">85.0</span>
+  <span class="tok-key">density</span>     = <span class="tok-num">0.85</span>
+  <span class="tok-key">link_points</span> = [<span class="tok-fn">socket</span>(<span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0.5</span>), <span class="tok-key">normal</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">1</span>))]
+  <span class="tok-key">strip_keep</span>  = <span class="tok-id">base/nozzle</span>
+  <span class="tok-key">kind</span>        = <span class="tok-fn">thruster</span>(<span class="tok-key">magnitude</span> = <span class="tok-num">2.2</span>)
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 4. Recipes -->
+          <div class="world-slice" data-slice="recipes">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">recipes.nova — item → Inventory (timed) | section → Hull (instant)</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">recipe</span> <span class="tok-id">base/iron_plate</span> {
+  <span class="tok-key">inputs</span>   { <span class="tok-id">base/iron_ore</span> = <span class="tok-num">2</span> }
+  <span class="tok-key">outputs</span>  { <span class="tok-kw">item</span> <span class="tok-id">base/iron_plate</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">duration</span> = <span class="tok-num">6s</span>
+}
+
+<span class="tok-kw">recipe</span> <span class="tok-id">base/steel</span> {
+  <span class="tok-key">inputs</span>   { <span class="tok-id">base/iron_plate</span> = <span class="tok-num">1</span>, <span class="tok-id">base/carbon_ore</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">outputs</span>  { <span class="tok-kw">item</span> <span class="tok-id">base/steel</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">duration</span> = <span class="tok-num">12s</span>
+}
+
+<span class="tok-kw">recipe</span> <span class="tok-id">base/pdc_round</span> {
+  <span class="tok-key">inputs</span>   { <span class="tok-id">base/iron_plate</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">outputs</span>  { <span class="tok-kw">item</span> <span class="tok-id">base/pdc_round</span> = <span class="tok-num">100</span> }
+  <span class="tok-key">duration</span> = <span class="tok-num">8s</span>
+}
+
+<span class="tok-kw">recipe</span> <span class="tok-id">base/research_pack</span> {
+  <span class="tok-key">inputs</span>   { <span class="tok-id">base/iron_plate</span> = <span class="tok-num">1</span>, <span class="tok-id">base/carbon_ore</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">outputs</span>  { <span class="tok-kw">item</span> <span class="tok-id">base/research_pack</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">duration</span> = <span class="tok-num">10s</span>
+}
+
+<span class="tok-kw">recipe</span> <span class="tok-id">base/advanced_research_pack</span> {
+  <span class="tok-key">inputs</span>   { <span class="tok-id">base/steel</span> = <span class="tok-num">1</span>, <span class="tok-id">base/panel</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">outputs</span>  { <span class="tok-kw">item</span> <span class="tok-id">base/advanced_research_pack</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">duration</span> = <span class="tok-num">20s</span>
+}
+
+<span class="tok-com">// Instant hull assembly recipes (duration omitted)</span>
+<span class="tok-kw">recipe</span> <span class="tok-id">base/hull_block</span> {
+  <span class="tok-key">inputs</span>  { <span class="tok-id">base/frame</span> = <span class="tok-num">1</span>, <span class="tok-id">base/panel</span> = <span class="tok-num">2</span> }
+  <span class="tok-key">outputs</span> { <span class="tok-kw">section</span> <span class="tok-id">base/hull_block</span> = <span class="tok-num">1</span> }
+}
+
+<span class="tok-kw">recipe</span> <span class="tok-id">base/basic_thruster</span> {
+  <span class="tok-key">inputs</span>  { <span class="tok-id">base/frame</span> = <span class="tok-num">1</span>, <span class="tok-id">base/nozzle</span> = <span class="tok-num">1</span>, <span class="tok-id">base/panel</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">outputs</span> { <span class="tok-kw">section</span> <span class="tok-id">base/basic_thruster</span> = <span class="tok-num">1</span> }
+}
+
+<span class="tok-kw">recipe</span> <span class="tok-id">frontier/ion_thruster</span> {
+  <span class="tok-key">inputs</span>  { <span class="tok-id">base/steel</span> = <span class="tok-num">2</span>, <span class="tok-id">base/nozzle</span> = <span class="tok-num">1</span>, <span class="tok-id">base/frame</span> = <span class="tok-num">1</span> }
+  <span class="tok-key">outputs</span> { <span class="tok-kw">section</span> <span class="tok-id">frontier/ion_thruster</span> = <span class="tok-num">1</span> }
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 5. Research -->
+          <div class="world-slice" data-slice="research">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">research.nova — Parallel packs, formula repeat_scale &amp; auto-derived UI bands</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">research</span> <span class="tok-id">base/steel_smelting</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Steel Smelting"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Alloy iron plating with carbon into structural steel."</span>
+  <span class="tok-key">needs</span>       = []
+  <span class="tok-key">cost</span>        { <span class="tok-num">10</span> x <span class="tok-id">base/research_pack</span> <span class="tok-key">duration</span> <span class="tok-num">15s</span> }
+  <span class="tok-key">effects</span>     = [<span class="tok-fn">unlock_recipe</span>(<span class="tok-id">base/steel</span>)]
+}
+
+<span class="tok-kw">research</span> <span class="tok-id">base/pdc_ammo</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"PDC Munitions"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Press point-defense slugs on board."</span>
+  <span class="tok-key">needs</span>       = []
+  <span class="tok-key">cost</span>        { <span class="tok-num">8</span> x <span class="tok-id">base/research_pack</span> <span class="tok-key">duration</span> <span class="tok-num">15s</span> }
+  <span class="tok-key">effects</span>     = [<span class="tok-fn">unlock_recipe</span>(<span class="tok-id">base/pdc_round</span>)]
+}
+
+<span class="tok-kw">research</span> <span class="tok-id">base/t2_metallurgy</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Advanced Metallurgy"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Unlocks advanced research packs."</span>
+  <span class="tok-key">needs</span>       = [<span class="tok-id">base/steel_smelting</span>]
+  <span class="tok-key">cost</span>        { <span class="tok-num">25</span> x <span class="tok-id">base/research_pack</span> <span class="tok-key">duration</span> <span class="tok-num">20s</span> }
+  <span class="tok-key">effects</span>     = [<span class="tok-fn">unlock_recipe</span>(<span class="tok-id">base/advanced_research_pack</span>)]
+}
+
+<span class="tok-kw">research</span> <span class="tok-id">base/salvage_recovery</span> {
+  <span class="tok-key">name</span>         = <span class="tok-str">"Salvage Recovery"</span>
+  <span class="tok-key">description</span>  = <span class="tok-str">"Reclaims extra parts when stripping docked wrecks."</span>
+  <span class="tok-key">needs</span>        = []
+  <span class="tok-key">repeats</span>      = <span class="tok-num">true</span>
+  <span class="tok-key">repeat_scale</span> = <span class="tok-num">1.0</span> + <span class="tok-num">0.5</span> * <span class="tok-key">level</span>
+  <span class="tok-key">cost</span>         { <span class="tok-num">10</span> x <span class="tok-id">base/research_pack</span> <span class="tok-key">duration</span> <span class="tok-num">15s</span> }
+  <span class="tok-key">effects</span>      = [<span class="tok-fn">salvage_recovery</span>(<span class="tok-num">15%</span>)]
+}
+
+<span class="tok-kw">research</span> <span class="tok-id">frontier/ion_propulsion</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Ion Propulsion"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Unlocks Ion Thruster assembly and faster crafting."</span>
+  <span class="tok-key">needs</span>       = [<span class="tok-id">base/t2_metallurgy</span>]
+  <span class="tok-key">cost</span> {
+    <span class="tok-num">12</span> x <span class="tok-id">base/research_pack</span>          <span class="tok-key">duration</span> <span class="tok-num">20s</span>
+    <span class="tok-num">6</span>  x <span class="tok-id">base/advanced_research_pack</span> <span class="tok-key">duration</span> <span class="tok-num">30s</span>
+  }
+  <span class="tok-key">effects</span> = [
+    <span class="tok-fn">unlock_recipe</span>(<span class="tok-id">frontier/ion_thruster</span>),
+    <span class="tok-fn">bonus</span>(<span class="tok-key">craft_time</span>, <span class="tok-num">-10%</span>),
+  ]
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 6. Single-List Cargo & Pure Asteroids -->
+          <div class="world-slice" data-slice="cargo">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">cargo_asteroids.nova — Single-list cargo (no weight = guaranteed) &amp; pure asteroids</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">cargo</span> <span class="tok-id">base/raider_wreck</span> {
+  <span class="tok-key">credits</span> = <span class="tok-num">200..450</span>
+  <span class="tok-key">rolls</span>   = <span class="tok-num">2</span>
+  <span class="tok-key">items</span>   = [
+    { <span class="tok-key">item</span> = <span class="tok-id">base/salvaged_parts</span>, <span class="tok-key">qty</span> = <span class="tok-num">1..3</span>,    <span class="tok-key">weight</span> = <span class="tok-num">40</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/iron_plate</span>,     <span class="tok-key">qty</span> = <span class="tok-num">1..2</span>,    <span class="tok-key">weight</span> = <span class="tok-num">30</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/pdc_round</span>,      <span class="tok-key">qty</span> = <span class="tok-num">50..150</span>, <span class="tok-key">weight</span> = <span class="tok-num">20</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/repair_kit</span>,     <span class="tok-key">qty</span> = <span class="tok-num">1..1</span>,    <span class="tok-key">weight</span> = <span class="tok-num">10</span> },
+  ]
+}
+
+<span class="tok-kw">cargo</span> <span class="tok-id">base/derelict_cargo</span> {
+  <span class="tok-key">credits</span> = <span class="tok-num">300..700</span>
+  <span class="tok-key">rolls</span>   = <span class="tok-num">1</span>
+  <span class="tok-key">items</span>   = [
+    { <span class="tok-key">item</span> = <span class="tok-id">base/salvaged_parts</span>, <span class="tok-key">qty</span> = <span class="tok-num">2..4</span> },               <span class="tok-com">// omitted weight -&gt; always present</span>
+    { <span class="tok-key">item</span> = <span class="tok-id">base/frame</span>,          <span class="tok-key">qty</span> = <span class="tok-num">1..2</span>, <span class="tok-key">weight</span> = <span class="tok-num">55</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/nozzle</span>,         <span class="tok-key">qty</span> = <span class="tok-num">1..1</span>, <span class="tok-key">weight</span> = <span class="tok-num">45</span> },
+  ]
+}
+
+<span class="tok-kw">cargo</span> <span class="tok-id">base/mining_cargo</span> {
+  <span class="tok-key">credits</span> = <span class="tok-num">1400..2000</span>
+  <span class="tok-key">items</span>   = [
+    { <span class="tok-key">item</span> = <span class="tok-id">base/iron_ore</span>,   <span class="tok-key">qty</span> = <span class="tok-num">80..120</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/carbon_ore</span>, <span class="tok-key">qty</span> = <span class="tok-num">60..100</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/repair_kit</span>, <span class="tok-key">qty</span> = <span class="tok-num">6..10</span>   },
+  ]
+}
+
+<span class="tok-kw">cargo</span> <span class="tok-id">base/foundry_cargo</span> {
+  <span class="tok-key">credits</span> = <span class="tok-num">1800..2600</span>
+  <span class="tok-key">items</span>   = [
+    { <span class="tok-key">item</span> = <span class="tok-id">base/iron_ore</span>,   <span class="tok-key">qty</span> = <span class="tok-num">80..120</span>   },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/iron_plate</span>, <span class="tok-key">qty</span> = <span class="tok-num">40..80</span>    },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/frame</span>,      <span class="tok-key">qty</span> = <span class="tok-num">12..20</span>    },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/panel</span>,      <span class="tok-key">qty</span> = <span class="tok-num">18..30</span>    },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/nozzle</span>,     <span class="tok-key">qty</span> = <span class="tok-num">8..12</span>     },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/pdc_round</span>,  <span class="tok-key">qty</span> = <span class="tok-num">3000..5000</span> },
+  ]
+}
+
+<span class="tok-kw">cargo</span> <span class="tok-id">base/courier_cargo</span> {
+  <span class="tok-key">credits</span> = <span class="tok-num">2200</span>
+  <span class="tok-key">items</span>   = [
+    { <span class="tok-key">item</span> = <span class="tok-id">base/repair_kit</span>, <span class="tok-key">qty</span> = <span class="tok-num">3</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/frame</span>,      <span class="tok-key">qty</span> = <span class="tok-num">1</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/panel</span>,      <span class="tok-key">qty</span> = <span class="tok-num">2</span> },
+  ]
+}
+
+<span class="tok-kw">cargo</span> <span class="tok-id">base/metal_asteroid_drop</span> {
+  <span class="tok-key">rolls</span> = <span class="tok-num">1</span>
+  <span class="tok-key">items</span> = [
+    { <span class="tok-key">item</span> = <span class="tok-id">base/iron_ore</span>,   <span class="tok-key">qty</span> = <span class="tok-num">2..4</span>, <span class="tok-key">weight</span> = <span class="tok-num">75</span> },
+    { <span class="tok-key">item</span> = <span class="tok-id">base/carbon_ore</span>, <span class="tok-key">qty</span> = <span class="tok-num">1..2</span>, <span class="tok-key">weight</span> = <span class="tok-num">25</span> },
+  ]
+}
+
+<span class="tok-kw">asteroid</span> <span class="tok-id">base/metal_asteroid</span> {
+  <span class="tok-key">kind</span>          = <span class="tok-key">metal</span>
+  <span class="tok-key">texture</span>       = <span class="tok-str">"dep://base/textures/asteroid.png"</span>
+  <span class="tok-key">destroy_sound</span> = <span class="tok-str">"dep://base/sounds/destroy_rock.wav"</span>
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 7. Global Events -->
+          <div class="world-slice" data-slice="events-global">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">base/events.nova — Global mod event handlers (same syntax as scenarios)</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">on</span> <span class="tok-fn">OnItemUsed</span> {
+  <span class="tok-key">filter</span> <span class="tok-fn">item</span>(<span class="tok-key">id</span> = <span class="tok-id">base/repair_kit</span>)
+  <span class="tok-fn">consume_item</span>(<span class="tok-id">base/repair_kit</span>, <span class="tok-num">1</span>)
+  <span class="tok-fn">repair_section</span>(<span class="tok-key">target</span> = <span class="tok-key">most_damaged</span>, <span class="tok-key">health</span> = <span class="tok-num">80.0</span>, <span class="tok-key">duration</span> = <span class="tok-num">10s</span>)
+}
+
+<span class="tok-kw">on</span> <span class="tok-fn">OnAsteroidMined</span> {
+  <span class="tok-key">filter</span> <span class="tok-fn">asteroid</span>(<span class="tok-key">id</span> = <span class="tok-id">base/metal_asteroid</span>)
+  <span class="tok-fn">spawn_canister</span>(<span class="tok-key">cargo</span> = <span class="tok-id">base/metal_asteroid_drop</span>)
+}
+
+<span class="tok-kw">on</span> <span class="tok-fn">OnDestroyed</span> {
+  <span class="tok-key">filter</span> <span class="tok-fn">entity</span>(<span class="tok-key">type</span> = <span class="tok-key">ship</span>)
+  <span class="tok-fn">spawn_canister</span>(<span class="tok-key">cargo</span> = <span class="tok-key">entity.cargo</span>)
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 8. Styles & Faction Profiles -->
+          <div class="world-slice" data-slice="factions">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">styles_factions.nova — Style assigned per role inside faction_profile</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">style</span> <span class="tok-id">base/industrial</span> {
+  <span class="tok-key">name</span> = <span class="tok-str">"Industrial"</span>
+  <span class="tok-key">palette</span> {
+    <span class="tok-key">top</span>  = { <span class="tok-key">color</span> = <span class="tok-str">"#7a663d"</span>, <span class="tok-key">roughness</span> = <span class="tok-num">0.88</span>, <span class="tok-key">metallic</span> = <span class="tok-num">0.15</span> }
+    <span class="tok-key">wall</span> = { <span class="tok-key">color</span> = <span class="tok-str">"#292114"</span>, <span class="tok-key">roughness</span> = <span class="tok-num">0.94</span>, <span class="tok-key">metallic</span> = <span class="tok-num">0.15</span> }
+  }
+  <span class="tok-key">fixtures</span> = [
+    {
+      <span class="tok-key">id</span>       = <span class="tok-str">"vent_stack"</span>
+      <span class="tok-key">model</span>    = <span class="tok-str">"dep://base/gltf/greebles/vent.glb#Scene0"</span>
+      <span class="tok-key">health</span>   = <span class="tok-num">12.0</span>
+      <span class="tok-key">collider</span> = (<span class="tok-num">0.25</span>, <span class="tok-num">0.30</span>, <span class="tok-num">0.25</span>)
+      <span class="tok-key">tint</span>     = <span class="tok-key">hull</span>
+    },
+  ]
+  <span class="tok-key">greeble_rules</span> {
+    <span class="tok-key">empty</span>      = { <span class="tok-key">weight</span> = <span class="tok-num">6.0</span> }
+    <span class="tok-key">vent_stack</span> = { <span class="tok-key">fixture</span> = <span class="tok-str">"vent_stack"</span>, <span class="tok-key">weight</span> = <span class="tok-num">0.4</span>, <span class="tok-key">max_count</span> = <span class="tok-num">3</span>, <span class="tok-key">min_spacing</span> = <span class="tok-num">3</span> }
+  }
+}
+
+<span class="tok-kw">faction_profile</span> <span class="tok-id">frontier/rust_belt</span> {
+  <span class="tok-key">name</span>          = <span class="tok-str">"Rust Belt"</span>
+  <span class="tok-key">name_variants</span> = [<span class="tok-str">"Cinder Combine"</span>, <span class="tok-str">"Slagworks Union"</span>, <span class="tok-str">"Kestrel Yard"</span>]
+  <span class="tok-key">roles</span> {
+    <span class="tok-key">civilian</span> = {
+      <span class="tok-key">colors</span>     = { <span class="tok-key">top</span> = (<span class="tok-str">"#9e8c66"</span>, <span class="tok-num">0.45</span>, <span class="tok-num">0.10</span>), <span class="tok-key">wall</span> = (<span class="tok-str">"#362e21"</span>, <span class="tok-num">0.50</span>, <span class="tok-num">0.10</span>) }
+      <span class="tok-key">style</span>      = <span class="tok-id">base/industrial</span>
+      <span class="tok-key">blueprints</span> = [<span class="tok-id">base/light_freighter</span>]
+      <span class="tok-key">cargo</span>      = [<span class="tok-id">base/mining_cargo</span>]
+    }
+    <span class="tok-key">armored</span> = {
+      <span class="tok-key">colors</span>     = { <span class="tok-key">top</span> = (<span class="tok-str">"#473d29"</span>, <span class="tok-num">0.60</span>, <span class="tok-num">0.50</span>), <span class="tok-key">wall</span> = (<span class="tok-str">"#17140d"</span>, <span class="tok-num">0.65</span>, <span class="tok-num">0.50</span>) }
+      <span class="tok-key">style</span>      = <span class="tok-id">base/industrial</span>
+      <span class="tok-key">blueprints</span> = [<span class="tok-id">frontier/ion_skiff</span>]
+      <span class="tok-key">cargo</span>      = [<span class="tok-id">base/raider_wreck</span>]
+    }
+    <span class="tok-key">station</span> = {
+      <span class="tok-key">colors</span>     = { <span class="tok-key">top</span> = (<span class="tok-str">"#80735c"</span>, <span class="tok-num">0.70</span>, <span class="tok-num">0.30</span>), <span class="tok-key">wall</span> = (<span class="tok-str">"#2b261f"</span>, <span class="tok-num">0.75</span>, <span class="tok-num">0.30</span>) }
+      <span class="tok-key">style</span>      = <span class="tok-id">base/industrial</span>
+      <span class="tok-key">blueprints</span> = [<span class="tok-id">base/waystation</span>]
+      <span class="tok-key">cargo</span>      = [<span class="tok-id">base/foundry_cargo</span>, <span class="tok-id">base/mining_cargo</span>]
+    }
+  }
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 9. Pure Ship & Station Blueprints -->
+          <div class="world-slice" data-slice="hulls">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">blueprints.nova — Pure 3D ship &amp; station blueprints (name + sections only)</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">ship</span> <span class="tok-id">base/light_freighter</span> {
+  <span class="tok-key">name</span>     = <span class="tok-str">"Light Freighter"</span>
+  <span class="tok-key">sections</span> = [
+    { <span class="tok-key">id</span> = <span class="tok-str">"bridge"</span>,  <span class="tok-key">section</span> = <span class="tok-id">base/basic_controller</span>, <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>,  <span class="tok-num">1</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"bay_mid"</span>, <span class="tok-key">section</span> = <span class="tok-id">base/hull_block</span>,       <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>,  <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"bay_aft"</span>, <span class="tok-key">section</span> = <span class="tok-id">base/hull_block</span>,       <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">-1</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"collar"</span>,  <span class="tok-key">section</span> = <span class="tok-id">base/docking_port</span>,     <span class="tok-key">pos</span> = (<span class="tok-num">1</span>, <span class="tok-num">0</span>,  <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">90</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"scoop"</span>,   <span class="tok-key">section</span> = <span class="tok-id">base/cargo_intake</span>,     <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">-1</span>, <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"drive"</span>,   <span class="tok-key">section</span> = <span class="tok-id">base/basic_thruster</span>,   <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">-2</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+  ]
+}
+
+<span class="tok-kw">ship</span> <span class="tok-id">frontier/ion_skiff</span> {
+  <span class="tok-key">name</span>     = <span class="tok-str">"Ion Skiff"</span>
+  <span class="tok-key">sections</span> = [
+    { <span class="tok-key">id</span> = <span class="tok-str">"core"</span>,    <span class="tok-key">section</span> = <span class="tok-id">base/basic_controller</span>, <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>,  <span class="tok-num">1</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"hull"</span>,    <span class="tok-key">section</span> = <span class="tok-id">base/hull_block</span>,       <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>,  <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"gun"</span>,     <span class="tok-key">section</span> = <span class="tok-id">base/pdc_turret</span>,       <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">1</span>,  <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"scoop"</span>,   <span class="tok-key">section</span> = <span class="tok-id">base/cargo_intake</span>,     <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">-1</span>, <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"ion_aft"</span>, <span class="tok-key">section</span> = <span class="tok-id">frontier/ion_thruster</span>, <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">-1</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+  ]
+}
+
+<span class="tok-kw">station</span> <span class="tok-id">base/waystation</span> {
+  <span class="tok-key">name</span>     = <span class="tok-str">"Frontier Waystation"</span>
+  <span class="tok-key">sections</span> = [
+    { <span class="tok-key">id</span> = <span class="tok-str">"spine"</span>,  <span class="tok-key">section</span> = <span class="tok-id">base/hull_block</span>,       <span class="tok-key">pos</span> = (<span class="tok-num">0</span>,  <span class="tok-num">0</span>, <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"bridge"</span>, <span class="tok-key">section</span> = <span class="tok-id">base/basic_controller</span>, <span class="tok-key">pos</span> = (<span class="tok-num">0</span>,  <span class="tok-num">1</span>, <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"collar"</span>, <span class="tok-key">section</span> = <span class="tok-id">base/docking_port</span>,     <span class="tok-key">pos</span> = (<span class="tok-num">-1</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">0</span>, <span class="tok-num">-90</span>, <span class="tok-num">0</span>) },
+    { <span class="tok-key">id</span> = <span class="tok-str">"turret"</span>, <span class="tok-key">section</span> = <span class="tok-id">base/pdc_turret</span>,       <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">-1</span>, <span class="tok-num">0</span>), <span class="tok-key">rot</span> = (<span class="tok-num">180</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>) },
+  ]
+}</code></pre>
+            </div>
+          </div>
+
+          <!-- 10. Jobs, Start Roles, Encounters & Scenario -->
+          <div class="world-slice" data-slice="roles">
+            <div class="code-wrap">
+              <div class="code-head">
+                <span class="code-title">jobs_roles_scenario.nova — Formula jobs, job-based goals &amp; instantiated spawns</span>
+                <button type="button" class="copy-btn" data-copy>Copy</button>
+              </div>
+              <pre tabindex="0"><code><span class="tok-kw">job</span> <span class="tok-id">base/ore_delivery</span> {
+  <span class="tok-key">name</span>          = <span class="tok-str">"Ore Delivery"</span>
+  <span class="tok-key">kind</span>          = <span class="tok-key">delivery</span>
+  <span class="tok-key">weight</span>        = <span class="tok-num">3</span>
+  <span class="tok-key">player_filter</span> = <span class="tok-fn">has_section</span>(<span class="tok-key">cargo_intake</span>)
+  <span class="tok-key">items</span>         = [<span class="tok-id">base/iron_ore</span>, <span class="tok-id">base/carbon_ore</span>]
+  <span class="tok-key">qty</span>           = <span class="tok-num">10..60</span>
+  <span class="tok-key">reward_cr</span>     = <span class="tok-fn">ceil</span>(<span class="tok-key">qty</span> * <span class="tok-key">item_ask_cr</span> * <span class="tok-num">1.5</span>)
+}
+
+<span class="tok-kw">job</span> <span class="tok-id">frontier/raider_bounty</span> {
+  <span class="tok-key">name</span>          = <span class="tok-str">"Raider Bounty"</span>
+  <span class="tok-key">kind</span>          = <span class="tok-key">bounty</span>
+  <span class="tok-key">weight</span>        = <span class="tok-num">2</span>
+  <span class="tok-key">player_filter</span> = <span class="tok-key">armed</span>
+  <span class="tok-key">targets</span>       = [<span class="tok-id">frontier/ion_skiff</span>]
+  <span class="tok-key">reward_cr</span>     = <span class="tok-num">1200</span> + <span class="tok-key">target_sections</span> * <span class="tok-num">250</span>
+}
+
+<span class="tok-com">// weight = 0 -&gt; never placed on random station boards; used as a start_role milestone</span>
+<span class="tok-kw">job</span> <span class="tok-id">base/first_station</span> {
+  <span class="tok-key">name</span>      = <span class="tok-str">"Own a Station"</span>
+  <span class="tok-key">kind</span>      = <span class="tok-key">own_station</span>
+  <span class="tok-key">weight</span>    = <span class="tok-num">0</span>
+  <span class="tok-key">count</span>     = <span class="tok-num">1</span>
+  <span class="tok-key">reward_cr</span> = <span class="tok-num">10000</span>
+}
+
+<span class="tok-kw">start_role</span> <span class="tok-id">base/courier</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Courier"</span>
+  <span class="tok-key">icon</span>        = <span class="tok-key">container</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Unarmed freighter hauling ore and parts between stations."</span>
+  <span class="tok-key">lore</span>        = <span class="tok-str">"Stations need what they cannot smelt. Couriers close the loop."</span>
+  <span class="tok-key">ship</span>        = <span class="tok-id">base/light_freighter</span>
+  <span class="tok-key">style</span>       = <span class="tok-id">base/industrial</span>
+  <span class="tok-key">cargo</span>       = <span class="tok-id">base/courier_cargo</span>               <span class="tok-com">// named cargo table (items + credits)</span>
+  <span class="tok-key">goal</span> {
+    <span class="tok-key">title</span> = <span class="tok-str">"Courier runs"</span>
+    <span class="tok-key">steps</span> = [<span class="tok-num">3</span> x <span class="tok-id">base/ore_delivery</span>, <span class="tok-num">1</span> x <span class="tok-id">base/first_station</span>]
+  }
+  <span class="tok-key">grants</span> = []
+}
+
+<span class="tok-kw">start_role</span> <span class="tok-id">frontier/interceptor</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Frontier Interceptor"</span>
+  <span class="tok-key">icon</span>        = <span class="tok-key">blades</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Armed skiff fitted with an experimental ion thruster."</span>
+  <span class="tok-key">lore</span>        = <span class="tok-str">"Built fast enough to catch raiders before they jump."</span>
+  <span class="tok-key">ship</span>        = <span class="tok-id">frontier/ion_skiff</span>
+  <span class="tok-key">style</span>       = <span class="tok-id">base/industrial</span>
+  <span class="tok-key">cargo</span> {                                         <span class="tok-com">// inline cargo uses the exact same schema!</span>
+    <span class="tok-key">credits</span> = <span class="tok-num">1800</span>
+    <span class="tok-key">items</span>   = [
+      { <span class="tok-key">item</span> = <span class="tok-id">base/pdc_round</span>,  <span class="tok-key">qty</span> = <span class="tok-num">3000</span> },
+      { <span class="tok-key">item</span> = <span class="tok-id">base/repair_kit</span>, <span class="tok-key">qty</span> = <span class="tok-num">3</span>    },
+    ]
+  }
+  <span class="tok-key">goal</span> {
+    <span class="tok-key">title</span> = <span class="tok-str">"Clear the belt"</span>
+    <span class="tok-key">steps</span> = [<span class="tok-num">3</span> x <span class="tok-id">frontier/raider_bounty</span>, <span class="tok-num">1</span> x <span class="tok-id">base/first_station</span>]
+  }
+  <span class="tok-key">grants</span> = [<span class="tok-fn">grant_research</span>(<span class="tok-id">base/pdc_ammo</span>)]
+}
+
+<span class="tok-kw">encounter</span> <span class="tok-id">base/supply_call</span> {
+  <span class="tok-key">weight</span>        = <span class="tok-num">2</span>
+  <span class="tok-key">player_filter</span> = <span class="tok-key">any</span>
+  <span class="tok-key">kind</span>          = <span class="tok-fn">hail</span>(<span class="tok-key">job</span> = <span class="tok-key">supply</span>, <span class="tok-key">line</span> = <span class="tok-str">"Survey boat calling any ship. Stores empty. Can you spare some?"</span>)
+}
+
+<span class="tok-kw">scenario</span> <span class="tok-id">frontier/belt_convoy</span> {
+  <span class="tok-key">name</span>        = <span class="tok-str">"Belt Convoy"</span>
+  <span class="tok-key">description</span> = <span class="tok-str">"Defend Frontier Waystation and recover the ion drive schematics."</span>
+  <span class="tok-key">role</span>        = <span class="tok-key">chapter</span>
+  <span class="tok-key">cubemap</span>     = <span class="tok-str">"dep://base/textures/cubemap.png"</span>
+  <span class="tok-key">world</span>       = <span class="tok-fn">void</span>(<span class="tok-key">interface</span> = [<span class="tok-key">map</span>, <span class="tok-key">hull</span>, <span class="tok-key">inventory</span>, <span class="tok-key">craft</span>])
+
+  <span class="tok-kw">on</span> <span class="tok-fn">OnStart</span> {
+    <span class="tok-fn">spawn_light</span>(<span class="tok-key">id</span> = <span class="tok-str">"sun"</span>, <span class="tok-key">dir</span> = (<span class="tok-num">-0.4</span>, <span class="tok-num">-0.8</span>, <span class="tok-num">-0.4</span>))
+    <span class="tok-fn">spawn_station</span>(<span class="tok-key">id</span> = <span class="tok-str">"waystation_1"</span>, <span class="tok-key">station</span> = <span class="tok-id">base/waystation</span>, <span class="tok-key">style</span> = <span class="tok-id">base/industrial</span>, <span class="tok-key">cargo</span> = <span class="tok-id">base/foundry_cargo</span>, <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">-2400</span>))
+    <span class="tok-fn">spawn_ship</span>(<span class="tok-key">id</span> = <span class="tok-str">"player"</span>, <span class="tok-key">ship</span> = <span class="tok-id">base/light_freighter</span>, <span class="tok-key">style</span> = <span class="tok-id">base/industrial</span>, <span class="tok-key">controller</span> = <span class="tok-key">player</span>, <span class="tok-key">pos</span> = (<span class="tok-num">0</span>, <span class="tok-num">0</span>, <span class="tok-num">0</span>))
+    <span class="tok-fn">spawn_ship</span>(<span class="tok-key">id</span> = <span class="tok-str">"raider_1"</span>, <span class="tok-key">ship</span> = <span class="tok-id">frontier/ion_skiff</span>, <span class="tok-key">style</span> = <span class="tok-id">base/industrial</span>, <span class="tok-key">cargo</span> = <span class="tok-id">base/raider_wreck</span>, <span class="tok-key">controller</span> = <span class="tok-fn">ai</span>(<span class="tok-key">engage_delay</span> = <span class="tok-num">6s</span>), <span class="tok-key">pos</span> = (<span class="tok-num">600</span>, <span class="tok-num">150</span>, <span class="tok-num">-3200</span>))
+    <span class="tok-fn">spawn_asteroid</span>(<span class="tok-key">id</span> = <span class="tok-str">"iron_rock"</span>, <span class="tok-key">asteroid</span> = <span class="tok-id">base/metal_asteroid</span>, <span class="tok-key">radius_m</span> = <span class="tok-num">180.0</span>, <span class="tok-key">pos</span> = (<span class="tok-num">-900</span>, <span class="tok-num">40</span>, <span class="tok-num">-1100</span>))
+    <span class="tok-fn">objective</span>(<span class="tok-key">id</span> = <span class="tok-str">"defeat_raider"</span>, <span class="tok-key">text</span> = <span class="tok-str">"Neutralize the Ion Skiff threatening Waystation."</span>)
+  }
+
+  <span class="tok-com">// Scripted hull break at 15% HP via OnDamage (no collapse_threshold boilerplate needed!)</span>
+  <span class="tok-kw">on</span> <span class="tok-fn">OnDamage</span> <span class="tok-kw">once</span> {
+    <span class="tok-key">filter</span> <span class="tok-fn">entity</span>(<span class="tok-key">id</span> = <span class="tok-str">"raider_1"</span>), <span class="tok-fn">expr</span>(<span class="tok-key">hp_fraction</span> &lt;= <span class="tok-num">0.15</span>)
+    <span class="tok-fn">destroy_ship</span>(<span class="tok-key">id</span> = <span class="tok-str">"raider_1"</span>)
+  }
+
+  <span class="tok-kw">on</span> <span class="tok-fn">OnDefeated</span> <span class="tok-kw">once</span> {
+    <span class="tok-key">filter</span> <span class="tok-fn">entity</span>(<span class="tok-key">id</span> = <span class="tok-str">"raider_1"</span>)
+    <span class="tok-fn">objective_complete</span>(<span class="tok-key">id</span> = <span class="tok-str">"defeat_raider"</span>)
+    <span class="tok-fn">unlock_recipe</span>(<span class="tok-id">frontier/ion_thruster</span>)
+    <span class="tok-fn">narrative_cue</span>(<span class="tok-key">text</span> = <span class="tok-str">"Recovered Ion Thruster schematics from the skiff wreck."</span>)
+    <span class="tok-fn">outcome</span>(<span class="tok-key">victory</span>, <span class="tok-key">message</span> = <span class="tok-str">"Shipping lane secured."</span>)
+  }
+}</code></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. WALKTHROUGHS -->
+        <section id="walkthroughs">
+          <h2>09. Outcome Walkthroughs (Stress-Testing v5 Boundaries)</h2>
+
+          <div class="walkthrough">
+            <div class="wt-head">
+              <p class="wt-title">W1. Adding a new field consumable via global <code>on OnItemUsed</code></p>
+              <span class="badge badge-derived">Zero Item Flags</span>
+            </div>
+            <div class="wt-cols">
+              <div class="wt-cell"><div class="wt-cell-label">Mod Author</div>Defines pure <code>item frontier/nanite_gel</code> and adds global <code>on OnItemUsed { filter item(id = frontier/nanite_gel) ... }</code>.</div>
+              <div class="wt-cell"><div class="wt-cell-label">Engine Derives</div>Inventory pane automatically enables the <strong>Use</strong> button on <code>frontier/nanite_gel</code> because a loaded <code>OnItemUsed</code> handler matches it.</div>
+              <div class="wt-cell"><div class="wt-cell-label">Untouched</div>No <code>consumable</code> field on <code>item</code>; no Rust code changes.</div>
+            </div>
+          </div>
+
+          <div class="walkthrough">
+            <div class="wt-head">
+              <p class="wt-title">W2. Reusing one pure <code>ship</code> blueprint as trader, derelict, and starter hull</p>
+              <span class="badge badge-prop">Blueprint vs Instance</span>
+            </div>
+            <div class="wt-cols">
+              <div class="wt-cell"><div class="wt-cell-label">Author</div>Authors <code>ship base/light_freighter</code> once with only <code>name</code> and 3D <code>sections</code>.</div>
+              <div class="wt-cell"><div class="wt-cell-label">Instantiations</div><code>start_role base/courier</code> spawns it with courier cargo + <code>base/industrial</code>; <code>faction_profile</code> paints it per civilization with <code>base/mining_cargo</code>; a scenario spawns a hulk with <code>base/derelict_cargo</code>.</div>
+              <div class="wt-cell"><div class="wt-cell-label">Boundary</div>Zero cargo/style/integrity conflicts on the blueprint itself.</div>
+            </div>
+          </div>
+
+          <div class="walkthrough">
+            <div class="wt-head">
+              <p class="wt-title">W3. Wildcard <code>hull_repair *</code> + specialized section override</p>
+              <span class="badge badge-derived">Specificity Rule</span>
+            </div>
+            <div class="wt-cols">
+              <div class="wt-cell"><div class="wt-cell-label">Mod Author</div>Relies on <code>hull_repair *</code> (uses <code>base/iron_plate</code>) for every ordinary section, and adds <code>hull_repair frontier/ion_thruster</code> (uses <code>base/steel</code>).</div>
+              <div class="wt-cell"><div class="wt-cell-label">Engine Behavior</div>Hull pane resolves exact ID first, then <code>mod/*</code>, then <code>*</code> — zero hardcoded <code>"HullPlate"</code> ID in Rust.</div>
+              <div class="wt-cell"><div class="wt-cell-label">Boundary</div>Total-conversion mods redefine <code>hull_repair *</code> with their own plate item cleanly.</div>
+            </div>
+          </div>
+
+          <div class="walkthrough">
+            <div class="wt-head">
+              <p class="wt-title">W4. Formula job rewards &amp; <code>weight = 0</code> start-role milestones</p>
+              <span class="badge badge-derived">One Job Concept</span>
+            </div>
+            <div class="wt-cols">
+              <div class="wt-cell"><div class="wt-cell-label">Runtime</div>Station posts <code>base/ore_delivery</code> for 50 iron ore (Ask 20 cr) ⇒ reward computes <code>ceil(50 × 20 × 1.5) = 1500 cr</code>. <code>base/first_station</code> has <code>weight = 0</code> so it never appears on station boards.</div>
+              <div class="wt-cell"><div class="wt-cell-label">Start Role</div><code>base/courier</code> chains <code>[3 x base/ore_delivery, 1 x base/first_station]</code> directly as its goal.</div>
+              <div class="wt-cell"><div class="wt-cell-label">Boundary</div>Zero duplicate <code>GoalStepKind</code> enum; payouts scale cleanly with quantity &amp; hull size.</div>
+            </div>
+          </div>
+
+          <div class="walkthrough">
+            <div class="wt-head">
+              <p class="wt-title">W5. Mod adds a deeper-crafted pack → Research UI adds Band 3 automatically</p>
+              <span class="badge badge-derived">Craft-Complexity Bands</span>
+            </div>
+            <div class="wt-cols">
+              <div class="wt-cell"><div class="wt-cell-label">Mod Author</div>Adds <code>item frontier/quantum_pack</code> crafted from <code>base/advanced_research_pack</code> (complexity 3 → 4) and spends it in <code>research frontier/warp_core</code>.</div>
+              <div class="wt-cell"><div class="wt-cell-label">Engine Derives</div><code>quantum_pack</code> gets crafting complexity <code>4</code> ⇒ Research UI automatically sorts <code>warp_core</code> into Band 3 after Band 1 (complexity 2) and Band 2 (complexity 3).</div>
+              <div class="wt-cell"><div class="wt-cell-label">Boundary</div>Zero <code>T1</code>/<code>T2</code>/<code>T3</code> tags; works identically whether a mod researches with raw ore, plates, or multi-stage packs.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. WHAT DIES -->
+        <section id="anti-patterns">
+          <h2>10. What Dies Permanently <span class="badge badge-ban">Clean Cut</span></h2>
+          <div class="table-wrap" tabindex="0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Removed Concept</th>
+                  <th>Why It Dies</th>
+                  <th>v5 <code>.nova</code> Replacement</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Hardcoded <code>base/*</code> IDs, <code>on_use</code>, <code>asteroid.on_mined</code></td>
+                  <td>Engine must never depend on mods; bespoke hooks duplicate events.</td>
+                  <td>Global <code>on OnItemUsed</code>, <code>on OnAsteroidMined</code>, <code>on OnDestroyed</code> + <code>hull_repair *</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>ship.style</code>, <code>ship.cargo</code>, <code>ship.integrity</code>, <code>ship.skin</code></td>
+                  <td>Mixes instance properties into reusable 3D structural blueprints.</td>
+                  <td>Pure <code>ship</code>/<code>station</code> (<code>name</code> + <code>sections</code>); attach at <code>faction_profile.roles</code> / <code>start_role</code> / spawn; default collapse <code>0.1</code> + <code>on OnDamage</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>cargo.guaranteed</code> vs <code>cargo.pool</code>, split <code>credits</code> on <code>start_role</code>, <code>regen_per_min</code></td>
+                  <td>Inconsistent cargo shapes; resource flow belongs in-engine.</td>
+                  <td>Unified <code>cargo</code> = <code>items + credits</code> everywhere (omit <code>weight</code> = guaranteed) + <code>consts cargo</code> advancement scaling.</td>
+                </tr>
+                <tr>
+                  <td><code>Recipe.tier</code>, <code>site</code>, <code>station_fee_cr</code>, <code>Node.tier</code>, <code>ResearchPack</code></td>
+                  <td>Entangles crafting, fees, and manual tier bands.</td>
+                  <td>Output-routed standalone <code>recipe</code> (optional <code>duration</code>) + pack-derived Research UI bands.</td>
+                </tr>
+                <tr>
+                  <td><code>GoalStepKind</code>, <code>job_bias</code>, <code>Procure</code>/<code>Recover</code>/<code>Neutralize</code></td>
+                  <td>Duplicates job kinds and uses outdated internal names.</td>
+                  <td><code>job</code> with <code>delivery</code>/<code>salvage</code>/<code>bounty</code>/…, formula <code>reward_cr</code>, <code>weight = 0</code> milestones.</td>
+                </tr>
+                <tr>
+                  <td><code>market: Traded / Untraded / CraftOnly</code>, <code>PriceTable</code>, <code>stack</code></td>
+                  <td>Static prices, acquisition flags, and non-existent inventory stacks.</td>
+                  <td>Pure <code>item</code> (<code>mass_g</code> + optional <code>target_price_cr</code>) + <code>consts pricing</code> scarcity curve.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      const root = document.documentElement;
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      let currentTheme = prefersDark ? 'dark' : 'light';
+
+      function applyTheme(theme) {
+        currentTheme = theme;
+        root.setAttribute('data-theme', theme);
+        document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+          const isShort = btn.getAttribute('data-theme-toggle') === 'short';
+          btn.textContent = isShort
+            ? (theme === 'dark' ? 'Light' : 'Dark')
+            : (theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme');
+          btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
+        });
+      }
+      applyTheme(currentTheme);
+
+      document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+        btn.addEventListener('click', function () { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); });
+      });
+
+      const mobileToc = document.getElementById('mobile-toc');
+      if (mobileToc) {
+        mobileToc.querySelectorAll('a').forEach(function (link) {
+          link.addEventListener('click', function () { mobileToc.removeAttribute('open'); });
+        });
+      }
+
+      const tocLinks = Array.from(document.querySelectorAll('.toc-nav a[href^="#"]'));
+      const sections = tocLinks.map(function (a) { return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+      function setCurrent(id) {
+        tocLinks.forEach(function (a) {
+          if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
+        });
+      }
+      if ('IntersectionObserver' in window && sections.length) {
+        const observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) { if (entry.isIntersecting) setCurrent(entry.target.id); });
+        }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 });
+        sections.forEach(function (sec) { observer.observe(sec); });
+        setCurrent(sections[0].id);
+      }
+
+      document.querySelectorAll('[data-copy]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const wrap = btn.closest('.code-wrap');
+          const code = wrap && wrap.querySelector('pre code');
+          if (!code) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code.textContent || '').then(function () {
+              btn.textContent = 'Copied';
+              setTimeout(function () { btn.textContent = 'Copy'; }, 1400);
+            }).catch(function () {
+              btn.textContent = 'Select & Copy';
+              setTimeout(function () { btn.textContent = 'Copy'; }, 1400);
+            });
+          }
+        });
+      });
+
+      const filterBtns = Array.from(document.querySelectorAll('[data-filter]'));
+      const slices = Array.from(document.querySelectorAll('.world-slice'));
+      filterBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.getAttribute('data-filter');
+          filterBtns.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+          slices.forEach(function (s) {
+            if (target === 'all' || s.getAttribute('data-slice') === target) s.removeAttribute('hidden');
+            else s.setAttribute('hidden', '');
+          });
+        });
+      });
+
+      const elPrice = document.getElementById('sim-price');
+      const elRatio = document.getElementById('sim-ratio');
+      const elAlpha = document.getElementById('sim-alpha');
+      const elSpread = document.getElementById('sim-spread');
+      const outPrice = document.getElementById('out-price');
+      const outRatio = document.getElementById('out-ratio');
+      const outAlpha = document.getElementById('out-alpha');
+      const outSpread = document.getElementById('out-spread');
+      const outMult = document.getElementById('out-mult');
+      const outAsk = document.getElementById('out-ask');
+      const outBid = document.getElementById('out-bid');
+      const curvePath = document.getElementById('curve-path');
+      const curveDot = document.getElementById('curve-dot');
+      const curveTag = document.getElementById('curve-tag');
+
+      const CUSHION = 0.25, MIN_M = 0.4, MAX_M = 2.5;
+      function calcMult(r, alpha) { return Math.max(MIN_M, Math.min(MAX_M, Math.pow((1 + CUSHION) / (r + CUSHION), alpha))); }
+      function xForRatio(r) { return 46 + (r / 2.5) * (402 - 46); }
+      function yForMult(m) { return 185 - (m / 2.6) * (185 - 20); }
+
+      function updateSim() {
+        if (!elPrice || !elRatio || !elAlpha || !elSpread) return;
+        const P = parseFloat(elPrice.value);
+        const rPct = parseFloat(elRatio.value);
+        const r = rPct / 100;
+        const alpha = parseFloat(elAlpha.value);
+        const spread = parseFloat(elSpread.value) / 100;
+        const m = calcMult(r, alpha);
+        const ask = Math.max(1, Math.round(P * m * (1 + spread / 2)));
+        const bid = Math.max(1, Math.round(P * m * (1 - spread / 2)));
+
+        outPrice.textContent = P + ' cr';
+        outRatio.textContent = rPct + '% (' + rPct + ' / 100)';
+        outAlpha.textContent = alpha.toFixed(2);
+        outSpread.textContent = Math.round(spread * 100) + '%';
+        outMult.textContent = m.toFixed(2) + '×';
+        outAsk.textContent = ask + ' cr';
+        outBid.textContent = bid + ' cr';
+
+        const pts = [];
+        for (let i = 0; i <= 50; i++) {
+          const ri = (i / 50) * 2.5;
+          pts.push((i === 0 ? 'M ' : 'L ') + xForRatio(ri).toFixed(1) + ' ' + yForMult(calcMult(ri, alpha)).toFixed(1));
+        }
+        curvePath.setAttribute('d', pts.join(' '));
+        const dx = xForRatio(r), dy = yForMult(m);
+        curveDot.setAttribute('cx', dx.toFixed(1));
+        curveDot.setAttribute('cy', dy.toFixed(1));
+        const labelRight = r < 1.55;
+        curveTag.setAttribute('x', (labelRight ? dx + 10 : dx - 10).toFixed(1));
+        curveTag.setAttribute('y', Math.max(32, dy - 8).toFixed(1));
+        curveTag.setAttribute('text-anchor', labelRight ? 'start' : 'end');
+        curveTag.textContent = 'q/T=' + rPct + '% → ' + m.toFixed(2) + '×';
+      }
+
+      [elPrice, elRatio, elAlpha, elSpread].forEach(function (el) { if (el) el.addEventListener('input', updateSim); });
+      document.querySelectorAll('[data-preset]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const p = btn.getAttribute('data-preset');
+          elPrice.value = '18'; elAlpha.value = '0.80'; elSpread.value = '8';
+          if (p === 'mine') elRatio.value = '140';
+          if (p === 'foundry') elRatio.value = '50';
+          if (p === 'shortage') elRatio.value = '5';
+          updateSim();
+        });
+      });
+      updateSim();
+    })();
+  </script>
+</body>
+</html>
