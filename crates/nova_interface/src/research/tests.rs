@@ -229,7 +229,9 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
             .blocks
             .iter()
             .map(|block| {
-                let step = block.recipe.as_ref().expect("a block shows a recipe");
+                let Some(nova_ui::prelude::TooltipRecipeType::Tiles(step)) = &block.recipe else {
+                    panic!("a research block shows a tiled recipe");
+                };
                 assert_eq!(block.rows, [], "a block has no stock row");
                 let needs: Vec<_> = step
                     .needs

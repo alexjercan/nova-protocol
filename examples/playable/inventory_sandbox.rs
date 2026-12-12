@@ -23,10 +23,9 @@
 //!    Give and Take. HOME reads only: its rows offer nothing. A click on a
 //!    list's area under its rows clears the pick;
 //! 3. a Craft row: the recipes SHOP crafts at T2, In progress and the Craft
-//!    panel: Total time, Cost, the batches and Craft,
-//!    then the step chain (Hull plate from the hold's ore is two steps) and
-//!    Raw, the Hull plate asked for over where each input comes from. Max
-//!    stops at what the hold has room for;
+//!    panel: the authored recipe, Craft and the amount row, then the totals
+//!    and plan (Hull plate from the hold's ore is two steps). Max stops at
+//!    what the hold has room for;
 //! 4. press `D` to undock, fly to HOME and dock: every verb there is Give or
 //!    Take, never Sell or Buy, and no credits move.
 //!
@@ -271,11 +270,8 @@ mod smoke {
         node(world, name).map_or_else(Vec::new, |root| texts_of(world, root))
     }
 
-    /// The drawn texts under the node named `name`, in tree order: a tile's
-    /// or a name cell's hidden tooltip panel repeats its name, and the Raw
-    /// Credits row holds its parts both in its cells and labeled, one of
-    /// them not displayed, so the walk skips each [`TooltipPanel`] and each
-    /// node that is not displayed.
+    /// The drawn texts under `name`, in tree order, without hidden nodes or
+    /// tooltips that repeat an item's name.
     fn drawn_texts_under(world: &mut World, name: &str) -> Vec<String> {
         let root =
             node(world, name).unwrap_or_else(|| panic!("inventory_sandbox: a node named {name}"));
@@ -682,7 +678,7 @@ mod smoke {
                     world,
                     &["Iron ore", "Iron plate", "Iron plate", "Hull plate"],
                 );
-                assert_raw_asks(world, 1);
+                assert_chain_output(world, 1);
                 let card = texts_under(world, "CraftCardPanel");
                 for gone in ["Weight after", "You have", "Needs", "Can make", "TAKES"] {
                     assert!(
@@ -692,14 +688,14 @@ mod smoke {
                 }
                 // RECIPE heads the recipe as authored, one batch; the
                 // chain the batches scale stays in the Craft box.
-                for kept in ["RECIPE", "Total time", "Cost", "RAW", "Storage"] {
+                for kept in ["RECIPE", "Total time", "Total cost"] {
                     assert!(
                         card.iter().any(|text| text == kept),
                         "inventory_sandbox: {kept} in the Craft panel: {card:?}"
                     );
                 }
                 assert_cancel_whole(world, QUEUE_PANEL, 1);
-                info!("inventory_sandbox: PASS one Hull plate reads its two-step chain and Raw");
+                info!("inventory_sandbox: PASS one Hull plate reads its two-step plan");
             })
             .until(frames(1))
             .add();
@@ -736,7 +732,7 @@ mod smoke {
                     world,
                     &["Iron ore", "Iron plate", "Iron plate", "Hull plate"],
                 );
-                assert_raw_asks(world, batches);
+                assert_chain_output(world, batches);
                 info!("inventory_sandbox: PASS Max stops at {batches} Hull plate, inside the hold");
             })
             .until(frames(1))
@@ -1353,50 +1349,16 @@ mod smoke {
         );
     }
 
-    /// The Raw table runs in craft order, so its last row is the Hull plate
-    /// the Craft asks for, its Craft column `batches`.
-    fn assert_raw_asks(world: &mut World, batches: u32) {
-        // Each head cell carries an empty sort mark after its word.
-        let mut raw = drawn_texts_under(world, CRAFT_RAW);
-        raw.retain(|text| !text.is_empty());
-        let head = |word: &str| {
-            raw.iter()
-                .position(|text| text == word)
-                .unwrap_or_else(|| panic!("inventory_sandbox: the Raw head: {raw:?}"))
-        };
-        let (columns, craft) = (head("Missing") + 1, head("Craft"));
-        // While Buy shows or a fee is due, the Credits row follows the head:
-        // its label, then its Buy part or `-` and its Missing part while the
-        // balance is short, each after its word once the row wraps. No item
-        // row reads a price.
-        let credits = if raw.get(columns).is_some_and(|text| text == "Credits") {
-            1 + raw[columns + 1..]
-                .iter()
-                .take_while(|text| {
-                    matches!(text.as_str(), "Buy" | "Missing" | "-")
-                        || text
-                            .chars()
-                            .all(|glyph| glyph.is_ascii_digit() || glyph == ',')
-                })
-                .count()
-        } else {
-            0
-        };
+    /// The last plan step makes the requested number of Hull plates.
+    fn assert_chain_output(world: &mut World, batches: u32) {
+        let chain = drawn_texts_under(world, CRAFT_CHAIN);
         assert!(
-            !raw[columns + credits..]
-                .iter()
-                .any(|text| text.ends_with(" cr")),
-            "inventory_sandbox: no Raw item row reads a price: {raw:?}"
-        );
-        assert_eq!(
-            (raw.len() - credits) % columns,
-            0,
-            "inventory_sandbox: whole Raw rows: {raw:?}"
-        );
-        let row = &raw[raw.len() - columns..];
-        assert!(
-            row[0] == "Hull plate" && row[craft] == batches.to_string(),
-            "inventory_sandbox: Raw asks {batches} Hull plate last: {raw:?}"
+            chain.ends_with(&[
+                batches.to_string(),
+                " x ".to_string(),
+                "Hull plate".to_string()
+            ]),
+            "inventory_sandbox: the plan makes {batches} Hull plate last: {chain:?}"
         );
     }
 

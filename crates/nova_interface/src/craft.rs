@@ -12,10 +12,8 @@
 //!   that crafts the recipe: one of its tier or above, or one whose research
 //!   opens it. A row is dense: the output's icon and name, then `xN`, the output units
 //!   of [`craft_most`] batches, dim at `x0`. Its hover is the output's card
-//!   ([`item_card`]) over one batch: the tier, the Cost the Craft panel
-//!   shows for it while it can charge credits and no input is short, and the
-//!   recipe, red where nothing covers an input. A filter matches the
-//!   output's category. Rows sort by the output's name. No row is picked at first. A
+//!   ([`item_card`]) and the same authored operation as the panel. A filter
+//!   matches the output's category. Rows sort by name. No row is picked at first. A
 //!   click picks a row, a double click queues one batch and a Shift+click
 //!   queues the most.
 //! - In progress, at the foot of the side column, at most half its height
@@ -32,60 +30,13 @@
 //!   head box, as the item detail draws it
 //!   ([`spawn_item_head`]: icon, name, the crafting ship, category tag,
 //!   Weight each, Ref price and the description); then the Recipe box: the
-//!   recipe as authored, with its tier, one batch's inputs, time and output,
-//!   the same at any batch count and any stock; then the Craft action box:
-//!   the amount row (field, "/ most", meter, Max) with Craft, Total time
-//!   (`-` while a unit is short) and Cost (each non-zero part of fees and
-//!   buys, red while Craft cannot queue it and it is above 0, `-` while a
-//!   unit is short) while the craft can charge credits ([`charges`]); then
-//!   the step chain and the Raw table.
-//!   The chain is one row per step [`plan_craft`] queues, in run order like
-//!   the Raw table: the first step on top, the asked step last. A row shows
-//!   what the step uses, its time on the arrow, what it makes, each a line
-//!   `N x Name` with the count for the step's batches ([`recipe_plan`]). A
-//!   step says nothing of where its inputs come from: the plan counts that
-//!   per item over the whole chain, in the Raw table. The Hull panes keep
-//!   the tile chain ([`spawn_steps_and_raw`]).
-//!   The Raw table runs in craft order: each input
-//!   no step makes, then each made input in the order its step runs, then
-//!   the item the craft asks for, last. A row shows the units the craft
-//!   takes, not what a stock holds: Need, then Storage (the hull less what
-//!   repair jobs hold back, the station's Storage and an owned station's
-//!   hold), Ships (own ships docked here, only while one is), Craft (made by
-//!   a step), Buy (estimated units to buy from a partner that trades, only
-//!   there; a short plan's buys are not checked against the balance, so
-//!   Craft's gate stays the affordability check) and Missing (nothing
-//!   covers them). While the craft can charge credits ([`charges`]), a
-//!   Credits row heads the table: the Cost, the fees and the
-//!   buys at the market's quote as Craft charges them, split by the ship's
-//!   balance into the part it covers, under Buy, and the rest, red under
-//!   Missing: 155 due on 100 reads Buy `100`, Missing `55`; an empty
-//!   balance reads Buy `0` and the whole quote Missing. While a unit is
-//!   short no quote prices the craft, so Buy reads a dim `-`, never what
-//!   the units it can buy cost. The parts stand after the label, each with
-//!   its column's word, such as `Buy 100  Missing 55`, while there is no
-//!   Buy column, a part is too wide for its column or the row wraps. With
-//!   no Buy column the quote is fees alone, and its covered part stands
-//!   with no word: `8`, or `0` where the station waives the fee. A row
-//!   whose name does not
-//!   fit the Item column puts its name
-//!   on a first line of its own, wrapping, and its counts on a second line
-//!   under their heads, so no name or count is cut. A count wider than its
-//!   column does the same and also stands in full on a labeled line between
-//!   them, such as `Need 13,986`, its cell showing `*`. The chain and the
-//!   Raw table gain rows as the
-//!   batches need crafts first, so they sit under the amount row, in a part
-//!   that scrolls: every part above the row keeps its height at any batch
-//!   count, and Max never moves from under the pointer. The amount runs
-//!   to [`craft_most`]: the most batches the stocks, the market and the
-//!   balance cover and the hold has room for once the queue and the craft
-//!   put their outputs in it. A recipe the ship can make none of reads
-//!   `0 / 0`: a short row with an empty meter, Max and Craft disabled.
-//!   Craft and both gestures act only on a count [`craft_fits`] passes; a
-//!   count under the most can still be refused for room. Past the most,
-//!   the chain and the Raw table show what one craft takes by
-//!   [`plan_craft_short`]: a short row's Missing holds the units nothing
-//!   covers, in the danger tone.
+//!   recipe as authored, with one batch's inputs, time and output. Craft
+//!   sits over the amount row. Total time and Total cost describe the live
+//!   plan, or read `-` when it cannot run. Below them, the plan scrolls:
+//!   buys from the market and steps in run order, or the real blocker.
+//!   Buys and shortages are for the whole plan, not for individual steps.
+//!   At `0 / 0` the blocker describes one batch; Max and Craft stay disabled.
+//!   Craft and both list gestures act only on counts [`craft_fits`] passes.
 //!
 //! The view writes no result line: the queue, the rows and the hold show a
 //! craft and a refusal. Craft and a refused craft play the outcome cue.
@@ -134,14 +85,16 @@ pub mod prelude {
     pub use super::{
         craft_cancel_name, craft_row_name, craft_step_name, CraftAskType, CraftRuntime,
         CraftStartCommand, CRAFT_BATCHES, CRAFT_BUTTON, CRAFT_CHAIN, CRAFT_COST, CRAFT_DONE_IN,
-        CRAFT_MAX, CRAFT_RAW, CRAFT_RECIPE, CRAFT_RECIPES, CRAFT_SLIDER,
+        CRAFT_MAX, CRAFT_PLAN, CRAFT_RAW, CRAFT_RECIPE, CRAFT_RECIPES, CRAFT_SLIDER,
     };
 }
 
 /// The name of the Recipes table.
 pub const CRAFT_RECIPES: &str = "CraftRecipes";
-/// The name of the Raw table.
+/// The name of the Hull Raw table.
 pub const CRAFT_RAW: &str = "CraftRaw";
+/// The name of the Craft panel's scrolling plan.
+pub const CRAFT_PLAN: &str = "CraftPlan";
 /// The name of the Craft panel's step chain.
 pub const CRAFT_CHAIN: &str = "CraftChain";
 /// The name of the Craft panel's Recipe box: the recipe as authored.
@@ -317,15 +270,12 @@ struct CraftMostKey {
     pending_g: u64,
 }
 
-/// The counts the view read under one [`CraftMostKey`]: each listed
-/// recipe's [`craft_most`] and [`batch_view`], and the picked recipe's
-/// [`craft_fits`] at one batch count. A frame whose key differs drops them, so a count is read
-/// again only after what it reads changed, the pane closed or not.
+/// The view caches [`craft_most`] for each listed recipe and [`craft_fits`]
+/// for the selected count until the inputs in [`CraftMostKey`] change.
 #[derive(Debug, Default)]
 struct CraftMostCache {
     key: Option<CraftMostKey>,
     most: BTreeMap<RecipeDesignId, u32>,
-    batch: BTreeMap<RecipeDesignId, BatchView>,
     fits: Option<(RecipeDesignId, u32, bool)>,
 }
 
@@ -355,20 +305,6 @@ impl CraftMostCache {
         let most = craft_most(recipes, recipe, items, site, pending_g);
         self.most.insert(recipe.id.clone(), most);
         most
-    }
-
-    /// The [`batch_view`] of `recipe` under the observed key.
-    fn batch(
-        &mut self,
-        recipes: &GameRecipes,
-        recipe: &RecipeDesign,
-        items: &GameItems,
-        site: &CraftSite,
-        pending_g: u64,
-    ) -> &BatchView {
-        self.batch
-            .entry(recipe.id.clone())
-            .or_insert_with(|| batch_view(recipes, recipe, items, site, pending_g))
     }
 
     /// The [`craft_fits`] of `batches` of `recipe` under the observed key.
@@ -626,28 +562,51 @@ pub(crate) struct CardView {
     /// The output's head, as the item detail draws it.
     head: ItemHeadSpec,
     /// The recipe as authored: what one batch takes and makes, and its time.
-    recipe: ChainStepView,
-    /// The recipe's tier tag, beside the Recipe box's title.
-    tier: &'static str,
-    /// The step chain in run order, the asked step last; the asked recipe
-    /// alone while [`plan_craft_short`] refuses too.
-    chain: Vec<ChainStepView>,
-    /// Where the inputs come from and the asked item; `None` while
-    /// [`plan_craft_short`] refuses too.
-    raw: Option<RawView>,
-    /// Game seconds the chain runs; `None` while a unit is short or no plan
-    /// runs here, so Total time reads `-`, as the Cost does: a chain that
-    /// cannot run has no time.
-    secs: Option<f32>,
-    /// The fees and the buys of a plan that prices every unit; `None` while
-    /// a unit is short or no plan runs here, so the Cost reads `-`.
-    cost: Option<(u64, u64)>,
-    /// Craft queues these batches now; a Cost above 0 is red while it does
-    /// not.
-    actionable: bool,
-    /// The craft can charge credits ([`charges`]), or, with no plan, the
-    /// asked recipe runs at the station: the Cost shows only then.
-    charges: bool,
+    recipe: RecipePlanStep,
+    plan: CardPlanType,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum CardPlanType {
+    Ready {
+        chain: Vec<ChainStepView>,
+        buys: Vec<(PlanItem, u64)>,
+        secs: f32,
+        cost_cr: u64,
+    },
+    Blocked {
+        reason: CraftBlockerType,
+        would_buy: Vec<PlanItem>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum CraftBlockerType {
+    Inputs(Vec<PlanItem>),
+    Credits(u64),
+    CreditOverflow,
+    CargoRoom,
+    BadBatches,
+    NotAtCraftStation,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct PlanItem {
+    name: String,
+    count: u64,
+}
+
+impl PlanItem {
+    fn new(items: &GameItems, item: &ItemDesignId, count: u64) -> Self {
+        Self {
+            name: items.design(item).name.clone(),
+            count,
+        }
+    }
+
+    fn quantity(&self) -> String {
+        format!("{} x {}", cr_digits(self.count), self.name)
+    }
 }
 
 /// The parts of the Craft list and panel as last built.
@@ -703,17 +662,16 @@ pub(crate) struct CardHead;
 #[derive(Component)]
 pub(crate) struct CardRecipe;
 
-/// The Craft panel's rebuilt step chain and Raw table, under the amount
-/// line: their rows grow with the batches, and the part scrolls.
+/// The Craft panel's scrolling plan or blocker.
 #[derive(Component)]
 pub(crate) struct CardSteps;
 
-/// The Craft panel's rebuilt figures: Total time and Cost.
+/// The Craft panel's rebuilt figures: Total time and Total cost.
 #[derive(Component)]
 pub(crate) struct CardFoot;
 
 /// A viewport [`scroll_craft_recipes`] scrolls while the pointer is over it:
-/// the Craft list, the chain and Raw part, and the In progress rows.
+/// the Craft list, the live plan, and the In progress rows.
 #[derive(Component)]
 pub(crate) struct CraftViewport;
 
@@ -721,7 +679,7 @@ pub(crate) struct CraftViewport;
 #[derive(Component)]
 pub(crate) struct CraftAmountLine;
 
-/// The batch amount row.
+/// The batch amount row, shown while a recipe is picked.
 #[derive(Component)]
 pub(crate) struct CraftBatchAmount;
 
@@ -792,62 +750,6 @@ fn inputs_of(
         .collect()
 }
 
-/// What one batch of a recipe takes now.
-#[derive(Clone, Debug, PartialEq)]
-struct BatchView {
-    /// The recipe's inputs that nothing covers.
-    short: BTreeSet<ItemDesignId>,
-    /// The fees and the buys, while the batch can charge credits and its
-    /// plan prices every unit.
-    cost: Option<(u64, u64)>,
-    /// Craft queues the batch now.
-    actionable: bool,
-}
-
-/// The [`BatchView`] of `recipe` at `site`, by the plan the Craft panel
-/// shows for one batch.
-fn batch_view(
-    recipes: &GameRecipes,
-    recipe: &RecipeDesign,
-    items: &GameItems,
-    site: &CraftSite,
-    pending_g: u64,
-) -> BatchView {
-    let plan = panel_plan(recipes, &[(recipe, 1)], site);
-    BatchView {
-        short: recipe
-            .inputs
-            .iter()
-            .map(|(item, _)| item)
-            .filter(|item| {
-                plan.as_ref()
-                    .is_some_and(|plan| !covered(item, plan, recipes))
-            })
-            .cloned()
-            .collect(),
-        cost: plan
-            .filter(|plan| charges(plan) && priced(plan))
-            .map(|plan| (plan.fee_cr, plan.buy_cr)),
-        actionable: craft_fits(recipes, recipe, items, site, pending_g, 1),
-    }
-}
-
-/// `plan` covers every unit of `item` it takes, the inputs of the step that
-/// makes it included.
-fn covered(item: &ItemDesignId, plan: &CraftPlan, recipes: &GameRecipes) -> bool {
-    plan.takes
-        .iter()
-        .filter(|take| take.item == *item)
-        .all(|take| take.short == 0)
-        && plan
-            .steps
-            .iter()
-            .map(|step| recipes.design(&step.recipe))
-            .filter(|recipe| recipe.output_item() == item)
-            .flat_map(|recipe| &recipe.inputs)
-            .all(|(input, _)| covered(input, plan, recipes))
-}
-
 /// A hover's block for `recipe`: its tier, and what one batch takes and
 /// makes. It asks no plan, so it reads the same at every site.
 pub(crate) fn recipe_block(
@@ -858,34 +760,22 @@ pub(crate) fn recipe_block(
     TooltipBlock {
         title: "Recipe".to_string(),
         tag: recipe.tier.tag().to_string(),
-        recipe: Some(step_tiles(&chain_step(recipe, items, 1), icons)),
+        recipe: Some(TooltipRecipeType::Tiles(step_tiles(
+            &chain_step(recipe, items, 1),
+            icons,
+        ))),
         ..default()
     }
 }
 
-/// The Craft row of `recipe`, which can run `most` batches now and takes
-/// `batch` for one.
+/// The Craft row of `recipe`, which can run `most` batches now.
 fn recipe_row(
     recipe: &RecipeDesign,
     items: &GameItems,
     icons: &InterfaceIcons,
     most: u32,
-    batch: &BatchView,
 ) -> RecipeRow {
     let output = items.design(recipe.output_item());
-    let mut step = step_tiles(&chain_step(recipe, items, 1), icons);
-    for (need, (item, _)) in step.needs.iter_mut().zip(&recipe.inputs) {
-        if batch.short.contains(item) {
-            need.tally = RecipeTallyType::CountShort;
-        }
-    }
-    let cost = batch.cost.map(|(fee_cr, buy_cr)| TooltipRow {
-        label: "Cost".to_string(),
-        value: cr_digits(fee_cr + buy_cr),
-        unit: cost_unit(fee_cr, buy_cr),
-        short: !batch.actionable && fee_cr + buy_cr > 0,
-        ..default()
-    });
     RecipeRow {
         recipe: recipe.id.clone(),
         name: output.name.clone(),
@@ -895,10 +785,10 @@ fn recipe_row(
             output,
             icons,
             vec![TooltipBlock {
-                title: "Craft".to_string(),
-                tag: recipe.tier.tag().to_string(),
-                rows: cost.into_iter().collect(),
-                recipe: Some(step),
+                title: "Recipe".to_string(),
+                recipe: Some(TooltipRecipeType::Authored(authored_recipe(
+                    recipe, items, icons,
+                ))),
                 ..default()
             }],
         ),
@@ -914,6 +804,14 @@ fn sorted_rows(rows: Vec<RecipeRow>, sort: TableSort) -> Vec<RecipeRow> {
         .into_iter()
         .filter_map(|index| taken[index].take())
         .collect()
+}
+
+fn authored_recipe(
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    icons: &InterfaceIcons,
+) -> RecipePlanStep {
+    plan_step(&chain_step(recipe, items, 1), icons)
 }
 
 /// The step chain row of `batches` batches of `recipe`.
@@ -1566,62 +1464,89 @@ fn plan_rows(
     )
 }
 
-/// The plan the Craft panel shows for `asks` at `site`: what [`plan_craft`]
-/// plans, else what [`plan_craft_short`] does, with the units nothing covers.
-fn panel_plan(
+/// Show the accepted plan or the reason these batches cannot queue.
+fn card_plan(
     recipes: &GameRecipes,
     asks: &[(&RecipeDesign, u32)],
+    items: &GameItems,
     site: &CraftSite,
-) -> Option<CraftPlan> {
-    plan_craft(recipes, asks, &site.stocks)
-        .or_else(|_| plan_craft_short(recipes, asks, &site.stocks))
-        .ok()
+    pending_g: u64,
+) -> CardPlanType {
+    let diagnostic = || plan_craft_short(recipes, asks, &site.stocks).ok();
+    let (reason, blocked_plan) = match plan_craft(recipes, asks, &site.stocks) {
+        Ok(plan) if hold_after_g(&plan, recipes, items, site, pending_g) <= site.load_g.1 => {
+            return CardPlanType::Ready {
+                chain: plan
+                    .steps
+                    .iter()
+                    .map(|step| chain_step(recipes.design(&step.recipe), items, step.batches))
+                    .collect(),
+                buys: plan
+                    .takes
+                    .iter()
+                    .filter(|take| take.bought > 0)
+                    .map(|take| {
+                        (
+                            PlanItem::new(items, &take.item, take.bought.into()),
+                            take.bought_cr,
+                        )
+                    })
+                    .collect(),
+                secs: plan.secs,
+                cost_cr: plan.cost_cr(),
+            };
+        }
+        Ok(plan) => (CraftBlockerType::CargoRoom, Some(plan)),
+        Err(CraftRefusalType::ShortInput { item, need, have }) => {
+            let short = diagnostic();
+            let mut missing: Vec<_> = short
+                .iter()
+                .flat_map(|plan| &plan.takes)
+                .filter(|take| take.short > 0)
+                .map(|take| PlanItem::new(items, &take.item, take.short.into()))
+                .collect();
+            // The diagnostic planner can also hit the batch limit. In that case
+            // retain the strict planner's actual first shortage.
+            if missing.is_empty() {
+                missing.push(PlanItem::new(items, &item, need - have));
+            }
+            (CraftBlockerType::Inputs(missing), short)
+        }
+        Err(CraftRefusalType::ShortCredits { need, have }) => (
+            CraftBlockerType::Credits(need - u64::from(have)),
+            diagnostic(),
+        ),
+        Err(CraftRefusalType::CreditOverflow) => (CraftBlockerType::CreditOverflow, diagnostic()),
+        Err(CraftRefusalType::BadBatches) => (CraftBlockerType::BadBatches, None),
+        Err(CraftRefusalType::NotAtCraftStation) => (CraftBlockerType::NotAtCraftStation, None),
+    };
+    let would_buy = blocked_plan
+        .iter()
+        .flat_map(CraftPlan::bought)
+        .map(|(item, units)| PlanItem::new(items, item, units.into()))
+        .collect();
+    CardPlanType::Blocked { reason, would_buy }
 }
 
-/// The Craft panel of `batches` batches of `recipe` at `site`, with the
-/// step chain and the Raw table in craft order: where each input comes
-/// from, then the output's units the craft asks for, as made, last. While
-/// [`plan_craft`] refuses, the chain and the Raw table show what
-/// [`plan_craft_short`] plans, with the units nothing covers. `actionable`
-/// is whether Craft queues `batches` now.
+/// The selected recipe and its live plan for the requested batches.
 pub(crate) fn card_view(
     recipes: &GameRecipes,
     recipe: &RecipeDesign,
     items: &GameItems,
     site: &CraftSite,
-    (batches, actionable): (u32, bool),
+    (batches, pending_g): (u32, u64),
     ship_name: &str,
     icons: &InterfaceIcons,
 ) -> CardView {
     let output = items.design(recipe.output_item());
-    let asks = [(recipe, batches)];
-    let plan = panel_plan(recipes, &asks, site);
-    let (chain, raw, secs, cost) = match &plan {
-        Some(plan) => {
-            let (chain, raw) = plan_rows(plan, &asks, recipes, items, site);
-            let cost = priced(plan).then_some((plan.fee_cr, plan.buy_cr));
-            (chain, Some(raw), priced(plan).then_some(plan.secs), cost)
-        }
-        None => (vec![chain_step(recipe, items, batches)], None, None, None),
-    };
-    let charges = match &plan {
-        Some(plan) => charges(plan),
-        None => site.mode(recipe) == Some(CraftModeType::Station),
-    };
     let mut head = item_head(output, icons);
     head.name = makes_name(recipe, items);
     head.place = ship_name.to_string();
     head.facts.push(ref_price_fact(output));
     CardView {
         head,
-        recipe: chain_step(recipe, items, 1),
-        tier: recipe.tier.tag(),
-        chain,
-        raw,
-        secs,
-        cost,
-        actionable,
-        charges,
+        recipe: authored_recipe(recipe, items, icons),
+        plan: card_plan(recipes, &[(recipe, batches)], items, site, pending_g),
     }
 }
 
@@ -1834,10 +1759,8 @@ pub(crate) fn spawn_craft_column(commands: &mut Commands, (heads, bodies): (Enti
         });
 }
 
-/// Spawn the Craft panel into the Inventory pane's detail column, two boxes:
-/// the output's head; then the Craft action with the amount row, Craft,
-/// Total time and Cost over the step chain and the Raw table. The view
-/// fills it.
+/// Spawn the Craft panel's item head, authored recipe and action, with
+/// the scrolling plan below its controls and totals.
 pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
     let mut card = column.spawn((CraftCard, Name::new("CraftCardPanel"), side_boxes()));
     card.entry::<Node>()
@@ -1854,7 +1777,16 @@ pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
         });
         action.with_children(|panel| {
             panel.spawn(box_rows()).with_children(|action| {
-                action.spawn(block_header("Craft", ""));
+                spawn_block_header(action, "Craft", "", |slot| {
+                    gated_verb(
+                        slot,
+                        CRAFT_BUTTON.to_string(),
+                        ButtonSpec::control("Craft").primary(),
+                        VerbGate::Disabled,
+                    )
+                    .insert(CraftStartButton)
+                    .observe(on_craft_start);
+                });
                 action
                     .spawn((
                         CraftAmountLine,
@@ -1875,14 +1807,6 @@ pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
                                 node.flex_grow = 1.0;
                                 node.min_width = px(0);
                             });
-                        gated_verb(
-                            line,
-                            CRAFT_BUTTON.to_string(),
-                            ButtonSpec::control("Craft").primary(),
-                            VerbGate::Disabled,
-                        )
-                        .insert(CraftStartButton)
-                        .observe(on_craft_start);
                     });
                 action.spawn((
                     CardFoot,
@@ -1895,11 +1819,13 @@ pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
             });
             panel.spawn((
                 CardSteps,
+                Name::new(CRAFT_PLAN),
                 CraftViewport,
                 Node {
                     flex_grow: 1.0,
                     min_height: px(0),
                     flex_direction: FlexDirection::Column,
+                    row_gap: px(metrics::GAP_S),
                     overflow: Overflow::scroll_y(),
                     ..default()
                 },
@@ -2223,32 +2149,58 @@ fn plan_step(step: &ChainStepView, icons: &InterfaceIcons) -> RecipePlanStep {
     }
 }
 
-/// Spawn the Craft panel's Recipe box parts: its title with the tier tag,
-/// then the recipe as authored, one batch, as a [`recipe_plan`] row.
-fn spawn_card_recipe(block: &mut ChildSpawnerCommands, card: &CardView, icons: &InterfaceIcons) {
+/// Spawn the same authored row as the Craft tooltip.
+fn spawn_card_recipe(block: &mut ChildSpawnerCommands, recipe: &RecipePlanStep) {
     block.spawn(box_rows()).with_children(|rows| {
-        rows.spawn(block_header("Recipe", card.tier));
-        rows.spawn((
-            Name::new(CRAFT_RECIPE),
-            recipe_plan(vec![plan_step(&card.recipe, icons)]),
-        ));
+        rows.spawn(block_header("Recipe", ""));
+        rows.spawn((Name::new(CRAFT_RECIPE), recipe_plan(vec![recipe.clone()])));
     });
 }
 
-/// Spawn the Craft panel's step chain as a [`recipe_plan`], one row per
-/// step in run order, then the Raw table ([`spawn_raw`]).
-fn spawn_plan_and_raw(
-    block: &mut ChildSpawnerCommands,
-    chain: &[ChainStepView],
-    raw: Option<&RawView>,
-    icons: &InterfaceIcons,
-) {
-    block.spawn((
-        Name::new(CRAFT_CHAIN),
-        recipe_plan(chain.iter().map(|step| plan_step(step, icons)).collect()),
-    ));
-    if let Some(raw) = raw {
-        spawn_raw(block, raw, icons);
+/// Show market orders before the steps they supply, or diagnostics only.
+fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: &InterfaceIcons) {
+    match plan {
+        CardPlanType::Ready { chain, buys, .. } => {
+            for (item, cr) in buys {
+                area.spawn(text(
+                    format!("Buy {} for {} cr", item.quantity(), cr_digits(*cr)),
+                    TextRole::Label,
+                ));
+            }
+            area.spawn((
+                Name::new(CRAFT_CHAIN),
+                recipe_plan(chain.iter().map(|step| plan_step(step, icons)).collect()),
+            ));
+        }
+        CardPlanType::Blocked { reason, would_buy } => {
+            let mut show_blocker = |message| {
+                area.spawn(text_toned(message, TextRole::Body, UiColorType::Danger));
+            };
+            match reason {
+                CraftBlockerType::Inputs(missing) => {
+                    for item in missing {
+                        show_blocker(format!("Missing {}", item.quantity()));
+                    }
+                }
+                CraftBlockerType::Credits(cr) => {
+                    show_blocker(format!("Short {} cr", cr_digits(*cr)))
+                }
+                CraftBlockerType::CreditOverflow => {
+                    show_blocker("Station credit balance limit".to_string())
+                }
+                CraftBlockerType::CargoRoom => show_blocker("Not enough cargo room".to_string()),
+                CraftBlockerType::BadBatches => show_blocker("Craft batch limit".to_string()),
+                CraftBlockerType::NotAtCraftStation => {
+                    show_blocker("Recipe cannot run here".to_string())
+                }
+            }
+            for item in would_buy {
+                area.spawn(text(
+                    format!("Would buy {}", item.quantity()),
+                    TextRole::Label,
+                ));
+            }
+        }
     }
 }
 
@@ -2710,27 +2662,27 @@ pub(crate) fn cost_unit(fee_cr: u64, buy_cr: u64) -> String {
     unit
 }
 
-/// Spawn the Craft action box's figures under its amount row: while the
-/// craft can charge credits, Cost (the fees and the buys, red while Craft
-/// cannot queue them and they are above 0; `-` while a unit is short), then
-/// Total time (`-` while a unit is short).
-fn spawn_card_foot(foot: &mut ChildSpawnerCommands, card: &CardView) {
-    if card.charges {
-        spawn_kv(
-            foot,
-            "Cost",
-            (
-                Name::new(CRAFT_COST),
-                cost_value(card.cost, card.actionable),
-            ),
-        );
-    }
-    let (time, tone) = match card.secs {
-        Some(secs) => (duration_text(secs), TextRole::Value.tone()),
-        None => ("-".to_string(), UiColorType::TextSecondary),
+/// Put both totals on the same right edge, including an unquoted dash.
+fn spawn_card_foot(foot: &mut ChildSpawnerCommands, plan: &CardPlanType) {
+    let (time, cost, tone) = match plan {
+        CardPlanType::Ready { secs, cost_cr, .. } => (
+            duration_text(*secs),
+            format!("{} cr", cr_digits(*cost_cr)),
+            TextRole::Value.tone(),
+        ),
+        CardPlanType::Blocked { .. } => {
+            ("-".to_string(), "-".to_string(), UiColorType::TextSecondary)
+        }
     };
-    let time = text_toned(time, TextRole::Value, tone);
-    spawn_kv(foot, "Total time", time);
+    spawn_kv(foot, "Total time", text_toned(time, TextRole::Value, tone));
+    spawn_kv(
+        foot,
+        "Total cost",
+        (
+            Name::new(CRAFT_COST),
+            text_toned(cost, TextRole::Value, tone),
+        ),
+    );
 }
 
 /// The Cost figure of `cost`, the fees and the buys: red while the action
@@ -2832,8 +2784,7 @@ pub(crate) fn update_craft_view(
             .iter()
             .map(|recipe| {
                 let most = runtime.most.most(recipes, recipe, items, &site, pending_g);
-                let batch = runtime.most.batch(recipes, recipe, items, &site, pending_g);
-                recipe_row(recipe, items, &icons, most, batch)
+                recipe_row(recipe, items, &icons, most)
             })
             .collect(),
         sort,
@@ -2913,7 +2864,7 @@ pub(crate) fn update_craft_view(
             recipe,
             items,
             &site,
-            (runtime.batches.max(1), runtime.ready),
+            (runtime.batches.max(1), pending_g),
             &ship_name,
             &icons,
         )
@@ -2932,14 +2883,14 @@ pub(crate) fn update_craft_view(
             if let Some(card) = &card {
                 commands
                     .entity(entity)
-                    .with_children(|block| spawn_card_recipe(block, card, &icons));
+                    .with_children(|block| spawn_card_recipe(block, &card.recipe));
             }
         }
         for entity in &parts.steps {
             commands.entity(entity).despawn_children();
             if let Some(card) = &card {
                 commands.entity(entity).with_children(|block| {
-                    spawn_plan_and_raw(block, &card.chain, card.raw.as_ref(), &icons);
+                    spawn_card_plan(block, &card.plan, &icons);
                 });
             }
         }
@@ -2948,7 +2899,7 @@ pub(crate) fn update_craft_view(
             if let Some(card) = &card {
                 commands
                     .entity(entity)
-                    .with_children(|foot| spawn_card_foot(foot, card));
+                    .with_children(|foot| spawn_card_foot(foot, &card.plan));
             }
         }
         let display = if card.is_some() {

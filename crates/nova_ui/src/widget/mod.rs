@@ -68,10 +68,10 @@ pub mod prelude {
         ThemedCheckbox, ThemedFill, ThemedImageTint, ThemedMeterTrack, ThemedPanel,
         ThemedPanelHead, ThemedRadius, ThemedRoleBorder, ThemedRoleFill, ThemedSeparator,
         ThemedSurface, ThemedSwatch, ThemedTag, ThemedText, ThemedTextShadow, ThemedToggle,
-        TimeBar, TimeBarFigure, Tooltip, TooltipBlock, TooltipCard, TooltipPanel, TooltipRow,
-        TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType, UiText, VerbGate, BACK_GLYPH,
-        CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX, LIST_PANEL_W, POPUP_ICON_PX,
-        TABLE_ICON_PX,
+        TimeBar, TimeBarFigure, Tooltip, TooltipBlock, TooltipCard, TooltipPanel,
+        TooltipRecipeType, TooltipRow, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType, UiText,
+        VerbGate, BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX,
+        LIST_PANEL_W, POPUP_ICON_PX, TABLE_ICON_PX,
     };
 }
 
@@ -303,7 +303,11 @@ pub(crate) fn build(app: &mut App) {
         (
             apply_verb_gates,
             apply_short_tone,
-            sync_amount_rows.after(TextFieldSystems),
+            // Read typed values before either paint system reads the amount row.
+            sync_amount_rows
+                .after(text_field_keyboard)
+                .before(paint_text_fields)
+                .before(apply_short_tone),
             sync_time_bars.before(sync_bars).before(sync_table_row_ink),
             sync_bars,
             sync_table_heads,

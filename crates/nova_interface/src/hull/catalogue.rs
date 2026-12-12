@@ -381,7 +381,7 @@ pub(crate) fn section_card(
         },
         blocks: vec![TooltipBlock {
             title: "Recipe".to_string(),
-            recipe: Some(RecipeChainStep {
+            recipe: Some(TooltipRecipeType::Tiles(RecipeChainStep {
                 needs: base
                     .build
                     .parts
@@ -398,7 +398,7 @@ pub(crate) fn section_card(
                     .collect(),
                 over: String::new(),
                 out: RecipeOut::count(&base.name, icons.section(family), family.color(), 1),
-            }),
+            })),
             ..default()
         }],
     }

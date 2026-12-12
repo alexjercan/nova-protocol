@@ -390,10 +390,11 @@ pub fn recipe_chain(steps: Vec<RecipeChainStep>) -> impl Bundle {
 /// A recipe plan: the compact form of a [`recipe_chain`] for a side panel,
 /// with no well. One row per step in the order given, a divider apart: each
 /// input on a line of its own, the step's time over its arrow, and the
-/// output's line. A line reads `N x Name`, so a narrow panel cuts the name
-/// and never the count; its tooltip, or the need's card, names the whole
-/// item. A need's count keeps a tile's tones: red while short, amber while
-/// pending or bought.
+/// output group aligns right when it fits. Each line reads `N x Name` without
+/// wrapping; at target widths the name tail clips, preserving its count and
+/// icon. The whole name remains available in the tooltip or need's card. A
+/// need's count keeps a tile's tones: red while short, amber while pending or
+/// bought.
 pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
     (
         Node {
@@ -412,12 +413,12 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
                 rows.spawn(chain_row(
                     SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
                         for need in needs {
-                            spawn_plan_line(lines, need);
+                            spawn_plan_line(lines, need, false);
                         }
                     }),
                     over,
                     SpawnWith(move |line: &mut RelatedSpawner<ChildOf>| {
-                        spawn_plan_line(line, out);
+                        spawn_plan_line(line, out, true);
                     }),
                 ));
             }
@@ -428,7 +429,7 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
 /// Spawn one [`recipe_plan`] line: the item's icon, then
 /// `N x Name`, its count in the need's tone. It hovers the need's card,
 /// else a tooltip with the name and the shortage.
-fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed) {
+fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, output: bool) {
     // A tile's order: pending, then short, then bought, which a line shows
     // on its count as it has no frame.
     let count_tone = if need.is_pending() {
@@ -469,6 +470,7 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed) {
                     width: px(PLAN_ICON_PX),
                     height: px(PLAN_ICON_PX),
                     flex_shrink: 0.0,
+                    margin: UiRect::left(if output { Val::Auto } else { px(0) }),
                     ..default()
                 },
                 ThemedImageTint::new(tone),

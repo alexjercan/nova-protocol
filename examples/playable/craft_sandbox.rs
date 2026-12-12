@@ -17,9 +17,7 @@
 //! 1. press Tab and open the Inventory tab: the Craft list stands beside
 //!    Your ship and the Target;
 //! 2. click a recipe row: the Craft panel shows the recipe as written, one
-//!    batch, then the time, the cost, the step chain, first step on top, and
-//!    the Raw table: where each input comes from in craft order, then the
-//!    item asked for, last;
+//!    batch, then the totals and plan: market buys and steps in run order;
 //! 3. set the batches under the card, or Max for every batch the stocks and
 //!    the balance cover; click Craft: the inputs leave the hold and the chain
 //!    joins In progress, the crafts it needs first above it;
@@ -27,8 +25,8 @@
 //!    the speed chip shows the front step as a diamond in a ring.
 //!
 //! A recipe the stocks cannot cover, the circuit here, reads `0 / 0` with
-//! an empty meter, and Max and Craft are disabled; its chain and Raw table
-//! show what one craft takes, the stone ore it lacks in the danger tone. A repair kit with only
+//! an empty meter, and Max and Craft are disabled. The plan reports only
+//! the missing stone ore. A repair kit with only
 //! materials aboard queues its hull plates and panel first. Press D to
 //! undock: every recipe the player's research does not run on board
 //! leaves the list, and a queued Station step waits
@@ -43,7 +41,7 @@
 //! No deadline ends the run unless `NOVA_AUTOPILOT=1` is set. Then a smoke
 //! walk checks the staging, opens the Inventory tab, checks the recipe
 //! rows, sets two batches of PDC rounds on the slider and makes them,
-//! checks the hull plate's Raw order, picks the repair kit and makes it,
+//! checks the hull plate plan, picks the repair kit and makes it,
 //! closes the interface until the whole chain is done, reopens the
 //! Inventory tab, double-clicks the circuit at `0 / 0` and checks that it only
 //! picks it, forces Craft's gate Ready on the circuit and checks that a
@@ -51,7 +49,7 @@
 //! steel and checks one steel queued, undocks, checks that only the Ship
 //! recipes are listed and the steel step shows Dock, and cancels it. `NOVA_CAPTURE=1`
 //! shoots the Inventory tab, then in Phosphor and Hardware the circuit at
-//! `0 / 0`, the hull plate card, the repair kit card with its Raw table, the
+//! `0 / 0`, the hull plate card, the repair kit plan, the
 //! queued chain and the undocked view.
 
 #[expect(dead_code, reason = "this example flies the tender and moors no spar")]
@@ -230,8 +228,8 @@ mod smoke {
         nova_interface::{craft::prelude::*, inventory::InventoryRuntime, pane::InterfacePaneType},
     };
     use nova_ui::{
-        prelude::{Amount, TableRow, ThemedText, TooltipPanel, VerbGate},
-        theme::{SelectedUiTheme, UiColorType, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
+        prelude::{Amount, TooltipPanel, VerbGate},
+        theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
     use super::*;
@@ -593,44 +591,6 @@ mod smoke {
         texts
     }
 
-    /// The Raw table's item rows as drawn: the item's name, and whether a
-    /// count takes the danger tone. The Credits row, which heads them while
-    /// the station trades or a fee is due, is no item row.
-    fn raw_rows(world: &mut World) -> Vec<(String, bool)> {
-        let raw = world
-            .query::<(Entity, &Name)>()
-            .iter(world)
-            .find(|(_, name)| name.as_str() == CRAFT_RAW)
-            .map(|(entity, _)| entity)
-            .expect("craft_sandbox: the Raw table is drawn");
-        let rows: Vec<Entity> = world
-            .get::<Children>(raw)
-            .map(|children| children.to_vec())
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|row| world.get::<TableRow>(*row).is_some())
-            .collect();
-        rows.into_iter()
-            .map(|row| {
-                let (mut name, mut danger) = (None, false);
-                let mut stack = vec![row];
-                while let Some(entity) = stack.pop() {
-                    if let Some(text) = world.get::<Text>(entity) {
-                        name.get_or_insert_with(|| text.0.clone());
-                    }
-                    danger |= world
-                        .get::<ThemedText>(entity)
-                        .is_some_and(|themed| themed.color == UiColorType::Danger);
-                    if let Some(children) = world.get::<Children>(entity) {
-                        stack.extend(children.iter().rev());
-                    }
-                }
-                (name.unwrap_or_default(), danger)
-            })
-            .filter(|(name, _)| name != "Credits")
-            .collect()
-    }
-
     /// The staging: docked at the waystation with the fixture hold and
     /// balance and no job.
     fn assert_the_staging(world: &mut World) {
@@ -761,19 +721,13 @@ mod smoke {
             "craft_sandbox: Craft is disabled at 0"
         );
         info!("craft_sandbox: PASS the circuit reads 0 / 0 with Craft disabled");
-        let rows = raw_rows(world);
+        let plan = drawn_texts_under(world, CRAFT_PLAN);
         assert_eq!(
-            rows,
-            [
-                ("Stone ore".to_string(), true),
-                ("Graphite".to_string(), false),
-                ("Iron plate".to_string(), false),
-                ("Silicon".to_string(), false),
-                ("Circuit".to_string(), false),
-            ],
-            "craft_sandbox: at 0 / 0 Raw shows one circuit in craft order, the stone ore short"
+            plan,
+            ["Missing 2 x Stone ore"],
+            "craft_sandbox: Circuit reports its actual shortage without a chain"
         );
-        info!("craft_sandbox: PASS at 0 / 0 Raw shows one circuit, the stone ore short: {rows:?}");
+        info!("craft_sandbox: PASS Circuit reports its actual shortage: {plan:?}");
         let recipe: Vec<String> = drawn_texts_under(world, CRAFT_RECIPE)
             .into_iter()
             .filter(|text| !text.trim().is_empty())
@@ -915,38 +869,25 @@ mod smoke {
         info!("craft_sandbox: PASS the view queued 2 batches of PDC rounds");
     }
 
-    /// The names of the Raw rows, top first.
-    fn raw_names(world: &mut World) -> Vec<String> {
-        raw_rows(world).into_iter().map(|(name, _)| name).collect()
-    }
-
-    /// The hull plate card at one batch: the Raw table reads the iron plate
-    /// it takes, then the hull plate asked for, last.
+    /// The hull plate card makes one hull plate from an iron plate.
     fn assert_the_hull_plate(world: &mut World) {
-        let names = raw_names(world);
+        let chain: Vec<_> = drawn_texts_under(world, CRAFT_CHAIN)
+            .into_iter()
+            .filter(|text| !text.trim().is_empty())
+            .collect();
         assert_eq!(
-            names,
-            ["Iron plate", "Hull plate"],
-            "craft_sandbox: the hull plate's Raw rows run in craft order"
+            chain,
+            ["1", " x ", "Iron plate", "4 s", "1", " x ", "Hull plate"]
         );
-        info!("craft_sandbox: PASS the hull plate's Raw rows run in craft order: {names:?}");
+        info!("craft_sandbox: PASS the hull plate plan: {chain:?}");
     }
 
-    /// The repair kit card: the Raw table runs in craft order, the materials
-    /// the chain takes from the ship, then the hull plates and the panel made
-    /// first, then the kit asked for, last. The step chain runs in the same
-    /// order: the plate step on top, then the panel step, then the kit step.
-    fn assert_the_raw(world: &mut World) {
-        let names = raw_names(world);
-        assert_eq!(
-            names,
-            ["Iron plate", "Ceramic", "Hull plate", "Panel", "Repair kit"],
-            "craft_sandbox: the repair kit's Raw rows run in craft order"
-        );
-        info!("craft_sandbox: PASS the repair kit's Raw table: {names:?}");
+    /// The plate step runs first, then the panel step, then the kit step.
+    fn assert_the_plan(world: &mut World) {
+        let names = ["Iron plate", "Ceramic", "Hull plate", "Panel", "Repair kit"];
         let chain: Vec<String> = drawn_texts_under(world, CRAFT_CHAIN)
             .into_iter()
-            .filter(|text| names.contains(text))
+            .filter(|text| names.contains(&text.as_str()))
             .collect();
         assert_eq!(
             chain,
@@ -1258,7 +1199,7 @@ mod smoke {
             .step("craft sandbox: settle the hull plate card")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("craft sandbox: check the hull plate's Raw order")
+            .step("craft sandbox: check the hull plate plan")
             .on_enter(assert_the_hull_plate)
             .until(frames(1))
             .add();
@@ -1276,8 +1217,8 @@ mod smoke {
             .step("craft sandbox: settle the repair kit card")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("craft sandbox: check the repair kit takes")
-            .on_enter(assert_the_raw)
+            .step("craft sandbox: check the repair kit plan")
+            .on_enter(assert_the_plan)
             .until(frames(1))
             .add();
         let script = shots(script, "craft-takes")
