@@ -129,20 +129,6 @@ pub(crate) fn category_label(category: ItemCategoryType) -> &'static str {
     }
 }
 
-/// The tone a category's icon takes.
-pub fn category_color(category: ItemCategoryType) -> UiColorType {
-    match category {
-        ItemCategoryType::Raw => UiColorType::TextSecondary,
-        ItemCategoryType::Material => UiColorType::Text,
-        ItemCategoryType::Repair => UiColorType::Nominal,
-        ItemCategoryType::Ammo => UiColorType::Info,
-        ItemCategoryType::Food => UiColorType::Accent,
-        ItemCategoryType::Parts => UiColorType::AccentLight,
-        ItemCategoryType::Contraband => UiColorType::DangerText,
-        ItemCategoryType::Research => UiColorType::Research,
-    }
-}
-
 /// A station the player owns and is not docked at, as the partner table
 /// reads it: live, or frozen in a sector the player left.
 #[derive(Clone, PartialEq, Debug)]
@@ -1463,8 +1449,8 @@ pub(crate) fn item_head(design: &ItemDesign, icons: &InterfaceIcons) -> ItemHead
     let each = kg_text(design.mass_g.into());
     let each = each.trim_end_matches(" kg").to_string();
     ItemHeadSpec {
-        icon: icons.category(design.category),
-        tone: category_color(design.category),
+        icon: icons.item_categories.icon(design.category),
+        tone: design.category.tone(),
         name: design.name.clone(),
         category: category_label(design.category).to_string(),
         facts: vec![("Weight each".to_string(), each, "kg".to_string())],
@@ -1566,8 +1552,8 @@ fn spawn_table(
                         .with_children(|cell| {
                             spawn_dense_cell(
                                 cell,
-                                icons.category(row.category),
-                                category_color(row.category),
+                                icons.item_categories.icon(row.category),
+                                row.category.tone(),
                                 &row.name,
                                 row.count,
                             );
@@ -1690,8 +1676,8 @@ fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &Interfa
                                 .spawn(table_cell(&CATEGORY_COLUMNS[0]))
                                 .with_children(|cell| {
                                     cell.spawn(cell_icon(
-                                        icons.category(row.category),
-                                        category_color(row.category),
+                                        icons.item_categories.icon(row.category),
+                                        row.category.tone(),
                                     ));
                                     cell.spawn(cell_text(
                                         category_label(row.category),

@@ -1,15 +1,11 @@
-//! The pickup tick: one `+N <ITEM>` line per stack the player's intake takes,
-//! posted to the HUD notice column.
+//! Post each stack the player's intake takes to the HUD notice column.
 //!
 //! A take already has a sound (the intake's `take_sound`) and a light (the
 //! intake's warm blink); the tick is the part that says WHAT came aboard,
-//! which neither of those can. It reads [`CargoCanisterTaken`], the same
-//! event the sound plays on, so a take that the hold's room cut short lists
-//! only what it took.
-//!
-//! Each stack is its own [`HudNotice::pickup`] line, silent and never merged
-//! into a shown one, so the column's cap, dwell and fade are the tick's. No
-//! tier check: the hold's contents are news on every graphics tier.
+//! which neither of those can. It reads the moved count and post-take hold
+//! total from [`CargoCanisterTaken`], the event the sound plays on. The
+//! notice column merges repeats while they show. The hold's contents are
+//! news on every graphics tier.
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
@@ -37,11 +33,10 @@ impl Plugin for PickupTickPlugin {
 }
 
 /// One line per stack the player's intake took, in the take's order; a take
-/// on any other hull is not the player's news. Without the merged item
-/// catalog the line names the item by its id.
+/// on any other hull is not the player's news.
 fn post_pickup_tick(
     taken: On<CargoCanisterTaken>,
-    items: Option<Res<GameItems>>,
+    items: Res<GameItems>,
     q_child_of: Query<&ChildOf>,
     q_player: Query<(), With<PlayerSpaceshipMarker>>,
     mut notices: MessageWriter<HudNotice>,
@@ -53,12 +48,12 @@ fn post_pickup_tick(
         return;
     }
     for stack in &taken.stacks {
-        let name = items.as_deref().map_or_else(
-            || stack.item.as_str().to_string(),
-            |items| items.design(&stack.item).name.clone(),
+        let item = items.design(&stack.item);
+        debug!(
+            "pickup_tick: +{} {} ({})",
+            stack.count, item.name, stack.hold_total
         );
-        debug!("pickup_tick: +{} {name}", stack.count);
-        notices.write(HudNotice::pickup(stack.count, &name));
+        notices.write(HudNotice::pickup(stack));
     }
 }
 
@@ -67,7 +62,7 @@ mod tests {
     use nova_gameplay::test_support::test_items;
 
     use super::*;
-    use crate::hud_notice::HudNoticeCueType;
+    use crate::prelude::{HudNoticeCueType, HudNoticeLineType, HudPickup};
 
     /// The tick wiring with the fixture item catalog, a player hull with one
     /// intake, and another hull with one intake.
@@ -87,14 +82,15 @@ mod tests {
         (app, player_intake, other_intake)
     }
 
-    fn take(app: &mut App, intake: Entity, stacks: &[(&ItemDesignId, u32)]) {
+    fn take(app: &mut App, intake: Entity, stacks: &[(&ItemDesignId, u32, u32)]) {
         app.world_mut().trigger(CargoCanisterTaken {
             entity: intake,
             stacks: stacks
                 .iter()
-                .map(|(item, count)| TakenStack {
+                .map(|(item, count, hold_total)| TakenStack {
                     item: (*item).clone(),
                     count: *count,
+                    hold_total: *hold_total,
                 })
                 .collect(),
         });
@@ -112,21 +108,33 @@ mod tests {
         let (mut app, intake, other_intake) = tick_app();
         let plate = ItemDesignId::from(ItemRoleType::HullPlate.id());
         let ore = ItemDesignId::from(ItemRoleType::StoneOre.id());
-        take(&mut app, intake, &[(&plate, 2), (&ore, 30)]);
-        let items = app.world().resource::<GameItems>();
-        let want = vec![
-            HudNotice::pickup(2, &items.design(&plate).name),
-            HudNotice::pickup(30, &items.design(&ore).name),
-        ];
-        assert_eq!(posted(&mut app), want);
-        assert!(want
-            .iter()
-            .all(|notice| notice.cue == HudNoticeCueType::Silent));
+        take(&mut app, intake, &[(&plate, 2, 6), (&ore, 30, 70)]);
+        let posted_notices = posted(&mut app);
+        let expected = [(&plate, 2, 6), (&ore, 30, 70)];
+        assert_eq!(posted_notices.len(), expected.len());
+        for (notice, (item, amount, hold_total)) in posted_notices.into_iter().zip(expected) {
+            assert_eq!(
+                notice.line,
+                HudNoticeLineType::Pickup(HudPickup {
+                    item: item.clone(),
+                    amount,
+                    hold_total,
+                })
+            );
+            assert_eq!(notice.cue, HudNoticeCueType::Silent);
+        }
 
-        take(&mut app, other_intake, &[(&plate, 1)]);
+        take(&mut app, other_intake, &[(&plate, 1, 1)]);
         assert!(
             posted(&mut app).is_empty(),
             "another hull's take is not the player's news"
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "item 'unknown_pickup' is not in the loaded item catalog")]
+    fn a_player_take_with_an_unknown_item_fails_instead_of_printing_its_id() {
+        let (mut app, intake, _) = tick_app();
+        take(&mut app, intake, &[(&"unknown_pickup".into(), 1, 1)]);
     }
 }

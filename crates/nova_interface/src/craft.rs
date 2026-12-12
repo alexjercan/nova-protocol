@@ -122,9 +122,9 @@ use nova_ui::{
 use crate::{
     icons::InterfaceIcons,
     inventory::{
-        category_color, clear_pick_under_rows, duration_text, item_card, item_head, list_column,
-        ref_price_fact, spawn_column_head, spawn_dense_cell, InventoryListColumn,
-        InventoryListType, InventoryPickType, InventoryRuntime, InventoryShips,
+        clear_pick_under_rows, duration_text, item_card, item_head, list_column, ref_price_fact,
+        spawn_column_head, spawn_dense_cell, InventoryListColumn, InventoryListType,
+        InventoryPickType, InventoryRuntime, InventoryShips,
     },
     pane::{gated_verb, play_outcome_cue, ActionOutcomeType},
 };
@@ -2091,8 +2091,8 @@ fn spawn_table(scroll: &mut ChildSpawnerCommands, view: &TableView, icons: &Inte
                     cells.spawn(table_cell(&cols[0])).with_children(|cell| {
                         spawn_dense_cell(
                             cell,
-                            icons.category(row.category),
-                            category_color(row.category),
+                            icons.item_categories.icon(row.category),
+                            row.category.tone(),
                             &row.name,
                             row.units,
                         );
@@ -2138,8 +2138,8 @@ pub(crate) fn spawn_step_row(
                     });
                 }
                 cell.spawn(cell_icon(
-                    icons.category(step.category),
-                    category_color(step.category),
+                    icons.item_categories.icon(step.category),
+                    step.category.tone(),
                 ));
                 cell.spawn(cell_text(step.name.clone(), CellInkType::Body));
             });
@@ -2369,8 +2369,8 @@ fn spawn_raw(block: &mut ChildSpawnerCommands, raw: &RawView, icons: &InterfaceI
                     ));
                     name.with_children(|cell| {
                         cell.spawn(cell_icon(
-                            icons.category(row.category),
-                            category_color(row.category),
+                            icons.item_categories.icon(row.category),
+                            row.category.tone(),
                         ));
                         cell.spawn(cell_text(&row.name, CellInkType::Body))
                             .insert(TextLayout::new(Justify::Left, LineBreak::WordBoundary));

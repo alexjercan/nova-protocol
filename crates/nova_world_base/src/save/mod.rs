@@ -1506,8 +1506,8 @@ fn check_saved_clock(state: &WorldSaveState) -> Result<(), String> {
 }
 
 /// Every item id the saved state holds is in `items`: the player's and its
-/// hull strip's, every ledger body's, every chart summary's and every held
-/// job's. A save checks before it
+/// hull strip's, every ledger body's, every chart summary's, held job's and
+/// pickup notice's. A save checks before it
 /// writes; Load checks after the header's catalog digest has matched. A
 /// changed or missing mod normally fails at that earlier digest check.
 fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), String> {
@@ -1542,6 +1542,19 @@ fn check_saved_items(state: &WorldSaveState, items: &GameItems) -> Result<(), St
     }
     if let Some(item) = unknown(&mut state.postings.item_ids()) {
         return Err(format!("unknown item '{item}' named by a posted offer"));
+    }
+    let mut pickup_items = state
+        .player
+        .controls
+        .shown
+        .notices
+        .iter()
+        .filter_map(|notice| match &notice.line {
+            shown::SavedNoticeLineType::Pickup { item, .. } => Some(item),
+            shown::SavedNoticeLineType::Text { .. } => None,
+        });
+    if let Some(item) = unknown(&mut pickup_items) {
+        return Err(format!("unknown item '{item}' named by a pickup notice"));
     }
     for (coord, record) in state.sectors.iter() {
         for body in record.each_body() {

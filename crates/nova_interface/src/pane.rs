@@ -50,7 +50,7 @@ use crate::{
     factions::factions_body,
     hull::{hull_body, spawn_hull_rebind_click_guard, HullRuntime},
     icons::{icon_node, InterfaceIcons},
-    inventory::{category_color, inventory_body},
+    inventory::inventory_body,
     jobs::jobs_body,
     map::{
         on_map_viewport_click, spawn_map_overlays, spawn_map_panel, MapRuntime, MapViewportMarker,
@@ -1680,8 +1680,8 @@ pub(crate) fn spawn_part_tile(
     })
     .with_children(|tile| {
         tile.spawn(icon_node(
-            icons.category(design.category),
-            category_color(design.category),
+            icons.item_categories.icon(design.category),
+            design.category.tone(),
             18.0,
         ));
         tile.spawn((

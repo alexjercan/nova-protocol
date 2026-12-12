@@ -18,6 +18,7 @@ use bevy::prelude::*;
 
 pub mod font;
 pub mod hud;
+pub mod icon_mask;
 pub mod input_mode;
 pub mod layer;
 pub mod screen;

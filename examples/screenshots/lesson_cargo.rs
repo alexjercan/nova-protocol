@@ -836,12 +836,12 @@ mod walk {
     }
 
     /// What the pickup tick reads: the first pickup line in the notice
-    /// column, a `+N <ITEM>` for the stack the intake took.
+    /// column, with the amount moved and the post-take hold count.
     fn tick_line(world: &World) -> Option<String> {
         hud_notice_lines(world)
             .into_iter()
-            .find(|line| line.kind == HudNoticeType::Pickup)
-            .map(|line| line.read())
+            .find(|line| matches!(line.line, HudNoticeLineType::Pickup(_)))
+            .map(|line| line.read(world))
     }
 
     fn tick_line_shows(world: &World) -> bool {

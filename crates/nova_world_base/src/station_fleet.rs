@@ -1525,7 +1525,14 @@ mod tests {
         mut lines: MessageReader<nova_hud::prelude::HudNotice>,
         mut notices: ResMut<Notices>,
     ) {
-        notices.0.extend(lines.read().map(|line| line.text.clone()));
+        use nova_hud::prelude::HudNoticeLineType;
+
+        notices
+            .0
+            .extend(lines.read().map(|notice| match &notice.line {
+                HudNoticeLineType::Text { text, .. } => text.clone(),
+                HudNoticeLineType::Pickup(_) => panic!("a worker run does not post pickups"),
+            }));
     }
 
     /// Spawn a trading station `id` at `x` engine units on the x axis, with

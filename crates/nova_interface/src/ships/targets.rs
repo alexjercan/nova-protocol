@@ -21,7 +21,7 @@ use nova_gameplay::prelude::*;
 use nova_ui::prelude::*;
 use nova_world_base::prelude::StationLedgerCommand;
 
-use crate::{icons::InterfaceIcons, inventory::category_color};
+use crate::icons::InterfaceIcons;
 
 /// The name of the Trade targets table.
 pub const SHIPS_TARGETS: &str = "ShipsTargets";
@@ -168,7 +168,7 @@ pub(crate) fn spawn_targets(
         .iter()
         .map(|(item, name, category)| {
             ListChoice::new(item.to_string(), name.clone())
-                .icon(icons.category(*category), category_color(*category))
+                .icon(icons.item_categories.icon(*category), category.tone())
         })
         .collect();
     let station = view.station.clone();
@@ -200,8 +200,8 @@ pub(crate) fn spawn_targets(
                     table.spawn(table_row()).with_children(|cells| {
                         cells.spawn(table_cell(&cols[0])).with_children(|cell| {
                             cell.spawn(cell_icon(
-                                icons.category(row.category),
-                                category_color(row.category),
+                                icons.item_categories.icon(row.category),
+                                row.category.tone(),
                             ));
                             cell.spawn(cell_text(row.name.clone(), CellInkType::Body));
                         });

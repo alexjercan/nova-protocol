@@ -16,7 +16,6 @@ use crate::{
         STATION_BUY_BUTTON, STATION_BUY_CANCEL_BUTTON,
     },
     icons::InterfaceIcons,
-    inventory::category_color,
     map::{MapChartMarkType, MapRuntime},
     pane::{gated_verb, InterfacePaneType},
     production::{missing_input, ProductionRuntime, SlotStateType},
@@ -422,8 +421,8 @@ fn spawn_production(panel: &mut ChildSpawnerCommands, view: &OwnedView, icons: &
                         .with_children(|cell| match &row.recipe {
                             Some(recipe) => {
                                 cell.spawn(cell_icon(
-                                    icons.category(recipe.category),
-                                    category_color(recipe.category),
+                                    icons.item_categories.icon(recipe.category),
+                                    recipe.category.tone(),
                                 ));
                                 cell.spawn(cell_text(recipe.name.clone(), CellInkType::Body));
                             }
@@ -528,8 +527,8 @@ fn spawn_item_cell(
 ) {
     cells.spawn(table_cell(col)).with_children(|cell| {
         cell.spawn(cell_icon(
-            icons.category(category),
-            category_color(category),
+            icons.item_categories.icon(category),
+            category.tone(),
         ));
         cell.spawn(cell_text(name.to_string(), CellInkType::Body));
     });

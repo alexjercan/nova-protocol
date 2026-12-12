@@ -32,7 +32,7 @@ use nova_hud::prelude::{
     chart_cell_look, chart_cluster_color, chart_station_color, ChartSceneCell, ChartSceneMark,
     ChartSceneMarkType, ChartSceneView, CHART_YOU_COLOR,
 };
-use nova_interface::prelude::{category_color, icon_node, InterfaceIcons};
+use nova_interface::prelude::{icon_node, InterfaceIcons};
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, OwnedHullIdAllocator,
     RoleGoalType, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId, StartingStation,
@@ -1389,8 +1389,8 @@ pub(crate) fn refresh_start_role_details(
                                         ))
                                         .with_children(|tile| {
                                             tile.spawn(icon_node(
-                                                icons.category(item.category),
-                                                category_color(item.category),
+                                                icons.item_categories.icon(item.category),
+                                                item.category.tone(),
                                                 14.0,
                                             ));
                                             tile.spawn((

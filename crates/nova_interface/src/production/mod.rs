@@ -52,7 +52,6 @@ pub use self::view::{SlotKey, SlotStateType};
 pub(crate) use self::{detail::*, view::*};
 use crate::{
     icons::InterfaceIcons,
-    inventory::category_color,
     pane::{interface_shown, InterfacePaneType},
     ships::close_pane_popups,
     slot_buy::{spawn_add_slot_row, AddSlotRow, SlotBuyRuntime},
@@ -541,8 +540,8 @@ fn spawn_table_row(
             .with_children(|cell| match &row.recipe {
                 Some(recipe) => {
                     cell.spawn(cell_icon(
-                        icons.category(recipe.category),
-                        category_color(recipe.category),
+                        icons.item_categories.icon(recipe.category),
+                        recipe.category.tone(),
                     ));
                     cell.spawn(cell_text(recipe.name.clone(), CellInkType::Body));
                 }

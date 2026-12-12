@@ -24,7 +24,6 @@ use crate::{
         ALLIES_ONLY_TAG,
     },
     hull::{StationSite, StationSiteType},
-    inventory::category_color,
     jobs::range_text,
 };
 
@@ -169,7 +168,7 @@ pub(crate) struct OreOption {
 /// takes the theme colour nearest the look of the rock that yields it
 /// (`asteroid_kind_look`): stone the warm amber, metal the bright text, ice
 /// the pale cyan, carbon the dim text. Any other item takes its category's
-/// tone ([`category_color`]).
+/// tone ([`ItemCategoryType::tone`]).
 pub(crate) fn ore_color(id: &ItemDesignId, category: ItemCategoryType) -> UiColorType {
     let role = ItemRoleType::ALL
         .into_iter()
@@ -179,7 +178,7 @@ pub(crate) fn ore_color(id: &ItemDesignId, category: ItemCategoryType) -> UiColo
         Some(ItemRoleType::IronOre) => UiColorType::Text,
         Some(ItemRoleType::WaterIce) => UiColorType::Nav,
         Some(ItemRoleType::CarbonOre) => UiColorType::TextSecondary,
-        _ => category_color(category),
+        _ => category.tone(),
     }
 }
 

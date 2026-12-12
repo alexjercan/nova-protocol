@@ -17,15 +17,15 @@ use avian3d::prelude::{RigidBody, Sensor};
 use bevy::prelude::*;
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{
-    DirectionalSphereOrbitState, JuiceThrottle, JuiceThrottleKey, MapContactCode, SavedTargetRef,
-    SpaceshipRootMarker,
+    DirectionalSphereOrbitState, ItemDesignId, JuiceThrottle, JuiceThrottleKey, MapContactCode,
+    SavedTargetRef, SpaceshipRootMarker,
 };
 use nova_hud::prelude::{
     hud_notice_lines, restore_hud_notice_lines, AmmoReadoutReserveFlash, AmmoReadoutSection,
     AnchoredChipTarget, HudEmphasis, HudEmphasisEase, HudEmphasisKey, HudNoticeColumnMarker,
-    HudNoticeLine, HudNoticeType, ObjectiveChipDwell, ObjectiveChipType,
-    ObjectiveMarkerChipHudMarker, RadarSightMarker, ResumedObjectiveChip, RibbonShow,
-    VelocityHudSource, VelocityHudTargetEntity,
+    HudNoticeLine, HudNoticeLineType, HudNoticeType, HudPickup, ObjectiveChipDwell,
+    ObjectiveChipType, ObjectiveMarkerChipHudMarker, RadarSightMarker, ResumedObjectiveChip,
+    RibbonShow, VelocityHudSource, VelocityHudTargetEntity,
 };
 use nova_ship::prelude::{fixed_overstep, restore_fixed_overstep, ShownBodyPose};
 use nova_sound::{
@@ -97,17 +97,37 @@ pub struct SavedRadarSight {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedNotice {
-    /// The line.
-    pub text: String,
-    /// The dimmer tail after it, empty for none.
-    pub tail: String,
-    /// What the line is about.
-    pub kind: SavedNoticeType,
+    /// What the line displays.
+    pub line: SavedNoticeLineType,
     /// Virtual seconds it has shown.
     pub age_secs: f32,
 }
 
-/// What a saved notice line is about.
+/// The saved contents of a notice line, without its age.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum SavedNoticeLineType {
+    /// A notice with preformatted text.
+    Text {
+        /// The main text.
+        text: String,
+        /// The dimmer tail, empty when absent.
+        tail: String,
+        /// What the text is about.
+        kind: SavedNoticeType,
+    },
+    /// A pickup identified by item ID, not its displayed name.
+    Pickup {
+        /// The item the intake moved.
+        item: ItemDesignId,
+        /// The amount moved across merged takes.
+        amount: u32,
+        /// The hold count immediately after the newest take.
+        hold_total: u32,
+    },
+}
+
+/// What a saved text notice is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SavedNoticeType {
     /// The ship's or the place's news.
@@ -116,8 +136,6 @@ pub enum SavedNoticeType {
     Job,
     /// A completed objective, struck through.
     ObjectiveDone,
-    /// One stack the intake took.
-    Pickup,
 }
 
 /// The owner of a sound loop: a body, or a section on a ship.
@@ -542,13 +560,25 @@ pub(super) fn freeze_shown(
     let notices = hud_notice_lines(world)
         .into_iter()
         .map(|line| SavedNotice {
-            text: line.text,
-            tail: line.tail,
-            kind: match line.kind {
-                HudNoticeType::Plain => SavedNoticeType::Plain,
-                HudNoticeType::Job => SavedNoticeType::Job,
-                HudNoticeType::ObjectiveDone => SavedNoticeType::ObjectiveDone,
-                HudNoticeType::Pickup => SavedNoticeType::Pickup,
+            line: match line.line {
+                HudNoticeLineType::Text { text, tail, kind } => SavedNoticeLineType::Text {
+                    text,
+                    tail,
+                    kind: match kind {
+                        HudNoticeType::Plain => SavedNoticeType::Plain,
+                        HudNoticeType::Job => SavedNoticeType::Job,
+                        HudNoticeType::ObjectiveDone => SavedNoticeType::ObjectiveDone,
+                    },
+                },
+                HudNoticeLineType::Pickup(HudPickup {
+                    item,
+                    amount,
+                    hold_total,
+                }) => SavedNoticeLineType::Pickup {
+                    item,
+                    amount,
+                    hold_total,
+                },
             },
             age_secs: line.age_secs,
         })
@@ -994,13 +1024,25 @@ pub(super) fn apply_shown(world: &mut World, resolved: ResolvedShown, spawned: &
             .notices
             .into_iter()
             .map(|line| HudNoticeLine {
-                text: line.text,
-                tail: line.tail,
-                kind: match line.kind {
-                    SavedNoticeType::Plain => HudNoticeType::Plain,
-                    SavedNoticeType::Job => HudNoticeType::Job,
-                    SavedNoticeType::ObjectiveDone => HudNoticeType::ObjectiveDone,
-                    SavedNoticeType::Pickup => HudNoticeType::Pickup,
+                line: match line.line {
+                    SavedNoticeLineType::Text { text, tail, kind } => HudNoticeLineType::Text {
+                        text,
+                        tail,
+                        kind: match kind {
+                            SavedNoticeType::Plain => HudNoticeType::Plain,
+                            SavedNoticeType::Job => HudNoticeType::Job,
+                            SavedNoticeType::ObjectiveDone => HudNoticeType::ObjectiveDone,
+                        },
+                    },
+                    SavedNoticeLineType::Pickup {
+                        item,
+                        amount,
+                        hold_total,
+                    } => HudNoticeLineType::Pickup(HudPickup {
+                        item,
+                        amount,
+                        hold_total,
+                    }),
                 },
                 age_secs: line.age_secs,
             })

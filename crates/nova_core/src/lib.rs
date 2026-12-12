@@ -439,6 +439,7 @@ impl AppBuilder {
         // (`UiMaterialPlugin` and friends no-op without a render sub-app).
         // The cost is that headless measurement runs carry HUD/monitor CPU
         // systems.
+        self.app.init_resource::<ItemCategoryIcons>();
         self.app.add_plugins(nova_hud::NovaHudPlugin);
         self.app.add_plugins(nova_interface::InterfacePlugin);
         // On a Load's apply frame the HUD reads the restored world under the

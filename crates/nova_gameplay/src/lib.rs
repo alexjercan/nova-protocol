@@ -59,6 +59,7 @@ pub mod impact_spark;
 pub mod integrity;
 pub mod interface_features;
 pub mod inventory;
+mod item_category_icons;
 pub mod jobs;
 pub mod juice;
 pub mod lifetime;
@@ -144,15 +145,16 @@ pub mod prelude {
         freeze::prelude::*, goal::prelude::*, gravity::prelude::*, hash::prelude::*,
         hostility::prelude::*, impact_sound::prelude::*, impact_spark::prelude::*,
         integrity::prelude::*, interface_features::prelude::*, inventory::prelude::*,
-        jobs::prelude::*, juice::prelude::*, lifetime::prelude::*, markers::prelude::*,
-        market::prelude::*, math::prelude::*, mesh::prelude::*, narrative_accent::prelude::*,
-        objectives::prelude::*, open_objectives::prelude::*, plugin::prelude::*,
-        position_carry::prelude::*, projectile_hooks::prelude::*, render_target::prelude::*,
-        rescue::prelude::*, research::prelude::*, role_icon::prelude::*, rounds::prelude::*,
-        saved_refs::prelude::*, settings::prelude::*, shake::prelude::*, soft_dot::prelude::*,
-        station_fleet::prelude::*, station_visits::prelude::*, trade_profile::prelude::*,
-        transform::prelude::*, transient_light::prelude::*, waypoint::prelude::*, EscapeOwner,
-        GameMode, GameStates, GuardedLeave, PauseStates, UnsavedWork,
+        item_category_icons::ItemCategoryIcons, jobs::prelude::*, juice::prelude::*,
+        lifetime::prelude::*, markers::prelude::*, market::prelude::*, math::prelude::*,
+        mesh::prelude::*, narrative_accent::prelude::*, objectives::prelude::*,
+        open_objectives::prelude::*, plugin::prelude::*, position_carry::prelude::*,
+        projectile_hooks::prelude::*, render_target::prelude::*, rescue::prelude::*,
+        research::prelude::*, role_icon::prelude::*, rounds::prelude::*, saved_refs::prelude::*,
+        settings::prelude::*, shake::prelude::*, soft_dot::prelude::*, station_fleet::prelude::*,
+        station_visits::prelude::*, trade_profile::prelude::*, transform::prelude::*,
+        transient_light::prelude::*, waypoint::prelude::*, EscapeOwner, GameMode, GameStates,
+        GuardedLeave, PauseStates, UnsavedWork,
     };
 }
 

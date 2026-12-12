@@ -55,7 +55,9 @@ use nova_gameplay::prelude::{
     ResearchMoveType, ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory,
     SpaceshipRootMarker, StationAssignment, StationMarker, StationVisits,
 };
-use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeText, HudNoticeType};
+use nova_hud::prelude::{
+    hud_notice_lines, HudNotice, HudNoticeLineType, HudNoticeText, HudNoticeType,
+};
 use nova_interface::{
     deals::ShipSwitchCommand,
     jobs::JobAcceptCommand,
@@ -556,8 +558,12 @@ fn report_take(app: &mut App) {
         .collect();
     let stacks = items
         .into_iter()
-        .zip([4, 1])
-        .map(|(item, count)| TakenStack { item, count })
+        .zip([(4, 16), (1, 6)])
+        .map(|(item, (count, hold_total))| TakenStack {
+            item,
+            count,
+            hold_total,
+        })
         .collect();
     app.world_mut().trigger(CargoCanisterTaken {
         entity: section,
@@ -587,13 +593,12 @@ fn charge_dwell(app: &mut App) {
     });
 }
 
-/// The HUD state the save must catch live: the notice column's lines by
-/// kind, the drawn alpha of the completed objective's line, and whether the
-/// radar dwell charges.
-fn live_hud(app: &mut App) -> (Vec<(HudNoticeType, String)>, f32, bool) {
+/// The HUD state the save must catch live: the notice contents, the drawn
+/// alpha of the completed objective's line, and whether the radar dwell charges.
+fn live_hud(app: &mut App) -> (Vec<HudNoticeLineType>, f32, bool) {
     let lines = hud_notice_lines(app.world())
         .into_iter()
-        .map(|line| (line.kind, line.text))
+        .map(|line| line.line)
         .collect();
     let world = app.world_mut();
     let alpha = world
@@ -1750,11 +1755,8 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     stage_interface(&mut a);
     play_to(&mut a, 11.0);
     fire_encounter(&mut a);
-    // The plain line goes first; the completed objective follows and the
-    // save catches it 4.2 s on, in its fade. The take's two stacks make
-    // four lines, so the plain one leaves at once.
-    play_to(&mut a, 15.6);
-    post_notice(&mut a, HudNotice::new("CONTINUITY NOTICE"));
+    // The save catches the completed objective 4.2 s on, in its fade above
+    // the take's two stacks.
     play_to(&mut a, 15.8);
     post_notice(&mut a, HudNotice::objective_done("Continuity done"));
     play_to(&mut a, 19.0);
@@ -1769,20 +1771,16 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
         "continuity A at the save: notice lines {lines:?}, the done line at alpha {alpha}, \
          dwell charging {dwelling}"
     );
-    let kinds: Vec<HudNoticeType> = lines.iter().map(|(kind, _)| *kind).collect();
     assert!(
-        kinds
-            == [
-                HudNoticeType::ObjectiveDone,
-                HudNoticeType::Pickup,
-                HudNoticeType::Pickup
-            ]
-            && lines[0].1 == "CONTINUITY DONE"
+        matches!(lines.as_slice(), [
+            HudNoticeLineType::Text { kind: HudNoticeType::ObjectiveDone, text, .. },
+            HudNoticeLineType::Pickup(a),
+            HudNoticeLineType::Pickup(b),
+        ] if text == "CONTINUITY DONE" && (a.amount, a.hold_total, b.amount, b.hold_total) == (4, 16, 1, 6))
             && alpha > 0.0
             && alpha < 1.0
             && dwelling,
-        "the save catches the done line in its fade over two pickup lines, the plain line \
-         pushed out, and a charging dwell"
+        "the save catches the done line in its fade over two pickup lines and a charging dwell"
     );
     let saved_at = leave_save(&mut a);
     copy_world(&worlds.join("continuity"), &loads.join("continuity"));

@@ -35,6 +35,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use bevy::prelude::*;
 use nova_events::prelude::{CreditChangeCauseType, ItemTradeType};
+use nova_ui::theme::UiColorType;
 
 use crate::{integrity::prelude::Health, market::ItemPrice};
 
@@ -373,6 +374,22 @@ pub enum ItemCategoryType {
     /// [`ItemMarketType::CraftOnly`], with a research pack design
     /// (`crate::research::ResearchPackDesign`).
     Research,
+}
+
+impl ItemCategoryType {
+    /// The theme tone for this category's icon.
+    pub fn tone(self) -> UiColorType {
+        match self {
+            Self::Raw => UiColorType::TextSecondary,
+            Self::Material => UiColorType::Text,
+            Self::Repair => UiColorType::Nominal,
+            Self::Ammo => UiColorType::Info,
+            Self::Food => UiColorType::Accent,
+            Self::Parts => UiColorType::AccentLight,
+            Self::Contraband => UiColorType::DangerText,
+            Self::Research => UiColorType::Research,
+        }
+    }
 }
 
 /// Whether a trading partner's market deals in `design`. No market deals in

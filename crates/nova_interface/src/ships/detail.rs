@@ -555,7 +555,7 @@ pub(super) fn spawn_ore_list(
                     row.with_children(|cells| {
                         if let Some((category, tone)) = option.icon {
                             let tone = if option.open { tone } else { ink };
-                            cells.spawn(cell_icon(icons.category(category), tone));
+                            cells.spawn(cell_icon(icons.item_categories.icon(category), tone));
                         }
                         cells.spawn((
                             text_toned(option.label.clone(), TextRole::Body, ink),

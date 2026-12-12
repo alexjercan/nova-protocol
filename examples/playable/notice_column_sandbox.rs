@@ -11,17 +11,17 @@
 //! | - | - | - |
 //! | `1` | the open world's sector crossing into (4, -2, 0) | `SECTOR (4, -2, 0)` and a dim `- FIRST VISIT` tail |
 //! | `2` | the first objective completes | `DELIVER 20 IRON ORE TO HOME`, amber, struck through |
-//! | `3` | the intake takes 4 iron ore | `+4` and a dim `IRON ORE` tail |
+//! | `3` | the intake takes 4 iron ore, to 16 aboard | `+ 4`, the raw icon and `IRON ORE (16)` |
 //! | `4` | the role goal's first step reads met | `GOAL-1 done: hand in`, amber |
 //! | `5` | a `DOCK` press with nothing in reach | `DOCK: TOO FAR` |
 //!
 //! THE EVENTS ARE DISCLOSED FIXTURE STATE: no cell is crossed, no canister
 //! flies and no goal runs. `2` completes the objective the way a scenario
 //! handler does. What to do: press `1`, `2` and `3`, and read the three
-//! lines under the held chip, oldest first. Press `4`: the oldest line goes
-//! at once. Each line holds 4 s and fades. Press a key again while its line
-//! shows: the line moves to the bottom and holds again, with no sound; `3`
-//! adds a line each time.
+//! lines under the held chip, oldest first. Press `4`: the pickup goes first
+//! even though older text notices still show. Each line holds 4 s and fades.
+//! Press a key again while its line shows: it moves to the bottom and holds
+//! again, with no sound. `3` also adds to the pickup amount.
 //!
 //! ```text
 //! nix develop --command cargo run --example notice_column_sandbox --features debug
@@ -56,9 +56,10 @@ const HELD_MESSAGE: &str = "Hold station and read the column";
 const SECTOR: SectorCoord = SectorCoord::new(4, -2, 0);
 /// What `3` takes.
 const PICKUP_COUNT: u32 = 4;
+const PICKUP_HOLD_TOTAL: u32 = 16;
 
 /// The intro line.
-const INTRO: &str = "Press 1, 2, 3 for three lines under the objective chip; 4 pushes the oldest out; 5 adds a refusal.";
+const INTRO: &str = "Press 1, 2, 3 for three lines under the objective chip; 4 pushes the pickup out; 5 adds a refusal.";
 
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new()
@@ -169,6 +170,7 @@ fn take_the_ore(world: &mut World) {
         stacks: vec![TakenStack {
             item: ItemDesignId::from(ItemRoleType::IronOre.id()),
             count: PICKUP_COUNT,
+            hold_total: PICKUP_HOLD_TOTAL,
         }],
     });
 }
@@ -210,12 +212,7 @@ fn draw_the_column(world: &mut World) {
         panel.line("Notice column: none");
     }
     for line in lines {
-        panel.line(format!(
-            "{:?} '{}' at {:.1} s",
-            line.kind,
-            line.read(),
-            line.age_secs
-        ));
+        panel.line(format!("{:?} at {:.1} s", line.line, line.age_secs));
     }
     panel.hint("1", "sector crossing");
     panel.hint("2", "complete the objective");
@@ -267,10 +264,16 @@ mod smoke {
     }
 
     /// The column's lines as `(kind, whole line)`, oldest first.
-    fn kinds(world: &World) -> Vec<(HudNoticeType, String)> {
+    fn kinds(world: &World) -> Vec<(Option<HudNoticeType>, String)> {
         hud_notice_lines(world)
             .into_iter()
-            .map(|line| (line.kind, line.read()))
+            .map(|line| {
+                let kind = match &line.line {
+                    HudNoticeLineType::Text { kind, .. } => Some(*kind),
+                    HudNoticeLineType::Pickup(_) => None,
+                };
+                (kind, line.read(world))
+            })
             .collect()
     }
 
@@ -314,9 +317,9 @@ mod smoke {
     /// Assert the drawn column matches the lines in order, each word in its
     /// tone at full strength, only the completed objective struck, and the
     /// column standing under the stack's last chip.
-    fn assert_the_column(world: &mut World, what: &str, want: &[(HudNoticeType, &str)]) {
+    fn assert_the_column(world: &mut World, what: &str, want: &[(Option<HudNoticeType>, &str)]) {
         let shown = kinds(world);
-        let want: Vec<(HudNoticeType, String)> = want
+        let want: Vec<(Option<HudNoticeType>, String)> = want
             .iter()
             .map(|(kind, line)| (*kind, (*line).to_string()))
             .collect();
@@ -333,8 +336,8 @@ mod smoke {
         );
         for ((kind, line), words) in want.iter().zip(&chips) {
             let tone = match kind {
-                HudNoticeType::Plain | HudNoticeType::Pickup => ChipTone::Readout,
-                HudNoticeType::Job | HudNoticeType::ObjectiveDone => ChipTone::Amber,
+                Some(HudNoticeType::Plain) | None => ChipTone::Readout,
+                Some(HudNoticeType::Job | HudNoticeType::ObjectiveDone) => ChipTone::Amber,
             };
             let read: Vec<&str> = words.iter().map(|(text, ..)| text.as_str()).collect();
             assert_eq!(
@@ -354,7 +357,7 @@ mod smoke {
                 );
                 assert_eq!(
                     *struck,
-                    *kind == HudNoticeType::ObjectiveDone,
+                    *kind == Some(HudNoticeType::ObjectiveDone),
                     "notice_column_sandbox: only a completed objective is struck: '{text}'"
                 );
             }
@@ -432,17 +435,17 @@ mod smoke {
     pub(super) fn script() -> AutopilotPlugin<GameStates> {
         let sector = format!("SECTOR {SECTOR} - FIRST VISIT");
         let done = DONE_MESSAGE.to_uppercase();
-        let pickup = format!("+{PICKUP_COUNT} IRON ORE");
+        let pickup = format!("+ {PICKUP_COUNT} IRON ORE ({PICKUP_HOLD_TOTAL})");
         let goal = "GOAL-1 done: hand in".to_string();
         let column = [
-            (HudNoticeType::Plain, sector.clone()),
-            (HudNoticeType::ObjectiveDone, done.clone()),
-            (HudNoticeType::Pickup, pickup.clone()),
+            (Some(HudNoticeType::Plain), sector.clone()),
+            (Some(HudNoticeType::ObjectiveDone), done.clone()),
+            (None, pickup),
         ];
         let capped = [
-            (HudNoticeType::ObjectiveDone, done.clone()),
-            (HudNoticeType::Pickup, pickup.clone()),
-            (HudNoticeType::Job, goal.clone()),
+            (Some(HudNoticeType::Plain), sector),
+            (Some(HudNoticeType::ObjectiveDone), done),
+            (Some(HudNoticeType::Job), goal),
         ];
         let script = AutopilotPlugin::<GameStates>::new()
             .step("notice column sandbox: load the void")
@@ -481,7 +484,7 @@ mod smoke {
             .add()
             .step("notice column sandbox: check the column")
             .on_enter(move |world: &mut World| {
-                let want: Vec<(HudNoticeType, &str)> = column
+                let want: Vec<_> = column
                     .iter()
                     .map(|(kind, line)| (*kind, line.as_str()))
                     .collect();
@@ -492,9 +495,15 @@ mod smoke {
             .step("notice column sandbox: a fourth line")
             .on_enter(meet_the_goal_step)
             .until(when(|world| {
-                hud_notice_lines(world)
-                    .last()
-                    .is_some_and(|line| line.kind == HudNoticeType::Job)
+                hud_notice_lines(world).last().is_some_and(|line| {
+                    matches!(
+                        line.line,
+                        HudNoticeLineType::Text {
+                            kind: HudNoticeType::Job,
+                            ..
+                        }
+                    )
+                })
             }))
             .deadline(BEAT_SECS)
             .add()
@@ -503,7 +512,7 @@ mod smoke {
             .add()
             .step("notice column sandbox: check the cap")
             .on_enter(move |world: &mut World| {
-                let want: Vec<(HudNoticeType, &str)> = capped
+                let want: Vec<_> = capped
                     .iter()
                     .map(|(kind, line)| (*kind, line.as_str()))
                     .collect();
@@ -540,16 +549,14 @@ mod smoke {
             .add()
             .step("notice column sandbox: check the fade")
             .on_enter(|world: &mut World| {
-                let lines = hud_notice_lines(world);
-                let read: Vec<String> = lines.iter().map(HudNoticeLine::read).collect();
                 assert_eq!(
-                    read,
+                    hud_notice_texts(world),
                     [
-                        format!("+{PICKUP_COUNT} IRON ORE"),
+                        DONE_MESSAGE.to_uppercase(),
                         "GOAL-1 done: hand in".to_string(),
                         "DOCK: TOO FAR".to_string(),
                     ],
-                    "notice_column_sandbox: the refusal pushed the struck line out"
+                    "notice_column_sandbox: with no pickup, the refusal pushed the sector line out"
                 );
                 let alphas: Vec<f32> = drawn(world)
                     .iter()

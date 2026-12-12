@@ -153,12 +153,13 @@ struct HireNotices(Vec<String>);
 
 #[cfg(feature = "debug")]
 fn count_hire_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<HireNotices>) {
-    seen.0.extend(
-        posted
-            .read()
-            .filter(|notice| notice.text.contains("HIRE ENDED"))
-            .map(|notice| notice.text.clone()),
-    );
+    seen.0
+        .extend(posted.read().filter_map(|notice| match &notice.line {
+            HudNoticeLineType::Text { text, .. } if text.contains("HIRE ENDED") => {
+                Some(text.clone())
+            }
+            _ => None,
+        }));
 }
 
 fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {

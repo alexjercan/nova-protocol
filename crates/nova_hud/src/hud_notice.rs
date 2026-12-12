@@ -50,12 +50,11 @@
 //! `settle_player_research`, `RESEARCHED STEEL`).
 //!
 //! The column holds at most [`NOTICE_LINES`] lines. A new line joins at the
-//! bottom, so the oldest is first and fades first; a line past the cap
-//! pushes the oldest out at once. Lines never replace each other: each holds
-//! its own dwell and fade. The same line again while it shows restarts its
-//! dwell at the bottom and stays quiet; a pickup line is the exception, as
-//! every take is news. A new line plays its cue unless it was posted silent,
-//! and a frame plays each cue once however many lines it posts. The dwell
+//! bottom. Over the cap, the oldest pickup goes first, or the oldest line
+//! if there are no pickups. A repeat while its line shows restarts its dwell
+//! at the bottom and stays quiet. Pickups repeat by item ID, sum the amounts
+//! moved, and use the latest hold total. A new line plays its cue unless it
+//! was posted silent, and a frame plays each cue once however many lines it posts. The dwell
 //! runs on virtual time, so a paused game and an open interface hold the
 //! lines.
 //!
@@ -63,7 +62,7 @@
 //! the objective amber, a completed objective in amber and struck through,
 //! the ship's and the place's news in the plain readout tone. A line may end
 //! in a dimmer tail in the tone's unit ink: the `- FIRST VISIT` of a sector
-//! line, the item of a pickup line. The theme owns every colour and corner.
+//! line, the name and total of a pickup line. The theme owns every colour and corner.
 
 use bevy::{ecs::relationship::RelatedSpawner, prelude::*};
 use nova_gameplay::prelude::*;
@@ -73,14 +72,14 @@ use nova_ship::{
     sections::prelude::{
         AmmoReserveCrossed, AmmoReserveWarningType, CraftJobEndType, CraftJobEnded, DockClamped,
         DockPressRefusal, DockPressRefusalType, DockReleased, RepairJobEndType, RepairJobEnded,
-        RescueCallEnded, RescueEndType,
+        RescueCallEnded, RescueEndType, TakenStack,
     },
 };
 use nova_sound::prelude::*;
 use nova_ui::{
     hud::{chip_node, ChipTone},
     prelude::bottom_edge_px,
-    theme::{ActiveUiTheme, BORDER_W},
+    theme::{ActiveUiTheme, UiColorType, BORDER_W},
     widget::{metrics, ThemedRadius, UiText},
 };
 
@@ -96,8 +95,8 @@ pub mod prelude {
     pub use super::{
         hud_notice_column_hud, hud_notice_lines, hud_notice_texts, restore_hud_notice_lines,
         HudNotice, HudNoticeColumnMarker, HudNoticeCueType, HudNoticeLine, HudNoticeLineMarker,
-        HudNoticePlugin, HudNoticeStrike, HudNoticeTailText, HudNoticeText, HudNoticeType,
-        NOTICE_LINES,
+        HudNoticeLineType, HudNoticePlugin, HudNoticeStrike, HudNoticeTailText, HudNoticeText,
+        HudNoticeType, HudPickup, NOTICE_LINES,
     };
 }
 
@@ -108,8 +107,7 @@ pub(crate) const NOTICE_DWELL_SECS: f32 = 4.0;
 /// card's tail.
 const NOTICE_FADE_SECS: f32 = 0.4;
 
-/// The most lines the column shows. A line past it pushes the oldest out at
-/// once.
+/// The most lines the column shows.
 pub const NOTICE_LINES: usize = 3;
 
 /// The widest a line grows, as a share of the window. Centred, that leaves
@@ -131,51 +129,92 @@ pub enum HudNoticeCueType {
     Silent,
 }
 
-/// What a notice line is about, which sets its tone and its repeat rule.
+/// What a text notice is about, which sets its tone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 pub enum HudNoticeType {
     /// The ship's or the place's news: the plain readout tone.
     Plain,
     /// A job or a goal step: the objective amber.
     Job,
-    /// A completed objective: its text in the objective amber, struck
-    /// through.
+    /// A completed objective: its text in the objective amber, struck through.
     ObjectiveDone,
-    /// One stack the intake took: the plain readout tone. Every take is its
-    /// own line, so a repeat never merges into a shown one.
-    Pickup,
 }
 
-impl HudNoticeType {
-    /// The chip tone the line draws in.
-    fn tone(self) -> ChipTone {
+/// The contents of one notice line, independent of its dwell and cue.
+#[derive(Clone, Debug, PartialEq, Eq, Reflect)]
+pub enum HudNoticeLineType {
+    /// A notice with authored or preformatted text.
+    Text {
+        /// The main text.
+        text: String,
+        /// The dimmer tail, empty when absent.
+        tail: String,
+        /// What the text is about.
+        kind: HudNoticeType,
+    },
+    /// A stack taken into the player's hold.
+    Pickup(HudPickup),
+}
+
+/// The quantities a player pickup notice displays.
+#[derive(Clone, Debug, PartialEq, Eq, Reflect)]
+pub struct HudPickup {
+    /// The item the intake moved.
+    pub item: ItemDesignId,
+    /// The amount moved across takes merged into this line.
+    pub amount: u32,
+    /// The amount in the player's hold immediately after the newest take.
+    pub hold_total: u32,
+}
+
+impl HudNoticeLineType {
+    fn tone(&self) -> ChipTone {
         match self {
-            Self::Plain | Self::Pickup => ChipTone::Readout,
-            Self::Job | Self::ObjectiveDone => ChipTone::Amber,
+            Self::Pickup(_)
+            | Self::Text {
+                kind: HudNoticeType::Plain,
+                ..
+            } => ChipTone::Readout,
+            Self::Text { .. } => ChipTone::Amber,
         }
     }
 
-    /// Whether the line's text is struck through.
-    fn struck(self) -> bool {
-        self == Self::ObjectiveDone
+    fn struck(&self) -> bool {
+        matches!(
+            self,
+            Self::Text {
+                kind: HudNoticeType::ObjectiveDone,
+                ..
+            }
+        )
     }
 
-    /// Whether the same line again restarts the shown one rather than
-    /// joining as another.
-    fn restarts(self) -> bool {
-        self != Self::Pickup
+    /// The text parts, with the icon's category when this is a pickup.
+    fn parts(&self, world: &World) -> (String, String, Option<ItemCategoryType>) {
+        match self {
+            Self::Text { text, tail, .. } => (text.clone(), tail.clone(), None),
+            Self::Pickup(pickup) => {
+                let items = world.resource::<GameItems>();
+                let item = items.design(&pickup.item);
+                (
+                    format!("+ {}", cr_digits(pickup.amount.into())),
+                    format!(
+                        "{} ({})",
+                        item.name.to_uppercase(),
+                        cr_digits(pickup.hold_total.into())
+                    ),
+                    Some(item.category),
+                )
+            }
+        }
     }
 }
 
 /// A line to post to the HUD notice column.
 #[derive(Message, Clone, Debug, PartialEq, Eq)]
 pub struct HudNotice {
-    /// The line.
-    pub text: String,
-    /// The dimmer tail after it, empty for none.
-    pub tail: String,
-    /// What the line is about.
-    pub kind: HudNoticeType,
+    /// The line to post.
+    pub line: HudNoticeLineType,
     /// The sound a new line plays.
     pub cue: HudNoticeCueType,
 }
@@ -184,9 +223,11 @@ impl HudNotice {
     /// A plain line that plays the notice cue when it shows.
     pub fn new(text: impl Into<String>) -> Self {
         Self {
-            text: text.into(),
-            tail: String::new(),
-            kind: HudNoticeType::Plain,
+            line: HudNoticeLineType::Text {
+                text: text.into(),
+                tail: String::new(),
+                kind: HudNoticeType::Plain,
+            },
             cue: HudNoticeCueType::Notice,
         }
     }
@@ -210,35 +251,50 @@ impl HudNotice {
     /// The line of a completed objective, `message` as its chip read it.
     /// Silent: the completion chime plays for it.
     pub fn objective_done(message: &str) -> Self {
+        Self::silent(message.to_uppercase()).with_kind(HudNoticeType::ObjectiveDone)
+    }
+
+    /// The stack the intake moved and the resulting hold count. Silent: the
+    /// intake plays the take sound.
+    pub fn pickup(stack: &TakenStack) -> Self {
         Self {
-            kind: HudNoticeType::ObjectiveDone,
-            ..Self::silent(message.to_uppercase())
+            line: HudNoticeLineType::Pickup(HudPickup {
+                item: stack.item.clone(),
+                amount: stack.count,
+                hold_total: stack.hold_total,
+            }),
+            cue: HudNoticeCueType::Silent,
         }
     }
 
-    /// The line of `count` of the item `name` the intake took: `+4 IRON
-    /// ORE`, the item in the tail. Silent: the take sound is the intake's.
-    pub fn pickup(count: u32, name: &str) -> Self {
-        Self {
-            kind: HudNoticeType::Pickup,
-            ..Self::silent(format!("+{count}")).tail(name.to_uppercase())
-        }
-    }
-
-    /// This line about a job or a goal step.
+    /// Mark a text notice as being about a job or a goal step.
+    ///
+    /// # Panics
+    ///
+    /// On a pickup, which has its own style.
     pub fn job(self) -> Self {
-        Self {
-            kind: HudNoticeType::Job,
-            ..self
-        }
+        self.with_kind(HudNoticeType::Job)
     }
 
-    /// This line with `tail` after it in the dimmer ink.
-    pub fn tail(self, tail: impl Into<String>) -> Self {
-        Self {
-            tail: tail.into(),
-            ..self
-        }
+    fn with_kind(mut self, new_kind: HudNoticeType) -> Self {
+        let HudNoticeLineType::Text { kind, .. } = &mut self.line else {
+            panic!("a pickup notice has no text notice kind");
+        };
+        *kind = new_kind;
+        self
+    }
+
+    /// Add a dimmer tail to a text notice.
+    ///
+    /// # Panics
+    ///
+    /// On a pickup, whose tail is derived from the item and hold count.
+    pub fn tail(mut self, new_tail: impl Into<String>) -> Self {
+        let HudNoticeLineType::Text { tail, .. } = &mut self.line else {
+            panic!("a pickup notice has no authored tail");
+        };
+        *tail = new_tail.into();
+        self
     }
 }
 
@@ -246,12 +302,8 @@ impl HudNotice {
 /// left and the fade share.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HudNoticeLine {
-    /// The line.
-    pub text: String,
-    /// The dimmer tail after it, empty for none.
-    pub tail: String,
-    /// What the line is about.
-    pub kind: HudNoticeType,
+    /// What the line displays.
+    pub line: HudNoticeLineType,
     /// Virtual seconds it has shown.
     pub age_secs: f32,
 }
@@ -266,17 +318,18 @@ impl HudNoticeLine {
         self.age_secs >= NOTICE_DWELL_SECS + NOTICE_FADE_SECS
     }
 
-    /// Whether this line shows what `notice` posts.
-    fn shows(&self, notice: &HudNotice) -> bool {
-        self.kind == notice.kind && self.text == notice.text && self.tail == notice.tail
-    }
-
-    /// The whole line as the player reads it.
-    pub fn read(&self) -> String {
-        if self.tail.is_empty() {
-            self.text.clone()
+    /// The whole line as the player reads it, without the icon. Pickups read
+    /// the item name from the world's loaded catalog.
+    ///
+    /// # Panics
+    ///
+    /// If a pickup names an item absent from the loaded catalog.
+    pub fn read(&self, world: &World) -> String {
+        let (text, tail, _) = self.line.parts(world);
+        if tail.is_empty() {
+            text
         } else {
-            format!("{} {}", self.text, self.tail)
+            format!("{text} {tail}")
         }
     }
 }
@@ -300,7 +353,7 @@ pub fn hud_notice_lines(world: &World) -> Vec<HudNoticeLine> {
 pub fn hud_notice_texts(world: &World) -> Vec<String> {
     hud_notice_lines(world)
         .iter()
-        .map(HudNoticeLine::read)
+        .map(|line| line.read(world))
         .collect()
 }
 
@@ -316,19 +369,16 @@ pub struct HudNoticeColumnMarker;
 
 /// One line's chip in the column, naming the line it draws.
 #[derive(Component, Debug, Clone, PartialEq, Reflect)]
-pub struct HudNoticeLineMarker {
-    text: String,
-    tail: String,
-    kind: HudNoticeType,
-}
+pub struct HudNoticeLineMarker(HudNoticeLineType);
 
-impl HudNoticeLineMarker {
-    fn of(line: &HudNoticeLine) -> Self {
-        Self {
-            text: line.text.clone(),
-            tail: line.tail.clone(),
-            kind: line.kind,
-        }
+/// The item's theme tone, repainted at the notice's fade alpha.
+#[derive(Component)]
+struct HudNoticePickupIcon(UiColorType);
+
+impl HudNoticePickupIcon {
+    fn color(&self, theme: &ActiveUiTheme, alpha: f32) -> Color {
+        let color = theme.color(self.0);
+        color.with_alpha(color.alpha() * alpha)
     }
 }
 
@@ -796,10 +846,8 @@ fn ammo_reserve_line(crossed: &AmmoReserveCrossed, items: &GameItems) -> String 
     }
 }
 
-/// Age the lines and drop the faded ones, then take this frame's posts in
-/// order: a new line joins at the bottom, the same line again restarts the
-/// shown one at the bottom quietly, and the column keeps its newest
-/// [`NOTICE_LINES`]. Each cue a new line asks for plays once on the
+/// Age the lines, drop the faded ones, then apply this frame's posts in
+/// order before enforcing the column cap. Each cue a new line asks for plays once on the
 /// interface route, so the master, interface and harness mutes apply.
 ///
 /// The column empties while no column node exists: the node is
@@ -831,24 +879,42 @@ fn show_hud_notices(
     }
     let mut cues: Vec<HudNoticeCueType> = Vec::new();
     for notice in notices.read() {
-        let restarts = notice.kind.restarts();
-        let repeat = restarts && column.0.iter().any(|line| line.shows(notice));
-        if repeat {
-            column.0.retain(|line| !line.shows(notice));
+        let earlier = column
+            .0
+            .iter()
+            .position(|shown| match (&shown.line, &notice.line) {
+                (HudNoticeLineType::Pickup(old), HudNoticeLineType::Pickup(new)) => {
+                    old.item == new.item
+                }
+                (old, new) => old == new,
+            });
+        let mut line = notice.line.clone();
+        if let Some(index) = earlier {
+            let old = column.0.remove(index).line;
+            if let (HudNoticeLineType::Pickup(old), HudNoticeLineType::Pickup(new)) =
+                (old, &mut line)
+            {
+                new.amount = new.amount.saturating_add(old.amount);
+            }
         }
         column.0.push(HudNoticeLine {
-            text: notice.text.clone(),
-            tail: notice.tail.clone(),
-            kind: notice.kind,
+            line,
             age_secs: 0.0,
         });
-        if !repeat && notice.cue != HudNoticeCueType::Silent && !cues.contains(&notice.cue) {
+        if earlier.is_none()
+            && notice.cue != HudNoticeCueType::Silent
+            && !cues.contains(&notice.cue)
+        {
             cues.push(notice.cue);
         }
     }
-    let over = column.0.len().saturating_sub(NOTICE_LINES);
-    if over > 0 {
-        column.0.drain(..over);
+    while column.0.len() > NOTICE_LINES {
+        let oldest = column
+            .0
+            .iter()
+            .position(|line| matches!(line.line, HudNoticeLineType::Pickup(_)))
+            .unwrap_or(0);
+        column.0.remove(oldest);
     }
     let Some(bank) = bank.as_deref() else {
         return;
@@ -912,7 +978,7 @@ struct LinePaint {
 
 impl LinePaint {
     fn of(line: &HudNoticeLine, theme: &ActiveUiTheme) -> Self {
-        let tone = line.kind.tone();
+        let tone = line.line.tone();
         let alpha = line.alpha();
         let scaled = |color: Color| color.with_alpha(color.alpha() * alpha);
         Self {
@@ -926,15 +992,15 @@ impl LinePaint {
 
 /// One line's chip, painted at its alpha: the text, and the tail when the
 /// line has one, struck through on a completed objective.
-fn notice_line(line: &HudNoticeLine, theme: &ActiveUiTheme) -> impl Bundle {
+fn notice_line(line: &HudNoticeLine, theme: &ActiveUiTheme, world: &World) -> impl Bundle + use<> {
     let paint = LinePaint::of(line, theme);
     let mut node = chip_node();
     node.max_width = Val::Percent(NOTICE_MAX_WIDTH_PERCENT);
     node.overflow = Overflow::clip();
-    let struck = line.kind.struck();
-    let words = |text: &str, color: Color| {
+    let struck = line.line.struck();
+    let words = |text: String, color: Color| {
         (
-            Text::new(text.to_string()),
+            Text::new(text),
             TextFont::from_font_size(NOTICE_FONT_PX),
             UiText,
             TextLayout {
@@ -945,11 +1011,28 @@ fn notice_line(line: &HudNoticeLine, theme: &ActiveUiTheme) -> impl Bundle {
             Pickable::IGNORE,
         )
     };
-    let text = words(&line.text, paint.text);
-    let tail = (!line.tail.is_empty()).then(|| words(&line.tail, paint.tail));
+    let (text, tail, category) = line.line.parts(world);
+    let text = words(text, paint.text);
+    let tail = (!tail.is_empty()).then(|| words(tail, paint.tail));
+    let icon = category.map(|category| {
+        let icon = HudNoticePickupIcon(category.tone());
+        let mut image = ImageNode::new(world.resource::<ItemCategoryIcons>().icon(category));
+        image.color = icon.color(theme, line.alpha());
+        (
+            icon,
+            image,
+            Node {
+                width: Val::Px(12.0),
+                height: Val::Px(12.0),
+                flex_shrink: 0.0,
+                ..default()
+            },
+            Pickable::IGNORE,
+        )
+    });
     (
         Name::new("HudNoticeLine"),
-        HudNoticeLineMarker::of(line),
+        HudNoticeLineMarker(line.line.clone()),
         HudKeepOutPanel,
         node,
         // The line paints itself for its fade, so the themed corner is named
@@ -960,6 +1043,9 @@ fn notice_line(line: &HudNoticeLine, theme: &ActiveUiTheme) -> impl Bundle {
         Pickable::IGNORE,
         Children::spawn(SpawnWith(move |chip: &mut RelatedSpawner<ChildOf>| {
             chip.spawn((HudNoticeText, text));
+            if let Some(icon) = icon {
+                chip.spawn(icon);
+            }
             if let Some(tail) = tail {
                 chip.spawn((HudNoticeTailText, tail));
             }
@@ -1007,6 +1093,7 @@ fn paint_hud_notices(
         &mut BorderColor,
     )>,
     mut q_text: Query<(&mut TextColor, Has<HudNoticeTailText>)>,
+    mut q_icon: Query<(&mut ImageNode, &HudNoticePickupIcon)>,
     mut q_strike: Query<
         &mut BackgroundColor,
         (With<HudNoticeStrike>, Without<HudNoticeLineMarker>),
@@ -1029,7 +1116,7 @@ fn paint_hud_notices(
             && drawn.iter().zip(&column.0).all(|(chip, line)| {
                 q_chip
                     .get(*chip)
-                    .is_ok_and(|(marker, ..)| *marker == HudNoticeLineMarker::of(line))
+                    .is_ok_and(|(marker, ..)| marker.0 == line.line)
             });
         if !same {
             let lines = column.0.clone();
@@ -1038,16 +1125,19 @@ fn paint_hud_notices(
                 .entity(root)
                 .queue_silenced(move |mut entity: EntityWorldMut| {
                     entity.despawn_related::<Children>();
-                    if lines.is_empty() {
-                        return;
+                    let chips: Vec<_> = lines
+                        .iter()
+                        .map(|line| notice_line(line, &theme, entity.world()))
+                        .collect();
+                    if !chips.is_empty() {
+                        entity.insert(Children::spawn(SpawnWith(
+                            move |stack: &mut RelatedSpawner<ChildOf>| {
+                                for chip in chips {
+                                    stack.spawn(chip);
+                                }
+                            },
+                        )));
                     }
-                    entity.insert(Children::spawn(SpawnWith(
-                        move |stack: &mut RelatedSpawner<ChildOf>| {
-                            for line in &lines {
-                                stack.spawn(notice_line(line, &theme));
-                            }
-                        },
-                    )));
                 });
             continue;
         }
@@ -1061,6 +1151,11 @@ fn paint_hud_notices(
             for word in words.iter() {
                 if let Ok((mut color, tail)) = q_text.get_mut(word) {
                     color.set_if_neq(TextColor(if tail { paint.tail } else { paint.text }));
+                }
+                if let Ok((image, icon)) = q_icon.get_mut(word) {
+                    image
+                        .map_unchanged(|node| &mut node.color)
+                        .set_if_neq(icon.color(&theme, line.alpha()));
                 }
                 if let Ok(mut rule) = q_strike.get_mut(word) {
                     rule.set_if_neq(BackgroundColor(paint.text));
@@ -1099,6 +1194,9 @@ mod tests {
         app.add_plugins(StatesPlugin);
         app.add_plugins(bevy::asset::AssetPlugin::default());
         app.init_asset::<AudioSource>();
+        app.init_asset::<Image>();
+        app.init_resource::<ItemCategoryIcons>();
+        app.insert_resource(nova_gameplay::test_support::test_items());
         app.init_resource::<ActiveUiTheme>();
         app.init_resource::<FlightVerbHints>();
         app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
@@ -1143,6 +1241,14 @@ mod tests {
         app.world_mut()
             .resource_mut::<Messages<HudNotice>>()
             .write(notice);
+    }
+
+    fn pickup(item: ItemRoleType, count: u32, hold_total: u32) -> HudNotice {
+        HudNotice::pickup(&TakenStack {
+            item: item.into(),
+            count,
+            hold_total,
+        })
     }
 
     fn advance(app: &mut App, secs: f32) {
@@ -1241,14 +1347,14 @@ mod tests {
         advance(&mut app, 1.0);
         post(&mut app, HudNotice::objective_done("Hold station"));
         app.update();
-        post(&mut app, HudNotice::pickup(4, "Iron ore"));
+        post(&mut app, pickup(ItemRoleType::IronOre, 4, 16));
         app.update();
         assert_eq!(
             texts(&mut app),
             [
                 "SECTOR (4, -2, 0) - FIRST VISIT",
                 "HOLD STATION",
-                "+4 IRON ORE"
+                "+ 4 IRON ORE (16)"
             ],
             "oldest first, newest at the bottom"
         );
@@ -1261,7 +1367,7 @@ mod tests {
                 .iter()
                 .map(|(text, _)| text.as_str())
                 .collect::<Vec<_>>(),
-            ["HOLD STATION", "+4 IRON ORE"],
+            ["HOLD STATION", "+ 4 IRON ORE (16)"],
             "the oldest left first"
         );
         assert!(
@@ -1289,20 +1395,39 @@ mod tests {
             "a frame plays each cue once"
         );
 
-        post(&mut app, HudNotice::pickup(2, "Scrap"));
+        post(&mut app, HudNotice::new("CRAFTED 20 STEEL"));
         app.update();
         assert_eq!(
             texts(&mut app),
-            ["DOCK: TOO FAR", "TORPEDO DRY", "+2 SCRAP"],
-            "the oldest went at once"
+            ["DOCK: TOO FAR", "TORPEDO DRY", "CRAFTED 20 STEEL"],
+            "without pickups, the oldest went at once"
         );
         assert_eq!(drawn(&mut app).len(), NOTICE_LINES);
     }
 
-    /// The same line again restarts its dwell at the bottom with no cue; a
-    /// second take of the same stack is a line of its own.
     #[test]
-    fn a_repeat_restarts_its_line_quietly_and_a_pickup_never_merges() {
+    fn the_oldest_pickup_leaves_before_older_text_notices_at_the_cap() {
+        let mut app = notice_app();
+        post(&mut app, HudNotice::new("UNDOCKED"));
+        post(&mut app, pickup(ItemRoleType::IronOre, 4, 16));
+        post(&mut app, HudNotice::new("DOCK: TOO FAR"));
+        app.update();
+        post(&mut app, pickup(ItemRoleType::HullPlate, 2, 6));
+        app.update();
+        assert_eq!(
+            texts(&mut app),
+            ["UNDOCKED", "DOCK: TOO FAR", "+ 2 HULL PLATE (6)"]
+        );
+        post(&mut app, HudNotice::new("TORPEDO DRY"));
+        app.update();
+        assert_eq!(
+            texts(&mut app),
+            ["UNDOCKED", "DOCK: TOO FAR", "TORPEDO DRY"]
+        );
+    }
+
+    #[test]
+    fn a_repeat_restarts_its_line_quietly() {
         let mut app = notice_app();
         post(&mut app, HudNotice::new("DOCK: TOO FAR"));
         app.update();
@@ -1323,15 +1448,30 @@ mod tests {
             ["DOCK: TOO FAR"],
             "the repeat restarted its dwell"
         );
+    }
 
-        post(&mut app, HudNotice::pickup(4, "Iron ore"));
+    #[test]
+    fn a_fading_pickup_merges_by_item_at_the_bottom_with_a_fresh_dwell_and_latest_total() {
+        let mut app = notice_app();
+        post(&mut app, pickup(ItemRoleType::IronOre, 1_200, 1_210));
         app.update();
-        post(&mut app, HudNotice::pickup(4, "Iron ore"));
+        advance(&mut app, 1.0);
+        post(&mut app, pickup(ItemRoleType::HullPlate, 2, 6));
+        app.update();
+        advance(&mut app, 3.0);
+        let original = drawn(&mut app)[0].1;
+        assert!(original > 0.0 && original < 1.0);
+        app.world_mut().resource_mut::<Time<Virtual>>().pause();
+        post(&mut app, pickup(ItemRoleType::IronOre, 50, 99));
         app.update();
         assert_eq!(
             texts(&mut app),
-            ["DOCK: TOO FAR", "+4 IRON ORE", "+4 IRON ORE"]
+            ["+ 2 HULL PLATE (6)", "+ 1,250 IRON ORE (99)"]
         );
+        assert_eq!(newest(&mut app).1, 1.0);
+        assert_eq!(hud_notice_lines(app.world())[1].age_secs, 0.0);
+        let cues = app.world().resource::<NoticeCues>();
+        assert_eq!((cues.interface, cues.payout, cues.other), (0, 0, 0));
     }
 
     /// A job line and a completed objective draw in the objective amber, a
@@ -1342,7 +1482,7 @@ mod tests {
         let mut app = notice_app();
         post(&mut app, HudNotice::new("JOB-1 PAID 300 CR").job());
         post(&mut app, HudNotice::objective_done("Hold station"));
-        post(&mut app, HudNotice::pickup(4, "Iron ore"));
+        post(&mut app, pickup(ItemRoleType::IronOre, 4, 1_216));
         app.update();
         let theme = app.world().resource::<ActiveUiTheme>().clone();
         let world = app.world_mut();
@@ -1386,18 +1526,18 @@ mod tests {
             )
         );
         assert_eq!(
-            find("+4"),
+            find("+ 4"),
             (
-                "+4".to_string(),
+                "+ 4".to_string(),
                 ChipTone::Readout.text(&theme),
                 false,
                 false
             )
         );
         assert_eq!(
-            find("IRON ORE"),
+            find("IRON ORE (1,216)"),
             (
-                "IRON ORE".to_string(),
+                "IRON ORE (1,216)".to_string(),
                 ChipTone::Readout.unit(&theme),
                 false,
                 true
@@ -1442,9 +1582,14 @@ mod tests {
         app.world_mut().trigger(JobDone { job });
         app.update();
         assert_eq!(newest(&mut app).0, "JOB-1 done: hand in at STN-1");
-        assert_eq!(
-            hud_notice_lines(app.world())[0].kind,
-            HudNoticeType::Job,
+        assert!(
+            matches!(
+                hud_notice_lines(app.world())[0].line,
+                HudNoticeLineType::Text {
+                    kind: HudNoticeType::Job,
+                    ..
+                }
+            ),
             "a job line draws in the objective amber"
         );
         assert_eq!(app.world().resource::<NoticeCues>().interface, 1);
@@ -1916,15 +2061,11 @@ mod tests {
                     .entity_mut(column)
                     .despawn_related::<Children>();
                 let line = HudNoticeLine {
-                    text: text.to_string(),
-                    tail: String::new(),
-                    kind: HudNoticeType::Plain,
+                    line: HudNotice::new(text).line,
                     age_secs: 0.0,
                 };
-                let chip = app
-                    .world_mut()
-                    .spawn((notice_line(&line, &theme), ChildOf(column)))
-                    .id();
+                let bundle = notice_line(&line, &theme, app.world());
+                let chip = app.world_mut().spawn((bundle, ChildOf(column))).id();
                 settle(&mut app);
                 let rect = measure(&app, chip).rect;
                 let midline = view_width as f32 / 2.0;

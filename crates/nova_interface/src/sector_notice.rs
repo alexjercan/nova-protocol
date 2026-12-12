@@ -65,18 +65,19 @@ pub fn post_sector_crossing_notice(
         {
             continue;
         }
-        let notice = sector_notice(crossing.to, !chart.has_visited(crossing.to));
+        let first_visit = !chart.has_visited(crossing.to);
         debug!(
-            "hud_notice: {} {} (from {})",
-            notice.text, notice.tail, crossing.from
+            "hud_notice: sector {} from {}, first_visit={first_visit}",
+            crossing.to, crossing.from
         );
-        notices.write(notice);
+        notices.write(sector_notice(crossing.to, first_visit));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use nova_events::prelude::{SectorCoord, WorldExtentType};
+    use nova_hud::prelude::HudNoticeLineType;
 
     use super::*;
 
@@ -99,7 +100,10 @@ mod tests {
         app.world()
             .resource::<Messages<HudNotice>>()
             .iter_current_update_messages()
-            .map(|notice| format!("{} | {}", notice.text, notice.tail))
+            .map(|notice| match &notice.line {
+                HudNoticeLineType::Text { text, tail, .. } => format!("{text} | {tail}"),
+                HudNoticeLineType::Pickup(_) => panic!("a sector crossing is not a pickup"),
+            })
             .collect()
     }
 

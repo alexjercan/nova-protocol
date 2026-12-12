@@ -9202,13 +9202,15 @@ fn saved_controls(root: &Path, digest: u64) -> SavedControls {
 fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
     use nova_hud::prelude::{
         hud_notice_column_hud, hud_notice_lines, restore_hud_notice_lines, HudNoticeLine,
-        HudNoticeType,
+        HudNoticeLineType, HudNoticeType, HudPickup,
     };
 
     let line = |text: &str, tail: &str, kind, age_secs| HudNoticeLine {
-        text: text.to_string(),
-        tail: tail.to_string(),
-        kind,
+        line: HudNoticeLineType::Text {
+            text: text.to_string(),
+            tail: tail.to_string(),
+            kind,
+        },
         age_secs,
     };
     let lines = vec![
@@ -9219,7 +9221,14 @@ fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
             HudNoticeType::ObjectiveDone,
             1.5,
         ),
-        line("+4", "IRON ORE", HudNoticeType::Pickup, 0.3),
+        HudNoticeLine {
+            line: HudNoticeLineType::Pickup(HudPickup {
+                item: ItemRoleType::IronOre.into(),
+                amount: 4,
+                hold_total: 16,
+            }),
+            age_secs: 0.3,
+        },
     ];
     let root = tempfile::tempdir().unwrap();
     let (mut world, _) = armed_session(root.path());

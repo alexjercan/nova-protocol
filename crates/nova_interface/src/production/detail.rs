@@ -10,7 +10,7 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
 use super::{SlotDetail, SlotKey, SlotRun};
-use crate::{icons::InterfaceIcons, inventory::category_color, pane::gated_verb};
+use crate::{icons::InterfaceIcons, pane::gated_verb};
 
 /// The name prefix of a row of the detail's recipe table; the recipe id
 /// follows.
@@ -227,8 +227,8 @@ fn spawn_recipe_table(
                         .spawn(table_cell(&RECIPE_COLUMNS[0]))
                         .with_children(|cell| {
                             cell.spawn(cell_icon(
-                                icons.category(*category),
-                                category_color(*category),
+                                icons.item_categories.icon(*category),
+                                category.tone(),
                             ));
                             cell.spawn(cell_text(label.clone(), CellInkType::Body));
                         });

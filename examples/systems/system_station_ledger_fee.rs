@@ -152,12 +152,13 @@ struct IdleNotices(Vec<String>);
 
 #[cfg(feature = "debug")]
 fn count_idle_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<IdleNotices>) {
-    seen.0.extend(
-        posted
-            .read()
-            .filter(|notice| notice.text.contains("CANNOT PAY"))
-            .map(|notice| notice.text.clone()),
-    );
+    seen.0
+        .extend(posted.read().filter_map(|notice| match &notice.line {
+            HudNoticeLineType::Text { text, .. } if text.contains("CANNOT PAY") => {
+                Some(text.clone())
+            }
+            _ => None,
+        }));
 }
 
 fn setup_range(

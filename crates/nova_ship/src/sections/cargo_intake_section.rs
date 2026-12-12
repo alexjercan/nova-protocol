@@ -228,6 +228,8 @@ pub struct TakenStack {
     pub item: ItemDesignId,
     /// How many of it this take moved; never zero.
     pub count: u32,
+    /// The ship's count of this item immediately after this transfer.
+    pub hold_total: u32,
 }
 
 /// An intake took at least one item from a canister into its ship's hold.
@@ -828,12 +830,17 @@ fn run_cargo_intakes(
             let mut stacks = Vec::new();
             for (item, count) in read.canister.take_fitting(&items, inventory.free_g(&items)) {
                 inventory.add(&items, &item, count);
+                let hold_total = inventory.count(&item);
                 reports.0.push(ShipInventoryReport::PickedUp {
                     canister: read.id,
                     item: item.clone(),
                     count,
                 });
-                stacks.push(TakenStack { item, count });
+                stacks.push(TakenStack {
+                    item,
+                    count,
+                    hold_total,
+                });
             }
             commands.trigger(CargoCanisterTaken {
                 entity: intake,

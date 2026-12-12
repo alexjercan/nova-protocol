@@ -100,6 +100,8 @@ fn release(commands: &mut Commands, escort: Entity, id: &EntityId, why: &str) {
 
 #[cfg(test)]
 mod tests {
+    use nova_hud::prelude::HudNoticeLineType;
+
     use super::*;
 
     const FEE: u32 = 40;
@@ -122,7 +124,10 @@ mod tests {
 
     fn collect_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<Notices>) {
         seen.0
-            .extend(posted.read().map(|notice| notice.text.clone()));
+            .extend(posted.read().map(|notice| match &notice.line {
+                HudNoticeLineType::Text { text, .. } => text.clone(),
+                HudNoticeLineType::Pickup(_) => panic!("a hire shift does not post pickups"),
+            }));
     }
 
     fn notices(app: &App) -> Vec<String> {

@@ -13,10 +13,8 @@
 //! `ui_kit_gallery-{phosphor,hardware}.png`, then exit.
 
 use bevy::{picking::hover::Hovered, prelude::*, ui::InteractionDisabled, ui_widgets::Button};
-use nova_gameplay::prelude::ItemCategoryType;
-use nova_protocol::nova_interface::prelude::{
-    category_color, init_interface_icons, InterfaceIcons,
-};
+use nova_gameplay::prelude::{ItemCategoryIcons, ItemCategoryType};
+use nova_protocol::nova_interface::prelude::{init_interface_icons, InterfaceIcons};
 use nova_ui::{
     prelude::*,
     theme::{base::base_ui_themes, UiColorType, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
@@ -98,6 +96,7 @@ fn main() -> AppExit {
     }));
     app.add_plugins(NovaUiPlugin);
     app.insert_resource(GameUiThemes(base_ui_themes()));
+    app.init_resource::<ItemCategoryIcons>();
     app.add_systems(Startup, (init_interface_icons, setup).chain());
     app.add_systems(
         Update,
@@ -773,8 +772,8 @@ fn need(
 ) -> RecipeNeed {
     RecipeNeed {
         name: name.to_string(),
-        icon: icons.category(category),
-        tone: category_color(category),
+        icon: icons.item_categories.icon(category),
+        tone: category.tone(),
         need,
         tally: RecipeTallyType::Have(have),
         bought: false,
@@ -806,8 +805,8 @@ fn recipe_short(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             out_label: Some("Makes"),
             outs: vec![RecipeOut::count(
                 "Steel",
-                icons.category(ItemCategoryType::Material),
-                category_color(ItemCategoryType::Material),
+                icons.item_categories.icon(ItemCategoryType::Material),
+                ItemCategoryType::Material.tone(),
                 1,
             )],
         }));
@@ -852,8 +851,8 @@ fn recipe_running(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
             out_label: Some("Makes"),
             outs: vec![RecipeOut::count(
                 "Steel",
-                icons.category(ItemCategoryType::Material),
-                category_color(ItemCategoryType::Material),
+                icons.item_categories.icon(ItemCategoryType::Material),
+                ItemCategoryType::Material.tone(),
                 1,
             )],
         }));
@@ -940,8 +939,8 @@ fn inventory_table(c: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
                     let e = cell_at(row, cols, 0);
                     row.commands_mut().entity(e).with_children(|cell| {
                         cell.spawn(cell_icon(
-                            icons.category(category),
-                            category_color(category),
+                            icons.item_categories.icon(category),
+                            category.tone(),
                         ));
                         cell.spawn(cell_text(name, CellInkType::Body));
                     });
