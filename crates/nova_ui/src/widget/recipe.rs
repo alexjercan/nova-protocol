@@ -488,16 +488,16 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
                             }),
                         )),
                         SpawnWith(move |row: &mut RelatedSpawner<ChildOf>| {
-                            if progress.is_some() {
+                            let mut arrow = if progress.is_some() {
                                 row.spawn((
                                     RecipeArrow { progress },
                                     arrow((RecipeArrowOver, RecipeArrowUnder), over, under, 0.0),
-                                ));
+                                ))
                             } else {
-                                let mut arrow = row.spawn(arrow(((), ()), over, under, 0.0));
-                                if let Some(tip) = time_tip {
-                                    arrow.insert((Tooltip(tip), tile_pick()));
-                                }
+                                row.spawn(arrow(((), ()), over, under, 0.0))
+                            };
+                            if let Some(tip) = time_tip {
+                                arrow.insert((Tooltip(tip), tile_pick()));
                             }
                         }),
                         Spawn(side(

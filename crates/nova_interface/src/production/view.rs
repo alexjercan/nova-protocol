@@ -90,8 +90,15 @@ pub(crate) struct SlotRun {
     pub(crate) progress: f32,
     /// Whole seconds to the batch's end, while it runs.
     pub(crate) left_secs: Option<u32>,
-    /// The batch's duration, while a recipe is set.
-    pub(crate) duration_secs: Option<f32>,
+    /// The batch's timing, while a recipe is set.
+    pub(crate) timing: Option<BatchTime>,
+}
+
+/// The authored and effective seconds of one Production batch.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct BatchTime {
+    pub(crate) base_secs: f32,
+    pub(crate) effective_secs: f64,
 }
 
 /// What a Blocked slot reads beside its State when every input is on hand
@@ -170,7 +177,8 @@ pub(crate) fn slot_run(
     else {
         return SlotRun::default();
     };
-    let duration = batch_seconds(recipe, &station.set, &station.levels, items, tree) as f32;
+    let effective_secs = batch_seconds(recipe, &station.set, &station.levels, items, tree);
+    let duration = effective_secs as f32;
     let running = slot_block(recipe, station.hold, items).is_none();
     let progress = station.ledger.slot_progress(
         slot,
@@ -181,7 +189,10 @@ pub(crate) fn slot_run(
     SlotRun {
         progress,
         left_secs: running.then(|| (duration * (1.0 - progress)).ceil().max(0.0) as u32),
-        duration_secs: Some(duration),
+        timing: Some(BatchTime {
+            base_secs: recipe.duration_secs,
+            effective_secs,
+        }),
     }
 }
 

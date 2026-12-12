@@ -9,7 +9,7 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
-use super::{SlotDetail, SlotKey, SlotRun};
+use super::{BatchTime, SlotDetail, SlotKey, SlotRun};
 use crate::{icons::InterfaceIcons, inventory::catalog_item_card, pane::gated_verb};
 
 /// The name prefix of a row of the detail's recipe table; the recipe id
@@ -37,13 +37,31 @@ pub(crate) const EMPTY: &str = "Empty";
 pub(crate) fn arrow_words(run: &SlotRun) -> String {
     match run.left_secs {
         Some(left) => format!("{left} s"),
-        None => format!("{} s", secs(run.duration_secs.unwrap_or(0.0))),
+        None => format!(
+            "{} s",
+            secs(run.timing.map_or(0.0, |time| time.effective_secs))
+        ),
     }
 }
 
 /// A duration as the card writes it: whole seconds.
-fn secs(duration: f32) -> u32 {
+fn secs(duration: f64) -> u32 {
     duration.round().max(0.0) as u32
+}
+
+/// Explain one live Production batch, not the countdown or the authored recipe.
+pub(crate) fn batch_time_tip(time: BatchTime, output: ItemCategoryType) -> String {
+    let BatchTime {
+        base_secs,
+        effective_secs,
+    } = time;
+    let scale = effective_secs / f64::from(base_secs);
+    let source = if output == ItemCategoryType::Ammo {
+        "Craft Speed x Ammo time"
+    } else {
+        "Craft Speed"
+    };
+    format!("Production time per batch\nBase: {base_secs} s\nDuration scale: {scale:.4}x ({source})\nEffective: {base_secs} s x {scale:.4} = {effective_secs:.2} s")
 }
 
 /// The detail's head: two tracks on one line, sized by the panel only. The
@@ -196,14 +214,16 @@ fn spawn_recipe(
             ),
         );
         row.progress = run.left_secs.map(|_| run.progress);
+        let time = run.timing.expect("a configured slot has batch timing");
+        let output = view
+            .row
+            .recipe
+            .as_ref()
+            .expect("a configured slot has a recipe")
+            .category;
+        row.time_tip = Some(batch_time_tip(time, output));
         if row.progress.is_some() {
-            row.under = format!(
-                "of {} s",
-                secs(
-                    run.duration_secs
-                        .expect("a running slot has a batch duration")
-                )
-            );
+            row.under = format!("of {} s", secs(time.effective_secs));
         }
         block.spawn(recipe_plan(vec![row]));
     });

@@ -167,7 +167,7 @@ pub(crate) struct ProductionView {
         Vec<AddSlotRow>,
         Option<GeneratedBodyId>,
     )>,
-    pub(crate) detail: Option<SlotDetail>,
+    pub(crate) detail: Option<(SlotDetail, Option<BatchTime>)>,
 }
 
 /// The Production pane's body.
@@ -321,10 +321,6 @@ pub(crate) fn update_production_view(
     runtime.picked.clone_from(&picked);
     let head_view = head_view(&stations, &runtime.filter);
     let shown: Vec<SlotRow> = shown.into_iter().cloned().collect();
-    let detail = picked
-        .as_ref()
-        .and_then(|key| shown.iter().find(|row| row.key == *key))
-        .and_then(|row| reads.slot_detail(row));
     if runtime.view.head.as_ref() != Some(&head_view) {
         commands.entity(head).despawn_children();
         commands.entity(head).with_children(|head| {
@@ -341,6 +337,14 @@ pub(crate) fn update_production_view(
             .map(|(_, run)| *run)
             .unwrap_or_default()
     };
+    let detail = picked
+        .as_ref()
+        .and_then(|key| shown.iter().find(|row| row.key == *key))
+        .and_then(|row| reads.slot_detail(row))
+        .map(|detail| {
+            let timing = run_of(&detail.row.key).timing;
+            (detail, timing)
+        });
     let cards = |id: &RecipeDesignId| {
         let recipe = reads.recipes.as_deref()?.design(id);
         let items = reads.items.as_deref()?;
@@ -372,7 +376,7 @@ pub(crate) fn update_production_view(
     if runtime.view.detail != detail {
         if let Ok(panel) = q_parts.p2().single() {
             commands.entity(panel).despawn_children();
-            if let (Some(detail), Some(items), Some(recipes)) =
+            if let (Some((detail, _)), Some(items), Some(recipes)) =
                 (&detail, reads.items.as_deref(), reads.recipes.as_deref())
             {
                 let key = detail.row.key.clone();

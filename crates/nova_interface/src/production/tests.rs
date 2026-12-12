@@ -262,7 +262,13 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
     );
     assert!((run.progress - 0.5).abs() < 1e-6, "45 of 90 s");
     assert_eq!(run.left_secs, Some(45));
-    assert_eq!(run.duration_secs, Some(90.0));
+    assert_eq!(
+        run.timing,
+        Some(BatchTime {
+            base_secs: 90.0,
+            effective_secs: 90.0
+        })
+    );
     assert_eq!(arrow_words(&run), "45 s");
 
     let stations = fixture.stations();
@@ -293,6 +299,41 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
         SlotRun::default(),
         "an empty slot has no run"
     );
+}
+
+#[test]
+fn a_production_ammo_hover_uses_both_researched_duration_modifiers() {
+    let fixture = Fixture::new();
+    let id = ResearchNodeDesignId::from("test/speed");
+    let tree = GameResearchTree::new([ResearchNodeDesign {
+        id: id.clone(),
+        name: "Speed".into(),
+        about: "Faster Production batches.".into(),
+        tier: CraftTierType::T1,
+        needs: Vec::new(),
+        units: 0,
+        unit_secs: 0.0,
+        packs: BTreeMap::new(),
+        effects: vec![
+            ResearchEffectType::Bonus {
+                stat: ResearchStatType::CraftTime,
+                percent: -10,
+            },
+            ResearchEffectType::Bonus {
+                stat: ResearchStatType::AmmoTime,
+                percent: -20,
+            },
+        ],
+        repeats: false,
+        generation: ResearchGenerationType::Always { threshold: 0.0 },
+    }]);
+    let mut stations = fixture.stations();
+    let station = &mut stations[1];
+    station.set.insert(id);
+    let run = slot_run(station, 0, 0.0, (&fixture.recipes, &fixture.items, &tree));
+    assert_eq!(run.left_secs, Some(65));
+    assert!(batch_time_tip(run.timing.unwrap(), ItemCategoryType::Ammo)
+        .ends_with("Effective: 90 s x 0.7200 = 64.80 s"));
 }
 
 /// Owner report 2026-11-27: the Production selects made no sound when they
@@ -350,11 +391,7 @@ fn the_station_select_and_a_recipe_row_click() {
         .run_system_once(move |mut commands: Commands| {
             commands.entity(root).with_children(|panel| {
                 spawn_head_slot(panel, &head);
-                let run = SlotRun {
-                    progress: 0.0,
-                    left_secs: None,
-                    duration_secs: None,
-                };
+                let run = SlotRun::default();
                 detail::spawn_detail(
                     panel,
                     &detail,
