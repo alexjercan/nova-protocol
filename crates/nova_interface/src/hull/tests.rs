@@ -2057,12 +2057,10 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
     );
 }
 
-/// A refused removal draws the card of what it gives back, the section in and
-/// the parts out, over a disabled Remove with no gate tag whose tooltip is
-/// the cause. With nothing to give back the block is the button alone, also
-/// for an allowed removal of a damaged section whose kept part rounds away.
+/// The conversion can preview a refund even when Remove is disabled. A
+/// removed part that returns nothing has no conversion, regardless of the gate.
 #[test]
-fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() {
+fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
     let mut app = App::new();
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
@@ -2136,7 +2134,7 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
     assert_eq!(card_display(&mut app), Display::Flex);
     let card = texts_under::<panel::HullSalvageRows>(&mut app);
     assert!(
-        ["+", "x", "1", "2"]
+        ["+", " x ", "1", "HULL-1", "2", "Hull plate"]
             .iter()
             .all(|want| card.iter().any(|text| text == want)),
         "the card takes the section in and gives the parts out: {card:?}"

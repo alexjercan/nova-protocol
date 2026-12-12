@@ -21,7 +21,7 @@ use nova_gameplay::prelude::{
 };
 use nova_ui::{
     icon_mask::prelude::*,
-    prelude::{RecipeNeed, RecipeOut, RecipeTallyType},
+    prelude::{RecipeNeed, RecipeTallyType},
     theme::UiColorType,
     widget::ThemedImageTint,
 };
@@ -119,22 +119,6 @@ impl InterfaceIcons {
             bought: false,
             card: None,
         }
-    }
-
-    /// A recipe's output tile of `count` of an item of `category`, in the
-    /// category's icon and tone.
-    pub(crate) fn recipe_out(
-        &self,
-        name: &str,
-        category: ItemCategoryType,
-        count: u32,
-    ) -> RecipeOut {
-        RecipeOut::count(
-            name,
-            self.item_categories.icon(category),
-            category.tone(),
-            count,
-        )
     }
 
     /// The mask of a chart mark.

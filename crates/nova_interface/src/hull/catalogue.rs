@@ -199,7 +199,7 @@ impl PartPreparationType {
     /// The chip word and state.
     fn chip(&self) -> (&'static str, StateChipType) {
         match self {
-            Self::Ready => ("Ready", StateChipType::Working),
+            Self::Ready => ("Ready", StateChipType::Off),
             Self::Buy => ("Buy", StateChipType::Waiting),
             Self::Queued => ("Queued", StateChipType::Waiting),
             Self::Craft => ("Craft", StateChipType::Waiting),
@@ -1322,7 +1322,7 @@ fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow) {
     gated_verb(
         line,
         "HullPlace".to_string(),
-        ButtonSpec::control("Place").primary(),
+        ButtonSpec::control("Place"),
         gate,
     )
     .observe(
@@ -1352,7 +1352,7 @@ fn spawn_craft(line: &mut ChildSpawnerCommands, build: &BuildView, prototype: &s
     gated_verb(
         line,
         HULL_CRAFT.to_string(),
-        ButtonSpec::control("Craft").primary(),
+        ButtonSpec::control("Craft"),
         build.gate.clone(),
     )
     .observe(

@@ -67,7 +67,7 @@
 //! Cancel. It checks Buy on the kinetic PDC, presses Place, adds the part at a free
 //! socket and checks the charge against the shown price. It checks that
 //! Remove on that only gun is disabled and untagged above the gun's refund
-//! card, that a click leaves it on, and that its tooltip reads `Last weapon`,
+//! conversion, that a click leaves it on, and that its tooltip reads `Last weapon`,
 //! places a second kinetic PDC
 //! from a recipe put in the hold (disclosed walk state), selects it, presses
 //! Remove and checks the section count and the refund in the hold, puts the
@@ -1724,16 +1724,22 @@ mod smoke {
             "hull_page_sandbox: Remove wears no tag"
         );
         let said = words(world, &nodes);
-        // An out tile's `x` and count are spans of their own.
-        let joined = said.concat();
+        let shown: Vec<_> = nodes
+            .iter()
+            .copied()
+            .filter(|&node| {
+                world
+                    .get::<RecipePlanLine>(node)
+                    .is_some_and(|line| line.output)
+            })
+            .map(|node| words(world, &nodes_under(world, node)).concat())
+            .collect();
         let items = world.resource::<GameItems>();
-        for (item, count) in pdc_recipe_strip(world) {
-            let name = &items.design(&item).name;
-            assert!(
-                joined.contains(&format!("{name}x{count}")),
-                "hull_page_sandbox: the card gives back {name} x{count}: {said:?}"
-            );
-        }
+        let refund: Vec<_> = pdc_recipe_strip(world)
+            .into_iter()
+            .map(|(item, count)| format!("{count} x {}", items.design(&item).name))
+            .collect();
+        assert_eq!(shown, refund, "the refused Remove still previews its parts");
         info!("hull_page_sandbox: PASS Remove refuses the only gun with {LAST_WEAPON:?}: {said:?}");
     }
 

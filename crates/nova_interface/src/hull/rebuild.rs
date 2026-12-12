@@ -775,7 +775,7 @@ fn spawn_rebuild_verb(slot: &mut ChildSpawnerCommands, view: &RebuildCardView) {
     gated_verb(
         slot,
         format!("HullRebuild-{}", view.code),
-        ButtonSpec::control("Rebuild").primary(),
+        ButtonSpec::control("Rebuild"),
         view.gate.clone(),
     )
     .insert(Tooltip(view.reason.clone()))

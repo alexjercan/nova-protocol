@@ -11,7 +11,7 @@
 //! blocks follow, each shown only while its verb works here: the Control
 //! row with no head (the family icon, the keys as Settings draws them, and
 //! Rebind), Repair with the plate amount and a compact recipe with the
-//! section's integrity gain, and Remove with its salvage card, if any.
+//! section's integrity gain, and Remove with its compact refund row, if any.
 //! A refused removal retains its tooltip. The amount line reads `0 / 0` and Repair is
 //! disabled while the hold has no free plate. A lost section picked on the
 //! Hull view shows its head in place of these, with the Rebuild block
@@ -456,7 +456,7 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
                 gated_verb(
                     slot,
                     "HullRepair".to_string(),
-                    ButtonSpec::control("Repair").primary(),
+                    ButtonSpec::control("Repair"),
                     VerbGate::Disabled,
                 )
                 .insert(HullPanelButton::Repair)
@@ -1144,27 +1144,33 @@ pub(crate) fn update_hull_section_views(
         };
         commands.entity(entity).despawn_children();
         if let Some(card) = &salvage {
-            let spec = RecipeSpec {
+            let step = RecipePlanStep {
                 needs: vec![RecipeNeed::count(
                     &card.code,
                     icons.section(card.family),
                     card.family.color(),
                     1,
                 )],
+                credit: None,
                 over: "+".to_string(),
                 under: String::new(),
                 progress: None,
-                out_label: None,
-                outs: card
-                    .parts
-                    .iter()
-                    .map(|(item, count)| {
-                        let design = items.design(item);
-                        icons.recipe_out(&design.name, design.category, *count)
-                    })
-                    .collect(),
+                out: RecipePlanOutputType::Refund(
+                    card.parts
+                        .iter()
+                        .map(|(item, count)| {
+                            let design = items.design(item);
+                            icons.recipe_need(
+                                &design.name,
+                                design.category,
+                                *count,
+                                RecipeTallyType::Count,
+                            )
+                        })
+                        .collect(),
+                ),
             };
-            commands.entity(entity).with_child(recipe_card(spec));
+            commands.entity(entity).with_child(recipe_plan(vec![step]));
         }
         drawn.0.clone_from(&salvage);
     }

@@ -161,7 +161,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Interface & HUD
 
 - Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
-- Hull uses compact Repair, Rebuild and Place recipes with title-row actions. Disabled recovery actions explain why on hover. Catalogue shows the actual Craft steps and totals, or the refusal.
+- Hull puts actions on their title rows and uses compact Repair, Rebuild, Remove and Place conversions. Refused recovery actions explain why. Catalogue shows actual Craft steps or a refusal.
 - Production uses compact batch rows and recipe hovers. Research uses compact pack rows, title-row actions, and distinct tier and bonus icons.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
@@ -202,7 +202,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull Catalogue lists only parts you have researched. Place needs your blueprint and a Refit up to its tier: the station's tier, or your research tier at a station you own.
 - Hull Catalogue: Ready, Buy, Queued, Craft or Unavailable. Buy shows covered shortages and a Place quote. Craft queues only missing parts; In progress appears below.
 - Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
-- Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.
+- Hardware primary buttons such as Buy station and Hire are dark keys with a green legend and rim. Before, a glowing green face made the label hard to read.
 - Repair shows the time and predicted integrity below the plate amount. With no free plates it reads 0 / 0 and Repair is disabled.
 - A ghost button such as Cancel, Max or Close has a brighter frame in both themes, so it no longer reads as a disabled one.
 - Jobs pane: Available, Assigned, Goal tables. Types: Delivery, Salvage, Escort, Distress, Bounty, Supply. Rows open their sector or station on the Map, refused Accept hovers why, Hand in is green.

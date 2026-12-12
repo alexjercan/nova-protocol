@@ -257,6 +257,8 @@ pub struct RecipeSpec {
 pub enum RecipePlanOutputType {
     /// A counted item or section.
     Count(RecipeNeed),
+    /// The parts returned by removing a section.
+    Refund(Vec<RecipeNeed>),
     /// A section's condition after repair, with a gain bar.
     Repair(RecipeOut),
 }
@@ -497,6 +499,11 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
                             SpawnWith(move |line: &mut RelatedSpawner<ChildOf>| match out {
                                 RecipePlanOutputType::Count(out) => {
                                     spawn_plan_line(line, out, true)
+                                }
+                                RecipePlanOutputType::Refund(parts) => {
+                                    for part in parts {
+                                        spawn_plan_line(line, part, true);
+                                    }
                                 }
                                 RecipePlanOutputType::Repair(out) => spawn_plan_repair(line, out),
                             }),
