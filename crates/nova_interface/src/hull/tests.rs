@@ -15,7 +15,7 @@ use nova_input::prelude::{InputSource, RegisterInputActions};
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 use nova_ui::{
-    prelude::{Amount, AmountChanged, AmountField, TableRow, Tooltip, VerbGate},
+    prelude::{Amount, AmountChanged, AmountField, TableRow, Tooltip, TooltipCard, VerbGate},
     theme::{
         base::base_ui_themes, resolve_theme, ActiveUiTheme, UiColorType, HARDWARE_THEME_ID,
         PHOSPHOR_THEME_ID,
@@ -2316,7 +2316,7 @@ fn update_ship_panel_reflects_selection() {
     assert_eq!(app.world().get::<VerbGate>(repair), Some(&VerbGate::Ready));
     let card = texts_under::<HullRepairCard>(&mut app);
     assert!(
-        ["1", "4 s", "80%", "100%"]
+        ["1", "Hull plate", "4 s", "HULL-1 80% to 100%"]
             .iter()
             .all(|want| card.iter().any(|text| text == want)),
         "the card asks one plate for 4 s, 80% to 100%: {card:?}"
@@ -2565,16 +2565,19 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     assert_eq!(repair, VerbGate::Disabled);
     assert!(!app.world().resource::<HullRuntime>().panel_repair_enabled);
     let card = texts_under::<HullRepairCard>(&mut app);
-    let held_none = app
+    let plate = items.design(&ItemDesignId::from(ItemRoleType::HullPlate));
+    let item_hover = app
         .world_mut()
-        .query::<&Tooltip>()
+        .query::<&TooltipCard>()
         .iter(app.world())
-        .any(|tooltip| tooltip.0 == "Hull plate\nHave 0\nMissing 1");
+        .any(|card| {
+            card.item.name == plate.name && card.item.about == plate.about && card.blocks.is_empty()
+        });
     assert!(
-        ["x", "1", "80%", "100%"]
+        ["0/1", "Hull plate", "4 s", "HULL-1 80% to 100%"]
             .iter()
             .all(|want| card.iter().any(|text| text == want))
-            && held_none,
+            && item_hover,
         "the card asks the one plate a full repair takes, 0 in hold: {card:?}"
     );
 
