@@ -398,7 +398,12 @@ mod smoke {
                     "research_sandbox: T2 metallurgy reads Queued 3: {:?}",
                     texts_under(world, RESEARCH_DETAIL)
                 );
-                info!("research_sandbox: PASS the Queue overlay and the chip follow the order");
+                let work = ui_node_rect(world, "ResearchPackWorkTime")
+                    .expect("the pack work time is laid out");
+                let panel = ui_node_rect(world, RESEARCH_DETAIL).expect("the detail is laid out");
+                assert!(work.min.x >= panel.min.x && work.max.x <= panel.max.x);
+                assert_eq!(texts_under(world, "ResearchPackWorkTime"), ["20:00"]);
+                info!("research_sandbox: PASS the Queue overlay, chip and visible pack work time");
                 shoot(world, NODE_SHOT);
             })
             .until(shot_written(NODE_SHOT))

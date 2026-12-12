@@ -256,14 +256,24 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                 .with_children(|line| {
                     line.spawn(recipe_plan_need(need));
                     line.spawn((
-                        super::ResearchPackTime(row.id.clone()),
-                        text(super::clock_text(row.left_secs(progress)), TextRole::Label),
-                        TextLayout::no_wrap(),
+                        Node {
+                            min_width: px(54),
+                            justify_content: JustifyContent::FlexEnd,
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
                         Tooltip(super::WORK_TIME_TIP.to_string()),
                         Pickable {
                             should_block_lower: false,
                             is_hoverable: true,
                         },
+                    ))
+                    .with_child((
+                        Name::new("ResearchPackWorkTime"),
+                        super::ResearchPackTime(row.id.clone()),
+                        text(super::clock_text(row.left_secs(progress)), TextRole::Value),
+                        TextLayout::no_wrap(),
+                        Pickable::IGNORE,
                     ));
                 });
         }
