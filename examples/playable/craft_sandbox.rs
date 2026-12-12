@@ -721,13 +721,16 @@ mod smoke {
             "craft_sandbox: Craft is disabled at 0"
         );
         info!("craft_sandbox: PASS the circuit reads 0 / 0 with Craft disabled");
-        let plan = drawn_texts_under(world, CRAFT_PLAN);
+        let plan: Vec<_> = drawn_texts_under(world, CRAFT_PLAN)
+            .into_iter()
+            .filter(|text| !text.trim().is_empty())
+            .collect();
         assert_eq!(
             plan,
-            ["Missing 2 x Stone ore"],
-            "craft_sandbox: Circuit reports its actual shortage without a chain"
+            ["2", " x ", "Stone ore", "Blocked", "1", " x ", "Circuit"],
+            "craft_sandbox: the blocked Circuit plan pairs its shortage with its output, not a chain"
         );
-        info!("craft_sandbox: PASS Circuit reports its actual shortage: {plan:?}");
+        info!("craft_sandbox: PASS the blocked Circuit plan: {plan:?}");
         let recipe: Vec<String> = drawn_texts_under(world, CRAFT_RECIPE)
             .into_iter()
             .filter(|text| !text.trim().is_empty())

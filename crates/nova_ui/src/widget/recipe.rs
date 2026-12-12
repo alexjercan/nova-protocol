@@ -393,8 +393,7 @@ pub fn recipe_chain(steps: Vec<RecipeChainStep>) -> impl Bundle {
 /// output group aligns right when it fits. Each line reads `N x Name` without
 /// wrapping; at target widths the name tail clips, preserving its count and
 /// icon. The whole name remains available in the tooltip or need's card. A
-/// need's count keeps a tile's tones: red while short, amber while pending or
-/// bought.
+/// short need reads red. A pending or bought need has an amber count.
 pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
     (
         Node {
@@ -430,16 +429,20 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
 /// `N x Name`, its count in the need's tone. It hovers the need's card,
 /// else a tooltip with the name and the shortage.
 fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, output: bool) {
-    // A tile's order: pending, then short, then bought, which a line shows
-    // on its count as it has no frame.
+    let short = need.is_short();
     let count_tone = if need.is_pending() {
         UiColorType::Accent
-    } else if need.is_short() {
+    } else if short {
         UiColorType::Danger
     } else if need.bought {
         UiColorType::Accent
     } else {
         UiColorType::TextBody
+    };
+    let (separator_tone, name_tone) = if short {
+        (UiColorType::Danger, UiColorType::Danger)
+    } else {
+        (UiColorType::TextSecondary, UiColorType::TextBody)
     };
     let tip = need_tally(&need).map_or_else(
         || need.name.clone(),
@@ -488,8 +491,8 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
                 Pickable::IGNORE,
                 Children::spawn((
                     Spawn(plan_span(count.to_string(), count_tone)),
-                    Spawn(plan_span(" x ".to_string(), UiColorType::TextSecondary)),
-                    Spawn(plan_span(name, UiColorType::TextBody)),
+                    Spawn(plan_span(" x ".to_string(), separator_tone)),
+                    Spawn(plan_span(name, name_tone)),
                 )),
             )),
         )),

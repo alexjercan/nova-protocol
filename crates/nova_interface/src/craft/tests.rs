@@ -1301,7 +1301,7 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
     let assert_blocked = |site: &CraftSite, pending_g, reason| {
         assert!(!craft_fits(&recipes, &rounds, &items, site, pending_g, 1));
         assert_eq!(
-            card_plan(&recipes, &[(&rounds, 1)], &items, site, pending_g),
+            card_plan(&recipes, (&rounds, 1), &items, site, pending_g),
             blocked(reason)
         );
     };
@@ -1318,7 +1318,10 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
     assert_blocked(
         &site,
         0,
-        CraftBlockerType::Inputs(vec![PlanItem::new(&items, &stone, 1)]),
+        CraftBlockerType::Inputs {
+            missing: vec![PlanItem::new(&items, &stone, 1)],
+            requested: PlanItem::new(&items, &ItemRoleType::PdcRound.into(), 100),
+        },
     );
 }
 
@@ -1348,13 +1351,14 @@ fn at_zero_of_zero_the_blocker_reports_one_batch_without_a_chain() {
         .as_ref()
         .and_then(Option::as_ref)
         .unwrap();
+    let items = test_items();
     assert_eq!(
         card.plan,
         CardPlanType::Blocked {
-            reason: CraftBlockerType::Inputs(vec![PlanItem {
-                name: "Iron ore".to_string(),
-                count: 1
-            }]),
+            reason: CraftBlockerType::Inputs {
+                missing: vec![PlanItem::new(&items, &ItemRoleType::IronOre.into(), 1)],
+                requested: PlanItem::new(&items, &ItemRoleType::HullPlate.into(), 1),
+            },
             would_buy: vec![],
         }
     );

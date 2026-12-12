@@ -582,7 +582,10 @@ enum CardPlanType {
 
 #[derive(Clone, Debug, PartialEq)]
 enum CraftBlockerType {
-    Inputs(Vec<PlanItem>),
+    Inputs {
+        missing: Vec<PlanItem>,
+        requested: PlanItem,
+    },
     Credits(u64),
     CreditOverflow,
     CargoRoom,
@@ -593,19 +596,26 @@ enum CraftBlockerType {
 #[derive(Clone, Debug, PartialEq)]
 struct PlanItem {
     name: String,
-    count: u64,
+    category: ItemCategoryType,
+    count: u32,
 }
 
 impl PlanItem {
-    fn new(items: &GameItems, item: &ItemDesignId, count: u64) -> Self {
+    fn new(items: &GameItems, item: &ItemDesignId, count: u32) -> Self {
+        let design = items.design(item);
         Self {
-            name: items.design(item).name.clone(),
+            name: design.name.clone(),
+            category: design.category,
             count,
         }
     }
 
     fn quantity(&self) -> String {
-        format!("{} x {}", cr_digits(self.count), self.name)
+        format!("{} x {}", cr_digits(u64::from(self.count)), self.name)
+    }
+
+    fn line(&self, icons: &InterfaceIcons, tally: RecipeTallyType) -> RecipeNeed {
+        icons.recipe_need(&self.name, self.category, self.count, tally)
     }
 }
 
@@ -1467,13 +1477,14 @@ fn plan_rows(
 /// Show the accepted plan or the reason these batches cannot queue.
 fn card_plan(
     recipes: &GameRecipes,
-    asks: &[(&RecipeDesign, u32)],
+    (recipe, batches): (&RecipeDesign, u32),
     items: &GameItems,
     site: &CraftSite,
     pending_g: u64,
 ) -> CardPlanType {
-    let diagnostic = || plan_craft_short(recipes, asks, &site.stocks).ok();
-    let (reason, blocked_plan) = match plan_craft(recipes, asks, &site.stocks) {
+    let asks = [(recipe, batches)];
+    let diagnostic = || plan_craft_short(recipes, &asks, &site.stocks).ok();
+    let (reason, blocked_plan) = match plan_craft(recipes, &asks, &site.stocks) {
         Ok(plan) if hold_after_g(&plan, recipes, items, site, pending_g) <= site.load_g.1 => {
             return CardPlanType::Ready {
                 chain: plan
@@ -1487,7 +1498,7 @@ fn card_plan(
                     .filter(|take| take.bought > 0)
                     .map(|take| {
                         (
-                            PlanItem::new(items, &take.item, take.bought.into()),
+                            PlanItem::new(items, &take.item, take.bought),
                             take.bought_cr,
                         )
                     })
@@ -1503,14 +1514,20 @@ fn card_plan(
                 .iter()
                 .flat_map(|plan| &plan.takes)
                 .filter(|take| take.short > 0)
-                .map(|take| PlanItem::new(items, &take.item, take.short.into()))
+                .map(|take| PlanItem::new(items, &take.item, take.short))
                 .collect();
-            // The diagnostic planner can also hit the batch limit. In that case
-            // retain the strict planner's actual first shortage.
+            // If the diagnostic hits the batch limit, keep the strict planner's
+            // first shortage. Its need is bounded by the planner's u32 input count.
             if missing.is_empty() {
-                missing.push(PlanItem::new(items, &item, need - have));
+                let missing_count = u32::try_from(need - have).expect("craft input count fits u32");
+                missing.push(PlanItem::new(items, &item, missing_count));
             }
-            (CraftBlockerType::Inputs(missing), short)
+            let requested = PlanItem::new(
+                items,
+                recipe.output_item(),
+                recipe.output_count().saturating_mul(batches),
+            );
+            (CraftBlockerType::Inputs { missing, requested }, short)
         }
         Err(CraftRefusalType::ShortCredits { need, have }) => (
             CraftBlockerType::Credits(need - u64::from(have)),
@@ -1523,7 +1540,7 @@ fn card_plan(
     let would_buy = blocked_plan
         .iter()
         .flat_map(CraftPlan::bought)
-        .map(|(item, units)| PlanItem::new(items, item, units.into()))
+        .map(|(item, units)| PlanItem::new(items, item, units))
         .collect();
     CardPlanType::Blocked { reason, would_buy }
 }
@@ -1546,7 +1563,7 @@ pub(crate) fn card_view(
     CardView {
         head,
         recipe: authored_recipe(recipe, items, icons),
-        plan: card_plan(recipes, &[(recipe, batches)], items, site, pending_g),
+        plan: card_plan(recipes, (recipe, batches), items, site, pending_g),
     }
 }
 
@@ -2157,7 +2174,7 @@ fn spawn_card_recipe(block: &mut ChildSpawnerCommands, recipe: &RecipePlanStep) 
     });
 }
 
-/// Show market orders before the steps they supply, or diagnostics only.
+/// Show market orders and runnable steps, or a plan-level refusal.
 fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: &InterfaceIcons) {
     match plan {
         CardPlanType::Ready { chain, buys, .. } => {
@@ -2173,33 +2190,33 @@ fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: 
             ));
         }
         CardPlanType::Blocked { reason, would_buy } => {
-            let mut show_blocker = |message| {
-                area.spawn(text_toned(message, TextRole::Body, UiColorType::Danger));
-            };
-            match reason {
-                CraftBlockerType::Inputs(missing) => {
-                    for item in missing {
-                        show_blocker(format!("Missing {}", item.quantity()));
-                    }
-                }
-                CraftBlockerType::Credits(cr) => {
-                    show_blocker(format!("Short {} cr", cr_digits(*cr)))
-                }
-                CraftBlockerType::CreditOverflow => {
-                    show_blocker("Station credit balance limit".to_string())
-                }
-                CraftBlockerType::CargoRoom => show_blocker("Not enough cargo room".to_string()),
-                CraftBlockerType::BadBatches => show_blocker("Craft batch limit".to_string()),
-                CraftBlockerType::NotAtCraftStation => {
-                    show_blocker("Recipe cannot run here".to_string())
-                }
-            }
             for item in would_buy {
                 area.spawn(text(
                     format!("Would buy {}", item.quantity()),
                     TextRole::Label,
                 ));
             }
+            let message = match reason {
+                CraftBlockerType::Inputs { missing, requested } => {
+                    // The planner reports shortages across the plan, not per step.
+                    // Pair them with the request, never with a recipe or a time.
+                    area.spawn(recipe_plan(vec![RecipePlanStep {
+                        needs: missing
+                            .iter()
+                            .map(|item| item.line(icons, RecipeTallyType::CountShort))
+                            .collect(),
+                        over: "Blocked".to_string(),
+                        out: requested.line(icons, RecipeTallyType::Count),
+                    }]));
+                    return;
+                }
+                CraftBlockerType::Credits(cr) => format!("Short {} cr", cr_digits(*cr)),
+                CraftBlockerType::CreditOverflow => "Station credit balance limit".to_string(),
+                CraftBlockerType::CargoRoom => "Not enough cargo room".to_string(),
+                CraftBlockerType::BadBatches => "Craft batch limit".to_string(),
+                CraftBlockerType::NotAtCraftStation => "Recipe cannot run here".to_string(),
+            };
+            area.spawn(text_toned(message, TextRole::Body, UiColorType::Danger));
         }
     }
 }
