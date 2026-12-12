@@ -316,8 +316,8 @@ fn open_world_lessons() -> Vec<Lesson> {
                  batches and Craft",
             ),
             "Craft in the Inventory pane turns your cargo into ammunition, parts and repair kits. \
-             Pick a recipe in the Craft list, set the batches and press Craft. SHIP recipes run \
-             anywhere. STATION recipes need a dock.",
+             Pick a recipe in the Craft list, set the batches and press Craft. A recipe runs \
+             anywhere unless research locks it; a locked one needs a station that crafts it.",
             &["interface_toggle", "interface_next_tab"],
             "wiki/interface#crafting",
             &["Craft in the Inventory pane turns your cargo into ammunition."],

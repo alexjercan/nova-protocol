@@ -1013,8 +1013,8 @@ pub enum CreditChangeCauseType {
     /// A ceasefire bought from a civilization that stood Enemy to the
     /// player: its price, paid by the player to no one.
     Ceasefire,
-    /// A station recipe's batch finished at a docked station and paid its
-    /// fee: it moves from the ship to the station.
+    /// A station-mode craft step's batch finished at a docked station and
+    /// paid its fee: it moves from the ship to the station.
     Craft,
     /// An armed `credits <target> add` or `set` command wrote the balance.
     Cheat,

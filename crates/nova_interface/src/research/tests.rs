@@ -172,7 +172,7 @@ fn an_effect_hovers_what_it_opens_and_a_pack_hovers_its_card() {
         inputs: vec![(ItemDesignId::from("IronPlate"), 2)],
         output: (ItemDesignId::from(output), 1),
         duration_secs: 8.0,
-        site: CraftSiteType::Station { fee_cr: 10 },
+        station_fee_cr: 10,
         tier: CraftTierType::T2,
     };
     let recipes = GameRecipes::new([

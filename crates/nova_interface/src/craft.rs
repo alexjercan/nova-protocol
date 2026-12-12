@@ -7,9 +7,10 @@
 //! pick ([`InventoryRuntime`]):
 //!
 //! - The list holds only the recipes that run where the ship is
-//!   ([`runs_here`]): every ship recipe, and a station recipe only while the
-//!   ship is docked at a living station that crafts the recipe: one of
-//!   its tier or above, or one whose research opens it. A row is dense: the output's icon and name, then `xN`, the output units
+//!   ([`runs_here`]): every recipe the player may run on board, docked or
+//!   not, and any other only while the ship is docked at a living station
+//!   that crafts the recipe: one of its tier or above, or one whose research
+//!   opens it. A row is dense: the output's icon and name, then `xN`, the output units
 //!   of [`craft_most`] batches, dim at `x0`. Its hover is the output's card
 //!   ([`item_card`]) over one batch: the tier, the Cost the Craft panel
 //!   shows for it while it can charge credits and no input is short, and the
@@ -491,13 +492,10 @@ pub(crate) struct CraftSite {
 }
 
 impl CraftSite {
-    /// The docked station takes no fee for `recipe`
-    /// ([`CraftStationAt::waives`]).
-    fn waives(&self, recipe: &RecipeDesign) -> bool {
-        self.stocks
-            .station
-            .as_ref()
-            .is_some_and(|at| at.waives(&recipe.id))
+    /// The player owns the docked station, which takes no fee
+    /// ([`CraftStationAt::owned`](nova_gameplay::prelude::CraftStationAt::owned)).
+    fn owned(&self) -> bool {
+        self.stocks.station.as_ref().is_some_and(|at| at.owned)
     }
 
     /// The mode a step of `recipe` runs in here ([`RecipeDesign::mode_at`]);
@@ -732,9 +730,9 @@ pub(crate) struct CraftBatchAmount;
 pub(crate) struct CraftStartButton;
 
 /// Whether `recipe` runs where the ship is, so the Craft list lists it
-/// ([`RecipeDesign::mode_at`]): on board, a ship recipe the player's
-/// research runs there; at the station, while the ship is docked at, or
-/// is, a living station that crafts the recipe. A missing
+/// ([`RecipeDesign::mode_at`]): on board, a recipe no node opens or one the
+/// player's research opens; else at the station, while the ship is docked
+/// at, or is, a living station that crafts the recipe. A missing
 /// input leaves a listed recipe at `0 / 0`.
 pub(crate) fn runs_here(recipe: &RecipeDesign, site: &CraftSite) -> bool {
     site.mode(recipe).is_some()
@@ -1027,7 +1025,7 @@ fn craft_ceiling(
         return 0;
     };
     let mut ceiling = u64::from(CRAFT_BATCHES_MAX);
-    let fee = recipe.site.fee_in(mode, site.waives(recipe));
+    let fee = recipe.fee_in(mode, site.owned());
     if fee > 0 {
         ceiling = ceiling.min(u64::from(stocks.own_cr) / u64::from(fee));
     }

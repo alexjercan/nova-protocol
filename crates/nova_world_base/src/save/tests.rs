@@ -181,40 +181,41 @@ fn profiles() -> GameTradeProfiles {
 /// The one profile [`profiles`] holds.
 const FIXTURE_PROFILE: &str = "fixture_profile";
 
-/// The recipe catalog every opened world is checked against: the ship
-/// recipe [`FIXTURE_RECIPE`], 8 s a batch, and the station recipe
+/// The recipe catalog every opened world is checked against:
+/// [`FIXTURE_RECIPE`], a T1 recipe of 8 s a batch, and
 /// [`FIXTURE_STATION_RECIPE`], a T2 recipe of 10 s a batch with no fee at a
 /// station of advancement 0.25 or more. Both make a hull plate from an iron
 /// ore.
 fn recipes() -> GameRecipes {
-    let recipe = |id: &str, duration_secs, site, tier| nova_gameplay::prelude::RecipeDesign {
-        id: id.into(),
-        inputs: vec![(ItemRoleType::IronOre.into(), 1)],
-        output: (ItemRoleType::HullPlate.into(), 1),
-        duration_secs,
-        site,
-        tier,
-    };
+    let recipe =
+        |id: &str, duration_secs, station_fee_cr, tier| nova_gameplay::prelude::RecipeDesign {
+            id: id.into(),
+            inputs: vec![(ItemRoleType::IronOre.into(), 1)],
+            output: (ItemRoleType::HullPlate.into(), 1),
+            duration_secs,
+            station_fee_cr,
+            tier,
+        };
     GameRecipes::new([
         recipe(
             FIXTURE_RECIPE,
             8.0,
-            nova_gameplay::prelude::CraftSiteType::Ship { station_fee_cr: 2 },
+            2,
             nova_gameplay::prelude::CraftTierType::T1,
         ),
         recipe(
             FIXTURE_STATION_RECIPE,
             10.0,
-            nova_gameplay::prelude::CraftSiteType::Station { fee_cr: 0 },
+            0,
             nova_gameplay::prelude::CraftTierType::T2,
         ),
     ])
 }
 
-/// The ship recipe [`recipes`] holds.
+/// The T1 recipe [`recipes`] holds, which the tests queue on board.
 const FIXTURE_RECIPE: &str = "fixture_recipe";
 
-/// The station recipe [`recipes`] holds.
+/// The T2 recipe [`recipes`] holds, which the tests queue at a station.
 const FIXTURE_STATION_RECIPE: &str = "fixture_station_recipe";
 
 /// A craft queue of one top step of `queued` batches of `recipe`, holding
@@ -7237,8 +7238,8 @@ fn a_saved_station_pdc_reserve_opens_as_it_froze_and_a_malformed_one_is_refused(
 /// design lacks, and a craft queue with a recipe the catalog lacks, a step
 /// past its batch count, over the batch cap or holding too little input,
 /// refuses the load, naming the ship and the fault, rather than drop the
-/// job. So does a free ship step of a station recipe, or of a ship recipe
-/// whose node the saved player research does not hold.
+/// job. So does a free ship step of a recipe whose node the saved player
+/// research does not hold.
 #[test]
 fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_on_open() {
     let root = tempfile::tempdir().unwrap();
@@ -7307,9 +7308,6 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
     ));
     let short =
         queue_fault("craft step 0 holds 0 and is owed 0 of 'IronOre' but its batches take 2");
-    let free_station = queue_fault(&format!(
-        "craft step 0 runs '{FIXTURE_STATION_RECIPE}' on the ship, which is a station recipe"
-    ));
     let cases = [
         (
             player_with(true, None, None),
@@ -7348,14 +7346,6 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             player_with(false, None, queue_with(&|step| step.held.clear())),
             short.as_str(),
         ),
-        (
-            player_with(
-                false,
-                None,
-                queue_with(&|step| step.recipe = FIXTURE_STATION_RECIPE.into()),
-            ),
-            free_station.as_str(),
-        ),
     ];
     for (generation, (player, fault)) in (1..).zip(cases) {
         let saved_state = WorldSaveState {
@@ -7385,9 +7375,9 @@ fn a_saved_job_on_a_section_the_design_lacks_or_of_an_unknown_recipe_is_refused_
             "case at generation {generation}"
         );
     }
-    // A node now opens the ship recipe, and the saved player does not hold
-    // it: the free ship step of the saved queue is refused, not run, and
-    // not turned into a paid station step.
+    // A node now opens the recipe, and the saved player does not hold it:
+    // the free ship step of the saved queue is refused, not run, and not
+    // turned into a paid station step.
     let mut nodes: Vec<_> = fixture_research().iter().cloned().collect();
     let spine = fixture_research()
         .root()

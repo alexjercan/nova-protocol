@@ -12,9 +12,7 @@
             1,
         ),
         duration_secs: 6.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -30,9 +28,7 @@
             1,
         ),
         duration_secs: 6.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -48,9 +44,7 @@
             1,
         ),
         duration_secs: 4.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -70,9 +64,7 @@
             1,
         ),
         duration_secs: 8.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -92,9 +84,7 @@
             1,
         ),
         duration_secs: 8.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -114,9 +104,7 @@
             1,
         ),
         duration_secs: 12.0,
-        site: Station(
-            fee_cr: 8,
-        ),
+        station_fee_cr: 8,
         tier: T2,
     )),
     Recipe((
@@ -132,9 +120,7 @@
             1,
         ),
         duration_secs: 16.0,
-        site: Station(
-            fee_cr: 20,
-        ),
+        station_fee_cr: 20,
         tier: T3,
     )),
     Recipe((
@@ -150,9 +136,7 @@
             1,
         ),
         duration_secs: 8.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -172,9 +156,7 @@
             1,
         ),
         duration_secs: 8.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -194,9 +176,7 @@
             1,
         ),
         duration_secs: 10.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -216,9 +196,7 @@
             1,
         ),
         duration_secs: 10.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -238,9 +216,7 @@
             1,
         ),
         duration_secs: 10.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -260,9 +236,7 @@
             1,
         ),
         duration_secs: 10.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -282,9 +256,7 @@
             1,
         ),
         duration_secs: 15.0,
-        site: Station(
-            fee_cr: 8,
-        ),
+        station_fee_cr: 8,
         tier: T2,
     )),
     Recipe((
@@ -304,9 +276,7 @@
             1,
         ),
         duration_secs: 20.0,
-        site: Station(
-            fee_cr: 20,
-        ),
+        station_fee_cr: 20,
         tier: T3,
     )),
     Recipe((
@@ -322,9 +292,7 @@
             1,
         ),
         duration_secs: 4.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -344,9 +312,7 @@
             150,
         ),
         duration_secs: 8.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -366,9 +332,7 @@
             1,
         ),
         duration_secs: 12.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -388,9 +352,7 @@
             1,
         ),
         duration_secs: 8.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -418,9 +380,7 @@
             1,
         ),
         duration_secs: 30.0,
-        site: Station(
-            fee_cr: 8,
-        ),
+        station_fee_cr: 8,
         tier: T2,
     )),
     Recipe((
@@ -436,9 +396,7 @@
             2,
         ),
         duration_secs: 10.0,
-        site: Station(
-            fee_cr: 20,
-        ),
+        station_fee_cr: 20,
         tier: T3,
     )),
     Recipe((
@@ -462,9 +420,7 @@
             1,
         ),
         duration_secs: 12.0,
-        site: Ship(
-            station_fee_cr: 2,
-        ),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Recipe((
@@ -488,9 +444,7 @@
             1,
         ),
         duration_secs: 20.0,
-        site: Station(
-            fee_cr: 8,
-        ),
+        station_fee_cr: 8,
         tier: T2,
     )),
     Recipe((
@@ -514,9 +468,7 @@
             1,
         ),
         duration_secs: 30.0,
-        site: Station(
-            fee_cr: 20,
-        ),
+        station_fee_cr: 20,
         tier: T3,
     )),
 ]

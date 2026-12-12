@@ -3,8 +3,8 @@ use std::sync::LazyLock;
 use nova_events::prelude::{OnDestroyedEventInfo, SectorCoord};
 use nova_gameplay::{
     prelude::{
-        CivilizationId, ClusterType, CraftSiteType, CraftTierType, ItemRoleType, JobOfferRule,
-        PriceClamp, PriceFactor, ResearchEffectType, ResearchGenerationType, ResearchMoveType,
+        CivilizationId, ClusterType, CraftTierType, ItemRoleType, JobOfferRule, PriceClamp,
+        PriceFactor, ResearchEffectType, ResearchGenerationType, ResearchMoveType,
         ResearchNodeDesign, RestockRule, ScarcityRule, WorkerRunType,
     },
     test_support::test_items,
@@ -78,7 +78,7 @@ fn rounds_recipe() -> RecipeDesign {
         inputs: vec![(iron(), 1), (stone(), 1)],
         output: (rounds(), 100),
         duration_secs: 90.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }
@@ -320,7 +320,7 @@ fn every_slot_runs_its_own_recipe_from_the_one_hold_the_first_slot_first() {
         inputs: vec![(stone(), 1)],
         output: (rounds(), 10),
         duration_secs: 60.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     };
     let recipes = GameRecipes::new([rounds_recipe(), stone_rounds.clone()]);
@@ -2629,7 +2629,7 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
     let fast = held(&["t1_core", "line_speed_1"]);
     let plain = held(&["t1_core"]);
     let station_recipe = RecipeDesign {
-        site: CraftSiteType::Station { fee_cr: 0 },
+        station_fee_cr: 0,
         ..rounds_recipe()
     };
     let ore_plate = RecipeDesign {
@@ -2637,7 +2637,7 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
         inputs: vec![(iron(), 2)],
         output: (ItemDesignId::from("IronPlate"), 1),
         duration_secs: 10.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     };
     let seconds = |recipe: &RecipeDesign, set: &BTreeSet<ResearchNodeDesignId>| {

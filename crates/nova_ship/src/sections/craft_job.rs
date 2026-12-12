@@ -41,10 +41,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    ship_recipes, CraftModeType, CraftPlanStep, CraftSiteType, CraftStationAt, DerelictShipMarker,
-    GameItems, GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch,
-    RecipeDesign, RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationAdvancement,
-    StationMarker, StationResearch, CRAFT_BATCHES_MAX,
+    ship_recipes, CraftModeType, CraftPlanStep, CraftStationAt, DerelictShipMarker, GameItems,
+    GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch, RecipeDesign,
+    RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationAdvancement, StationMarker,
+    StationResearch, CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -258,12 +258,9 @@ impl ShipCraftQueue {
                 continue;
             };
             if step.mode == CraftModeType::Ship && !ship.contains(&step.recipe) {
-                let why = match recipe.site {
-                    CraftSiteType::Ship { .. } => "the player's research does not open on board",
-                    CraftSiteType::Station { .. } => "is a station recipe",
-                };
                 faults.push(format!(
-                    "craft step {id} runs '{}' on the ship, which {why}",
+                    "craft step {id} runs '{}' on the ship, which the player's research does \
+                     not open on board",
                     step.recipe
                 ));
             }
@@ -336,7 +333,7 @@ impl ShipCraftQueue {
 }
 
 /// Where a hull crafts: the living stations that offer Craft, as a hull
-/// sees them (the one it is docked at, or itself), and the ship recipes the
+/// sees them (the one it is docked at, or itself), and the recipes the
 /// player's research runs on board.
 #[derive(SystemParam)]
 pub struct CraftStations<'w, 's> {
@@ -347,9 +344,8 @@ pub struct CraftStations<'w, 's> {
     /// The merged tree; a rig that merged no content has none, and its
     /// stations hold no node.
     tree: Option<Res<'w, GameResearchTree>>,
-    /// The player's research, which opens ship recipes on board
-    /// ([`Self::ship_recipes`]) and waives a station's fee for each recipe
-    /// it opens ([`Self::site`]); a rig with no station ledger has none, and
+    /// The player's research, which opens recipes on board
+    /// ([`Self::ship_recipes`]); a rig with no station ledger has none, and
     /// the player holds no node there.
     player: Option<Res<'w, PlayerResearch>>,
     stations: Query<
@@ -371,8 +367,6 @@ impl CraftStations<'_, '_> {
     /// station: the root it is docked at, or the hull
     /// itself while it is a station. The player's research adds no recipe
     /// here, owned or not. `docked` is the hull's [`DockedShip`].
-    /// The site waives its fee for each recipe the player's research opens
-    /// ([`CraftStationAt::researched`]).
     ///
     /// # Panics
     ///
@@ -401,17 +395,14 @@ impl CraftStations<'_, '_> {
         };
         let no_tree = GameResearchTree::default();
         let tree = self.tree.as_deref().unwrap_or(&no_tree);
-        let mut at = CraftStationAt::new(tree, research, *advancement, owned, None);
-        at.researched = self
-            .player
-            .as_deref()
-            .map(|player| tree.recipes(&player.held()))
-            .unwrap_or_default();
-        Some((partner, at))
+        Some((
+            partner,
+            CraftStationAt::new(tree, research, *advancement, owned, None),
+        ))
     }
 
-    /// The ship recipes the player's hulls run on board ([`ship_recipes`])
-    /// with the player's held research. A rig with no tree or no player
+    /// The recipes the player's hulls run on board ([`ship_recipes`]) with
+    /// the player's held research, done and granted. A rig with no tree or no player
     /// research holds no node.
     pub fn ship_recipes(&self) -> BTreeSet<RecipeDesignId> {
         let Some(recipes) = self.recipes.as_deref() else {
@@ -672,8 +663,8 @@ mod tests {
     };
     use nova_gameplay::{
         prelude::{
-            plan_craft, CraftSiteType, CraftStocks, CraftTierType, ResearchEffectType,
-            ResearchNodeDesign, ShipCredits,
+            plan_craft, CraftStocks, CraftTierType, ResearchEffectType, ResearchNodeDesign,
+            ShipCredits,
         },
         test_support::{test_items, test_spine_research, test_spine_tree},
     };
@@ -683,28 +674,30 @@ mod tests {
 
     /// The recipes the tests run: PDC rounds on the ship, 8 s a batch; hull
     /// plates from iron and a panel from plates on the ship, 8 s a batch;
-    /// and the T2 armor plate at a station for 30 cr, 10 s a batch.
+    /// and the T2 armor plate, 30 cr a batch at a station, 10 s a batch. No
+    /// node of [`test_spine_tree`] opens one, so each runs on board.
     fn recipes() -> GameRecipes {
-        let recipe = |id: &str, inputs: &[(&str, u32)], output: (&str, u32), secs, site, tier| {
-            RecipeDesign {
-                id: RecipeDesignId::from(id),
-                inputs: inputs
-                    .iter()
-                    .map(|(item, count)| (ItemDesignId::from(*item), *count))
-                    .collect(),
-                output: (ItemDesignId::from(output.0), output.1),
-                duration_secs: secs,
-                site,
-                tier,
-            }
-        };
+        let recipe =
+            |id: &str, inputs: &[(&str, u32)], output: (&str, u32), secs, station_fee_cr, tier| {
+                RecipeDesign {
+                    id: RecipeDesignId::from(id),
+                    inputs: inputs
+                        .iter()
+                        .map(|(item, count)| (ItemDesignId::from(*item), *count))
+                        .collect(),
+                    output: (ItemDesignId::from(output.0), output.1),
+                    duration_secs: secs,
+                    station_fee_cr,
+                    tier,
+                }
+            };
         GameRecipes::new([
             recipe(
                 "base/pdc_round",
                 &[("IronOre", 1), ("StoneOre", 1)],
                 ("PdcRound", 100),
                 8.0,
-                CraftSiteType::Ship { station_fee_cr: 2 },
+                2,
                 CraftTierType::T1,
             ),
             recipe(
@@ -712,7 +705,7 @@ mod tests {
                 &[("IronOre", 2)],
                 ("HullPlate", 1),
                 8.0,
-                CraftSiteType::Ship { station_fee_cr: 2 },
+                2,
                 CraftTierType::T1,
             ),
             recipe(
@@ -720,7 +713,7 @@ mod tests {
                 &[("HullPlate", 2)],
                 ("Panel", 1),
                 8.0,
-                CraftSiteType::Ship { station_fee_cr: 2 },
+                2,
                 CraftTierType::T1,
             ),
             recipe(
@@ -728,7 +721,7 @@ mod tests {
                 &[("HullPlate", 1), ("Panel", 1)],
                 ("RepairKit", 1),
                 8.0,
-                CraftSiteType::Ship { station_fee_cr: 2 },
+                2,
                 CraftTierType::T1,
             ),
             recipe(
@@ -736,7 +729,7 @@ mod tests {
                 &[("IronOre", 2), ("CarbonOre", 1)],
                 ("ArmorPlate", 1),
                 10.0,
-                CraftSiteType::Station { fee_cr: 30 },
+                30,
                 CraftTierType::T2,
             ),
         ])
@@ -779,7 +772,7 @@ mod tests {
         (app, ship)
     }
 
-    /// The ship recipes of [`recipes`] a hull runs on board: all of them,
+    /// The recipes of [`recipes`] a hull runs on board: all of them,
     /// since [`test_spine_tree`] opens none.
     fn aboard() -> BTreeSet<RecipeDesignId> {
         ship_recipes(&recipes(), &test_spine_tree(), &BTreeSet::new())
@@ -1150,7 +1143,8 @@ mod tests {
 
     /// A craft site at a station the player owns runs what the station's
     /// tier and own research allow, for no fee: a node only the player holds
-    /// opens no recipe there.
+    /// opens no recipe there, but runs its recipe on board, docked there
+    /// too.
     #[test]
     fn an_owned_station_site_crafts_by_its_own_research_alone_for_no_fee() {
         let (mut app, ship) = craft_app(4.0, 1_000_000, &[]);
@@ -1188,7 +1182,7 @@ mod tests {
             .clone();
         let native = RecipeDesign {
             id: RecipeDesignId::from("fixture/t1_station"),
-            site: CraftSiteType::Station { fee_cr: 2 },
+            station_fee_cr: 2,
             tier: CraftTierType::T1,
             ..armor.clone()
         };
@@ -1197,9 +1191,14 @@ mod tests {
             Some(CraftModeType::Station)
         );
         assert!(!armor.runs_at(&at));
-        assert_eq!(armor.mode_at(&ship_recipes, Some(&at)), None);
+        assert_eq!(
+            armor.mode_at(&ship_recipes, Some(&at)),
+            Some(CraftModeType::Ship)
+        );
+        assert_eq!(armor.mode_at(&BTreeSet::new(), Some(&at)), None);
         assert!(at.owned);
-        assert_eq!(native.site.fee_in(CraftModeType::Station, at.owned), 0);
+        assert_eq!(native.fee_in(CraftModeType::Station, at.owned), 0);
+        assert_eq!(native.fee_in(CraftModeType::Station, false), 2);
     }
 
     /// A batch whose output does not fit the hold waits at its end, and

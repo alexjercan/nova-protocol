@@ -12,7 +12,8 @@ import {
     CRAFT_ITEMS,
     CRAFT_RECIPES,
     craftChain,
-    craftRunsAt,
+    craftFeeCr,
+    craftModeAt,
     type CraftRecipe,
     type CraftTier,
     ADVANCEMENT_SATURATION_KM,
@@ -1442,11 +1443,20 @@ console.log("widgets: the corridor scope reproduces the stand bank");
 
 // ---- crafting-tree --------------------------------------------------------
 
-// The tree scope's recipes and items are the generated base content.
+// The tree scope's recipes, items and recipe openers are the generated base
+// content.
 {
     const RECIPES = "assets/base/recipes/base.content.ron";
     const ITEMS = "assets/base/items/base.content.ron";
+    const RESEARCH = "assets/base/research/base.content.ron";
     const text = readFileSync(join(REPO, RECIPES), "utf8");
+    const opened = new Set(
+        [
+            ...readFileSync(join(REPO, RESEARCH), "utf8").matchAll(
+                /UnlockRecipe\("([^"]+)"\)/g
+            ),
+        ].map((hit) => hit[1])
+    );
     const authored: CraftRecipe[] = [
         ...text.matchAll(/Recipe\(\(([\s\S]*?)\)\),/g),
     ].map((hit) => {
@@ -1457,13 +1467,14 @@ console.log("widgets: the corridor scope reproduces the stand bank");
                 pair[1],
                 Number(pair[2]),
             ]);
-        const fee = body.match(/Station\(\s*fee_cr: (\d+)/);
+        const id = (body.match(/id: "([^"]+)"/) ?? [])[1] ?? "";
         return {
-            id: (body.match(/id: "([^"]+)"/) ?? [])[1] ?? "",
+            id,
             inputs: pairs(inputText),
             output: pairs(outputText)[0],
             secs: Number((body.match(/duration_secs: ([\d.]+)/) ?? [])[1]),
-            feeCr: fee ? Number(fee[1]) : null,
+            feeCr: Number((body.match(/station_fee_cr: (\d+)/) ?? [])[1]),
+            gated: opened.has(id),
             tier: Number((body.match(/tier: T(\d)/) ?? [])[1]) as CraftTier,
         };
     });
@@ -1509,10 +1520,16 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         ["StoneOre", 6],
         ["WaterIce", 2],
     ]);
-    assert.equal(craftRunsAt(torpedoRecipe, 2), true);
-    assert.equal(craftRunsAt(torpedoRecipe, 1), false);
-    assert.equal(craftRunsAt(torpedoRecipe, "ship"), false);
-    // A ship recipe and its ore step run undocked; a station input does not.
+    // Without its node a torpedo runs only at a station of its tier; with
+    // it, on board anywhere for no fee.
+    assert.equal(craftModeAt(torpedoRecipe, 2, false), "station");
+    assert.equal(craftModeAt(torpedoRecipe, 1, false), null);
+    assert.equal(craftModeAt(torpedoRecipe, "ship", false), null);
+    assert.equal(craftModeAt(torpedoRecipe, "ship", true), "ship");
+    assert.equal(craftModeAt(torpedoRecipe, 2, true), "ship");
+    assert.equal(craftFeeCr(torpedo.steps, 3, true), 0);
+    // Iron plate runs on board with no node; the frame needs its node on
+    // board, else a station fee: 3 batches at 2 cr.
     const frame = craftChain("Frame", 3);
     assert.deepEqual(
         frame.steps.map((step) => [step.recipe.id, step.batches]),
@@ -1521,13 +1538,11 @@ console.log("widgets: the corridor scope reproduces the stand bank");
             ["base/frame", 3],
         ]
     );
-    assert.equal(craftRunsAt(frame.steps[1].recipe, "ship"), true);
-    assert.equal(craftRunsAt(frame.steps[0].recipe, "ship"), true);
-    const steel = craftChain("Steel", 1);
-    assert.equal(
-        craftRunsAt(steel.steps[steel.steps.length - 1].recipe, "ship"),
-        false
-    );
+    assert.equal(craftModeAt(frame.steps[0].recipe, "ship", false), "ship");
+    assert.equal(craftModeAt(frame.steps[1].recipe, "ship", false), null);
+    assert.equal(craftModeAt(frame.steps[1].recipe, 1, false), "station");
+    assert.equal(craftFeeCr(frame.steps, 1, false), 6);
+    assert.equal(craftFeeCr(frame.steps, 1, true), 0);
     // Rounds come 150 a batch: one batch takes one plate and one graphite.
     assert.deepEqual(craftChain("PdcRound", 1).raw, [
         ["IronOre", 2],

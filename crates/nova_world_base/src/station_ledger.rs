@@ -1120,8 +1120,8 @@ pub enum StationLedgerCommand {
         station: GeneratedBodyId,
         /// A slot the station runs, from 0.
         slot: usize,
-        /// A known recipe the station runs: a station recipe needs the
-        /// station's research to open it.
+        /// A known recipe the station runs: one above the station's tier
+        /// needs research there to open it.
         recipe: Option<RecipeDesignId>,
     },
     /// Buy the station's next production slot, empty, at its price
@@ -2536,8 +2536,8 @@ pub fn transfer_credits(
 
 /// Why `id` may not run on a line at an owned station at `advancement` that
 /// holds `own` of its own, under the player's `research`, in `tree`, if it
-/// may not: an unknown recipe, or a station recipe above the station's tier
-/// that research there does not open.
+/// may not: an unknown recipe, or a recipe above the station's tier that
+/// research there does not open.
 ///
 /// # Panics
 ///

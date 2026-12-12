@@ -657,9 +657,9 @@ pub fn generate_station(
 /// parts every section the set opens is built from. The parts hold at least
 /// the largest count any one of those recipes asks of each item, so every
 /// listed part can be built once from the station's own stock. The parts
-/// half also holds every Material and Parts item a ship recipe or a station
-/// recipe the set opens makes, one unit at least, so a Make here can buy a
-/// short input. The goods hold at least one unit of each item a weapon the
+/// half also holds every Material and Parts item a recipe the station
+/// crafts makes, by its tier or the set, one unit at least, so a Make here
+/// can buy a short input. The goods hold at least one unit of each item a weapon the
 /// civilization knows reloads from, at least [`PDC_OPENING_ROUNDS`] PDC
 /// rounds when one reloads from them, and no other ammunition. Every item of
 /// `consumables` is stocked as a good at [`CONSUMABLE_GOODS_WEIGHT`],
@@ -2956,14 +2956,14 @@ mod tests {
     /// stocked.
     #[test]
     fn a_station_stocks_the_materials_of_its_tier() {
-        use nova_gameplay::prelude::{CraftSiteType, CraftTierType, RecipeDesign};
+        use nova_gameplay::prelude::{CraftTierType, RecipeDesign};
 
         let recipe = |id: &str, output: &str, tier| RecipeDesign {
             id: id.into(),
             inputs: vec![("IronOre".into(), 2)],
             output: (output.into(), 1),
             duration_secs: 6.0,
-            site: CraftSiteType::Station { fee_cr: 2 },
+            station_fee_cr: 2,
             tier,
         };
         let recipes = GameRecipes::new([

@@ -22,12 +22,12 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A saved Open World now keeps running repair jobs, pending rebuilds, an SOS call, the craft queue and running repair kits, and a Load resumes them.
 - Docked, Rebuild short of parts a craft here makes starts a job: it queues the missing parts and rebuilds once docked where it rebuilds with the parts and price. Cancel drops crafts no other job needs.
 - **(breaking)** A v0.18.0 save no longer loads: the base content changed, and a save of another catalog is refused.
-- Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship recipes run in flight; Station steps wait for a docked living station. Cancel refunds items.
-- **(breaking)** Crafting tree: ore refines into 7 materials; ships assemble parts, ammo and kits. A station crafts every station recipe up to its tier, from its advancement.
+- Crafting: Craft queues steps on the game clock, no cap, one per recipe, missing inputs crafted first. Ship steps run in flight; Station steps wait for a docked living station. Cancel refunds items.
+- **(breaking)** Crafting tree: ore refines into 7 materials; ships assemble parts, ammo and kits. A station crafts every recipe up to its tier, from its advancement.
 - Your ship refines iron plate, graphite, water, ceramic and silicon from ore, anywhere, with no research or fee.
 - Repair kit: Use in the Inventory pane heals 80 HP over 10 s, most damaged section first. A refused use keeps the item; a second kit while one runs is refused.
 - Generated stations sell repair kits. Start kits add 3 repair kits, a frame and 2 panels; the transport's also adds 10 hull plates.
-- Refine is replaced by Craft: steel, carbon fibre, armor plate, composite, torpedoes and rail slugs need a station and a fee. Every living station crafts them and sells materials and parts it makes.
+- Refine is replaced by Craft: steel, carbon fibre, armor plate, composite, torpedoes and rail slugs need their node or a station's fee. Stations craft them and sell materials and parts they make.
 - A job reward is now a sum of base, goods, range and threat: 30 cr a km, 300 cr per weapon against you. Base and range pay up to three times as much at an advanced station.
 - Escorts draw a leg of 12 to 16 km, distress calls and supply runs 6 to 16 km, up from a fixed 10 km. An escort pays a quarter of its cargo, down from half; a recovery's goods pay at most 2,000 cr.
 - Open World encounters: after 5 to 15 minutes of travel away from stations, a distress or supply hail, an ambush or a derelict find stands ahead. The seed fixes their order; a save keeps them.
@@ -56,18 +56,17 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A station's free workers are on offer: Hire one for a shift's fee; it renews while you can pay, else ends with a HUD notice; Hire asks once. Before, escorts coasted beside it at 3/2 the hull price.
 - A station you own keeps books: move credits to or from it from anywhere. Each worker run costs 2% of its hull price, paid as it starts; a short balance puts the worker on Idle with one HUD notice.
 - Owned stations craft from their cargo for free. Extra slots cost more each time. Traders sell stock above Trade targets and buy shortfalls. Frozen workers keep running.
-- Stock at a station you own moves free both ways, by Give and Take, and its station recipes charge no fee. Before, its cargo sold to you at bid.
+- Stock at a station you own moves free both ways, by Give and Take, and its crafts charge no fee. Before, its cargo sold to you at bid.
 - Buying a station hands you its workers on its books and your side. It leaves its civilization: no merit or offence there. A worker you hired from it is yours.
 - The Ships pane orders your escorts from anywhere: Follow, Hold, and Dismiss for a hired escort. A save keeps each Hold.
 - A market buys at most 150 of an item it keeps none of, its price falling past 50. A living station resells such stock while its sector is unloaded.
-- Player Craft uses the station's own recipes, even at an owned station. Owned Production still uses your research grants; crafting fees are unchanged.
+- Player Craft at a station uses the station's own recipes, even an owned one; your research runs its recipes on board instead. Owned Production still uses your research grants.
 - Research is yours: one saved queue runs anywhere on the play clock, paid in packs from the controlled hull's cargo; done nodes give owned stations sections, Production recipes, bonuses, never tier.
 - III+ research repeats: each level takes 5 more units, so more packs and time. A save keeps your levels, and the pane shows them. A generated station holds one level.
 - Research Speed I, II and III+ cut your research unit time, to no less than 50%. Craft Speed I, II and III+ cut Production batch time, to no less than 40%.
 - Ammo time I, II and III+ cut ammo craft time, never reload, to no less than 40%. Storage I and II add 25% storage each; Storage III+ adds 5% a level.
 - Salvage Recovery I, II and III+ join the research tree; the Scavenger starts with I. A wreck Strip returns that share of its lost parts, rounded once per part over the hull.
-- A ship recipe a node opens runs free on board only while you hold that node; else a docked station crafts it for 2 cr a batch. Frames, panels, PDC rounds and repair kits are gated so.
-- A station recipe your research opens, such as steel, takes no fee at a station that crafts it. What Craft buys from the market still costs credits.
+- No recipe is station-only. One no node opens runs free on board, docked too; a gated one does once you hold its node, at any tier, else a station of its tier crafts it for a fee.
 - New T1 nodes: Point Defence, Structural parts, Gear parts, Electronics, Mining Beam, Hull Repair. PDC and mining beam mounts leave T1 core. Industrial holds Mining Beam, Bounty Hunter Point Defence.
 - Steel (T1), Armor plate, Carbon fibre and Composite open their recipes in Production at every station you own; T2 metallurgy and T3 composites the packs. Armor plate needs T2 metallurgy.
 - Torpedo bays is T2 research and opens torpedoes; Torpedo Bays II, T3, opens the Dart bay. Generated ships mount torpedo bays only from advancement 0.25, T2.
@@ -121,12 +120,12 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A style fixture needs `tint: Hull` or `tint: Baked`. A `Hull` piece paints its magenta key in the hull's top finish; lint refuses a key with no tint, or a tint with no key.
 - A ship design may name `palette: Some((id, role))` in its presentation; lint refuses an unknown id and a palette with no style.
 - **(breaking)** Start hull section ids moved: `plate_N` names new cells on all six, the tug, hauler, freighter and raider renamed drives, and the raider's mounts are `pdc_port` and `pdc_starboard`.
-- **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs, site, tier))`, with `site: Ship(station_fee_cr: n)` or `Station(fee_cr: n)`. The item `refine` field is gone.
-- **(breaking)** Recipes need `tier` (T1 to T3) and `Station(fee_cr)` loses `advancement`. A Ship recipe is T1. New category `Material`; the 11 old part ids are gone.
+- **(breaking)** Recipes are content: `Recipe((id, inputs, output, duration_secs, station_fee_cr, tier))`. The fee is what a station takes a batch. The item `refine` field is gone.
+- **(breaking)** Recipes need `tier` (T1 to T3). New category `Material`; the 11 old part ids are gone.
 - Consumables are content: `Consumable((item, effect))`, effect `Repair`. Lint refuses bad numbers, an unknown or engine item, and a duplicate item.
-- **(breaking)** Station designs need `advancement` in [0, 1]; it sets the craft tier, T2 from 0.25 and T3 from 0.5. Lint refuses a Station ammo recipe whose tier floor is below its weapons.
+- **(breaking)** Station designs need `advancement` in [0, 1]; it sets the craft tier, T2 from 0.25 and T3 from 0.5. Lint refuses an ammo recipe whose tier floor is below its weapons.
 - **(breaking)** Station designs need `kept_port`: the id of the Docking section kept for the player. No AI ship docks there or in its DOCK corridor; lint refuses an id that is no Docking section.
-- **(breaking)** The `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each Station recipe batch.
+- **(breaking)** The `OnCreditsChanged` cause `Refine` is now `Craft`: one per party for each batch crafted at a station.
 - **(breaking)** Station designs lose `services`: every living station trades, stores, rebuilds, refits, crafts and posts jobs. Lint refuses `services` and a `storage_cap_g` of 0.
 - **(breaking)** UI themes gain the role `button_nominal`, the green go-ahead button. A root theme must declare it; a derived one inherits it.
 - **(breaking)** The `OnCreditsChanged` cause `Settle` is now `Ceasefire`: one on your ship when you buy a Ceasefire with an Enemy civilization.
@@ -148,7 +147,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A lesson may carry a `cue` (`shown_on`, `done_on`): the signals that show it on a card in the open world and complete it. Lessons gain a seventh category, `OpenWorld`.
 - **(breaking)** Every scenario needs `world`. A void lists its interface tabs, `Void((interface: [Map, Hull, Inventory, Craft]))` or fewer; it hides the rest. A generated world shows all.
 - **(breaking)** An `Item` states `market: Traded(lot, ask_cr, bid_cr)` or `CraftOnly` in place of `price_lot`, `ask_cr` and `bid_cr`. Only a `Research` item is `CraftOnly`.
-- New content kind `ResearchNode`: tier, needs, units, packs, effects, repeats, generation. Lint checks the merged tree; `UnlockRecipe` takes a Ship or above-T1 Station recipe. A save needs its mod.
+- New content kind `ResearchNode`: tier, needs, units, packs, effects, repeats, generation. Lint checks the merged tree; `UnlockRecipe` takes any recipe, once. A save needs its mod.
 - `ResearchNode` effects: `Bonus`, `Approach` on `CraftTime`, `AmmoTime`, `ResearchTime`, `StorageCap`, `RailRecoil`, `RailReload`; `SalvageRecovery`. A repeating node marks or opens nothing.
 - `ResearchNode` effect `ResearchTier(T)` marks the first node of a research band. Lint: a marker needs only lower bands, and every other node of its band needs it.
 - `ResearchNode` effect `UnlockSectionWith(section, with)` opens a section once `with` is also held, in either order. Lint refuses a `with` that is unknown, the node or one it needs.
@@ -200,7 +199,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull pane, open world: Remove takes a lost section out of your design, docked or not, no refund. Refused while an SOS, a lost mount or your last thruster, controller or port needs it.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
-- Hull Catalogue lists only parts you have researched. Place needs your blueprint and a Refit up to its tier: the lower of your research tier and the station's, or yours at a station you own.
+- Hull Catalogue lists only parts you have researched. Place needs your blueprint and a Refit up to its tier: the station's tier, or your research tier at a station you own.
 - Hull Catalogue card: Ready, Buy, Queued, Craft or Unavailable, with one slot for Place or Craft. Buy tags bought parts and lists Raw. Craft queues only missing parts; In progress below.
 - Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station, Hire and Place are a dark key with a green legend and rim. Before, a glowing green face made the label hard to read.

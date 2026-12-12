@@ -263,7 +263,7 @@ nineteen item kinds:
         inputs: [("SalvagedParts", 1)],
         output: ("my_mod/survey_core", 1),
         duration_secs: 12.0,
-        site: Ship(station_fee_cr: 2),
+        station_fee_cr: 2,
         tier: T1,
     )),
     Consumable((
@@ -345,7 +345,7 @@ Recipe((
     inputs: [("IronOre", 2)],
     output: ("IronPlate", 1),
     duration_secs: 6.0,
-    site: Ship(station_fee_cr: 2),
+    station_fee_cr: 2,
     tier: T1,
 )),
 ```
@@ -356,8 +356,8 @@ Recipe((
 | `inputs` | `(item, count)` pairs one batch takes, in the order the pane shows them |
 | `output` | the `(item, count)` one batch makes |
 | `duration_secs` | game seconds one batch runs |
-| `site` | `Ship(station_fee_cr: n)`: runs on board, anywhere and in flight too, with no fee, while no [node](#research-nodes) opens it or the player holds the node that does; else it runs as a `T1` `Station` recipe and pays `n` credits a batch. `Station(fee_cr: n)`: runs only docked at a living station whose tier, from its `advancement`, is at least the recipe's `tier`, or whose `research` [nodes](#research-nodes) open the recipe (at a station the player owns, the player's research too), and pays it `n` credits a batch |
-| `tier` | `T1`, `T2` or `T3`: the recipe's band, which a Craft list row shows on hover. The node that opens a `Station` recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft list lists only the recipes that run where the ship is: a `Station` recipe above the docked station's tier is not listed unless research opens it there. A `Ship` recipe is `T1` |
+| `station_fee_cr` | credits a batch the recipe pays a station that crafts it for the player. It runs on board, anywhere and in flight too, with no fee, while no [node](#research-nodes) opens it or the player holds the node that does, docked or not. Else it runs only docked at a living station whose tier, from its `advancement`, is at least the recipe's `tier`, or whose `research` [nodes](#research-nodes) open the recipe, and pays this fee. A station the player owns takes no fee |
+| `tier` | `T1`, `T2` or `T3`: the recipe's band, which a Craft list row shows on hover. The node that opens a recipe generates no lower than the tier's floor: 0, 0.25 or 0.5. The Craft list lists only the recipes that run where the ship is: a recipe the player cannot run on board and that is above the docked station's tier is not listed unless the station's research opens it there |
 
 Lint, then load, refuse a recipe that:
 
@@ -369,20 +369,19 @@ Lint, then load, refuse a recipe that:
   Craft can queue the craft of an input it lacks. Replace the other recipe by
   its id instead;
 - runs `0` seconds, a negative time, or a time that is not finite;
-- costs less than its output sells for: the inputs at their `ask_cr` plus the
-  fee must be at least the output's `bid_cr`, each price as the share of its
+- costs less than its output sells for: the inputs at their `ask_cr` must be
+  at least the output's `bid_cr`, as a recipe may run on board with no fee, each price as the share of its
   `lot`. Otherwise a player buys the inputs, crafts and sells at a profit
   from reference prices alone. A `CraftOnly` output has no bid, so this rule
   does not judge it;
 - takes a `CraftOnly` item as an input;
 - makes an output heavier than its inputs, so a batch always fits the cargo;
-- is a `Ship` recipe above `T1`;
 - has a tier below the tier of the recipe that makes one of its inputs, so a
   station that crafts a recipe can craft its whole chain. The base steel is
   `T2`, so armor plate, torpedoes and rail slugs, which take it, are `T2` or
   more;
-- is a `Station` recipe whose tier floor is below the lowest `advancement` of
-  a section that reloads its output from the cargo. A station that cannot
+- has a tier floor below the lowest `advancement` of a
+  section that reloads its output from the cargo. A station that cannot
   build a railgun must not make rail slugs: the base rail slug is `T3`, with
   the railgun lance at 0.5.
 
@@ -420,9 +419,9 @@ item that is not `Research`, a pack no recipe makes, a pack whose `tier`
 differs from its recipe's tier, and a `Research` item with no research
 pack. Two mods define one research pack only along a dependency chain, as an
 item; the mod that depends on the other replaces the whole entry.
-The base game ships three: `ResearchPack` (T1, a ship recipe),
-`AdvancedResearchPack` (T2) and `ExpertResearchPack` (T3, both station
-recipes). See [Research for mods](../research/) for the whole rule set.
+The base game ships three: `ResearchPack` (T1, opened by no node),
+`AdvancedResearchPack` (T2) and `ExpertResearchPack` (T3, each opened by its
+band marker). See [Research for mods](../research/) for the whole rule set.
 
 ### Research nodes
 
@@ -459,7 +458,7 @@ ResearchNode((
 | `needs` | the nodes it needs: known ids, no repeats, no cycle. Empty only at the one root, `base/t1_core` |
 | `units`, `unit_secs` | how many units it takes and the game seconds of one. Above 0; 0 only at the root |
 | `packs` | the research packs one unit spends, by pack item. Each a known research pack of at most the node's tier, each count above 0. Empty only at the root |
-| `effects` | at least one: `ResearchTier(T2)` or `ResearchTier(T3)`, which marks the first node of a research band and opens nothing (one node marks each band, the root marks `T1`, and a marker needs only lower bands), `UnlockRecipe(id)` of a `Ship` recipe, which the player's ship then crafts on board with no fee, or of a `Station` recipe above `T1`, which every station the player owns then crafts, `UnlockSection(id)`, `UnlockSectionWith(section: id, with: node)`, which opens the section once the holder also holds `with`, in either order, `Bonus(stat: .., percent: ..)` of `CraftTime`, `AmmoTime`, `ResearchTime`, `StorageCap`, `RailRecoil` or `RailReload`, `Approach(stat: .., percent: ..)` of any of these but `StorageCap`, or `SalvageRecovery(percent: ..)`, which a wreck Strip pays. Rules: [Effects](../research/#effects) |
+| `effects` | at least one: `ResearchTier(T2)` or `ResearchTier(T3)`, which marks the first node of a research band and opens nothing (one node marks each band, the root marks `T1`, and a marker needs only lower bands), `UnlockRecipe(id)` of a recipe, which the player's ships then craft on board with no fee, a station that holds the node crafts above its tier, and every station the player owns then crafts, `UnlockSection(id)`, `UnlockSectionWith(section: id, with: node)`, which opens the section once the holder also holds `with`, in either order, `Bonus(stat: .., percent: ..)` of `CraftTime`, `AmmoTime`, `ResearchTime`, `StorageCap`, `RailRecoil` or `RailReload`, `Approach(stat: .., percent: ..)` of any of these but `StorageCap`, or `SalvageRecovery(percent: ..)`, which a wreck Strip pays. Rules: [Effects](../research/#effects) |
 | `repeats` | whether the player may research it again once done; each level takes 5 units more. See [Repeating nodes](../research/#repeating-nodes) |
 | `generation` | `Always(threshold: ..)`: every generated station at or above the threshold holds it. `Drawn(threshold: ..)`: a seeded half of them do. The threshold is in [0, 1], at least each need's, each opened section's advancement and each opened recipe's tier floor |
 

@@ -375,7 +375,7 @@ pub struct StationDesign {
     /// civilization generates at its advancement.
     pub research: Vec<ResearchNodeDesignId>,
     /// The station's advancement, in `[0, 1]`: what generation, the credit
-    /// refill and its craft tier read. It crafts every station recipe whose
+    /// refill and its craft tier read. It crafts every recipe whose
     /// tier floor this reaches, and the ones above that its `research`
     /// opens. A generated station writes its civilization's advancement.
     pub advancement: f32,

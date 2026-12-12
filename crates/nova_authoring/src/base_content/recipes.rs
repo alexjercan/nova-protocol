@@ -4,10 +4,11 @@
 //! `content gen` serializes this builder into
 //! `assets/base/recipes/base.content.ron`. A ship or a station refines and
 //! combines ore into materials; a ship assembles materials into parts and
-//! field supply. Ship recipes run on every player hull, anywhere, and are
-//! T1; station recipes run docked at a living station whose
-//! advancement reaches the recipe's tier, for a fee per batch. A recipe's
-//! tier is never below an input recipe's tier, and a station recipe of ammo
+//! field supply. A recipe runs on every player hull, anywhere, when no
+//! research node opens it or the player holds the node that does; else it
+//! runs docked at a living station whose advancement reaches the recipe's
+//! tier, or whose research opens it, for its tier's fee per batch. A
+//! recipe's tier is never below an input recipe's tier, and a recipe of ammo
 //! sits at or above the lowest section that fires it (`recipe_floor_fault`),
 //! so rail slugs are T3 with the railgun lance.
 //!
@@ -23,7 +24,7 @@
 //! most its inputs, so it always fits the hold they leave.
 
 use nova_gameplay::prelude::{
-    CraftSiteType, CraftTierType, ItemDesignId, ItemRoleType, RecipeDesign, RecipeDesignId,
+    CraftTierType, ItemDesignId, ItemRoleType, RecipeDesign, RecipeDesignId,
 };
 
 use super::items::{
@@ -32,11 +33,11 @@ use super::items::{
     RESEARCH_PACK, SILICON, STEEL, WATER,
 };
 
-/// The fee per batch of a T1 station recipe.
+/// The station fee per batch of a T1 recipe.
 const T1_FEE_CR: u32 = 2;
-/// The fee per batch of a T2 station recipe.
+/// The station fee per batch of a T2 recipe.
 const T2_FEE_CR: u32 = 8;
-/// The fee per batch of a T3 station recipe.
+/// The station fee per batch of a T3 recipe.
 const T3_FEE_CR: u32 = 20;
 
 /// The base game's recipes, in tree order: refined, combined, the parts,
@@ -50,7 +51,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
                   inputs: &[(&str, u32)],
                   output: (&str, u32),
                   duration_secs: f32,
-                  site: CraftSiteType,
                   tier: CraftTierType| RecipeDesign {
         id: RecipeDesignId::from(id),
         inputs: inputs
@@ -59,15 +59,13 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             .collect(),
         output: (ItemDesignId::from(output.0), output.1),
         duration_secs,
-        site,
+        station_fee_cr: match tier {
+            T1 => T1_FEE_CR,
+            T2 => T2_FEE_CR,
+            T3 => T3_FEE_CR,
+        },
         tier,
     };
-    // A ship recipe run at a station, without the node that opens it on
-    // board, pays the T1 fee.
-    let ship = CraftSiteType::Ship {
-        station_fee_cr: T1_FEE_CR,
-    };
-    let station = |fee_cr| CraftSiteType::Station { fee_cr };
     vec![
         // Refined: one input.
         recipe(
@@ -75,7 +73,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(IronOre.id(), 2)],
             (IRON_PLATE, 1),
             6.0,
-            ship,
             T1,
         ),
         recipe(
@@ -83,24 +80,15 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(CarbonOre.id(), 2)],
             (GRAPHITE, 1),
             6.0,
-            ship,
             T1,
         ),
-        recipe(
-            "base/water",
-            &[(WaterIce.id(), 1)],
-            (WATER, 1),
-            4.0,
-            ship,
-            T1,
-        ),
+        recipe("base/water", &[(WaterIce.id(), 1)], (WATER, 1), 4.0, T1),
         // Combined: stone enters only here.
         recipe(
             "base/ceramic",
             &[(StoneOre.id(), 2), (WATER, 1)],
             (CERAMIC, 1),
             8.0,
-            ship,
             T1,
         ),
         recipe(
@@ -108,7 +96,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(StoneOre.id(), 2), (GRAPHITE, 1)],
             (SILICON, 1),
             8.0,
-            ship,
             T1,
         ),
         recipe(
@@ -116,7 +103,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(IRON_PLATE, 2), (GRAPHITE, 1)],
             (STEEL, 1),
             12.0,
-            station(T2_FEE_CR),
             T2,
         ),
         recipe(
@@ -124,17 +110,15 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(GRAPHITE, 3)],
             (CARBON_FIBRE, 1),
             16.0,
-            station(T3_FEE_CR),
             T3,
         ),
         // The parts a ship assembles anywhere from carried materials.
-        recipe("base/frame", &[(IRON_PLATE, 2)], (FRAME, 1), 8.0, ship, T1),
+        recipe("base/frame", &[(IRON_PLATE, 2)], (FRAME, 1), 8.0, T1),
         recipe(
             "base/panel",
             &[(IRON_PLATE, 1), (CERAMIC, 1)],
             (PANEL, 1),
             8.0,
-            ship,
             T1,
         ),
         recipe(
@@ -142,7 +126,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(IRON_PLATE, 2), (GRAPHITE, 1)],
             (MECHANISM, 1),
             10.0,
-            ship,
             T1,
         ),
         recipe(
@@ -150,7 +133,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(SILICON, 1), (IRON_PLATE, 1)],
             (CIRCUIT, 1),
             10.0,
-            ship,
             T1,
         ),
         recipe(
@@ -158,7 +140,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(CERAMIC, 2), (GRAPHITE, 1)],
             (NOZZLE, 1),
             10.0,
-            ship,
             T1,
         ),
         recipe(
@@ -166,7 +147,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(GRAPHITE, 2), (CERAMIC, 1)],
             (CAPACITOR, 1),
             10.0,
-            ship,
             T1,
         ),
         // The tier marks, station-made.
@@ -175,7 +155,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(STEEL, 1), (CERAMIC, 1)],
             (ARMOR_PLATE, 1),
             15.0,
-            station(T2_FEE_CR),
             T2,
         ),
         recipe(
@@ -183,7 +162,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(CARBON_FIBRE, 2), (STEEL, 1)],
             (COMPOSITE, 1),
             20.0,
-            station(T3_FEE_CR),
             T3,
         ),
         // Field supply: plates, rounds, kits and medkits from carried
@@ -194,7 +172,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(IRON_PLATE, 1)],
             (HullPlate.id(), 1),
             4.0,
-            ship,
             T1,
         ),
         recipe(
@@ -202,7 +179,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(IRON_PLATE, 1), (GRAPHITE, 1)],
             (PdcRound.id(), 150),
             8.0,
-            ship,
             T1,
         ),
         recipe(
@@ -210,7 +186,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(HullPlate.id(), 2), (PANEL, 1)],
             (REPAIR_KIT, 1),
             12.0,
-            ship,
             T1,
         ),
         recipe(
@@ -218,7 +193,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(WATER, 2), (GRAPHITE, 1)],
             (Medkit.id(), 1),
             8.0,
-            ship,
             T1,
         ),
         // The deliberate, expensive ammo stays station-made: torpedoes need
@@ -228,7 +202,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(STEEL, 2), (NOZZLE, 1), (CIRCUIT, 1), (MECHANISM, 1)],
             (Torpedo.id(), 1),
             30.0,
-            station(T2_FEE_CR),
             T2,
         ),
         recipe(
@@ -236,7 +209,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(STEEL, 1)],
             (RailSlug.id(), 2),
             10.0,
-            station(T3_FEE_CR),
             T3,
         ),
         // Research packs: one per tier, each at the tier of its dearest
@@ -246,7 +218,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(IRON_PLATE, 1), (CERAMIC, 1), (SILICON, 1)],
             (RESEARCH_PACK, 1),
             12.0,
-            ship,
             T1,
         ),
         recipe(
@@ -254,7 +225,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(STEEL, 1), (CIRCUIT, 1), (PANEL, 1)],
             (ADVANCED_RESEARCH_PACK, 1),
             20.0,
-            station(T2_FEE_CR),
             T2,
         ),
         recipe(
@@ -262,7 +232,6 @@ pub(crate) fn recipe_catalog() -> Vec<RecipeDesign> {
             &[(COMPOSITE, 1), (CIRCUIT, 1), (CAPACITOR, 1)],
             (EXPERT_RESEARCH_PACK, 1),
             30.0,
-            station(T3_FEE_CR),
             T3,
         ),
     ]

@@ -268,9 +268,9 @@ against the merged item catalog by `item_pack_faults`
 recipe, the pack that last priced an item until a recipe pays, and the pack
 of a second recipe for an output another recipe makes
 (`recipe_output_faults`). Every recipe carries a `CraftTierType` (`T1` to
-`T3`, floors 0, 0.25 and 0.5): `recipe_shape_faults` refuses a `Ship` recipe
-above `T1` or one that takes a `Raw` item, `recipe_tier_faults` a recipe below
-the tier of an input's recipe, `recipe_floor_fault` a station ammo recipe
+`T3`, floors 0, 0.25 and 0.5) and a `station_fee_cr`; no recipe is
+station-only. `recipe_tier_faults` refuses a recipe below
+the tier of an input's recipe, `recipe_floor_fault` an ammo recipe
 below the lowest section that fires it, and `research_tree_faults` a
 research node whose threshold is below the floor of a recipe it opens or the
 advancement of a section it opens. The two-sided
@@ -283,17 +283,19 @@ input out at Craft, pays the fees and the buys to the docked partner, and
 pushes the steps onto the `ShipCraftQueue`
 (`nova_ship/src/sections/craft_job.rs`) on the ship root. An input no stock
 covers is made by the one recipe that outputs it where the ship is
-(`RecipeDesign::mode_at`: `Ship` mode for a ship recipe in
+(`RecipeDesign::mode_at`: `Ship` mode first, docked too, for a recipe in
 `ship_recipes`, the ones no node opens and the ones a node the player
-holds opens; else `Station` mode where `RecipeDesign::runs_at` passes, the
+holds opens, at any tier; else `Station` mode where `RecipeDesign::runs_at` passes, the
 docked station's tier, from its `StationAdvancement`, at least the
 recipe's, or a node of its own opening the recipe, read through
 `CraftStationAt::new` with no grant. The player's `PlayerResearch` adds no
 recipe here, even at a station the player owns: only owned-station
 Production (`make_fault` and the Production rows) passes it as the grant. A
-ship recipe in `Station` mode pays its
-`station_fee_cr`. Each step keeps its `CraftModeType`; a `Ship` step whose
-recipe leaves `ship_recipes` waits, and Load refuses one), one step per recipe in the chain, child steps
+recipe in `Station` mode pays its `station_fee_cr` (`RecipeDesign::fee_in`),
+none at a station the player owns. Each step keeps its `CraftModeType`; a
+`Ship` step whose recipe leaves `ship_recipes` waits, and Load refuses one,
+while a `Station` step of a recipe the player now holds still waits for a
+station), one step per recipe in the chain, child steps
 first; the queue holds any number of steps. `advance_ship_craft_queues` (`CraftJobSystems`, after
 `RepairJobSystems`, `Update`) runs only the front step on `Time<Virtual>`,
 so the TAB interface holds it. A step turns its held inputs into output per
@@ -792,8 +794,8 @@ a section's part preparation share one gate, `SectionFitting`
 included), each with its section tier (`GameResearchTree::section_tier`: the
 opening node's `tier`, the higher of the two for `UnlockSectionWith`; Dart is
 T3 although its authored `advancement` is T2), and the site's fitting tier:
-`PlayerResearch::tier` (the highest `ResearchTier` marker held) at an owned
-site, else the lower of that and the station's native tier
+`PlayerResearch::tier` (the highest `ResearchTier` marker held) alone at an
+owned site, else the station's native tier alone
 (`CraftTierType::at_advancement`). `plan_section_add` refuses
 `Blueprint(NotResearched)` (`NO BLUEPRINT`) or `Blueprint(AboveTier)`
 (`NEEDS T2 REFIT`) after the Refit check and before `NoDrive`. A Catalogue
@@ -932,7 +934,7 @@ owned station keeps its name when it dies. The price goes to the
 civilization, so the station keeps its balance and stock. An owned
 station admits the player whatever the player's side (see "Who lets a dock
 in"), and its cargo is the player's: a trade with it is free on both sides
-(`TradePriceType::Owned` in `plan_item_trade`) and a station recipe crafted
+(`TradePriceType::Owned` in `plan_item_trade`) and a `Station` step crafted
 there pays no fee (`CraftStationAt::owned`); storage withdraw was already
 free. Rebuild and Refit there still price at ask. Its credits and its
 production slots are the station's books (`StationLedgers` in `nova_world_base::station_ledger`):

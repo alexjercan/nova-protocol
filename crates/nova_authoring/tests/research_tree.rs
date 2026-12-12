@@ -11,7 +11,7 @@ use nova_authoring::{
 };
 use nova_gameplay::prelude::{
     research_queue_adds, research_queue_cancel, research_queue_fault, research_queue_move,
-    CivilizationId, CraftSiteType, CraftStationAt, CraftTierType, GameResearchTree, PlayerResearch,
+    CivilizationId, CraftStationAt, CraftTierType, GameResearchTree, PlayerResearch,
     RecipeDesignId, ResearchMoveType, ResearchNodeDesignId, StationAdvancement, StationResearch,
 };
 use nova_world_base::prelude::ShipPartSnapshot;
@@ -98,7 +98,7 @@ fn a_generated_station_holds_the_band_markers_its_advancement_reaches() {
 }
 
 /// At every advancement, a generated base station crafts exactly the
-/// station recipes whose tier floor that advancement reaches, drawn branch
+/// recipes whose tier floor that advancement reaches, drawn branch
 /// or not, and its tier chip reads the highest tier whose floor it reaches.
 #[test]
 fn a_generated_station_crafts_the_recipes_its_tier_floors_allow() {
@@ -121,9 +121,6 @@ fn a_generated_station_crafts_the_recipes_its_tier_floors_allow() {
                 None,
             );
             for recipe in &recipes {
-                let CraftSiteType::Station { .. } = recipe.site else {
-                    continue;
-                };
                 assert_eq!(
                     recipe.runs_at(&station),
                     recipe.tier.floor() <= advancement,

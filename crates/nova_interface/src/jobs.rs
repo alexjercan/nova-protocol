@@ -12,7 +12,7 @@
 //!   Job, Time left (bar and minutes), Reward.
 //! - Assigned: every held job. Columns: Type, Job (its `JOB-n` and title),
 //!   Progress, Reward. Progress is the `have / need` bar, its count red
-//!   while short and its hover where to get the item (a ship recipe, a
+//!   while short and its hover where to get the item (a recipe on board, a
 //!   charted station's stock); a `Done` chip once only the hand-in is left
 //!   ([`Jobs::is_ready`]), docked or not.
 //! - Goal: headed by the goal's title, the start role's goal steps in chain
@@ -763,7 +763,7 @@ pub(crate) fn discard_hint(cost_cr: u32) -> String {
 const SOURCES_MAX: usize = 4;
 
 /// Where a short `item` comes from, one line each: each recipe in `aboard`,
-/// the ship recipes the player's research runs on board, that makes it,
+/// the recipes the player's research runs on board, that makes it,
 /// with the units the hold and the balance cover now (`Craft on your ship:
 /// 4 max`), then each charted station whose last seen stock holds it, with
 /// the units it had (`Vell Yard sells 12`).

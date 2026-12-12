@@ -271,8 +271,8 @@
     // `tier` band (T1, T2, T3), the nodes it `needs` (known ids, no cycle),
     // `units` above 0 of `unit_secs` game seconds each, the research `packs`
     // one unit spends (none above its tier), at least one effect
-    // (`UnlockSection`, `UnlockRecipe` of a Station recipe above T1, which
-    // every station the player owns then makes in Production,
+    // (`UnlockSection`, `UnlockRecipe`, which the player's ships then craft
+    // on board and every station the player owns makes in Production,
     // `ResearchTier`, which marks
     // the first node of a band, `Bonus`) and
     // its `generation`: `Always(threshold: ..)` joins every generated
@@ -966,17 +966,18 @@
     // "base/pdc_round" replaces that recipe whole. Every field is required.
     // `inputs` lists each item a batch takes once, in the order the view shows
     // them; the output is not an input. `duration_secs` is the game seconds a
-    // batch runs, above 0. `site: Ship(station_fee_cr: n)` runs on board,
-    // anywhere, in flight too, for no fee, unless a research node opens it:
-    // then only once the player holds that node. Without the node it runs at
-    // a living station for n cr a batch. `site: Station(fee_cr: n)` runs only
-    // docked at a living station and pays it n cr a batch. `tier` is T1, T2 or T3: a
-    // station crafts the recipe only when its advancement reaches 0, 0.25 or
-    // 0.5. A Ship recipe is T1 and may take Raw items. Lint refuses a recipe whose inputs at ask plus the fee cost
-    // less than its output sells for at bid, whose output weighs more than
-    // its inputs, whose tier is below the tier of an input's recipe, or
-    // whose Station tier is below the lowest advancement of a section that
-    // reloads its output (rail slugs are T3, with the railgun's 0.5).
+    // batch runs, above 0. No recipe is station-only. It runs on board,
+    // anywhere, in flight and docked too, for no fee, unless a research node
+    // opens it: then only once the player holds that node. Else it runs
+    // docked at a living station whose tier reaches the recipe's `tier` or
+    // whose research opens it, and pays it `station_fee_cr` a batch, none at
+    // a station the player owns. `tier` is T1, T2 or T3: a station crafts the
+    // recipe with no node only when its advancement reaches 0, 0.25 or 0.5.
+    // Lint refuses a recipe whose inputs at ask cost less than its output
+    // sells for at bid, whose output weighs more than its inputs, whose tier
+    // is below the tier of an input's recipe, or whose tier is below the
+    // lowest advancement of a section that reloads its output (rail slugs are
+    // T3, with the railgun's 0.5).
     Recipe((
         id: "example/survey_core",
         inputs: [
@@ -984,7 +985,7 @@
         ],
         output: ("example_survey_core", 1),
         duration_secs: 12.0,
-        site: Ship(station_fee_cr: 2),
+        station_fee_cr: 2,
         tier: T1,
     )),
     // -- 6. ONE-SECTOR GENERATED WORLD --------------------------------------
@@ -1688,16 +1689,16 @@
     // computer and plating, NO thruster (lint refuses one), authored once and
     // spawned by id with `kind: Station((design: Prototype("example_outpost"),
     // ..))`. `design` holds the station, and every field is required.
-    // Every living station trades, stores, rebuilds, refits, crafts the
-    // Station recipes and posts jobs; a station has no `services` field, and
+    // Every living station trades, stores, rebuilds, refits, crafts
+    // recipes and posts jobs; a station has no `services` field, and
     // lint refuses one. `research` lists the research
     // nodes the station holds: known ids, each once, the root
     // `base/t1_core` among them, and every node a held one needs. The
     // sections those nodes open are what it rebuilds. The player places a
     // section by the player's own research, not the station's.
     // `advancement`
-    // is in [0, 1]: it runs a Station recipe only when it reaches the floor
-    // of the recipe's tier (T1 0, T2 0.25, T3 0.5). `storage_cap_g`
+    // is in [0, 1]: with no node it runs a recipe only when it reaches the
+    // floor of the recipe's tier (T1 0, T2 0.25, T3 0.5). `storage_cap_g`
     // is above zero. `stock` seeds the hull's
     // own cargo (four plates here = 400 kg) and `credits` is what it trades
     // with. `kept_port` names the hull's docking section the station keeps

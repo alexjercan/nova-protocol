@@ -321,8 +321,9 @@ Buy and down for a Sell; a Sell whose share rounds to 0 cr is refused. A
 lot of 1 prices each item, like every item but the PDC round.
 
 Base also ships seven `Material` items and eight `Parts` items. A ship
-refines or combines five of the `Material` items from ore; `Steel` and
-`CarbonFibre` are station recipes. A ship assembles most `Parts`
+refines or combines five of the `Material` items from ore with no research;
+the player's ship makes the rest once a node opens their recipe, else a
+station of the recipe's tier does. A ship assembles the `Parts`
 from materials, and section build recipes spend them (see
 [Build recipe](../sections/#build-recipe)). They are not role ids: a mod may
 replace or skip them, and its own recipes may name its own items. Every one
@@ -331,21 +332,21 @@ see [Recipes](../mod-files/#recipes) for the format.
 
 | Item | Mass | Category | Ask | Bid | Made by |
 | --- | --- | --- | --- | --- | --- |
-| `IronPlate` | 16 kg | Material | 40 | 30 | 2 `IronOre`, Station T1 |
-| `Graphite` | 16 kg | Material | 20 | 15 | 2 `CarbonOre`, Station T1 |
-| `Water` | 10 kg | Material | 15 | 11 | 1 `WaterIce`, Station T1 |
-| `Ceramic` | 20 kg | Material | 28 | 21 | 2 `StoneOre`, 1 `Water`, Station T1 |
-| `Silicon` | 12 kg | Material | 35 | 26 | 2 `StoneOre`, 1 `Graphite`, Station T1 |
-| `Steel` | 40 kg | Material | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, Station T2 |
-| `CarbonFibre` | 20 kg | Material | 75 | 56 | 3 `Graphite`, Station T3 |
-| `Frame` | 30 kg | Parts | 100 | 75 | 2 `IronPlate`, Ship |
-| `Panel` | 30 kg | Parts | 84 | 63 | 1 `IronPlate`, 1 `Ceramic`, Ship |
-| `Mechanism` | 40 kg | Parts | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, Ship |
-| `Circuit` | 10 kg | Parts | 94 | 70 | 1 `Silicon`, 1 `IronPlate`, Ship |
-| `Nozzle` | 50 kg | Parts | 95 | 71 | 2 `Ceramic`, 1 `Graphite`, Ship |
-| `Capacitor` | 40 kg | Parts | 84 | 63 | 2 `Graphite`, 1 `Ceramic`, Ship |
-| `ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `Steel`, 1 `Ceramic`, Station T2 |
-| `Composite` | 60 kg | Parts | 342 | 256 | 2 `CarbonFibre`, 1 `Steel`, Station T3 |
+| `IronPlate` | 16 kg | Material | 40 | 30 | 2 `IronOre`, T1 |
+| `Graphite` | 16 kg | Material | 20 | 15 | 2 `CarbonOre`, T1 |
+| `Water` | 10 kg | Material | 15 | 11 | 1 `WaterIce`, T1 |
+| `Ceramic` | 20 kg | Material | 28 | 21 | 2 `StoneOre`, 1 `Water`, T1 |
+| `Silicon` | 12 kg | Material | 35 | 26 | 2 `StoneOre`, 1 `Graphite`, T1 |
+| `Steel` | 40 kg | Material | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, T2 |
+| `CarbonFibre` | 20 kg | Material | 75 | 56 | 3 `Graphite`, T3 |
+| `Frame` | 30 kg | Parts | 100 | 75 | 2 `IronPlate`, T1 |
+| `Panel` | 30 kg | Parts | 84 | 63 | 1 `IronPlate`, 1 `Ceramic`, T1 |
+| `Mechanism` | 40 kg | Parts | 124 | 93 | 2 `IronPlate`, 1 `Graphite`, T1 |
+| `Circuit` | 10 kg | Parts | 94 | 70 | 1 `Silicon`, 1 `IronPlate`, T1 |
+| `Nozzle` | 50 kg | Parts | 95 | 71 | 2 `Ceramic`, 1 `Graphite`, T1 |
+| `Capacitor` | 40 kg | Parts | 84 | 63 | 2 `Graphite`, 1 `Ceramic`, T1 |
+| `ArmorPlate` | 50 kg | Parts | 190 | 142 | 1 `Steel`, 1 `Ceramic`, T2 |
+| `Composite` | 60 kg | Parts | 342 | 256 | 2 `CarbonFibre`, 1 `Steel`, T3 |
 
 A generated station stocks the `Material` and `Parts` items whose recipe tier
 its advancement reaches, see [Craft](../stations/#craft).

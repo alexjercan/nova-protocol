@@ -3,8 +3,8 @@
 //!
 //! A [`ResearchNodeDesign`] is authored content keyed by its id. The merged
 //! nodes, in merge order, are the [`GameResearchTree`]: one root, a spine
-//! from T1 to T2 to T3, and branch nodes that open station recipes, sections
-//! and bonuses. [`research_tree_faults`] is the tree rule the merge and
+//! from T1 to T2 to T3, and branch nodes that open recipes, sections and
+//! bonuses. [`research_tree_faults`] is the tree rule the merge and
 //! content lint share. Each station root holds its own nodes as
 //! [`StationResearch`], world content: a generated station holds
 //! [`GameResearchTree::generated`]. The player researches once for the run
@@ -35,7 +35,7 @@ use bevy::prelude::*;
 
 use crate::{
     civilization::CivilizationId,
-    crafting::prelude::{CraftSiteType, CraftTierType, GameRecipes, RecipeDesignId},
+    crafting::prelude::{CraftTierType, GameRecipes, RecipeDesignId},
     hash::{Fnv32, SeedStream},
     inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId, ShipInventory},
 };
@@ -204,14 +204,13 @@ pub enum ResearchEffectType {
     /// marker. It opens nothing: a station's craft tier comes from its
     /// advancement ([`CraftTierType::at_advancement`]).
     ResearchTier(CraftTierType),
-    /// The station crafts a station recipe above T1. A station crafts every
-    /// station recipe at or below its tier with no such node, so the node
-    /// opens the recipe in the Production of an owned station below the
-    /// recipe's tier; the player's Craft there reads the station's own
-    /// nodes only. On a
-    /// ship recipe, the player's hulls run it on board once the player holds
-    /// the node ([`ship_recipes`](crate::crafting::prelude::ship_recipes));
-    /// a ship recipe no node opens runs on board from the start.
+    /// Opens a recipe. The player's hulls run it on board once the player
+    /// holds the node ([`ship_recipes`](crate::crafting::prelude::ship_recipes));
+    /// a recipe no node opens runs on board from the start. A station that
+    /// holds the node crafts it at any tier; a station crafts every recipe
+    /// at or below its tier with no node. In the Production of an owned
+    /// station the player's held node opens it too; the player's Craft at a
+    /// station reads the station's own nodes only.
     UnlockRecipe(RecipeDesignId),
     /// Opens a section by its prototype id. A station that holds the node
     /// builds it ([`StationBuilds`](crate::markers::prelude::StationBuilds)); the
@@ -501,7 +500,7 @@ impl GameResearchTree {
         })
     }
 
-    /// The recipes `set` opens: station recipes and gated ship recipes.
+    /// The recipes `set` opens.
     ///
     /// # Panics
     ///
@@ -1035,19 +1034,19 @@ impl PlayerResearch {
                 None => {
                     return Some(format!(
                         "keeps levels of the research node '{id}', which is not in the tree"
-                    ))
+                    ));
                 }
                 Some(node) if !node.repeats => {
-                    return Some(format!("keeps levels of '{id}', which does not repeat"))
+                    return Some(format!("keeps levels of '{id}', which does not repeat"));
                 }
                 Some(_) if !self.done.contains(id) => {
-                    return Some(format!("keeps levels of '{id}', which is not done"))
+                    return Some(format!("keeps levels of '{id}', which is not done"));
                 }
                 Some(_) if *levels == 0 => return Some(format!("keeps 0 levels of '{id}'")),
                 Some(node) if node.units_at(levels.saturating_add(1)).is_none() => {
                     return Some(format!(
                         "keeps {levels} levels of '{id}'; its level's units do not fit"
-                    ))
+                    ));
                 }
                 Some(_) => {}
             }
@@ -1074,21 +1073,21 @@ impl PlayerResearch {
                 None => {
                     return Some(format!(
                         "keeps units of the research node '{node}', which is not in the tree"
-                    ))
+                    ));
                 }
                 Some(design) if held.contains(node) && !self.researchable_again(node, design) => {
-                    return Some(format!("keeps units of '{node}', which it holds"))
+                    return Some(format!("keeps units of '{node}', which it holds"));
                 }
                 Some(_) => match self.next_units(tree, node) {
                     Some(next) if *units >= next => {
                         return Some(format!(
                             "keeps {units} units of '{node}', whose next level takes {next}"
-                        ))
+                        ));
                     }
                     None => {
                         return Some(format!(
                             "keeps units of '{node}'; its next level's units do not fit"
-                        ))
+                        ));
                     }
                     Some(_) => {}
                 },
@@ -1207,8 +1206,8 @@ pub struct SectionFitting {
     /// `tree.sections(&player.held())` in tree order, each with its section
     /// tier ([`GameResearchTree::section_tier`]).
     pub blueprints: Vec<(String, CraftTierType)>,
-    /// Owned site: the player tier. Public site: the lower of the player
-    /// tier and the station's native tier.
+    /// Owned site: the player tier alone. Public site: the station's native
+    /// tier alone.
     pub tier: CraftTierType,
 }
 
@@ -1235,10 +1234,9 @@ impl SectionFitting {
                 (section, tier)
             })
             .collect();
-        let tier = player.tier(tree);
         Self {
             blueprints,
-            tier: if owned { tier } else { tier.min(station) },
+            tier: if owned { player.tier(tree) } else { station },
         }
     }
 
@@ -1510,9 +1508,7 @@ impl ResearchFault {
 ///   opened by no node or by two, an unknown section opened;
 /// - a conditional section grant with an unknown node, with itself or with
 ///   a node it already needs;
-/// - a T1 station recipe opened by a node: every station crafts it with no
-///   node;
-/// - a recipe or a section whose station-made inputs or parts a station
+/// - a recipe or a section whose inputs or parts a station
 ///   that holds its node does not craft: one above the highest band the
 ///   node's closure marks that no node of the closure opens (for a
 ///   conditional grant, both nodes' closures);
@@ -1883,10 +1879,8 @@ pub fn research_tree_faults(
         }
     }
 
-    // Recipes. A station crafts every station recipe at or below its tier
-    // with no node, and every station is at least T1, so a node opens only
-    // a station recipe above T1: the player's research opens it in the
-    // Production of an owned station below its tier.
+    // Recipes. A node gates a recipe on board for the player, and opens it
+    // at a station below the recipe's tier.
     let mut recipe_openers: BTreeMap<&RecipeDesignId, Vec<&ResearchNodeDesignId>> = BTreeMap::new();
     for node in tree.iter() {
         for opened in node.recipes() {
@@ -1899,22 +1893,6 @@ pub fn research_tree_faults(
                     ),
                     &[&node.id],
                 ),
-                Some(recipe)
-                    if matches!(recipe.site, CraftSiteType::Station { .. })
-                        && recipe.tier == CraftTierType::T1 =>
-                {
-                    faults.push(ResearchFault {
-                        message: format!(
-                            "research node '{}' opens the T1 station recipe '{opened}', which \
-                             every station crafts at its tier; a node opens only a station \
-                             recipe above T1",
-                            node.id
-                        ),
-                        nodes: vec![node.id.clone()],
-                        section: None,
-                        recipe: Some(opened.clone()),
-                    });
-                }
                 Some(recipe) => {
                     recipe_openers.entry(opened).or_default().push(&node.id);
                     if node.generation.threshold() < recipe.tier.floor() {
@@ -1940,7 +1918,7 @@ pub fn research_tree_faults(
             push(
                 &mut faults,
                 format!(
-                    "the station recipe '{recipe}' is opened by {} research nodes; at most one \
+                    "the recipe '{recipe}' is opened by {} research nodes; at most one \
                      opens it",
                     openers.len()
                 ),
@@ -1948,31 +1926,28 @@ pub fn research_tree_faults(
             );
         }
     }
-    // The station recipes an item takes to make, through every recipe that
-    // makes it or one of its inputs.
+    // The recipes an item takes to make, through every recipe that makes it
+    // or one of its inputs.
     let makers: BTreeMap<&ItemDesignId, &crate::crafting::prelude::RecipeDesign> = recipes
         .iter()
         .map(|recipe| (recipe.output_item(), recipe))
         .collect();
-    let station_recipes_for =
-        |item: &ItemDesignId| -> Vec<&crate::crafting::prelude::RecipeDesign> {
-            let mut found = Vec::new();
-            let mut seen = BTreeSet::new();
-            let mut pending = vec![item];
-            while let Some(next) = pending.pop() {
-                if !seen.insert(next) {
-                    continue;
-                }
-                let Some(recipe) = makers.get(next) else {
-                    continue;
-                };
-                if matches!(recipe.site, CraftSiteType::Station { .. }) {
-                    found.push(*recipe);
-                }
-                pending.extend(recipe.inputs.iter().map(|(input, _)| input));
+    let recipes_for = |item: &ItemDesignId| -> Vec<&crate::crafting::prelude::RecipeDesign> {
+        let mut found = Vec::new();
+        let mut seen = BTreeSet::new();
+        let mut pending = vec![item];
+        while let Some(next) = pending.pop() {
+            if !seen.insert(next) {
+                continue;
             }
-            found
-        };
+            let Some(recipe) = makers.get(next) else {
+                continue;
+            };
+            found.push(*recipe);
+            pending.extend(recipe.inputs.iter().map(|(input, _)| input));
+        }
+        found
+    };
     // Whether every station that holds `closure`, whose highest marked band
     // is `tier`, crafts `recipe`: it is at or below the band, or a node of
     // the closure opens it.
@@ -1991,11 +1966,11 @@ pub fn research_tree_faults(
             let Some(recipe) = recipes.get(opened) else {
                 continue;
             };
-            if matches!(recipe.site, CraftSiteType::Ship { .. }) || recipe.tier <= node_tier {
+            if recipe.tier <= node_tier {
                 continue;
             }
             for (input, _) in &recipe.inputs {
-                for needed in station_recipes_for(input) {
+                for needed in recipes_for(input) {
                     if !crafts(&closure, node_tier, needed) {
                         faults.push(ResearchFault {
                             message: format!(
@@ -2080,7 +2055,7 @@ pub fn research_tree_faults(
                 });
             }
             for part in &section.parts {
-                for needed in station_recipes_for(part) {
+                for needed in recipes_for(part) {
                     if !crafts(&closure, node_tier, needed) {
                         faults.push(ResearchFault {
                             message: format!(
@@ -2698,7 +2673,7 @@ mod tests {
     }
 
     #[test]
-    fn a_public_refit_fits_a_blueprint_up_to_the_lower_of_player_and_station_tier() {
+    fn a_public_refit_fits_a_blueprint_up_to_the_station_tier_alone() {
         let tree = fitting_tree();
         let above = Err(SectionFitRefusalType::AboveTier {
             needs: CraftTierType::T2,
@@ -2720,12 +2695,17 @@ mod tests {
             Err(SectionFitRefusalType::NotResearched)
         );
 
-        // A T2 blueprint held without the T2 marker leaves the player at T1.
+        // A T2 blueprint held without the T2 marker leaves the player at T1;
+        // a public T2 station still fits it, and a public T1 one does not.
         player.done.remove(&ResearchNodeDesignId::from("t2"));
+        assert_eq!(player.tier(&tree), CraftTierType::T1);
         let low_player = SectionFitting::at(&tree, &player, CraftTierType::T2, false);
-        assert_eq!(low_player.tier, CraftTierType::T1);
+        assert_eq!(low_player.tier, CraftTierType::T2);
         assert_eq!(low_player.allows("pdc"), Ok(()));
-        assert_eq!(low_player.allows("heavy"), above);
+        assert_eq!(low_player.allows("heavy"), Ok(()));
+        let owned_low = SectionFitting::at(&tree, &player, CraftTierType::T3, true);
+        assert_eq!(owned_low.tier, CraftTierType::T1);
+        assert_eq!(owned_low.allows("heavy"), above);
     }
 
     #[test]

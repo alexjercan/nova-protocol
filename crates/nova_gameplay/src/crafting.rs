@@ -3,25 +3,23 @@
 //!
 //! A [`RecipeDesign`] is authored content keyed by a [`RecipeDesignId`]. It
 //! names the items one batch takes, the one stack it makes, the game
-//! seconds a batch runs, its site and its [`CraftTierType`]. Each step of a
-//! craft runs in one [`CraftModeType`] ([`RecipeDesign::mode_at`]):
+//! seconds a batch runs, its station fee and its [`CraftTierType`]. No
+//! recipe is station-only. Each step of a craft runs in one
+//! [`CraftModeType`] ([`RecipeDesign::mode_at`]), the ship first:
 //!
-//! - On the ship, free, on any player hull anywhere: a
-//!   [`CraftSiteType::Ship`] recipe that no research node opens, or one a
-//!   node the player holds opens ([`ship_recipes`]).
-//! - At the station, while the ship is docked at, or is, a living station
-//!   that crafts the recipe ([`RecipeDesign::runs_at`]): the recipe's tier
-//!   is at most the station's tier, or the station's own
-//!   [`StationResearch`] opens it. A station the player owns adds no
+//! - On the ship, free, on any player hull anywhere, docked or not: a
+//!   recipe that no research node opens, or one a node the player holds,
+//!   done or granted, opens ([`ship_recipes`]). Its tier does not gate it.
+//! - At the station, else, while the ship is docked at, or is, a living
+//!   station that crafts the recipe ([`RecipeDesign::runs_at`]): the
+//!   recipe's tier is at most the station's native tier, or the station's
+//!   own [`StationResearch`] opens it. A station the player owns adds no
 //!   [`PlayerResearch`] to a craft; only its Production does
-//!   ([`CraftStationAt::new`]). The station takes the recipe's station fee
-//!   per batch, none at a station the player owns
-//!   ([`CraftStationAt::owned`]) and none for a recipe the player's research
-//!   opens ([`CraftStationAt::researched`]), which the station must still
-//!   run. A ship recipe whose node the player does not hold runs here too,
-//!   for its `station_fee_cr`.
+//!   ([`CraftStationAt::new`]). The station takes the recipe's
+//!   `station_fee_cr` per batch, none at a station the player owns
+//!   ([`CraftStationAt::owned`]).
 //!
-//! A ship recipe is [`CraftTierType::T1`]. The mod merge publishes the effective
+//! The mod merge publishes the effective
 //! recipes as [`GameRecipes`]; [`recipe_faults`], [`recipe_floor_fault`]
 //! and [`recipe_tier_faults`] are the rules the merge and content lint
 //! share. Which station may build a section is the research tree's rule
@@ -58,8 +56,8 @@ pub mod prelude {
         craft_batches_max, plan_craft, plan_craft_short, plan_recipe_requirements, recipe_faults,
         recipe_floor_fault, recipe_making, recipe_output_faults, recipe_shape_faults,
         recipe_tier_faults, recipe_value_faults, ship_recipes, CraftModeType, CraftOffer,
-        CraftPlan, CraftPlanStep, CraftRefusalType, CraftSiteType, CraftStationAt, CraftStocks,
-        CraftTake, CraftTierType, GameRecipes, RecipeDesign, RecipeDesignId, RecipeRequirements,
+        CraftPlan, CraftPlanStep, CraftRefusalType, CraftStationAt, CraftStocks, CraftTake,
+        CraftTierType, GameRecipes, RecipeDesign, RecipeDesignId, RecipeRequirements,
         CRAFT_BATCHES_MAX,
     };
 }
@@ -96,8 +94,8 @@ impl From<&str> for RecipeDesignId {
 
 /// The tier of a recipe, a station or a research band: the chip the Craft
 /// view shows. A station's tier comes from its advancement
-/// ([`Self::at_advancement`]); it crafts every station recipe at or below
-/// it, and any station recipe research there opens
+/// ([`Self::at_advancement`]); it crafts every recipe at or below it, and
+/// any recipe research there opens
 /// ([`CraftStationAt::recipes`]). A recipe's tier
 /// is never below the tier of a recipe that makes one of its inputs
 /// ([`recipe_tier_faults`]), so a station that crafts a recipe can craft its
@@ -105,7 +103,7 @@ impl From<&str> for RecipeDesignId {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CraftTierType {
-    /// Every station, and every ship recipe.
+    /// Every station.
     T1,
     /// A station from advancement 0.25.
     T2,
@@ -153,74 +151,24 @@ impl fmt::Display for CraftTierType {
     }
 }
 
-/// Where a recipe runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub enum CraftSiteType {
-    /// On the ship itself, free, on every player hull, anywhere, docked or
-    /// not, once the player may ([`ship_recipes`]); else at a station like
-    /// a station recipe, for `station_fee_cr`. A ship recipe is
-    /// [`CraftTierType::T1`] ([`recipe_shape_faults`]).
-    Ship {
-        /// Credits a station takes per finished batch when the step runs
-        /// there ([`CraftModeType::Station`]).
-        station_fee_cr: u32,
-    },
-    /// Docked at a living station that crafts the recipe
-    /// ([`RecipeDesign::runs_at`]); the station takes `fee_cr` from the ship
-    /// per batch.
-    Station {
-        /// Credits the station takes per finished batch.
-        fee_cr: u32,
-    },
-}
-
-impl CraftSiteType {
-    /// The fee one batch run in `mode` pays: none on the ship, none where
-    /// the station waives it (`waived`, [`CraftStationAt::waives`]), else
-    /// the station fee.
-    pub fn fee_in(self, mode: CraftModeType, waived: bool) -> u32 {
-        match (mode, self) {
-            (CraftModeType::Ship, _) => 0,
-            (CraftModeType::Station, _) if waived => 0,
-            (
-                CraftModeType::Station,
-                Self::Ship {
-                    station_fee_cr: fee,
-                },
-            )
-            | (CraftModeType::Station, Self::Station { fee_cr: fee }) => fee,
-        }
-    }
-
-    /// The tag a tile and the focus card show: `SHIP` or `STATION`.
-    pub fn tag(self) -> &'static str {
-        match self {
-            Self::Ship { .. } => "SHIP",
-            Self::Station { .. } => "STATION",
-        }
-    }
-}
-
 /// How one queued step runs: the mode a craft picked
 /// ([`RecipeDesign::mode_at`]), saved with the step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CraftModeType {
-    /// On the ship, free: a [`CraftSiteType::Ship`] recipe in
-    /// [`ship_recipes`]. It runs only while the recipe stays there.
+    /// On the ship, free: a recipe in [`ship_recipes`]. It runs only while
+    /// the recipe stays there.
     Ship,
-    /// At the station: it runs only while the hull is docked at, or is, a
-    /// living station that [`RecipeDesign::runs_at`]. The fee left at
-    /// Craft.
+    /// At the station: a recipe not in [`ship_recipes`] when the craft
+    /// planned it. It runs only while the hull is docked at, or is, a living
+    /// station that [`RecipeDesign::runs_at`]. The fee left at Craft.
     Station,
 }
 
-/// The ship recipes of `recipes` a player hull runs on board with the
-/// research nodes `held`: each [`CraftSiteType::Ship`] recipe no node of
-/// `tree` opens, and each one a node in `held` opens. Research lint holds
-/// each ship recipe to one opener at most.
+/// The recipes of `recipes` a player hull runs on board with the research
+/// nodes `held`, the player's done and granted nodes: each recipe no node of
+/// `tree` opens, and each one a node in `held` opens, at any tier. Research
+/// lint holds each recipe to one opener at most.
 pub fn ship_recipes(
     recipes: &GameRecipes,
     tree: &GameResearchTree,
@@ -232,7 +180,6 @@ pub fn ship_recipes(
         .collect();
     recipes
         .iter()
-        .filter(|recipe| matches!(recipe.site, CraftSiteType::Ship { .. }))
         .filter(|recipe| {
             gated
                 .get(&recipe.id)
@@ -257,36 +204,48 @@ pub struct RecipeDesign {
     pub output: (ItemDesignId, u32),
     /// Game seconds one batch runs, finite and above zero.
     pub duration_secs: f32,
-    /// Where it runs.
-    pub site: CraftSiteType,
-    /// Its research band; a ship recipe is [`CraftTierType::T1`].
+    /// Credits a station takes per finished batch of a step that runs there
+    /// ([`CraftModeType::Station`]); none at a station the player owns.
+    pub station_fee_cr: u32,
+    /// Its research band: the lowest native station tier that crafts it
+    /// with no research node.
     pub tier: CraftTierType,
 }
 
 impl RecipeDesign {
     /// Whether the recipe runs at the living station `station`, the
     /// one the ship is docked at or is: at a station of its tier or above
-    /// with no research node, and at a station whose research opens it. A
-    /// ship recipe is T1, so every living station runs it.
+    /// with no research node, and at a station whose research opens it.
+    /// Every living station runs a T1 recipe.
     pub fn runs_at(&self, station: &CraftStationAt) -> bool {
         self.tier <= station.tier || station.recipes.contains(&self.id)
     }
 
     /// The mode a step of the recipe runs in: on the ship when `ship`, the
-    /// [`ship_recipes`] the player may run on board, holds it; else at
-    /// `station`, the living station the ship is docked at or is,
-    /// when it [`Self::runs_at`] there. `None` when it runs in neither.
+    /// [`ship_recipes`] the player may run on board, holds it, docked or
+    /// not; else at `station`, the living station the ship is docked at or
+    /// is, when it [`Self::runs_at`] there. `None` when it runs in neither.
     pub fn mode_at(
         &self,
         ship: &BTreeSet<RecipeDesignId>,
         station: Option<&CraftStationAt>,
     ) -> Option<CraftModeType> {
-        if matches!(self.site, CraftSiteType::Ship { .. }) && ship.contains(&self.id) {
+        if ship.contains(&self.id) {
             Some(CraftModeType::Ship)
         } else if station.is_some_and(|station| self.runs_at(station)) {
             Some(CraftModeType::Station)
         } else {
             None
+        }
+    }
+
+    /// The fee one batch run in `mode` pays: none on the ship, none at a
+    /// station the player owns (`owned`), else [`Self::station_fee_cr`].
+    pub fn fee_in(&self, mode: CraftModeType, owned: bool) -> u32 {
+        match mode {
+            CraftModeType::Ship => 0,
+            CraftModeType::Station if owned => 0,
+            CraftModeType::Station => self.station_fee_cr,
         }
     }
 
@@ -350,9 +309,8 @@ pub fn recipe_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<String> {
 /// The faults of `recipe` that the recipe alone causes, keyed in the
 /// message by the recipe id: an empty id, no inputs, an input count of
 /// zero, an input listed twice, an input that is the output, an unknown
-/// input or output item, an output count of zero, a duration that is not
-/// finite or not above zero, and a ship recipe above [`CraftTierType::T1`].
-/// The pack that defines the recipe owns them.
+/// input or output item, an output count of zero, and a duration that is
+/// not finite or not above zero. The pack that defines the recipe owns them.
 pub fn recipe_shape_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<String> {
     let id = &recipe.id;
     let mut faults = Vec::new();
@@ -395,24 +353,15 @@ pub fn recipe_shape_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<Stri
             recipe.duration_secs
         ));
     }
-    if matches!(recipe.site, CraftSiteType::Ship { .. }) && recipe.tier != CraftTierType::T1 {
-        faults.push(format!(
-            "the ship recipe '{id}' is {}; a ship recipe must be T1",
-            recipe.tier
-        ));
-    }
     faults
 }
 
-/// The fault of a station recipe whose tier floor is below `fired_from`:
-/// the lowest advancement among the sections that fire its output from the
+/// The fault of a recipe whose tier floor is below `fired_from`: the
+/// lowest advancement among the sections that fire its output from the
 /// hold, `None` when no section fires it. A station that could not build
-/// such a section must not make its ammo, so rail slugs need a station that
-/// builds railguns. `None` for a ship recipe, which has no floor.
+/// such a section must not make its ammo by its native tier, so rail slugs
+/// need a station that builds railguns.
 pub fn recipe_floor_fault(recipe: &RecipeDesign, fired_from: Option<f32>) -> Option<String> {
-    let CraftSiteType::Station { .. } = recipe.site else {
-        return None;
-    };
     let tier = fired_from?;
     let floor = recipe.tier.floor();
     (floor < tier).then(|| {
@@ -465,8 +414,9 @@ pub fn recipe_tier_faults<'a>(
 /// The faults of `recipe` that the market forms, prices and masses of its
 /// items cause: a craft-only input
 /// ([`ItemMarketType::CraftOnly`](crate::inventory::prelude::ItemMarketType)), which
-/// has no ask to price a batch by; a batch whose inputs at ask plus the fee
-/// are worth less than its output at bid (lot-exact), a rule a craft-only
+/// has no ask to price a batch by; a batch whose inputs at ask are worth
+/// less than its output at bid (lot-exact), with no fee, as every recipe
+/// may run free on board, a rule a craft-only
 /// output is exempt from, since no market buys it; and an output heavier
 /// than the inputs. Empty when an input or the output is no item in
 /// `items`. A pack that last set one of those items can cause them as well
@@ -501,20 +451,7 @@ pub fn recipe_value_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<Stri
         output_design.reference_price(),
         priced_inputs.len() == inputs.len(),
     ) {
-        if let Some(message) = price_fault(
-            id,
-            output_price,
-            output_count,
-            // A ship recipe runs free on board, the cheapest way it runs.
-            recipe.site.fee_in(
-                match recipe.site {
-                    CraftSiteType::Ship { .. } => CraftModeType::Ship,
-                    CraftSiteType::Station { .. } => CraftModeType::Station,
-                },
-                false,
-            ),
-            &priced_inputs,
-        ) {
+        if let Some(message) = price_fault(id, output_price, output_count, &priced_inputs) {
             faults.push(message);
         }
     }
@@ -533,7 +470,7 @@ pub fn recipe_value_faults(recipe: &RecipeDesign, items: &GameItems) -> Vec<Stri
 }
 
 /// The fault of a recipe that pays: its `inputs` (each with its count) at
-/// their reference ask plus `fee_cr` are worth less than `output_count` of
+/// their reference ask are worth less than `output_count` of
 /// `output` at its reference bid, so buying the inputs, crafting and
 /// selling the output would gain credits. `None` when a batch costs at
 /// least what it sells for.
@@ -544,7 +481,6 @@ fn price_fault(
     id: &RecipeDesignId,
     output: ItemPrice,
     output_count: u32,
-    fee_cr: u32,
     inputs: &[(ItemPrice, u32)],
 ) -> Option<String> {
     fn gcd(a: u128, b: u128) -> u128 {
@@ -571,14 +507,13 @@ fn price_fault(
         .map(|(input, count)| {
             u128::from(input.ask_cr) * u128::from(*count) * (scale / u128::from(input.lot))
         })
-        .sum::<u128>()
-        + u128::from(fee_cr) * scale;
+        .sum::<u128>();
     let earns =
         u128::from(output.bid_cr) * u128::from(output_count) * (scale / u128::from(output.lot));
     (cost < earns).then(|| {
         format!(
-            "the recipe '{id}' costs {} cr (its inputs at ask plus the {fee_cr} cr fee) and its \
-             output sells for {} cr at bid; a recipe must not cost less than its output sells for",
+            "the recipe '{id}' costs {} cr (its inputs at ask) and its output sells for {} cr at \
+             bid; a recipe must not cost less than its output sells for",
             cost as f64 / scale as f64,
             earns as f64 / scale as f64,
         )
@@ -593,9 +528,9 @@ pub enum CraftRefusalType {
     /// [`CRAFT_BATCHES_MAX`] batches.
     BadBatches,
     /// The recipe runs neither on the ship nor at the station
-    /// ([`RecipeDesign::mode_at`]): a station recipe, or a ship recipe whose
-    /// node the player does not hold, and the ship is not docked at a living
-    /// station that crafts the recipe. The view shows such a
+    /// ([`RecipeDesign::mode_at`]): a node the player does not hold opens
+    /// it, and the ship is not docked at a living station that crafts the
+    /// recipe. The view shows such a
     /// recipe dim, with Craft disabled.
     NotAtCraftStation,
     /// Neither the own stocks, nor a recipe that runs here, nor the docked
@@ -623,7 +558,8 @@ pub enum CraftRefusalType {
 /// The living station a ship is docked at, or the
 /// station the player controls, as a craft or Production reads it: its
 /// tier, the recipes research opens there and whether the player owns it
-/// ([`CraftStationAt::new`]).
+/// ([`CraftStationAt::new`]). Its native tier and its own research alone
+/// open a station-mode craft step.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CraftStationAt {
     /// The recipes the station's own [`StationResearch`] opens, plus those
@@ -631,17 +567,11 @@ pub struct CraftStationAt {
     /// [`Self::new`] is given a grant (owned-station Production).
     pub recipes: BTreeSet<RecipeDesignId>,
     /// Its native tier, from its [`StationAdvancement`], as the Craft list's
-    /// chip shows it. The station crafts every station recipe at or below
-    /// it; no research moves it.
+    /// chip shows it. The station crafts every recipe at or below it; no
+    /// research moves it.
     pub tier: CraftTierType,
     /// The player owns it: its recipes take no fee.
     pub owned: bool,
-    /// The recipes the player's held research opens
-    /// ([`PlayerResearch::held`]): a station-mode step of one takes no fee
-    /// here, though the station must still run it
-    /// ([`RecipeDesign::runs_at`]). [`Self::new`] leaves it empty; the
-    /// player's craft site fills it.
-    pub researched: BTreeSet<RecipeDesignId>,
 }
 
 impl CraftStationAt {
@@ -670,14 +600,7 @@ impl CraftStationAt {
             recipes,
             tier: CraftTierType::at_advancement(advancement.0),
             owned,
-            researched: BTreeSet::new(),
         }
-    }
-
-    /// The station takes no fee for a station-mode step of `recipe`: the
-    /// player owns it, or the player's research opens `recipe`.
-    pub fn waives(&self, recipe: &RecipeDesignId) -> bool {
-        self.owned || self.researched.contains(recipe)
     }
 }
 
@@ -695,7 +618,7 @@ pub struct CraftOffer {
 /// docked market and the balances.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CraftStocks {
-    /// The ship recipes the player's hull runs on board ([`ship_recipes`]).
+    /// The recipes the player's hull runs on board ([`ship_recipes`]).
     pub ship: BTreeSet<RecipeDesignId>,
     /// The living station the ship is docked at; `None` at none.
     pub station: Option<CraftStationAt>,
@@ -846,8 +769,8 @@ impl CraftPlanner<'_> {
             }
             children.extend(child);
         }
-        let waived = self.station.is_some_and(|at| at.waives(&recipe.id));
-        self.fee_cr += u64::from(recipe.site.fee_in(mode, waived)) * u64::from(batches);
+        let owned = self.station.is_some_and(|at| at.owned);
+        self.fee_cr += u64::from(recipe.fee_in(mode, owned)) * u64::from(batches);
         let index = self.steps.len();
         self.steps.push(SourcedStep {
             recipe: recipe.id.clone(),
@@ -1123,7 +1046,7 @@ pub struct RecipeRequirements {
     pub terminal: Vec<(ItemDesignId, u32)>,
 }
 
-/// The full requirements of `parts` with the ship recipes `ship` and the
+/// The full requirements of `parts` with the on-board recipes `ship` and the
 /// living station `station`, independent of what any hold, queue or market
 /// has: [`plan_craft_short`] of one ask per part [`recipe_making`] makes
 /// there, over empty stocks and no market. Refuses
@@ -1248,13 +1171,13 @@ pub fn recipe_output_faults<'a>(
 }
 
 /// The whole batches of `recipe` run in `mode` the hold `hold` and the
-/// balance `own_cr` cover, at most [`CRAFT_BATCHES_MAX`], with no fee where
-/// the station waives it (`waived`). Zero when one input or the fee is
+/// balance `own_cr` cover, at most [`CRAFT_BATCHES_MAX`], with no fee at a
+/// station the player owns (`owned`). Zero when one input or the fee is
 /// short.
 pub fn craft_batches_max(
     recipe: &RecipeDesign,
     mode: CraftModeType,
-    waived: bool,
+    owned: bool,
     hold: &ShipInventory,
     own_cr: u32,
 ) -> u32 {
@@ -1264,7 +1187,7 @@ pub fn craft_batches_max(
         .map(|(item, count)| hold.count(item) / (*count).max(1))
         .min()
         .unwrap_or(0);
-    let by_fee = match recipe.site.fee_in(mode, waived) {
+    let by_fee = match recipe.fee_in(mode, owned) {
         0 => u32::MAX,
         fee => own_cr / fee,
     };
@@ -1280,7 +1203,7 @@ mod tests {
         id: &str,
         inputs: &[(&str, u32)],
         output: (&str, u32),
-        site: CraftSiteType,
+        station_fee_cr: u32,
         tier: CraftTierType,
     ) -> RecipeDesign {
         RecipeDesign {
@@ -1291,7 +1214,7 @@ mod tests {
                 .collect(),
             output: (ItemDesignId::from(output.0), output.1),
             duration_secs: 8.0,
-            site,
+            station_fee_cr,
             tier,
         }
     }
@@ -1302,7 +1225,7 @@ mod tests {
             "base/pdc_round",
             &[("IronPlate", 1), ("Graphite", 1)],
             ("PdcRound", 150),
-            CraftSiteType::Ship { station_fee_cr: 2 },
+            2,
             CraftTierType::T1,
         )
     }
@@ -1313,7 +1236,7 @@ mod tests {
             "base/iron_plate",
             &[("IronOre", 2)],
             ("IronPlate", 1),
-            CraftSiteType::Station { fee_cr: 2 },
+            2,
             CraftTierType::T1,
         )
     }
@@ -1325,7 +1248,7 @@ mod tests {
             "base/steel",
             &[("IronPlate", 2), ("Graphite", 1)],
             ("Steel", 1),
-            CraftSiteType::Station { fee_cr: 8 },
+            8,
             CraftTierType::T2,
         )
     }
@@ -1337,14 +1260,15 @@ mod tests {
             "base/rail_slug",
             &[("Steel", 1)],
             ("RailSlug", 2),
-            CraftSiteType::Station { fee_cr: 20 },
+            20,
             CraftTierType::T3,
         )
     }
 
-    /// A test tree over the station recipes of this module: the spine
-    /// marks T1, T2 and T3, and the railgun branch after T2 opens rail
-    /// slugs, a T3 recipe.
+    /// A test tree over the recipes of this module: the spine marks T1, T2
+    /// and T3; `plates` opens iron plates, `smelting` after T2 opens steel
+    /// and the railgun branch after T2 opens rail slugs, a T3 recipe. No
+    /// node opens the PDC round or the repair kit chain.
     fn tree() -> GameResearchTree {
         use crate::research::prelude::{
             ResearchEffectType::{ResearchTier, UnlockRecipe},
@@ -1372,6 +1296,12 @@ mod tests {
                 &["t2"],
                 vec![UnlockRecipe("base/rail_slug".into())],
             ),
+            node(
+                "plates",
+                &["t1"],
+                vec![UnlockRecipe("base/iron_plate".into())],
+            ),
+            node("smelting", &["t2"], vec![UnlockRecipe("base/steel".into())]),
         ])
     }
 
@@ -1419,11 +1349,11 @@ mod tests {
     }
 
     /// A station reads as the tier of its advancement, and runs every
-    /// station recipe through that tier with no branch node: a T3 station
+    /// recipe through that tier with no branch node: a T3 station
     /// runs rail slugs, a T3 recipe. Below T3 only the railgun branch, which
     /// opens them, does. Holding a band's marker moves no tier.
     #[test]
-    fn a_station_runs_every_station_recipe_through_its_tier_and_those_its_research_opens() {
+    fn a_station_runs_every_recipe_through_its_tier_and_those_its_research_opens() {
         let t3 = station_holding(&["t1", "t2", "t3"], 0.5, false);
         assert_eq!(
             (t1_station().tier, t2_station().tier, t3.tier),
@@ -1481,7 +1411,7 @@ mod tests {
                 ("Rations", 1),
             ],
             ("Rations", 0),
-            CraftSiteType::Ship { station_fee_cr: 2 },
+            2,
             CraftTierType::T1,
         );
         bad.duration_secs = f32::NAN;
@@ -1497,13 +1427,7 @@ mod tests {
                 "the recipe '' runs NaN s a batch; it must be finite and above 0",
             ]
         );
-        let none = recipe(
-            "x",
-            &[],
-            ("Nothing", 1),
-            CraftSiteType::Ship { station_fee_cr: 2 },
-            CraftTierType::T1,
-        );
+        let none = recipe("x", &[], ("Nothing", 1), 2, CraftTierType::T1);
         assert_eq!(
             recipe_faults(
                 &RecipeDesign {
@@ -1520,57 +1444,25 @@ mod tests {
         );
     }
 
-    /// A ship recipe above T1 is refused, and the same recipe at a station
-    /// is not. Ore is no fault: a ship refines it as a station does.
-    #[test]
-    fn a_ship_recipe_above_t1_is_refused_and_one_that_takes_ore_is_not() {
-        let items = test_items();
-        let ore_plate = recipe(
-            "mod/ore_plate",
-            &[("IronOre", 2)],
-            ("HullPlate", 1),
-            CraftSiteType::Ship { station_fee_cr: 2 },
-            CraftTierType::T2,
-        );
-        assert_eq!(
-            recipe_shape_faults(&ore_plate, &items),
-            ["the ship recipe 'mod/ore_plate' is T2; a ship recipe must be T1"]
-        );
-        let at_t1 = RecipeDesign {
-            tier: CraftTierType::T1,
-            ..ore_plate.clone()
-        };
-        assert_eq!(recipe_shape_faults(&at_t1, &items), Vec::<String>::new());
-        let at_station = RecipeDesign {
-            site: CraftSiteType::Station { fee_cr: 2 },
-            ..ore_plate
-        };
-        assert_eq!(
-            recipe_shape_faults(&at_station, &items),
-            Vec::<String>::new()
-        );
-    }
-
-    /// Inputs at ask plus the fee must be worth at least the output at bid:
-    /// steel from two ceramic costs 56 cr at ask and sells for 93, so a
-    /// 36 cr fee would pay and a 37 cr fee does not.
+    /// Inputs at ask must be worth at least the output at bid, whatever
+    /// the station fee, as every recipe may run free on board: steel from
+    /// two ceramic costs 56 cr at ask and sells for 93, so even a 37 cr fee
+    /// does not save it.
     #[test]
     fn a_recipe_that_costs_less_than_its_output_sells_for_is_refused() {
         let items = test_items();
-        let cheap = |fee_cr| RecipeDesign {
+        let cheap = RecipeDesign {
             inputs: vec![("Ceramic".into(), 2)],
-            site: CraftSiteType::Station { fee_cr },
+            station_fee_cr: 37,
             ..steel()
         };
         assert_eq!(
-            recipe_faults(&cheap(36), &items),
+            recipe_faults(&cheap, &items),
             [
-                "the recipe 'base/steel' costs 92 cr (its inputs at ask plus the 36 cr fee) and \
-                 its output sells for 93 cr at bid; a recipe must not cost less than its output \
-                 sells for"
+                "the recipe 'base/steel' costs 56 cr (its inputs at ask) and its output sells \
+                 for 93 cr at bid; a recipe must not cost less than its output sells for"
             ]
         );
-        assert!(recipe_faults(&cheap(37), &items).is_empty());
     }
 
     /// One PDC round is a share of a lot of 100: 858 rounds at 7 cr a
@@ -1600,7 +1492,7 @@ mod tests {
             "base/research_pack",
             &[("IronPlate", 1), ("Ceramic", 1), ("Silicon", 1)],
             ("ResearchPack", 1),
-            CraftSiteType::Ship { station_fee_cr: 2 },
+            2,
             CraftTierType::T1,
         );
         assert_eq!(recipe_faults(&pack, &test_items()), Vec::<String>::new());
@@ -1614,7 +1506,7 @@ mod tests {
             "mod/spend_pack",
             &[("ResearchPack", 1)],
             ("IronPlate", 1),
-            CraftSiteType::Ship { station_fee_cr: 2 },
+            2,
             CraftTierType::T1,
         );
         assert_eq!(
@@ -1679,21 +1571,21 @@ mod tests {
                 "base/hull_plate",
                 &[("IronPlate", 1)],
                 ("HullPlate", 1),
-                CraftSiteType::Ship { station_fee_cr: 2 },
+                2,
                 CraftTierType::T1,
             ),
             recipe(
                 "base/panel",
                 &[("IronPlate", 1), ("Ceramic", 1)],
                 ("Panel", 1),
-                CraftSiteType::Ship { station_fee_cr: 2 },
+                2,
                 CraftTierType::T1,
             ),
             recipe(
                 "base/repair_kit",
                 &[("HullPlate", 2), ("Panel", 1)],
                 ("RepairKit", 1),
-                CraftSiteType::Ship { station_fee_cr: 2 },
+                2,
                 CraftTierType::T1,
             ),
             steel(),
@@ -1701,8 +1593,8 @@ mod tests {
         ])
     }
 
-    /// The ship recipes of `recipes` a hull runs on board: all of them,
-    /// since [`tree`] opens none.
+    /// The recipes of `recipes` a hull runs on board with no node held:
+    /// every one [`tree`] does not open.
     fn aboard(recipes: &GameRecipes) -> BTreeSet<RecipeDesignId> {
         ship_recipes(recipes, &tree(), &BTreeSet::new())
     }
@@ -1872,10 +1764,11 @@ mod tests {
     }
 
     /// A craft checks the batch count and the site before it sources; a
-    /// station below a station recipe's tier refuses it, and a station of
-    /// its tier takes it with no branch node. A ship recipe needs no node.
+    /// station below the tier of a recipe the player does not run on board
+    /// refuses it, and a station of its tier takes it with no branch node.
+    /// A recipe no node opens runs on board.
     #[test]
-    fn a_make_refuses_bad_batches_and_a_station_recipe_above_the_station_tier() {
+    fn a_make_refuses_bad_batches_and_a_recipe_above_the_station_tier() {
         use CraftRefusalType::*;
         let recipes = GameRecipes::new([slug(), pdc()]);
         let at = |held: &[&str], advancement| CraftStocks {
@@ -1904,11 +1797,11 @@ mod tests {
         assert!(plan_craft(&recipes, &[(&pdc(), 1)], &t1).is_ok());
     }
 
-    /// A ship recipe a node opens runs free on board once the player holds
+    /// A recipe a node opens runs free on board once the player holds
     /// the node. Without it a step runs at a living station for the station
     /// fee, and away from one the craft is refused.
     #[test]
-    fn a_gated_ship_recipe_runs_free_on_board_only_with_its_node() {
+    fn a_gated_recipe_runs_free_on_board_only_with_its_node() {
         use CraftModeType::{Ship, Station};
 
         use crate::research::prelude::{ResearchEffectType::UnlockRecipe, ResearchNodeDesign};
@@ -1953,9 +1846,9 @@ mod tests {
         );
     }
 
-    /// At a station the player owns a station recipe takes no fee.
+    /// At a station the player owns a station-mode step takes no fee.
     #[test]
-    fn an_owned_station_crafts_station_recipes_for_no_fee() {
+    fn an_owned_station_crafts_station_steps_for_no_fee() {
         let recipes = chain();
         let stocks = CraftStocks {
             ship: aboard(&recipes),
@@ -1968,22 +1861,23 @@ mod tests {
         assert_eq!(plan.cost_cr(), 0);
     }
 
-    /// At a station that runs it, a station recipe the player's research
-    /// opens takes no fee; what the craft buys still costs credits.
+    /// A recipe above T1 whose opener the player holds runs free on board
+    /// first, docked at a station that also runs it; what the craft buys
+    /// still costs credits.
     #[test]
-    fn a_researched_station_recipe_takes_no_fee_but_pays_its_buys() {
+    fn a_held_opener_runs_its_recipe_on_board_while_docked_and_pays_its_buys() {
         let recipes = chain();
-        let mut station = t2_station();
-        station.researched.insert(steel().id);
+        let held = BTreeSet::from(["t1".into(), "t2".into(), "smelting".into()]);
         let stocks = CraftStocks {
-            ship: aboard(&recipes),
-            station: Some(station),
+            ship: ship_recipes(&recipes, &tree(), &held),
+            station: Some(t2_station()),
             stocks: vec![stock(&[("IronPlate", 2)])],
             market: BTreeMap::from([offer("IronPlate", 3), offer("Graphite", 1)]),
             station_cr: Some(0),
             own_cr: 1_000,
         };
         let plan = plan_craft(&recipes, &[(&steel(), 1)], &stocks).unwrap();
+        assert_eq!(plan.steps[0].mode, CraftModeType::Ship);
         assert_eq!((plan.fee_cr, plan.buy_cr), (0, 20));
     }
 
@@ -1995,7 +1889,7 @@ mod tests {
             "mod/pdc_round",
             &[("IronPlate", 2)],
             ("PdcRound", 100),
-            CraftSiteType::Ship { station_fee_cr: 2 },
+            2,
             CraftTierType::T1,
         );
         let faults = recipe_output_faults([&pdc(), &steel(), &twin]);
@@ -2004,10 +1898,10 @@ mod tests {
         assert!(faults[0].1.contains("base/pdc_round"));
     }
 
-    /// A station recipe of ammo sits at or above the lowest advancement
-    /// among the sections that fire it: slugs at T2, below the railgun's
-    /// 0.5, are refused, at T3 they pass. A ship recipe and an output no
-    /// section fires have no floor to meet.
+    /// A recipe of ammo sits at or above the lowest advancement among the
+    /// sections that fire it: slugs at T2, below the railgun's 0.5, are
+    /// refused, at T3 they pass. A T1 round fired from advancement 0 passes,
+    /// and an output no section fires has no floor to meet.
     #[test]
     fn a_station_ammo_recipe_below_the_sections_that_fire_it_is_refused() {
         let low = RecipeDesign {
@@ -2024,7 +1918,8 @@ mod tests {
         );
         assert_eq!(recipe_floor_fault(&slug(), Some(0.5)), None);
         assert_eq!(recipe_floor_fault(&low, None), None);
-        assert_eq!(recipe_floor_fault(&pdc(), Some(0.5)), None);
+        assert_eq!(recipe_floor_fault(&pdc(), Some(0.0)), None);
+        assert!(recipe_floor_fault(&pdc(), Some(0.25)).is_some());
     }
 
     /// A recipe below the tier of an input's recipe is refused, keyed by the
@@ -2036,7 +1931,7 @@ mod tests {
             "mod/torpedo",
             &[("Steel", 2)],
             ("Torpedo", 1),
-            CraftSiteType::Station { fee_cr: 8 },
+            8,
             CraftTierType::T1,
         );
         let faults = recipe_tier_faults([&iron_plate(), &steel(), &slug(), &cheap]);
@@ -2061,29 +1956,26 @@ mod tests {
 mod serde_tests {
     use super::*;
 
-    /// A recipe reads with its tier and fails without one, and a station
-    /// site that still names an advancement fails: the tier holds it.
+    /// A recipe reads with its station fee and tier and fails without
+    /// either, and a recipe that still names a site fails: no recipe is
+    /// station-only.
     #[test]
-    fn a_recipe_without_a_tier_fails_to_read() {
+    fn a_recipe_without_a_fee_or_a_tier_or_with_a_site_fails_to_read() {
         let authored = r#"(
             id: "base/steel",
             inputs: [("IronPlate", 2), ("Graphite", 1)],
             output: ("Steel", 1),
             duration_secs: 12.0,
-            site: Station(fee_cr: 8),
+            station_fee_cr: 8,
             tier: T2,
         )"#;
         let design: RecipeDesign = ron::from_str(authored).unwrap();
-        assert_eq!(
-            (design.site, design.tier),
-            (CraftSiteType::Station { fee_cr: 8 }, CraftTierType::T2)
-        );
+        assert_eq!((design.station_fee_cr, design.tier), (8, CraftTierType::T2));
         let untiered = authored.replace("tier: T2,", "");
         assert!(ron::from_str::<RecipeDesign>(&untiered).is_err());
-        let advanced = authored.replace(
-            "Station(fee_cr: 8)",
-            "Station(fee_cr: 8, advancement: 0.25)",
-        );
-        assert!(ron::from_str::<RecipeDesign>(&advanced).is_err());
+        let unpriced = authored.replace("station_fee_cr: 8,", "");
+        assert!(ron::from_str::<RecipeDesign>(&unpriced).is_err());
+        let sited = authored.replace("station_fee_cr: 8,", "site: Station(fee_cr: 8),");
+        assert!(ron::from_str::<RecipeDesign>(&sited).is_err());
     }
 }

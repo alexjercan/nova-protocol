@@ -11,7 +11,7 @@
 //!
 //! Recipes, consumables and research packs are judged here too, against the
 //! item catalog the merge keeps, since a pack that replaces an item can
-//! break a recipe, a consumable or a research pack another pack owns. A station recipe of ammo is judged
+//! break a recipe, a consumable or a research pack another pack owns. A recipe of ammo is judged
 //! against the sections the merge keeps, since a pack that raises a weapon's
 //! advancement can put a recipe's floor below it. A recipe is judged
 //! against the other recipes the merge keeps, since a station that crafts it
@@ -66,7 +66,7 @@ pub struct ItemPack<'a> {
     /// Every music track it defines, in authored order, repeats included.
     pub music_tracks: Vec<&'a MusicTrackDesign>,
     /// Every section it defines, in authored order: what fires the ammo a
-    /// station recipe makes.
+    /// recipe makes.
     pub sections: Vec<&'a SectionConfig>,
 }
 
@@ -85,7 +85,7 @@ pub struct ItemPack<'a> {
 /// set the recipe or the price or mass of one of its items is refused: a
 /// pack that cheapens a base input is refused, and the base game stays.
 ///
-/// A station recipe is judged against the sections the merge keeps, the
+/// A recipe is judged against the sections the merge keeps, the
 /// last definition of each id in `packs` order: for a [`recipe_floor_fault`]
 /// (a floor below the lowest advancement of a section that fires its
 /// output), the last pack that set the recipe or one of those sections is
@@ -714,9 +714,8 @@ fn item_faults(item: &ItemDesign) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use nova_gameplay::prelude::{
-        ConsumableType, CraftSiteType, CraftTierType, ItemCategoryType, ItemDesignId,
-        RecipeDesignId, ResearchEffectType, ResearchGenerationType, ResearchNodeDesignId,
-        ResearchStatType,
+        ConsumableType, CraftTierType, ItemCategoryType, ItemDesignId, RecipeDesignId,
+        ResearchEffectType, ResearchGenerationType, ResearchNodeDesignId, ResearchStatType,
     };
     use nova_ship::prelude::BaseSectionConfig;
 
@@ -773,8 +772,8 @@ mod tests {
         }
     }
 
-    /// A T1 station recipe that makes one `output` from `inputs` for
-    /// `fee_cr`.
+    /// A T1 recipe that makes one `output` from `inputs`, for `fee_cr` per
+    /// batch at a station.
     fn recipe(id: &str, inputs: &[(&str, u32)], output: &str, fee_cr: u32) -> RecipeDesign {
         RecipeDesign {
             id: RecipeDesignId::from(id),
@@ -784,17 +783,18 @@ mod tests {
                 .collect(),
             output: (ItemDesignId::from(output), 1),
             duration_secs: 10.0,
-            site: CraftSiteType::Station { fee_cr },
+            station_fee_cr: fee_cr,
             tier: CraftTierType::T1,
         }
     }
 
-    /// The base game with an `Alloy` that sells for 80 cr at bid and the
-    /// recipe that makes it from two iron ore (10 cr ask) for a 60 cr fee:
-    /// a batch costs exactly what it sells for.
+    /// The base game with an `Alloy` that sells for 20 cr at bid and the
+    /// recipe that makes it from two iron ore (10 cr ask): a batch costs
+    /// exactly what it sells for. The 60 cr station fee does not count, as
+    /// the recipe may run free on board.
     fn base_with_alloy() -> (Vec<ItemDesign>, RecipeDesign) {
         let mut base = base_items();
-        base.push(priced(item("Alloy", 1_000), 80, 80));
+        base.push(priced(item("Alloy", 1_000), 20, 20));
         let alloy_recipe = recipe(
             "base/alloy",
             &[(ItemRoleType::IronOre.id(), 2)],
@@ -1140,11 +1140,11 @@ mod tests {
         }
     }
 
-    /// A station recipe of rail slugs below the lowest railgun that fires
+    /// A recipe of rail slugs below the lowest railgun that fires
     /// them refuses its pack; at that floor it loads. A dependent pack that
     /// raises the railgun above a base recipe's floor is the one refused.
     #[test]
-    fn a_station_ammo_recipe_below_the_weapons_that_fire_it_refuses_the_pack_that_broke_it() {
+    fn an_ammo_recipe_below_the_weapons_that_fire_it_refuses_the_pack_that_broke_it() {
         let base_items = base_items();
         let slugs = |tier| RecipeDesign {
             tier,
@@ -1357,7 +1357,7 @@ mod tests {
         }
     }
 
-    /// The base game's research: a T1 pack a T1 station recipe makes, and a
+    /// The base game's research: a T1 pack a T1 recipe makes, and a
     /// root, a T2 and a T3 node.
     struct BaseResearch {
         items: Vec<ItemDesign>,

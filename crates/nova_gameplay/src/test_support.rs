@@ -186,7 +186,7 @@ pub fn test_research_packs() -> Vec<crate::research::ResearchPackDesign> {
 /// tier, as the base content builder authors them.
 pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
     use crate::{
-        crafting::{CraftSiteType, CraftTierType, RecipeDesign, RecipeDesignId},
+        crafting::{CraftTierType, RecipeDesign, RecipeDesignId},
         inventory::ItemDesignId,
     };
     [
@@ -194,26 +194,26 @@ pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
             "base/research_pack",
             ["IronPlate", "Ceramic", "Silicon"],
             "ResearchPack",
-            CraftSiteType::Ship { station_fee_cr: 2 },
+            2,
             CraftTierType::T1,
         ),
         (
             "base/advanced_research_pack",
             ["Steel", "Circuit", "Panel"],
             "AdvancedResearchPack",
-            CraftSiteType::Station { fee_cr: 8 },
+            8,
             CraftTierType::T2,
         ),
         (
             "base/expert_research_pack",
             ["Composite", "Circuit", "Capacitor"],
             "ExpertResearchPack",
-            CraftSiteType::Station { fee_cr: 20 },
+            20,
             CraftTierType::T3,
         ),
     ]
     .into_iter()
-    .map(|(id, inputs, output, site, tier)| RecipeDesign {
+    .map(|(id, inputs, output, station_fee_cr, tier)| RecipeDesign {
         id: RecipeDesignId::from(id),
         inputs: inputs
             .into_iter()
@@ -221,7 +221,7 @@ pub fn test_research_pack_recipes() -> Vec<crate::crafting::RecipeDesign> {
             .collect(),
         output: (ItemDesignId::from(output), 1),
         duration_secs: 10.0,
-        site,
+        station_fee_cr,
         tier,
     })
     .collect()
@@ -303,7 +303,7 @@ const TEST_SPINE: [&str; 3] = ["base/t1_core", "base/t2", "base/t3"];
 
 /// A research spine for a fixture station that crafts by tier:
 /// `base/t1_core` opens T1, `base/t2` T2 and `base/t3` T3, and a station
-/// crafts every station recipe at or below the tier it holds. A fixture
+/// crafts every recipe at or below the tier it holds. A fixture
 /// station holds a spine prefix ([`test_spine_research`]).
 pub fn test_spine_tree() -> crate::research::GameResearchTree {
     use crate::{

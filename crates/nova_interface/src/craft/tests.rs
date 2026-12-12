@@ -4,13 +4,13 @@ use nova_gameplay::test_support::{test_items, test_spine_research, test_spine_tr
 use super::*;
 use crate::icons::InterfaceIcons;
 
-/// A ship recipe: 1 iron ore and 1 stone ore make 100 PDC rounds in 8 s.
-/// The ship recipes of `recipes` a hull runs on board: all of them, since
-/// [`test_spine_tree`] opens none.
+/// The recipes of `recipes` a hull runs on board with no node held: every
+/// one [`craft_tree`] does not open.
 fn aboard(recipes: &GameRecipes) -> BTreeSet<RecipeDesignId> {
-    ship_recipes(recipes, &test_spine_tree(), &BTreeSet::new())
+    ship_recipes(recipes, &craft_tree(), &BTreeSet::new())
 }
 
+/// A ship recipe: 1 iron ore and 1 stone ore make 100 PDC rounds in 8 s.
 fn ship_rounds() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/pdc_round"),
@@ -20,20 +20,21 @@ fn ship_rounds() -> RecipeDesign {
         ],
         output: (ItemDesignId::from(ItemRoleType::PdcRound), 100),
         duration_secs: 8.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }
 
 /// A T3 station recipe: 2 iron ore make 1 rail slug in 10 s for a 10 cr
-/// fee, at a station whose research holds the T3 spine node.
+/// fee, at a station whose research holds the T3 spine node. The
+/// [`craft_tree`] node `test/railgun` opens it on board.
 fn station_slug() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/rail_slug"),
         inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
         output: (ItemDesignId::from(ItemRoleType::RailSlug), 1),
         duration_secs: 10.0,
-        site: CraftSiteType::Station { fee_cr: 10 },
+        station_fee_cr: 10,
         tier: CraftTierType::T3,
     }
 }
@@ -54,7 +55,7 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
             ship: aboard(&recipes),
             station: station.map(|tier| {
                 CraftStationAt::new(
-                    &test_spine_tree(),
+                    &craft_tree(),
                     &test_spine_research(tier),
                     StationAdvancement(tier.floor()),
                     false,
@@ -108,7 +109,7 @@ fn ship_plate() -> RecipeDesign {
         inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
         output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
         duration_secs: 8.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }
@@ -120,7 +121,7 @@ fn ship_panel() -> RecipeDesign {
         inputs: vec![(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
         output: (ItemDesignId::from("Panel"), 1),
         duration_secs: 6.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }
@@ -136,7 +137,7 @@ fn craft_app() -> App {
         ship_plate(),
         ship_panel(),
     ]));
-    app.insert_resource(test_spine_tree());
+    app.insert_resource(craft_tree());
     app.init_resource::<CraftRuntime>();
     app.init_resource::<InventoryRuntime>();
     app.init_resource::<ButtonInput<KeyCode>>();
@@ -259,7 +260,8 @@ fn listed(world: &mut World, recipe: &RecipeDesignId) -> bool {
 }
 
 /// A T2 station recipe: 2 iron plates and 1 graphite make 1 steel in 12 s
-/// for an 8 cr fee.
+/// for an 8 cr fee. The [`craft_tree`] node `test/steel_smelting` opens it
+/// on board.
 fn station_steel() -> RecipeDesign {
     RecipeDesign {
         id: RecipeDesignId::from("test/steel"),
@@ -269,7 +271,7 @@ fn station_steel() -> RecipeDesign {
         ],
         output: (ItemDesignId::from("Steel"), 1),
         duration_secs: 12.0,
-        site: CraftSiteType::Station { fee_cr: 8 },
+        station_fee_cr: 8,
         tier: CraftTierType::T2,
     }
 }
@@ -378,36 +380,40 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
     assert_eq!(world.get::<VerbGate>(make), Some(&VerbGate::Ready));
 }
 
-/// The [`test_spine_tree`] with a T2 node, `test/steel_smelting`, that
-/// opens [`station_steel`].
-fn steel_tree() -> GameResearchTree {
-    let smelting = ResearchNodeDesign {
-        id: ResearchNodeDesignId::from("test/steel_smelting"),
-        name: "Steel smelting".to_string(),
-        about: "Opens steel for tests.".to_string(),
+/// The [`test_spine_tree`] with two T2 nodes: `test/steel_smelting`, which
+/// opens [`station_steel`], and `test/railgun`, which opens
+/// [`station_slug`]. The player holds neither unless a test grants it, so
+/// both run only at a station that crafts them.
+fn craft_tree() -> GameResearchTree {
+    let opener = |id: &str, name: &str, recipe: RecipeDesignId| ResearchNodeDesign {
+        id: ResearchNodeDesignId::from(id),
+        name: name.to_string(),
+        about: format!("Opens {recipe} for tests."),
         tier: CraftTierType::T2,
         needs: vec![ResearchNodeDesignId::from("base/t2")],
         units: 1,
         unit_secs: 1.0,
         packs: Default::default(),
-        effects: vec![ResearchEffectType::UnlockRecipe(station_steel().id)],
+        effects: vec![ResearchEffectType::UnlockRecipe(recipe)],
         repeats: false,
         generation: ResearchGenerationType::Always {
             threshold: CraftTierType::T2.floor(),
         },
     };
-    GameResearchTree::new(test_spine_tree().iter().cloned().chain([smelting]))
+    GameResearchTree::new(test_spine_tree().iter().cloned().chain([
+        opener("test/steel_smelting", "Steel smelting", station_steel().id),
+        opener("test/railgun", "Railgun", station_slug().id),
+    ]))
 }
 
-/// Owner policy, 2026-12-09: a station recipe the player's research opens
-/// still needs a station that runs it, but that station takes no fee for
-/// it; what the craft buys still costs credits. The card's Cost and the
+/// Owner policy, 2026-12-12: a recipe whose opener the player does not hold
+/// runs at a station that crafts it for its fee; once the player holds the
+/// opener it runs on board, free, docked there too. The card's Cost and the
 /// credits a craft moves agree: 8 cr of fees before the node, none after.
 #[test]
-fn a_researched_station_recipe_takes_no_fee_and_the_debit_matches_the_cost() {
+fn a_held_opener_moves_a_station_craft_on_board_and_the_debit_matches_the_cost() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_plate(), station_steel()]));
-    app.insert_resource(steel_tree());
     app.init_resource::<PlayerResearch>();
     let ship = spawn_player(app.world_mut());
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
@@ -419,13 +425,12 @@ fn a_researched_station_recipe_takes_no_fee_and_the_debit_matches_the_cost() {
         ],
     ));
     let station = dock_at_craft_station(app.world_mut(), ship, CraftTierType::T2);
-    let craft = |app: &mut App| -> Vec<String> {
+    let craft = |app: &mut App| -> Option<String> {
         app.world_mut().resource_mut::<InventoryRuntime>().selected =
             Some(InventoryPickType::Recipe(station_steel().id));
         app.update();
         app.update();
-        let cost = named(app.world_mut(), CRAFT_COST);
-        let quote = texts_of(app.world_mut(), cost);
+        let (quote, _) = cost_and_credits(app.world_mut());
         app.world_mut().write_message(CraftStartCommand {
             ask: CraftAskType::Recipe {
                 recipe: station_steel().id,
@@ -442,16 +447,24 @@ fn a_researched_station_recipe_takes_no_fee_and_the_debit_matches_the_cost() {
         )
     };
 
-    assert_eq!(craft(&mut app), ["8"]);
+    assert_eq!(craft(&mut app), Some("8".to_string()));
     assert_eq!(credits(&app), (Some(92), Some(8)));
 
     app.world_mut()
         .resource_mut::<PlayerResearch>()
         .done
         .insert(ResearchNodeDesignId::from("test/steel_smelting"));
-    assert_eq!(craft(&mut app), ["0"]);
+    assert_eq!(craft(&mut app), None);
     assert_eq!(credits(&app), (Some(92), Some(8)));
-    assert_eq!(steps(app.world(), ship).len(), 2);
+    let modes: Vec<CraftModeType> = app
+        .world()
+        .get::<ShipCraftQueue>(ship)
+        .expect("both crafts queued")
+        .steps
+        .iter()
+        .map(|step| step.mode)
+        .collect();
+    assert_eq!(modes, [CraftModeType::Station, CraftModeType::Ship]);
 }
 
 /// The Craft panel's Cost figure and its Raw Credits row's texts, `None`
@@ -484,14 +497,14 @@ fn cost_and_credits(world: &mut World) -> (Option<String>, Option<Vec<String>>) 
 /// Owner direction, 2026-12-09: the Cost and the Raw Credits row follow
 /// the craft's mode, not the dock. A free ship-mode craft shows neither,
 /// undocked or docked. A station-mode craft shows both: the fee it pays,
-/// or a neutral 0 where the player's research waives it, beside the Buy
-/// word of the docked station's market. A short unit leaves no quote: both
-/// read `-`, with no Buy word.
+/// beside the Buy word of the docked station's market, or a neutral 0 at
+/// a station the player owns. A short unit leaves no quote: both read `-`,
+/// with no Buy word. Once the player holds the recipe's opener the craft
+/// runs on board and shows neither.
 #[test]
 fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
     let mut app = craft_app();
     app.insert_resource(GameRecipes::new([ship_rounds(), station_steel()]));
-    app.insert_resource(steel_tree());
     app.init_resource::<PlayerResearch>();
     let ship = spawn_player(app.world_mut());
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
@@ -524,7 +537,7 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
         (None, None),
         "free ship mode, undocked"
     );
-    dock_at_craft_station(app.world_mut(), ship, CraftTierType::T2);
+    let station = dock_at_craft_station(app.world_mut(), ship, CraftTierType::T2);
     assert_eq!(
         shown(&mut app, &ship_rounds()),
         (None, None),
@@ -536,13 +549,15 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
         "paid station mode"
     );
     app.world_mut()
-        .resource_mut::<PlayerResearch>()
-        .done
-        .insert(ResearchNodeDesignId::from("test/steel_smelting"));
+        .entity_mut(station)
+        .insert(OwnedStationMarker);
     assert_eq!(
         shown(&mut app, &station_steel()),
-        (Some("0".to_string()), credits("0")),
-        "free station mode"
+        (
+            Some("0".to_string()),
+            Some(vec!["Credits".to_string(), "0".to_string()])
+        ),
+        "free station mode at an owned station, with no market to buy from"
     );
     app.world_mut().entity_mut(ship).insert(ShipInventory::new(
         &test_items(),
@@ -556,6 +571,15 @@ fn cost_and_raw_credits_show_for_a_station_mode_craft_only() {
             Some(vec!["Credits".to_string(), "-".to_string()])
         ),
         "unknown station quote"
+    );
+    app.world_mut()
+        .resource_mut::<PlayerResearch>()
+        .done
+        .insert(ResearchNodeDesignId::from("test/steel_smelting"));
+    assert_eq!(
+        shown(&mut app, &station_steel()),
+        (None, None),
+        "free ship mode once the player holds the opener, docked"
     );
 }
 
@@ -718,7 +742,7 @@ fn ship_kit() -> RecipeDesign {
         ],
         output: (ItemDesignId::from("RepairKit"), 1),
         duration_secs: 12.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }
@@ -1117,7 +1141,7 @@ fn a_full_hold_owing_a_heavy_output_offers_and_queues_the_five_crafts_that_fit()
         ],
         output: (ItemDesignId::from("Steel"), 1),
         duration_secs: 12.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     };
     let mut app = craft_app();
@@ -1208,7 +1232,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         inputs: vec![iron("IronPlate", 1)],
         output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
         duration_secs: 4.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     };
     let iron_plate = RecipeDesign {
@@ -1216,7 +1240,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         inputs: vec![iron("IronOre", 2)],
         output: (ItemDesignId::from("IronPlate"), 1),
         duration_secs: 6.0,
-        site: CraftSiteType::Station { fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     };
     let recipes = GameRecipes::new([hull_plate.clone(), iron_plate]);
@@ -1228,7 +1252,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         stocks: CraftStocks {
             ship: aboard(&recipes),
             station: Some(CraftStationAt::new(
-                &test_spine_tree(),
+                &craft_tree(),
                 &test_spine_research(CraftTierType::T1),
                 StationAdvancement(0.0),
                 false,
@@ -1328,7 +1352,7 @@ fn ship_hull_from_plate() -> RecipeDesign {
         inputs: vec![(ItemDesignId::from("IronPlate"), 1)],
         output: (ItemDesignId::from(ItemRoleType::HullPlate), 1),
         duration_secs: 4.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }
@@ -1340,7 +1364,7 @@ fn ship_iron_plate() -> RecipeDesign {
         inputs: vec![(ItemDesignId::from(ItemRoleType::IronOre), 2)],
         output: (ItemDesignId::from("IronPlate"), 1),
         duration_secs: 6.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }

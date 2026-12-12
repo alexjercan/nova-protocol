@@ -3626,7 +3626,7 @@ fn a_catalogue_hides_unresearched_sections_and_shows_above_tier_ones_unavailable
         inputs: vec![(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
         output: ("Panel".into(), 1),
         duration_secs: 6.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }]));
     app.init_resource::<CraftRuntime>();

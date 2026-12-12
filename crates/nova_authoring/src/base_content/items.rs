@@ -25,7 +25,7 @@
 //! every price above it.
 //!
 //! The repair kit is usable from the Inventory pane: it has a consumable
-//! (`super::consumables`) and a ship recipe.
+//! (`super::consumables`) and a recipe no node opens.
 //!
 //! The unmarked cores are the one contraband item: a lawful station's
 //! market neither buys nor sells them (`nova_gameplay`'s `market_deals_in`).

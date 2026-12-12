@@ -412,9 +412,9 @@ pub fn section_craft_sites<'a>(
 /// One Error when the full expansion of `config`'s build recipe at one of
 /// `sites` ([`section_craft_sites`]) is refused, for the first such site: a
 /// step past the batch limit of one Make, which the Catalogue's Recipe and
-/// Craft plan with [`plan_recipe_requirements`]. Every ship recipe runs on
-/// board here, as for a player who holds every node that opens one: the
-/// longest expansion. A part count of zero is [`lint_section_recipe`]'s
+/// Craft plan with [`plan_recipe_requirements`]. Every recipe runs on board
+/// here, as for a player who holds every node that opens one: the longest
+/// expansion. A part count of zero is [`lint_section_recipe`]'s
 /// finding and is not judged here.
 pub fn lint_section_requirements(
     config: &SectionConfig,

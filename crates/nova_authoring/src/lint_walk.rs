@@ -1454,7 +1454,7 @@ fn build_report(
         });
     }
 
-    // 1c. Items, recipes, consumables, research packs, encounters and the ammo floor of station recipes:
+    // 1c. Items, recipes, consumables, research packs, encounters and the ammo floor of recipes:
     // the rule the merge applies, over every walked pack at once, since a player may enable any of them together and the
     // merge then refuses both packs of an unrelated duplicate, or the mod
     // that cheapens a base recipe input. A fault is reported against

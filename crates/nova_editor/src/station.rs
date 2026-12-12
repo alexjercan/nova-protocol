@@ -102,7 +102,7 @@ pub(crate) fn station_design(
             // draw a subset, and it builds every part a node opens.
             research: research.iter().map(|node| node.id.clone()).collect(),
             // Every part it builds may be fired from its hold, so it crafts
-            // every station recipe.
+            // every recipe.
             advancement: 1.0,
             storage_cap_g: STORAGE_CAP_G,
             stock: stock_within(u64::from(resolved.cargo_capacity_g()), items),

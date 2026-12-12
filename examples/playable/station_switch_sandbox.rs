@@ -117,7 +117,7 @@ mod smoke {
         nova_debug::harness::{shoot, AutopilotPlugin, Predicate, SHOT_DEADLINE_SECS},
         nova_events::prelude::GeneratedBodyId,
         nova_gameplay::prelude::{
-            CraftSiteType, GameRecipes, OwnedShipMarker, RecipeDesignId, StationAssignment,
+            ship_recipes, GameRecipes, OwnedShipMarker, RecipeDesignId, StationAssignment,
             WorkerRunType,
         },
         nova_interface::{
@@ -621,14 +621,20 @@ mod smoke {
             .add()
             .step("station switch sandbox: check the Craft list on SHOP")
             .on_enter(|world: &mut World| {
-                // A Station recipe is listed only where a station crafts it.
+                // A recipe the player's research does not run on board is
+                // listed only where a station crafts it.
                 let recipes = world.resource::<GameRecipes>().clone();
+                let aboard = ship_recipes(
+                    &recipes,
+                    world.resource::<GameResearchTree>(),
+                    &world.resource::<PlayerResearch>().held(),
+                );
                 let station: Vec<String> = world
                     .query::<&Name>()
                     .iter(world)
                     .filter_map(|name| name.as_str().strip_prefix("CraftRow-"))
                     .map(RecipeDesignId::from)
-                    .filter(|id| matches!(recipes.design(id).site, CraftSiteType::Station { .. }))
+                    .filter(|id| !aboard.contains(id))
                     .map(|id| id.to_string())
                     .collect();
                 assert!(

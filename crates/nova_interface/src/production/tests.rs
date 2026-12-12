@@ -32,7 +32,7 @@ fn rounds_recipe() -> RecipeDesign {
         inputs: vec![(iron(), 1), (stone(), 1)],
         output: (rounds(), 100),
         duration_secs: 90.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }
@@ -44,7 +44,7 @@ fn stone_rounds_recipe() -> RecipeDesign {
         inputs: vec![(stone(), 1)],
         output: (rounds(), 100),
         duration_secs: 60.0,
-        site: CraftSiteType::Ship { station_fee_cr: 2 },
+        station_fee_cr: 2,
         tier: CraftTierType::T1,
     }
 }

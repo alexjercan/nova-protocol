@@ -11,14 +11,14 @@
 //! nodes of the T2 and T3 research tiers: every other node of a tier needs
 //! its marker, and a marker needs only lower tiers. A marker moves no
 //! station's tier, which comes from the station's advancement. Every base
-//! section is opened by exactly one node. A station crafts every station
-//! recipe at or below its own tier; a node that opens a station recipe above
-//! T1 opens it at every station the player owns, whatever that station's
-//! tier, and research tree lint refuses a node that opens a T1 station
-//! recipe. T2 metallurgy opens the Advanced research pack and T3 composites
-//! the Expert one. A node that opens a ship recipe lets the player's
-//! hulls craft it on board; without it the recipe runs at a station for its
-//! station fee. Medkits and Basic research packs need no node. The III+
+//! section is opened by exactly one node. A station crafts every recipe at
+//! or below its own tier; a node that opens a recipe lets the player's hulls
+//! craft it on board, docked or not, opens it at every station the player
+//! owns, whatever that station's tier, and opens it at a station that holds
+//! the node. Without it the recipe runs at a station that crafts it, for its
+//! station fee. T2 metallurgy opens the Advanced research pack and T3
+//! composites the Expert one. Medkits and Basic research packs need no
+//! node, and run on board from the start. The III+
 //! nodes repeat: the player researches each level again, at 5 more units a
 //! level. The node order here is the row order of the Research tab inside
 //! each column. Costs, times and thresholds are provisional.
@@ -166,7 +166,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         },
         // The T1 crafting and first-weapon nodes are Always at 0, as the
         // root is: every generated station builds the single PDC and the
-        // mining beam and runs these ship recipes, and the generator's
+        // mining beam and runs these recipes, and the generator's
         // universal research keeps a turret.
         Node {
             id: "base/pdc_ammo",

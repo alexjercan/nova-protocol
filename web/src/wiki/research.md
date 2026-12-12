@@ -15,14 +15,14 @@ A start role can grant nodes: you hold each from the New Game on, as if you had 
 | What | At a station you do not own | At a station you own |
 | --- | --- | --- |
 | Sections it rebuilds | The sections its nodes open. | The sections its nodes and your nodes open. |
-| Sections you fit at its Refit | The sections your nodes open, up to the lower of your research tier and its tier. | The sections your nodes open, up to your research tier. |
-| Station recipes it crafts | Every station recipe at or below its tier, and each one its nodes open, for you in the [Craft list](../interface/#crafting). Also each ship recipe that a node opens, for its station fee, until your research opens it on board. | The same in the Craft list, with no fee: your nodes add no recipe there. Its own [Production](../interface/#production) slots also make each recipe your nodes open, above its tier too. |
+| Sections you fit at its Refit | The sections your nodes open, up to its tier, whatever your research tier. | The sections your nodes open, up to your research tier, whatever its tier. |
+| Recipes it crafts for you | Every recipe at or below its tier, and each one its nodes open, in the [Craft list](../interface/#crafting), for its station fee. A recipe your nodes open runs on your ship instead, with no fee. | The same in the Craft list, with no fee: your nodes add no recipe there. Its own [Production](../interface/#production) slots also make each recipe your nodes open, above its tier too. |
 | Its tier | From its advancement: T1 below 0.25, T2 from 0.25, T3 from 0.5. | The same: no research changes its tier. |
 | Bonuses | Its nodes' bonuses, see [Bonuses](#bonuses). | Its nodes' and your nodes' bonuses. A node that both hold counts once, at your level. |
 
 Every station holds the root, **T1 core**. So every station rebuilds a hull, a drive, a flight computer, a docking port and a cargo intake, and refines ore. Every generated station also holds the six T1 nodes below that it reaches at advancement 0, so it rebuilds a PDC turret and a mining beam too.
 
-Your research also decides what your ship crafts on board, and which station recipes a station crafts for you with no fee: those your nodes open, such as steel after **Steel**. A station must still craft the recipe. A ship recipe that a node opens, such as PDC rounds from **Point Defence**, runs on your ship with no fee only while you hold that node. Until then a docked station crafts it for its fee, see [Crafting](../crafting/#tiers).
+Your research also decides what your ship crafts on board. A recipe that a node opens, such as PDC rounds from **Point Defence** or steel from **Steel**, runs on your ship with no fee, docked or not, while you hold that node, whatever its tier. Until then a docked station that crafts it crafts it for its fee, see [Crafting](../crafting/#tiers).
 
 <details class="explain">
 <summary>Show explanation</summary>
@@ -100,7 +100,7 @@ A node with **III+** in its name repeats: you can research it again after it is 
 
 | Bonus | What it changes | Nodes | Limit |
 | --- | --- | --- | --- |
-| Recipe time | The time of every batch in Production slots, of a ship recipe too. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
+| Recipe time | The time of every batch in Production slots, whatever the recipe. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
 | Ammo recipe time | The time to craft a PDC round, torpedo or rail slug batch in Production slots. It never changes a weapon reload. | Ammo time I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
 | Research time | The time of one unit of your research. Only your nodes count, not the station's own. | Research Speed I, II: -10% each. III+: 5% of the gap per level | 50% of the base time |
 | Storage cap | The size of your storage at this station. | Storage I, II: +25% each. III+: +5% per level | none |
@@ -130,7 +130,7 @@ The Research panel shows each time and rail bonus as the percent in effect, such
      crates/nova_authoring/src/base_content/research.rs. Packs are per unit:
      P1 Research pack, P2 Advanced, P3 Expert. -->
 
-The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites**. Each is the first node of its research tier: every other node of the tier needs it, and it needs only nodes of lower tiers. Branch nodes hang between them. A research tier is not a station tier: a station's tier comes from its advancement, and gives every station recipe of that tier and below, see [Crafting](../crafting/#tiers). **Steel**, **T2 metallurgy**, **Armor plate**, **Torpedo bays**, **Carbon fibre**, **Composite**, **T3 composites** and **Railgun** also give their recipe to the Production slots of every station you own, also at a station of a lower tier. They do not add it to the Craft list there. Steel is T1 research, so a T1 station you own makes steel in Production before T2 metallurgy. T2 metallurgy needs Steel and Electronics and gives the advanced research pack; Armor plate needs T2 metallurgy and takes steel. T3 composites gives the expert research pack. No research changes a station's tier. Packs are per unit: P1 is a research pack, P2 an advanced one and P3 an expert one. For a [repeating node](#repeating-nodes), the units are those of level 1.
+The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites**. Each is the first node of its research tier: every other node of the tier needs it, and it needs only nodes of lower tiers. Branch nodes hang between them. A research tier is not a station tier: a station's tier comes from its advancement, and gives every recipe of that tier and below, see [Crafting](../crafting/#tiers). **Steel**, **T2 metallurgy**, **Armor plate**, **Torpedo bays**, **Carbon fibre**, **Composite**, **T3 composites** and **Railgun** also give their recipe to the Production slots of every station you own, also at a station of a lower tier. They do not add it to the Craft list there. Steel is T1 research, so a T1 station you own makes steel in Production before T2 metallurgy. T2 metallurgy needs Steel and Electronics and gives the advanced research pack; Armor plate needs T2 metallurgy and takes steel. T3 composites gives the expert research pack. No research changes a station's tier. Packs are per unit: P1 is a research pack, P2 an advanced one and P3 an expert one. For a [repeating node](#repeating-nodes), the units are those of level 1.
 
 | Node | Tier | Needs | Units, packs per unit | Gives | Generated stations |
 | --- | --- | --- | --- | --- | --- |

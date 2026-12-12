@@ -15053,8 +15053,10 @@ function initSoundLevels(host: HTMLElement): void {
 // The base crafting tree as content generation writes it: the recipes of
 // assets/base/recipes/base.content.ron (from
 // crates/nova_authoring/src/base_content/recipes.rs `recipe_catalog`) and the
-// names and categories of their items in assets/base/items/base.content.ron.
-// tests/widgets.test.ts reads both files and checks every field. A Craft plans
+// names and categories of their items in assets/base/items/base.content.ron,
+// and whether an `UnlockRecipe` of assets/base/research/base.content.ron opens
+// the recipe. tests/widgets.test.ts reads the three files and checks every
+// field. A Craft plans
 // one step per recipe of its chain, each step after the steps that make its
 // inputs (`plan_craft`); the queue has no cap.
 
@@ -15071,10 +15073,15 @@ export interface CraftRecipe {
     /** Game seconds one batch runs. */
     secs: number;
     /**
-     * The fee a batch of a station recipe pays the station; `null` for a ship
-     * recipe, which this widget runs on board with no fee.
+     * The fee a batch pays a station that crafts it, its `station_fee_cr`. On
+     * board a batch pays none.
      */
-    feeCr: number | null;
+    feeCr: number;
+    /**
+     * Whether a research node opens the recipe: it then runs on board only
+     * while the player holds the node, else at a station of its tier.
+     */
+    gated: boolean;
     tier: CraftTier;
 }
 
@@ -15085,7 +15092,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["IronOre", 2]],
         output: ["IronPlate", 1],
         secs: 6,
-        feeCr: null,
+        feeCr: 2,
+        gated: false,
         tier: 1,
     },
     {
@@ -15093,7 +15101,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["CarbonOre", 2]],
         output: ["Graphite", 1],
         secs: 6,
-        feeCr: null,
+        feeCr: 2,
+        gated: false,
         tier: 1,
     },
     {
@@ -15101,7 +15110,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["WaterIce", 1]],
         output: ["Water", 1],
         secs: 4,
-        feeCr: null,
+        feeCr: 2,
+        gated: false,
         tier: 1,
     },
     {
@@ -15112,7 +15122,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Ceramic", 1],
         secs: 8,
-        feeCr: null,
+        feeCr: 2,
+        gated: false,
         tier: 1,
     },
     {
@@ -15123,7 +15134,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Silicon", 1],
         secs: 8,
-        feeCr: null,
+        feeCr: 2,
+        gated: false,
         tier: 1,
     },
     {
@@ -15135,6 +15147,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         output: ["Steel", 1],
         secs: 12,
         feeCr: 8,
+        gated: true,
         tier: 2,
     },
     {
@@ -15143,6 +15156,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         output: ["CarbonFibre", 1],
         secs: 16,
         feeCr: 20,
+        gated: true,
         tier: 3,
     },
     {
@@ -15150,7 +15164,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["IronPlate", 2]],
         output: ["Frame", 1],
         secs: 8,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15161,7 +15176,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Panel", 1],
         secs: 8,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15172,7 +15188,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Mechanism", 1],
         secs: 10,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15183,7 +15200,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Circuit", 1],
         secs: 10,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15194,7 +15212,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Nozzle", 1],
         secs: 10,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15205,7 +15224,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Capacitor", 1],
         secs: 10,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15217,6 +15237,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         output: ["ArmorPlate", 1],
         secs: 15,
         feeCr: 8,
+        gated: true,
         tier: 2,
     },
     {
@@ -15228,6 +15249,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         output: ["Composite", 1],
         secs: 20,
         feeCr: 20,
+        gated: true,
         tier: 3,
     },
     {
@@ -15235,7 +15257,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         inputs: [["IronPlate", 1]],
         output: ["HullPlate", 1],
         secs: 4,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15246,7 +15269,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["PdcRound", 150],
         secs: 8,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15257,7 +15281,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["RepairKit", 1],
         secs: 12,
-        feeCr: null,
+        feeCr: 2,
+        gated: true,
         tier: 1,
     },
     {
@@ -15268,7 +15293,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["Medkit", 1],
         secs: 8,
-        feeCr: null,
+        feeCr: 2,
+        gated: false,
         tier: 1,
     },
     {
@@ -15282,6 +15308,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         output: ["Torpedo", 1],
         secs: 30,
         feeCr: 8,
+        gated: true,
         tier: 2,
     },
     {
@@ -15290,6 +15317,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         output: ["RailSlug", 2],
         secs: 10,
         feeCr: 20,
+        gated: true,
         tier: 3,
     },
     {
@@ -15301,7 +15329,8 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         ],
         output: ["ResearchPack", 1],
         secs: 12,
-        feeCr: null,
+        feeCr: 2,
+        gated: false,
         tier: 1,
     },
     {
@@ -15314,6 +15343,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         output: ["AdvancedResearchPack", 1],
         secs: 20,
         feeCr: 8,
+        gated: true,
         tier: 2,
     },
     {
@@ -15326,6 +15356,7 @@ export const CRAFT_RECIPES: CraftRecipe[] = [
         output: ["ExpertResearchPack", 1],
         secs: 30,
         feeCr: 20,
+        gated: true,
         tier: 3,
     },
 ];
@@ -15366,18 +15397,42 @@ export const CRAFT_ITEMS: Record<string, { name: string; category: string }> = {
 };
 
 /**
- * Where the ship is: undocked, or docked at a station whose research opens
- * every station recipe up to that tier, branches such as torpedoes included.
+ * Where the ship is: undocked, or docked at a station of that tier that
+ * holds no research node.
  */
 export type CraftSite = "ship" | CraftTier;
 
+/** Where a step runs: on board with no fee, or at the station for its fee. */
+export type CraftMode = "ship" | "station";
+
 /**
- * Whether `recipe` runs at `site`: a ship recipe anywhere, a station recipe
- * only docked at a station whose research opens it.
+ * Where `recipe` runs at `site`, `held` when the player holds every node that
+ * opens a recipe: on board first, docked too, when no node opens it or the
+ * player holds the node; else at a docked station of its tier or above;
+ * else `null`, it does not run there.
  */
-export function craftRunsAt(recipe: CraftRecipe, site: CraftSite): boolean {
-    if (recipe.feeCr === null) return true;
-    return site !== "ship" && site >= recipe.tier;
+export function craftModeAt(
+    recipe: CraftRecipe,
+    site: CraftSite,
+    held: boolean
+): CraftMode | null {
+    if (!recipe.gated || held) return "ship";
+    return site !== "ship" && site >= recipe.tier ? "station" : null;
+}
+
+/** The fees of every `steps` batch that runs at the station, not on board. */
+export function craftFeeCr(
+    steps: CraftStep[],
+    site: CraftSite,
+    held: boolean
+): number {
+    return steps.reduce(
+        (sum, step) =>
+            craftModeAt(step.recipe, site, held) === "station"
+                ? sum + step.recipe.feeCr * step.batches
+                : sum,
+        0
+    );
 }
 
 /** One step of a planned chain: a recipe and the batches it runs. */
@@ -15394,8 +15449,6 @@ export interface CraftChain {
     raw: [string, number][];
     /** Game seconds the steps run, one at a time. */
     secs: number;
-    /** The fees of every station batch, at a station the player does not own. */
-    feeCr: number;
 }
 
 /** The recipe that makes `item`, if one does: each output has one. */
@@ -15458,10 +15511,6 @@ export function craftChain(output: string, batches: number): CraftChain {
                 Object.keys(CRAFT_ITEMS).indexOf(b[0])
         ),
         secs: steps.reduce((sum, s) => sum + s.recipe.secs * s.batches, 0),
-        feeCr: steps.reduce(
-            (sum, s) => sum + (s.recipe.feeCr ?? 0) * s.batches,
-            0
-        ),
     };
 }
 
@@ -15482,16 +15531,20 @@ function initCraftingTree(host: HTMLElement): void {
     header(
         host,
         "Craft list: the tree from ore",
-        "Pick where the ship is, then a recipe. A station recipe that does " +
-            "not run there is dim here, after the live rows, and Craft is " +
-            "disabled; the game's Craft list does not list it. The chain is what one Craft queues when cargo " +
-            "is only ore. Ship recipes run as if your research opens each on board."
+        "Pick where the ship is and the research you hold, then a recipe. " +
+            "A recipe no node opens, or one whose node you hold, runs on " +
+            "board with no fee, docked too. Else it runs only at a station " +
+            "of its tier for the station's fee. A recipe that does not run " +
+            "there is dim here, after the live rows, and Craft is disabled; " +
+            "the game's Craft list does not list it. The chain is what one " +
+            "Craft queues when cargo is only ore."
     );
 
     const sites: CraftSite[] = ["ship", 1, 2, 3];
     const siteWords = ["UNDOCKED", "T1 STATION", "T2 STATION", "T3 STATION"];
     const categories = ["Material", "Parts", "Repair", "Ammo", "Research"];
     let site: CraftSite = 2;
+    let held = false;
     let category: string | null = null;
     let picked =
         CRAFT_RECIPES.find((recipe) => recipe.output[0] === "Torpedo") ??
@@ -15503,6 +15556,11 @@ function initCraftingTree(host: HTMLElement): void {
         update();
     });
     siteKeys.row.prepend(el("span", "widget__keys-label", "ship"));
+    const researchKeys = keyRow(["NO NODES", "EVERY NODE"], 0, (at) => {
+        held = at === 1;
+        update();
+    });
+    researchKeys.row.prepend(el("span", "widget__keys-label", "research"));
     const filterKeys = keyRow(
         ["ALL", ...categories.map((word) => word.toUpperCase())],
         0,
@@ -15542,6 +15600,7 @@ function initCraftingTree(host: HTMLElement): void {
         head.appendChild(el("span", cls || undefined, word));
     }
     table.appendChild(head);
+    const costs: HTMLElement[] = [];
     const rows = CRAFT_RECIPES.map((recipe) => {
         const row = el("button", "widget__recipe");
         row.type = "button";
@@ -15566,13 +15625,9 @@ function initCraftingTree(host: HTMLElement): void {
         );
         row.appendChild(el("span", undefined, `${recipe.secs} s`));
         row.appendChild(el("span", "widget__recipe-tier", `T${recipe.tier}`));
-        row.appendChild(
-            el(
-                "span",
-                undefined,
-                recipe.feeCr === null ? "SHIP" : `${recipe.feeCr} cr`
-            )
-        );
+        const cost = el("span");
+        costs.push(cost);
+        row.appendChild(cost);
         row.addEventListener("click", () => {
             picked = recipe;
             update();
@@ -15598,7 +15653,10 @@ function initCraftingTree(host: HTMLElement): void {
         const dim: HTMLElement[] = [];
         for (const [at, recipe] of CRAFT_RECIPES.entries()) {
             const row = rows[at];
-            const runs = craftRunsAt(recipe, site);
+            const mode = craftModeAt(recipe, site, held);
+            const runs = mode !== null;
+            costs[at].textContent =
+                mode === "ship" ? "SHIP" : `${recipe.feeCr} cr`;
             row.hidden =
                 category !== null &&
                 CRAFT_ITEMS[recipe.output[0]]?.category !== category;
@@ -15613,7 +15671,8 @@ function initCraftingTree(host: HTMLElement): void {
         chain.replaceChildren();
         for (const step of plan.steps) {
             const line = el("div", "widget__chain-step");
-            line.classList.toggle("is-dim", !craftRunsAt(step.recipe, site));
+            const mode = craftModeAt(step.recipe, site, held);
+            line.classList.toggle("is-dim", mode === null);
             const [item, count] = step.recipe.output;
             line.appendChild(
                 el(
@@ -15626,7 +15685,7 @@ function initCraftingTree(host: HTMLElement): void {
                 el(
                     "span",
                     "widget__recipe-tier",
-                    step.recipe.feeCr === null ? "SHIP" : `T${step.recipe.tier}`
+                    mode === "ship" ? "SHIP" : `T${step.recipe.tier}`
                 )
             );
             line.appendChild(
@@ -15639,13 +15698,13 @@ function initCraftingTree(host: HTMLElement): void {
             chain.appendChild(line);
         }
 
-        const topRuns = craftRunsAt(picked, site);
+        const topRuns = craftModeAt(picked, site, held) !== null;
         const blocked = plan.steps.filter(
-            (step) => !craftRunsAt(step.recipe, site)
+            (step) => craftModeAt(step.recipe, site, held) === null
         );
         stepsStat.textContent = `${plan.steps.length}`;
         timeStat.textContent = craftSecsText(plan.secs);
-        feeStat.textContent = `${plan.feeCr} cr`;
+        feeStat.textContent = `${craftFeeCr(plan.steps, site, held)} cr`;
         oreStat.textContent = plan.raw
             .map(([item, n]) => `${n} ${craftItemName(item)}`)
             .join(", ");
@@ -15658,11 +15717,11 @@ function initCraftingTree(host: HTMLElement): void {
             readout.classList.add("is-warn");
             readout.textContent =
                 site === "ship"
-                    ? `${name} is a station recipe. Undocked, every station ` +
-                      "row is dim and its Craft is disabled."
-                    : `${name} is T${picked.tier}: it needs a station whose ` +
-                      "research opens it. Here its row is dim and Craft is " +
-                      "disabled.";
+                    ? `A research node opens ${name}. Undocked, without the ` +
+                      "node, its row is dim and its Craft is disabled."
+                    : `${name} is T${picked.tier}: without its node it needs ` +
+                      "a station of its tier or above. Here its row is dim " +
+                      "and Craft is disabled.";
             return;
         }
         if (blocked.length) {
@@ -15676,8 +15735,8 @@ function initCraftingTree(host: HTMLElement): void {
                 `With only ore aboard, ${name} needs ${names} first, and ` +
                 (site === "ship"
                     ? "undocked no station crafts it. "
-                    : "this station's research does not open it. ") +
-                "Carry it, or buy it at a station that stocks it.";
+                    : "this station's tier is below it. ") +
+                "Carry it, buy it, or research its node.";
             return;
         }
         readout.textContent =
@@ -15687,6 +15746,7 @@ function initCraftingTree(host: HTMLElement): void {
     };
 
     host.appendChild(siteKeys.row);
+    host.appendChild(researchKeys.row);
     host.appendChild(filterKeys.row);
     host.appendChild(siteChip);
     host.appendChild(table);
