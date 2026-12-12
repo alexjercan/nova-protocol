@@ -53,12 +53,12 @@ use crate::{
 /// Glob-import surface: `use nova_gameplay::crafting::prelude::*`.
 pub mod prelude {
     pub use super::{
-        craft_batches_max, plan_craft, plan_craft_short, plan_recipe_requirements, recipe_faults,
-        recipe_floor_fault, recipe_making, recipe_output_faults, recipe_shape_faults,
-        recipe_tier_faults, recipe_value_faults, ship_recipes, CraftModeType, CraftOffer,
-        CraftPlan, CraftPlanStep, CraftRefusalType, CraftStationAt, CraftStocks, CraftTake,
-        CraftTierType, GameRecipes, RecipeDesign, RecipeDesignId, RecipeRequirements,
-        CRAFT_BATCHES_MAX,
+        craft_batches_max, plan_craft, plan_craft_preview, plan_craft_short,
+        plan_recipe_requirements, recipe_faults, recipe_floor_fault, recipe_making,
+        recipe_output_faults, recipe_shape_faults, recipe_tier_faults, recipe_value_faults,
+        ship_recipes, CraftInputSource, CraftModeType, CraftOffer, CraftPlan, CraftPlanStep,
+        CraftRefusalType, CraftStationAt, CraftStocks, CraftTake, CraftTierType, GameRecipes,
+        RecipeDesign, RecipeDesignId, RecipeRequirements, CRAFT_BATCHES_MAX,
     };
 }
 
@@ -709,6 +709,17 @@ impl CraftPlan {
     }
 }
 
+/// How the planner covers one input of a requested recipe, before merging steps.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CraftInputSource {
+    /// Units taken from the player's eligible stocks.
+    pub on_hand: u32,
+    /// Units allocated from the market, before balance checks.
+    pub bought: u32,
+    /// Units allocated from a sub-craft with no uncovered inputs.
+    pub crafted: u32,
+}
+
 /// One step of a chain as [`CraftPlanner`] sources it: the batches of one
 /// recipe that one input of one parent step needs. [`merge_steps`] merges
 /// the steps of each recipe into one [`CraftPlanStep`].
@@ -758,12 +769,17 @@ impl CraftPlanner<'_> {
         recipe: &RecipeDesign,
         mode: CraftModeType,
         batches: u32,
+        mut preview: Option<&mut Vec<CraftInputSource>>,
     ) -> Result<usize, CraftRefusalType> {
         let mut held = BTreeMap::new();
         let mut children = Vec::new();
         for (item, count) in &recipe.inputs {
             let need = count.saturating_mul(batches);
-            let (direct, child) = self.source(&recipe.id, item, need)?;
+            let input = preview.as_mut().map(|inputs| {
+                inputs.push(CraftInputSource::default());
+                inputs.last_mut().expect("just added this input")
+            });
+            let (direct, child) = self.source(&recipe.id, item, need, input)?;
             if direct > 0 {
                 held.insert(item.clone(), direct);
             }
@@ -818,6 +834,7 @@ impl CraftPlanner<'_> {
         taker: &RecipeDesignId,
         item: &ItemDesignId,
         need: u32,
+        mut preview: Option<&mut CraftInputSource>,
     ) -> Result<(u32, Option<usize>), CraftRefusalType> {
         let columns = self.stocks.len();
         let mut left = need;
@@ -842,10 +859,13 @@ impl CraftPlanner<'_> {
         for (sum, taken) in take.from.iter_mut().zip(&from) {
             *sum += taken;
         }
+        let own = need - left;
+        if let Some(input) = &mut preview {
+            input.on_hand = own;
+        }
         if left == 0 {
             return Ok((need, None));
         }
-        let own = need - left;
         let maker = self.recipes.iter().find_map(|recipe| {
             let mode = recipe.mode_at(self.ship, self.station)?;
             (recipe.output_item() == item && !self.feeds_into(taker, &recipe.id))
@@ -856,17 +876,24 @@ impl CraftPlanner<'_> {
             let market_covers = self.market.get(item).map_or(0, |offer| offer.stock) >= left;
             self.feeds.insert((maker.id.clone(), taker.clone()));
             let batches = left.div_ceil(maker.output_count().max(1));
-            match self.step(maker, mode, batches) {
-                // A sub-craft that falls short gives way to a market that
-                // covers the item, as a refused sub-craft does.
-                Ok(child) if !market_covers || self.short_units() == before.short_units() => {
-                    self.steps[child].feeds = left;
-                    if let Some(take) = self.takes.get_mut(item) {
-                        take.made += left;
+            match self.step(maker, mode, batches, None) {
+                Ok(child) => {
+                    // A sub-craft that falls short gives way to a market that
+                    // covers the item, as a refused sub-craft does.
+                    let covered = (!market_covers && preview.is_none())
+                        || self.short_units() == before.short_units();
+                    if !market_covers || covered {
+                        self.steps[child].feeds = left;
+                        if let Some(take) = self.takes.get_mut(item) {
+                            take.made += left;
+                        }
+                        if let Some(input) = preview {
+                            input.crafted = if covered { left } else { 0 };
+                        }
+                        return Ok((own, Some(child)));
                     }
-                    return Ok((own, Some(child)));
+                    *self = before;
                 }
-                Ok(_) => *self = before,
                 Err(refusal) => {
                     *self = before;
                     if !market_covers {
@@ -884,6 +911,9 @@ impl CraftPlanner<'_> {
             });
         }
         let bought = left.min(have);
+        if let Some(input) = preview {
+            input.bought = bought;
+        }
         if let Some(offer) = self.market.get_mut(item) {
             offer.stock -= bought;
         }
@@ -985,7 +1015,7 @@ pub fn plan_craft(
     asks: &[(&RecipeDesign, u32)],
     stocks: &CraftStocks,
 ) -> Result<CraftPlan, CraftRefusalType> {
-    let plan = plan_chain(recipes, asks, stocks, false)?;
+    let plan = plan_chain(recipes, asks, stocks, false, None)?;
     let cost = plan.cost_cr();
     if cost > u64::from(stocks.own_cr) {
         return Err(CraftRefusalType::ShortCredits {
@@ -1014,7 +1044,20 @@ pub fn plan_craft_short(
     asks: &[(&RecipeDesign, u32)],
     stocks: &CraftStocks,
 ) -> Result<CraftPlan, CraftRefusalType> {
-    plan_chain(recipes, asks, stocks, true)
+    plan_chain(recipes, asks, stocks, true, None)
+}
+
+/// Plan a single ask as [`plan_craft_short`] does and report the sources of
+/// its own inputs in authored order. This does not assign a chain-wide take
+/// to any step, or approve any cost or cargo use.
+pub fn plan_craft_preview(
+    recipes: &GameRecipes,
+    ask: (&RecipeDesign, u32),
+    stocks: &CraftStocks,
+) -> Result<(CraftPlan, Vec<CraftInputSource>), CraftRefusalType> {
+    let mut inputs = Vec::with_capacity(ask.0.inputs.len());
+    let plan = plan_chain(recipes, &[ask], stocks, true, Some(&mut inputs))?;
+    Ok((plan, inputs))
 }
 
 /// The recipe that makes `item` on the ship (`ship`, the [`ship_recipes`])
@@ -1092,6 +1135,7 @@ fn plan_chain(
     asks: &[(&RecipeDesign, u32)],
     stocks: &CraftStocks,
     count_short: bool,
+    mut preview: Option<&mut Vec<CraftInputSource>>,
 ) -> Result<CraftPlan, CraftRefusalType> {
     if asks.is_empty()
         || asks
@@ -1120,7 +1164,7 @@ fn plan_chain(
         count_short,
     };
     for ((recipe, batches), mode) in asks.iter().zip(modes) {
-        planner.step(recipe, mode, *batches)?;
+        planner.step(recipe, mode, *batches, preview.as_deref_mut())?;
     }
     let steps = merge_steps(&planner.steps);
     if steps.iter().any(|step| step.batches > CRAFT_BATCHES_MAX) {

@@ -17,8 +17,8 @@
 //!    per category with its items, weight and value, `-` for the craft-only
 //!    research pack;
 //! 2. pick a row: the detail shows the item's identity box with its Ref
-//!    price, then the action box headed by the verb: the amount row ending in the verb, the price
-//!    and the Weight. At SHOP
+//!    price, then the heading and its action on one row, followed by the
+//!    amount row, price and Weight. At SHOP
 //!    Market an own row sells and a Market row buys; at SHOP Storage they
 //!    Give and Take. HOME reads only: its rows offer nothing. A click on a
 //!    list's area under its rows clears the pick;

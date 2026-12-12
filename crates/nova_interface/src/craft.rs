@@ -277,6 +277,7 @@ struct CraftMostCache {
     key: Option<CraftMostKey>,
     most: BTreeMap<RecipeDesignId, u32>,
     fits: Option<(RecipeDesignId, u32, bool)>,
+    availability: BTreeMap<RecipeDesignId, (u32, Vec<RecipeTallyType>)>,
 }
 
 impl CraftMostCache {
@@ -305,6 +306,24 @@ impl CraftMostCache {
         let most = craft_most(recipes, recipe, items, site, pending_g);
         self.most.insert(recipe.id.clone(), most);
         most
+    }
+
+    fn availability(
+        &mut self,
+        recipes: &GameRecipes,
+        recipe: &RecipeDesign,
+        items: &GameItems,
+        site: &CraftSite,
+        (batches, pending_g): (u32, u64),
+    ) -> &[RecipeTallyType] {
+        let at = self.availability.entry(recipe.id.clone()).or_default();
+        if at.0 != batches {
+            *at = (
+                batches,
+                ingredient_availability(recipes, recipe, items, site, batches, pending_g),
+            );
+        }
+        &at.1
     }
 
     /// The [`craft_fits`] of `batches` of `recipe` under the observed key.
@@ -583,7 +602,7 @@ enum CardPlanType {
 #[derive(Clone, Debug, PartialEq)]
 enum CraftBlockerType {
     Inputs {
-        missing: Vec<PlanItem>,
+        missing: Vec<PlanShortage>,
         requested: PlanItem,
     },
     Credits(u64),
@@ -591,6 +610,13 @@ enum CraftBlockerType {
     CargoRoom,
     BadBatches,
     NotAtCraftStation,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct PlanShortage {
+    needed: PlanItem,
+    // Strict refusals can report covered units without the stock/market split.
+    have: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -784,6 +810,7 @@ fn recipe_row(
     items: &GameItems,
     icons: &InterfaceIcons,
     most: u32,
+    availability: &[RecipeTallyType],
 ) -> RecipeRow {
     let output = items.design(recipe.output_item());
     RecipeRow {
@@ -797,7 +824,10 @@ fn recipe_row(
             vec![TooltipBlock {
                 title: "Recipe".to_string(),
                 recipe: Some(TooltipRecipeType::Authored(authored_recipe(
-                    recipe, items, icons,
+                    recipe,
+                    items,
+                    icons,
+                    availability,
                 ))),
                 ..default()
             }],
@@ -820,8 +850,48 @@ fn authored_recipe(
     recipe: &RecipeDesign,
     items: &GameItems,
     icons: &InterfaceIcons,
+    availability: &[RecipeTallyType],
 ) -> RecipePlanStep {
-    plan_step(&chain_step(recipe, items, 1), icons)
+    let mut row = plan_step(&chain_step(recipe, items, 1), icons);
+    for (need, tally) in row.needs.iter_mut().zip(availability) {
+        need.tally = *tally;
+    }
+    row
+}
+
+/// The selected batch count colours the authored inputs without scaling the
+/// recipe row. Use the planner's ask-local sources, not merged chain counts.
+fn ingredient_availability(
+    recipes: &GameRecipes,
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    site: &CraftSite,
+    batches: u32,
+    pending_g: u64,
+) -> Vec<RecipeTallyType> {
+    let Ok((plan, sources)) = plan_craft_preview(recipes, (recipe, batches), &site.stocks) else {
+        // A planner limit can prevent an ingredient allocation altogether.
+        // The plan reports that refusal; the recipe still reads as authored.
+        return vec![];
+    };
+    let price = plan.cost_cr();
+    let payable = price <= u64::from(site.stocks.own_cr)
+        && site
+            .stocks
+            .station_cr
+            .is_none_or(|balance| price + u64::from(balance) <= u64::from(u32::MAX));
+    let fits = hold_after_g(&plan, recipes, items, site, pending_g) <= site.load_g.1;
+    recipe
+        .inputs
+        .iter()
+        .zip(sources)
+        .map(|((_, count), source)| RecipeTallyType::Availability {
+            total: count.saturating_mul(batches),
+            have: source.on_hand,
+            buy: if payable && fits { source.bought } else { 0 },
+            craft: if payable && fits { source.crafted } else { 0 },
+        })
+        .collect()
 }
 
 /// The step chain row of `batches` batches of `recipe`.
@@ -1514,13 +1584,29 @@ fn card_plan(
                 .iter()
                 .flat_map(|plan| &plan.takes)
                 .filter(|take| take.short > 0)
-                .map(|take| PlanItem::new(items, &take.item, take.short))
+                .map(|take| {
+                    let have = take.from.iter().copied().fold(0u32, u32::saturating_add);
+                    let need = have
+                        .saturating_add(take.made)
+                        .saturating_add(take.bought)
+                        .saturating_add(take.short);
+                    PlanShortage {
+                        needed: PlanItem::new(items, &take.item, need),
+                        have: Some(have),
+                    }
+                })
                 .collect();
             // If the diagnostic hits the batch limit, keep the strict planner's
             // first shortage. Its need is bounded by the planner's u32 input count.
             if missing.is_empty() {
-                let missing_count = u32::try_from(need - have).expect("craft input count fits u32");
-                missing.push(PlanItem::new(items, &item, missing_count));
+                missing.push(PlanShortage {
+                    needed: PlanItem::new(
+                        items,
+                        &item,
+                        u32::try_from(need - have).expect("craft input count fits u32"),
+                    ),
+                    have: None,
+                });
             }
             let requested = PlanItem::new(
                 items,
@@ -1551,7 +1637,7 @@ pub(crate) fn card_view(
     recipe: &RecipeDesign,
     items: &GameItems,
     site: &CraftSite,
-    (batches, pending_g): (u32, u64),
+    (batches, pending_g, availability): (u32, u64, &[RecipeTallyType]),
     ship_name: &str,
     icons: &InterfaceIcons,
 ) -> CardView {
@@ -1562,7 +1648,7 @@ pub(crate) fn card_view(
     head.facts.push(ref_price_fact(output));
     CardView {
         head,
-        recipe: authored_recipe(recipe, items, icons),
+        recipe: authored_recipe(recipe, items, icons, availability),
         plan: card_plan(recipes, (recipe, batches), items, site, pending_g),
     }
 }
@@ -1779,91 +1865,77 @@ pub(crate) fn spawn_craft_column(commands: &mut Commands, (heads, bodies): (Enti
 /// Spawn the Craft panel's item head, authored recipe and action, with
 /// the scrolling plan below its controls and totals.
 pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
-    let mut card = column.spawn((CraftCard, Name::new("CraftCardPanel"), side_boxes()));
+    let mut card = column.spawn((CraftCard, Name::new("CraftCardPanel"), side_panel(true)));
     card.entry::<Node>()
-        .and_modify(|mut node| node.display = Display::None)
+        .and_modify(|mut node| {
+            node.display = Display::None;
+            node.flex_basis = px(0);
+        })
         .and_modify(over_job_panel);
     card.with_children(|card| {
-        card.spawn((CardHead, side_panel(false)));
-        card.spawn((CardRecipe, side_panel(false)));
-        let mut action = card.spawn(side_panel(true));
-        // The chain scrolls in what the head leaves of the column.
-        action.entry::<Node>().and_modify(|mut node| {
-            node.flex_shrink = 1.0;
-            node.flex_basis = px(0);
-        });
-        action.with_children(|panel| {
-            panel.spawn(box_rows()).with_children(|action| {
-                spawn_block_header(action, "Craft", "", |slot| {
-                    gated_verb(
-                        slot,
-                        CRAFT_BUTTON.to_string(),
-                        ButtonSpec::control("Craft").primary(),
-                        VerbGate::Disabled,
-                    )
-                    .insert(CraftStartButton)
-                    .observe(on_craft_start);
-                });
-                action
-                    .spawn((
-                        CraftAmountLine,
-                        Node {
-                            display: Display::None,
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::Center,
-                            column_gap: px(metrics::GAP),
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
-                    ))
-                    .with_children(|line| {
-                        line.spawn((CraftBatchAmount, amount_row(AmountSpec::new(CRAFT_AMOUNT))))
-                            .observe(on_craft_amount)
-                            .entry::<Node>()
-                            .and_modify(|mut node| {
-                                node.flex_grow = 1.0;
-                                node.min_width = px(0);
-                            });
-                    });
-                action.spawn((
-                    CardFoot,
+        card.spawn((CardHead, box_rows()));
+        card.spawn(divider());
+        card.spawn((CardRecipe, box_rows()));
+        card.spawn(divider());
+        card.spawn(box_rows()).with_children(|action| {
+            spawn_block_header(action, "Craft", "", |slot| {
+                gated_verb(
+                    slot,
+                    CRAFT_BUTTON.to_string(),
+                    ButtonSpec::control("Craft").primary(),
+                    VerbGate::Disabled,
+                )
+                .insert(CraftStartButton)
+                .observe(on_craft_start);
+            });
+            action
+                .spawn((
+                    CraftAmountLine,
                     Node {
-                        flex_direction: FlexDirection::Column,
+                        display: Display::None,
+                        flex_direction: FlexDirection::Row,
+                        align_items: AlignItems::Center,
+                        column_gap: px(metrics::GAP),
                         flex_shrink: 0.0,
                         ..default()
                     },
-                ));
-            });
-            panel.spawn((
-                CardSteps,
-                Name::new(CRAFT_PLAN),
-                CraftViewport,
+                ))
+                .with_children(|line| {
+                    line.spawn((CraftBatchAmount, amount_row(AmountSpec::new(CRAFT_AMOUNT))))
+                        .observe(on_craft_amount)
+                        .entry::<Node>()
+                        .and_modify(|mut node| {
+                            node.flex_grow = 1.0;
+                            node.min_width = px(0);
+                        });
+                });
+            action.spawn((
+                CardFoot,
                 Node {
-                    flex_grow: 1.0,
-                    min_height: px(0),
                     flex_direction: FlexDirection::Column,
-                    row_gap: px(metrics::GAP_S),
-                    overflow: Overflow::scroll_y(),
+                    flex_shrink: 0.0,
                     ..default()
                 },
-                ScrollPosition::default(),
-                Hovered::default(),
             ));
         });
+        // Keep the plan scroll independent of its controls and the job queue.
+        card.spawn((
+            CardSteps,
+            Name::new(CRAFT_PLAN),
+            CraftViewport,
+            Node {
+                flex_grow: 1.0,
+                flex_basis: px(0),
+                min_height: px(0),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(metrics::GAP_S),
+                overflow: Overflow::scroll_y(),
+                ..default()
+            },
+            ScrollPosition::default(),
+            Hovered::default(),
+        ));
     });
-}
-
-/// A stack of [`side_panel`] boxes over a [`spawn_job_panel`]: it draws no
-/// surface, so no box stands on another panel. The zero basis keeps tall
-/// boxes from squeezing the queue.
-pub(crate) fn side_boxes() -> Node {
-    Node {
-        flex_grow: 1.0,
-        flex_basis: px(0),
-        flex_direction: FlexDirection::Column,
-        row_gap: px(metrics::GAP_L),
-        ..default()
-    }
 }
 
 /// The rows of one part of a [`side_panel`], [`metrics::GAP`] apart.
@@ -1889,7 +1961,7 @@ pub(crate) fn side_column() -> Node {
     }
 }
 
-/// Make the [`side_boxes`] or [`side_panel`] over a [`spawn_job_panel`] give way when the
+/// Make the [`side_panel`] over a [`spawn_job_panel`] give way when the
 /// column overflows, and keep at least half the column. Both panels shrink:
 /// a long queue and a long detail scroll in their own viewports. An auto
 /// minimum would be the whole content's height, and a long detail would
@@ -2168,10 +2240,8 @@ fn plan_step(step: &ChainStepView, icons: &InterfaceIcons) -> RecipePlanStep {
 
 /// Spawn the same authored row as the Craft tooltip.
 fn spawn_card_recipe(block: &mut ChildSpawnerCommands, recipe: &RecipePlanStep) {
-    block.spawn(box_rows()).with_children(|rows| {
-        rows.spawn(block_header("Recipe", ""));
-        rows.spawn((Name::new(CRAFT_RECIPE), recipe_plan(vec![recipe.clone()])));
-    });
+    block.spawn(block_header("Recipe", ""));
+    block.spawn((Name::new(CRAFT_RECIPE), recipe_plan(vec![recipe.clone()])));
 }
 
 /// Show market orders and runnable steps, or a plan-level refusal.
@@ -2203,7 +2273,19 @@ fn spawn_card_plan(area: &mut ChildSpawnerCommands, plan: &CardPlanType, icons: 
                     area.spawn(recipe_plan(vec![RecipePlanStep {
                         needs: missing
                             .iter()
-                            .map(|item| item.line(icons, RecipeTallyType::CountShort))
+                            .map(|short| {
+                                short.needed.line(
+                                    icons,
+                                    short.have.map_or(RecipeTallyType::CountShort, |have| {
+                                        RecipeTallyType::Availability {
+                                            total: short.needed.count,
+                                            have,
+                                            buy: 0,
+                                            craft: 0,
+                                        }
+                                    }),
+                                )
+                            })
                             .collect(),
                         over: "Blocked".to_string(),
                         out: requested.line(icons, RecipeTallyType::Count),
@@ -2796,21 +2878,11 @@ pub(crate) fn update_craft_view(
         load_g: site.load_g,
         pending_g,
     });
-    let rows = sorted_rows(
-        shown
-            .iter()
-            .map(|recipe| {
-                let most = runtime.most.most(recipes, recipe, items, &site, pending_g);
-                recipe_row(recipe, items, &icons, most)
-            })
-            .collect(),
-        sort,
-    );
     // A recipe pick lasts while its row shows; the view never picks a row
     // by itself.
     if inventory
         .picked_recipe()
-        .is_some_and(|picked| !rows.iter().any(|row| row.recipe == *picked))
+        .is_some_and(|picked| !shown.iter().any(|recipe| recipe.id == *picked))
     {
         inventory.selected = None;
     }
@@ -2830,6 +2902,25 @@ pub(crate) fn update_craft_view(
                 .fits(recipes, recipe, items, &site, pending_g, runtime.batches)
     });
 
+    let rows = sorted_rows(
+        shown
+            .iter()
+            .map(|recipe| {
+                let most = runtime.most.most(recipes, recipe, items, &site, pending_g);
+                let batches = if picked.is_some_and(|at| at.id == recipe.id) {
+                    runtime.batches.max(1)
+                } else {
+                    1
+                };
+                let availability =
+                    runtime
+                        .most
+                        .availability(recipes, recipe, items, &site, (batches, pending_g));
+                recipe_row(recipe, items, &icons, most, availability)
+            })
+            .collect(),
+        sort,
+    );
     let table = TableView {
         rows,
         picked: inventory.picked_recipe().cloned(),
@@ -2876,12 +2967,17 @@ pub(crate) fn update_craft_view(
     // takes, never `x0`.
     let ship_name = ships.name_or(site.ship, "Your ship");
     let card = picked.map(|recipe| {
+        let batches = runtime.batches.max(1);
+        let availability =
+            runtime
+                .most
+                .availability(recipes, recipe, items, &site, (batches, pending_g));
         card_view(
             recipes,
             recipe,
             items,
             &site,
-            (runtime.batches.max(1), pending_g),
+            (batches, pending_g, availability),
             &ship_name,
             &icons,
         )

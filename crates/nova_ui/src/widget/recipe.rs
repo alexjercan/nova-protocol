@@ -87,6 +87,18 @@ pub enum RecipeTallyType {
     Count,
     /// `xN`, short: a count the caller's plan does not cover.
     CountShort,
+    /// A compact plan input: show `have/total` below the live requirement.
+    /// Use the authored count when stock covers the requirement.
+    Availability {
+        /// Total input for the live batch count.
+        total: u32,
+        /// Units drawn from eligible stock.
+        have: u32,
+        /// Units a feasible purchase covers.
+        buy: u32,
+        /// Units a feasible sub-craft covers.
+        craft: u32,
+    },
     /// `xN` of a need whose shortage output not yet made may cover. Short
     /// while `have` is below the need; pending while all three reach it.
     CountPending {
@@ -169,6 +181,7 @@ impl RecipeNeed {
             RecipeTallyType::Have(have) => have < self.need,
             RecipeTallyType::Count => false,
             RecipeTallyType::CountShort => true,
+            RecipeTallyType::Availability { have, total, .. } => have < total,
             RecipeTallyType::CountPending { have, .. } => have < self.need,
         }
     }
@@ -177,6 +190,12 @@ impl RecipeNeed {
     /// need: the tile draws amber instead of red.
     fn is_pending(&self) -> bool {
         match self.tally {
+            RecipeTallyType::Availability {
+                total,
+                have,
+                buy,
+                craft,
+            } => self.is_short() && have.saturating_add(buy).saturating_add(craft) >= total,
             RecipeTallyType::CountPending {
                 have,
                 queued,
@@ -429,8 +448,9 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
 /// `N x Name`, its count in the need's tone. It hovers the need's card,
 /// else a tooltip with the name and the shortage.
 fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, output: bool) {
-    let short = need.is_short();
-    let count_tone = if need.is_pending() {
+    let pending = need.is_pending();
+    let short = need.is_short() && !pending;
+    let count_tone = if pending {
         UiColorType::Accent
     } else if short {
         UiColorType::Danger
@@ -439,8 +459,14 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
     } else {
         UiColorType::TextBody
     };
-    let (separator_tone, name_tone) = if short {
-        (UiColorType::Danger, UiColorType::Danger)
+    let (count_text, live_tally) = match need.tally {
+        RecipeTallyType::Availability { have, total, .. } if have < total => {
+            (format!("{have}/{total}"), true)
+        }
+        _ => (need.need.to_string(), false),
+    };
+    let (separator_tone, name_tone) = if short || (live_tally && pending) {
+        (count_tone, count_tone)
     } else {
         (UiColorType::TextSecondary, UiColorType::TextBody)
     };
@@ -450,11 +476,7 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
     );
     let card = need.card.take();
     let RecipeNeed {
-        name,
-        icon,
-        tone,
-        need: count,
-        ..
+        name, icon, tone, ..
     } = need;
     let mut line = lines.spawn((
         Node {
@@ -490,7 +512,7 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
                 TextColor(Color::NONE),
                 Pickable::IGNORE,
                 Children::spawn((
-                    Spawn(plan_span(count.to_string(), count_tone)),
+                    Spawn(plan_span(count_text, count_tone)),
                     Spawn(plan_span(" x ".to_string(), separator_tone)),
                     Spawn(plan_span(name, name_tone)),
                 )),
@@ -716,6 +738,21 @@ fn need_tally(need: &RecipeNeed) -> Option<String> {
         RecipeTallyType::Have(have) => Some(format!("Have {have}")),
         RecipeTallyType::Count => None,
         RecipeTallyType::CountShort => Some(SHORT_TOOLTIP.to_string()),
+        RecipeTallyType::Availability {
+            total,
+            have,
+            buy,
+            craft,
+        } => {
+            let mut lines = vec![format!("Have {have} / {total}")];
+            lines.extend(
+                [("Buy", buy), ("Craft", craft)]
+                    .into_iter()
+                    .filter(|&(_, count)| count > 0)
+                    .map(|(word, count)| format!("{word} {count}")),
+            );
+            Some(lines.join("\n"))
+        }
         RecipeTallyType::CountPending {
             have,
             queued,

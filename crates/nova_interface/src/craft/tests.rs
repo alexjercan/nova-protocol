@@ -1175,12 +1175,22 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
         free_g: 10_000_000,
         trades: true,
     };
+    let availability = ingredient_availability(&recipes, &hull_plate, &items, &site, 23, 0);
+    assert_eq!(
+        availability,
+        [RecipeTallyType::Availability {
+            total: 23,
+            have: 2,
+            buy: 0,
+            craft: 21,
+        }]
+    );
     let card = card_view(
         &recipes,
         &hull_plate,
         &items,
         &site,
-        (23, 0),
+        (23, 0, &availability),
         "",
         &InterfaceIcons::blank(),
     );
@@ -1294,6 +1304,23 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
     };
     site.stocks.market.insert(ore.clone(), offer);
     let price = offer.price.buy_cr(1);
+    assert_eq!(
+        ingredient_availability(&recipes, &rounds, &items, &site, 1, 0),
+        [
+            RecipeTallyType::Availability {
+                total: 1,
+                have: 0,
+                buy: 1,
+                craft: 0
+            },
+            RecipeTallyType::Availability {
+                total: 1,
+                have: 1,
+                buy: 0,
+                craft: 0
+            },
+        ]
+    );
     let blocked = |reason| CardPlanType::Blocked {
         reason,
         would_buy: vec![PlanItem::new(&items, &ore, 1)],
@@ -1319,7 +1346,10 @@ fn a_priced_plan_that_cannot_queue_keeps_its_blocker_and_unpriced_buys() {
         &site,
         0,
         CraftBlockerType::Inputs {
-            missing: vec![PlanItem::new(&items, &stone, 1)],
+            missing: vec![PlanShortage {
+                needed: PlanItem::new(&items, &stone, 1),
+                have: Some(0),
+            }],
             requested: PlanItem::new(&items, &ItemRoleType::PdcRound.into(), 100),
         },
     );
@@ -1356,7 +1386,10 @@ fn at_zero_of_zero_the_blocker_reports_one_batch_without_a_chain() {
         card.plan,
         CardPlanType::Blocked {
             reason: CraftBlockerType::Inputs {
-                missing: vec![PlanItem::new(&items, &ItemRoleType::IronOre.into(), 1)],
+                missing: vec![PlanShortage {
+                    needed: PlanItem::new(&items, &ItemRoleType::IronOre.into(), 2),
+                    have: Some(1),
+                }],
                 requested: PlanItem::new(&items, &ItemRoleType::HullPlate.into(), 1),
             },
             would_buy: vec![],

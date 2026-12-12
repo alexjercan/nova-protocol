@@ -51,8 +51,8 @@ use super::{
 };
 use crate::{
     craft::{
-        box_rows, over_job_panel, side_boxes, side_column, side_panel, spawn_craft_card,
-        spawn_craft_column, spawn_job_panel, CraftViewport, JobHead, JobPanel, JobRows,
+        box_rows, over_job_panel, side_column, side_panel, spawn_craft_card, spawn_craft_column,
+        spawn_job_panel, CraftViewport, JobHead, JobPanel, JobRows,
     },
     icons::InterfaceIcons,
     pane::{gated_verb, interface_shown, InterfacePaneType},
@@ -521,14 +521,15 @@ pub(crate) fn inventory_body(body: &mut ChildSpawnerCommands, icons: &InterfaceI
                             ItemsDetail,
                             ItemsScroll,
                             Name::new(INVENTORY_DETAIL),
-                            // The boxes take what the queue leaves, at
-                            // least half, and scroll the rest.
-                            side_boxes(),
+                            side_panel(true),
                             ScrollPosition::default(),
                             Hovered::default(),
                         ))
                         .entry::<Node>()
-                        .and_modify(|mut node| node.overflow = Overflow::scroll_y())
+                        .and_modify(|mut node| {
+                            node.flex_basis = px(0);
+                            node.overflow = Overflow::scroll_y();
+                        })
                         .and_modify(over_job_panel);
                     spawn_craft_card(column);
                     spawn_job_panel(
@@ -1090,9 +1091,7 @@ pub(crate) fn update_inventory_view(
                 }
                 DetailView::Hold(view) => {
                     commands.entity(panel).with_children(|boxes| {
-                        boxes
-                            .spawn(side_panel(true))
-                            .with_children(|panel| spawn_hold(panel, view, &icons));
+                        spawn_hold(boxes, view, &icons);
                     });
                 }
             }
@@ -1629,27 +1628,21 @@ pub(crate) fn draft_amount(quantity: u32, have: u32) -> Amount {
     }
 }
 
-/// Spawn the detail of `view` as two boxes: the item's head, then the action
-/// with the move section, its amount row at `start`, and the Use verb. A row
-/// with neither has the head's box alone. The last box fills the detail.
-fn spawn_detail(boxes: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
-    let acts = view.draft.is_some() || view.usable;
-    boxes.spawn(side_panel(!acts)).with_children(|head| {
-        spawn_item_head(head, &view.head, TextRole::Title, metrics::DETAIL_ICON);
-    });
-    if !acts {
+/// Spawn the item identity and its visible actions on the detail surface.
+fn spawn_detail(panel: &mut ChildSpawnerCommands, view: &ItemDetailView, start: Amount) {
+    spawn_item_head(panel, &view.head, TextRole::Title, metrics::DETAIL_ICON);
+    if view.draft.is_none() && !view.usable {
         return;
     }
-    boxes.spawn(side_panel(true)).with_children(|action| {
-        action.spawn(box_rows()).with_children(|rows| {
-            if let Some(draft) = &view.draft {
-                spawn_draft(rows, draft, start);
-            }
-            if view.usable {
-                rows.spawn(detail_verbs())
-                    .with_children(spawn_inventory_use_button);
-            }
-        });
+    panel.spawn(divider());
+    panel.spawn(box_rows()).with_children(|rows| {
+        if let Some(draft) = &view.draft {
+            spawn_draft(rows, draft, start);
+        }
+        if view.usable {
+            rows.spawn(detail_verbs())
+                .with_children(spawn_inventory_use_button);
+        }
     });
 }
 
@@ -1705,12 +1698,20 @@ fn spawn_hold(panel: &mut ChildSpawnerCommands, view: &HoldView, icons: &Interfa
     });
 }
 
-/// The move section: the head names only the verb; the amount line ends in
-/// the verb; under it, what a trade pays or earns and the Weight of the
-/// amount. A refusal by room or by credits adds the limit to the figure it
-/// tones ([`sync_inventory_draft`]).
+/// The move section: title and action on the same row, then the amount and
+/// its price and weight. A refusal by room or by credits adds the limit to
+/// the figure it tones ([`sync_inventory_draft`]).
 fn spawn_draft(block: &mut ChildSpawnerCommands, draft: &DraftShape, start: Amount) {
-    block.spawn(block_header(draft.word, ""));
+    spawn_block_header(block, draft.word, "", |slot| {
+        gated_verb(
+            slot,
+            INVENTORY_DRAFT_CONFIRM.to_string(),
+            ButtonSpec::control(draft.word).primary(),
+            VerbGate::Disabled,
+        )
+        .insert(InventoryDraftConfirm)
+        .observe(confirm_inventory_draft);
+    });
     block
         .spawn(Node {
             flex_direction: FlexDirection::Row,
@@ -1730,14 +1731,6 @@ fn spawn_draft(block: &mut ChildSpawnerCommands, draft: &DraftShape, start: Amou
                 node.flex_grow = 1.0;
                 node.min_width = px(0);
             });
-            gated_verb(
-                line,
-                INVENTORY_DRAFT_CONFIRM.to_string(),
-                ButtonSpec::control(draft.word).primary(),
-                VerbGate::Disabled,
-            )
-            .insert(InventoryDraftConfirm)
-            .observe(confirm_inventory_draft);
         });
     block
         .spawn(Node {

@@ -727,7 +727,7 @@ mod smoke {
             .collect();
         assert_eq!(
             plan,
-            ["2", " x ", "Stone ore", "Blocked", "1", " x ", "Circuit"],
+            ["0/2", " x ", "Stone ore", "Blocked", "1", " x ", "Circuit"],
             "craft_sandbox: the blocked Circuit plan pairs its shortage with its output, not a chain"
         );
         info!("craft_sandbox: PASS the blocked Circuit plan: {plan:?}");
@@ -738,7 +738,7 @@ mod smoke {
         assert_eq!(
             recipe,
             [
-                "1",
+                "0/1",
                 " x ",
                 "Silicon",
                 "1",
@@ -749,7 +749,7 @@ mod smoke {
                 " x ",
                 "Circuit"
             ],
-            "craft_sandbox: the Recipe box shows the circuit as authored, short or not"
+            "craft_sandbox: the Recipe box shows the Circuit and its uncovered Silicon"
         );
         info!("craft_sandbox: PASS the Recipe box reads one circuit batch: {recipe:?}");
     }
