@@ -12,7 +12,7 @@
 //!   that crafts the recipe: one of its tier or above, or one whose research
 //!   opens it. A row is dense: the output's icon and name, then `xN`, the output units
 //!   of [`craft_most`] batches, dim at `x0`. Its hover is the output's card
-//!   ([`item_card`]) and the same authored operation as the panel. A filter
+//!   ([`item_card`]) and the authored batch with live input ratios. A filter
 //!   matches the output's category. Rows sort by name. No row is picked at first. A
 //!   click picks a row, a double click queues one batch and a Shift+click
 //!   queues the most.
@@ -29,10 +29,10 @@
 //! - The Craft panel over it, in place of the item detail: the output's
 //!   head box, as the item detail draws it
 //!   ([`spawn_item_head`]: icon, name, the crafting ship, category tag,
-//!   Weight each, Ref price and the description); then the Recipe box: the
-//!   recipe as authored, with one batch's inputs, time and output. Craft
-//!   sits over the amount row. Total time and Total cost describe the live
-//!   plan, or read `-` when it cannot run. Below them, the plan scrolls:
+//!   Weight each, Ref price and the description). Below the description,
+//!   one authored batch shows neutral counts, time and output. A divider
+//!   separates it from Craft and the amount row. Total time and Total cost
+//!   describe the live plan, or read `-` when it cannot run. The plan scrolls:
 //!   buys from the market and steps in run order, or the real blocker.
 //!   Buys and shortages are for the whole plan, not for individual steps.
 //!   At `0 / 0` the blocker describes one batch; Max and Craft stay disabled.
@@ -1475,13 +1475,14 @@ pub(crate) fn card_view(
             &ingredient_recipes,
         )
     });
+    let per_batch = add_ingredient_recipes(
+        plan_step(&chain_step(recipe, items, 1), items, icons),
+        ids(),
+        &ingredient_recipes,
+    );
     CardView {
         head,
-        recipe: add_ingredient_recipes(
-            authored_recipe(recipe, items, icons, availability),
-            ids(),
-            &ingredient_recipes,
-        ),
+        recipe: per_batch,
         requested,
         plan,
         ingredient_recipes,
@@ -1708,7 +1709,6 @@ pub(crate) fn spawn_craft_card(column: &mut ChildSpawnerCommands) {
         .and_modify(over_job_panel);
     card.with_children(|card| {
         card.spawn((CardHead, box_rows()));
-        card.spawn(divider());
         card.spawn((CardRecipe, box_rows()));
         card.spawn(divider());
         card.spawn(box_rows()).with_children(|action| {
@@ -2053,9 +2053,8 @@ fn plan_step(step: &ChainStepView, items: &GameItems, icons: &InterfaceIcons) ->
     )
 }
 
-/// Spawn the same authored row as the Craft tooltip.
+/// Spawn the selected recipe row beneath the recipe description.
 fn spawn_card_recipe(block: &mut ChildSpawnerCommands, recipe: &RecipePlanStep) {
-    block.spawn(block_header("Recipe", ""));
     block.spawn((Name::new(CRAFT_RECIPE), recipe_plan(vec![recipe.clone()])));
 }
 

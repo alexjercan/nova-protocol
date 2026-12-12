@@ -14,7 +14,7 @@
 //! section's integrity gain, and Remove with its compact refund row, if any.
 //! A refused removal retains its tooltip. The amount line reads `0 / 0` and Repair is
 //! disabled while the hold has no free plate. A lost section picked on the
-//! Hull view shows its head in place of these, with the Rebuild block
+//! Hull view shows its head and authored parts, with the Rebuild block
 //! (`super::rebuild`) only while the ship is docked with a station that
 //! rebuilds, and the Remove button alone, docked or not, while the run shows
 //! Refit (`super::delete`).
@@ -103,6 +103,7 @@ pub(crate) struct SectionHeadView {
     family: SectionIconType,
     size: String,
     mass: String,
+    parts: Vec<(ItemDesignId, u32)>,
 }
 
 /// The Control row's family icon and keys, with what it last drew.
@@ -687,8 +688,13 @@ pub(crate) fn repair_card_need(
 }
 
 /// Spawn a Section panel head from `view`: the code, name, chip and
-/// Section tag, the integrity bar, then Type, Size and Mass.
-pub(crate) fn spawn_section_head(parent: &mut ChildSpawnerCommands, view: &SectionHeadView) {
+/// Section tag, the integrity bar, then Type, Size, Mass and any authored parts.
+pub(crate) fn spawn_section_head(
+    parent: &mut ChildSpawnerCommands,
+    view: &SectionHeadView,
+    items: Option<&GameItems>,
+    icons: &InterfaceIcons,
+) {
     parent
         .spawn(detail_head(&view.code, &view.name))
         .with_children(|head| {
@@ -721,6 +727,15 @@ pub(crate) fn spawn_section_head(parent: &mut ChildSpawnerCommands, view: &Secti
     spawn_kv(parent, "Type", text(view.family.label(), TextRole::Value));
     spawn_kv(parent, "Size", text(view.size.clone(), TextRole::Value));
     spawn_kv(parent, "Mass", value_unit(view.mass.clone(), MASS_UNIT));
+    if !view.parts.is_empty() {
+        let items = items.expect("a selected lost design has loaded item content");
+        spawn_authored_parts(
+            parent,
+            view.parts.iter().map(|(item, count)| (item, *count)),
+            items,
+            icons,
+        );
+    }
 }
 
 /// The head of the live section `view`.
@@ -733,6 +748,7 @@ fn live_head(view: &HullSectionView) -> SectionHeadView {
         family: SectionIconType::of(view.kind),
         size: size_text(view.half_extents * 2.0),
         mass: mass_text(view.mass),
+        parts: Vec::new(),
     }
 }
 
@@ -747,7 +763,44 @@ pub(crate) fn lost_head(code: String, section: &DesignSection) -> SectionHeadVie
         family: SectionIconType::of(section.config.kind.class()),
         size: size_text(collider.aabb_half_extents() * 2.0),
         mass: mass_text(section_mass(&section.config)),
+        parts: section
+            .config
+            .base
+            .build
+            .parts
+            .iter()
+            .map(|(item, count)| (item.clone(), *count))
+            .collect(),
     }
+}
+
+pub(super) fn spawn_authored_parts<'a>(
+    parent: &mut ChildSpawnerCommands,
+    parts: impl ExactSizeIterator<Item = (&'a ItemDesignId, u32)>,
+    items: &GameItems,
+    icons: &InterfaceIcons,
+) {
+    if parts.len() == 0 {
+        return;
+    }
+    parent
+        .spawn(Node {
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(metrics::GAP_S),
+            flex_shrink: 0.0,
+            ..default()
+        })
+        .with_children(|column| {
+            for (item, count) in parts {
+                column.spawn(recipe_plan_need(recipe_ingredient(
+                    items.design(item),
+                    count,
+                    RecipeTallyType::Count,
+                    icons,
+                    false,
+                )));
+            }
+        });
 }
 
 /// Refresh the Section panel's blocks from the current selection: show
@@ -1050,7 +1103,7 @@ pub(crate) fn update_hull_section_views(
         if let Some(head) = &head {
             commands
                 .entity(entity)
-                .with_children(|parent| spawn_section_head(parent, head));
+                .with_children(|parent| spawn_section_head(parent, head, items.as_deref(), &icons));
         }
         shown.0.clone_from(&head);
     }

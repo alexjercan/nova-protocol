@@ -749,7 +749,7 @@ mod smoke {
         assert_eq!(
             recipe,
             [
-                "0/1",
+                "1",
                 " x ",
                 "Silicon",
                 "1",
@@ -760,9 +760,9 @@ mod smoke {
                 " x ",
                 "Circuit"
             ],
-            "craft_sandbox: the Recipe box shows the Circuit and its uncovered Silicon"
+            "craft_sandbox: the Recipe row shows one authored Circuit batch"
         );
-        info!("craft_sandbox: PASS the Recipe box reads one circuit batch: {recipe:?}");
+        info!("craft_sandbox: PASS the Recipe row reads one circuit batch: {recipe:?}");
     }
 
     const SILICON_HOVER: &str = "CraftSandboxSilicon";
@@ -784,7 +784,7 @@ mod smoke {
                     }))
                 .then_some((entity, card.clone()))
             })
-            .expect("the authored Recipe has a Silicon ingredient hover");
+            .expect("the selected recipe row has a Silicon ingredient hover");
         let design = world
             .resource::<GameItems>()
             .design(&ItemDesignId::from("Silicon"));

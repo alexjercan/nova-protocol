@@ -161,7 +161,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Interface & HUD
 
 - Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
-- Hull puts actions on their title rows and uses compact Repair, Rebuild, Remove and Place conversions. Refused recovery actions explain why. Catalogue shows actual Craft steps or a refusal.
+- Hull shows authored parts for lost sections. Live actions sit on title rows above compact conversions. Refused recovery actions explain why. Catalogue shows Craft steps or a refusal.
 - Production uses compact batch rows and recipe hovers. Research uses compact pack rows, title-row actions, and distinct tier and bonus icons.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
@@ -173,7 +173,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Stranded, a red CALL SOS chip leads the objectives; its key opens Hull, where the red Distress block shows why, the Total with its bill on hover, and the call. The speed chip shows the call.
 - Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
 - Inventory: one detail panel with item facts and title-row actions. A refused move shows the room or balance in red.
-- Craft shows live ratios, batch times even when short, and plan totals. Hover an ingredient in the Recipe or plan for item info and its own recipe with live input counts, if it has one.
+- Inventory Craft shows one neutral batch below the description, with live ratios, batch times and totals in the plan. Hover an ingredient in either row for its item and live recipe, if any.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.
 - Inventory: the Strip block aligns Strip, Take all and Take credits in a left column beside Total, Cargo and Credits; bars share one width. Where it is hidden, the verbs sit in a row over the lists.

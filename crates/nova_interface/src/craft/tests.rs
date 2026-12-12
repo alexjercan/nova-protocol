@@ -367,13 +367,30 @@ fn steel_is_listed_at_a_t2_station_and_not_for_the_t2_band_marker() {
         .as_ref()
         .and_then(Option::as_ref)
         .unwrap();
-    assert_eq!(step, card.recipe);
     let needs: Vec<(&str, u32)> = step
         .needs
         .iter()
         .map(|need| (need.name.as_str(), need.need))
         .collect();
     assert_eq!(needs, [("Iron plate", 2), ("Graphite", 1)]);
+    let detail_needs: Vec<(&str, u32)> = card
+        .recipe
+        .needs
+        .iter()
+        .map(|need| (need.name.as_str(), need.need))
+        .collect();
+    assert_eq!(detail_needs, needs);
+    assert_eq!(card.recipe.over, step.over);
+    assert_eq!(card.recipe.out, step.out);
+    assert!(step
+        .needs
+        .iter()
+        .any(|need| need.tally != RecipeTallyType::Count));
+    assert!(card
+        .recipe
+        .needs
+        .iter()
+        .all(|need| need.tally == RecipeTallyType::Count));
     assert_eq!(step.over, "12 s");
     assert_eq!(world.resource::<CraftRuntime>().max_batches, 1);
     let make = named(world, CRAFT_BUTTON);
@@ -1376,6 +1393,15 @@ fn a_short_ingredient_shows_its_own_live_recipe_instead_of_a_separate_shortage()
         items.design(&ItemDesignId::from("IronPlate")).about
     );
     assert_eq!(card.recipe.needs[0].card.as_ref(), Some(hover));
+    let RecipePlanOutputType::Count(out) = &card.recipe.out else {
+        panic!("the selected recipe row uses a neutral count");
+    };
+    assert_eq!(out.need, 1);
+    assert_eq!(card.recipe.needs[0].tally, RecipeTallyType::Count);
+    assert!(matches!(
+        requested.needs[0].tally,
+        RecipeTallyType::Availability { have: 0, .. }
+    ));
     let [block] = hover.blocks.as_slice() else {
         panic!("the hover only adds the ingredient recipe");
     };
