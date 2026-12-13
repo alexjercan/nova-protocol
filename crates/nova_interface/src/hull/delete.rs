@@ -619,8 +619,7 @@ mod tests {
     use super::*;
     use crate::{
         hull::{
-            panel::update_hull_panel,
-            queue::{update_hull_queue, HullQueueRows},
+            panel::{update_hull_panel, update_hull_section_job, HullSectionJob},
             scene::HullPanelButton,
             sections::{assign_section_codes, HullViewSubject, SectionCode},
         },
@@ -1326,9 +1325,8 @@ mod tests {
         app.update();
         assert_shrunk(&mut app, ship);
 
-        // A loaded ship codes its design anew: the In progress row and the
-        // Cancel name of a job that started as `HULL-2` take the code its
-        // section's badge shows now.
+        // After Load, Cancel uses the code of the selected live section,
+        // even if the job started under another code.
         let (mut app, ship) = lost_app(
             vec![
                 plate("b", Vec3::ZERO),
@@ -1370,13 +1368,13 @@ mod tests {
         app.world_mut()
             .run_system_once(assign_section_codes)
             .expect("the codes assign");
-        app.world_mut()
-            .spawn((HullQueueRows::default(), Node::default()));
-        app.world_mut()
-            .run_system_once(update_hull_queue)
-            .expect("the rows spawn");
-
         let b = live_section(&mut app, "b");
+        app.world_mut().resource_mut::<HullRuntime>().selected = Some(b);
+        app.world_mut()
+            .spawn((HullSectionJob::default(), Node::default()));
+        app.world_mut()
+            .run_system_once(update_hull_section_job)
+            .expect("the selected job draws");
         assert_eq!(code_of(&app, b), "HULL-1");
         let jobs = app.world().get::<ShipRepairJobs>(ship).expect("jobs load");
         assert_eq!(jobs.0[0].code, "HULL-2", "the saved label stays");
@@ -1388,14 +1386,6 @@ mod tests {
             .map(|name| name.as_str().to_string())
             .collect();
         assert_eq!(cancels, ["HullRepairCancel-HULL-1"]);
-        let texts: Vec<String> = app
-            .world_mut()
-            .query::<&Text>()
-            .iter(app.world())
-            .map(|text| text.0.clone())
-            .collect();
-        assert!(texts.iter().any(|text| text == "HULL-1"), "{texts:?}");
-        assert!(!texts.iter().any(|text| text == "HULL-2"), "{texts:?}");
     }
 
     /// A lost section a pending SOS call rebuilds stays until the call is

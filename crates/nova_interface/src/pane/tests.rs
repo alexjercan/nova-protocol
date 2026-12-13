@@ -7,8 +7,8 @@ use nova_ui::{prelude::metrics, widget::button_on_setting};
 
 use super::*;
 use crate::pointer_rig::{
-    click_at, hear_ui_cues, move_cursor_to, pane_pointer_rig, resize_window, settle, take_churn,
-    take_cues, track_node_churn, NodeChurn, PanePointerRig,
+    click_at, hear_ui_cues, pane_pointer_rig, resize_window, settle, take_churn, take_cues,
+    track_node_churn, NodeChurn, PanePointerRig,
 };
 
 /// The interface's lasting entities: the top row, the card, the pane body
@@ -593,80 +593,6 @@ fn a_tab_click_lands_while_the_ship_column_is_scrolled_under_the_head() {
         *rig.app.world().resource::<InterfacePaneType>(),
         InterfacePaneType::Map,
         "a click on the Map tab must switch panes over the hidden row"
-    );
-}
-
-/// The owner's report: with many sections lost, the Hull page's side column
-/// ran past the window and the wheel did not move it. The In progress panel
-/// here is the real one, drawn from forty running plate jobs; the wheel
-/// over its rows must bring the last row into view.
-#[test]
-fn the_ship_page_queue_scrolls_when_its_rows_overflow() {
-    use bevy::input::{
-        mouse::{MouseScrollUnit, MouseWheel},
-        touch::TouchPhase,
-    };
-    use nova_ship::prelude::{RepairJob, ShipRepairJobs};
-
-    use crate::hull::{scroll_hull_panel, update_hull_queue, HullRuntime, HullViewSubject};
-
-    /// Running jobs: far more rows than the column holds at the rig's size.
-    const JOBS: usize = 40;
-    /// Wheel notches the test may spend before it gives up.
-    const NOTCHES: usize = 60;
-
-    let mut rig = card_rig();
-    let app = &mut rig.app;
-    app.init_resource::<HullRuntime>();
-    app.init_resource::<HullViewSubject>();
-    app.insert_resource(nova_gameplay::test_support::test_items());
-    app.add_systems(Update, (update_hull_queue, scroll_hull_panel).chain());
-    app.world_mut().resource_mut::<HullRuntime>().active = true;
-    let jobs = (1..=JOBS)
-        .map(|index| {
-            let section = app.world_mut().spawn_empty().id();
-            RepairJob::plates(format!("hull_{index}"), section, format!("HULL-{index}"), 1)
-        })
-        .collect();
-    app.world_mut().spawn((
-        SpaceshipRootMarker,
-        PlayerSpaceshipMarker,
-        ShipRepairJobs(jobs),
-    ));
-    *app.world_mut().resource_mut::<InterfacePaneType>() = InterfacePaneType::Hull;
-    settle(app);
-
-    let last = format!(
-        "{}HULL-{JOBS}",
-        crate::hull::prelude::HULL_JOB_CANCEL_PREFIX
-    );
-    let world = rig.app.world_mut();
-    let column = rect_named(world, crate::hull::prelude::HULL_QUEUE_PANEL);
-    let row = rect_named(world, &last);
-    assert!(
-        row.min.y > column.max.y,
-        "the last In progress row {row:?} must start below the panel {column:?}"
-    );
-
-    move_cursor_to(&mut rig, column.center());
-    let mut notches = 0;
-    while !inside(rect_named(rig.app.world_mut(), &last), column) && notches < NOTCHES {
-        rig.app.world_mut().write_message(MouseWheel {
-            unit: MouseScrollUnit::Line,
-            x: 0.0,
-            y: -1.0,
-            window: Entity::PLACEHOLDER,
-            phase: TouchPhase::Moved,
-        });
-        settle(&mut rig.app);
-        notches += 1;
-    }
-    let world = rig.app.world_mut();
-    let row = rect_named(world, &last);
-    assert!(
-        inside(row, column),
-        "after {notches} notches the last In progress row {row:?} must lie in the panel \
-         {column:?}"
     );
 }
 

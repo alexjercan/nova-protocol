@@ -3,14 +3,16 @@
 //!
 //! The Hull panel names the flown ship (or the hull an offer's Info shows,
 //! read-only) and the hull's integrity; the Hull view's tones show which
-//! sections are damaged or lost. The In progress panel at the column's foot
-//! is `super::queue`'s.
+//! sections are damaged or lost. The craft queue at the column's foot is
+//! `super::queue`'s.
 //!
 //! The Section panel shows the picked section: its code, name, a state chip
 //! while it is damaged and its integrity bar, then Type, Size, Mass and any
-//! removal refund. Its blocks follow, each shown only while its verb works
-//! here: Control (the family icon, keys and Rebind), Repair (the plate amount
-//! and integrity gain), and a separate Remove button. A refused removal
+//! removal refund. The selected section's running Repair or pending Rebuild
+//! shows here with Cancel, even if the ship is undocked. Other blocks are
+//! shown only while their verbs work here: Control (the family icon, keys
+//! and Rebind), Repair (the plate amount and integrity gain), and a separate
+//! Remove button. A refused removal
 //! retains its tooltip. The amount line reads `0 / 0` and Repair is
 //! disabled while the hold has no free plate. A lost section picked on the
 //! Hull view shows its head and authored parts, with the Rebuild block
@@ -29,14 +31,15 @@
 
 use std::collections::BTreeMap;
 
-use bevy::{ecs::system::SystemParam, prelude::*};
+use bevy::{ecs::system::SystemParam, prelude::*, ui_widgets::Activate};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{spawn_binding_chips, NovaHudAssets};
 use nova_input::prelude::{BindingChip, InputBindings};
 use nova_ship::prelude::{
     claim_parts, claimed_hold, section_mass, CraftStations, DesignSection, HeldPart, RepairJob,
-    ShipCraftQueue, ShipRepairJobs, ShipRescueCall,
+    RepairJobCancelRequest, RepairWorkType, ShipCraftQueue, ShipRepairJobs, ShipRescueCall,
 };
+use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{HullRenameTargetType, OwnedHulls};
 
@@ -66,6 +69,8 @@ pub const HULL_SUMMARY: &str = "HullSummary";
 pub const HULL_SECTION_HEAD: &str = "HullSectionHead";
 /// The name of the Repair block's recipe card, for driven runs.
 pub const HULL_REPAIR_CARD: &str = "HullRepairCard";
+/// The name prefix of the selected job's Cancel, followed by its section code.
+pub const HULL_JOB_CANCEL_PREFIX: &str = "HullRepairCancel-";
 /// The name of the Control row's keys, for driven runs: a keycap child is
 /// named `Keycap: <key>`, a key with no art is its text.
 pub const HULL_CONTROL: &str = "HullControl";
@@ -113,6 +118,23 @@ pub(crate) struct HullControlKeys(Option<(SectionIconType, Vec<BindingChip>)>);
 /// The Repair block's recipe card, with what it last drew.
 #[derive(Component, Default)]
 pub(crate) struct HullRepairCard(Option<RepairCardView>);
+
+/// The selected section's job block, with what it last drew.
+#[derive(Component, Default)]
+pub(crate) struct HullSectionJob(Option<SectionJobView>);
+
+#[derive(Clone, Debug, PartialEq)]
+struct SectionJobView {
+    ship: Entity,
+    section: String,
+    code: String,
+    /// Plates fitted and queued; absent for a pending Rebuild.
+    plates: Option<(u32, u32)>,
+}
+
+/// The selected plate job's bar, updated without rebuilding its Cancel button.
+#[derive(Component)]
+pub(crate) struct HullSectionJobBar;
 
 /// What the Repair card shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -380,10 +402,7 @@ pub(crate) fn spawn_hull_summary(panel: &mut ChildSpawnerCommands) {
     ));
 }
 
-/// Build the Section panel's selection content: the head and the Controls,
-/// Repair, Rebuild and Remove blocks. [`update_hull_panel`] shows the
-/// blocks and gates their verbs; [`update_hull_section_views`] and
-/// `super::rebuild::update_hull_rebuild_card` fill them.
+/// Build the Section panel's facts, recovery job, and action blocks.
 pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
     panel.spawn((
         HullSectionHead::default(),
@@ -395,6 +414,14 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             ..default()
         },
     ));
+    panel
+        .spawn((
+            HullSectionJob::default(),
+            Name::new("HullSectionJob"),
+            block(),
+        ))
+        .entry::<Node>()
+        .and_modify(|mut node| node.display = Display::None);
     // One row with no head: the section's family icon and its keys as
     // Settings draws them, then Rebind.
     panel
@@ -878,8 +905,7 @@ pub(crate) fn update_hull_panel(
     // caught up to yet.
     let inventory = q_inventory.single().ok();
     let stock = inventory.map_or(0, |(inventory, jobs, ..)| free_plates(inventory, jobs));
-    // A section under repair takes no second job: its Repair block hides
-    // and the In progress row shows the running one.
+    // A section under repair shows its job instead of a second Repair form.
     let busy = |view: &HullSectionView| {
         inventory
             .and_then(|(_, jobs, ..)| jobs)
@@ -1170,6 +1196,107 @@ pub(crate) fn update_hull_section_views(
             });
         }
         shown.0.clone_from(&card);
+    }
+}
+
+/// Show only the job of the selected section of the controlled hull.
+/// Repair follows the live entity; Rebuild follows the lost design id and
+/// does not depend on the docked Rebuild form.
+pub(crate) fn update_hull_section_job(
+    mut commands: Commands,
+    runtime: Res<HullRuntime>,
+    subject: Res<HullViewSubject>,
+    q_ship: Query<
+        (Entity, Option<&ShipRepairJobs>, Option<&ShipSectionCodes>),
+        (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
+    >,
+    q_codes: Query<&SectionCode>,
+    mut q_block: Query<(Entity, &mut HullSectionJob, &mut Node)>,
+    mut q_bar: Query<&mut TimeBar, With<HullSectionJobBar>>,
+) {
+    let selected = (runtime.active
+        && runtime.view() == HullViewType::Sections
+        && subject.0 == HullSubjectType::Player)
+        .then(|| {
+            let (ship, jobs, codes) = q_ship.single().ok()?;
+            let jobs = jobs?;
+            if let Some(entity) = runtime.selected {
+                let job = jobs.0.iter().find(|job| job.entity() == Some(entity))?;
+                Some((ship, job, q_codes.get(entity).ok()?.0.as_str()))
+            } else {
+                let job = jobs.get(runtime.selected_lost.as_deref()?)?;
+                let code = codes
+                    .and_then(|codes| codes.get(&job.section))
+                    .unwrap_or(&job.code);
+                matches!(job.work, RepairWorkType::Rebuild { .. }).then_some((ship, job, code))
+            }
+        })
+        .flatten();
+    let view = selected.map(|(ship, job, code)| SectionJobView {
+        ship,
+        section: job.section.clone(),
+        code: code.to_string(),
+        plates: match job.work {
+            RepairWorkType::Plates { spent, queued, .. } => Some((spent, queued)),
+            RepairWorkType::Rebuild { .. } => None,
+        },
+    });
+    let run = selected.map(|(_, job, _)| TimeBar {
+        progress: job.progress(),
+        left_secs: job.remaining_secs(),
+    });
+    if let Some(run) = run {
+        for mut bar in &mut q_bar {
+            bar.set_if_neq(run);
+        }
+    }
+    for (entity, mut drawn, mut node) in &mut q_block {
+        if drawn.0 == view {
+            continue;
+        }
+        commands.entity(entity).despawn_children();
+        node.display = if let Some((view, run)) = view.as_ref().zip(run) {
+            commands
+                .entity(entity)
+                .with_children(|block| spawn_section_job(block, view, run));
+            Display::Flex
+        } else {
+            Display::None
+        };
+        drawn.0.clone_from(&view);
+    }
+}
+
+fn spawn_section_job(block: &mut ChildSpawnerCommands, view: &SectionJobView, run: TimeBar) {
+    let (title, count) = match view.plates {
+        Some((spent, queued)) => ("Repair in progress", format!("{spent} / {queued} plates")),
+        None => ("Rebuild pending", String::new()),
+    };
+    spawn_block_header(block, title, count, |slot| {
+        gated_verb(
+            slot,
+            format!("{HULL_JOB_CANCEL_PREFIX}{}", view.code),
+            ButtonSpec::row("Cancel"),
+            VerbGate::Ready,
+        )
+        .observe(on_cancel_button(view.ship, view.section.clone()));
+    });
+    if view.plates.is_some() {
+        block.spawn((HullSectionJobBar, time_bar(run)));
+    }
+}
+
+/// Cancel the job on section `section` of `player` when its Cancel button is clicked.
+fn on_cancel_button(
+    player: Entity,
+    section: String,
+) -> impl FnMut(On<Activate>, Option<Res<SoundBank<UiSfx>>>, Commands) {
+    move |_activate, bank, mut commands| {
+        commands.trigger(RepairJobCancelRequest {
+            entity: player,
+            section: section.clone(),
+        });
+        play_menu_select(&mut commands, bank.as_deref());
     }
 }
 

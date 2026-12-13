@@ -35,13 +35,13 @@
 //!
 //! The side column holds the Hull panel over the Section panel in one
 //! scrolling detail, and the In progress panel at its foot (`queue`): the
-//! shared craft queue with the repair and rebuild jobs, shown with or
-//! without a picked section while it holds a row. The Hull panel (`panel`)
+//! shared craft queue, shown while it holds a craft step. The Hull panel (`panel`)
 //! is the hull summary and Distress. The Section panel shows the
 //! picked section: its head, Controls, Repair as the plate amount line and
 //! Repair over a recipe card, and Remove; or a lost section's head,
 //! Rebuild and Remove, picked on its silhouette in the view. Remove takes a
-//! lost section out of the design anywhere (`delete`). A block whose
+//! lost section out of the design anywhere (`delete`). Repair progress and
+//! pending Rebuild appear with Cancel on the selected section. A block whose
 //! verb cannot work here hides and takes no space; a verb short of a
 //! resource is disabled; another cause tags it with one word
 //! ([`VerbGate`](nova_ui::prelude::VerbGate)). Section verbs never sit in
@@ -82,10 +82,10 @@
 //! | --- | --- |
 //! | `sections` | Section codes, the live section view and the plate repair rule. |
 //! | `app` | The page layout and the view switch. |
-//! | `panel` | The Hull panel summary and the Section panel's head, Repair card and Remove card. |
+//! | `panel` | The Hull summary and the selected section's facts, actions and recovery status. |
 //! | `rebuild` | The Rebuild block. |
 //! | `recovery` | The Repair and Rebuild press stream and the pending rebuilds. |
-//! | `queue` | The In progress panel: the shared craft queue and the repair and rebuild jobs, their bars and Cancel. |
+//! | `queue` | The shared craft queue, including craft steps for Rebuild. |
 //! | `rescue` | The Distress block: the SOS call a stranded ship places, its bar and Cancel. |
 //! | `refit` | The Add action handler, its refusal tags and the refit readings. |
 //! | `delete` | The Delete action: its rule, handler and gate. |
@@ -162,8 +162,10 @@ pub mod prelude {
             socket_lane_open, HullPlacement, HULL_GHOST_CALLOUT,
         },
         held::HULL_HELD_PANEL,
-        panel::{HULL_CONTROL, HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY},
-        queue::{HULL_JOB_CANCEL_PREFIX, HULL_QUEUE_PANEL},
+        panel::{
+            HULL_CONTROL, HULL_JOB_CANCEL_PREFIX, HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY,
+        },
+        queue::HULL_QUEUE_PANEL,
         refit::SectionAddCommand,
         scene::{
             cuboid_edges, ease_orbit_center, hull_framing, HullRuntime, HullViewType,
@@ -260,6 +262,7 @@ impl Plugin for HullPanePlugin {
                     update_hull_summary,
                     update_hull_section_views,
                     update_hull_rebuild_card.run_if(hull_view_editable),
+                    update_hull_section_job,
                     update_hull_queue.run_if(resource_exists::<GameItems>),
                     #[cfg(not(target_arch = "wasm32"))]
                     update_hull_rescue.run_if(hull_view_editable),

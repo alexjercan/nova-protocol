@@ -27,8 +27,7 @@ use super::{
     app::*,
     catalogue::{spawn_hull_catalogue, update_hull_catalogue},
     delete::{apply_hull_lost_remove_commands, SectionDeleteRefusal},
-    panel::{update_hull_section_views, HullSectionHead},
-    queue::{update_hull_queue, HullQueueRows},
+    panel::{update_hull_section_job, update_hull_section_views, HullSectionHead, HullSectionJob},
     refit::{apply_hull_add_commands, SectionAddCommand},
     rescue::{update_hull_rescue, HullRescueBill},
     scene::*,
@@ -3293,13 +3292,13 @@ fn thruster_trio_app() -> (App, Entity) {
             apply_hull_lost_remove_commands,
             manage_hull_scene,
             project_hull_blips,
-            update_hull_queue,
+            update_hull_section_job,
         )
             .chain(),
     );
     app.world_mut().spawn((HullViewportMarker, Node::default()));
     app.world_mut()
-        .spawn((HullQueueRows::default(), Node::default()));
+        .spawn((HullSectionJob::default(), Node::default()));
 
     let part = |id: &str, kind: SectionKind, position: Vec3| SpaceshipSectionConfig {
         id: id.to_string(),
@@ -3805,7 +3804,7 @@ fn repair(app: &mut App, ship: Entity, ids: &[&str]) {
     frames(app);
 }
 
-/// The Cancel buttons of the In progress rows, by name.
+/// The selected section's Cancel button, by name.
 fn cancel_buttons(app: &mut App) -> Vec<(String, Entity)> {
     let mut buttons: Vec<(String, Entity)> = app
         .world_mut()
@@ -3917,6 +3916,8 @@ fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
     app.world_mut().remove_resource::<OpenWorldSession>();
 
     repair(&mut app, ship, &["thr_b"]);
+    app.world_mut().resource_mut::<HullRuntime>().selected = Some(b);
+    frames(&mut app);
     assert_eq!(cancel(&mut app, "HullRepairCancel-THR-2"), "thr_b");
     assert!(cancel_buttons(&mut app).is_empty());
 
@@ -3935,13 +3936,15 @@ fn a_removed_lost_section_leaves_every_other_section_its_own_code() {
     );
 
     repair(&mut app, ship, &["thr_b", "thr_c"]);
-    let names: Vec<String> = cancel_buttons(&mut app)
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect();
-    assert_eq!(names, ["HullRepairCancel-THR-2", "HullRepairCancel-THR-3"]);
-    assert_eq!(cancel(&mut app, "HullRepairCancel-THR-3"), "thr_c");
-    assert_eq!(cancel(&mut app, "HullRepairCancel-THR-2"), "thr_b");
+    for (section, name, target) in [
+        (c, "HullRepairCancel-THR-3", "thr_c"),
+        (b, "HullRepairCancel-THR-2", "thr_b"),
+    ] {
+        app.world_mut().resource_mut::<HullRuntime>().selected = Some(section);
+        frames(&mut app);
+        assert_eq!(cancel_buttons(&mut app).len(), 1);
+        assert_eq!(cancel(&mut app, name), target);
+    }
     assert!(cancel_buttons(&mut app).is_empty());
 }
 

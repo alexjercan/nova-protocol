@@ -18,14 +18,14 @@
 //!   queues the most.
 //! - In progress, at the foot of the side column, at most half its height
 //!   and only while the queue holds a step: the craft queue in run order,
-//!   any number of steps, a step that feeds another indented under the
-//!   steps before it. The front step shows its bar; a step behind it is
-//!   Waiting, and a station step away from a living station whose research
-//!   opens it shows Dock. A step the player asked for carries Cancel, disabled
-//!   while what it holds would not fit the hold. The head shows Done in. A
-//!   long queue scrolls under its head. The Inventory pane mounts it once,
-//!   and the Hull catalogue and Sections view show the same panel
-//!   ([`spawn_job_panel`]); the Sections view adds the ship's repair jobs.
+//!   including the parts a Rebuild queued. A step that feeds another is
+//!   indented. The front step shows its bar; a step behind it is Waiting,
+//!   and a station step away from a living station that can craft it shows
+//!   Dock. A step the player asked for carries Cancel, disabled while what
+//!   it holds would not fit the hold. The head shows Done in. A long queue
+//!   scrolls under its head. Inventory, Hull Catalogue and Hull Sections
+//!   use the same panel ([`spawn_job_panel`]). Repair and Rebuild jobs
+//!   themselves show on their sections.
 //! - The Craft panel over it, in place of the item detail: the output's
 //!   head box, as the item detail draws it
 //!   ([`spawn_item_head`]: icon, name, the crafting ship, category tag,
@@ -139,9 +139,8 @@ const RECIPE_COLUMNS: &[TableColumn] =
 const CANCEL_COLUMN_PX: f32 = 72.0;
 
 /// An In progress row: output, Count (batches done of all), run state,
-/// Cancel. The rows stand under no head, so no column has a word. The Hull
-/// Sections view's job rows use the same columns.
-pub(crate) const JOB_COLUMNS: &[TableColumn] = &[
+/// Cancel. The rows stand under no head, so no column has a word.
+const JOB_COLUMNS: &[TableColumn] = &[
     TableColumn::new("", ColumnWidthType::Share(1.0)),
     TableColumn::new("", ColumnWidthType::Px(58.0)).end(),
     TableColumn::new("", ColumnWidthType::Px(80.0)),
@@ -401,9 +400,8 @@ pub(crate) struct StepView {
     id: u32,
     name: String,
     category: ItemCategoryType,
-    /// Steps above it that it feeds, at any depth; the Hull Sections view
-    /// adds one under the job a step's group serves.
-    pub(crate) depth: usize,
+    /// Steps above it that it feeds, at any depth.
+    depth: usize,
     done: u32,
     queued: u32,
     state: StepStateType,
@@ -1464,7 +1462,8 @@ pub(crate) fn card_view(
     }
 }
 
-/// The In progress block of `queue` at `site`: every step in run order.
+/// Project the craft queue at `site` in run order. A Rebuild's label does
+/// not change how any of its craft steps draw.
 pub(crate) fn queue_view(
     queue: &ShipCraftQueue,
     recipes: &GameRecipes,
@@ -1783,9 +1782,8 @@ pub(crate) fn over_job_panel(mut node: Mut<Node>) {
 
 /// Spawn the In progress panel at the foot of a [`side_column`], hidden
 /// until its owner shows it for a row: `head` takes [`spawn_job_head`],
-/// `rows` takes [`spawn_steps`] or [`spawn_step_row`] rows and scrolls; the panel
-/// holds at most half the column. `panel`, `head` and `rows` mark the parts
-/// for their owner's queries.
+/// `rows` takes [`spawn_steps`] and scrolls. The panel holds at most half
+/// the column. `panel`, `head` and `rows` mark the parts for their owner.
 pub(crate) fn spawn_job_panel(
     column: &mut ChildSpawnerCommands,
     panel: impl Bundle,
@@ -1943,7 +1941,7 @@ pub(crate) fn spawn_steps(
 /// Spawn one In progress row of a step of `ship`'s queue under `table`, in
 /// [`JOB_COLUMNS`]: its output indented by its depth, the batches done of all,
 /// its run state and, on a step the player asked for, Cancel.
-pub(crate) fn spawn_step_row(
+fn spawn_step_row(
     table: &mut ChildSpawnerCommands,
     ship: Entity,
     step: &StepView,

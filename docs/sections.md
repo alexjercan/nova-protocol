@@ -113,10 +113,10 @@ The Hull pane draws each lost section as a dark, see-through block at its design
 (`nova_interface/src/hull/scene.rs`). Picking one shows its head, and
 `hull_input` eases the orbit pivot onto its design pose at the same radius,
 as for a live pick: `HullOrbit::centered_on` holds the pick as a
-`HullPickType`, a lost one by its design section id. The Rebuild
-block (`nova_interface/src/hull/rebuild.rs`) shows only while the ship is
-docked with a living station, the `StationSiteType::Docked` site. Undocked,
-or docked at a derelict, there is no block and no part is planned. A
+`HullPickType`, a lost one by its design section id. The Rebuild offer
+(`nova_interface/src/hull/rebuild.rs`) shows only while the ship is docked
+with a living station, the `StationSiteType::Docked` site. Undocked or
+docked at a derelict, there is no offer and no part is planned. A
 controlled owned station has no site of its own for Rebuild, only for Refit.
 
 The block is Rebuild, then the recipe card with the price. It plans the
@@ -186,8 +186,14 @@ plate leaves the cargo, `HULL_PLATE_HEALTH` is added. It stops when the section
 is destroyed or disabled, full, or the cargo has no plate. Every end writes one
 `RepairJobEnded` (the HUD notice reads it) and, for a plate job that fitted a
 plate, one `ShipInventoryReport::Repaired` naming every plate (`OnRepaired`).
-`RepairJobCancelRequest` ends a job early; fitted plates stay fitted. A
-cancelled rebuild job (`plan_rebuild_cancel`, shared with a lost-section
+Hull > Sections reads the selected section's job from `ShipRepairJobs`.
+A live section matches by entity; a lost section matches by design id, even
+when undocked. The repair bar reads `RepairJob::progress` and `remaining_secs`;
+a pending Rebuild has no timer. The craft panels read only `ShipCraftQueue`,
+including the craft steps a Rebuild queued.
+
+The selected section's Cancel action sends `RepairJobCancelRequest`. Fitted
+plates stay fitted. A cancelled rebuild job (`plan_rebuild_cancel`, shared with a lost-section
 Remove) ranks its own steps last in `claim_parts`; a labeled
 group another job claims is relabeled to it, and the rest leave the queue
 with their held inputs back in the cargo, never their fees. A world
