@@ -2164,15 +2164,18 @@ fn research_node(
             .iter()
             .map(|need| ResearchNodeDesignId::from(*need))
             .collect(),
-        units,
-        unit_secs,
-        packs: if needs.is_empty() {
-            BTreeMap::new()
+        costs: if needs.is_empty() {
+            Vec::new()
         } else {
-            [(pack(), 1)].into()
+            vec![nova_gameplay::prelude::ResearchCostLine {
+                item: pack(),
+                count: units,
+                duration_secs: unit_secs,
+            }]
         },
         effects,
         repeats: false,
+        repeat_scale: None,
     }
 }
 
@@ -2314,15 +2317,15 @@ fn the_player_researches_from_the_controlled_hold_and_every_owned_station_gains_
     assert_eq!(player(&app).queue, [node("torpedo_bays")]);
 
     run_to(&mut app, 74.75);
-    assert_eq!(player(&app).units[&node("torpedo_bays")], 2);
+    assert_eq!(player(&app).progress[&node("torpedo_bays")][&pack()], 2);
     assert_eq!(packs_at(&app, ship), 8, "a unit eats its pack at its end");
     assert!(!player(&app).done.contains(&node("torpedo_bays")));
 
     run_to(&mut app, 75.0);
     let research = player(&app);
     assert!(research.queue.is_empty());
-    assert!(research.units.is_empty(), "a done node keeps no units");
-    assert_eq!(research.banked_seconds, 0.0);
+    assert!(research.progress.is_empty(), "a done node keeps no units");
+    assert!(research.head_banked.is_empty());
     assert_eq!(research.done, held(&["t1_core", "torpedo_bays"]).0);
     assert_eq!(packs_at(&app, ship), 7);
     for (entity, own) in [
@@ -2364,8 +2367,8 @@ fn a_switch_keeps_the_queue_and_the_next_unit_pays_from_the_new_controlled_hold(
     );
     run_to(&mut app, 30.0);
     let before = player(&app);
-    assert_eq!(before.units[&node("torpedo_bays")], 1);
-    assert_eq!(before.banked_seconds, 5.0);
+    assert_eq!(before.progress[&node("torpedo_bays")][&pack()], 1);
+    assert_eq!(before.head_banked.get(&pack()).copied(), Some(5.0));
 
     app.world_mut()
         .entity_mut(ship)
@@ -2376,11 +2379,8 @@ fn a_switch_keeps_the_queue_and_the_next_unit_pays_from_the_new_controlled_hold(
     app.update();
     let after = player(&app);
     assert_eq!(after.queue, before.queue, "the Switch moves no queue");
-    assert_eq!(after.units, before.units);
-    assert_eq!(
-        after.banked_seconds, before.banked_seconds,
-        "nor the banked time"
-    );
+    assert_eq!(after.progress, before.progress);
+    assert_eq!(after.head_banked, before.head_banked, "nor the banked time");
 
     run_to(&mut app, 74.75);
     assert!(!player(&app).done.contains(&node("torpedo_bays")));
@@ -2476,11 +2476,14 @@ fn cancel_keeps_the_units_takes_the_dependents_and_research_resumes_from_them() 
     let research = player(&app);
     assert_eq!(research.queue, [node("line_speed_1")]);
     assert_eq!(
-        research.units[&node("torpedo_bays")],
+        research.progress[&node("torpedo_bays")][&pack()],
         2,
         "Cancel keeps the units"
     );
-    assert_eq!(research.banked_seconds, 0.0, "the new head starts afresh");
+    assert!(
+        research.head_banked.is_empty(),
+        "the new head starts afresh"
+    );
     assert_eq!(packs_at(&app, ship), 8);
 
     send_research(&mut app, [research_cmd("torpedo_bays")]);
@@ -2507,6 +2510,15 @@ fn a_done_repeating_node_queues_again_and_its_next_level_takes_five_more_units()
         research_node("t1_core", &[], (0, 0.0), vec![]),
         ResearchNodeDesign {
             repeats: true,
+            repeat_scale: Some(nova_gameplay::nova_lang::ast::Expr::Binary {
+                lhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Number(1.0)),
+                op: nova_gameplay::nova_lang::ast::BinaryOp::Add,
+                rhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Binary {
+                    lhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Number(5.0)),
+                    op: nova_gameplay::nova_lang::ast::BinaryOp::Mul,
+                    rhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Var("level".into())),
+                }),
+            }),
             ..research_node(
                 "speed",
                 &["t1_core"],
@@ -2540,14 +2552,14 @@ fn a_done_repeating_node_queues_again_and_its_next_level_takes_five_more_units()
     );
 
     run_to(&mut app, 54.75);
-    assert_eq!(player(&app).units[&node("speed")], 5);
+    assert_eq!(player(&app).progress[&node("speed")][&pack()], 5);
     assert_eq!(player(&app).level(&node("speed")), 1);
     run_to(&mut app, 55.0);
     let research = player(&app);
     assert_eq!(research.levels, BTreeMap::from([(node("speed"), 1)]));
     assert_eq!(research.level(&node("speed")), 2);
     assert!(research.queue.is_empty());
-    assert!(research.units.is_empty());
+    assert!(research.progress.is_empty());
     assert_eq!(packs_at(&app, ship), 10 - 1 - 6);
 }
 
@@ -2565,8 +2577,8 @@ fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
     );
     run_to(&mut app, 35.0);
     let research = player(&app);
-    assert_eq!(research.units[&node("torpedo_bays")], 1);
-    assert_eq!(research.banked_seconds, 10.0);
+    assert_eq!(research.progress[&node("torpedo_bays")][&pack()], 1);
+    assert_eq!(research.head_banked.get(&pack()).copied(), Some(10.0));
 
     send_research(
         &mut app,
@@ -2577,8 +2589,8 @@ fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
     );
     let research = player(&app);
     assert_eq!(research.queue, [node("line_speed_1"), node("torpedo_bays")]);
-    assert_eq!(research.banked_seconds, 0.0);
-    assert_eq!(research.units[&node("torpedo_bays")], 1);
+    assert!(research.head_banked.is_empty());
+    assert_eq!(research.progress[&node("torpedo_bays")][&pack()], 1);
 
     run_to(&mut app, 45.0);
     send_research(
@@ -2595,7 +2607,8 @@ fn a_head_change_resets_the_research_clock_and_keeps_the_units() {
         "Down on the last node has no place to go"
     );
     assert_eq!(
-        research.banked_seconds, 10.0,
+        research.head_banked.get(&pack()).copied(),
+        Some(10.0),
         "a refused move keeps the clock"
     );
 }
@@ -2631,10 +2644,9 @@ fn line_speed_one_moves_every_production_batch_and_leaves_the_unit_time() {
         done: fast.0.clone(),
         ..PlayerResearch::new(&tree, &[])
     };
-    let torpedo = tree.get(&node("torpedo_bays")).unwrap();
     assert_eq!(
-        player.unit_secs(&tree, torpedo),
-        25.0,
-        "a unit still takes 25 s"
+        player.node_left_secs(0.0, &tree, &node("torpedo_bays"), None),
+        75.0,
+        "three units still take 75 s"
     );
 }

@@ -141,8 +141,10 @@ fn stage_shop(world: &mut World, shop: Entity) {
             .get(&id.into())
             .expect("station_research_refit: the base tree holds the queued nodes")
             .clone();
-        node.units = UNITS;
-        node.unit_secs = UNIT_SECS;
+        for line in &mut node.costs {
+            line.count = UNITS;
+            line.duration_secs = UNIT_SECS;
+        }
         node
     });
     let tree = GameResearchTree::new(tree.iter().cloned().chain(restated));

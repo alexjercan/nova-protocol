@@ -865,19 +865,20 @@ fn hold_rail_research(app: &mut App, stat: ResearchStatType, percent: i32) {
         name: "Root".to_string(),
         about: "The root.".to_string(),
         needs: Vec::new(),
-        units: 0,
-        unit_secs: 0.0,
-        packs: Default::default(),
+        costs: Vec::new(),
         effects: Vec::new(),
         repeats: false,
+        repeat_scale: None,
     };
     let rail = ResearchNodeDesign {
         id: "base/rail".into(),
         name: "Rail".to_string(),
         needs: vec![root.id.clone()],
-        units: 1,
-        unit_secs: 1.0,
-        packs: [("ExpertResearchPack".into(), 1)].into(),
+        costs: vec![ResearchCostLine {
+            item: "ExpertResearchPack".into(),
+            count: 1,
+            duration_secs: 1.0,
+        }],
         effects: vec![ResearchEffectType::Bonus { stat, percent }],
         ..root.clone()
     };

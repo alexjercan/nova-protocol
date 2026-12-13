@@ -1718,7 +1718,10 @@ mod tests {
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 10_000), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
-        assert_eq!(row.price_cr, Some(342));
+        assert_eq!(
+            row.price_cr,
+            Some(items.design(&"Composite".into()).traded_price().buy_cr(1))
+        );
         assert!(row.ready());
         let payment = row.payment.expect("a Buy row carries its payment");
         assert_eq!(payment.bought, [("Composite".into(), 1)].into());
@@ -1726,16 +1729,16 @@ mod tests {
             row.needs,
             [
                 (
-                    "Capacitor".into(),
-                    "Capacitor".to_string(),
-                    items.design(&"Capacitor".into()).category,
+                    "Composite".into(),
+                    "Composite".to_string(),
+                    items.design(&"Composite".into()).category,
                     1,
                     false
                 ),
                 (
-                    "Composite".into(),
-                    "Composite".to_string(),
-                    items.design(&"Composite".into()).category,
+                    "Capacitor".into(),
+                    "Capacitor".to_string(),
+                    items.design(&"Capacitor".into()).category,
                     1,
                     false
                 ),
@@ -1776,7 +1779,10 @@ mod tests {
         let row = part_row(&items, &pdc(), (&stock, 0), (&own, 50), covered);
 
         assert_eq!(row.preparation, PartPreparationType::Buy);
-        assert_eq!(row.price_cr, Some(342));
+        assert_eq!(
+            row.price_cr,
+            Some(items.design(&"Composite".into()).traded_price().buy_cr(1))
+        );
         assert!(row.short);
         assert!(!row.ready());
     }

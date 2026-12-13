@@ -381,11 +381,14 @@ fn craft_tree() -> GameResearchTree {
         name: name.to_string(),
         about: format!("Opens {recipe} for tests."),
         needs: vec![ResearchNodeDesignId::from("base/t2")],
-        units: 1,
-        unit_secs: 1.0,
-        packs: Default::default(),
+        costs: vec![ResearchCostLine {
+            item: "ResearchPack".into(),
+            count: 1,
+            duration_secs: 1.0,
+        }],
         effects: vec![ResearchEffectType::UnlockRecipe(recipe)],
         repeats: false,
+        repeat_scale: None,
     };
     GameResearchTree::new(test_spine_tree().iter().cloned().chain([
         opener("test/steel_smelting", "Steel smelting", station_steel().id),

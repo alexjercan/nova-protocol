@@ -27,15 +27,18 @@ fn node(
             .iter()
             .map(|need| ResearchNodeDesignId::from(*need))
             .collect(),
-        units,
-        unit_secs: 30.0,
-        packs: if needs.is_empty() {
-            BTreeMap::new()
+        costs: if needs.is_empty() {
+            Vec::new()
         } else {
-            [(pack(), 2)].into()
+            vec![ResearchCostLine {
+                item: pack(),
+                count: units * 2,
+                duration_secs: 15.0,
+            }]
         },
         effects,
         repeats: false,
+        repeat_scale: None,
     }
 }
 
@@ -80,9 +83,9 @@ fn player(done: &[&str], queue: &[&str], units: &[(&str, u32)]) -> PlayerResearc
     PlayerResearch {
         done: held(done).0,
         queue: queue.iter().map(|each| id(each)).collect(),
-        units: units
+        progress: units
             .iter()
-            .map(|(each, count)| (id(each), *count))
+            .map(|(each, count)| (id(each), [(pack(), *count)].into()))
             .collect(),
         ..PlayerResearch::default()
     }
@@ -106,11 +109,11 @@ fn each_node_reads_its_state_from_the_player_research_and_the_controlled_hold() 
     };
     let queued = player(&["root"], &["speed", "bays"], &[]);
     assert_eq!(state(&queued, 2, "root"), NodeStateType::Done);
-    assert_eq!(state(&queued, 2, "speed"), NodeStateType::Running);
+    assert_eq!(state(&queued, 1, "speed"), NodeStateType::Running);
     assert_eq!(
-        state(&queued, 1, "speed"),
+        state(&queued, 0, "speed"),
         NodeStateType::Blocked,
-        "a head short of a unit's packs waits"
+        "a head short of packs waits"
     );
     assert_eq!(
         node_state(&tree, &queued, None, &id("speed")),
@@ -135,17 +138,17 @@ fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
         &tree,
         &GameRecipes::default(),
         Some(&hold(5)),
-        &player(&["root", "speed"], &["bays", "t2"], &[("bays", 1)]),
+        &player(&["root", "speed"], &["bays", "t2"], &[("bays", 2)]),
     );
     assert_eq!(view.queue, [id("bays"), id("t2")]);
     let bays = view.node(&id("bays")).expect("bays is in the tree");
-    assert_eq!((bays.units, bays.total), (1, 4));
+    assert_eq!((bays.units, bays.total), (2, 8));
     assert_eq!(
         view.node(&id("speed")).map(|row| row.units),
-        Some(2),
+        Some(4),
         "a done node reads all its units"
     );
-    // Bays has 3 units left at 2 packs, T2 2 units at 2 packs.
+    // Bays has 6 packs left, T2 has 4 packs left.
     assert_eq!(
         view.packs
             .iter()
@@ -155,9 +158,13 @@ fn the_view_counts_the_queue_packs_and_the_player_bonuses() {
     );
     assert!(view.bonuses.contains(&(ResearchStatType::CraftTime, -10)));
     assert!(view.bonuses.contains(&(ResearchStatType::StorageCap, 0)));
-    // Bays: 3 units left, half of one running; T2: 2 units.
-    assert_eq!(view.queue_secs(0.5), (2.5 + 2.0) * 30.0);
-    assert_eq!(bays.fraction(0.5), 1.5 / 4.0);
+    // Bays: 6 packs * 15s = 90s remaining, half through one unit -> 75s; T2: 4 * 15s = 60s.
+    let head = HeadProgress {
+        fraction: 3.0 / 8.0,
+        left_secs: 75.0,
+    };
+    assert_eq!(view.queue_secs(head), 135.0);
+    assert_eq!(bays.fraction(head), 3.0 / 8.0);
 }
 
 /// An effect that opens a recipe or a section hovers that item's or that
@@ -295,15 +302,19 @@ fn the_pack_card_counts_the_running_unit_down_and_a_waiting_node_reads_its_unit_
         Some(&hold(9)),
         &player(&["root"], &["bays", "speed"], &[]),
     );
+    let head = HeadProgress {
+        fraction: 0.4,
+        left_secs: 72.0,
+    };
     let bays = view.node(&id("bays")).expect("bays is in the tree");
     assert_eq!(
-        unit_words(bays, 0.4),
-        ("18 s".to_string(), "of 30 s".to_string(), Some(0.4))
+        unit_words(bays, head),
+        ("72 s".to_string(), "of 120 s".to_string(), Some(0.4))
     );
     let speed = view.node(&id("speed")).expect("speed is in the tree");
     assert_eq!(
-        unit_words(speed, 0.4),
-        ("30 s".to_string(), String::new(), None)
+        unit_words(speed, head),
+        ("60 s".to_string(), String::new(), None)
     );
 }
 

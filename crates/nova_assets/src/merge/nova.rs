@@ -197,10 +197,7 @@ pub fn project(world: &CompiledWorld) -> Result<Vec<ProjectedContent<'_>>, Proje
     }
     for node in world.research.values() {
         let source = world.named_source("research", node.id.as_str());
-        content.push(wrap(
-            source,
-            research(world, node).map(Content::ResearchNode),
-        )?);
+        content.push(wrap(source, research(node).map(Content::ResearchNode))?);
     }
     for decl in world.styles.values() {
         let source = world.named_source("style", decl.id.as_str());
@@ -639,32 +636,18 @@ fn section(decl: &ast::SectionDecl) -> SectionConfig {
     SectionConfig { base, kind }
 }
 
-fn research(world: &CompiledWorld, node: &ast::ResearchDecl) -> Result<ResearchNodeDesign, String> {
-    let mut total_packs = BTreeMap::new();
-    let mut seconds = 0.0_f64;
-    for (item, count, duration) in world
-        .research_cost_at_level(&node.id, 0)
-        .map_err(|err| err.to_string())?
-    {
-        let total = total_packs
-            .entry(ItemDesignId::from(item.as_str()))
-            .or_insert(0_u32);
-        *total = total
-            .checked_add(quantity(count, item.as_str())?)
-            .ok_or_else(|| {
-                format!(
-                    "research '{}': total pack count overflows for '{item}'",
-                    node.id
-                )
-            })?;
-        seconds = seconds.max(count as f64 * duration);
-    }
-    // One live clock: preserve total packs and parallel wall time at level zero.
-    let units = total_packs.values().copied().reduce(gcd).unwrap_or(0);
-    let packs = total_packs
-        .into_iter()
-        .map(|(item, count)| (item, count / units))
-        .collect();
+fn research(node: &ast::ResearchDecl) -> Result<ResearchNodeDesign, String> {
+    let costs = node
+        .cost
+        .iter()
+        .map(|line| {
+            Ok(ResearchCostLine {
+                item: ItemDesignId::from(line.item.as_str()),
+                count: quantity(line.count, line.item.as_str())?,
+                duration_secs: line.duration_secs as f32,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     let effects = node
         .effects
         .iter()
@@ -675,15 +658,10 @@ fn research(world: &CompiledWorld, node: &ast::ResearchDecl) -> Result<ResearchN
         name: node.name.clone(),
         about: node.description.clone(),
         needs: node.needs.iter().map(|id| id.as_str().into()).collect(),
-        units,
-        unit_secs: if units == 0 {
-            0.0
-        } else {
-            (seconds / f64::from(units)) as f32
-        },
-        packs,
+        costs,
         effects,
         repeats: node.repeats,
+        repeat_scale: node.repeat_scale.clone(),
     })
 }
 
@@ -744,13 +722,6 @@ fn research_effect(call: &ast::CallExpr) -> Result<ResearchEffectType, String> {
         }
         name => Err(format!("unknown research effect '{name}' at {}", call.span)),
     }
-}
-
-fn gcd(mut a: u32, mut b: u32) -> u32 {
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    a
 }
 
 fn finish(id: &ast::SlashId, surface: &ast::SurfaceFinish) -> Result<SurfaceFinish, String> {

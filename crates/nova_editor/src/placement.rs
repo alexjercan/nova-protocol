@@ -1624,7 +1624,7 @@ mod tests {
     /// opens onto is seeded, hulls included; nothing on it is MINTED.
     #[test]
     fn a_fresh_document_is_one_scenario_node_with_no_minted_ships_on_it() {
-        let mut app = document_app(vec![]);
+        let mut app = document_app(crate::scenario::range_test_catalog().0);
 
         assert_eq!(
             app.world_mut()

@@ -20,6 +20,7 @@ use std::{
 };
 
 use bevy::prelude::*;
+use nova_lang::{ast::Expr, expr::eval_expr};
 
 use crate::{
     crafting::prelude::{GameRecipes, RecipeDesignId},
@@ -30,7 +31,7 @@ use crate::{
 pub mod prelude {
     pub use super::{
         research_queue_adds, research_queue_cancel, research_queue_fault, research_queue_move,
-        research_tree_faults, research_unit_fits, GameResearchTree, PlayerResearch,
+        research_tree_faults, GameResearchTree, PlayerResearch, ResearchCostLine,
         ResearchEffectType, ResearchFault, ResearchMoveType, ResearchNodeDesign,
         ResearchNodeDesignId, ResearchNodePlace, ResearchSettle, ResearchStatType,
         ResearchUnlockRefusalType, SectionFitRefusalType, SectionFitting, StationResearch,
@@ -118,8 +119,18 @@ impl ResearchStatType {
     }
 }
 
-/// The units each level of a repeating node takes past the level before.
-pub const REPEAT_STEP_UNITS: u32 = 5;
+/// One parallel cost line of a research node (`N x <item> duration <S>`).
+#[derive(Clone, Debug, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct ResearchCostLine {
+    /// Item consumed per unit along this cost line.
+    pub item: ItemDesignId,
+    /// Units required at level 0 (scaled by `repeat_scale` for higher levels).
+    pub count: u32,
+    /// Base game seconds per unit along this cost line.
+    pub duration_secs: f32,
+}
 
 /// What a research node gives the station that holds it, and each station
 /// the player owns once the player has done it.
@@ -157,7 +168,7 @@ pub enum ResearchEffectType {
     },
 }
 
-/// One authored research node. Every field is required.
+/// One authored research node.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -170,18 +181,21 @@ pub struct ResearchNodeDesign {
     pub about: String,
     /// Prerequisites. A node with no prerequisites has depth zero.
     pub needs: Vec<ResearchNodeDesignId>,
-    /// How many units it takes. Zero only for a free starting node.
-    pub units: u32,
-    /// Game seconds per unit. Zero only for a free starting node.
-    pub unit_secs: f32,
-    /// Packs spent per unit, by item ID.
-    pub packs: BTreeMap<ItemDesignId, u32>,
+    /// Parallel pack cost lines. Empty only for a free starting node.
+    pub costs: Vec<ResearchCostLine>,
     /// Unlocks and bonuses it provides.
     pub effects: Vec<ResearchEffectType>,
-    /// Whether the player may research it again once done. Level `n` takes
-    /// [`REPEAT_STEP_UNITS`] more units per level past the first. A
-    /// station holds one level of its own.
+    /// Whether the player may research it again once done. A station holds
+    /// one level of its own.
     pub repeats: bool,
+    /// Optional formula scaling each cost line's `count` at 0-based `level`
+    /// (`ceil(count * scale).max(1)`). Evaluated only when `repeats` is true.
+    #[reflect(ignore)]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub repeat_scale: Option<Expr>,
 }
 
 impl ResearchNodeDesign {
@@ -193,13 +207,59 @@ impl ResearchNodeDesign {
         })
     }
 
-    /// The units level `level` takes, from 1: `None` when the count does
-    /// not fit a `u32`.
-    pub fn units_at(&self, level: u32) -> Option<u32> {
-        let past = level.checked_sub(1)?;
-        REPEAT_STEP_UNITS
-            .checked_mul(past)
-            .and_then(|step| self.units.checked_add(step))
+    /// Cost lines scaled for 0-based `completed_levels`: `0` is the initial
+    /// completion, `1` is the first repeat, and so on. Returns `None` when
+    /// `repeat_scale` fails to evaluate, is non-positive/non-finite, or any
+    /// scaled line count overflows a `u32`.
+    pub fn costs_at(&self, completed_levels: u32) -> Option<Vec<ResearchCostLine>> {
+        if self.costs.is_empty() {
+            return Some(Vec::new());
+        }
+        let scale = if self.repeats {
+            if let Some(formula) = &self.repeat_scale {
+                let vars = BTreeMap::from([("level", f64::from(completed_levels))]);
+                let value = eval_expr(formula, &vars).ok()?;
+                if !(value.is_finite() && value > 0.0) {
+                    return None;
+                }
+                value
+            } else {
+                1.0
+            }
+        } else {
+            1.0
+        };
+        self.costs
+            .iter()
+            .map(|line| {
+                let scaled = (f64::from(line.count) * scale).ceil().max(1.0);
+                if !(scaled.is_finite() && scaled <= f64::from(u32::MAX)) {
+                    return None;
+                }
+                Some(ResearchCostLine {
+                    item: line.item.clone(),
+                    count: scaled as u32,
+                    duration_secs: line.duration_secs,
+                })
+            })
+            .collect()
+    }
+
+    /// Total level-0 pack units across all cost lines (saturating).
+    pub fn total_units(&self) -> u32 {
+        self.costs
+            .iter()
+            .fold(0_u32, |acc, line| acc.saturating_add(line.count))
+    }
+
+    /// Whether this node spends no packs at all.
+    pub fn is_free(&self) -> bool {
+        self.costs.is_empty()
+    }
+
+    /// Distinct cost line items, in authored order.
+    pub fn items(&self) -> impl Iterator<Item = &ItemDesignId> {
+        self.costs.iter().map(|line| &line.item)
     }
 }
 
@@ -309,7 +369,7 @@ impl GameResearchTree {
     pub fn starting_nodes(&self) -> impl Iterator<Item = &ResearchNodeDesign> {
         self.nodes
             .iter()
-            .filter(|node| node.needs.is_empty() && node.units == 0)
+            .filter(|node| node.needs.is_empty() && node.is_free())
     }
 
     /// `id` and every node it needs, directly or through others. Unknown
@@ -546,9 +606,9 @@ impl GameResearchTree {
             .map(|node| ResearchNodePlace {
                 node: node.id.clone(),
                 band: node
-                    .packs
-                    .keys()
-                    .filter_map(|item| complexity.get(item))
+                    .costs
+                    .iter()
+                    .filter_map(|line| complexity.get(&line.item))
                     .copied()
                     .max()
                     .unwrap_or(0),
@@ -652,15 +712,16 @@ pub struct PlayerResearch {
     /// The queue in the player's order, each node once; the first is the
     /// head and runs. Every node's prerequisites are done or ahead of it.
     pub queue: Vec<ResearchNodeDesignId>,
-    /// Units done toward each node's next level, kept through a Cancel, a
-    /// move, a pause or a Switch.
-    pub units: BTreeMap<ResearchNodeDesignId, u32>,
+    /// Units done per cost item toward each node's next level, kept through a
+    /// Cancel, a move, a pause or a Switch.
+    pub progress: BTreeMap<ResearchNodeDesignId, BTreeMap<ItemDesignId, u32>>,
     /// The levels done past the first, per done node that repeats. A node
     /// with none is absent.
     pub levels: BTreeMap<ResearchNodeDesignId, u32>,
-    /// Play seconds banked toward the head's next unit. Kept through a
-    /// pause; back to zero when the head changes or the queue empties.
-    pub banked_seconds: f64,
+    /// Play seconds banked per active cost item toward the head's next unit.
+    /// Kept through a pause; cleared when the head changes or the queue
+    /// empties.
+    pub head_banked: BTreeMap<ItemDesignId, f64>,
     /// The play second the queue last settled to ([`Self::settle`]): never
     /// after the play clock, so a Load banks no time the save did not hold.
     pub settled_at: f64,
@@ -692,7 +753,7 @@ impl PlayerResearch {
         self.done.contains(node) || self.granted.contains(node)
     }
 
-    /// its own and the player's held ones.
+    /// Its own and the player's held ones.
     pub fn at_station(&self, station: &StationResearch) -> BTreeSet<ResearchNodeDesignId> {
         station.0.union(&self.held()).cloned().collect()
     }
@@ -712,29 +773,68 @@ impl PlayerResearch {
     }
 
     /// Whether `node` may be researched now: not held, or done and
-    /// repeating with a next level whose units fit a `u32`.
+    /// repeating with a next level whose costs fit a `u32`.
     pub fn researchable(&self, tree: &GameResearchTree, node: &ResearchNodeDesignId) -> bool {
         let Some(design) = tree.get(node) else {
             return false;
         };
-        self.researchable_again(node, design) && self.next_units(tree, node).is_some()
+        self.researchable_again(node, design) && self.next_costs(tree, node).is_some()
     }
 
-    /// The units `node`'s next level takes: `None` for a node not in the
-    /// tree, or a level count past what a `u32` holds.
+    /// Cost lines `node`'s next level requires: `None` for a node not in the
+    /// tree, a level past `u32::MAX`, or a scaled count that does not fit.
+    pub fn next_costs(
+        &self,
+        tree: &GameResearchTree,
+        node: &ResearchNodeDesignId,
+    ) -> Option<Vec<ResearchCostLine>> {
+        let current = self.level(node);
+        current.checked_add(1)?;
+        tree.get(node)?.costs_at(current)
+    }
+
+    /// Total units across all cost lines for `node`'s next level.
     pub fn next_units(&self, tree: &GameResearchTree, node: &ResearchNodeDesignId) -> Option<u32> {
-        let next = self.level(node).checked_add(1)?;
-        tree.get(node)?.units_at(next)
+        self.next_costs(tree, node)?
+            .into_iter()
+            .try_fold(0_u32, |acc, line| acc.checked_add(line.count))
     }
 
-    /// The units done toward `node`'s next level: all of the node's once it
-    /// is granted, or done and does not repeat, else the ones kept.
+    /// Units done for a specific cost line `item` toward `node`'s next level:
+    /// all of the line's level-0 count once granted or done and non-repeating,
+    /// else the units kept.
+    pub fn line_done(
+        &self,
+        tree: &GameResearchTree,
+        node: &ResearchNodeDesignId,
+        item: &ItemDesignId,
+    ) -> u32 {
+        if let Some(design) = tree.get(node) {
+            if !self.researchable_again(node, design) && self.holds(node) {
+                return design
+                    .costs
+                    .iter()
+                    .find(|line| &line.item == item)
+                    .map_or(0, |line| line.count);
+            }
+        }
+        self.progress
+            .get(node)
+            .and_then(|lines| lines.get(item))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Total units done across all cost lines toward `node`'s next level.
     pub fn units_of(&self, tree: &GameResearchTree, node: &ResearchNodeDesignId) -> u32 {
         match tree.get(node) {
             Some(design) if !self.researchable_again(node, design) && self.holds(node) => {
-                design.units
+                design.total_units()
             }
-            _ => self.units.get(node).copied().unwrap_or(0),
+            _ => self
+                .progress
+                .get(node)
+                .map_or(0, |lines| lines.values().copied().sum()),
         }
     }
 
@@ -744,24 +844,130 @@ impl PlayerResearch {
         !self.granted.contains(node) && (design.repeats || !self.done.contains(node))
     }
 
-    /// The seconds one unit of `node` takes: its authored unit time scaled
-    /// by the player's [`ResearchStatType::ResearchTime`]. The research
-    /// clock and the Research view's estimate both read it.
-    ///
-    /// # Panics
-    ///
-    /// On a node the tree does not hold.
-    pub fn unit_secs(&self, tree: &GameResearchTree, node: &ResearchNodeDesign) -> f64 {
-        f64::from(node.unit_secs)
-            * tree.scale(&self.held(), &self.levels, ResearchStatType::ResearchTime)
+    /// The player's current [`ResearchStatType::ResearchTime`] multiplier.
+    pub fn time_scale(&self, tree: &GameResearchTree) -> f64 {
+        tree.scale(&self.held(), &self.levels, ResearchStatType::ResearchTime)
     }
 
-    /// Put `queue` in place of the queue. A new head starts its next unit
-    /// afresh: the time banked toward the old head's unit goes, its units
-    /// and the packs stay.
+    /// Whether the queue head has at least one incomplete cost line whose pack
+    /// is available in `hold`.
+    pub fn head_can_advance(&self, tree: &GameResearchTree, hold: Option<&ShipInventory>) -> bool {
+        let (Some(id), Some(hold)) = (self.queue.first(), hold) else {
+            return false;
+        };
+        let Some(targets) = self.next_costs(tree, id) else {
+            return false;
+        };
+        targets.iter().any(|line| {
+            let done = self.line_done(tree, id, &line.item);
+            done < line.count && hold.count(&line.item) >= 1
+        })
+    }
+
+    /// Parallel wall-clock seconds remaining for `node` at play time `now`
+    /// under the player's current research time scale.
+    pub fn node_left_secs(
+        &self,
+        now: f64,
+        tree: &GameResearchTree,
+        node: &ResearchNodeDesignId,
+        hold: Option<&ShipInventory>,
+    ) -> f64 {
+        let Some(targets) = self.next_costs(tree, node) else {
+            return 0.0;
+        };
+        let scale = self.time_scale(tree);
+        let is_head = self.queue.first() == Some(node);
+        let live_dt = if is_head {
+            (now - self.settled_at).max(0.0)
+        } else {
+            0.0
+        };
+        targets
+            .iter()
+            .map(|line| {
+                let done = self.line_done(tree, node, &line.item).min(line.count);
+                let left_units = line.count.saturating_sub(done);
+                if left_units == 0 {
+                    return 0.0;
+                }
+                let dur = f64::from(line.duration_secs) * scale;
+                let banked = if is_head {
+                    self.head_banked.get(&line.item).copied().unwrap_or(0.0)
+                } else {
+                    0.0
+                };
+                let active = is_head && hold.is_some_and(|h| h.count(&line.item) >= 1);
+                let live = if active { live_dt } else { 0.0 };
+                let partial = (banked + live).min(dur);
+                (f64::from(left_units) * dur - partial).max(0.0)
+            })
+            .fold(0.0_f64, f64::max)
+    }
+
+    /// Overall work-weighted completion fraction `[0, 1]` of `node` at play
+    /// time `now`.
+    pub fn node_fraction(
+        &self,
+        now: f64,
+        tree: &GameResearchTree,
+        node: &ResearchNodeDesignId,
+        hold: Option<&ShipInventory>,
+    ) -> f32 {
+        let Some(design) = tree.get(node) else {
+            return 0.0;
+        };
+        if !self.researchable_again(node, design) && self.holds(node) {
+            return 1.0;
+        }
+        let Some(targets) = self.next_costs(tree, node) else {
+            return 1.0;
+        };
+        if targets.is_empty() {
+            return 1.0;
+        }
+        let scale = self.time_scale(tree);
+        let is_head = self.queue.first() == Some(node);
+        let live_dt = if is_head {
+            (now - self.settled_at).max(0.0)
+        } else {
+            0.0
+        };
+        let mut total_work = 0.0_f64;
+        let mut done_work = 0.0_f64;
+        for line in &targets {
+            let dur = (f64::from(line.duration_secs) * scale).max(f64::EPSILON);
+            let line_total = f64::from(line.count) * dur;
+            total_work += line_total;
+            let done = self.line_done(tree, node, &line.item).min(line.count);
+            let banked = if is_head && done < line.count {
+                self.head_banked.get(&line.item).copied().unwrap_or(0.0)
+            } else {
+                0.0
+            };
+            let active =
+                is_head && done < line.count && hold.is_some_and(|h| h.count(&line.item) >= 1);
+            let live = if active { live_dt } else { 0.0 };
+            let partial = if done < line.count {
+                (banked + live).min(dur)
+            } else {
+                0.0
+            };
+            done_work += (f64::from(done) * dur + partial).min(line_total);
+        }
+        if total_work <= 0.0 {
+            1.0
+        } else {
+            (done_work / total_work).clamp(0.0, 1.0) as f32
+        }
+    }
+
+    /// Put `queue` in place of the queue. A new head starts its active pack
+    /// timers afresh: the time banked toward the old head's packs goes, while
+    /// completed pack units stay.
     pub fn set_queue(&mut self, queue: Vec<ResearchNodeDesignId>) {
         if queue.first() != self.queue.first() {
-            self.banked_seconds = 0.0;
+            self.head_banked.clear();
         }
         self.queue = queue;
     }
@@ -771,7 +977,7 @@ impl PlayerResearch {
     /// Grants stay grants. Returns the completed nodes in tree order.
     ///
     /// Each completion removes that node from the queue and clears its kept
-    /// units. `node` must be in `tree`.
+    /// progress. `node` must be in `tree`.
     ///
     /// # Errors
     ///
@@ -785,7 +991,7 @@ impl PlayerResearch {
             && tree
                 .get(node)
                 .is_some_and(|design| self.researchable_again(node, design));
-        if repeat && self.next_units(tree, node).is_none() {
+        if repeat && self.next_costs(tree, node).is_none() {
             return Err(ResearchUnlockRefusalType::NextLevelDoesNotFit);
         }
         let needed = tree.closure(node);
@@ -812,7 +1018,7 @@ impl PlayerResearch {
 
     /// Record one completion after the caller has checked that its level fits.
     fn complete_level(&mut self, node: &ResearchNodeDesignId) {
-        self.units.remove(node);
+        self.progress.remove(node);
         if !self.done.insert(node.clone()) {
             *self.levels.entry(node.clone()).or_insert(0) += 1;
         }
@@ -822,15 +1028,13 @@ impl PlayerResearch {
     /// unknown or done node; a done set with an unknown node, a node whose
     /// need is neither done nor granted, or no root; levels of a node that
     /// is not done or does not repeat, a level count of 0 or a level whose
-    /// units do not fit a `u32`; a queue [`research_queue_fault`] refuses
+    /// costs do not fit a `u32`; a queue [`research_queue_fault`] refuses
     /// against the held nodes, or that queues a grant or a node whose next
-    /// level's units do not fit; units of an unknown
-    /// node, a grant, a done node that does not repeat, a node whose next
-    /// level's units do not fit, or as many as that level takes; a banked
-    /// clock or settle second that is not finite and non-negative. A granted
-    /// node's own needs are not checked: the grant holds that node alone.
-    /// The grants are the start role's to check, the settle second against
-    /// the play clock the save's.
+    /// level's costs do not fit; progress of an unknown node, a grant, a done
+    /// node that does not repeat, an unknown cost item, a count past that
+    /// line's target, or every line already complete; banked timers for a
+    /// missing head, an unknown cost item, or non-finite/negative values; or
+    /// a settle second that is not finite and non-negative.
     pub fn fault(&self, tree: &GameResearchTree) -> Option<String> {
         for id in &self.granted {
             if !tree.contains(id) {
@@ -875,9 +1079,11 @@ impl PlayerResearch {
                     return Some(format!("keeps levels of '{id}', which is not done"));
                 }
                 Some(_) if *levels == 0 => return Some(format!("keeps 0 levels of '{id}'")),
-                Some(node) if node.units_at(levels.saturating_add(1)).is_none() => {
+                Some(node)
+                    if levels.checked_add(1).is_none() || node.costs_at(*levels).is_none() =>
+                {
                     return Some(format!(
-                        "keeps {levels} levels of '{id}'; its level's units do not fit"
+                        "keeps {levels} levels of '{id}'; its level's costs do not fit"
                     ));
                 }
                 Some(_) => {}
@@ -894,40 +1100,68 @@ impl PlayerResearch {
         if let Some(id) = self
             .queue
             .iter()
-            .find(|id| self.next_units(tree, id).is_none())
+            .find(|id| self.next_costs(tree, id).is_none())
         {
             return Some(format!(
-                "queues the research node '{id}', whose next level's units do not fit"
+                "queues the research node '{id}', whose next level's costs do not fit"
             ));
         }
-        for (node, units) in &self.units {
-            match tree.get(node) {
-                None => {
+        for (node, lines) in &self.progress {
+            let Some(design) = tree.get(node) else {
+                return Some(format!(
+                    "keeps progress of the research node '{node}', which is not in the tree"
+                ));
+            };
+            if held.contains(node) && !self.researchable_again(node, design) {
+                return Some(format!("keeps progress of '{node}', which it holds"));
+            }
+            let Some(targets) = self.next_costs(tree, node) else {
+                return Some(format!(
+                    "keeps progress of '{node}'; its next level's costs do not fit"
+                ));
+            };
+            for (item, count) in lines {
+                let Some(line) = targets.iter().find(|line| &line.item == item) else {
                     return Some(format!(
-                        "keeps units of the research node '{node}', which is not in the tree"
+                        "keeps progress of '{node}' for '{item}', which it does not spend"
+                    ));
+                };
+                if *count > line.count {
+                    return Some(format!(
+                        "keeps {count} of '{item}' for '{node}', whose next level takes {}",
+                        line.count
                     ));
                 }
-                Some(design) if held.contains(node) && !self.researchable_again(node, design) => {
-                    return Some(format!("keeps units of '{node}', which it holds"));
-                }
-                Some(_) => match self.next_units(tree, node) {
-                    Some(next) if *units >= next => {
-                        return Some(format!(
-                            "keeps {units} units of '{node}', whose next level takes {next}"
-                        ));
-                    }
-                    None => {
-                        return Some(format!(
-                            "keeps units of '{node}'; its next level's units do not fit"
-                        ));
-                    }
-                    Some(_) => {}
-                },
+            }
+            if !targets.is_empty()
+                && targets
+                    .iter()
+                    .all(|line| lines.get(&line.item).copied().unwrap_or(0) >= line.count)
+            {
+                return Some(format!(
+                    "keeps completed progress for '{node}', which is not yet finished"
+                ));
             }
         }
-        let banked = self.banked_seconds;
-        if !(banked.is_finite() && banked >= 0.0) {
-            return Some(format!("banks {banked} s of research"));
+        if !self.head_banked.is_empty() {
+            let Some(head) = self.queue.first() else {
+                return Some("banks research time with an empty queue".to_string());
+            };
+            let Some(targets) = self.next_costs(tree, head) else {
+                return Some(format!(
+                    "banks research time for '{head}', whose next level's costs do not fit"
+                ));
+            };
+            for (item, banked) in &self.head_banked {
+                if !targets.iter().any(|line| &line.item == item) {
+                    return Some(format!(
+                        "banks research time for '{item}', which '{head}' does not spend"
+                    ));
+                }
+                if !(banked.is_finite() && *banked >= 0.0) {
+                    return Some(format!("banks {banked} s of research for '{item}'"));
+                }
+            }
         }
         let settled = self.settled_at;
         if !(settled.is_finite() && settled >= 0.0) {
@@ -936,23 +1170,20 @@ impl PlayerResearch {
         None
     }
 
-    /// Run the queue from [`Self::settled_at`] to play second `now`, paying
-    /// each unit's packs from `hold`, the controlled hull's, when the unit
-    /// ends, and return the units done and the nodes completed.
+    /// Run the queue from [`Self::settled_at`] to play second `now`, advancing
+    /// every incomplete cost line of the head node in parallel whenever `hold`
+    /// carries at least one unit of that line's pack, paying each pack when
+    /// its line timer completes.
     ///
-    /// The head banks time only while `hold` is present and covers one
-    /// unit's packs ([`research_unit_fits`]); otherwise it pauses and keeps
-    /// what it banked. A unit takes [`Self::unit_secs`]. A node whose next
-    /// level's units ([`Self::next_units`]) are done leaves the queue and
-    /// joins the done set, or gains a level when done; the time after it
-    /// ended runs the next head.
+    /// A line whose pack is missing pauses and keeps its banked time while
+    /// other supplied lines of the same node keep running. When every line of
+    /// the head completes, the node leaves the queue and joins `done` (or
+    /// gains a repeat level), and any remaining time runs the next head.
     ///
     /// # Panics
     ///
-    /// When `now` is before [`Self::settled_at`]: the play clock never runs
-    /// backwards, and the world reset sets both back together. On a queued
-    /// node the tree does not hold, or with no next level: the commands and
-    /// Load refuse those first.
+    /// When `now` is before [`Self::settled_at`], or on a queued node the tree
+    /// does not hold or with no next level.
     pub fn settle(
         &mut self,
         now: f64,
@@ -969,58 +1200,97 @@ impl PlayerResearch {
         let mut done = ResearchSettle::default();
         loop {
             let Some(id) = self.queue.first().cloned() else {
-                self.banked_seconds = 0.0;
+                self.head_banked.clear();
                 return done;
             };
-            let node = tree.get(&id).unwrap_or_else(|| {
-                panic!("player research: the queued research node '{id}' is not in the tree")
+            let targets = self.next_costs(tree, &id).unwrap_or_else(|| {
+                panic!(
+                    "player research: the queued research node '{id}' is missing or has no next level"
+                )
             });
-            let target = self.next_units(tree, &id).unwrap_or_else(|| {
-                panic!("player research: the queued research node '{id}' has no next level")
-            });
-            let Some(hold) = hold
-                .as_deref_mut()
-                .filter(|hold| research_unit_fits(&node.packs, Some(&**hold)))
-            else {
-                // No controlled hold, or it is short of packs: the head
-                // pauses, and what it banked stays.
-                return done;
-            };
-            let unit = self.unit_secs(tree, node);
-            if self.banked_seconds + left < unit {
-                self.banked_seconds += left;
-                return done;
-            }
-            left -= unit - self.banked_seconds;
-            self.banked_seconds = 0.0;
-            for (item, count) in &node.packs {
-                hold.remove(item, *count);
-            }
-            done.units += 1;
-            let units = self.units.entry(id.clone()).or_insert(0);
-            *units += 1;
-            if *units >= target {
+            if targets.is_empty() {
                 self.queue.remove(0);
+                self.head_banked.clear();
+                self.complete_level(&id);
+                done.completed.push(id);
+                continue;
+            }
+            if left <= 0.0 {
+                return done;
+            }
+            let Some(hold_ref) = hold.as_deref_mut() else {
+                return done;
+            };
+            let scale = self.time_scale(tree);
+            // Active lines: incomplete and currently supplied with at least one pack.
+            let mut active: Vec<(ItemDesignId, u32, f64, f64)> = Vec::new();
+            let mut min_need = f64::INFINITY;
+            for line in &targets {
+                let have_done = self
+                    .progress
+                    .get(&id)
+                    .and_then(|lines| lines.get(&line.item))
+                    .copied()
+                    .unwrap_or(0);
+                if have_done >= line.count || hold_ref.count(&line.item) == 0 {
+                    continue;
+                }
+                let dur = f64::from(line.duration_secs) * scale;
+                let banked = self.head_banked.get(&line.item).copied().unwrap_or(0.0);
+                let need = (dur - banked).max(0.0);
+                min_need = min_need.min(need);
+                active.push((line.item.clone(), line.count, dur, banked));
+            }
+            if active.is_empty() {
+                return done;
+            }
+            if left + 1e-12 < min_need {
+                for (item, _, _, banked) in active {
+                    self.head_banked.insert(item, banked + left);
+                }
+                return done;
+            }
+            let step = min_need;
+            left = (left - step).max(0.0);
+            for (item, _, dur, banked) in active {
+                if banked + step + 1e-12 >= dur {
+                    hold_ref.remove(&item, 1);
+                    self.head_banked.remove(&item);
+                    *self
+                        .progress
+                        .entry(id.clone())
+                        .or_default()
+                        .entry(item)
+                        .or_insert(0) += 1;
+                    done.units += 1;
+                } else {
+                    self.head_banked.insert(item, banked + step);
+                }
+            }
+            let finished = targets.iter().all(|line| {
+                self.progress
+                    .get(&id)
+                    .and_then(|lines| lines.get(&line.item))
+                    .copied()
+                    .unwrap_or(0)
+                    >= line.count
+            });
+            if finished {
+                self.queue.remove(0);
+                self.head_banked.clear();
                 self.complete_level(&id);
                 done.completed.push(id);
             }
         }
     }
 
-    /// How far the head is through its running unit, 0 to 1: the banked
-    /// time, plus the time since [`Self::settled_at`] to play second `now`
-    /// while `hold` covers a unit's packs. The Research pane reads it.
+    /// Overall completion fraction `[0, 1]` of the queue head at play second
+    /// `now` against `hold`.
     pub fn progress(&self, now: f64, tree: &GameResearchTree, hold: Option<&ShipInventory>) -> f32 {
-        let Some(node) = self.queue.first().and_then(|id| tree.get(id)) else {
+        let Some(head) = self.queue.first() else {
             return 0.0;
         };
-        let running = if research_unit_fits(&node.packs, hold) {
-            (now - self.settled_at).max(0.0)
-        } else {
-            0.0
-        };
-        let unit = self.unit_secs(tree, node).max(f64::EPSILON);
-        ((self.banked_seconds + running) / unit).min(1.0) as f32
+        self.node_fraction(now, tree, head, hold)
     }
 }
 
@@ -1054,16 +1324,6 @@ impl SectionFitting {
 pub enum SectionFitRefusalType {
     /// The section has no recipe or its recipe is locked.
     NotResearched,
-}
-
-/// Whether `hold`, the controlled hull's, covers the packs of one research
-/// unit. No hold covers none. [`PlayerResearch::settle`] and the Research
-/// pane share it, so the pane shows a pause exactly when the queue pauses.
-pub fn research_unit_fits(
-    packs: &BTreeMap<ItemDesignId, u32>,
-    hold: Option<&ShipInventory>,
-) -> bool {
-    hold.is_some_and(|hold| packs.iter().all(|(item, count)| hold.count(item) >= *count))
 }
 
 /// Where a [`research_queue_move`] puts a queued node.
@@ -1310,17 +1570,25 @@ pub fn research_tree_faults(
                 );
             }
         }
-        for item in node.packs.keys() {
-            if items.get(item).is_none() {
+        let mut seen_cost_items = BTreeSet::new();
+        for line in &node.costs {
+            if !seen_cost_items.insert(&line.item) {
                 push(
                     &mut faults,
-                    format!("research node '{id}' spends unknown item '{item}'"),
+                    format!("research node '{id}' lists cost item '{}' twice", line.item),
+                    &[id],
+                );
+            }
+            if items.get(&line.item).is_none() {
+                push(
+                    &mut faults,
+                    format!("research node '{id}' spends unknown item '{}'", line.item),
                     &[id],
                 );
             }
         }
-        if node.needs.is_empty() && node.units == 0 {
-            if node.unit_secs != 0.0 || !node.packs.is_empty() || node.repeats {
+        if node.needs.is_empty() && node.costs.is_empty() {
+            if node.repeats || node.repeat_scale.is_some() {
                 push(
                     &mut faults,
                     format!("starting research '{id}' must be free and non-repeating"),
@@ -1329,36 +1597,44 @@ pub fn research_tree_faults(
             }
             continue;
         }
-        if node.units == 0 {
-            push(
-                &mut faults,
-                format!("research node '{id}' takes 0 units"),
-                &[id],
-            );
-        }
-        if !(node.unit_secs.is_finite() && node.unit_secs > 0.0) {
-            push(
-                &mut faults,
-                format!(
-                    "research node '{id}' has a unit_secs of {}; a unit takes a finite time \
-                     above 0",
-                    node.unit_secs
-                ),
-                &[id],
-            );
-        }
-        if node.packs.is_empty() {
+        if node.costs.is_empty() {
             push(
                 &mut faults,
                 format!("research node '{id}' spends no pack"),
                 &[id],
             );
         }
-        for (item, count) in &node.packs {
-            if *count == 0 {
+        for line in &node.costs {
+            if line.count == 0 {
                 push(
                     &mut faults,
-                    format!("research node '{id}' spends 0 of the pack '{item}'"),
+                    format!("research node '{id}' spends 0 of the pack '{}'", line.item),
+                    &[id],
+                );
+            }
+            if !(line.duration_secs.is_finite() && line.duration_secs > 0.0) {
+                push(
+                    &mut faults,
+                    format!(
+                        "research node '{id}' has a duration of {} for '{}'; a unit takes a \
+                         finite time above 0",
+                        line.duration_secs, line.item
+                    ),
+                    &[id],
+                );
+            }
+        }
+        if node.repeat_scale.is_some() {
+            if !node.repeats {
+                push(
+                    &mut faults,
+                    format!("research node '{id}' defines repeat_scale but does not repeat"),
+                    &[id],
+                );
+            } else if node.costs_at(0).is_none() || node.costs_at(1).is_none() {
+                push(
+                    &mut faults,
+                    format!("research node '{id}' has an invalid repeat_scale formula"),
                     &[id],
                 );
             }
@@ -1382,7 +1658,7 @@ pub fn research_tree_faults(
     }
 
     for node in tree.iter() {
-        for item in node.packs.keys() {
+        for item in node.items() {
             if items.get(item).is_none_or(|item| item.is_traded()) {
                 continue;
             }
@@ -1488,20 +1764,41 @@ fn push(faults: &mut Vec<ResearchFault>, message: String, nodes: &[&ResearchNode
 
 #[cfg(test)]
 mod tests {
+    use nova_lang::ast::BinaryOp;
+
     use super::*;
 
-    /// A non-root node of `effects` that takes 20 units.
+    fn pack_id() -> ItemDesignId {
+        ItemDesignId::from("ResearchPack")
+    }
+
+    fn linear_repeat_scale(slope: f64) -> Expr {
+        Expr::Binary {
+            lhs: Box::new(Expr::Number(1.0)),
+            op: BinaryOp::Add,
+            rhs: Box::new(Expr::Binary {
+                lhs: Box::new(Expr::Number(slope)),
+                op: BinaryOp::Mul,
+                rhs: Box::new(Expr::Var("level".into())),
+            }),
+        }
+    }
+
+    /// A non-root node of `effects` that takes 20 units at 1 s each.
     fn node(id: &str, repeats: bool, effects: Vec<ResearchEffectType>) -> ResearchNodeDesign {
         ResearchNodeDesign {
             id: id.into(),
             name: id.to_string(),
             about: format!("{id} for tests."),
             needs: vec!["base/t1_core".into()],
-            units: 20,
-            unit_secs: 1.0,
-            packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
+            costs: vec![ResearchCostLine {
+                item: pack_id(),
+                count: 20,
+                duration_secs: 1.0,
+            }],
             effects,
             repeats,
+            repeat_scale: repeats.then(|| linear_repeat_scale(0.25)),
         }
     }
 
@@ -1515,9 +1812,6 @@ mod tests {
         levels.iter().map(|(id, n)| ((*id).into(), *n)).collect()
     }
 
-    /// The root, then `base/pierce`, which opens `single` and `twin_pierce`
-    /// with `with`, and `base/twin`, which opens `twin`; `twin_first` puts
-    /// `base/twin` before `base/pierce` in merge order.
     #[test]
     fn paid_roots_unlock_at_zero_advancement_for_stations_but_not_for_players() {
         let turret = RecipeDesignId::from("turret");
@@ -1541,12 +1835,13 @@ mod tests {
     }
 
     #[test]
-    fn each_repeat_level_takes_five_more_units_and_an_unfit_level_takes_none() {
+    fn repeat_scale_scales_cost_lines_by_zero_based_level_and_refuses_overflow() {
         let speed = node("base/speed", true, Vec::new());
-        assert_eq!(speed.units_at(0), None);
-        assert_eq!(speed.units_at(1), Some(20));
-        assert_eq!(speed.units_at(3), Some(30));
-        assert_eq!(speed.units_at(u32::MAX), None);
+        // 20 * (1 + 0.25 * level) => level 0: 20, level 1: 25, level 2: 30, level 3: 35.
+        assert_eq!(speed.costs_at(0).unwrap()[0].count, 20);
+        assert_eq!(speed.costs_at(1).unwrap()[0].count, 25);
+        assert_eq!(speed.costs_at(2).unwrap()[0].count, 30);
+        assert_eq!(speed.costs_at(u32::MAX), None);
 
         let tree = GameResearchTree::new([speed]);
         let research = PlayerResearch {
@@ -1556,6 +1851,83 @@ mod tests {
         };
         assert_eq!(research.level(&"base/speed".into()), 3);
         assert_eq!(research.next_units(&tree, &"base/speed".into()), Some(35));
+    }
+
+    #[test]
+    fn parallel_cost_lines_advance_independently_and_pause_only_unsupplied_lines() {
+        let pack_a = ItemDesignId::from("IronPlate");
+        let pack_b = ItemDesignId::from("Steel");
+        let tree = GameResearchTree::new([
+            ResearchNodeDesign {
+                needs: Vec::new(),
+                costs: Vec::new(),
+                ..node("base/t1_core", false, vec![])
+            },
+            ResearchNodeDesign {
+                costs: vec![
+                    ResearchCostLine {
+                        item: pack_a.clone(),
+                        count: 10,
+                        duration_secs: 20.0,
+                    },
+                    ResearchCostLine {
+                        item: pack_b.clone(),
+                        count: 4,
+                        duration_secs: 30.0,
+                    },
+                ],
+                ..node("frontier/ion_drives", false, Vec::new())
+            },
+        ]);
+        let items = crate::test_support::test_items();
+        // Full supply: max(10 * 20s, 4 * 30s) = 200s wall-clock.
+        let mut hold = ShipInventory::new(
+            &items,
+            10_000_000,
+            [(pack_a.clone(), 10), (pack_b.clone(), 2)],
+        );
+        let mut research = PlayerResearch {
+            done: ids(&["base/t1_core"]),
+            queue: vec!["frontier/ion_drives".into()],
+            ..PlayerResearch::default()
+        };
+
+        // After 60s: pack_a completes 3 units (60/20), pack_b completes 2 units (60/30) and runs out.
+        let first = research.settle(60.0, &tree, Some(&mut hold));
+        assert_eq!(first.units, 5);
+        assert!(first.completed.is_empty());
+        assert_eq!(
+            research.line_done(&tree, &"frontier/ion_drives".into(), &pack_a),
+            3
+        );
+        assert_eq!(
+            research.line_done(&tree, &"frontier/ion_drives".into(), &pack_b),
+            2
+        );
+        assert_eq!((hold.count(&pack_a), hold.count(&pack_b)), (7, 0));
+
+        // After 200s total: pack_a finishes all 10 units while pack_b stayed paused at 2/4.
+        let second = research.settle(200.0, &tree, Some(&mut hold));
+        assert_eq!(second.units, 7);
+        assert!(second.completed.is_empty());
+        assert_eq!(
+            research.line_done(&tree, &"frontier/ion_drives".into(), &pack_a),
+            10
+        );
+        assert_eq!(
+            research.line_done(&tree, &"frontier/ion_drives".into(), &pack_b),
+            2
+        );
+        assert!(!research.head_can_advance(&tree, Some(&hold)));
+
+        // Supply the final 2 pack_b: completes 60s later.
+        hold.add(&items, &pack_b, 2);
+        assert!(research.head_can_advance(&tree, Some(&hold)));
+        let finish = research.settle(260.0, &tree, Some(&mut hold));
+        assert_eq!(finish.units, 2);
+        assert_eq!(finish.completed, ["frontier/ion_drives".into()]);
+        assert!(research.progress.is_empty());
+        assert!(research.head_banked.is_empty());
     }
 
     #[test]
@@ -1619,13 +1991,15 @@ mod tests {
     fn pack_tree() -> GameResearchTree {
         let root = ResearchNodeDesign {
             needs: Vec::new(),
-            units: 0,
-            unit_secs: 0.0,
-            packs: BTreeMap::new(),
+            costs: Vec::new(),
             ..node("base/t1_core", false, vec![])
         };
         let a = ResearchNodeDesign {
-            units: 3,
+            costs: vec![ResearchCostLine {
+                item: pack_id(),
+                count: 3,
+                duration_secs: 1.0,
+            }],
             ..node("base/a", false, Vec::new())
         };
         GameResearchTree::new([root, a])
@@ -1635,7 +2009,7 @@ mod tests {
     fn research_pauses_without_a_hold_or_packs_and_pays_each_unit_once_when_it_ends() {
         let tree = pack_tree();
         let items = crate::test_support::test_items();
-        let pack = ItemDesignId::from("ResearchPack");
+        let pack = pack_id();
         let mut hold = ShipInventory::new(&items, 1_000_000, [(pack.clone(), 2)]);
         let mut empty = ShipInventory::new(&items, 1_000_000, []);
         let mut research = PlayerResearch {
@@ -1644,32 +2018,37 @@ mod tests {
         };
 
         assert_eq!(research.settle(0.5, &tree, Some(&mut hold)).units, 0);
-        assert_eq!((research.banked_seconds, hold.count(&pack)), (0.5, 2));
+        assert_eq!(
+            (research.head_banked.get(&pack).copied(), hold.count(&pack)),
+            (Some(0.5), 2)
+        );
         assert_eq!(research.settle(1.0, &tree, None).units, 0);
         assert_eq!(
-            research.banked_seconds, 0.5,
+            research.head_banked.get(&pack).copied(),
+            Some(0.5),
             "no hold: the head keeps its bank"
         );
-        assert_eq!(research.progress(9.0, &tree, None), 0.5);
+        assert!((research.progress(9.0, &tree, None) - (0.5 / 3.0)).abs() < 1e-6);
         assert_eq!(research.settle(2.0, &tree, Some(&mut empty)).units, 0);
         assert_eq!(
-            research.banked_seconds, 0.5,
+            research.head_banked.get(&pack).copied(),
+            Some(0.5),
             "no packs: the paused second banks nothing"
         );
 
         assert_eq!(research.settle(2.75, &tree, Some(&mut hold)).units, 1);
         assert_eq!(
-            (research.banked_seconds, hold.count(&pack)),
-            (0.25, 1),
+            (research.head_banked.get(&pack).copied(), hold.count(&pack)),
+            (Some(0.25), 1),
             "the unit ends at 2.5 s and pays one pack"
         );
         assert_eq!(research.settle(10.0, &tree, Some(&mut hold)).units, 1);
         assert_eq!(
             (
-                research.units.get(&"base/a".into()),
-                research.banked_seconds
+                research.line_done(&tree, &"base/a".into(), &pack),
+                research.head_banked.is_empty()
             ),
-            (Some(&2), 0.0),
+            (2, true),
             "the second unit pays the last pack; the rest of the jump is paused"
         );
         assert_eq!((hold.count(&pack), research.settled_at), (0, 10.0));
@@ -1683,9 +2062,7 @@ mod tests {
         };
         let root = ResearchNodeDesign {
             needs: Vec::new(),
-            units: 0,
-            unit_secs: 0.0,
-            packs: BTreeMap::new(),
+            costs: Vec::new(),
             ..node("base/t1_core", false, vec![])
         };
         let tree = GameResearchTree::new([
@@ -1698,8 +2075,12 @@ mod tests {
         ]);
         let mut research = PlayerResearch::new(&tree, &["base/b".into()]);
         research.queue = vec!["base/a".into(), "base/d".into(), "base/e".into()];
-        research.units = [("base/a".into(), 3), ("base/d".into(), 4)].into();
-        research.banked_seconds = 0.5;
+        research.progress = [
+            ("base/a".into(), [(pack_id(), 3)].into()),
+            ("base/d".into(), [(pack_id(), 4)].into()),
+        ]
+        .into();
+        research.head_banked.insert(pack_id(), 0.5);
         assert_eq!(research.fault(&tree), None);
 
         // The granted need stays granted; the need behind it still comes.
@@ -1712,14 +2093,20 @@ mod tests {
         assert_eq!(research.done, ids(&["base/t1_core", "base/a", "base/c"]));
         assert_eq!(research.granted, ids(&["base/b"]));
         assert_eq!(research.queue, ["base/d".into(), "base/e".into()]);
-        assert_eq!(research.units, [("base/d".into(), 4)].into());
-        assert_eq!(research.banked_seconds, 0.0, "the head changed");
+        assert_eq!(
+            research.progress,
+            [("base/d".into(), [(pack_id(), 4)].into())].into()
+        );
+        assert!(research.head_banked.is_empty(), "the head changed");
 
         // Completing a later level leaves held prerequisites and the head alone.
         let a = ResearchNodeDesignId::from("base/a");
         research.set_queue(vec![a.clone(), c.clone(), "base/d".into(), "base/e".into()]);
-        research.units.extend([(a.clone(), 2), (c.clone(), 1)]);
-        research.banked_seconds = 0.5;
+        research.progress.extend([
+            (a.clone(), [(pack_id(), 2)].into()),
+            (c.clone(), [(pack_id(), 1)].into()),
+        ]);
+        research.head_banked.insert(pack_id(), 0.5);
         research.settled_at = 9.0;
         assert_eq!(research.unlock(&tree, &c).unwrap(), [c.clone()]);
         assert_eq!((research.level(&a), research.level(&c)), (1, 2));
@@ -1727,8 +2114,21 @@ mod tests {
             research.queue,
             [a.clone(), "base/d".into(), "base/e".into()]
         );
-        assert_eq!(research.units, [(a, 2), ("base/d".into(), 4)].into());
-        assert_eq!((research.banked_seconds, research.settled_at), (0.5, 9.0));
+        assert_eq!(
+            research.progress,
+            [
+                (a, [(pack_id(), 2)].into()),
+                ("base/d".into(), [(pack_id(), 4)].into()),
+            ]
+            .into()
+        );
+        assert_eq!(
+            (
+                research.head_banked.get(&pack_id()).copied(),
+                research.settled_at
+            ),
+            (Some(0.5), 9.0)
+        );
         assert_eq!(research.fault(&tree), None);
     }
 
@@ -1740,9 +2140,7 @@ mod tests {
         let tree = GameResearchTree::new([
             ResearchNodeDesign {
                 needs: vec![],
-                units: 0,
-                unit_secs: 0.0,
-                packs: Default::default(),
+                costs: Vec::new(),
                 ..node("base/t1_core", false, vec![])
             },
             node("base/a", false, Vec::new()),
@@ -1752,15 +2150,19 @@ mod tests {
             },
             ResearchNodeDesign {
                 needs: vec![b.clone()],
-                units: u32::MAX,
+                costs: vec![ResearchCostLine {
+                    item: pack_id(),
+                    count: u32::MAX,
+                    duration_secs: 1.0,
+                }],
                 ..node("base/limit", true, Vec::new())
             },
         ]);
         let mut research = PlayerResearch::new(&tree, &[b]);
         research.done.insert(limit.clone());
         research.queue = vec![a.clone()];
-        research.units.insert(a, 1);
-        research.banked_seconds = 0.5;
+        research.progress.insert(a, [(pack_id(), 1)].into());
+        research.head_banked.insert(pack_id(), 0.5);
         assert_eq!(research.fault(&tree), None);
         let before = research.clone();
 
@@ -1775,7 +2177,7 @@ mod tests {
     fn one_long_settle_does_what_many_frames_do() {
         let tree = pack_tree();
         let items = crate::test_support::test_items();
-        let pack = ItemDesignId::from("ResearchPack");
+        let pack = pack_id();
         let start = PlayerResearch {
             queue: vec!["base/a".into()],
             ..PlayerResearch::default()

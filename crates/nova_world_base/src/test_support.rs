@@ -198,11 +198,10 @@ pub fn fixture_research() -> nova_gameplay::prelude::GameResearchTree {
         name: "Fixture".into(),
         about: "Starting knowledge.".into(),
         needs: vec![],
-        units: 0,
-        unit_secs: 0.0,
-        packs: Default::default(),
+        costs: vec![],
         effects: vec![],
         repeats: false,
+        repeat_scale: None,
     }])
 }
 

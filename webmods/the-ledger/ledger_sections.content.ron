@@ -2204,9 +2204,7 @@
         name: "Racer frames",
         about: "The Racer's engines, wings, nose, tail and fuselage.",
         needs: ["base/t1_core"],
-        units: 10,
-        unit_secs: 20.0,
-        packs: {"ResearchPack": 1},
+        costs: [(item: "ResearchPack", count: 10, duration_secs: 20.0)],
         effects: [
             UnlockRecipe("the-ledger/assemble_racer_engine_starboard"),
             UnlockRecipe("the-ledger/assemble_racer_engine_port"),
@@ -2223,9 +2221,7 @@
         name: "Cargo B frames",
         about: "The Cargo B engines, pods, nose, tail and fuselage.",
         needs: ["base/t1_core"],
-        units: 10,
-        unit_secs: 20.0,
-        packs: {"ResearchPack": 1},
+        costs: [(item: "ResearchPack", count: 10, duration_secs: 20.0)],
         effects: [
             UnlockRecipe("the-ledger/assemble_cargob_engine_starboard"),
             UnlockRecipe("the-ledger/assemble_cargob_engine_port"),
@@ -2244,9 +2240,7 @@
         name: "Cargo A frames",
         about: "The Cargo A engines, pods, nose, tail and fuselage.",
         needs: ["base/t1_core"],
-        units: 10,
-        unit_secs: 20.0,
-        packs: {"ResearchPack": 1},
+        costs: [(item: "ResearchPack", count: 10, duration_secs: 20.0)],
         effects: [
             UnlockRecipe("the-ledger/assemble_cargoa_engine_starboard"),
             UnlockRecipe("the-ledger/assemble_cargoa_engine_port"),
@@ -2263,9 +2257,7 @@
         name: "Ledger PDCs",
         about: "The campaign PDC mounts.",
         needs: ["base/t1_core"],
-        units: 10,
-        unit_secs: 20.0,
-        packs: {"ResearchPack": 1},
+        costs: [(item: "ResearchPack", count: 10, duration_secs: 20.0)],
         effects: [
             UnlockRecipe("the-ledger/assemble_ledger_pdc"),
             UnlockRecipe("the-ledger/assemble_ledger_pdc_patrol"),

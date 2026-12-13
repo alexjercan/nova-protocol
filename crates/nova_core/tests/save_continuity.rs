@@ -1606,9 +1606,10 @@ fn queue_research(app: &mut App, start: Entity) {
         .filter(|node| {
             !held.contains(&node.id)
                 && node.needs.iter().all(|need| held.contains(need))
-                && node.packs.keys().all(|item| *item == pack)
+                && node.costs.len() == 1
+                && node.costs[0].item == pack
         })
-        .map(|node| (node.id.clone(), node.unit_secs))
+        .map(|node| (node.id.clone(), node.costs[0].duration_secs))
         .take(3)
         .collect();
     assert_eq!(ready.len(), 3, "the player is ready for three nodes");
@@ -1632,13 +1633,18 @@ fn queue_research(app: &mut App, start: Entity) {
     let ran = play_seconds(app) + RESEARCH_RUN_UNITS * unit;
     play_to(app, ran);
     let PlayerResearch {
-        units,
-        banked_seconds: banked,
+        progress,
+        head_banked,
         ..
     } = research_books(app);
+    let banked = head_banked.get(&pack).copied().unwrap_or(0.0);
+    let ran_units = progress
+        .get(&nodes[0])
+        .and_then(|lines| lines.get(&pack))
+        .copied();
     assert!(
-        units.get(&nodes[0]) == Some(&1) && banked > 0.0 && banked < unit,
-        "the head runs one whole unit and banks part of the next: {units:?}, {banked}"
+        ran_units == Some(1) && banked > 0.0 && banked < unit,
+        "the head runs one whole unit and banks part of the next: {progress:?}, {banked}"
     );
     research_command(
         app,
@@ -1647,7 +1653,11 @@ fn queue_research(app: &mut App, start: Entity) {
             to: ResearchMoveType::First,
         },
     );
-    let moved = research_books(app).banked_seconds;
+    let moved = research_books(app)
+        .head_banked
+        .get(&pack)
+        .copied()
+        .unwrap_or(0.0);
     assert!(
         moved < banked,
         "a head change drops the banked time: {moved} after {banked}"
@@ -1658,10 +1668,12 @@ fn queue_research(app: &mut App, start: Entity) {
             node: nodes[0].clone(),
         },
     );
-    let PlayerResearch { queue, units, .. } = research_books(app);
+    let PlayerResearch {
+        queue, progress, ..
+    } = research_books(app);
     assert_eq!(queue, [nodes[2].clone(), nodes[1].clone()]);
     assert_eq!(
-        units.get(&nodes[0]),
+        progress.get(&nodes[0]).and_then(|lines| lines.get(&pack)),
         Some(&1),
         "Cancel keeps the unit the old head ran"
     );
@@ -2285,11 +2297,14 @@ fn one_pack_node(app: &App, pack: &ItemDesignId) -> (ResearchNodeDesignId, f64) 
         .find(|node| {
             !held.contains(&node.id)
                 && node.needs.iter().all(|need| held.contains(need))
-                && node.packs.len() == 1
-                && node.packs.get(pack) == Some(&1)
+                && node.costs.len() == 1
+                && node.costs[0].item == *pack
         })
         .expect("the player is ready for a node of one pack a unit");
-    (node.id.clone(), research.unit_secs(tree, node))
+    (
+        node.id.clone(),
+        f64::from(node.costs[0].duration_secs) * research.time_scale(tree),
+    )
 }
 
 #[test]
@@ -2331,9 +2346,18 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     research_command(&mut a, ResearchCommand::Research { node: id.clone() });
     play(&mut a, 30);
     let (research, packs) = research_and_packs(&mut a, &pack);
+    let line_units = |research: &PlayerResearch, id: &ResearchNodeDesignId| {
+        research
+            .progress
+            .get(id)
+            .and_then(|lines| lines.get(&pack))
+            .copied()
+    };
+    let line_banked =
+        |research: &PlayerResearch| research.head_banked.get(&pack).copied().unwrap_or(0.0);
     assert!(
         research.queue == [id.clone()]
-            && research.banked_seconds == 0.0
+            && line_banked(&research) == 0.0
             && play_seconds(&a) == opened
             && packs == 2,
         "Research queues from the open interface and banks no time: {research:?}, {packs} packs"
@@ -2343,7 +2367,7 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     play_to(&mut a, started + 1.5 * unit);
     let (research, packs) = research_and_packs(&mut a, &pack);
     assert!(
-        research.units.get(&id) == Some(&1) && packs == 1 && research.banked_seconds > 0.0,
+        line_units(&research, &id) == Some(1) && packs == 1 && line_banked(&research) > 0.0,
         "after the interface closes the head runs a unit on the play clock and pays one pack \
          from the controlled hold: {research:?}, {packs} packs"
     );
@@ -2364,7 +2388,7 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     let compare = play_seconds(&a);
     let (after_a, packs_a) = research_and_packs(&mut a, &pack);
     assert!(
-        after_a.units.get(&id) == Some(&2) && packs_a == 0 && after_a.banked_seconds == 0.0,
+        line_units(&after_a, &id) == Some(2) && packs_a == 0 && line_banked(&after_a) == 0.0,
         "the second unit pays the last pack, then the head waits and banks nothing: \
          {after_a:?}, {packs_a} packs"
     );
@@ -2379,10 +2403,10 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
     let (loaded, loaded_packs) = research_and_packs(&mut b, &pack);
     assert!(
         loaded.queue == saved.queue
-            && loaded.units == saved.units
+            && loaded.progress == saved.progress
             && loaded_packs == saved_packs
             && loaded.settled_at == play_seconds(&b)
-            && loaded.banked_seconds == saved.banked_seconds + STEP.as_secs_f64(),
+            && line_banked(&loaded) == line_banked(&saved) + STEP.as_secs_f64(),
         "the Load banks one tick past the save, no more: {saved:?} saved, {loaded:?} loaded"
     );
     // The pause takes one more tick, as it did in A.
@@ -2423,10 +2447,19 @@ fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controll
     research_command(&mut a, ResearchCommand::Research { node: id.clone() });
     let started = play_seconds(&a);
     play_to(&mut a, started + 1.5 * unit);
+    let line_units = |research: &PlayerResearch, id: &ResearchNodeDesignId| {
+        research
+            .progress
+            .get(id)
+            .and_then(|lines| lines.get(&pack))
+            .copied()
+    };
+    let line_banked =
+        |research: &PlayerResearch| research.head_banked.get(&pack).copied().unwrap_or(0.0);
     let before = research_books(&a);
     assert!(
-        before.units.get(&id) == Some(&1)
-            && before.banked_seconds > 0.0
+        line_units(&before, &id) == Some(1)
+            && line_banked(&before) > 0.0
             && packs_in(&a, ship, &pack) == 1
             && packs_in(&a, start, &pack) == 2,
         "the ship pays the first unit and the head banks part of the next: {before:?}"
@@ -2441,19 +2474,19 @@ fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controll
     let switched = research_books(&a);
     assert!(
         switched.queue == before.queue
-            && switched.units == before.units
-            && switched.banked_seconds >= before.banked_seconds
+            && switched.progress == before.progress
+            && line_banked(&switched) >= line_banked(&before)
             && packs_in(&a, ship, &pack) == 1
             && packs_in(&a, start, &pack) == 2,
         "the Switch keeps the queue, the units and the banked time and pays nothing: \
          {before:?} before, {switched:?} after"
     );
 
-    let ends = play_seconds(&a) + unit - switched.banked_seconds;
+    let ends = play_seconds(&a) + unit - line_banked(&switched);
     play_to(&mut a, ends + 0.25 * unit);
     let after = research_books(&a);
     assert!(
-        after.units.get(&id) == Some(&2)
+        line_units(&after, &id) == Some(2)
             && packs_in(&a, ship, &pack) == 1
             && packs_in(&a, start, &pack) == 1,
         "the unit that ends after the Switch pays one pack from the start station's hold, \

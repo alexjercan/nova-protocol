@@ -1171,6 +1171,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, SpaceshipPlugin));
         app.insert_resource(test_items());
+        app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
         app.insert_resource(HullRuntime {
             active: true,
             ..default()

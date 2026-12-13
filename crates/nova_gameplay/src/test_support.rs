@@ -36,6 +36,25 @@ pub fn test_section_recipe(id: &str, inputs: &[(&str, u32)]) -> RecipeDesign {
     }
 }
 
+/// Wildcard hull repair rule using `HullPlate`, for tests that exercise repair
+/// views or jobs without loading base content bundles.
+pub fn test_hull_repairs() -> crate::nova_world::GameHullRepairs {
+    use std::collections::BTreeMap;
+
+    use nova_lang::ast::{HullRepairDecl, IdPattern, SlashId};
+
+    crate::nova_world::GameHullRepairs(BTreeMap::from([(
+        IdPattern::Any,
+        HullRepairDecl {
+            target: IdPattern::Any,
+            item: SlashId::new("HullPlate"),
+            health: 20.0,
+            duration_secs: 4.0,
+            span: default(),
+        },
+    )]))
+}
+
 /// A headless avian app wired with the full integrity pipeline.
 ///
 /// Mirrors avian's own test harness (`MinimalPlugins` + `TransformPlugin` + `AssetPlugin` +
@@ -192,7 +211,9 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
     use crate::{
         crafting::RecipeDesignId,
         inventory::ItemDesignId,
-        research::{ResearchEffectType, ResearchNodeDesign, ResearchNodeDesignId},
+        research::{
+            ResearchCostLine, ResearchEffectType, ResearchNodeDesign, ResearchNodeDesignId,
+        },
     };
     let node = |id: &str, needs: &[&str], effects: Vec<ResearchEffectType>| ResearchNodeDesign {
         id: ResearchNodeDesignId::from(id),
@@ -202,15 +223,18 @@ pub fn test_research_tree(sections: &[&str]) -> Vec<crate::research::ResearchNod
             .iter()
             .map(|need| ResearchNodeDesignId::from(*need))
             .collect(),
-        units: if needs.is_empty() { 0 } else { 1 },
-        unit_secs: if needs.is_empty() { 0.0 } else { 1.0 },
-        packs: if needs.is_empty() {
-            Default::default()
+        costs: if needs.is_empty() {
+            Vec::new()
         } else {
-            [(ItemDesignId::from("ResearchPack"), 1)].into()
+            vec![ResearchCostLine {
+                item: ItemDesignId::from("ResearchPack"),
+                count: 1,
+                duration_secs: 1.0,
+            }]
         },
         effects,
         repeats: false,
+        repeat_scale: None,
     };
     let root = sections
         .iter()
@@ -242,7 +266,10 @@ const TEST_SPINE: [&str; 3] = ["base/t1_core", "base/t2", "base/t3"];
 
 /// A prerequisite chain with no recipe locks.
 pub fn test_spine_tree() -> crate::research::GameResearchTree {
-    use crate::research::{GameResearchTree, ResearchNodeDesign};
+    use crate::{
+        inventory::ItemDesignId,
+        research::{GameResearchTree, ResearchCostLine, ResearchNodeDesign},
+    };
     GameResearchTree::new(TEST_SPINE.into_iter().enumerate().map(|(depth, id)| {
         ResearchNodeDesign {
             id: id.into(),
@@ -253,11 +280,18 @@ pub fn test_spine_tree() -> crate::research::GameResearchTree {
                 .map(|need| TEST_SPINE[need].into())
                 .into_iter()
                 .collect(),
-            units: u32::from(depth > 0),
-            unit_secs: if depth > 0 { 1.0 } else { 0.0 },
-            packs: Default::default(),
+            costs: if depth > 0 {
+                vec![ResearchCostLine {
+                    item: ItemDesignId::from("ResearchPack"),
+                    count: 1,
+                    duration_secs: 1.0,
+                }]
+            } else {
+                Vec::new()
+            },
             effects: vec![],
             repeats: false,
+            repeat_scale: None,
         }
     }))
 }

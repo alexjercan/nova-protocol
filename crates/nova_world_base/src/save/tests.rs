@@ -9545,13 +9545,16 @@ fn a_frozen_station_research_set_round_trips_and_a_missing_mod_node_is_refused()
         name: "Plating".to_string(),
         about: "Plating for tests.".to_string(),
         needs: vec![ResearchNodeDesignId::from("base/t1_core")],
-        units: 1,
-        unit_secs: 1.0,
-        packs: BTreeMap::from([(ItemDesignId::from("ResearchPack"), 1)]),
+        costs: vec![nova_gameplay::prelude::ResearchCostLine {
+            item: ItemDesignId::from("ResearchPack"),
+            count: 1,
+            duration_secs: 1.0,
+        }],
         effects: vec![ResearchEffectType::UnlockRecipe(
             format!("assemble_{}", "hull").as_str().into(),
         )],
         repeats: false,
+        repeat_scale: None,
     });
     let modded = GameResearchTree::new(modded_nodes);
     let base = GameResearchTree::new(base_nodes);
@@ -9729,14 +9732,31 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         repeats: true,
         ..nodes[1].clone()
     });
-    let tree = GameResearchTree::new(nodes);
+    let pack = ItemDesignId::from("ResearchPack");
+    let tree = GameResearchTree::new(nodes.into_iter().map(|mut node| {
+        if node.id == id("lab/speed") {
+            node.costs = vec![nova_gameplay::prelude::ResearchCostLine {
+                item: pack.clone(),
+                count: 6,
+                duration_secs: 1.0,
+            }];
+            node.repeat_scale = Some(nova_gameplay::nova_lang::ast::Expr::Binary {
+                lhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Number(1.0)),
+                op: nova_gameplay::nova_lang::ast::BinaryOp::Add,
+                rhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Var("level".into())),
+            });
+        }
+        node
+    }));
     let mut research = PlayerResearch::new(&tree, &[]);
     research.done.insert(id("base/t2"));
     research.done.insert(id("lab/speed"));
     research.levels.insert(id("lab/speed"), 2);
-    research.units.insert(id("lab/speed"), 3);
+    research
+        .progress
+        .insert(id("lab/speed"), [(pack.clone(), 3)].into());
     research.queue = vec![id("base/t3"), id("lab/speed")];
-    research.banked_seconds = 0.5;
+    research.head_banked.insert(pack.clone(), 0.5);
     research.settled_at = 100.0;
     let good = || WorldSaveState {
         research: research.clone(),
@@ -9771,9 +9791,12 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     );
     refused(
         &|state| {
-            state.research.units.insert(id("base/t2"), 0);
+            state
+                .research
+                .progress
+                .insert(id("base/t2"), [(pack.clone(), 0)].into());
         },
-        "keeps units of 'base/t2', which it holds",
+        "keeps progress of 'base/t2', which it holds",
     );
     refused(
         &|state| {
@@ -9797,13 +9820,17 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
         &|state| {
             state.research.levels.insert(id("lab/speed"), u32::MAX);
         },
-        "keeps 4294967295 levels of 'lab/speed'; its level's units do not fit",
+        "keeps 4294967295 levels of 'lab/speed'; its level's costs do not fit",
     );
     refused(
         &|state| {
-            state.research.units.insert(id("lab/speed"), 16);
+            // level() == 3 -> 6 * (1 + 3) = 24
+            state
+                .research
+                .progress
+                .insert(id("lab/speed"), [(pack.clone(), 24)].into());
         },
-        "keeps 16 units of 'lab/speed', whose next level takes 16",
+        "keeps completed progress for 'lab/speed', which is not yet finished",
     );
     refused(
         &|state| state.research.queue.push(id("lab/speed")),
@@ -9811,10 +9838,15 @@ fn the_player_research_round_trips_and_invalid_saved_research_is_refused() {
     );
     refused(
         &|state| {
-            state.research.units.clear();
-            state.research.levels.insert(id("lab/speed"), 858_993_458);
+            state.research.progress.clear();
+            // Extra level `u32::MAX / 6 - 1` fits (`6 * (u32::MAX / 6)`),
+            // while the queued next level (`u32::MAX / 6`) overflows `u32`.
+            state
+                .research
+                .levels
+                .insert(id("lab/speed"), u32::MAX / 6 - 1);
         },
-        "queues the research node 'lab/speed', whose next level's units do not fit",
+        "queues the research node 'lab/speed', whose next level's costs do not fit",
     );
     refused(
         &|state| state.research.settled_at = 100.25,

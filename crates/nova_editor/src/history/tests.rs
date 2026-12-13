@@ -108,6 +108,7 @@ pub(crate) fn history_app() -> App {
     app.init_resource::<CameraFraming>();
     app.init_resource::<Time>();
     app.init_resource::<EditHistory>();
+    app.insert_resource(crate::scenario::range_test_catalog());
     app.init_resource::<crate::ui::canvas::BlockPopup>();
     app.add_message::<ObjectBodyStale>();
     app.add_systems(Update, reflow_auto_ships);
@@ -279,9 +280,21 @@ fn toggling_a_ships_skin_is_one_step() {
     let ship = first_with::<ShipNode>(&mut app);
     app.world_mut().resource_mut::<EditContext>().enter(ship);
 
-    assert_one_step(&mut app, "Toggle Skin", |app| {
-        press(app, observe(on_skin_toggle));
-    });
+    assert_one_step_of(
+        &mut app,
+        "Toggle Skin",
+        |app| {
+            let ship = first_with::<ShipNode>(app);
+            app.world()
+                .get::<ShipNode>(ship)
+                .expect("the ship stays standing")
+                .skin
+                .to_string()
+        },
+        |app| {
+            press(app, observe(on_skin_toggle));
+        },
+    );
 }
 
 #[test]

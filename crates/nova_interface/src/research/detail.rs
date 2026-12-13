@@ -17,8 +17,8 @@ use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::ResearchCommand;
 
 use super::{
-    percent_done, percent_text, stat_word, EffectHoverType, EffectRow, NodeRow, NodeStateType,
-    PackNeed, PlayerResearchView, ResearchPercent, ResearchReads,
+    percent_done, percent_text, stat_word, EffectHoverType, EffectRow, HeadProgress, NodeRow,
+    NodeStateType, PackNeed, PlayerResearchView, ResearchPercent, ResearchReads,
 };
 use crate::pane::gated_verb;
 
@@ -84,24 +84,28 @@ pub(crate) fn research_detail(
     })
 }
 
-/// The pack card's arrow words of `row` with the running unit at
-/// `progress`: the unit's time left over its time while it runs, else the
-/// unit's time alone, and the arrow's progress.
-pub(crate) fn unit_words(row: &NodeRow, progress: f32) -> (String, String, Option<f32>) {
-    let unit = row.unit_secs.ceil().max(0.0) as u32;
+/// The pack card's arrow words of `row` with the running head at
+/// `progress`: parallel time left over total work time while it runs, else
+/// the node's total work time alone, and the arrow's progress.
+pub(crate) fn unit_words(row: &NodeRow, progress: HeadProgress) -> (String, String, Option<f32>) {
+    let total = row.work_secs.ceil().max(0.0) as u32;
     if row.state == NodeStateType::Running {
-        let left = ((1.0 - progress) * row.unit_secs).ceil().max(0.0) as u32;
-        (format!("{left} s"), format!("of {unit} s"), Some(progress))
+        let left = row.left_secs(progress).ceil().max(0.0) as u32;
+        (
+            format!("{left} s"),
+            format!("of {total} s"),
+            Some(row.fraction(progress)),
+        )
     } else {
-        (format!("{unit} s"), String::new(), None)
+        (format!("{total} s"), String::new(), None)
     }
 }
 
-/// Spawn `view` into the panel, the running unit at `progress`.
+/// Spawn `view` into the panel, the running head at `progress`.
 pub(crate) fn spawn_research_detail(
     panel: &mut ChildSpawnerCommands,
     view: &ResearchDetailView,
-    progress: f32,
+    progress: HeadProgress,
 ) {
     match view {
         ResearchDetailView::Player(player, packs) => spawn_player(panel, player, packs),
@@ -158,7 +162,7 @@ fn pack_tile(pack: &PackNeed) -> RecipeNeed {
 
 /// A picked node: its head, its level, Effects, and the Research section
 /// while it is not Done.
-fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
+fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: HeadProgress) {
     let row = &view.row;
     panel
         .spawn(detail_head(&row.name, ""))
@@ -247,7 +251,7 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow, icons: boo
 /// The Research section: the time-left bar and share with Research or
 /// Cancel at its end, First, Up and Down for a queued node, then the pack
 /// card, its sides unlabeled as in Inventory Craft.
-fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
+fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: HeadProgress) {
     let row = &view.row;
     let queued = row.state.place().is_some();
     let count = if queued {

@@ -215,13 +215,12 @@ mod tests {
                 .iter()
                 .map(|need| ResearchNodeDesignId::from(*need))
                 .collect(),
-            units: 0,
-            unit_secs: 0.0,
-            packs: Default::default(),
+            costs: Vec::new(),
             effects: vec![ResearchEffectType::UnlockRecipe(
                 format!("assemble_{}", PLATE).as_str().into(),
             )],
             repeats: false,
+            repeat_scale: None,
         };
         GameResearchTree::new([node(CORE, &[]), node(PLATING, &[CORE])])
     }

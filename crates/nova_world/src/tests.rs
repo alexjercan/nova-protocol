@@ -298,13 +298,12 @@ fn test_research() -> GameResearchTree {
         name: "Root".to_string(),
         about: "The test root.".to_string(),
         needs: Vec::new(),
-        units: 0,
-        unit_secs: 0.0,
-        packs: Default::default(),
+        costs: Vec::new(),
         effects: vec![ResearchEffectType::UnlockRecipe(
             format!("assemble_{}", TEST_HULL_SECTION_ID).as_str().into(),
         )],
         repeats: false,
+        repeat_scale: None,
     }])
 }
 

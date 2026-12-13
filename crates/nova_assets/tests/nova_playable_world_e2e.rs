@@ -134,9 +134,23 @@ fn load() -> (tempfile::TempDir, App) {
     replace(root, "base/world.nova", |s| s + BASE);
     replace(root, "base/research.nova", |s| {
         s.replace(
-        "unlock_recipe(base/steel),",
-        "unlock_recipe(base/steel), mod_stat(storage_cap, 15%), approach_stat(research_time, 20%), salvage_recovery(25%),",
-    )
+            "unlock_recipe(base/steel),",
+            "unlock_recipe(base/steel), mod_stat(storage_cap, 15%), salvage_recovery(25%),",
+        ) + r#"
+research base/lab_speed {
+  name = "Lab Speed"
+  description = "Repeatable research speed tuning."
+  needs = [base/metallurgy]
+  repeats = true
+  repeat_scale = 1.0 + 0.5 * level
+  cost {
+    2 x base/iron_plate duration 5s
+  }
+  effects = [
+    approach_stat(research_time, 20%),
+  ]
+}
+"#
     });
     replace(root, "mods/frontier/frontier.nova", |s| {
         s.replace(
@@ -366,7 +380,42 @@ fn research_and_craft(app: &mut App, player: Entity) {
             assert!(first.completed.is_empty());
             assert_eq!(
                 progress.settle(60.0, &tree, Some(&mut hold)).completed,
-                [node]
+                [node.clone()]
+            );
+            // Exercise formula repeat_scale (1.0 + 0.5 * level: 2 -> 3 plates) and approach_stat.
+            let repeat = ResearchNodeDesignId::from("base/lab_speed");
+            assert_eq!(progress.next_units(&tree, &repeat), Some(2));
+            progress.set_queue(vec![repeat.clone()]);
+            assert_eq!(
+                progress.settle(70.0, &tree, Some(&mut hold)).completed,
+                [repeat.clone()]
+            );
+            assert_eq!(progress.level(&repeat), 1);
+            assert_eq!(progress.next_units(&tree, &repeat), Some(3));
+            // Exercise parallel multi-pack cost lines on frontier/ion_drives
+            // (10 x research_pack @ 20s and 4 x ion_core @ 30s running in parallel).
+            let items = world.resource::<GameItems>().clone();
+            let mut lab_hold = ShipInventory::new(
+                &items,
+                10_000_000,
+                [
+                    (ItemDesignId::from("base/research_pack"), 10),
+                    (ItemDesignId::from("frontier/ion_core"), 4),
+                ],
+            );
+            let mut parallel = PlayerResearch::default();
+            parallel.done.insert(node.clone());
+            parallel.done.insert("base/propulsion".into());
+            parallel.set_queue(vec!["frontier/ion_drives".into()]);
+            let mid = parallel.settle(120.0, &tree, Some(&mut lab_hold));
+            // At 120s: 6 research_packs (120/20) and all 4 ion_cores (120/30) consumed in parallel.
+            assert_eq!(mid.units, 10);
+            assert!(mid.completed.is_empty());
+            assert_eq!(lab_hold.count(&"frontier/ion_core".into()), 0);
+            assert_eq!(lab_hold.count(&"base/research_pack".into()), 4);
+            assert_eq!(
+                parallel.settle(200.0, &tree, Some(&mut lab_hold)).completed,
+                ["frontier/ion_drives".into()]
             );
             let held = progress.held();
             assert!(tree.recipe_unlocked(&steel, &held));
@@ -378,7 +427,7 @@ fn research_and_craft(app: &mut App, player: Entity) {
             assert_eq!(tree.salvage_recovery(&held, &progress.levels), 0.25);
         });
     });
-    assert_eq!(count(world, player, "base/iron_plate"), plates - 10);
+    assert_eq!(count(world, player, "base/iron_plate"), plates - 12);
     let recipes = world.resource::<GameRecipes>();
     let research = world.resource::<PlayerResearch>().held();
     let plan = plan_craft(

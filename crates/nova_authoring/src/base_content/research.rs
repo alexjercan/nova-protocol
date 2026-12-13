@@ -1,11 +1,10 @@
 //! Built-in research nodes and their recipe unlocks.
 
-use std::collections::BTreeMap;
-
 use nova_gameplay::prelude::{
-    ItemDesignId, RecipeDesignId, ResearchEffectType, ResearchNodeDesign, ResearchNodeDesignId,
-    ResearchStatType,
+    ItemDesignId, RecipeDesignId, ResearchCostLine, ResearchEffectType, ResearchNodeDesign,
+    ResearchNodeDesignId, ResearchStatType,
 };
+use nova_lang::ast::{BinaryOp, Expr};
 
 use super::items::{ADVANCED_RESEARCH_PACK, EXPERT_RESEARCH_PACK, RESEARCH_PACK};
 
@@ -34,6 +33,27 @@ struct Node {
 
 impl Node {
     fn design(self) -> ResearchNodeDesign {
+        let costs = if self.units == 0 {
+            Vec::new()
+        } else {
+            self.packs
+                .iter()
+                .map(|(item, per_unit)| ResearchCostLine {
+                    item: ItemDesignId::from(*item),
+                    count: self.units * *per_unit,
+                    duration_secs: self.unit_secs,
+                })
+                .collect()
+        };
+        let repeat_scale = self.repeats.then(|| Expr::Binary {
+            lhs: Box::new(Expr::Number(1.0)),
+            op: BinaryOp::Add,
+            rhs: Box::new(Expr::Binary {
+                lhs: Box::new(Expr::Number(0.5)),
+                op: BinaryOp::Mul,
+                rhs: Box::new(Expr::Var("level".into())),
+            }),
+        });
         ResearchNodeDesign {
             id: ResearchNodeDesignId::from(self.id),
             name: self.name.to_string(),
@@ -43,13 +63,7 @@ impl Node {
                 .iter()
                 .map(|need| ResearchNodeDesignId::from(*need))
                 .collect(),
-            units: self.units,
-            unit_secs: self.unit_secs,
-            packs: self
-                .packs
-                .iter()
-                .map(|(item, count)| (ItemDesignId::from(*item), *count))
-                .collect::<BTreeMap<_, _>>(),
+            costs,
             effects: self
                 .opens
                 .into_iter()
@@ -65,6 +79,7 @@ impl Node {
                 })
                 .collect(),
             repeats: self.repeats,
+            repeat_scale,
         }
     }
 }

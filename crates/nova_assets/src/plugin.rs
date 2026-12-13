@@ -412,9 +412,11 @@ mod tests {
             name: format!("{id} sections"),
             about: format!("The {id} mod's sections."),
             needs: vec![ResearchNodeDesignId::from("base/t1_core")],
-            units: 1,
-            unit_secs: 1.0,
-            packs: [(ItemDesignId::from("ResearchPack"), 1)].into(),
+            costs: vec![nova_gameplay::prelude::ResearchCostLine {
+                item: ItemDesignId::from("ResearchPack"),
+                count: 1,
+                duration_secs: 1.0,
+            }],
             effects: sections
                 .iter()
                 .map(|section| {
@@ -424,6 +426,7 @@ mod tests {
                 })
                 .collect(),
             repeats: false,
+            repeat_scale: None,
         })
     }
 

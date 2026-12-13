@@ -401,7 +401,7 @@ fn spawn_tree(
     view: &PlayerResearchView,
     layout: &TreeLayout,
     picked: Option<&ResearchNodeDesignId>,
-    progress: f32,
+    progress: HeadProgress,
 ) {
     let mut links: Vec<(u8, UiColorType, &TreeLink)> = layout
         .links
@@ -521,7 +521,7 @@ fn spawn_node_chip(
     prefix: &str,
     at: Option<Vec2>,
     picked: bool,
-    progress: f32,
+    progress: HeadProgress,
 ) {
     let (position_type, left, top, kind) = match at {
         Some(at) => (
@@ -601,7 +601,7 @@ fn spawn_queue(
     overlay: &mut ChildSpawnerCommands,
     view: &PlayerResearchView,
     picked: Option<&ResearchNodeDesignId>,
-    progress: f32,
+    progress: HeadProgress,
     y: f32,
 ) {
     spawn_block_header(overlay, "Queue", "", |slot| {

@@ -1934,6 +1934,7 @@ mod tests {
     #[test]
     fn the_seeded_document_lowers_to_the_range_it_stood_up() {
         let mut world = World::new();
+        world.insert_resource(range_test_catalog());
         stand_up_document(&mut world);
 
         let lowered = lower_range(&mut world);

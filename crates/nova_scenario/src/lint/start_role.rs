@@ -245,17 +245,24 @@ mod tests {
     /// name.
     #[test]
     fn a_research_grant_of_an_unknown_node_the_root_or_twice_is_refused() {
-        use nova_gameplay::prelude::ResearchNodeDesign;
+        use nova_gameplay::prelude::{ItemDesignId, ResearchCostLine, ResearchNodeDesign};
         let node = |id: &str, needs: &[&str]| ResearchNodeDesign {
             id: id.into(),
             name: id.to_string(),
             about: id.to_string(),
             needs: needs.iter().map(|need| (*need).into()).collect(),
-            units: u32::from(!needs.is_empty()),
-            unit_secs: 1.0,
-            packs: Default::default(),
+            costs: if needs.is_empty() {
+                Vec::new()
+            } else {
+                vec![ResearchCostLine {
+                    item: ItemDesignId::from("base/pack"),
+                    count: 1,
+                    duration_secs: 1.0,
+                }]
+            },
             effects: Vec::new(),
             repeats: false,
+            repeat_scale: None,
         };
         let tree = GameResearchTree::new([
             node("core", &[]),

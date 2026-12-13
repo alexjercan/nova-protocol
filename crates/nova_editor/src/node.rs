@@ -2281,6 +2281,7 @@ mod tests {
     #[test]
     fn a_new_document_stands_the_default_world_up_under_its_authored_ids() {
         let mut world = World::new();
+        world.insert_resource(crate::scenario::range_test_catalog());
         world.init_resource::<EditContext>();
         world.init_resource::<SelectedNode>();
 

@@ -2,7 +2,7 @@
 //! come off in, the hold that holds a strip, the demolition that releases
 //! the player, and the undock that stops it.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 
 use bevy::time::TimeUpdateStrategy;
 use nova_events::prelude::EntityId;
@@ -362,19 +362,20 @@ fn recover_forty_percent(app: &mut App) {
         name: "Root".to_string(),
         about: "The root.".to_string(),
         needs: Vec::new(),
-        units: 0,
-        unit_secs: 0.0,
-        packs: BTreeMap::new(),
+        costs: Vec::new(),
         effects: Vec::new(),
         repeats: false,
+        repeat_scale: None,
     };
     let salvage = ResearchNodeDesign {
         id: "base/salvage".into(),
         name: "Salvage".to_string(),
         needs: vec![root.id.clone()],
-        units: 1,
-        unit_secs: 1.0,
-        packs: [("ResearchPack".into(), 1)].into(),
+        costs: vec![ResearchCostLine {
+            item: "ResearchPack".into(),
+            count: 1,
+            duration_secs: 1.0,
+        }],
         effects: vec![ResearchEffectType::SalvageRecovery { percent: 40 }],
         ..root.clone()
     };

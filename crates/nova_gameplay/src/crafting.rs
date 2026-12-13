@@ -1115,11 +1115,14 @@ mod tests {
             name: id.into(),
             about: id.into(),
             needs: vec![],
-            units: 1,
-            unit_secs: 1.0,
-            packs: [("IronPlate".into(), 1)].into(),
+            costs: vec![crate::research::ResearchCostLine {
+                item: "IronPlate".into(),
+                count: 1,
+                duration_secs: 1.0,
+            }],
             effects: vec![ResearchEffectType::UnlockRecipe(recipe.into())],
             repeats: false,
+            repeat_scale: None,
         };
         GameResearchTree::new([
             opener("steel", "base/steel"),

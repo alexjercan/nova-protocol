@@ -11,7 +11,7 @@ use nova_gameplay::prelude::{
     ClusterType, ConsumableType, EncounterPlayerType, EncounterType, GameCargoTables,
     GameConsumables, GameEncounters, GameHullRepairs, GameItems, GameJobDesigns, GameNovaWorld,
     GamePricingConsts, GameRecipes, GameResearchTree, ItemDesignId, Job, JobId, JobReward, JobType,
-    RecipeOutput, ResearchEffectType, ResearchStatType, TraderMarket,
+    RecipeOutput, ResearchCostLine, ResearchEffectType, ResearchStatType, TraderMarket,
 };
 use nova_lang::prelude::{SlashId, UnlockerSource};
 use nova_scenario::prelude::{
@@ -269,10 +269,20 @@ fn nova_bundles_load_through_asset_server_and_compile_game_nova_world() {
         ),));
     let ion_drives = research.get(&"frontier/ion_drives".into()).unwrap();
     assert_eq!(ion_drives.needs, vec!["base/propulsion".into()]);
-    assert_eq!((ion_drives.units, ion_drives.unit_secs), (2, 100.0));
     assert_eq!(
-        ion_drives.packs[&ItemDesignId::from("frontier/ion_core")],
-        2
+        ion_drives.costs,
+        vec![
+            ResearchCostLine {
+                item: ItemDesignId::from("base/research_pack"),
+                count: 10,
+                duration_secs: 20.0,
+            },
+            ResearchCostLine {
+                item: ItemDesignId::from("frontier/ion_core"),
+                count: 4,
+                duration_secs: 30.0,
+            },
+        ]
     );
     let places = research.layout(recipes);
     assert_eq!(

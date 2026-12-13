@@ -1,13 +1,13 @@
 //! What the bench promises: an item comes back as it went in, each edit is one
 //! step, and what a mod's other content needs from a section is kept.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
 use nova_assets::{mod_cache, prelude::ModQuarantine};
 use nova_gameplay::prelude::{
-    ItemDesignId, RecipeDesign, RecipeOutput, ResearchEffectType, ResearchNodeDesign,
-    ResearchNodeDesignId,
+    ItemCategoryType, ItemDesign, ItemDesignId, RecipeDesign, RecipeOutput, ResearchEffectType,
+    ResearchNodeDesign, ResearchNodeDesignId,
 };
 use nova_modding::prelude::{parse_content, serialize_content, Content};
 use nova_ship::prelude::{
@@ -89,30 +89,40 @@ fn test_hull(app: &mut App) -> Content {
 /// of a tree that holds nothing else, so it costs nothing and opens T1; under
 /// `parent` it is a T1 node that spends one base research pack a unit.
 fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
-    let (needs, units, unit_secs, packs, mut effects, _threshold) = match parent {
-        None => (vec![], 0, 0.0, BTreeMap::new(), vec![], 0.0),
+    let (needs, costs, mut effects) = match parent {
+        None => (vec![], vec![], vec![]),
         Some(parent) => (
             vec![ResearchNodeDesignId::from(parent)],
-            1,
-            1.0,
-            BTreeMap::from([(ItemDesignId::from("ResearchPack"), 1)]),
+            vec![nova_gameplay::prelude::ResearchCostLine {
+                item: ItemDesignId::from("ResearchPack"),
+                count: 1,
+                duration_secs: 1.0,
+            }],
             vec![],
-            0.1,
         ),
     };
-    effects.push(ResearchEffectType::UnlockRecipe(
-        format!("assemble_{}", hull).as_str().into(),
-    ));
+    let item_id = if parent.is_none() {
+        ItemDesignId::from(format!("{hull}_plate").as_str())
+    } else {
+        ItemDesignId::from("HullPlate")
+    };
+    let recipe_id = format!("assemble_{hull}");
+    effects.push(ResearchEffectType::UnlockRecipe(recipe_id.as_str().into()));
+    let recipe = RecipeDesign {
+        id: recipe_id.as_str().into(),
+        inputs: vec![(item_id.clone(), 1)],
+        output: RecipeOutput::Section(hull.to_string()),
+        duration_secs: None,
+    };
     let node = ResearchNodeDesign {
         id: ResearchNodeDesignId::from(format!("{hull}_research").as_str()),
         name: "Plain hulls".to_string(),
         about: "The plain hull.".to_string(),
         needs,
-        units,
-        unit_secs,
-        packs,
+        costs,
         effects,
         repeats: false,
+        repeat_scale: None,
     };
     let mut project = app.world_mut().resource_mut::<ModProject>();
     let file = project
@@ -121,6 +131,17 @@ fn open_by_research(app: &mut App, hull: &str, parent: Option<&str>) {
         .iter_mut()
         .find(|file| file.items.iter().any(|item| item.id() == hull))
         .expect("a file holds the hull");
+    if parent.is_none() {
+        file.items.push(Arc::new(Content::Item(ItemDesign {
+            id: item_id,
+            name: "Plain Plate".to_string(),
+            about: "A plain plate.".to_string(),
+            category: ItemCategoryType::Parts,
+            mass_g: 1_000,
+            target_price_cr: Some(10),
+        })));
+    }
+    file.items.push(Arc::new(Content::Recipe(recipe)));
     file.items.push(Arc::new(Content::ResearchNode(node)));
 }
 
@@ -360,7 +381,12 @@ fn place_on_a_ship(app: &mut App, id: &str) {
         .clone();
     open_asset(app.world_mut(), SCENARIO_KIND, &scenario);
     app.update();
-    let ship = first_with::<ShipNode>(app);
+    let ship = app
+        .world_mut()
+        .query_filtered::<Entity, With<ShipNode>>()
+        .iter(app.world())
+        .next()
+        .expect("the range holds a ship");
     app.world_mut()
         .run_system_once(
             move |mut commands: Commands, mut ordinals: Query<&mut NextChildOrdinal>| {
@@ -557,6 +583,11 @@ fn an_error_in_a_section_stops_save() {
     load_bundle(&mut app, "base", &[]);
     let id = section_mod(&mut app, "editor_gate");
     // The root opens the hull, so the hull is a start part.
+    lower_open_document(app.world_mut());
+    open_by_research(&mut app, &id, None);
+    assert_eq!(asset_faults(app.world_mut()), Vec::<String>::new());
+    save_project(app.world_mut());
+
     edit(&mut app, "Edit Health", |item| {
         if let Content::Section(config) = item {
             config.base.health = -5.0;
@@ -1164,8 +1195,8 @@ fn typed(item: &mut Content, path: &[&str], text: &str) -> Result<(), String> {
 fn a_form_number_outside_its_lint_range_is_refused_with_the_rule() {
     let mut section = shipped("section");
     assert_eq!(
-        typed(&mut section, &["advancement"], "1.2"),
-        Err("max 1".to_string())
+        typed(&mut section, &["density"], "0"),
+        Err("above 0".to_string())
     );
 
     let mut item = shipped("item");

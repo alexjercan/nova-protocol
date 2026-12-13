@@ -111,6 +111,7 @@ fn section_codes_assigned_and_resolve() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.init_resource::<HullViewSubject>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     let (_ship, hull, turret, thruster) = spawn_scripted_ship(app.world_mut());
 
     app.world_mut()
@@ -146,6 +147,7 @@ fn ship_repair_starts_a_plate_job_that_spends_nothing_up_front() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.add_message::<SectionRecoveryCommand>();
@@ -269,6 +271,7 @@ fn scene_blocks_use_local_space_when_ship_off_origin() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
@@ -333,6 +336,7 @@ fn ship_scene_follows_the_ship_pane() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
@@ -363,6 +367,7 @@ fn ship_pane_renders_blocks_and_selects_section() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<HullPartPreview>();
@@ -488,6 +493,7 @@ fn ship_orbit_drag_is_rmb_only() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<HullPartPreview>();
@@ -562,6 +568,7 @@ fn the_desk_turn_keys_do_not_turn_the_ship_view() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<HullPartPreview>();
@@ -612,6 +619,7 @@ fn the_wheel_zooms_the_ship_view_only_on_its_tab_off_the_side_column() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<HullPartPreview>();
@@ -703,6 +711,7 @@ fn a_captured_rebind_key_does_nothing_else() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<HullPartPreview>();
@@ -849,6 +858,7 @@ fn offset_ship_app() -> (App, Entity, Entity, Entity) {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<HullPartPreview>();
@@ -1283,6 +1293,7 @@ fn block_fill_follows_health_tone() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<ActiveUiTheme>();
@@ -1818,6 +1829,7 @@ fn panel_buttons_raise_section_repair_command() {
     app.add_plugins((MinimalPlugins, StatesPlugin, AssetPlugin::default()));
     app.insert_state(PauseStates::Interface);
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.add_message::<SectionRecoveryCommand>();
@@ -1940,6 +1952,7 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<HullPartPreview>();
@@ -2068,6 +2081,7 @@ fn a_refused_removal_draws_its_refund_card_and_only_the_button_with_no_refund() 
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
@@ -2177,6 +2191,7 @@ fn update_ship_panel_reflects_selection() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
@@ -2426,6 +2441,7 @@ fn spawn_ship_panel_app_without_inventory() -> (App, Entity) {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
@@ -2486,6 +2502,7 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
@@ -2611,6 +2628,7 @@ fn update_ship_panel_hides_the_repair_form_while_a_job_runs_on_the_section() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.insert_resource(InterfaceIcons::blank());
@@ -2759,6 +2777,8 @@ fn rig_rect(rig: &PanePointerRig, entity: Entity) -> Rect {
 fn ship_section_label_and_dot_are_one_unbroken_target() {
     let mut rig = pane_pointer_rig();
     rig.app.init_resource::<HullRuntime>();
+    rig.app
+        .insert_resource(nova_gameplay::test_support::test_hull_repairs());
     rig.app.init_resource::<HullViewSubject>();
     rig.app.init_resource::<HeldPart>();
     rig.app.init_resource::<HullPlacementPreview>();
@@ -2869,6 +2889,7 @@ fn only_the_selected_section_spells_out_its_code() {
     app.add_plugins((MinimalPlugins, AssetPlugin::default()));
     app.init_asset::<Font>();
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
 
@@ -3016,6 +3037,7 @@ fn ship_panel_blocks_lay_out_on_the_kit() {
             IsDefaultUiCamera,
         ));
         app.init_resource::<HullRuntime>();
+        app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
         app.init_resource::<HullViewSubject>();
         app.init_resource::<HeldPart>();
         app.insert_resource(InterfaceIcons::blank());
@@ -3272,6 +3294,7 @@ fn thruster_trio_app() -> (App, Entity) {
     app.insert_state(PauseStates::Interface);
     app.register_input_actions(crate::bindings::interface_bindings());
     app.init_resource::<HullRuntime>();
+    app.insert_resource(nova_gameplay::test_support::test_hull_repairs());
     app.init_resource::<HullViewSubject>();
     app.init_resource::<HeldPart>();
     app.init_resource::<HullPartPreview>();
@@ -3498,11 +3521,18 @@ fn fitting_tree() -> GameResearchTree {
         } else {
             vec!["root".into()]
         },
-        units: u32::from(id != "root"),
-        unit_secs: 1.0,
-        packs: Default::default(),
+        costs: if id == "root" {
+            Vec::new()
+        } else {
+            vec![ResearchCostLine {
+                item: "ResearchPack".into(),
+                count: 1,
+                duration_secs: 1.0,
+            }]
+        },
         effects,
         repeats: false,
+        repeat_scale: None,
     };
     let opens = |section: &str| {
         ResearchEffectType::UnlockRecipe(format!("fixture/assemble_{}", section).as_str().into())

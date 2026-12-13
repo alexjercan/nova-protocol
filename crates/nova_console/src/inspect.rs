@@ -371,9 +371,11 @@ fn units_line(
     node: &ResearchNodeDesign,
 ) -> String {
     let wanted = if research.researchable(tree, &node.id) {
-        research.next_units(tree, &node.id).unwrap_or(node.units)
+        research
+            .next_units(tree, &node.id)
+            .unwrap_or_else(|| node.total_units())
     } else {
-        node.units
+        node.total_units()
     };
     format!("{}/{wanted}", research.units_of(tree, &node.id))
 }

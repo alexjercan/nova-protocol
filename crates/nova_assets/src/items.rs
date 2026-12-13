@@ -1034,15 +1034,18 @@ mod tests {
                 .iter()
                 .map(|need| ResearchNodeDesignId::from(*need))
                 .collect(),
-            units: if root { 0 } else { 1 },
-            unit_secs: if root { 0.0 } else { 1.0 },
-            packs: if root {
-                BTreeMap::new()
+            costs: if root {
+                Vec::new()
             } else {
-                BTreeMap::from([(ItemDesignId::from("lab/pack"), 1)])
+                vec![nova_gameplay::prelude::ResearchCostLine {
+                    item: ItemDesignId::from("lab/pack"),
+                    count: 1,
+                    duration_secs: 1.0,
+                }]
             },
             effects,
             repeats: false,
+            repeat_scale: None,
         }
     }
 
@@ -1088,7 +1091,11 @@ mod tests {
         let none: [String; 0] = [];
         assert_eq!(item_pack_faults(&[base.pack(&none)]), BTreeMap::new());
 
-        base.nodes[1].packs = BTreeMap::from([(ItemDesignId::from("lab/missing"), 1)]);
+        base.nodes[1].costs = vec![nova_gameplay::prelude::ResearchCostLine {
+            item: ItemDesignId::from("lab/missing"),
+            count: 1,
+            duration_secs: 1.0,
+        }];
         assert_eq!(
             item_pack_faults(&[base.pack(&none)])[BASE_MOD_ID],
             ["research node 'base/t2' spends unknown item 'lab/missing'"]

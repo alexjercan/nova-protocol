@@ -2989,9 +2989,11 @@ pub(crate) mod fixture {
                     .then(|| format!("fixture/depth_{}", depth - 1).as_str().into())
                     .into_iter()
                     .collect(),
-                units: 1,
-                unit_secs: 1.0,
-                packs: Default::default(),
+                costs: vec![nova_gameplay::prelude::ResearchCostLine {
+                    item: "ResearchPack".into(),
+                    count: 1,
+                    duration_secs: 1.0,
+                }],
                 effects: sections
                     .iter()
                     .map(|id| {
@@ -3001,6 +3003,7 @@ pub(crate) mod fixture {
                     })
                     .collect(),
                 repeats: false,
+                repeat_scale: None,
             }
         }))
     }

@@ -997,11 +997,18 @@ mod tests {
                 name: id.to_string(),
                 about: String::new(),
                 needs: needs.iter().map(|id| (*id).into()).collect(),
-                units: if root { 0 } else { 5 },
-                unit_secs: 1.0,
-                packs: Default::default(),
+                costs: if root {
+                    Vec::new()
+                } else {
+                    vec![ResearchCostLine {
+                        item: "ResearchPack".into(),
+                        count: 5,
+                        duration_secs: 1.0,
+                    }]
+                },
                 effects,
                 repeats: false,
+                repeat_scale: None,
             }
         };
         let tree = GameResearchTree::new([
@@ -1060,7 +1067,16 @@ mod tests {
             |mut node| {
                 if node.id == repeat {
                     node.repeats = true;
-                    node.units = u32::MAX - 5;
+                    node.costs = vec![ResearchCostLine {
+                        item: "ResearchPack".into(),
+                        count: u32::MAX / 2,
+                        duration_secs: 1.0,
+                    }];
+                    node.repeat_scale = Some(nova_gameplay::nova_lang::ast::Expr::Binary {
+                        lhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Number(1.0)),
+                        op: nova_gameplay::nova_lang::ast::BinaryOp::Add,
+                        rhs: Box::new(nova_gameplay::nova_lang::ast::Expr::Var("level".into())),
+                    });
                 }
                 node
             },

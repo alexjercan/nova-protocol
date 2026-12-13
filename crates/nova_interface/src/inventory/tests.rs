@@ -357,12 +357,12 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
     let traded = || (vec![UiSfx::MenuSelect], false);
     let refused = || (vec![UiSfx::EditorDeny], true);
 
-    // A hull plate asks 40 cr and bids 30 cr.
+    // A hull plate asks 29 cr and bids 27 cr at equilibrium spread.
     assert_eq!(confirm(&mut app, Buy, 2), traded());
-    assert_eq!(state(&app), (14, 20, 6, 1_080));
-    assert_eq!(confirm(&mut app, Buy, 1), refused());
+    assert_eq!(state(&app), (14, 42, 6, 1_058));
+    assert_eq!(confirm(&mut app, Buy, 2), refused());
     assert_eq!(confirm(&mut app, Sell, 3), traded());
-    assert_eq!(state(&app), (11, 110, 9, 990));
+    assert_eq!(state(&app), (11, 123, 9, 977));
     assert_eq!(confirm(&mut app, Sell, 12), refused());
     assert_eq!(confirm(&mut app, Buy, 10), refused());
     assert_eq!(confirm(&mut app, Sell, 0), refused());
@@ -382,7 +382,7 @@ fn confirm_trades_items_for_credits_and_a_refusal_changes_nothing() {
         .entity_mut(partner)
         .insert(LootableShipMarker);
     assert_eq!(confirm(&mut app, Buy, 1), refused());
-    assert_eq!(state(&app), (11, 110, 9, 990));
+    assert_eq!(state(&app), (11, 123, 9, 977));
 }
 
 /// At a living station, the player's row opens Store and
@@ -952,17 +952,17 @@ fn a_catalog_only_item_jettisons_sells_and_buys_through_the_pane_commands() {
     assert_eq!(held(&app, player), (4, 20_000, 100));
     assert_eq!(queued(&app), [(vec![(core.clone(), 2)], 10_000)]);
 
-    // The core asks 60 cr and bids 45 cr.
+    // The core asks 54 cr and bids 50 cr at equilibrium spread.
     let partner = dock_partner(app.world_mut(), player, "Trader", 1);
     app.world_mut()
         .entity_mut(partner)
         .insert((stock(4), ShipCredits(1_000)));
     assert_eq!(confirm(&mut app, Sell, 3), done());
-    assert_eq!(held(&app, player), (1, 5_000, 235));
-    assert_eq!(held(&app, partner), (7, 35_000, 865));
+    assert_eq!(held(&app, player), (1, 5_000, 250));
+    assert_eq!(held(&app, partner), (7, 35_000, 850));
     assert_eq!(confirm(&mut app, Buy, 2), done());
-    assert_eq!(held(&app, player), (3, 15_000, 115));
-    assert_eq!(held(&app, partner), (5, 25_000, 985));
+    assert_eq!(held(&app, player), (3, 15_000, 142));
+    assert_eq!(held(&app, partner), (5, 25_000, 958));
     assert_eq!(queued(&app), [(vec![(core.clone(), 2)], 10_000)]);
 }
 
@@ -1827,7 +1827,7 @@ fn a_new_target_or_a_confirmed_move_never_flickers_the_amount_meter_full() {
 /// no stack reads zeros.
 #[test]
 fn the_hold_tally_sums_each_category_in_filter_order() {
-    use ItemCategoryType::{Ammo, Contraband, Food, Material, Parts, Raw, Repair};
+    use ItemCategoryType::{Ammo, Contraband, Food, Material, Medical, Parts, Raw, Repair};
 
     let items = test_items();
     let hold = ShipInventory::new(
@@ -1850,19 +1850,20 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
     assert_eq!(
         rows,
         [
-            (Raw, 2, 800_000, Some(60 * 12 + 20 * 6)),
+            (Raw, 2, 800_000, Some(60 * 13 + 20 * 6)),
             // A craft-only pack has mass and no price, not a price of 0.
             (Material, 1, 2_000, None),
-            (Repair, 1, 120_000, Some(12 * 30)),
+            (Repair, 1, 120_000, Some(12 * 27)),
+            (Medical, 0, 0, Some(0)),
             (Parts, 0, 0, Some(0)),
-            (Ammo, 1, 80_000, Some(400 * 7 / 100)),
+            (Ammo, 1, 80_000, Some(400)),
             (Food, 1, 10_000, Some(5 * 6)),
             (Contraband, 0, 0, Some(0)),
         ]
     );
 }
 
-/// The Ref price row reads one lot at the reference bid, the one figure for
+/// The Ref price row reads one unit at the reference bid, the one figure for
 /// the item wherever it is held, a price of 0 as `0 cr`, and a craft-only
 /// item as no price at all.
 #[test]
@@ -1874,10 +1875,10 @@ fn the_ref_price_tells_a_craft_only_item_from_a_price_of_zero() {
         format!("{figure} {unit}")
     };
     let rounds = items.design(&ItemDesignId::from("PdcRound"));
-    assert_eq!(read(rounds), "7 cr / 100");
+    assert_eq!(read(rounds), "1 cr");
     let mut plate = items.design(&ItemDesignId::from("HullPlate")).clone();
-    assert_eq!(read(&plate), "30 cr");
-    plate.target_price_cr = Some(20);
+    assert_eq!(read(&plate), "27 cr");
+    plate.target_price_cr = Some(0);
     assert_eq!(read(&plate), "0 cr");
     let pack = items.design(&ItemDesignId::from("ResearchPack"));
     assert_eq!(read(pack), "None (craft only)");

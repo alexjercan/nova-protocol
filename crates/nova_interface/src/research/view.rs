@@ -75,6 +75,15 @@ impl NodeStateType {
     }
 }
 
+/// Live progress of the running queue head.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct HeadProgress {
+    /// Overall work-weighted completion fraction `[0, 1]`.
+    pub(crate) fraction: f32,
+    /// Parallel wall-clock seconds remaining.
+    pub(crate) left_secs: f32,
+}
+
 /// One node of the tree as the player holds it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NodeRow {
@@ -84,48 +93,49 @@ pub(crate) struct NodeRow {
     pub(crate) state: NodeStateType,
     /// The levels the player holds.
     pub(crate) level: u32,
-    /// Units done: all of them on a grant or a done node that does not
-    /// repeat, the ones kept toward the next level otherwise.
+    /// Units done across all cost lines.
     pub(crate) units: u32,
-    /// Units its next level takes while it may be researched, else the
-    /// node's units.
+    /// Total units across all cost lines for the next level while researchable,
+    /// else the node's level-0 total units.
     pub(crate) total: u32,
-    /// Seconds one unit takes under the player's research; on a queued
-    /// node, under the research the queue ahead of it leaves done.
-    pub(crate) unit_secs: f32,
+    /// Settled completion fraction `[0, 1]` when not the live running head.
+    pub(crate) fraction_base: f32,
+    /// Parallel wall-clock seconds remaining at settle under queue-ahead
+    /// research speed.
+    pub(crate) left_secs_base: f32,
+    /// Total parallel wall-clock seconds for the node's level under
+    /// queue-ahead research speed.
+    pub(crate) work_secs: f32,
     /// Whether the node repeats.
     pub(crate) repeats: bool,
 }
 
 impl NodeRow {
-    /// The share of the node done, 0 to 1, with `head` the running unit's
-    /// share while the node is the running head.
-    pub(crate) fn fraction(&self, head: f32) -> f32 {
+    /// The share of the node done, 0 to 1, using `head` while the node is the
+    /// running head.
+    pub(crate) fn fraction(&self, head: HeadProgress) -> f32 {
         if self.total == 0 {
             return 1.0;
         }
-        let running = if self.state == NodeStateType::Running {
-            head
+        if self.state == NodeStateType::Running {
+            head.fraction
         } else {
-            0.0
-        };
-        ((self.units as f32 + running) / self.total as f32).min(1.0)
+            self.fraction_base
+        }
     }
 
-    /// Seconds to the node's end on the play clock, with `head` the
-    /// running unit's share while the node is the running head.
-    pub(crate) fn left_secs(&self, head: f32) -> f32 {
-        let running = if self.state == NodeStateType::Running {
-            head
+    /// Parallel wall-clock seconds to the node's end on the play clock, using
+    /// `head` while the node is the running head.
+    pub(crate) fn left_secs(&self, head: HeadProgress) -> f32 {
+        if self.state == NodeStateType::Running {
+            head.left_secs
         } else {
-            0.0
-        };
-        ((self.total.saturating_sub(self.units)) as f32 - running).max(0.0) * self.unit_secs
+            self.left_secs_base
+        }
     }
 
-    /// The node's time-left bar, with `head` the running unit's share: its
-    /// share done, and its time left while it runs.
-    pub(crate) fn time_bar(&self, head: f32) -> TimeBar {
+    /// The node's time-left bar, with `head` for the running head.
+    pub(crate) fn time_bar(&self, head: HeadProgress) -> TimeBar {
         TimeBar {
             progress: self.fraction(head),
             left_secs: (self.state == NodeStateType::Running).then(|| self.left_secs(head)),
@@ -135,7 +145,7 @@ impl NodeRow {
 
 /// The tooltip of a research work time: it is no finish time.
 pub(crate) const WORK_TIME_TIP: &str =
-    "Work at one unit at a time, with the packs on hand. Time waiting for packs is not counted.";
+    "Parallel pack work with packs on hand. Time waiting for missing packs is not counted.";
 
 /// One research pack in the controlled hull's hold against the whole queue.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,17 +188,16 @@ impl PlayerResearchView {
         self.queue.iter().filter_map(|id| self.node(id))
     }
 
-    /// Seconds to the queue's end, one unit at a time, with `head` the
-    /// running unit's share.
-    pub(crate) fn queue_secs(&self, head: f32) -> f32 {
+    /// Seconds to the queue's end, with `head` for the running head.
+    pub(crate) fn queue_secs(&self, head: HeadProgress) -> f32 {
         self.queued().map(|row| row.left_secs(head)).sum()
     }
 }
 
 /// The state of `id` in the player's `research`, with the controlled
-/// hull's `hold`: the head runs exactly when [`PlayerResearch::settle`]
-/// banks time ([`research_unit_fits`]). A queued node reads its queue
-/// state, done or not. A start role grant reads as done.
+/// hull's `hold`: the head runs whenever [`PlayerResearch::head_can_advance`]
+/// is true. A queued node reads its queue state, done or not. A start role
+/// grant reads as done.
 pub(crate) fn node_state(
     tree: &GameResearchTree,
     research: &PlayerResearch,
@@ -199,7 +208,7 @@ pub(crate) fn node_state(
         return NodeStateType::Locked;
     };
     match research.queue.iter().position(|each| each == id) {
-        Some(0) if research_unit_fits(&node.packs, hold) => NodeStateType::Running,
+        Some(0) if research.head_can_advance(tree, hold) => NodeStateType::Running,
         Some(0) => NodeStateType::Blocked,
         Some(at) => NodeStateType::Queued(at + 1),
         None if research.holds(id) => {
@@ -222,50 +231,82 @@ pub(crate) fn player_research(
     hold: Option<&ShipInventory>,
     research: &PlayerResearch,
 ) -> PlayerResearchView {
-    // Each queued node's unit time is the one the queue ahead of it leaves:
-    // a Research Speed level ahead shortens the units behind it, as the
-    // research clock runs them.
+    // Each queued node's work time is computed under the research speed the
+    // queue ahead of it leaves done.
     let mut ahead = research.clone();
-    let mut queued_secs: BTreeMap<&ResearchNodeDesignId, f64> = BTreeMap::new();
+    let mut queued_scale: BTreeMap<&ResearchNodeDesignId, f64> = BTreeMap::new();
     for id in &research.queue {
-        let Some(node) = tree.get(id) else {
+        if !tree.contains(id) {
             continue;
-        };
-        queued_secs.insert(id, ahead.unit_secs(tree, node));
+        }
+        queued_scale.insert(id, ahead.time_scale(tree));
         if !ahead.done.insert(id.clone()) {
             let levels = ahead.levels.entry(id.clone()).or_insert(0);
             *levels = levels.saturating_add(1);
         }
     }
+    let current_scale = research.time_scale(tree);
     let places = tree.layout(recipes);
     let nodes: Vec<NodeRow> = places
         .iter()
         .map(|place| {
             let node = tree.get(&place.node).expect("layout uses loaded nodes");
+            let state = node_state(tree, research, hold, &node.id);
+            let scale = queued_scale.get(&node.id).copied().unwrap_or(current_scale);
+            let targets = if research.researchable(tree, &node.id) {
+                research
+                    .next_costs(tree, &node.id)
+                    .unwrap_or_else(|| node.costs.clone())
+            } else {
+                node.costs.clone()
+            };
+            let work_secs = targets
+                .iter()
+                .map(|line| f64::from(line.count) * f64::from(line.duration_secs) * scale)
+                .fold(0.0_f64, f64::max) as f32;
+            let left_secs_base = targets
+                .iter()
+                .map(|line| {
+                    let done = research
+                        .line_done(tree, &node.id, &line.item)
+                        .min(line.count);
+                    let left_units = line.count.saturating_sub(done);
+                    if left_units == 0 {
+                        return 0.0;
+                    }
+                    let dur = f64::from(line.duration_secs) * scale;
+                    let banked = if research.queue.first() == Some(&node.id) {
+                        research.head_banked.get(&line.item).copied().unwrap_or(0.0)
+                    } else {
+                        0.0
+                    };
+                    (f64::from(left_units) * dur - banked.min(dur)).max(0.0)
+                })
+                .fold(0.0_f64, f64::max) as f32;
             NodeRow {
                 id: node.id.clone(),
                 name: node.name.clone(),
                 band: place.band,
-                state: node_state(tree, research, hold, &node.id),
+                state,
                 level: research.level(&node.id),
                 units: research.units_of(tree, &node.id),
                 total: if research.researchable(tree, &node.id) {
-                    research.next_units(tree, &node.id).unwrap_or(node.units)
+                    research
+                        .next_units(tree, &node.id)
+                        .unwrap_or_else(|| node.total_units())
                 } else {
-                    node.units
+                    node.total_units()
                 },
-                unit_secs: queued_secs
-                    .get(&node.id)
-                    .copied()
-                    .unwrap_or_else(|| research.unit_secs(tree, node))
-                    as f32,
+                fraction_base: research.node_fraction(research.settled_at, tree, &node.id, hold),
+                left_secs_base,
+                work_secs,
                 repeats: node.repeats,
             }
         })
         .collect();
     let mut packs: Vec<PackRow> = Vec::new();
     for node in tree.iter() {
-        for item in node.packs.keys() {
+        for item in node.items() {
             if !packs.iter().any(|row| row.item == *item) {
                 packs.push(PackRow {
                     item: item.clone(),
@@ -276,13 +317,14 @@ pub(crate) fn player_research(
         }
     }
     for id in &research.queue {
-        let (Some(node), Some(row)) = (tree.get(id), nodes.iter().find(|row| row.id == *id)) else {
+        let Some(targets) = research.next_costs(tree, id) else {
             continue;
         };
-        let left = row.total.saturating_sub(row.units);
-        for (item, count) in &node.packs {
-            if let Some(pack) = packs.iter_mut().find(|pack| pack.item == *item) {
-                pack.queue = pack.queue.saturating_add(count.saturating_mul(left));
+        for line in targets {
+            let done = research.line_done(tree, id, &line.item).min(line.count);
+            let left = line.count.saturating_sub(done);
+            if let Some(pack) = packs.iter_mut().find(|pack| pack.item == line.item) {
+                pack.queue = pack.queue.saturating_add(left);
             }
         }
     }
@@ -387,13 +429,21 @@ impl ResearchReads<'_, '_> {
         ))
     }
 
-    /// The running unit's share of the queue head now, 0 to 1.
-    pub(crate) fn head_progress(&self) -> f32 {
+    /// Live progress and time left of the queue head now.
+    pub(crate) fn head_progress(&self) -> HeadProgress {
         let (Some(tree), Some(research)) = (self.stations.research.as_deref(), self.research())
         else {
-            return 0.0;
+            return HeadProgress::default();
         };
-        research.progress(self.stations.now(), tree, self.hold())
+        let Some(head) = research.queue.first() else {
+            return HeadProgress::default();
+        };
+        let now = self.stations.now();
+        let hold = self.hold();
+        HeadProgress {
+            fraction: research.node_fraction(now, tree, head, hold),
+            left_secs: research.node_left_secs(now, tree, head, hold) as f32,
+        }
     }
 
     /// The queue a Move `to` on `node` leaves, or `None` with no place to
@@ -442,23 +492,34 @@ impl ResearchReads<'_, '_> {
             .collect()
     }
 
-    /// The pack card's needs of `row`: each pack one unit spends, times
-    /// the units not done, against the controlled hull's hold.
+    /// The pack card's needs of `row`: each cost line's remaining pack count
+    /// against the controlled hull's hold.
     pub(crate) fn unit_packs(&self, row: &NodeRow) -> Vec<PackNeed> {
-        let Some(content) = self.content() else {
+        let (Some(content), Some(research)) = (self.content(), self.research()) else {
             return Vec::new();
         };
-        let Some(node) = content.tree.get(&row.id) else {
-            return Vec::new();
+        let targets = if research.researchable(content.tree, &row.id) {
+            research
+                .next_costs(content.tree, &row.id)
+                .unwrap_or_default()
+        } else {
+            content
+                .tree
+                .get(&row.id)
+                .map_or_else(Vec::new, |node| node.costs.clone())
         };
         let hold = self.hold();
-        let left = row.total.saturating_sub(row.units);
-        node.packs
+        targets
             .iter()
-            .map(|(item, count)| PackNeed {
-                card: content.pack_card(item),
-                need: count.saturating_mul(left),
-                have: hold.map_or(0, |hold| hold.count(item)),
+            .map(|line| {
+                let done = research
+                    .line_done(content.tree, &row.id, &line.item)
+                    .min(line.count);
+                PackNeed {
+                    card: content.pack_card(&line.item),
+                    need: line.count.saturating_sub(done),
+                    have: hold.map_or(0, |hold| hold.count(&line.item)),
+                }
             })
             .collect()
     }

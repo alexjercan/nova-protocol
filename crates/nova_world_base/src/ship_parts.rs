@@ -1286,10 +1286,13 @@ mod tests {
             about: id.into(),
             needs,
             effects,
-            units: 1,
-            unit_secs: 1.0,
-            packs: [("IronPlate".into(), 1)].into(),
+            costs: vec![nova_gameplay::prelude::ResearchCostLine {
+                item: "IronPlate".into(),
+                count: 1,
+                duration_secs: 1.0,
+            }],
             repeats: false,
+            repeat_scale: None,
         };
         let research = GameResearchTree::new([
             node("root", vec![], vec![]),

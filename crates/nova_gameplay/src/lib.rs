@@ -33,6 +33,7 @@
 #![warn(missing_docs)]
 
 use bevy::prelude::*;
+pub use nova_lang;
 
 pub mod asset_ref;
 pub mod beacon;
