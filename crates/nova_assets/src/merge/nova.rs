@@ -294,10 +294,19 @@ pub fn project(world: &CompiledWorld) -> Result<Vec<ProjectedContent<'_>>, Proje
     }
     let mut consumables = BTreeSet::new();
     for (index, handler) in world.global_events.iter().enumerate() {
-        let Some(design) = super::repair_consumable(handler) else {
+        if handler.event != "OnItemUsed" {
             continue;
-        };
+        }
         let source = world.global_event_source(index);
+        // The compiler refuses every `OnItemUsed` handler this cannot
+        // project (`global_handler_errors`), so a miss here is a compiler
+        // and projection mismatch, never authoring to drop.
+        let Some(design) = super::repair_consumable(handler) else {
+            return Err(ProjectionError {
+                source,
+                message: "global `on OnItemUsed` is not a repair the runtime runs".to_string(),
+            });
+        };
         if !consumables.insert((&source.package, design.item.clone())) {
             return Err(ProjectionError {
                 source,

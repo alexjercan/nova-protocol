@@ -559,7 +559,7 @@ kind: Controller((
   `warn_hull_fraction`; the gravest thing the computer says.
 - `warn_hull_fraction` (default `0.3`) - the fraction of the health the ship
   was BUILT with below which `warn_hull_sound` goes off. The same quantity
-  `collapse_threshold` is priced in (default `0.05`), so the alarm sits well
+  structural collapse is priced in (the engine default `0.10`), so the alarm sits well
   clear of the wreckage floor - which is the point of having it. A cheap
   civilian computer may warn late, and `0.0` never warns at all. Clamped to
   `0..=1`.

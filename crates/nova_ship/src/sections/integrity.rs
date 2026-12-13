@@ -31,10 +31,12 @@ pub mod prelude {
 
 /// The structural-collapse fraction a ship gets when nothing is authored.
 ///
-/// Five percent of the built hull is the final wreckage floor. Physical
-/// severing handles major hull loss without executing a still-capable half ship;
-/// this threshold only prevents a tiny command shard from lingering forever.
-pub const DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD: f32 = 0.05;
+/// Ten percent of the built hull is the final wreckage floor, the v5 modding
+/// API default (a blueprint authors no integrity; a scenario that wants
+/// another break point reacts to `on OnDamage` with `hp_fraction`). Physical
+/// severing handles major hull loss without executing a still-capable half
+/// ship; this threshold only prevents a small command shard from lingering.
+pub const DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD: f32 = 0.10;
 
 /// The separation speed a severed fragment gets when its own size does not ask
 /// for a faster one, before momentum balancing.
@@ -1450,22 +1452,35 @@ mod tests {
         assert!(!disabled(&app, sections[0]));
     }
 
-    /// A root with no threshold component collapses at the engine default, so
-    /// a ship spawned outside the scenario layer is not immortal.
+    /// A root with no threshold component collapses at the engine default of
+    /// ten percent, so a ship spawned outside the scenario layer is not
+    /// immortal: 80 hp of a pinned 1000 is under it.
     #[test]
-    fn a_ship_with_no_authored_threshold_collapses_at_the_default() {
+    fn a_ship_with_no_authored_threshold_collapses_below_ten_percent() {
         let mut app = aggregate_app();
-        let (root, sections) = spawn_ship(&mut app, None, &[(40.0, 40.0), (960.0, 960.0)]);
+        let (root, sections) = spawn_ship(&mut app, None, &[(80.0, 80.0), (920.0, 920.0)]);
         app.update();
 
         app.world_mut().entity_mut(sections[1]).despawn();
         app.update();
 
-        assert_eq!(
-            DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD, 0.05,
-            "the default leaves only the final five percent to collapse"
-        );
-        assert!(collapsing(&app, root));
+        assert_eq!(DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD, 0.10);
+        assert!(collapsing(&app, root), "80 of 1000 is under ten percent");
+    }
+
+    /// ...and with no threshold component, 120 hp of a pinned 1000 keeps
+    /// fighting.
+    #[test]
+    fn a_ship_with_no_authored_threshold_survives_above_ten_percent() {
+        let mut app = aggregate_app();
+        let (root, sections) = spawn_ship(&mut app, None, &[(120.0, 120.0), (880.0, 880.0)]);
+        app.update();
+
+        app.world_mut().entity_mut(sections[1]).despawn();
+        app.update();
+
+        assert!(!collapsing(&app, root), "120 of 1000 is above ten percent");
+        assert!(!disabled(&app, sections[0]));
     }
 
     /// Threshold 0 is the old structural-death backstop, unchanged: a ship
@@ -3559,9 +3574,10 @@ mod ghost_ship_tests {
         );
     }
 
-    /// Structural collapse end to end: a ship down to a twentieth of the hull
-    /// it was built with dies with that last section still ALIVE, through the same
-    /// disable -> destroy chain (one OnDestroyed, no second death path).
+    /// Structural collapse end to end: a ship down to a fifteenth of the hull
+    /// it was built with, under the default tenth, dies with that last section
+    /// still ALIVE, through the same disable -> destroy chain (one
+    /// OnDestroyed, no second death path).
     ///
     /// The section still alive at the collapse is DESTROYED - it bursts its
     /// debris like any other - rather than being despawned in silence with the
@@ -3569,9 +3585,9 @@ mod ghost_ship_tests {
     #[test]
     fn a_ship_below_its_collapse_threshold_dies_with_a_section_still_alive() {
         let mut app = ghost_app();
-        let (root, sections) = spawn_ship(&mut app, 20);
+        let (root, sections) = spawn_ship(&mut app, 15);
 
-        for section in &sections[..18] {
+        for section in &sections[..13] {
             hit(&mut app, *section, 100.0);
             for _ in 0..5 {
                 app.update();
@@ -3579,21 +3595,21 @@ mod ghost_ship_tests {
         }
         assert!(
             app.world().entities().contains(root),
-            "a tenth of a hull still flies"
+            "two fifteenths of a hull still fly"
         );
 
-        hit(&mut app, sections[18], 100.0);
+        hit(&mut app, sections[13], 100.0);
 
         assert!(
             root_dead(&mut app, root, 10),
-            "five percent of a hull is wreckage, not a ship"
+            "a fifteenth of a hull is wreckage, not a ship"
         );
         assert!(
-            !app.world().entities().contains(sections[19]),
+            !app.world().entities().contains(sections[14]),
             "the last living section goes with the hull it hung from"
         );
         assert!(
-            was_destroyed(&app, sections[19]),
+            was_destroyed(&app, sections[14]),
             "it is DESTROYED on the way out, not quietly despawned - that is \
              what makes it burst"
         );

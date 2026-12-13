@@ -31,8 +31,6 @@ pub enum UnlockerSource {
     Scenario(SlashId),
     /// Start role grant ID.
     StartRole(SlashId),
-    /// Global event handler (by event name).
-    GlobalEvent(String),
 }
 
 /// One visual band derived automatically for the Research UI from item crafting complexity.
@@ -700,7 +698,7 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         locate_errors(&mut errors[start..], source("recipe", recipe.id.as_str()));
     }
 
-    // ---- 4. Build Derived LockIndex (unlock_recipe across research, start_role, global events, scenarios) ----
+    // ---- 4. Build Derived LockIndex (unlock_recipe across research, start_role, scenarios) ----
     let mut lock_index: BTreeMap<SlashId, BTreeSet<UnlockerSource>> = BTreeMap::new();
     let mut record_unlock = |call: &CallExpr, src: UnlockerSource, errs: &mut Vec<CompileError>| {
         if call.name == "unlock_recipe" {
@@ -762,17 +760,6 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
             }
         }
         locate_errors(&mut errors[start..], source("start_role", role.id.as_str()));
-    }
-    for (handler, location) in global_events.iter().zip(&global_event_sources) {
-        let start = errors.len();
-        for act in &handler.actions {
-            record_unlock(
-                act,
-                UnlockerSource::GlobalEvent(handler.event.clone()),
-                &mut errors,
-            );
-        }
-        locate_errors(&mut errors[start..], location);
     }
     for scen in scenarios.values() {
         let start = errors.len();
@@ -1230,26 +1217,23 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         locate_errors(&mut errors[start..], source("research", node.id.as_str()));
     }
 
-    // ---- 13. Derive Usable Items from Global `on OnItemUsed` Handlers ----
+    // ---- 13. Refuse Global Handlers the Runtime Does Not Run; Derive Usable Items ----
     let mut usable_items = BTreeSet::new();
     for (handler, location) in global_events.iter().zip(&global_event_sources) {
         let start = errors.len();
-        if handler.event == "OnItemUsed" {
-            for filter in &handler.filters {
-                if filter.name == "item" {
-                    if let Some(CallArgValue::SlashId(item_id)) = filter.arg("id", 0) {
-                        if items.contains_key(item_id) {
-                            usable_items.insert(item_id.clone());
-                        } else {
-                            errors.push(CompileError::new(
-                                "unknown_item",
-                                format!(
-                                    "global `on OnItemUsed` references unknown item `{item_id}`"
-                                ),
-                            ));
-                        }
-                    }
-                }
+        errors.extend(global_handler_errors(
+            handler,
+            &items,
+            &asteroids,
+            &cargo_tables,
+        ));
+        if errors.len() == start && handler.event == "OnItemUsed" {
+            if let Some(CallArgValue::SlashId(item_id)) = handler
+                .filters
+                .first()
+                .and_then(|filter| filter.arg("id", 0))
+            {
+                usable_items.insert(item_id.clone());
             }
         }
         locate_errors(&mut errors[start..], location);
@@ -1290,6 +1274,364 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
         anchor_prices,
         usable_items,
     })
+}
+
+/// The global handler events the runtime runs. Every other event, filter,
+/// action or signature in a global handler is refused at compile time until
+/// the runtime lowers it; nothing is accepted and dropped.
+pub const GLOBAL_HANDLER_EVENTS: [&str; 4] =
+    ["OnItemUsed", "OnAsteroidMined", "OnDestroyed", "OnDamage"];
+
+/// The variables a global `on OnDamage` `expr(...)` filter may read.
+const ON_DAMAGE_VARS: [&str; 1] = ["hp_fraction"];
+
+/// Every reason the runtime cannot run `handler` as written. The runtime
+/// readers are `nova_assets` `repair_consumable` (`OnItemUsed`) and
+/// `GameNovaWorld::{asteroid_mined_tables, ejects_ship_cargo_on_destroy,
+/// ship_destruction_handlers_on_damage}`; each accepts only the shape checked
+/// here.
+fn global_handler_errors(
+    handler: &EventHandler,
+    items: &BTreeMap<SlashId, ItemDecl>,
+    asteroids: &BTreeMap<SlashId, AsteroidDecl>,
+    cargo_tables: &BTreeMap<SlashId, CargoDecl>,
+) -> Vec<CompileError> {
+    let event = handler.event.as_str();
+    let mut errors = Vec::new();
+    let mut refuse = |code: &'static str, message: String| {
+        errors.push(CompileError::new(
+            code,
+            format!("global `on {event}`: {message}"),
+        ));
+    };
+    if !GLOBAL_HANDLER_EVENTS.contains(&event) {
+        refuse(
+            "unsupported_global_event",
+            format!(
+                "the runtime does not run this event in a global handler yet; global handlers \
+                 support {}",
+                GLOBAL_HANDLER_EVENTS.join(", ")
+            ),
+        );
+        return errors;
+    }
+    if handler.once && event != "OnDamage" {
+        refuse(
+            "unsupported_global_once",
+            "`once` is only run for `OnDamage` global handlers".to_string(),
+        );
+    }
+    let unsupported_filter = |filter: &CallExpr, why: &str| {
+        (
+            "unsupported_global_filter",
+            format!("filter `{}` at {}: {why}", filter.name, filter.span),
+        )
+    };
+    let unsupported_action = |action: &CallExpr, why: &str| {
+        (
+            "unsupported_global_action",
+            format!("action `{}` at {}: {why}", action.name, action.span),
+        )
+    };
+    let mut found: Vec<(&'static str, String)> = Vec::new();
+    match event {
+        "OnItemUsed" => {
+            let item = match handler.filters.as_slice() {
+                [filter] if filter.name == "item" => match filter.args.as_slice() {
+                    [CallArg {
+                        name: Some(name),
+                        value: CallArgValue::SlashId(id),
+                    }] if name == "id" => {
+                        if !items.contains_key(id) {
+                            found.push((
+                                "unknown_item",
+                                format!(
+                                    "filter `item` at {} names unknown item `{id}`",
+                                    filter.span
+                                ),
+                            ));
+                        }
+                        Some(id)
+                    }
+                    _ => {
+                        found.push(unsupported_filter(
+                            filter,
+                            "expects exactly `item(id = <item>)`",
+                        ));
+                        None
+                    }
+                },
+                _ => {
+                    found.push((
+                        "unsupported_global_filter",
+                        "needs exactly one `filter item(id = <item>)`".to_string(),
+                    ));
+                    None
+                }
+            };
+            let mut repairs = 0;
+            for action in &handler.actions {
+                match action.name.as_str() {
+                    "repair_section" => {
+                        repairs += 1;
+                        if let Err(why) = repair_section_signature(action) {
+                            found.push(unsupported_action(action, &why));
+                        }
+                    }
+                    "consume_item" => {
+                        let used = matches!(
+                            (action.arg("item", 0), action.arg("count", 1), item),
+                            (Some(CallArgValue::SlashId(id)), Some(CallArgValue::Int(1)), Some(item))
+                                if id == item
+                        ) && action.args.len() == 2;
+                        if !used {
+                            found.push(unsupported_action(
+                                action,
+                                "a use takes exactly one of the filtered item; write \
+                                 `consume_item(<filtered item>, 1)` or leave it out",
+                            ));
+                        }
+                    }
+                    _ => found.push(unsupported_action(
+                        action,
+                        "the runtime runs only `repair_section` and `consume_item` for \
+                         `OnItemUsed`",
+                    )),
+                }
+            }
+            if repairs != 1 {
+                found.push((
+                    "unsupported_global_action",
+                    format!("needs exactly one `repair_section(...)`, found {repairs}"),
+                ));
+            }
+        }
+        "OnAsteroidMined" => {
+            match handler.filters.as_slice() {
+                [] => {}
+                [filter] if filter.name == "asteroid" => match filter.args.as_slice() {
+                    [CallArg {
+                        name: Some(name),
+                        value: CallArgValue::SlashId(id),
+                    }] if name == "id" => {
+                        if !asteroids.contains_key(id) {
+                            found.push((
+                                "unknown_asteroid",
+                                format!(
+                                    "filter `asteroid` at {} names unknown asteroid `{id}`",
+                                    filter.span
+                                ),
+                            ));
+                        }
+                    }
+                    _ => found.push(unsupported_filter(
+                        filter,
+                        "expects exactly `asteroid(id = <asteroid>)`",
+                    )),
+                },
+                _ => found.push((
+                    "unsupported_global_filter",
+                    "takes no filter or one `filter asteroid(id = <asteroid>)`".to_string(),
+                )),
+            }
+            for action in &handler.actions {
+                match (action.name.as_str(), action.args.as_slice()) {
+                    (
+                        "spawn_canister",
+                        [CallArg {
+                            name: Some(name),
+                            value: CallArgValue::SlashId(table),
+                        }],
+                    ) if name == "cargo" => {
+                        if !cargo_tables.contains_key(table) {
+                            found.push((
+                                "unknown_cargo",
+                                format!(
+                                    "action `spawn_canister` at {} names unknown cargo `{table}`",
+                                    action.span
+                                ),
+                            ));
+                        }
+                    }
+                    _ => found.push(unsupported_action(
+                        action,
+                        "the runtime runs only `spawn_canister(cargo = <cargo table>)` for \
+                         `OnAsteroidMined`",
+                    )),
+                }
+            }
+        }
+        "OnDestroyed" => {
+            for filter in &handler.filters {
+                if !entity_filter_signature(filter) {
+                    found.push(unsupported_filter(
+                        filter,
+                        "expects `entity(type = ship)` and/or `entity(id = \"<ship>\")`",
+                    ));
+                }
+            }
+            match handler.actions.as_slice() {
+                [action]
+                    if action.name == "spawn_canister"
+                        && matches!(
+                            action.args.as_slice(),
+                            [CallArg { name: Some(name), value: CallArgValue::Ident(value) }]
+                                if name == "cargo" && value == "entity.cargo"
+                        ) => {}
+                [action] => found.push(unsupported_action(
+                    action,
+                    "the runtime runs only `spawn_canister(cargo = entity.cargo)` for \
+                     `OnDestroyed`",
+                )),
+                actions => found.push((
+                    "unsupported_global_action",
+                    format!(
+                        "needs exactly one `spawn_canister(cargo = entity.cargo)`, found {} \
+                         actions",
+                        actions.len()
+                    ),
+                )),
+            }
+        }
+        "OnDamage" => {
+            for filter in &handler.filters {
+                if filter.name == "expr" {
+                    if let Err(why) = on_damage_expr_signature(filter) {
+                        found.push(unsupported_filter(filter, &why));
+                    }
+                } else if !entity_filter_signature(filter) {
+                    found.push(unsupported_filter(
+                        filter,
+                        "expects `entity(type = ship)`, `entity(id = \"<ship>\")` or \
+                         `expr(<predicate on hp_fraction>)`",
+                    ));
+                }
+            }
+            match handler.actions.as_slice() {
+                [action]
+                    if action.name == "destroy_ship"
+                        && matches!(
+                            action.args.as_slice(),
+                            [CallArg { name: Some(name), value: CallArgValue::Str(_) }]
+                                if name == "id"
+                        ) => {}
+                [action] => found.push(unsupported_action(
+                    action,
+                    "the runtime runs only `destroy_ship(id = \"<ship>\")` for `OnDamage`",
+                )),
+                actions => found.push((
+                    "unsupported_global_action",
+                    format!(
+                        "needs exactly one `destroy_ship(id = \"<ship>\")`, found {} actions",
+                        actions.len()
+                    ),
+                )),
+            }
+        }
+        _ => unreachable!("GLOBAL_HANDLER_EVENTS holds only the matched events"),
+    }
+    for (code, message) in found {
+        refuse(code, message);
+    }
+    errors
+}
+
+/// Whether `filter` is an `entity(...)` filter the runtime's ship matcher
+/// reads: one or both of `type = ship` and `id = "<ship>"`, nothing else.
+fn entity_filter_signature(filter: &CallExpr) -> bool {
+    filter.name == "entity"
+        && !filter.args.is_empty()
+        && filter
+            .args
+            .iter()
+            .all(|arg| match (arg.name.as_deref(), &arg.value) {
+                (Some("type"), CallArgValue::Ident(kind)) => kind == "ship",
+                (Some("id"), CallArgValue::Str(_)) => true,
+                _ => false,
+            })
+}
+
+/// Checks an `OnDamage` `expr(...)` filter: one predicate that reads only
+/// [`ON_DAMAGE_VARS`] and evaluates to a boolean.
+fn on_damage_expr_signature(filter: &CallExpr) -> Result<(), String> {
+    let [CallArg {
+        name: None,
+        value: CallArgValue::Expr(expr),
+    }] = filter.args.as_slice()
+    else {
+        return Err("expects one predicate expression".to_string());
+    };
+    let mut vars = BTreeSet::new();
+    expr_vars(expr, &mut vars);
+    if let Some(var) = vars.iter().find(|var| !ON_DAMAGE_VARS.contains(var)) {
+        return Err(format!(
+            "reads `{var}`; the runtime binds only `hp_fraction` for `OnDamage`"
+        ));
+    }
+    let bound = BTreeMap::from([("hp_fraction", crate::expr::ExprValue::Number(0.5))]);
+    crate::expr::eval_predicate(expr, &bound)
+        .map(|_| ())
+        .map_err(|error| format!("does not evaluate to a boolean: {error}"))
+}
+
+/// Every variable `expr` reads.
+fn expr_vars<'a>(expr: &'a Expr, out: &mut BTreeSet<&'a str>) {
+    match expr {
+        Expr::Var(name) => {
+            out.insert(name);
+        }
+        Expr::Neg(inner) => expr_vars(inner, out),
+        Expr::Binary { lhs, rhs, .. } => {
+            expr_vars(lhs, out);
+            expr_vars(rhs, out);
+        }
+        Expr::Call { args, .. } => args.iter().for_each(|arg| expr_vars(arg, out)),
+        Expr::Number(_) | Expr::Bool(_) | Expr::Str(_) => {}
+    }
+}
+
+/// Checks a global `repair_section` against what the runtime repair reads:
+/// `target = most_damaged`, a positive `amount` (or `health`), and an
+/// optional positive `duration`, nothing else.
+fn repair_section_signature(action: &CallExpr) -> Result<(), String> {
+    let mut target = false;
+    let mut amount = 0;
+    for arg in &action.args {
+        match (arg.name.as_deref(), &arg.value) {
+            (Some("target"), CallArgValue::Ident(value)) if value == "most_damaged" => {
+                target = true;
+            }
+            (Some("target"), _) => {
+                return Err("the runtime repairs only `target = most_damaged`".to_string());
+            }
+            (Some("amount" | "health"), CallArgValue::Int(value)) if *value > 0 => amount += 1,
+            (Some("amount" | "health"), CallArgValue::Float(value))
+                if value.is_finite() && *value > 0.0 =>
+            {
+                amount += 1;
+            }
+            (Some("amount" | "health"), _) => {
+                return Err("`amount` must be a positive number".to_string());
+            }
+            (Some("duration"), CallArgValue::DurationSecs(value))
+                if value.is_finite() && *value > 0.0 => {}
+            (Some("duration"), _) => {
+                return Err("`duration` must be a positive duration such as `4s`".to_string());
+            }
+            (name, _) => {
+                return Err(format!(
+                    "unexpected argument `{}`; expects `target`, `amount` and optional \
+                     `duration`",
+                    name.unwrap_or("<positional>")
+                ));
+            }
+        }
+    }
+    match (target, amount) {
+        (true, 1) => Ok(()),
+        (false, _) => Err("needs `target = most_damaged`".to_string()),
+        (true, _) => Err("needs exactly one positive `amount`".to_string()),
+    }
 }
 
 fn validate_cargo_body(

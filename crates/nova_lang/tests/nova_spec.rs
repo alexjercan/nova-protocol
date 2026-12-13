@@ -1306,6 +1306,98 @@ research base/self_locked {
     );
 }
 
+/// Until the runtime lowers general global handlers, the compiler refuses
+/// every global event, filter, action or signature it would not run, and
+/// charges each refusal to the handler's own declaration.
+#[test]
+fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
+    let cases = [
+        (
+            "on OnNeutralized {\n  spawn_canister(cargo = entity.cargo)\n}",
+            "unsupported_global_event",
+            "does not run this event",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(id = base/steel)\n  repair_section(target = most_damaged)\n}",
+            "unsupported_global_action",
+            "needs exactly one positive `amount`",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(id = base/steel)\n  repair_section(target = all, amount = 10)\n}",
+            "unsupported_global_action",
+            "only `target = most_damaged`",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(id = base/steel)\n  consume_item(base/steel, 2)\n  repair_section(target = most_damaged, amount = 10)\n}",
+            "unsupported_global_action",
+            "exactly one of the filtered item",
+        ),
+        (
+            "on OnItemUsed {\n  filter item(id = base/steel)\n  repair_section(target = most_damaged, amount = 10)\n  spawn_canister(cargo = base/ore_drop)\n}",
+            "unsupported_global_action",
+            "only `repair_section` and `consume_item`",
+        ),
+        (
+            "on OnItemUsed {\n  repair_section(target = most_damaged, amount = 10)\n}",
+            "unsupported_global_filter",
+            "exactly one `filter item(id = <item>)`",
+        ),
+        (
+            "on OnAsteroidMined once {\n  filter asteroid(id = base/iron_rock)\n  spawn_canister(cargo = base/ore_drop)\n}",
+            "unsupported_global_once",
+            "only run for `OnDamage`",
+        ),
+        (
+            "on OnAsteroidMined {\n  filter asteroid(id = base/iron_rock)\n  unlock_recipe(base/steel)\n}",
+            "unsupported_global_action",
+            "only `spawn_canister(cargo = <cargo table>)`",
+        ),
+        (
+            "on OnDestroyed {\n  filter entity(type = ship)\n  spawn_canister(cargo = base/ore_drop)\n}",
+            "unsupported_global_action",
+            "only `spawn_canister(cargo = entity.cargo)`",
+        ),
+        (
+            "on OnDamage {\n  filter expr(shield < 0.5)\n  destroy_ship(id = \"raider\")\n}",
+            "unsupported_global_filter",
+            "reads `shield`",
+        ),
+        (
+            "on OnDamage {\n  filter entity(type = ship)\n  retreat(id = \"raider\")\n}",
+            "unsupported_global_action",
+            "only `destroy_ship(id = \"<ship>\")`",
+        ),
+    ];
+    for (handler, code, reason) in cases {
+        let mut files = parse_files(&[
+            BASE_CONSTS_NOVA,
+            BASE_ITEMS_NOVA,
+            BASE_SECTIONS_NOVA,
+            BASE_RECIPES_NOVA,
+            BASE_RESEARCH_NOVA,
+            BASE_CARGO_EVENTS_NOVA,
+            BASE_WORLD_NOVA,
+        ]);
+        let handler_file = files.len();
+        files.push(parse_nova(handler).expect("the handler parses"));
+        let errs = compile_world(&[ModPackage {
+            id: "base".to_string(),
+            dependencies: vec![],
+            files,
+        }])
+        .expect_err(handler);
+        assert_eq!(errs.len(), 1, "{handler}: {errs:?}");
+        let error = &errs[0];
+        assert_eq!(error.code, code, "{handler}: {error}");
+        assert!(error.message.contains(reason), "{handler}: {error}");
+        assert_eq!(
+            (error.location().file, error.location().span.line),
+            (handler_file, 1),
+            "{handler}: the refusal is charged to the handler"
+        );
+    }
+}
+
 #[test]
 fn unknown_cross_references_report_typed_errors() {
     let src = r#"

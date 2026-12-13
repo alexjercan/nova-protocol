@@ -1,8 +1,11 @@
 # Ships for mods
 
 A `Ship` is a whole DESIGN, authored once and spawned by id. It owns the
-section layout, whether the hull is clad, how far it must be dismantled before
-it collapses, and the voice it speaks to its pilot with. A
+section layout, whether the hull is clad and the voice it speaks to its pilot
+with. Every ship collapses at the engine default: at or below 10% of the
+health it was built with, what is left comes apart and the ship is destroyed.
+A scenario that needs another break point reacts to `on OnDamage` with
+`hp_fraction`. A
 [Spaceship](../objects/#spaceship) spawn names it and adds everything that
 differs per spawn: where it sits, who flies it, which side it is on, what it is
 permitted to do.
@@ -54,14 +57,7 @@ can replace it for every scenario that names it.
 | field | type | default | meaning |
 |---|---|---|---|
 | `sections` | list | `[]` | the hull/thruster/gun/controller layout: one entry per section, each with a ship-local `id`, a `position` in BUILD CELLS (one cell is 10 m) and a `rotation`, both relative to the ship root, and a `source` (`Prototype(id: "<section id>")`, with an optional `patch` over it, or `Inline((..))`) |
-| `integrity` | integrity | all default | when the design comes apart (below) |
 | `presentation` | presentation | all default | what it looks like and sounds like (below) |
-
-`integrity` fields:
-
-| field | type | default | meaning |
-|---|---|---|---|
-| `collapse_threshold` | `Option` number | `None` | structural collapse: the fraction of the health the ship was BUILT with below which whatever is left comes apart and the ship is destroyed. Strict RON `Some(0.1)`; omitted = the engine default `0.05`. Lower = the ship must be dismantled further (a capital), `Some(0.0)` = strip every last section. Clamped to `0..=1` |
 
 `presentation` fields:
 

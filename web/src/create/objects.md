@@ -235,7 +235,7 @@ id or authored inline.
 | `credits` | whole number | required | the credits the ship holds at spawn. A docked player Buys from and Sells to any ship that is neither neutralized nor lootable, paid from these real credits. Base content gives a live ship `2000` and a derelict `0` |
 
 `design: Inline((..))` carries the same fields a [ship design](../ships/) does
-- `sections`, `integrity`, `presentation`. Author one for a genuine one-off (a
+- `sections` and `presentation`. Author one for a genuine one-off (a
 scripted battery that is a single torpedo tube); anything a second scenario
 would spawn belongs in the ship catalog. An inline design takes no
 `section_patches`: it is already this spawn's own, so anything a patch would
