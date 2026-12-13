@@ -196,11 +196,11 @@ struct ProductionRow(SlotKey);
 
 /// A row's time-left bar, moved in place by [`sync_slot_runs`].
 #[derive(Component, Clone, Debug)]
-pub(crate) struct SlotBar(SlotKey);
+struct SlotBar(SlotKey, RecipeDesignId);
 
-/// The slot whose card the detail panel shows, for [`sync_slot_runs`].
-#[derive(Component, Clone, Debug)]
-pub(crate) struct SlotCard(SlotKey);
+/// The recipe and timing built into the detail card, for [`sync_slot_runs`].
+#[derive(Component)]
+struct SlotCard(SlotKey, RecipeDesignId, CraftTiming);
 
 /// Build the Production pane body: the table panel and the detail panel.
 pub(crate) fn production_body(body: &mut ChildSpawnerCommands) {
@@ -334,15 +334,14 @@ pub(crate) fn update_production_view(
     let run_of = |key: &SlotKey| {
         runs.iter()
             .find(|(each, _)| each == key)
-            .map(|(_, run)| *run)
-            .unwrap_or_default()
+            .map(|(_, run)| run)
     };
     let detail = picked
         .as_ref()
         .and_then(|key| shown.iter().find(|row| row.key == *key))
         .and_then(|row| reads.slot_detail(row))
         .map(|detail| {
-            let timing = run_of(&detail.row.key).timing;
+            let timing = run_of(&detail.row.key).map(|run| run.timing);
             (detail, timing)
         });
     let cards = |id: &RecipeDesignId| {
@@ -379,11 +378,9 @@ pub(crate) fn update_production_view(
             if let (Some((detail, _)), Some(items), Some(recipes)) =
                 (&detail, reads.items.as_deref(), reads.recipes.as_deref())
             {
-                let key = detail.row.key.clone();
-                let run = run_of(&key);
-                commands.entity(panel).insert(SlotCard(key));
+                let run = run_of(&detail.row.key);
                 commands.entity(panel).with_children(|panel| {
-                    spawn_detail(panel, detail, &run, (items, recipes, &icons), &cards)
+                    spawn_detail(panel, detail, run, (items, recipes, &icons), &cards)
                 });
             }
         }
@@ -464,12 +461,12 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
 /// Spawn the table into its scroll container: the head, then `rows` with the
 /// `picked` one selected, then the `+` rows `adds`, the `armed` station's one
 /// armed.
-fn spawn_table(
+fn spawn_table<'a>(
     scroll: &mut ChildSpawnerCommands,
     (rows, adds): (&[SlotRow], &[AddSlotRow]),
     (picked, armed): (Option<&SlotKey>, Option<&GeneratedBodyId>),
     sort: Option<TableSort>,
-    run_of: &dyn Fn(&SlotKey) -> SlotRun,
+    run_of: &dyn Fn(&SlotKey) -> Option<&'a SlotRun>,
     icons: &InterfaceIcons,
     cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
@@ -486,7 +483,7 @@ fn spawn_table(
                     table,
                     row,
                     picked == Some(&row.key),
-                    &run_of(&row.key),
+                    run_of(&row.key),
                     icons,
                     row.recipe.as_ref().and_then(|recipe| cards(&recipe.id)),
                 );
@@ -530,7 +527,7 @@ fn spawn_table_row(
     table: &mut ChildSpawnerCommands,
     row: &SlotRow,
     picked: bool,
-    run: &SlotRun,
+    run: Option<&SlotRun>,
     icons: &InterfaceIcons,
     card: Option<TooltipCard>,
 ) {
@@ -582,10 +579,16 @@ fn spawn_table_row(
             }
         });
         cells.spawn(table_cell(&cols[5])).with_children(|cell| {
-            if empty {
-                cell.spawn(cell_text("-", CellInkType::Dim));
+            if let Some(recipe) = &row.recipe {
+                let run = run
+                    .filter(|run| run.recipe == recipe.id)
+                    .expect("a configured slot has a run for its recipe");
+                cell.spawn((
+                    SlotBar(row.key.clone(), recipe.id.clone()),
+                    time_bar(slot_time_bar(run)),
+                ));
             } else {
-                cell.spawn((SlotBar(row.key.clone()), time_bar(slot_time_bar(run))));
+                cell.spawn(cell_text("-", CellInkType::Dim));
             }
         });
     });
@@ -603,7 +606,7 @@ fn slot_time_bar(run: &SlotRun) -> TimeBar {
 /// Move each row's time-left bar, and the detail card's arrow, to the
 /// slot's run now: they move every frame and a rebuild would drop an open
 /// select list.
-pub(crate) fn sync_slot_runs(
+fn sync_slot_runs(
     reads: StationsReads,
     mut q_bars: Query<(&SlotBar, &mut TimeBar)>,
     q_card: Query<(Entity, &SlotCard)>,
@@ -615,26 +618,27 @@ pub(crate) fn sync_slot_runs(
         return;
     }
     let runs = reads.slot_runs();
-    let run_of = |key: &SlotKey| {
+    let run_of = |key: &SlotKey, recipe: &RecipeDesignId| {
         runs.iter()
-            .find(|(each, _)| each == key)
-            .map(|(_, run)| *run)
+            .find(|(each, run)| each == key && run.recipe == *recipe)
+            .map(|(_, run)| run)
     };
-    for (SlotBar(key), mut bar) in &mut q_bars {
-        if let Some(run) = run_of(key) {
-            bar.set_if_neq(slot_time_bar(&run));
+    for (SlotBar(key, recipe), mut bar) in &mut q_bars {
+        if let Some(run) = run_of(key, recipe) {
+            bar.set_if_neq(slot_time_bar(run));
         }
     }
-    let Some((panel, run)) = q_card
-        .iter()
-        .next()
-        .and_then(|(panel, SlotCard(key))| Some((panel, run_of(key)?)))
-    else {
+    let Some((card, SlotCard(key, recipe, timing))) = q_card.iter().next() else {
+        return;
+    };
+    // The ledger can change after the view builds. Leave the old card intact
+    // until the view can rebuild its recipe and time hover together.
+    let Some(run) = run_of(key, recipe).filter(|run| run.timing == *timing) else {
         return;
     };
     let progress = run.left_secs.map(|_| run.progress);
-    let over = arrow_words(&run);
-    for child in q_children.iter_descendants(panel) {
+    let over = arrow_words(run);
+    for child in q_children.iter_descendants(card) {
         if let Ok(mut arrow) = q_arrow.get_mut(child) {
             if arrow.progress != progress {
                 arrow.progress = progress;

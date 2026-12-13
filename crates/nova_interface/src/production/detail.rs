@@ -9,7 +9,7 @@ use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::StationLedgerCommand;
 
-use super::{SlotDetail, SlotKey, SlotRun};
+use super::{SlotCard, SlotDetail, SlotKey, SlotRun};
 use crate::{
     craft::{craft_time_text, craft_time_tip},
     icons::InterfaceIcons,
@@ -42,11 +42,7 @@ pub(crate) const EMPTY: &str = "Empty";
 pub(crate) fn arrow_words(run: &SlotRun) -> String {
     match run.left_secs {
         Some(left) => format!("{left} s"),
-        None => craft_time_text(
-            run.timing
-                .expect("a configured slot has batch timing")
-                .seconds(),
-        ),
+        None => craft_time_text(run.timing.seconds()),
     }
 }
 
@@ -96,7 +92,7 @@ fn head_cell(hint: Option<String>) -> impl Bundle {
 pub(crate) fn spawn_detail(
     panel: &mut ChildSpawnerCommands,
     view: &SlotDetail,
-    run: &SlotRun,
+    run: Option<&SlotRun>,
     (items, recipes, icons): (&GameItems, &GameRecipes, &InterfaceIcons),
     cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
@@ -140,7 +136,7 @@ pub(crate) fn spawn_detail(
 fn spawn_recipe(
     panel: &mut ChildSpawnerCommands,
     view: &SlotDetail,
-    run: &SlotRun,
+    run: Option<&SlotRun>,
     (items, recipes, icons): (&GameItems, &GameRecipes, &InterfaceIcons),
     cards: &impl Fn(&RecipeDesignId) -> Option<TooltipCard>,
 ) {
@@ -151,6 +147,16 @@ fn spawn_recipe(
             spawn_recipe_table(block, view, &key, icons, cards);
             return;
         };
+        let recipe = &view
+            .row
+            .recipe
+            .as_ref()
+            .expect("a configured slot has a recipe")
+            .id;
+        let run = run
+            .filter(|run| run.recipe == *recipe)
+            .expect("a configured slot has a run for its recipe");
+        let card = SlotCard(key.clone(), recipe.clone(), run.timing);
         spawn_block_header(block, "Recipe", "", |slot| {
             gated_verb(
                 slot,
@@ -186,26 +192,17 @@ fn spawn_recipe(
                 .collect(),
             arrow_words(run),
             RecipeNeed::carded(
-                cards(
-                    &view
-                        .row
-                        .recipe
-                        .as_ref()
-                        .expect("a configured slot has a recipe")
-                        .id,
-                )
-                .expect("a configured slot can describe its recipe"),
+                cards(recipe).expect("a configured slot can describe its recipe"),
                 *count,
                 RecipeTallyType::Count,
             ),
         );
         row.progress = run.left_secs.map(|_| run.progress);
-        let time = run.timing.expect("a configured slot has batch timing");
-        row.time_tip = Some(craft_time_tip(time));
+        row.time_tip = Some(craft_time_tip(run.timing));
         if row.progress.is_some() {
-            row.under = format!("of {}", craft_time_text(time.seconds()));
+            row.under = format!("of {}", craft_time_text(run.timing.seconds()));
         }
-        block.spawn(recipe_plan(vec![row]));
+        block.spawn((card, recipe_plan(vec![row])));
     });
 }
 

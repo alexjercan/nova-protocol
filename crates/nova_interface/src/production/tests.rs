@@ -259,15 +259,16 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
             &fixture.items,
             &GameResearchTree::default(),
         ),
-    );
+    )
+    .expect("a configured slot has a run");
     assert!((run.progress - 0.5).abs() < 1e-6, "45 of 90 s");
     assert_eq!(run.left_secs, Some(45));
     assert_eq!(
         run.timing,
-        Some(CraftTiming {
+        CraftTiming {
             base_secs: 90.0,
             scale: 1.0,
-        })
+        }
     );
     assert_eq!(arrow_words(&run), "45 s");
 
@@ -281,11 +282,12 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
             &fixture.items,
             &GameResearchTree::default(),
         ),
-    );
+    )
+    .expect("a blocked slot still has a configured run");
     assert_eq!(blocked.left_secs, None);
     assert_eq!(blocked.progress, 0.0);
     assert_eq!(arrow_words(&blocked), "90 s");
-    assert_eq!(
+    assert!(
         slot_run(
             &stations[0],
             2,
@@ -295,8 +297,8 @@ fn a_running_slot_counts_down_its_batch_and_a_blocked_slot_has_no_time_left() {
                 &fixture.items,
                 &GameResearchTree::default()
             )
-        ),
-        SlotRun::default(),
+        )
+        .is_none(),
         "an empty slot has no run"
     );
 }
@@ -330,10 +332,11 @@ fn a_production_ammo_hover_uses_both_researched_duration_modifiers() {
     let mut stations = fixture.stations();
     let station = &mut stations[1];
     station.set.insert(id);
-    let run = slot_run(station, 0, 0.0, (&fixture.recipes, &fixture.items, &tree));
+    let run = slot_run(station, 0, 0.0, (&fixture.recipes, &fixture.items, &tree))
+        .expect("a configured slot has a run");
     assert_eq!(run.left_secs, Some(65));
     assert_eq!(
-        crate::craft::craft_time_tip(run.timing.unwrap()),
+        crate::craft::craft_time_tip(run.timing),
         "90 s x 0.72 = 64.8 s"
     );
 }
@@ -393,11 +396,10 @@ fn the_station_select_and_a_recipe_row_click() {
         .run_system_once(move |mut commands: Commands| {
             commands.entity(root).with_children(|panel| {
                 spawn_head_slot(panel, &head);
-                let run = SlotRun::default();
                 detail::spawn_detail(
                     panel,
                     &detail,
-                    &run,
+                    None,
                     (
                         &test_items(),
                         &GameRecipes::new([rounds_recipe()]),
