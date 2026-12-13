@@ -814,6 +814,16 @@ pub(crate) fn update_inventory_view(
     // Your ship's rows.
     let (_, own_hold, _, _) = ships.ship(pair.own);
     let market = terms.as_ref().is_some_and(|terms| terms.trades);
+    // Docked at an owned station or ship, nothing trades: no Price. Else
+    // an item no market deals here reads its reference.
+    let at_own = terms.as_ref().is_some_and(|terms| terms.owned);
+    let unquoted = |owned: bool| {
+        if owned {
+            ItemPriceType::Owned
+        } else {
+            ItemPriceType::Reference
+        }
+    };
     let own_rows: Vec<RowView> = own_hold
         .stacks()
         .filter(|(item, _)| shown(item))
@@ -822,7 +832,7 @@ pub(crate) fn update_inventory_view(
             let price = if market {
                 ships.item_price(pair, item, ItemTradeType::Sell)
             } else {
-                ItemPriceType::Reference
+                unquoted(at_own)
             };
             let card = catalog_item_card(design, items, recipes.as_deref(), &icons, &price);
             RowView {
@@ -860,7 +870,7 @@ pub(crate) fn update_inventory_view(
                 let price = if market {
                     ships.item_price(pair, item, ItemTradeType::Buy)
                 } else {
-                    ItemPriceType::Reference
+                    unquoted(at_own || matches!(source, InventorySideType::Station(_)))
                 };
                 let card = catalog_item_card(design, items, recipes.as_deref(), &icons, &price);
                 RowView {
@@ -1425,13 +1435,12 @@ fn item_head(design: &ItemDesign, icons: &InterfaceIcons, price: &ItemPriceType)
         tone: design.category.tone(),
         name: design.name.clone(),
         category: category_label(design.category).to_string(),
-        facts: vec![
-            ItemFact::new("Weight", each, "kg").tip(TooltipSheet::note(
-                "Weight",
-                "Weight per unit of this item.",
-            )),
-            price_fact(design, price),
-        ],
+        facts: std::iter::once(ItemFact::new("Weight", each, "kg").tip(TooltipSheet::note(
+            "Weight",
+            "Weight per unit of this item.",
+        )))
+        .chain(price_fact(design, price))
+        .collect(),
         place: String::new(),
         about: design.about.clone(),
     }

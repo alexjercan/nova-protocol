@@ -123,6 +123,8 @@ pub(crate) struct SectionHeadView {
     /// The section's hover, for the Assembly output; `None` for a live
     /// section, whose head has no Assembly.
     card: Option<TooltipCard>,
+    /// What the item hovers price an item at: no price at an owned station.
+    price: ItemPriceType,
 }
 
 /// A section's Status word, its tone and its hover.
@@ -168,6 +170,9 @@ pub(crate) struct RefundView {
     /// The section's hover; `None` on a ship with no design to read it
     /// from, where the section line hovers its code.
     card: Option<TooltipCard>,
+    /// What the refund hovers price an item at, as on
+    /// [`SectionHeadView::price`].
+    price: ItemPriceType,
 }
 
 /// The Control row's family icon and keys, with what it last drew.
@@ -222,6 +227,8 @@ pub(crate) struct RepairCardView {
     craft: Option<PartsPlanView>,
     /// The section's hover, as on [`RefundView::card`].
     card: Option<TooltipCard>,
+    /// What the plate hover prices it at, as on [`SectionHeadView::price`].
+    price: ItemPriceType,
 }
 
 /// What the Repair and Rebuild cards plan their missing parts with: the
@@ -935,8 +942,7 @@ pub(crate) fn spawn_section_head(
             .iter()
             .map(|(item, count)| {
                 let design = items.design(item);
-                let card =
-                    catalog_item_card(design, items, recipes, icons, &ItemPriceType::Reference);
+                let card = catalog_item_card(design, items, recipes, icons, &view.price);
                 recipe_ingredient(card, *count, RecipeTallyType::Count, true)
             })
             .collect();
@@ -995,7 +1001,12 @@ fn integrity_fact(view: &IntegrityView) -> ItemFact {
 
 /// The head of the live section `view`, described by `about`. `to` is the
 /// share the Repair draft restores to, while Repair can run it.
-fn live_head(view: &HullSectionView, about: String, to: Option<f32>) -> SectionHeadView {
+fn live_head(
+    view: &HullSectionView,
+    about: String,
+    to: Option<f32>,
+    price: ItemPriceType,
+) -> SectionHeadView {
     SectionHeadView {
         code: view.code.clone(),
         name: view.name.clone(),
@@ -1015,16 +1026,18 @@ fn live_head(view: &HullSectionView, about: String, to: Option<f32>) -> SectionH
         mass: view.mass,
         parts: Vec::new(),
         card: None,
+        price,
     }
 }
 
 /// The head of the lost design section `section`, under `code`, hovering
-/// `card`. `rebuild` is whether the Rebuild block shows its recipe.
+/// `card` and pricing its parts at `price`. `rebuild` is whether the
+/// Rebuild block shows its recipe.
 pub(crate) fn lost_head(
     code: String,
     section: &DesignSection,
     rebuild: bool,
-    card: TooltipCard,
+    (card, price): (TooltipCard, ItemPriceType),
 ) -> SectionHeadView {
     let collider = section.config.base.collider.unwrap_or_default();
     SectionHeadView {
@@ -1049,6 +1062,7 @@ pub(crate) fn lost_head(
                 .collect()
         },
         card: Some(card),
+        price,
     }
 }
 
@@ -1326,6 +1340,12 @@ pub(crate) fn update_hull_section_views(
             .and_then(|(design, id)| design.get(&id.0))
             .map(|section| &section.config)
     });
+    // An owned station trades nothing, so its item hovers show no Price.
+    let price = if site.owned(StationSiteType::Docked) {
+        ItemPriceType::Owned
+    } else {
+        ItemPriceType::Reference
+    };
     let live_card = items
         .as_deref()
         .zip(config)
@@ -1333,7 +1353,7 @@ pub(crate) fn update_hull_section_views(
     // `GameItems` is absent only before content loads, when there is no
     // plate to name and no removal to plan.
     let card = items.as_deref().and(selected.as_ref()).map(|view| {
-        let mut card = repair_card_view(view, &runtime, &mut holds, &icons);
+        let mut card = repair_card_view(view, &runtime, &mut holds, (&icons, price));
         card.card.clone_from(&live_card);
         card
     });
@@ -1346,7 +1366,7 @@ pub(crate) fn update_hull_section_views(
                 .as_ref()
                 .filter(|card| runtime.panel_repair_enabled && card.to > card.from)
                 .map(|card| card.to);
-            Some(live_head(view, about, to))
+            Some(live_head(view, about, to, price))
         }
         (None, Some(lost)) if !sections.read_only() => {
             site.resolve(StationSiteType::Docked).and_then(|resolved| {
@@ -1357,7 +1377,7 @@ pub(crate) fn update_hull_section_views(
                     code,
                     section,
                     site.gate(StationSiteType::Docked),
-                    section_card(&section.config, items, &icons),
+                    (section_card(&section.config, items, &icons), price),
                 ))
             })
         }
@@ -1389,6 +1409,7 @@ pub(crate) fn update_hull_section_views(
                 family: SectionIconType::of(view.kind),
                 parts,
                 card: live_card.clone(),
+                price,
             })
         });
     for (entity, mut shown) in &mut q_refund {
@@ -1481,7 +1502,7 @@ fn spawn_refund(
                         items.design(item),
                         (items, recipes),
                         icons,
-                        &ItemPriceType::Reference,
+                        &refund.price,
                         (count, RecipeTallyType::Count),
                     )
                 })
@@ -1499,7 +1520,7 @@ fn repair_card_view(
         Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
         Option<CardPlanner>,
     )>,
-    icons: &InterfaceIcons,
+    (icons, price): (&InterfaceIcons, ItemPriceType),
 ) -> RepairCardView {
     let stock = holds
         .p0()
@@ -1538,6 +1559,7 @@ fn repair_card_view(
         covered: need <= stock,
         craft: craft_rows,
         card: None,
+        price,
     }
 }
 
@@ -1666,7 +1688,7 @@ fn repair_card_spec(
     icons: &InterfaceIcons,
 ) -> RecipePlanStep {
     let per_plate = craft_time_text(f64::from(PLATE_REPAIR_SECS));
-    let plate_card = catalog_item_card(plate, items, recipes, icons, &ItemPriceType::Reference);
+    let plate_card = catalog_item_card(plate, items, recipes, icons, &card.price);
     RecipePlanStep {
         needs: vec![recipe_ingredient(plate_card, card.need, card.tally, true)],
         credit: None,

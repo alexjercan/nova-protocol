@@ -352,7 +352,7 @@ pub(crate) fn update_production_view(
             items.design(recipe.output_item()),
             &icons,
             vec![authored_recipe(recipe, items, &icons)],
-            &ItemPriceType::Reference,
+            &ItemPriceType::Owned,
         ))
     };
     let armed_station = slot_buy.armed_in(InterfacePaneType::Production).cloned();

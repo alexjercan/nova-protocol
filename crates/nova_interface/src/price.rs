@@ -1,7 +1,9 @@
 //! The Price every item head shows and the unit price a transaction hover
-//! reads: what this view deals the item at, the reference that price comes
-//! from and the factor the trader applied; or the reference alone, said to
-//! be one, where no trade prices the item.
+//! reads: what this view deals the item at, then, for a trader's quote, the
+//! reference it comes from and the factor applied, `128 cr (120 cr + 6.85%)`.
+//! A trade at the reference, or a view where no trade prices the item, reads
+//! the reference figure alone. An owned station or ship deals in nothing,
+//! so a view there shows no Price.
 //!
 //! The figures come from the quote owners and are never recomputed here: a
 //! generated trader's [`PriceQuote`] ([`price`](nova_gameplay::prelude::price))
@@ -16,9 +18,10 @@ use crate::craft::change_text;
 /// What a view prices an item at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum ItemPriceType {
-    /// No trade prices the item here: the authored reference, said to be
-    /// one.
+    /// No trade prices the item here: the authored reference.
     Reference,
+    /// The player's own station or ship, which trades nothing: no Price.
+    Owned,
     /// A trade at the authored reference: an authored trader, or a Place or
     /// a Rebuild buying the parts the station holds.
     AtReference(ItemTradeType),
@@ -69,63 +72,77 @@ fn trade_word(trade: ItemTradeType) -> &'static str {
 
 impl ItemPriceType {
     /// The credits of one lot this view deals `reference`'s item at; the bid
-    /// where no trade prices it, as the reference figure.
-    fn lot_cr(&self, reference: ItemPrice) -> u32 {
+    /// where no trade prices it, as the reference figure. `None` where an
+    /// owned station or ship holds it.
+    fn lot_cr(&self, reference: ItemPrice) -> Option<u32> {
         match self {
-            Self::Reference => reference.bid_cr,
-            Self::AtReference(trade) => side_cr(reference, *trade),
-            Self::Quoted(trade, quote) => side_cr(quote.price, *trade),
+            Self::Reference => Some(reference.bid_cr),
+            Self::Owned => None,
+            Self::AtReference(trade) => Some(side_cr(reference, *trade)),
+            Self::Quoted(trade, quote) => Some(side_cr(quote.price, *trade)),
         }
     }
 
-    /// The dim words after the price: `(reference)`, or the reference of the
-    /// same side and the factor the trader applied, `(ref 93 cr, +12.6%)`.
+    /// The dim words after a quote: the reference of the same side and the
+    /// signed factor the trader applied, `(120 cr + 6.85%)`. Empty for a
+    /// price at the reference.
     fn note(&self, reference: ItemPrice) -> String {
-        match self {
-            Self::Reference | Self::AtReference(_) => "(reference)".to_string(),
-            Self::Quoted(trade, quote) => format!(
-                "(ref {}, {})",
-                lot_line(side_cr(reference, *trade), reference.lot),
-                change_text(f64::from(side_factor(quote.total, *trade)))
-            ),
-        }
+        let Self::Quoted(trade, quote) = self else {
+            return String::new();
+        };
+        let change = change_text(f64::from(side_factor(quote.total, *trade)));
+        let (sign, size) = match change.chars().next() {
+            Some(sign @ ('+' | '−')) => (sign, &change[sign.len_utf8()..]),
+            _ => ('+', change.as_str()),
+        };
+        format!(
+            "({} {sign} {size})",
+            lot_line(side_cr(reference, *trade), reference.lot)
+        )
     }
 }
 
 /// The credits of one lot `design` is dealt at under `price`, and the lot;
-/// `None` for a craft-only item.
+/// `None` for a craft-only item or an owned holder.
 pub(crate) fn lot_price(design: &ItemDesign, price: &ItemPriceType) -> Option<(u32, u32)> {
     let reference = design.reference_price()?;
-    Some((price.lot_cr(reference), reference.lot))
+    Some((price.lot_cr(reference)?, reference.lot))
 }
 
 /// The Price fact of `design` in a view that prices it at `price`, its
-/// calculation on hover. A craft-only item has no price and says so.
-pub(crate) fn price_fact(design: &ItemDesign, price: &ItemPriceType) -> ItemFact {
+/// calculation on hover. A craft-only item has no price and says so. `None`
+/// where an owned station or ship holds it: no trade sets a price there.
+pub(crate) fn price_fact(design: &ItemDesign, price: &ItemPriceType) -> Option<ItemFact> {
+    if *price == ItemPriceType::Owned {
+        return None;
+    }
     let Some(reference) = design.reference_price() else {
-        return ItemFact::new("Price", "None", "")
-            .note("(craft only)")
-            .tip(TooltipSheet::note(
+        return Some(ItemFact::new("Price", "None", "").note("(craft only)").tip(
+            TooltipSheet::note(
                 "Price",
                 "No market trades this item; only a craft makes it.",
-            ));
+            ),
+        ));
     };
-    let (value, unit) = lot_text(price.lot_cr(reference), reference.lot);
-    ItemFact::new("Price", value, unit)
-        .credit()
-        .note(price.note(reference))
-        .tip(price_sheet(reference, price))
+    let (value, unit) = lot_text(price.lot_cr(reference)?, reference.lot);
+    Some(
+        ItemFact::new("Price", value, unit)
+            .credit()
+            .note(price.note(reference))
+            .tip(price_sheet(reference, price)),
+    )
 }
 
 /// The unit price row of a transaction hover, as the Price fact reads it:
-/// the credits of one lot and the note. `None` for a craft-only item.
+/// the credits of one lot and the quote note. `None` for a craft-only item
+/// or an owned holder.
 pub(crate) fn unit_price_row(
     label: impl Into<String>,
     design: &ItemDesign,
     price: &ItemPriceType,
 ) -> Option<TooltipRow> {
     let reference = design.reference_price()?;
-    let (value, unit) = lot_text(price.lot_cr(reference), reference.lot);
+    let (value, unit) = lot_text(price.lot_cr(reference)?, reference.lot);
     Some(TooltipRow {
         label: label.into(),
         value,
@@ -145,6 +162,7 @@ fn price_sheet(reference: ItemPrice, price: &ItemPriceType) -> TooltipSheet {
         format!("per {} units", cr_digits(reference.lot.into()))
     };
     match price {
+        ItemPriceType::Owned => unreachable!("price_fact shows no Price for an owned holder"),
         ItemPriceType::Reference => TooltipSheet {
             title: "Price".to_string(),
             about: format!(

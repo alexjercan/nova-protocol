@@ -357,13 +357,15 @@ pub(crate) struct CraftSite {
 }
 
 impl CraftSite {
-    /// What a Craft here buys `item` at, or its reference where the docked
-    /// market does not sell it.
+    /// What a Craft here buys `item` at; no price at an owned station, which
+    /// trades nothing, and the reference where the docked market does not
+    /// sell it.
     pub(crate) fn price(&self, item: &ItemDesignId) -> ItemPriceType {
-        self.prices
-            .get(item)
-            .copied()
-            .unwrap_or(ItemPriceType::Reference)
+        match self.prices.get(item) {
+            Some(price) => *price,
+            None if self.owned() => ItemPriceType::Owned,
+            None => ItemPriceType::Reference,
+        }
     }
 
     /// The player owns the docked station, which takes no fee

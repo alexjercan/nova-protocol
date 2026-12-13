@@ -267,7 +267,7 @@ impl InventoryShips<'_, '_> {
 
     /// What the docked partner deals `item` at for `trade`: its quote while
     /// it trades by a market, the reference at a trader with none, and the
-    /// reference alone, as such, while it does not deal in the item.
+    /// reference while it does not deal in the item.
     pub(crate) fn item_price(
         &self,
         pair: InventoryPair,

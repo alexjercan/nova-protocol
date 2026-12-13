@@ -190,7 +190,7 @@ fn spawn_recipe(
                             items,
                             Some(recipes),
                             icons,
-                            &ItemPriceType::Reference,
+                            &ItemPriceType::Owned,
                         ),
                         need.need,
                         tally,

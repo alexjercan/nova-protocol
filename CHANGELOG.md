@@ -179,7 +179,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Low-ammo warning: when cargo has under one magazine of an ammo item, a notice (`PDC ROUND LOW: 400`, then `PDC ROUND DRY`) and one cue play; the weapon gauge flashes once at LOW.
 - Inventory details and hovers share item facts and original batches. Craft shows one live recipe, Quantity, totals and a CRAFTING PLAN. A refused move shows the room or balance in red.
 - Inventory: Total weight, Total cost or income and Craft's Total time and Total cost hover their calculation; Weight and Price hover what they mean. Long names end in ... and hover whole.
-- Price shows what an item is dealt at here, then the reference and the trader's change, as `93 cr (ref 89 cr, +4.5%)`, or `(reference)`; it hovers its factors. Total cost hovers use it.
+- Price shows what an item is dealt at here, with a quote's reference and change, `128 cr (120 cr + 6.85%)`; it hovers its factors. An owned station shows none. Total cost hovers use it.
 - Every recipe item, purchase, refund and section hovers its card. A unit the plan buys reads amber, `0/1`; a craft that cannot run shows red counts and no CRAFTING PLAN.
 - Inventory: one pick and one filter across your ship, Target and Craft, each list sorted by name. A double click moves 1 by the row's verb, Shift+click the most; a recipe queues 1 batch or the most.
 - Inventory: the Target head shows the shown list's balance, if it has one, and its mass and capacity on a meter: a market, wreck, storage, own ship or owned station read away.

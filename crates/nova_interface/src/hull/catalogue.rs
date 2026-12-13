@@ -289,7 +289,7 @@ pub(crate) struct PartRow {
     /// part.
     pub(crate) payment: Option<RecipePayment>,
     /// What Place deals a part at: the reference ask a public station sells
-    /// it for, or the reference alone where an owned station gives it.
+    /// it for, or no price where an owned station gives it.
     pub(crate) part_price: ItemPriceType,
 }
 
@@ -354,7 +354,7 @@ pub(crate) fn part_row(
         short: price_cr.is_some_and(|price| price > u64::from(own_cr)),
         status,
         part_price: if owned {
-            ItemPriceType::Reference
+            ItemPriceType::Owned
         } else {
             ItemPriceType::AtReference(ItemTradeType::Buy)
         },
@@ -1418,7 +1418,9 @@ fn spawn_part_plan(
                 icons,
                 &row.part_price,
             );
-            recipe_ingredient(card, *need, tally, true)
+            // The Status fact and the amber count say how Place sources a
+            // part; its hover is the item alone.
+            recipe_ingredient(card, *need, tally, false)
         })
         .collect();
     area.spawn(recipe_plan(

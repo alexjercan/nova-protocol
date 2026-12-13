@@ -1550,7 +1550,7 @@ fn a_filter_changes_the_rows_and_a_row_hovers_its_figures() {
             price.unit.as_str(),
             price.note.as_str()
         ),
-        (ask.to_string().as_str(), "cr", "(reference)")
+        (ask.to_string().as_str(), "cr", "")
     );
 
     click_named(&mut rig, &format!("{INVENTORY_FILTER_PREFIX}Food"));
@@ -1887,15 +1887,15 @@ fn the_hold_tally_sums_each_category_in_filter_order() {
 }
 
 /// With no trader quoting it, the Price reads one lot at the reference bid
-/// and says it is the reference, a price of 0 as `0 cr`, and a craft-only
-/// item as no price at all.
+/// alone, a price of 0 as `0 cr`, and a craft-only item as no price at all.
 #[test]
 fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
     use crate::price::{price_fact, ItemPriceType};
 
     let items = test_items();
     let read = |design: &ItemDesign| {
-        let fact = price_fact(design, &ItemPriceType::Reference);
+        let fact = price_fact(design, &ItemPriceType::Reference)
+            .expect("a view off an owned station shows Price");
         assert_eq!(fact.label, "Price");
         [fact.value, fact.unit, fact.note]
             .into_iter()
@@ -1904,17 +1904,17 @@ fn the_price_tells_a_craft_only_item_from_a_price_of_zero() {
             .join(" ")
     };
     let rounds = items.design(&ItemDesignId::from(ItemRoleType::PdcRound));
-    assert_eq!(read(rounds), "7 cr / 100 (reference)");
+    assert_eq!(read(rounds), "7 cr / 100");
     let mut plate = items
         .design(&ItemDesignId::from(ItemRoleType::HullPlate))
         .clone();
-    assert_eq!(read(&plate), "30 cr (reference)");
+    assert_eq!(read(&plate), "30 cr");
     plate.market = ItemMarketType::Traded {
         lot: 1,
         ask_cr: 40,
         bid_cr: 0,
     };
-    assert_eq!(read(&plate), "0 cr (reference)");
+    assert_eq!(read(&plate), "0 cr");
     let pack = items.design(&ItemDesignId::from("ResearchPack"));
     assert_eq!(read(pack), "None (craft only)");
 }

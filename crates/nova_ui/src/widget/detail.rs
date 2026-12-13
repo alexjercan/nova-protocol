@@ -109,7 +109,7 @@ pub struct ItemFact {
     pub value: String,
     /// The unit after the figure; empty for the figure alone.
     pub unit: String,
-    /// The dim words after the unit, such as `(ref 93 cr, +12.6%)`; empty
+    /// The dim words after the unit, such as `(120 cr + 6.85%)`; empty
     /// for none.
     pub note: String,
     /// A credit figure: figure and unit both read in the value ink.

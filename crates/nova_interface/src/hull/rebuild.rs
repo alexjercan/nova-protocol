@@ -314,6 +314,16 @@ impl StationSite<'_, '_> {
         Some((site, offers, builds))
     }
 
+    /// Whether the controlled hull's `kind` site is a station the player
+    /// owns. Reads no sections, so a view can ask every frame.
+    pub(crate) fn owned(&self, kind: StationSiteType) -> bool {
+        self.player
+            .single()
+            .ok()
+            .and_then(|(player, _, docked, ..)| self.site(player, docked, kind))
+            .is_some_and(|(site, ..)| self.stations.get(site).is_ok_and(|(_, _, _, owned)| owned))
+    }
+
     /// Whether the `kind` gate holds: the controlled hull has a design and
     /// its `kind` site is a living station that offers the service. Reads
     /// no sections, so a list can ask every frame.
