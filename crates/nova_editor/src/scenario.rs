@@ -53,7 +53,7 @@ use crate::{
         WARN_LOCK_SOUND,
     },
     project::{ids::design_id, ModProject},
-    station::{station_design_id, StationCatalogs},
+    station::{self, station_design_id, StationCatalogs, StationStock},
 };
 
 /// What the open document calls its own range.
@@ -268,13 +268,16 @@ pub(crate) fn setup_scenario(
             scenarios.as_deref_mut(),
         );
     }
-    let scenario = assets.resolved(sandbox_scenario(
-        &world_settings(&context, &q_settings),
-        world_objects(&context, &q_objects, sections.as_deref()),
-        &fleet,
-        world_script(&context, &script),
-        &targeting,
-    ));
+    let scenario = assets.resolved(catalogs.with_stock(|stock| {
+        sandbox_scenario(
+            &world_settings(&context, &q_settings),
+            world_objects(&context, &q_objects, sections.as_deref()),
+            &fleet,
+            world_script(&context, &script),
+            &targeting,
+            stock,
+        )
+    }));
 
     // The station designs the range spawns by id, registered for the life of
     // this Play session as the range itself is below. A design the station
@@ -524,7 +527,7 @@ pub(crate) fn lower_fleet(
 /// One lowered ship as the scenario wants it: a flat section list, the input
 /// mapping keyed by those sections' STABLE ids, the skin choice and where
 /// on the range it spawns.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct LoweredShip {
     /// The SHIP NODE's id, which is also the prototype id a save writes this
     /// design under. Empty only for the placeholder hull a document with no
@@ -671,13 +674,14 @@ pub(crate) fn range_scenario(
     fleet: &LoweredFleet,
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
+    stock: StationStock<'_>,
 ) -> ScenarioConfig {
     ScenarioConfig {
         description: settings.description.clone(),
         skybox_brightness: settings.skybox_brightness,
         events: range_events(
             range,
-            sandbox_objects(world, fleet, range, &script, targeting),
+            sandbox_objects(world, fleet, range, &script, targeting, stock),
             script,
         ),
         ..ScenarioConfig::new(
@@ -813,8 +817,9 @@ pub(crate) fn sandbox_scenario(
     fleet: &LoweredFleet,
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
+    stock: StationStock<'_>,
 ) -> ScenarioConfig {
-    range_scenario(settings, sandbox(), world, fleet, script, targeting)
+    range_scenario(settings, sandbox(), world, fleet, script, targeting, stock)
 }
 
 /// Everything the range spawns on start: the world's own objects, then the
@@ -834,6 +839,7 @@ fn sandbox_objects(
     range: Range,
     script: &[ScenarioEventConfig],
     targeting: &TargetingSettings,
+    stock: StationStock<'_>,
 ) -> Vec<ScenarioObjectConfig> {
     let Range { form, flight, .. } = range;
     // A file's player spawn may stand as authored, with no ship node behind it.
@@ -859,7 +865,7 @@ fn sandbox_objects(
             .standing
             .iter()
             .filter(|ship| !flight || !ship.sections.is_empty())
-            .map(|ship| standing_spawn(ship, form)),
+            .map(|ship| standing_spawn(ship, form, stock)),
     );
 
     objects
@@ -888,19 +894,27 @@ fn is_player_spawn(object: &ScenarioObjectConfig) -> bool {
     )
 }
 
-/// The spawn a lowered ship writes.
-pub(crate) fn spawn_of(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
+/// The spawn a lowered ship writes. `stock` cuts a station spawn's goods.
+pub(crate) fn spawn_of(
+    ship: &LoweredShip,
+    form: HullForm,
+    stock: StationStock<'_>,
+) -> ScenarioObjectConfig {
     if ship.driver == ShipDriver::Player {
         player_ship(ship, form)
     } else {
-        standing_spawn(ship, form)
+        standing_spawn(ship, form, stock)
     }
 }
 
 /// The spawn of a ship nobody flies.
-fn standing_spawn(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
+fn standing_spawn(
+    ship: &LoweredShip,
+    form: HullForm,
+    stock: StationStock<'_>,
+) -> ScenarioObjectConfig {
     if ship.station {
-        standing_station(ship, form)
+        standing_station(ship, form, stock)
     } else {
         standing_ship(ship, form)
     }
@@ -1248,8 +1262,13 @@ fn standing_ship(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
 ///
 /// The side is the node's own, or Neutral where it states none - the side an
 /// AI ship the builder adds stands on. No driver makes it a dead station; the
-/// station spawn picks its own AI for a living one. It starts at rest.
-fn standing_station(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig {
+/// station spawn picks its own AI for a living one. It starts at rest, at
+/// the sandbox advancement and credits, with the goods `stock` cuts to its hold.
+fn standing_station(
+    ship: &LoweredShip,
+    form: HullForm,
+    stock: StationStock<'_>,
+) -> ScenarioObjectConfig {
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: ship.id.clone(),
@@ -1260,6 +1279,9 @@ fn standing_station(ship: &LoweredShip, form: HullForm) -> ScenarioObjectConfig 
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
             design: StationDesignSource::Prototype(station_design_id(ship, form)),
+            advancement: station::ADVANCEMENT,
+            inventory: stock.of(ship),
+            credits: station::CREDITS,
             allegiance: ship.allegiance.unwrap_or(Allegiance::Neutral),
             derelict: ship.driver == ShipDriver::Adrift,
             initial_velocity: MetersPerSecond3::ZERO,
@@ -1678,7 +1700,7 @@ mod tests {
     const RANGE_ORIGIN: Vec3 = Vec3::ZERO;
 
     use bevy::ecs::system::RunSystemOnce;
-    use nova_gameplay::prelude::{GravitySettings, GravityWell};
+    use nova_gameplay::prelude::{GameItems, GravitySettings, GravityWell};
 
     use super::*;
     use crate::{
@@ -1690,6 +1712,19 @@ mod tests {
     /// nothing in the game overrides). A body authored past this is simply not
     /// drawn until the player closes on it, so the whole range stays inside it.
     const CAMERA_FAR: f32 = 1000.0;
+
+    static NO_SECTIONS: std::sync::LazyLock<GameSections> =
+        std::sync::LazyLock::new(GameSections::default);
+    static NO_ITEMS: std::sync::LazyLock<GameItems> = std::sync::LazyLock::new(GameItems::default);
+
+    /// Station spawn stock against no catalogs: these ranges place no
+    /// station, so the cut is never asked.
+    fn no_stock() -> StationStock<'static> {
+        StationStock {
+            sections: &NO_SECTIONS,
+            items: &NO_ITEMS,
+        }
+    }
 
     /// A file's player spawn may stand as authored, with no ship node. Play
     /// flies it: a placeholder beside it would be a second `player`.
@@ -1707,6 +1742,7 @@ mod tests {
             sandbox(),
             &[],
             &TargetingSettings::default(),
+            no_stock(),
         );
 
         assert_eq!(objects.iter().filter(|o| is_player_spawn(o)).count(), 1);
@@ -1736,6 +1772,7 @@ mod tests {
             sandbox(),
             &[],
             &TargetingSettings::default(),
+            no_stock(),
         )
     }
 
@@ -1848,6 +1885,7 @@ mod tests {
                     },
                     &[],
                     &TargetingSettings::default(),
+                    no_stock(),
                 ),
             ),
             (
@@ -1861,6 +1899,7 @@ mod tests {
                     },
                     &[],
                     &TargetingSettings::default(),
+                    no_stock(),
                 ),
             ),
         ];
@@ -1913,6 +1952,7 @@ mod tests {
                         sandbox(),
                         &[],
                         &TargetingSettings::default(),
+                        no_stock(),
                     )
                 },
             )
@@ -2509,6 +2549,7 @@ mod tests {
             sandbox(),
             &[],
             &TargetingSettings::default(),
+            no_stock(),
         );
         let escort = find(&objects, "ship_2");
         assert_eq!(
@@ -2580,6 +2621,7 @@ mod tests {
             sandbox(),
             &[],
             &TargetingSettings::default(),
+            no_stock(),
         );
         assert_eq!(
             find(&objects, PLAYER_ID).base.rotation,

@@ -4674,6 +4674,9 @@ mod tests {
             ScenarioObjectKind::Station(StationConfig {
                 market: None,
                 design: StationDesignSource::Prototype("depot".into()),
+                advancement: 0.0,
+                inventory: default(),
+                credits: 0,
                 allegiance: nova_gameplay::prelude::Allegiance::Neutral,
                 derelict: false,
                 initial_velocity: velocity,
@@ -6249,6 +6252,9 @@ mod tests {
                         kind: ScenarioObjectKind::Station(StationConfig {
                             market: None,
                             design: StationDesignSource::Prototype("depot".into()),
+                            advancement: 0.0,
+                            inventory: default(),
+                            credits: 0,
                             allegiance: nova_gameplay::prelude::Allegiance::Neutral,
                             derelict: false,
                             initial_velocity: MetersPerSecond3::ZERO,

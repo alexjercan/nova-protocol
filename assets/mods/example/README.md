@@ -54,10 +54,11 @@ binary assets it ships).
   from the event payload, and the mark follows the body through its sector's
   retire and thaw.
 - **A station** - `example_outpost` is a `Station`: a hull that never flies
-  (a collar, a bridge, four of this mod's plates, no thruster), the stock its
-  cargo opens with and the credits it trades with, all under `design`. A
-  scenario spawns it with
-  `kind: Station((design: Prototype("example_outpost"), ..))`.
+  (a collar, a bridge, four of this mod's plates, no thruster) and the
+  research it holds, under `design`. A scenario spawns it with
+  `kind: Station((design: Prototype("example_outpost"), ..))`, and the spawn
+  states its advancement, the stock its cargo opens with and the credits it
+  trades with.
 - **A start role** - `example_surveyor` is a `StartRole`: a row in the New
   Game wizard that starts the player in the base `light_freighter` with a kit
   of credits, this mod's survey cores and rations, and whose `goal` is two

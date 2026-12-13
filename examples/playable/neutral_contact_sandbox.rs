@@ -206,19 +206,20 @@ fn sandbox(world: &World) -> ScenarioConfig {
         allegiance: Some(Allegiance::Neutral),
         ..raider
     };
+    let (_, generated) = generated_station_design(
+        world.resource::<LoadedSectionPacks>(),
+        world.resource::<GameResearchTree>(),
+        world.resource::<GameItems>(),
+        StationArchetypeType::Ring,
+        STATION_ADVANCEMENT,
+        STATION_SEED,
+    );
     let station = StationConfig {
         market: None,
-        design: StationDesignSource::Inline(
-            generated_station_design(
-                world.resource::<LoadedSectionPacks>(),
-                world.resource::<GameResearchTree>(),
-                world.resource::<GameItems>(),
-                StationArchetypeType::Ring,
-                STATION_ADVANCEMENT,
-                STATION_SEED,
-            )
-            .1,
-        ),
+        design: StationDesignSource::Inline(generated.design),
+        advancement: generated.advancement,
+        inventory: generated.inventory,
+        credits: generated.credits,
         allegiance: Allegiance::Neutral,
         derelict: false,
         initial_velocity: MetersPerSecond3::ZERO,

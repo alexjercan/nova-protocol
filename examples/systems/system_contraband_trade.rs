@@ -35,6 +35,8 @@
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the refused Sell
 //! form as `contraband-trade-refusal.png`.
 
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
@@ -125,6 +127,9 @@ fn station_void(game_assets: &GameAssets) -> ScenarioConfig {
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,

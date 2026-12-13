@@ -128,12 +128,13 @@ scenario frontier/belt_convoy {
     let ScenarioObjectKind::Station(station) = &station.kind else {
         panic!("expected station")
     };
-    let StationDesignSource::Inline(station) = &station.design else {
-        panic!("expected stocked station")
-    };
+    assert!(matches!(station.design, StationDesignSource::Inline(_)));
     assert_eq!(station.credits, 250);
     let plate = ItemDesignId::from("base/iron_plate");
-    assert_eq!(station.stock.stacks().collect::<Vec<_>>(), [(&plate, 4)]);
+    assert_eq!(
+        station.inventory.stacks().collect::<Vec<_>>(),
+        [(&plate, 4)]
+    );
 }
 
 #[test]

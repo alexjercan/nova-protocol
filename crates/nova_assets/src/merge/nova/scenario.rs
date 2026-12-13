@@ -258,16 +258,21 @@ fn action(
                 .design
                 .clone();
             design.hull.presentation.style = Some(style_id(world, &args)?);
-            let (hold, table) = stock(cargo, scenario, &args, design.advancement)?;
-            (design.stock, design.credits) = hold;
+            // `spawn_station` names no advancement: an authored station
+            // stands at the bottom of the advancement range.
+            let advancement = 0.0;
+            let ((inventory, credits), table) = stock(cargo, scenario, &args, advancement)?;
             let market = table.map(|table| {
-                AuthoredStationMarket(table.station_targets(&cargo.constants, design.advancement))
+                AuthoredStationMarket(table.station_targets(&cargo.constants, advancement))
             });
             (
                 args,
                 ScenarioObjectKind::Station(StationConfig {
                     market,
                     design: StationDesignSource::Inline(design),
+                    advancement,
+                    inventory,
+                    credits,
                     allegiance: Allegiance::Neutral,
                     derelict: false,
                     initial_velocity: default(),

@@ -221,23 +221,29 @@ pub fn plugin(app: &mut App) {
     );
 }
 
-/// The waystation with `stock` in its hold and `credits`.
-fn waystation(stations: &GameStationDesigns, stock: &[(&str, u32)], credits: u32) -> StationDesign {
-    let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("ships stations void: the base waystation is in the catalog")
-        .design
-        .clone();
-    design.stock = station_void::stock(stock);
-    design.credits = credits;
-    design
+/// The shipped waystation with `stock` in its hold and `credits`.
+fn waystation(
+    id: &str,
+    name: &str,
+    at: Meters3,
+    stock: &[(&str, u32)],
+    credits: u32,
+) -> ScenarioObjectConfig {
+    station_void::station(
+        id,
+        name,
+        at,
+        StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+        station_void::waystation_spawn::ADVANCEMENT,
+        station_void::stock(stock),
+        credits,
+    )
 }
 
 fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     ships: Res<GameShipDesigns>,
-    stations: Res<GameStationDesigns>,
     cast: Res<Cast>,
     extras: Option<Res<VoidExtras>>,
 ) {
@@ -258,18 +264,8 @@ fn load_the_void(
     };
     let worker = |id: &str, name: &str, at: Meters3| worker_of(id, name, at, WORKER_HULL);
     let mut objects = vec![
-        station_void::station(
-            SHOP_ID,
-            "SHOP",
-            SHOP_AT,
-            StationDesignSource::Inline(waystation(&stations, &SHOP_STOCK, SHOP_CREDITS)),
-        ),
-        station_void::station(
-            HOME_ID,
-            "HOME",
-            HOME_AT,
-            StationDesignSource::Inline(waystation(&stations, &HOME_STOCK, HOME_CREDITS)),
-        ),
+        waystation(SHOP_ID, "SHOP", SHOP_AT, &SHOP_STOCK, SHOP_CREDITS),
+        waystation(HOME_ID, "HOME", HOME_AT, &HOME_STOCK, HOME_CREDITS),
         worker(SHOP_WORKER_ID, "Shop Hauler", SHOP_WORKER_AT),
         worker(HOME_WORKER_IDS[0], "Home Hauler", HOME_WORKER_AT[0]),
         worker(HOME_WORKER_IDS[1], "Home Lighter", HOME_WORKER_AT[1]),
@@ -288,11 +284,12 @@ fn load_the_void(
     let mut lit = vec![(SHOP_AT, 1.0), (HOME_AT, 1.0)];
     if cast.full {
         objects.extend([
-            station_void::station(
+            waystation(
                 OUTPOST_ID,
                 "OUTPOST",
                 OUTPOST_AT,
-                StationDesignSource::Inline(waystation(&stations, &OUTPOST_STOCK, OUTPOST_CREDITS)),
+                &OUTPOST_STOCK,
+                OUTPOST_CREDITS,
             ),
             worker(OUTPOST_WORKER_ID, "Outpost Picket", OUTPOST_WORKER_AT),
             worker_of(

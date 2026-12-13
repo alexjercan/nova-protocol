@@ -449,8 +449,8 @@ impl SectorDescription {
                 station.condition_label(),
                 station.civilization,
                 spawn.allegiance,
-                design.stock.stacks().collect::<Vec<_>>(),
-                design.credits,
+                spawn.inventory.stacks().collect::<Vec<_>>(),
+                spawn.credits,
                 design.hull.presentation,
             ));
             canonical_sections(&mut out, &design.hull);

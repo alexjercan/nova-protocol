@@ -47,6 +47,8 @@
 
 #[path = "../screenshots/shared/kit.rs"]
 mod kit;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use std::collections::BTreeMap;
 #[cfg(feature = "debug")]
@@ -161,38 +163,23 @@ fn count_idle_notices(mut posted: MessageReader<HudNotice>, mut seen: ResMut<Idl
         }));
 }
 
-fn setup_range(
-    mut commands: Commands,
-    game_assets: Res<GameAssets>,
-    ships: Res<GameShipDesigns>,
-    stations: Res<GameStationDesigns>,
-) {
-    commands.trigger(LoadScenario(ledger_range(&game_assets, &ships, &stations)));
+fn setup_range(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
+    commands.trigger(LoadScenario(ledger_range(&game_assets, &ships)));
 }
 
-/// The waystation design with `stock` in its hold and `credits`.
-fn waystation(stations: &GameStationDesigns, stock: &[(&str, u32)], credits: u32) -> StationDesign {
-    let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("station ledger fee: the base waystation is in the catalog")
-        .design
-        .clone();
-    design.stock = ShipInventoryStock::new(
+/// A waystation hold of `stock`.
+fn waystation_stock(stock: &[(&str, u32)]) -> ShipInventoryStock {
+    ShipInventoryStock::new(
         stock
             .iter()
             .map(|(item, count)| (ItemDesignId::from(*item), *count)),
-    );
-    design.credits = credits;
-    design
+    )
 }
 
 /// The void: home, the market, the trader and the player.
-fn ledger_range(
-    game_assets: &GameAssets,
-    ships: &GameShipDesigns,
-    stations: &GameStationDesigns,
-) -> ScenarioConfig {
-    let station = |id: &str, name: &str, at: Meters3, design: StationDesign| {
+fn ledger_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioConfig {
+    // The shipped waystation, at its advancement, with `inventory` and `credits`.
+    let station = |id: &str, name: &str, at: Meters3, inventory, credits| {
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: id.to_string(),
@@ -202,7 +189,10 @@ fn ledger_range(
             },
             kind: ScenarioObjectKind::Station(StationConfig {
                 market: None,
-                design: StationDesignSource::Inline(design),
+                design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+                advancement: waystation::ADVANCEMENT,
+                inventory,
+                credits,
                 allegiance: Allegiance::Neutral,
                 derelict: false,
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -239,13 +229,15 @@ fn ledger_range(
                     HOME_ID,
                     "HOME",
                     HOME_AT,
-                    waystation(stations, &[(TRADE_ITEM, HOME_STOCK)], 0),
+                    waystation_stock(&[(TRADE_ITEM, HOME_STOCK)]),
+                    0,
                 ),
                 station(
                     MARKET_ID,
                     "MARKET",
                     MARKET_AT,
-                    waystation(stations, &[], MARKET_CREDITS),
+                    waystation_stock(&[]),
+                    MARKET_CREDITS,
                 ),
                 ship(
                     TRADER_ID,

@@ -1636,7 +1636,9 @@
     // A `Station` is a hull that never flies: a docking port, a flight
     // computer and plating, NO thruster (lint refuses one), authored once and
     // spawned by id with `kind: Station((design: Prototype("example_outpost"),
-    // ..))`. `design` holds the station, and every field is required.
+    // advancement: 0.0, inventory: {"example_survey_core": 4}, credits: 1000,
+    // ..))`. `design` holds the station's blueprint, and every field is
+    // required.
     // Every living station trades, stores, rebuilds, refits, crafts
     // recipes and posts jobs; a station has no `services` field, and
     // lint refuses one. `research` lists the research
@@ -1644,11 +1646,11 @@
     // `base/t1_core` among them, and every node a held one needs. The
     // sections those nodes open are what it rebuilds. The player places a
     // section by the player's own research, not the station's.
-    // `advancement`
-    // is in [0, 1]. Storage capacity is derived from the hull's Hull
-    // sections (100 kg per block by default). `stock` seeds the hull's
-    // own cargo (four plates here = 400 kg) and `credits` is what it trades
-    // with. The hull takes the same fields a `Ship` design does. This one is
+    // Storage capacity is derived from the hull's Hull sections (100 kg per
+    // block by default). Each spawn states its own `advancement`, in [0, 1],
+    // the `inventory` that seeds the hull's cargo (four plates hold 400 kg)
+    // and the `credits` it trades with; lint refuses a spawn whose stock
+    // overfills the hold. The hull takes the same fields a `Ship` design does. This one is
     // four of this mod's plates, a bridge on top and a collar off the -X flank,
     // built from base prototypes.
     Station((
@@ -1697,9 +1699,6 @@
                 ],
             ),
             research: ["base/t1_core"],
-            advancement: 0.0,
-            stock: {"example_survey_core": 4},
-            credits: 1000,
         ),
     )),
     // -- 10. START ROLE -----------------------------------------------------

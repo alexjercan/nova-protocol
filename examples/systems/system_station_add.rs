@@ -46,6 +46,8 @@
 //! Add `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` to shoot the catalogue gallery
 //! as `station-add-offer.png` and the ghost as `station-add-ghost.png`.
 
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use bevy::prelude::*;
 use clap::Parser;
 use nova_gameplay::prelude::CivilizationId;
@@ -164,6 +166,9 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,

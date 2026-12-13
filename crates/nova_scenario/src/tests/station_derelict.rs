@@ -64,9 +64,6 @@ pub(super) fn design() -> StationDesign {
             ..default()
         },
         research: Vec::new(),
-        advancement: 0.0,
-        stock: ShipInventoryStock::default(),
-        credits: 100,
     }
 }
 
@@ -152,6 +149,9 @@ fn a_station_that_loses_its_last_turret_turns_into_a_dead_station() {
             &StationConfig {
                 market: None,
                 design: StationDesignSource::Inline(design()),
+                advancement: 0.0,
+                inventory: ShipInventoryStock::default(),
+                credits: 100,
                 allegiance: Allegiance::Enemy,
                 derelict: false,
                 initial_velocity: MetersPerSecond3::ZERO,
@@ -281,6 +281,9 @@ fn a_station_spawned_dead_gets_its_post_on_the_first_tick_and_freezes_with_it() 
             &StationConfig {
                 market: None,
                 design: StationDesignSource::Inline(design()),
+                advancement: 0.0,
+                inventory: ShipInventoryStock::default(),
+                credits: 100,
                 allegiance: Allegiance::Neutral,
                 derelict: true,
                 initial_velocity: MetersPerSecond3::ZERO,

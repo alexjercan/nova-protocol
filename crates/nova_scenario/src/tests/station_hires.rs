@@ -39,9 +39,6 @@ fn station_design() -> StationDesign {
             ..default()
         },
         research: Vec::new(),
-        advancement: 0.0,
-        stock: ShipInventoryStock::default(),
-        credits: 100,
     }
 }
 
@@ -127,6 +124,9 @@ fn stage(app: &mut App) -> Stage {
             &StationConfig {
                 market: None,
                 design: StationDesignSource::Inline(station_design()),
+                advancement: 0.0,
+                inventory: ShipInventoryStock::default(),
+                credits: 100,
                 allegiance: Allegiance::Neutral,
                 derelict: false,
                 initial_velocity: MetersPerSecond3::ZERO,

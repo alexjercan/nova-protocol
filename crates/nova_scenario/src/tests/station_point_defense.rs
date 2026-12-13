@@ -36,6 +36,9 @@ fn station(app: &mut App, allegiance: Allegiance) -> (Entity, Entity) {
             &StationConfig {
                 market: None,
                 design: StationDesignSource::Inline(design()),
+                advancement: 0.0,
+                inventory: ShipInventoryStock::default(),
+                credits: 0,
                 allegiance,
                 derelict: false,
                 initial_velocity: MetersPerSecond3::ZERO,

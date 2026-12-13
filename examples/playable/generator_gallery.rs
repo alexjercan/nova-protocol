@@ -672,7 +672,7 @@ fn generate_row(
             &layout,
             &keeper,
         ) {
-            Ok(station) => station,
+            Ok(station) => station.design,
             Err(constraint) => {
                 failures.push(format!(
                     "{} station at advancement {advancement:.2}, seed {}: {constraint}",

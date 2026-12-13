@@ -51,6 +51,8 @@
 
 #[path = "shared/docking_pair.rs"]
 mod docking_pair;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use avian3d::prelude::{AngularVelocity, LinearVelocity, Position, Rotation};
 use bevy::{prelude::*, ui_widgets::Activate};
@@ -278,7 +280,7 @@ fn stage_the_docks(world: &mut World) {
                 .resource::<GameResearchTree>()
                 .sections(world.resource::<GameRecipes>(), &research.0),
         );
-        let advancement = StationAdvancement(waystation.design.advancement);
+        let advancement = StationAdvancement(waystation::ADVANCEMENT);
         world.entity_mut(depot).insert((
             StationMarker,
             research,

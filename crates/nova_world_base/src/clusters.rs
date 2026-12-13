@@ -96,7 +96,8 @@ use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSqu
 use nova_gameplay::prelude::{
     circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
     CivilizationId, ClusterType, Fnv32, GameCargoTables, GameItems, GravitySettings, GravityWell,
-    SeedStream, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
+    SeedStream, ShipInventoryStock, StationAssignment, StationWorkerType, TraderMarket,
+    WorkerRunType,
 };
 use nova_scenario::prelude::{
     asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
@@ -562,6 +563,12 @@ struct PlannedStation {
     allegiance: Allegiance,
     /// The pinned design it is built from, copied into its manifest entry.
     design: StationDesign,
+    /// Its keeper's advancement, copied into its spawn.
+    advancement: f32,
+    /// Its opening stock, copied into its spawn.
+    inventory: ShipInventoryStock,
+    /// Its opening credits, copied into its spawn.
+    credits: u32,
     /// Scarcity targets for a living station; `None` for a dead one.
     market: Option<TraderMarket>,
 }
@@ -1165,6 +1172,9 @@ impl SectorPlan {
                         spawn: StationConfig {
                             market: None,
                             design: StationDesignSource::Inline(station.design.clone()),
+                            advancement: station.advancement,
+                            inventory: station.inventory.clone(),
+                            credits: station.credits,
                             allegiance: station.allegiance,
                             derelict: station.dead,
                             initial_velocity,
@@ -2004,7 +2014,7 @@ fn plan_sector_with(
         {
             let station = claims.station(&civilization)?;
             let clearance = station.clearance;
-            let mut design = station.design.clone();
+            let design = station.design.clone();
             let Some(pose) = station_pose(&cluster, edge, clearance, input.seed) else {
                 unreachable!("a claimed node hosts a station: the claim checked its pose")
             };
@@ -2015,7 +2025,7 @@ fn plan_sector_with(
                 };
                 let id = sector_id(coord, &format!("{stem}_station"), 0);
                 let archetype = crate::station_layout::station_archetype(&civilization).label();
-                let (stock, credits, targets) = crate::layered::generated_cargo(
+                let (inventory, credits, targets) = crate::layered::generated_cargo(
                     cargo,
                     parts,
                     items,
@@ -2026,8 +2036,6 @@ fn plan_sector_with(
                     &design.hull,
                     false,
                 )?;
-                design.stock = stock;
-                design.credits = credits;
                 let market =
                     (!dead).then(|| trader_market(cluster.cluster_type, &civilization, targets));
                 let workers_at = (!dead).then(|| station_worker_distance(clearance));
@@ -2042,6 +2050,9 @@ fn plan_sector_with(
                         dead,
                         allegiance,
                         design,
+                        advancement: civilization.advancement,
+                        inventory,
+                        credits,
                         market,
                     })),
                     position: pose.position,
@@ -2953,7 +2964,7 @@ mod tests {
                         Some((
                             node,
                             station.civilization,
-                            station.design.advancement,
+                            station.advancement,
                             station_patrol_radius(station.clearance),
                             station_worker_distance(station.clearance),
                         ))

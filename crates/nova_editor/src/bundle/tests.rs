@@ -441,20 +441,23 @@ pub(crate) fn lower_as(world: &mut World, id: &'static str) -> Vec<Content> {
                     .into_iter()
                     .map(|(design, _)| design)
                     .collect();
-                document_content(
-                    &world_settings(&context, &q_settings),
-                    id,
-                    FileFacts::default(),
-                    world_objects(
-                        &context,
-                        &q_objects,
-                        Some(&crate::scenario::range_test_catalog()),
-                    ),
-                    &fleet,
-                    stations,
-                    world_script(&context, &script),
-                    &TargetingSettings::default(),
-                )
+                catalogs.with_stock(|stock| {
+                    document_content(
+                        &world_settings(&context, &q_settings),
+                        id,
+                        FileFacts::default(),
+                        world_objects(
+                            &context,
+                            &q_objects,
+                            Some(&crate::scenario::range_test_catalog()),
+                        ),
+                        &fleet,
+                        stations,
+                        world_script(&context, &script),
+                        &TargetingSettings::default(),
+                        stock,
+                    )
+                })
             },
         )
         .expect("the lowering runs")

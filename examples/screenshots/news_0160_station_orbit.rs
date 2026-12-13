@@ -367,7 +367,7 @@ fn station_start() -> Vec3 {
 fn orbit_stage(
     game_assets: &GameAssets,
     sections: &GameSections,
-    ring: StationDesign,
+    ring: GeneratedStation,
     contact: ShipDesign,
 ) -> ScenarioConfig {
     let planet = ScenarioObjectConfig {
@@ -395,7 +395,10 @@ fn orbit_stage(
         },
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
-            design: StationDesignSource::Inline(ring),
+            design: StationDesignSource::Inline(ring.design),
+            advancement: ring.advancement,
+            inventory: ring.inventory,
+            credits: ring.credits,
             allegiance: Allegiance::Player,
             derelict: false,
             initial_velocity,

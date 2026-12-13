@@ -233,9 +233,6 @@ pub fn project(world: &CompiledWorld) -> Result<Vec<ProjectedContent<'_>>, Proje
                     design: StationDesign {
                         hull,
                         research: research.clone(),
-                        advancement: 0.0,
-                        stock: default(),
-                        credits: 0,
                     },
                 }))
             })(),

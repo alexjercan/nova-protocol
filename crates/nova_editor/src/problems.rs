@@ -350,14 +350,17 @@ impl ProblemSources<'_, '_> {
             .as_deref()
             .and_then(|project| project.data.scenario(project.data.open_scenario()?))
             .map_or(&*EDITOR_WORLD, |held| &held.world);
-        let scenario = self.assets.resolved(range_scenario(
-            &world_settings(&self.context, &self.q_settings),
-            linted_range(world),
-            world_objects(&self.context, &self.q_objects, self.sections.as_deref()),
-            &fleet,
-            world_script(&self.context, &self.script),
-            &targeting,
-        ));
+        let scenario = self.assets.resolved(self.catalogs.with_stock(|stock| {
+            range_scenario(
+                &world_settings(&self.context, &self.q_settings),
+                linted_range(world),
+                world_objects(&self.context, &self.q_objects, self.sections.as_deref()),
+                &fleet,
+                world_script(&self.context, &self.script),
+                &targeting,
+                stock,
+            )
+        }));
         let ids: Vec<(String, Entity)> = self
             .q_named
             .iter()

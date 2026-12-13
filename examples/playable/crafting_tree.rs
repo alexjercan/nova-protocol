@@ -112,15 +112,14 @@ fn tree_plugin(app: &mut App) {
     );
 }
 
-/// The shipped waystation design at advancement 0, so T1, that holds only
-/// the research root.
+/// The shipped waystation design that holds only the research root. It
+/// spawns at advancement 0, so T1.
 fn depot(stations: &GameStationDesigns, tree: &GameResearchTree) -> StationDesign {
     let mut design = stations
         .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
         .expect("crafting_tree: the base waystation is in the catalog")
         .design
         .clone();
-    design.advancement = 0.0;
     design.research = vec![tree
         .starting_nodes()
         .next()
@@ -158,6 +157,9 @@ fn load_the_void(
                 T1_NAME,
                 T1_POSITION,
                 StationDesignSource::Inline(depot(&stations, &tree)),
+                0.0,
+                station_void::waystation_spawn::stock(),
+                station_void::waystation_spawn::CREDITS,
             ),
             station_void::waystation(T2_ID, T2_NAME, T2_POSITION),
             player,

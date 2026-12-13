@@ -134,16 +134,19 @@ fn lowered_items(
         .into_iter()
         .map(|(design, _)| design)
         .collect();
-    document_content(
-        &world_settings(&context, &q_settings),
-        &id,
-        file,
-        world,
-        &fleet,
-        stations,
-        world_script(&context, &script),
-        &targeting,
-    )
+    catalogs.with_stock(|stock| {
+        document_content(
+            &world_settings(&context, &q_settings),
+            &id,
+            file,
+            world,
+            &fleet,
+            stations,
+            world_script(&context, &script),
+            &targeting,
+            stock,
+        )
+    })
 }
 
 /// The beacons of `world` that state no signature and whose spawn in `held`

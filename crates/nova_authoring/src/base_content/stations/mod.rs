@@ -7,17 +7,11 @@
 //! drive. Generated worlds generate their own stations
 //! (`nova_world_base`'s `generate_station`).
 
-use nova_gameplay::prelude::{ResearchNodeDesignId, ShipInventoryStock};
+use nova_gameplay::prelude::ResearchNodeDesignId;
 use nova_scenario::prelude::{StationDesign, StationDesignPrototype};
 use nova_world_base::prelude::BLOCK_WAYSTATION_STATION_ID;
 
-use super::{
-    assets::BaseContentAssets,
-    items::{CIRCUIT, FRAME, MECHANISM, NOZZLE, PANEL},
-    research::T1_CORE,
-    ships,
-};
-use crate::base_content::items::{HULL_PLATE, MEDKIT, RATIONS, SALVAGED_PARTS};
+use super::{assets::BaseContentAssets, research::T1_CORE, ships};
 
 /// Research that opens the waystation's parts and item recipes.
 const WAYSTATION_RESEARCH: [&str; 12] = [
@@ -53,7 +47,7 @@ fn waystation(assets: &BaseContentAssets) -> StationDesignPrototype {
     }
 }
 
-/// The waystation's hull, known research, and repair and trade stock.
+/// The waystation's hull and known research. A spawn states its stock.
 fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
     StationDesign {
         hull: ships::waystation_hull(assets),
@@ -61,24 +55,6 @@ fn waystation_design(assets: &BaseContentAssets) -> StationDesign {
             .into_iter()
             .map(ResearchNodeDesignId::from)
             .collect(),
-        advancement: 0.25,
-        // Repair and rescue stock, the two trade goods and enough section
-        // parts to rebuild a PDC, a small drive, a controller and three
-        // light hull blocks: 80 kg of plates, 8 kg of medkits, 40 kg of
-        // food, 250 kg of salvage and 480 kg of section parts in a 1.7 t
-        // hold.
-        stock: ShipInventoryStock::new([
-            (HULL_PLATE.into(), 8),
-            (MEDKIT.into(), 4),
-            (RATIONS.into(), 20),
-            (SALVAGED_PARTS.into(), 10),
-            (PANEL.into(), 6),
-            (FRAME.into(), 5),
-            (MECHANISM.into(), 2),
-            (NOZZLE.into(), 1),
-            (CIRCUIT.into(), 2),
-        ]),
-        credits: 5_000,
         // Its one collar: no AI ship takes it, so the player always docks.
     }
 }

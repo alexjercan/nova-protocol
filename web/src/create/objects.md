@@ -645,20 +645,25 @@ it lives, point defense.
 | field | type | default | meaning |
 |---|---|---|---|
 | `design` | source | required | `Prototype("<id>")` names a [station design](../stations/) by id; an id no loaded content declares fails at lint and at load. `Inline((..))` carries the station's `design` fields whole, linted as a `Station` item |
+| `advancement` | number | required | the station's advancement, in [0, 1]. Its tier and credit refill read it: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](../stations/#craft)). A generated station takes its civilization's advancement |
+| `inventory` | stock | required | what the hull's own cargo opens with, in the [stock format](#inventory). It must fit the hull's cargo (100 kg per hull section) and list only priced items |
+| `credits` | whole number | required | the credits the station trades with at spawn |
 | `allegiance` | side | required | which side the station is on: `Player`, `Enemy` or `Neutral`. Player and Enemy stations fire on hostile sides; a Neutral station fires only back at a side that hit it |
 | `derelict` | bool | required | `true` spawns a dead station: its systems inactive, its cargo open to Take |
 | `initial_velocity` | 3-tuple | required | explicit initial motion in meters per second. It must define the station's post (see [How a station behaves](../stations/#how-a-station-behaves)): in a planet's or anchor's well the circular orbit speed on the tangent, `station_orbit_velocity`, within 5 percent; out of every well `(0.0, 0.0, 0.0)`. Anything else fails at lint and at load. The well must be up when the station spawns, in the same event or an earlier one: the lint checks the whole script and does not order triggers, so a station spawned before its planet passes the lint and fails at load |
 
-The cargo opens with the design's `stock` and the design's `credits`; the
-storage opens empty. A station takes no `controller`, `capabilities`,
-`inventory`, `lootable` or `credits` of its own: those are the design's, or
-fixed by what a station is.
+The cargo opens with the spawn's `inventory` and `credits`; the storage opens
+empty. A station takes no `controller`, `capabilities` or `lootable`: those
+are fixed by what a station is.
 
 ```ron
 SpawnScenarioObject((
     base: (id: "waystation", name: "WAYSTATION", position: (0.0, 0.0, -1500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
     kind: Station((
         design: Prototype("block_waystation"),
+        advancement: 0.25,
+        inventory: {"HullPlate": 8, "Rations": 20},
+        credits: 5000,
         allegiance: Neutral,
         derelict: false,
         initial_velocity: (0.0, 0.0, 0.0),

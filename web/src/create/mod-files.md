@@ -210,10 +210,7 @@ nineteen item kinds:
         id: "my_outpost",
         name: "My Outpost",
         about: "A collar, a bridge and a plate.",
-        hull: (sections: [], integrity: (collapse_threshold: Some(0.5))),
-        storage_cap_g: 50000,
-        stock: {},
-        credits: 500,
+        design: (hull: (sections: []), research: ["base/t1_core"]),
     )),
     StartRole((
         id: "my_courier",

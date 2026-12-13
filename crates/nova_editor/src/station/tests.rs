@@ -75,22 +75,14 @@ fn marked(parts: &[&str]) -> LoweredShip {
     }
 }
 
-/// A port, a computer and two plates make a station with the sandbox
-/// defaults: the waystation's cap and credits, the
-/// station collapse share, and the role goods cut to the 200 kg hold - eight
-/// plates and twenty rations fit whole, three of ten salvage crates fit the
-/// 80 kg left.
+/// A port, a computer and two plates make a station the lint takes, and its
+/// spawn opens with the role goods cut to the 200 kg hold: eight plates and
+/// twenty rations fit whole, three of ten salvage crates fit the 80 kg left.
 #[test]
 fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     let ship = marked(&[DOCK, BRIDGE, PLATE, PLATE]);
 
-    let design = station_design(
-        &ship,
-        HullForm::Inline,
-        &sections(),
-        &items(),
-        &GameResearchTree::default(),
-    );
+    let design = station_design(&ship, HullForm::Inline, &GameResearchTree::default());
 
     assert_eq!(design.id.as_str(), "editor_sandbox_ship_2");
     assert_eq!(
@@ -99,8 +91,6 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
             HullForm::Prototype {
                 scenario: "red.run"
             },
-            &sections(),
-            &items(),
             &GameResearchTree::default()
         )
         .id
@@ -109,13 +99,15 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
         "a save writes the design under its scenario and the node's own id"
     );
     assert_eq!(design.name, "Outpost");
-    assert_eq!(design.design.credits, CREDITS);
-    let stock: Vec<(String, u32)> = design
-        .design
-        .stock
-        .stacks()
-        .map(|(item, count)| (item.to_string(), count))
-        .collect();
+    let (sections, items) = (sections(), items());
+    let stock: Vec<(String, u32)> = StationStock {
+        sections: &sections,
+        items: &items,
+    }
+    .of(&ship)
+    .stacks()
+    .map(|(item, count)| (item.to_string(), count))
+    .collect();
     assert_eq!(
         stock,
         [
@@ -127,8 +119,8 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     assert!(
         station_faults(
             &design,
-            &sections(),
-            &items(),
+            &sections,
+            &items,
             &GameStyles::default(),
             &GameResearchTree::default()
         )
@@ -137,23 +129,24 @@ fn a_marked_hull_writes_the_sandbox_station_defaults_cut_to_its_hold() {
     );
 }
 
-/// A hull with no Hull section has no storage capacity, so it opens with
-/// nothing to sell and is refused by the station lint.
+/// A hull with no Hull section has no storage capacity, so its spawn opens
+/// with nothing to sell and the station lint refuses it.
 #[test]
 fn a_marked_hull_with_no_hold_opens_with_no_stock_and_is_refused() {
-    let design = station_design(
-        &marked(&[DOCK, BRIDGE]),
-        HullForm::Inline,
-        &sections(),
-        &items(),
-        &GameResearchTree::default(),
-    );
+    let ship = marked(&[DOCK, BRIDGE]);
+    let design = station_design(&ship, HullForm::Inline, &GameResearchTree::default());
+    let (sections, items) = (sections(), items());
 
-    assert_eq!(design.design.stock.stacks().count(), 0);
+    let stock = StationStock {
+        sections: &sections,
+        items: &items,
+    }
+    .of(&ship);
+    assert_eq!(stock.stacks().count(), 0);
     let faults: Vec<String> = station_faults(
         &design,
-        &sections(),
-        &items(),
+        &sections,
+        &items,
         &GameStyles::default(),
         &GameResearchTree::default(),
     )
@@ -171,8 +164,6 @@ fn a_drive_a_missing_port_or_a_missing_computer_refuses_the_station() {
         let design = station_design(
             &marked(parts),
             HullForm::Inline,
-            &sections(),
-            &items(),
             &GameResearchTree::default(),
         );
         station_faults(

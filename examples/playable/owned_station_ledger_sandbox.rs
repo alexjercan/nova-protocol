@@ -132,30 +132,29 @@ fn sandbox_plugin(app: &mut App) {
     );
 }
 
-/// The waystation design with `stock` and `credits`.
+/// The shipped waystation with `stock` and `credits`.
 fn waystation(
-    stations: &GameStationDesigns,
     id: &str,
     name: &str,
     at: Meters3,
     stock: &[(&str, u32)],
     credits: u32,
 ) -> ScenarioObjectConfig {
-    let mut design = stations
-        .get_design(&BLOCK_WAYSTATION_STATION_ID.into())
-        .expect("owned_station_ledger_sandbox: the base waystation is in the catalog")
-        .design
-        .clone();
-    design.stock = station_void::stock(stock);
-    design.credits = credits;
-    station_void::station(id, name, at, StationDesignSource::Inline(design))
+    station_void::station(
+        id,
+        name,
+        at,
+        StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+        station_void::waystation_spawn::ADVANCEMENT,
+        station_void::stock(stock),
+        credits,
+    )
 }
 
 fn load_the_void(
     mut commands: Commands,
     game_assets: Res<GameAssets>,
     ships: Res<GameShipDesigns>,
-    stations: Res<GameStationDesigns>,
 ) {
     let trader = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -186,16 +185,8 @@ fn load_the_void(
         "owned_station_ledger_sandbox",
         "Owned Station Ledger Sandbox",
         vec![
+            waystation(HOME_ID, "HOME", HOME_AT, &[(TRADE_ITEM, HOME_STOCK)], 0),
             waystation(
-                &stations,
-                HOME_ID,
-                "HOME",
-                HOME_AT,
-                &[(TRADE_ITEM, HOME_STOCK)],
-                0,
-            ),
-            waystation(
-                &stations,
                 MARKET_ID,
                 "MARKET",
                 MARKET_AT,

@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::{AssetRef, GameResearchTree, ShipInventoryStock};
+use nova_gameplay::prelude::{AssetRef, GameResearchTree};
 use nova_ship::prelude::SectionConfig;
 
 use crate::{
@@ -132,9 +132,6 @@ pub(crate) fn stations(ids: &[&str]) -> KnownStationDesigns {
                     ..default()
                 },
                 research: Vec::new(),
-                advancement: 0.0,
-                stock: ShipInventoryStock::default(),
-                credits: 0,
             },
         })
         .collect();

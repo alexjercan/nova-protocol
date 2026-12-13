@@ -193,7 +193,7 @@ fn the_yard(
     research: &GameResearchTree,
     recipes: &GameRecipes,
     items: &GameItems,
-) -> StationDesign {
+) -> GeneratedStation {
     let advancement = UPGRADES
         .iter()
         .map(|(_, id, _)| {
@@ -318,7 +318,10 @@ fn load_the_void(
                 YARD_ID,
                 YARD_NAME,
                 YARD_POSITION,
-                StationDesignSource::Inline(yard),
+                StationDesignSource::Inline(yard.design),
+                yard.advancement,
+                yard.inventory,
+                yard.credits,
             ),
             player,
             rock,

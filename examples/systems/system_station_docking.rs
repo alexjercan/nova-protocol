@@ -33,6 +33,8 @@
 //! cold, the clamp light, the beacon amber and the notice.
 
 #[cfg(feature = "debug")]
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use std::sync::Arc;
 
 #[cfg(feature = "debug")]
@@ -338,6 +340,9 @@ fn station(
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance,
             derelict,
             initial_velocity: MetersPerSecond3::ZERO,

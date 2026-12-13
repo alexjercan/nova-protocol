@@ -1,10 +1,12 @@
 # Stations for mods
 
 A `Station` is a hull that never flies, authored once and parked by id. It
-owns a [ship design](../ships/) for its hull, a storage cap, the stock its
-cargo opens with and the credits it trades with. Every living station trades,
-stores, rebuilds, refits, crafts and posts jobs; no field turns one off. A [Station](../objects/#station) spawn names it and adds what differs
-per spawn: where it sits, which side it is on, whether it is a derelict.
+owns a [ship design](../ships/) for its hull and the research it holds. Every
+living station trades, stores, rebuilds, refits, crafts and posts jobs; no
+field turns one off. A [Station](../objects/#station) spawn names it and adds
+what differs per spawn: where it sits, which side it is on, whether it is a
+derelict, its advancement, the stock its cargo opens with and the credits it
+trades with.
 
 Stations are content like ships and sections. Create a new id to add a
 station, or reuse a base id to rebuild the base waystation everywhere it is
@@ -47,13 +49,8 @@ capability set) off it.
                     ),
                     // ... hull plates ...
                 ],
-                integrity: (collapse_threshold: Some(0.5)),
             ),
             research: ["base/t1_core"],
-            advancement: 0.0,
-            storage_cap_g: 50000,
-            stock: {"HullPlate": 4},
-            credits: 1000,
         ),
     )),
 ]
@@ -68,12 +65,11 @@ Every field is required. `id`, `name` and `about` name the catalog entry;
 | `name` | string | the name a picker shows. A parked station is named by the scenario object that placed it |
 | `about` | string | what this station is, for a reader |
 | `design` | station | the station itself: the fields below. A spawn can also carry one inline, see [Spawning one](#spawning-one) |
-| `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `integrity`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section, and author `integrity.collapse_threshold`: the share of its hull a station collapses at, see below |
+| `hull` | design | the same fields a [ship design](../ships/#the-design) takes: `sections`, `presentation`. It must hold a `Docking` section and a `Controller` section and no `Thruster` section |
 | `research` | list | the [research nodes](../research/) this station holds, each listed once: the root `base/t1_core` and every node a held one needs. The sections those nodes open are what it rebuilds, and their unlocked item recipes are available at that station (see [Craft](#craft)) |
-| `advancement` | number | the station's advancement, in [0, 1]. Its tier, stock and credit refill read it: `T1` below 0.25, `T2` from 0.25, `T3` from 0.5 (see [Craft](#craft)). A generated station takes its civilization's advancement; the base waystation is 0.25 |
-| `storage_cap_g` | whole number | how many grams the station's storage takes. Above zero: lint refuses 0 |
-| `stock` | stock | what the hull's own cargo opens with, in the [stock format](../objects/#inventory). It must fit the hull's cargo (100 kg per hull section) and list no `CraftOnly` item |
-| `credits` | whole number | the credits the station trades with at spawn |
+
+A spawn states the station's `advancement`, its opening `inventory` and its
+`credits`, see [Station](../objects/#station).
 
 The engine reserves the first `Docking` section in the resolved hull for the player. The `Controller` section is
 what levels the station, see below.
@@ -371,6 +367,9 @@ SpawnScenarioObject((
     base: (id: "outpost", name: "OUTPOST", position: (0.0, 0.0, -1500.0), rotation: (0.0, 0.0, 0.0, 1.0)),
     kind: Station((
         design: Prototype("my_outpost"),
+        advancement: 0.0,
+        inventory: {"HullPlate": 4},
+        credits: 1000,
         allegiance: Neutral,
         derelict: false,
         initial_velocity: (0.0, 0.0, 0.0),
@@ -378,17 +377,17 @@ SpawnScenarioObject((
 )),
 ```
 
-Or it carries a one-off station whole with `Inline((hull: .., research: ..,
-storage_cap_g: .., stock: .., credits: ..))`, the fields of `design` above.
+Or it carries a one-off station whole with `Inline((hull: .., research: ..))`,
+the fields of `design` above.
 The lint checks an inline station as it checks a `Station` item. A station
 spawn takes no section patches.
 
 The editor writes the same pair. A ship marked **Station** in its
 inspector saves as a `Station` item under the ship's node id and a `Station`
 object that spawns it. The editor writes the hull and its side and fills the
-rest: every research node, a 100 kg storage cap, 5000 credits, and the base
-waystation's hull plates, rations and salvaged parts cut to fit the hull's
-cargo. Driver **None** saves `derelict: true`. The content lint checks the
+rest: every research node on the design, and on the spawn advancement 1,
+5000 credits and the base waystation's hull plates, rations and salvaged parts
+cut to fit the hull's cargo. Driver **None** saves `derelict: true`. The content lint checks the
 saved station like any other.
 
 ## Overlay and lint
@@ -410,7 +409,8 @@ The static lint and the load gate both refuse a station that:
   the root `base/t1_core`, or holds a node without one it needs;
 - lists `Storage` with `storage_cap_g: 0`, or sets `storage_cap_g` above zero
   without `Storage`;
-- seeds its `stock` with an unknown item, or more than the hull's cargo space takes.
+- is spawned with an `advancement` outside `0..=1`, or an `inventory` that
+  lists an unknown or unpriced item or more than the hull's cargo space takes.
 
 A service listed twice is a warning. A spawn naming a station id no loaded
 content declares is an error, like an unknown ship design.

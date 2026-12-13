@@ -39,6 +39,8 @@
 #[path = "shared/docking_pair.rs"]
 #[expect(dead_code, reason = "the sandbox flies the tender and never the spar")]
 mod docking_pair;
+#[path = "../shared/waystation.rs"]
+mod waystation;
 
 use bevy::prelude::*;
 use diagnostics::{DiagnosticsPanel, DiagnosticsSystems};
@@ -122,6 +124,9 @@ fn depot() -> ScenarioObjectConfig {
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,

@@ -228,7 +228,7 @@ fn station_start() -> Vec3 {
 fn orbit_range(
     game_assets: &GameAssets,
     sections: &GameSections,
-    yard: StationDesign,
+    yard: GeneratedStation,
 ) -> ScenarioConfig {
     let planet = ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
@@ -256,7 +256,10 @@ fn orbit_range(
         },
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
-            design: StationDesignSource::Inline(yard),
+            design: StationDesignSource::Inline(yard.design),
+            advancement: yard.advancement,
+            inventory: yard.inventory,
+            credits: yard.credits,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity,

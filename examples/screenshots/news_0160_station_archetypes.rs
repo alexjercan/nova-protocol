@@ -237,14 +237,16 @@ fn load_row(
     let roster: Vec<(StationArchetypeType, StationDesign, Quat, (Vec3, Vec3))> = ARCHETYPES
         .into_iter()
         .map(|(archetype, advancement)| {
-            let (_, design) = generated_station_design(
+            let design = generated_station_design(
                 &loaded,
                 &research,
                 &items,
                 archetype,
                 advancement,
                 GENERATED_SEED,
-            );
+            )
+            .1
+            .design;
             assert_feature(archetype, advancement, &design.hull);
             let rotation = station_rotation(archetype);
             let bounds = turned_box(&design.hull, rotation);
@@ -286,6 +288,9 @@ fn load_row(
                 kind: ScenarioObjectKind::Station(StationConfig {
                     market: None,
                     design: StationDesignSource::Inline(design.clone()),
+                    advancement: 0.0,
+                    inventory: ShipInventoryStock::default(),
+                    credits: 0,
                     allegiance: Allegiance::Neutral,
                     derelict: false,
                     initial_velocity: MetersPerSecond3::ZERO,

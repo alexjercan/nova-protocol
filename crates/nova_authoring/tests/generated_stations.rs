@@ -92,7 +92,7 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                         "{context}: {:?}",
                         layout.clearance
                     );
-                    let design = generated_station(
+                    let station = generated_station(
                         &parts,
                         &items,
                         &GameConsumables::new(build_consumables()),
@@ -103,7 +103,7 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                     .unwrap_or_else(|constraint| panic!("{context}: {constraint}"));
                     let errors: Vec<String> = lint_station_design(
                         &context,
-                        &design,
+                        &station.design,
                         &sections,
                         &items,
                         &styles,
@@ -166,7 +166,7 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
                     };
                     let layout = generate_station(&parts, request)
                         .unwrap_or_else(|failure| panic!("{context}: {failure}"));
-                    let design = generated_station(
+                    let station = generated_station(
                         &parts,
                         &items,
                         &GameConsumables::new(build_consumables()),
@@ -177,14 +177,14 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
                     .unwrap_or_else(|constraint| panic!("{context}: {constraint}"));
                     for ammunition in &known {
                         assert!(
-                            design
-                                .stock
+                            station
+                                .inventory
                                 .stacks()
                                 .any(|(item, count)| item == ammunition && count > 0),
                             "{context}: no {ammunition:?} for a known weapon"
                         );
                     }
-                    for (item, _) in design.stock.stacks() {
+                    for (item, _) in station.inventory.stacks() {
                         if items.design(item).category == ItemCategoryType::Ammo {
                             let ammunition = item.as_str();
                             assert!(
@@ -195,12 +195,12 @@ fn a_seeded_station_stocks_its_known_weapons_ammunition_within_its_hold() {
                         }
                     }
                     let (resolved, _) = resolve_ship_design(
-                        &ShipDesignSource::Inline(design.hull.clone()),
+                        &ShipDesignSource::Inline(station.design.hull.clone()),
                         &GameShipDesigns::default(),
                         &sections,
                     );
                     assert!(
-                        design.stock.mass_g(&items) <= u64::from(resolved.cargo_capacity_g()),
+                        station.inventory.mass_g(&items) <= u64::from(resolved.cargo_capacity_g()),
                         "{context}: the stock overfills the hold"
                     );
                 }
@@ -254,7 +254,7 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
                     };
                     let layout = generate_station(&parts, request)
                         .unwrap_or_else(|failure| panic!("{context}: {failure}"));
-                    let design = generated_station(
+                    let station = generated_station(
                         &parts,
                         &items,
                         &GameConsumables::new(build_consumables()),
@@ -263,12 +263,12 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
                         &civilization,
                     )
                     .unwrap_or_else(|constraint| panic!("{context}: {constraint}"));
-                    let stock: BTreeMap<&str, u32> = design
-                        .stock
+                    let stock: BTreeMap<&str, u32> = station
+                        .inventory
                         .stacks()
                         .map(|(item, count)| (item.as_str(), count))
                         .collect();
-                    for built in &builds(&parts, &design) {
+                    for built in &builds(&parts, &station.design) {
                         let recipe = recipes.section_recipe(built).unwrap_or_else(|| {
                             panic!("{context}: no assembly recipe for '{built}'")
                         });
@@ -282,12 +282,12 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
                         }
                     }
                     let (resolved, _) = resolve_ship_design(
-                        &ShipDesignSource::Inline(design.hull.clone()),
+                        &ShipDesignSource::Inline(station.design.hull.clone()),
                         &GameShipDesigns::default(),
                         &sections,
                     );
                     assert!(
-                        design.stock.mass_g(&items) <= u64::from(resolved.cargo_capacity_g()),
+                        station.inventory.mass_g(&items) <= u64::from(resolved.cargo_capacity_g()),
                         "{context}: the stock overfills the hold"
                     );
                 }
@@ -299,7 +299,7 @@ fn every_base_station_stocks_one_recipe_of_every_part_it_builds() {
 /// A generated station builds exactly what its civilization knows, never
 /// what its stock could pay for: a ring-0 station lists no railgun lance,
 /// whose recipe shares its panels and spars with parts it does build, and a
-/// civilization at advancement 0.5 that knows the lance lists it.
+/// civilization at the advancement its research opens the lance lists it.
 #[test]
 fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
     let parts = ShipPartSnapshot::build(
@@ -341,7 +341,7 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
 
     let ring0 = station(CIVILIZATIONS[0], 0.0);
     let known: BTreeSet<&str> = parts.known(0.0).into_iter().map(|part| part.id()).collect();
-    let ring0_builds = builds(&parts, &ring0);
+    let ring0_builds = builds(&parts, &ring0.design);
     let built: BTreeSet<&str> = ring0_builds.iter().map(String::as_str).collect();
     assert_eq!(
         built, known,
@@ -357,21 +357,20 @@ fn a_generated_station_builds_what_its_civilization_knows_and_no_more() {
         "a ring-0 station does not build the railgun lance: {built:?}"
     );
 
-    let advanced = CIVILIZATIONS
-        .into_iter()
-        .find(|_| {
-            parts
-                .known(0.5)
-                .iter()
-                .any(|part| part.id() == "railgun_lance_section")
-        })
-        .expect("a sweep civilization knows the railgun lance at advancement 0.5");
-    let advanced_station = station(advanced, 0.5);
-    let advanced_builds = builds(&parts, &advanced_station);
+    let lance = parts
+        .parts()
+        .iter()
+        .find(|part| part.id() == "railgun_lance_section")
+        .expect("the base snapshot holds the railgun lance")
+        .advancement;
+    assert!(lance > 0.0, "the railgun lance is not a ring-0 part");
+    let advanced = CIVILIZATIONS[0];
+    let advanced_station = station(advanced, lance);
+    let advanced_builds = builds(&parts, &advanced_station.design);
     let built: BTreeSet<&str> = advanced_builds.iter().map(String::as_str).collect();
     assert!(
         built.contains("railgun_lance_section"),
-        "{advanced} at 0.5 builds the railgun lance it knows: {built:?}"
+        "{advanced} at {lance} builds the railgun lance it knows: {built:?}"
     );
 }
 
@@ -459,7 +458,7 @@ fn generated_stations_build_second_tier_sections_that_fit_their_base_cell() {
         };
         let layout = generate_station(&parts, request)
             .unwrap_or_else(|failure| panic!("{id} at 0.5: {failure}"));
-        let design = generated_station(
+        let station = generated_station(
             &parts,
             &items,
             &GameConsumables::new(build_consumables()),
@@ -469,7 +468,10 @@ fn generated_stations_build_second_tier_sections_that_fit_their_base_cell() {
         )
         .unwrap_or_else(|constraint| panic!("{id} at 0.5: {constraint}"));
         for (_, variant) in SECOND_TIER {
-            if builds(&parts, &design).iter().any(|built| built == variant) {
+            if builds(&parts, &station.design)
+                .iter()
+                .any(|built| built == variant)
+            {
                 built.insert(variant);
             }
         }

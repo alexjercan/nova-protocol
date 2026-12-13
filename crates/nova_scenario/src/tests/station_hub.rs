@@ -108,9 +108,6 @@ fn station_design() -> StationDesign {
             ..default()
         },
         research: Vec::new(),
-        advancement: 0.0,
-        stock: ShipInventoryStock::default(),
-        credits: 100,
     }
 }
 
@@ -176,6 +173,9 @@ fn spawn_station(app: &mut App, derelict: bool) -> Entity {
         &StationConfig {
             market: None,
             design: StationDesignSource::Inline(station_design()),
+            advancement: 0.0,
+            inventory: ShipInventoryStock::default(),
+            credits: 100,
             allegiance: Allegiance::Neutral,
             derelict,
             initial_velocity: MetersPerSecond3::ZERO,

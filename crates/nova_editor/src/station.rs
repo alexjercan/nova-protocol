@@ -2,11 +2,12 @@
 //! it, and the faults that keep it from spawning as one.
 //!
 //! The builder authors only the hull and the mark. Everything else a
-//! [`StationDesignPrototype`] states is a sandbox default, chosen to match what the
-//! generated stations hold: every node of the research tree, so it builds
-//! every part a node opens, the waystation's storage cap and credits,
-//! the waystation's role goods cut to the hull's hold, and the hull's first
-//! docking port, in design order, as the port it keeps for the player. The
+//! [`StationDesignPrototype`] and its spawn state is a sandbox default, chosen
+//! to match what the generated stations hold: every node of the research tree,
+//! so it builds every part a node opens, and the hull's first docking port, in
+//! design order, as the port it keeps for the player. The spawn
+//! ([`StationStock`]) trades at full advancement with the waystation's credits
+//! and opens with the waystation's role goods cut to the hull's hold. The
 //! editor has no panel for those; a save rewrites them from these defaults
 //! every time.
 //!
@@ -27,8 +28,12 @@ use crate::{
     scenario::{ship_design, HullForm, LoweredFleet, LoweredShip, SANDBOX_ID},
 };
 
-/// The credits a sandbox station trades with: the base waystation's.
-const CREDITS: u32 = 5_000;
+/// The credits a sandbox station spawn trades with: the base waystation's.
+pub(crate) const CREDITS: u32 = 5_000;
+
+/// The advancement a sandbox station spawn trades at: every part it builds may
+/// be fired from its hold, so it crafts every recipe.
+pub(crate) const ADVANCEMENT: f32 = 1.0;
 
 /// What a sandbox station says about itself in a picker.
 const ABOUT: &str = "A station built in the sandbox editor.";
@@ -51,45 +56,28 @@ pub(crate) fn station_design_id(ship: &LoweredShip, form: HullForm) -> StationDe
 }
 
 /// The station design a marked ship spawns as, under the id `form` names.
-///
-/// `sections` resolves the hull to measure its hold; `items` weighs the
-/// stock; the station holds every node of `research`. A stock line whose item the catalog lacks is left out, and a line
-/// is cut to the whole items that still fit, so the spawn never overfills the
-/// hold the lint checks it against.
+/// The station holds every node of `research`.
 pub(crate) fn station_design(
     ship: &LoweredShip,
     form: HullForm,
-    sections: &GameSections,
-    items: &GameItems,
     research: &GameResearchTree,
 ) -> StationDesignPrototype {
-    let hull = ship_design(ship);
-    let (resolved, _) = resolve_ship_design(
-        &ShipDesignSource::Inline(hull.clone()),
-        &GameShipDesigns::default(),
-        sections,
-    );
     StationDesignPrototype {
         id: station_design_id(ship, form),
         name: ship.station_name(),
         about: ABOUT.to_string(),
         design: StationDesign {
-            hull,
+            hull: ship_design(ship),
             // The whole tree: a station built here has no civilization to
             // draw a subset, and it builds every part a node opens.
             research: research.iter().map(|node| node.id.clone()).collect(),
-            // Every part it builds may be fired from its hold, so it crafts
-            // every recipe.
-            advancement: 1.0,
-            stock: stock_within(u64::from(resolved.cargo_capacity_g()), items),
-            credits: CREDITS,
         },
     }
 }
 
 /// Whether `held` is the design [`station_design`] writes for `ship`, as far as
-/// a hull says: `builds` and `stock` follow the catalogs, and a hand-written
-/// station differs in what it says about itself long before those.
+/// a hull says: `research` follows the catalog, and a hand-written station
+/// differs in what it says about itself long before that.
 pub(crate) fn is_stock_station(held: &StationDesignPrototype, ship: &LoweredShip) -> bool {
     let hull = ShipDesign {
         presentation: held.design.hull.presentation.clone(),
@@ -97,8 +85,30 @@ pub(crate) fn is_stock_station(held: &StationDesignPrototype, ship: &LoweredShip
     };
     held.name == ship.station_name()
         && held.about == ABOUT
-        && held.design.credits == CREDITS
         && format!("{:?}", held.design.hull) == format!("{hull:?}")
+}
+
+/// The catalogs a sandbox station spawn's opening stock is cut against.
+#[derive(Clone, Copy)]
+pub(crate) struct StationStock<'a> {
+    /// Resolves the hull to measure its hold.
+    pub(crate) sections: &'a GameSections,
+    /// Weighs the stock.
+    pub(crate) items: &'a GameItems,
+}
+
+impl StationStock<'_> {
+    /// The trade goods a station spawn of `ship` opens with. A line is cut to
+    /// the whole items that still fit, so the spawn never overfills the hold
+    /// the lint checks it against.
+    pub(crate) fn of(&self, ship: &LoweredShip) -> ShipInventoryStock {
+        let (resolved, _) = resolve_ship_design(
+            &ShipDesignSource::Inline(ship_design(ship)),
+            &GameShipDesigns::default(),
+            self.sections,
+        );
+        stock_within(u64::from(resolved.cargo_capacity_g()), self.items)
+    }
 }
 
 /// Trade goods cut to the hull capacity, in category and catalog ID order.
@@ -198,6 +208,12 @@ impl StationCatalogs<'_> {
         )
     }
 
+    /// Hand `read` the catalogs a sandbox station spawn's stock is cut
+    /// against, or empty ones in a rig that merged none.
+    pub(crate) fn with_stock<R>(&self, read: impl FnOnce(StationStock<'_>) -> R) -> R {
+        self.with(|sections, items, _, _| read(StationStock { sections, items }))
+    }
+
     /// Every station design `fleet` spawns, in the form asked for, each with
     /// its faults. Empty faults mean the design spawns as a station.
     pub(crate) fn designs(
@@ -209,7 +225,7 @@ impl StationCatalogs<'_> {
             fleet
                 .stations()
                 .map(|ship| {
-                    let design = station_design(ship, form, sections, items, research);
+                    let design = station_design(ship, form, research);
                     let faults = station_faults(&design, sections, items, styles, research);
                     (design, faults)
                 })
@@ -236,7 +252,7 @@ impl StationCatalogs<'_> {
     pub(crate) fn faults_of(&self, ship: &LoweredShip) -> Vec<String> {
         self.with(|sections, items, styles, research| {
             station_faults(
-                &station_design(ship, HullForm::Inline, sections, items, research),
+                &station_design(ship, HullForm::Inline, research),
                 sections,
                 items,
                 styles,

@@ -174,7 +174,7 @@ fn load_row(
         })
         .collect();
     for archetype in StationArchetypeType::ALL {
-        let (_, design) = generated_station_design(
+        let (_, station) = generated_station_design(
             &loaded,
             &research,
             &items,
@@ -185,8 +185,8 @@ fn load_row(
         roster.push((
             format!("generated_{archetype}"),
             format!("Generated {archetype}"),
-            design.clone(),
-            StationDesignSource::Inline(design),
+            station.design.clone(),
+            StationDesignSource::Inline(station.design),
         ));
     }
     let mut cursor = 0.0;
@@ -226,6 +226,9 @@ fn load_row(
                 kind: ScenarioObjectKind::Station(StationConfig {
                     market: None,
                     design: source,
+                    advancement: 0.0,
+                    inventory: ShipInventoryStock::default(),
+                    credits: 0,
                     allegiance: Allegiance::Neutral,
                     derelict: false,
                     initial_velocity: MetersPerSecond3::ZERO,

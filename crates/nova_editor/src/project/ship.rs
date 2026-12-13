@@ -210,12 +210,17 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
     };
     lowered.position = spawn.base.position.to_engine();
     lowered.rotation = spawn.base.rotation;
-    let mut written = spawn_of(
-        &lowered,
-        HullForm::Prototype {
-            scenario: &scenario,
-        },
-    );
+    let (ship, owner) = (lowered.clone(), scenario.clone());
+    let mut written = match world.run_system_once(move |catalogs: StationCatalogs| {
+        let form = HullForm::Prototype { scenario: &owner };
+        catalogs.with_stock(|stock| spawn_of(&ship, form, stock))
+    }) {
+        Ok(written) => written,
+        Err(fault) => {
+            error!("editor: the ship document's spawn could not be written: {fault}");
+            return;
+        }
+    };
     written.base.position = spawn.base.position;
     written.base.rotation = spawn.base.rotation;
     let design = if lowered.station {

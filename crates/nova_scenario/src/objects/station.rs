@@ -357,8 +357,9 @@ pub fn station_orbit_velocity(
     velocity.is_finite().then_some(velocity)
 }
 
-/// What a station IS, apart from any one spawn of it: its hull, what it
-/// offers, what it holds and what it pays with.
+/// What a station IS, apart from any one spawn of it: its hull and the
+/// research it holds. What it trades with and its advancement are the
+/// spawn's ([`StationConfig`]).
 ///
 /// Every field is required in RON. Storage capacity is derived from the hull's
 /// `Hull` sections using [`GameCargoConsts`] (default [`HULL_SECTION_CARGO_G`]).
@@ -377,15 +378,6 @@ pub struct StationDesign {
     /// closed under prerequisites. A generated station writes the set its
     /// civilization generates at its advancement.
     pub research: Vec<ResearchNodeDesignId>,
-    /// The station's advancement, in `[0, 1]`: what generation, the credit
-    /// refill and its craft tier read. It crafts every recipe whose
-    /// tier floor this reaches, and the ones above that its `research`
-    /// opens. A generated station writes its civilization's advancement.
-    pub advancement: f32,
-    /// The stock the station's hold opens with, within the hull's hold.
-    pub stock: ShipInventoryStock,
-    /// The credits the station trades with at spawn.
-    pub credits: u32,
 }
 
 /// One authored station design in the catalog: an id, a name, what it is,
@@ -453,7 +445,8 @@ impl GameStationDesigns {
 }
 
 /// The scenario/modding RON surface for a station object: WHICH design it
-/// spawns, which side it is on, whether it is a derelict and how it moves.
+/// spawns, what this spawn holds and trades with, which side it is on,
+/// whether it is a derelict and how it moves.
 #[derive(Clone, Debug, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
@@ -463,6 +456,13 @@ pub struct StationConfig {
     pub market: Option<AuthoredStationMarket>,
     /// The design: a catalog design by id, or one written inline.
     pub design: StationDesignSource,
+    /// This station's advancement, in `[0, 1]`: what the credit refill and
+    /// generation read. A generated station writes its civilization's.
+    pub advancement: f32,
+    /// The stock its hold opens with, within the hull's hold.
+    pub inventory: ShipInventoryStock,
+    /// The credits it trades with at spawn.
+    pub credits: u32,
     /// Which side the station belongs to. An Enemy or Player station fires
     /// on the sides hostile to it; a Neutral one only answers fire. A dead
     /// station is Neutral whatever this says.
@@ -476,11 +476,12 @@ pub struct StationConfig {
 }
 
 /// Build the station `design` on `entity` as `config` spawns it: the ship
-/// root with the design's stock and credits, plus [`StationMarker`], the
-/// design's [`StationResearch`], the
-/// [`StationBuilds`] that set opens ([`queue_station_builds`]), an empty
-/// [`StationStorage`], the first resolved docking section reserved for the player, and a full [`StationPdcReserve`]. The caller
-/// resolves `config.design` to `design`. A living station is AI-driven and defends
+/// root with the spawn's stock and credits, plus [`StationMarker`], the
+/// design's [`StationResearch`], the [`StationBuilds`] that set opens
+/// ([`queue_station_builds`]), the spawn's [`StationAdvancement`], an empty
+/// [`StationStorage`], the first resolved docking section reserved for the
+/// player, and a full [`StationPdcReserve`]. The caller resolves
+/// `config.design` to `design`. A living station is AI-driven and defends
 /// itself; a dead one has no driver, takes its loot marker and is Neutral.
 ///
 /// A derelict's marker lands before the root marker, so the section spawn
@@ -543,14 +544,14 @@ pub fn station_scenario_object(
                 Allegiance::Neutral
             }),
             capabilities: station_capabilities(living),
-            inventory: design.stock.clone(),
+            inventory: config.inventory.clone(),
             lootable: config.derelict,
-            credits: design.credits,
+            credits: config.credits,
         }),
         StructuralCollapseThreshold::new(STATION_COLLAPSE_THRESHOLD),
         StationMarker,
         held,
-        StationAdvancement(design.advancement),
+        StationAdvancement(config.advancement),
         StationPdcReserve::full(),
     ));
     // Its own insert: the spaceship bundle above already names the hull

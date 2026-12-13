@@ -224,9 +224,6 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
             ..default()
         },
         research: vec![TEST_RESEARCH_ROOT.into()],
-        advancement: 0.0,
-        stock: ShipInventoryStock::default(),
-        credits: 0,
     };
     SectorStation {
         id,
@@ -240,6 +237,9 @@ fn station(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorSta
         spawn: StationConfig {
             market: None,
             design: StationDesignSource::Inline(design),
+            advancement: 0.0,
+            inventory: ShipInventoryStock::default(),
+            credits: 0,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,

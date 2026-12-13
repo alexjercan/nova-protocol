@@ -618,10 +618,25 @@ pub fn generate_station(
     ))
 }
 
-/// The station design `civilization` keeps, built on `layout`: the
+/// A generated station: the design it is built from and what its spawn
+/// carries. Each spawn copies `advancement`, `inventory` and `credits` into its
+/// `StationConfig`.
+#[derive(Clone, Debug)]
+pub struct GeneratedStation {
+    /// The pure blueprint: hull and research.
+    pub design: StationDesign,
+    /// The civilization's advancement, clamped to `0..=1`.
+    pub advancement: f32,
+    /// The opening stock.
+    pub inventory: ShipInventoryStock,
+    /// The credits it trades with at spawn, rising with advancement.
+    pub credits: u32,
+}
+
+/// The station `civilization` keeps, built on `layout`: the
 /// research set its civilization generates at its advancement
 /// ([`ShipPartSnapshot::generated_research`]), its advancement
-/// as the station's, storage and credits that rise with advancement, and an
+/// as the station's, credits that rise with advancement, and an
 /// opening stock that fills a share of the hold, half goods and half the
 /// parts every section the set opens is built from. The parts hold at least
 /// the largest count any one of those recipes asks of each item, so every
@@ -637,7 +652,7 @@ pub fn generate_station(
 /// is left out, and a rebuild there spends the hold's. An extinct
 /// civilization's dead station keeps the same stock and credits as loot.
 ///
-/// PURE: the same layout and civilization give the same design.
+/// PURE: the same layout and civilization give the same station.
 ///
 /// # Errors
 ///
@@ -658,7 +673,7 @@ pub fn generated_station(
     recipes: &GameRecipes,
     layout: &StationLayout,
     civilization: &Civilization,
-) -> Result<StationDesign, StationLayoutConstraintType> {
+) -> Result<GeneratedStation, StationLayoutConstraintType> {
     let advancement = civilization.advancement.clamp(0.0, 1.0);
     let by_id: HashMap<&str, &ShipPart> =
         parts.parts().iter().map(|part| (part.id(), part)).collect();
@@ -794,14 +809,16 @@ pub fn generated_station(
             hold_g: hold,
         });
     }
-    Ok(StationDesign {
-        stock,
+    Ok(GeneratedStation {
+        design: station_design(parts, layout, advancement),
+        advancement,
+        inventory: stock,
         credits: station_start_credits(advancement),
-        ..station_design(parts, layout, advancement)
     })
 }
 
-/// The unstocked station design used when placing the station in the world.
+/// The station design `layout` builds: its hull and the research its
+/// civilization holds at `advancement`.
 pub(crate) fn station_design(
     parts: &ShipPartSnapshot,
     layout: &StationLayout,
@@ -810,9 +827,6 @@ pub(crate) fn station_design(
     StationDesign {
         hull: layout.design.clone(),
         research: parts.generated_research(advancement).into_iter().collect(),
-        advancement,
-        stock: ShipInventoryStock::default(),
-        credits: 0,
     }
 }
 
@@ -2436,7 +2450,7 @@ mod tests {
         )
         .expect("the stock fits the hold");
         let stocked: BTreeSet<&str> = station
-            .stock
+            .inventory
             .stacks()
             .map(|(item, _)| item.as_str())
             .collect();
@@ -2547,7 +2561,7 @@ mod tests {
         .expect("the stock fits the hold");
 
         let stock: BTreeMap<&str, u32> = station
-            .stock
+            .inventory
             .stacks()
             .map(|(item, count)| (item.as_str(), count))
             .collect();
@@ -2568,9 +2582,9 @@ mod tests {
             }
         }
         assert!(
-            station.stock.mass_g(&items) <= hulls * u64::from(HULL_SECTION_CARGO_G),
+            station.inventory.mass_g(&items) <= hulls * u64::from(HULL_SECTION_CARGO_G),
             "{} g in a {hulls}-hull hold",
-            station.stock.mass_g(&items)
+            station.inventory.mass_g(&items)
         );
     }
 
@@ -2633,7 +2647,7 @@ mod tests {
             .expect("the stock fits the hold");
             let count = |item: &str| {
                 station
-                    .stock
+                    .inventory
                     .stacks()
                     .find(|(stocked, _)| stocked.as_str() == item)
                     .map_or(0, |(_, count)| count)
@@ -2790,11 +2804,11 @@ mod tests {
             )
             .expect("the stock fits");
             let stacks: BTreeMap<String, u32> = station
-                .stock
+                .inventory
                 .stacks()
                 .map(|(item, count)| (item.to_string(), count))
                 .collect();
-            (stacks, station.stock.mass_g(&items))
+            (stacks, station.inventory.mass_g(&items))
         };
         let round = "PdcRound";
 
@@ -2818,7 +2832,7 @@ mod tests {
         advancement: f32,
         extra: &[(&str, ItemCategoryType)],
         recipes: &GameRecipes,
-    ) -> StationDesign {
+    ) -> GeneratedStation {
         use nova_gameplay::prelude::ItemDesign;
 
         use crate::civilizations::CivilizationStatusType;
@@ -2882,7 +2896,7 @@ mod tests {
         let parts = snapshot();
         let stocked = |advancement: f32| {
             tier_station(&parts, advancement, &extra, &recipes)
-                .stock
+                .inventory
                 .stacks()
                 .map(|(item, count)| (item.to_string(), count))
                 .collect::<BTreeMap<String, u32>>()

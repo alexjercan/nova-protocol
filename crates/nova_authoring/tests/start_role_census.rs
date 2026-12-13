@@ -277,7 +277,7 @@ struct StartFacts {
     spawns_in_station_cell: bool,
     cluster: ClusterType,
     advancement: f32,
-    design_advancement: f32,
+    spawn_advancement: f32,
     credits: u32,
     trades: bool,
     lawful: bool,
@@ -768,7 +768,7 @@ fn start_station(world: &SeedWorld) -> &nova_world::prelude::SectorStation {
 
 fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
     let station = start_station(world);
-    let design = station.design();
+    let spawn = &station.spawn;
     let market = station
         .market
         .as_ref()
@@ -787,13 +787,13 @@ fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
             == station.id.origin,
         cluster: market.cluster,
         advancement: civilization.advancement,
-        design_advancement: design.advancement,
-        credits: design.credits,
-        trades: !station.spawn.derelict,
+        spawn_advancement: spawn.advancement,
+        credits: spawn.credits,
+        trades: !spawn.derelict,
         lawful: civilization.lawful,
-        stock_stacks: design.stock.stacks().count(),
-        stock_cr: design
-            .stock
+        stock_stacks: spawn.inventory.stacks().count(),
+        stock_cr: spawn
+            .inventory
             .stacks()
             .map(|(item, count)| catalog.items.design(item).traded_price().buy_cr(count))
             .sum(),
@@ -806,7 +806,6 @@ fn start_facts(catalog: &Catalog, world: &SeedWorld) -> StartFacts {
 /// The player's purse and the start station's counter at the start.
 fn opening(catalog: &Catalog, world: &SeedWorld, role: usize) -> (Purse, Counter) {
     let station = start_station(world);
-    let design = station.design();
     let market = station
         .market
         .clone()
@@ -833,8 +832,12 @@ fn opening(catalog: &Catalog, world: &SeedWorld, role: usize) -> (Purse, Counter
             id: station.id.clone(),
             trades: !station.spawn.derelict,
             lawful: civilization.lawful,
-            stock: ShipInventory::new(&catalog.items, world.station_hold_g, stacks(&design.stock)),
-            credits: design.credits,
+            stock: ShipInventory::new(
+                &catalog.items,
+                world.station_hold_g,
+                stacks(&station.spawn.inventory),
+            ),
+            credits: station.spawn.credits,
             market,
         },
     )
@@ -2057,7 +2060,7 @@ fn report_starts(out: &mut String, seeds: &[SeedMeasure]) {
          | seeds measured | {n} |\n\
          | cluster type of the start station's market | {} |\n\
          | civilization advancement (the draw's), min / median / max | {} |\n\
-         | station design advancement, min / median / max | {} |\n\
+         | station spawn advancement, min / median / max | {} |\n\
          | station credits, min / median / max | {} |\n\
          | station stock stacks, min / median / max | {} |\n\
          | station stock at reference ask cr, min / median / max | {} |\n\
@@ -2073,7 +2076,7 @@ fn report_starts(out: &mut String, seeds: &[SeedMeasure]) {
             .collect::<Vec<_>>()
             .join(", "),
         span_unit(of(|start| f64::from(start.advancement))),
-        span_unit(of(|start| f64::from(start.design_advancement))),
+        span_unit(of(|start| f64::from(start.spawn_advancement))),
         span(of(|start| f64::from(start.credits))),
         span(of(|start| start.stock_stacks as f64)),
         span(of(|start| start.stock_cr as f64)),

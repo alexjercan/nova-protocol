@@ -27,7 +27,7 @@
 use std::collections::BTreeMap;
 
 use bevy::{prelude::*, ui_widgets::Activate};
-use nova_gameplay::prelude::Allegiance;
+use nova_gameplay::prelude::{Allegiance, GameItems};
 use nova_input::prelude::InputSource;
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::{
@@ -49,7 +49,7 @@ use crate::{
         verbs::{accept, save_or_ask},
     },
     scenario::{ship_design, spawn_of, FileFacts, HullForm, LoweredFleet, LoweredShip, Range},
-    station::is_stock_station,
+    station::{is_stock_station, StationStock},
     ui::files::PathPurposeType,
 };
 
@@ -85,6 +85,7 @@ pub(crate) fn document_content(
     stations: Vec<StationDesignPrototype>,
     script: Vec<ScenarioEventConfig>,
     targeting: &TargetingSettings,
+    stock: StationStock<'_>,
 ) -> Vec<Content> {
     let mut items: Vec<Content> = fleet
         .designs()
@@ -105,6 +106,7 @@ pub(crate) fn document_content(
         fleet,
         script,
         targeting,
+        stock,
     )));
     items
 }
@@ -378,8 +380,20 @@ fn writes_back(
         return true;
     };
     let lowered = ship.lowered();
-    let mut written = spawn_of(&lowered, HullForm::Prototype { scenario });
+    let (no_sections, no_items) = (GameSections::default(), GameItems::default());
+    let no_catalogs = StationStock {
+        sections: &no_sections,
+        items: &no_items,
+    };
+    let mut written = spawn_of(&lowered, HullForm::Prototype { scenario }, no_catalogs);
     written.base.position = object.base.position;
+    // A station spawn's stock follows the catalogs, as its design's research
+    // does, and the lift has none: the held stock is what a save writes.
+    if let (ScenarioObjectKind::Station(written), ScenarioObjectKind::Station(held)) =
+        (&mut written.kind, &object.kind)
+    {
+        written.inventory = held.inventory.clone();
+    }
     let mut held = object.clone();
     let spelled = design_id(scenario, &ship.id);
     match &mut held.kind {

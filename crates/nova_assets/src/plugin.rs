@@ -896,6 +896,10 @@ mod tests {
             .add(ContentAsset(vec![
                 hull("late_hull"),
                 section_opener("late", &["late_hull".to_string()]),
+                Content::Recipe(nova_gameplay::test_support::test_section_recipe(
+                    "late_hull",
+                    &[("Panel", 1)],
+                )),
             ]));
         let bundle = app
             .world_mut()

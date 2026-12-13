@@ -153,6 +153,15 @@ impl KnownStationDesigns {
     pub fn get(&self, id: &StationDesignId) -> Option<&StationDesign> {
         self.entries.get(id)
     }
+
+    /// The design `source` spawns: the catalog design it names, or its
+    /// inline design. `None` when it names an id nothing authored.
+    pub fn resolve<'a>(&'a self, source: &'a StationDesignSource) -> Option<&'a StationDesign> {
+        match source {
+            StationDesignSource::Prototype(id) => self.get(id),
+            StationDesignSource::Inline(design) => Some(design),
+        }
+    }
 }
 
 /// How bad a finding is: `Error` fails gates (the content WILL misbehave),

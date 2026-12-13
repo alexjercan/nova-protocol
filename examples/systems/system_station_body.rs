@@ -32,6 +32,8 @@
 //! ```
 
 #[cfg(feature = "debug")]
+#[path = "../shared/waystation.rs"]
+mod waystation;
 use std::{collections::BTreeSet, sync::Arc};
 
 #[cfg(feature = "debug")]
@@ -155,6 +157,9 @@ fn station_void(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
         kind: ScenarioObjectKind::Station(StationConfig {
             market: None,
             design: StationDesignSource::Prototype(BLOCK_WAYSTATION_STATION_ID.into()),
+            advancement: waystation::ADVANCEMENT,
+            inventory: waystation::stock(),
+            credits: waystation::CREDITS,
             allegiance: Allegiance::Neutral,
             derelict: false,
             initial_velocity: MetersPerSecond3::ZERO,
