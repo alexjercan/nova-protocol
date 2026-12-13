@@ -66,7 +66,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Research Speed I, II and III+ cut your research unit time, to no less than 50%.
 - Craft Speed cuts batch time in Ship and Station Craft, Hull prerequisites and owned-station Production. Its duration scale stops at 40%.
 - Ammo Craft Speed gives Ammo batches an extra duration multiplier in Ship and Station Craft, Hull prerequisites, and owned-station Production. Its scale stops at 40%.
-- Storage I and II add 25% storage each; Storage III+ adds 5% a level.
+- Your Storage I and II add 25% each to base Storage at stations you own; Storage III+ adds 5% per level. Public stations use their own research.
 - Salvage Recovery I, II and III+ join the research tree; the Scavenger starts with I. A wreck Strip returns that share of its lost parts, rounded once per part over the hull.
 - No recipe is station-only. One no node opens runs free on board, docked too; a gated one does once you hold its node, at any tier, else a station of its tier crafts it for a fee.
 - New T1 nodes: Point Defence, Structural parts, Gear parts, Electronics, Mining Beam, Hull Repair. PDC and mining beam mounts leave T1 core. Industrial holds Mining Beam, Bounty Hunter Point Defence.

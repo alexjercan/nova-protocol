@@ -531,7 +531,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/storage_1",
             name: "Storage I",
-            about: "This station's storage holds more.",
+            about: "Adds 25% of base Storage capacity at every station you own.",
             tier: T2,
             needs: &["base/t2_metallurgy"],
             units: 25,
@@ -694,7 +694,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/storage_2",
             name: "Storage II",
-            about: "This station's storage holds a quarter more again.",
+            about: "Adds another 25% of base Storage capacity at every station you own.",
             tier: T3,
             needs: &["base/t3_composites", "base/storage_1"],
             units: 25,
@@ -707,7 +707,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
         Node {
             id: "base/storage_3",
             name: "Storage III+",
-            about: "Each level adds a twentieth of this station's base storage.",
+            about: "Each level adds 5% of base Storage capacity at every station you own.",
             tier: T3,
             needs: &["base/storage_2"],
             units: 30,
