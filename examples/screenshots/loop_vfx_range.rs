@@ -172,8 +172,7 @@ const LAUNCH_LOOP_FRAMES: u32 = 60;
 /// remaining two measure an empty sky.
 const TOUGH_SECTION_HEALTH: f32 = 20_000.0;
 
-/// The bay's content id. Not in `catalog_ids` - the shipped bay is authored
-/// under its bare kind name.
+/// The shipped bay's content id: it is authored under its bare kind name.
 const TORPEDO_BAY_SECTION_ID: &str = "torpedo_section";
 
 /// Where a PDC's centre sits when it is bolted to the top of a one-cell hull

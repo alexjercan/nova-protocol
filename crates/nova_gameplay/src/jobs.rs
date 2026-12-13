@@ -4329,7 +4329,7 @@ mod tests {
     #[test]
     fn a_job_s_base_is_its_kind_s_base_times_the_advancement_factor_plus_the_fee_once() {
         let items = catalog();
-        // Procure, Recover, Escort, Distress, Supply, Neutralize.
+        // Delivery, Salvage, Escort, Distress, Supply, Bounty.
         let bases = [0, 100, 200, 200, 200, 300];
         for (advancement, factor) in [(0.0, 1.0), (0.15, 1.3), (0.5, 2.0), (1.0, 3.0)] {
             for (kind, base) in kinds().iter().zip(bases) {

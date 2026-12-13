@@ -372,7 +372,7 @@ mod tests {
         app
     }
 
-    /// Complete the bounty `index` named by a held Neutralize.
+    /// Complete the bounty `index` named by a held Bounty.
     fn hand_in_bounty(app: &mut App, index: u32) {
         let job = bounty(index);
         let mut jobs = app.world_mut().resource_mut::<Jobs>();

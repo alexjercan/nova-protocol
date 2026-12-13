@@ -301,7 +301,7 @@ scenario_events! {
     OnJobAccepted => OnJobAcceptedEvent { label: "On Job Accepted", category: Trade },
     /// A held job's work in the world is finished and it waits for its
     /// hand-in (`id` = the job's id, `kind`, `station`, `reward_cr`, `post_key`).
-    /// Once per job; never for a Procure, which is done by the goods at the
+    /// Once per job; never for a Delivery, which is done by the goods at the
     /// hand-in. Generated worlds only.
     OnJobDone => OnJobDoneEvent { label: "On Job Done", category: Trade },
     /// The Jobs pane handed a job in at its posting station and the reward

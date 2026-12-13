@@ -946,8 +946,8 @@ pub const DELTA_CREDITS_FIELD_NAME: &str = "delta_cr";
 pub const CREDIT_CAUSE_FIELD_NAME: &str = "cause";
 /// Field name for the pane section code a repair named.
 pub const SECTION_FIELD_NAME: &str = "section";
-/// Field name for the kind of job a job event names: `Procure`, `Recover`,
-/// `Escort`, `Distress`, `Neutralize` or `Supply`.
+/// Field name for the kind of job a job event names: `Delivery`, `Salvage`,
+/// `Escort`, `Distress`, `Bounty` or `Supply`.
 pub const JOB_KIND_FIELD_NAME: &str = "kind";
 /// Field name for the scenario id of the station that posted a job event's
 /// job.
@@ -1495,8 +1495,8 @@ pub struct JobEventInfo {
     /// space fires no job event.
     #[serde(rename = "id")]
     pub id: String,
-    /// The kind of job: `Procure`, `Recover`, `Escort`, `Distress`,
-    /// `Neutralize` or `Supply`.
+    /// The kind of job: `Delivery`, `Salvage`, `Escort`, `Distress`,
+    /// `Bounty` or `Supply`.
     #[serde(rename = "kind")]
     pub kind: String,
     /// Scenario id of the station that posted the job: the part of `id`
