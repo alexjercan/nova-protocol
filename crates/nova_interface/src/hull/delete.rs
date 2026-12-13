@@ -1,10 +1,10 @@
 //! The Hull pane's Delete action: take a selected section off the player
-//! ship for good while it is docked at a station that refits, or take a
-//! picked lost section out of its design anywhere.
+//! hull for good at a Refit site, or take a picked lost section out of its
+//! design anywhere.
 //!
 //! One rule, [`plan_hull_delete`], answers both the panel and the act: the
-//! dock must offer Refit, the section must not be the port the dock holds
-//! by, [`remove_build_fault`] must find no new fault, and the parts the strip
+//! site must offer Refit, the section must not hold a dock, and
+//! [`remove_build_fault`] must find no new fault. The parts the strip
 //! rule gives back ([`plan_section_yield`] at the section's health share)
 //! must fit in the hold. [`update_hull_delete_verdict`] runs it for the
 //! selection every frame. In a [`SectionDeleteRefusal`], [`delete_gate`]
@@ -13,7 +13,8 @@
 //! parts the strip rule gives back ([`StripTarget::parts`]), so the panel
 //! draws them. For a split while docked the Hull view outlines the sections
 //! that would lose the dock ([`SectionDeleteRefusal::severed`]) in the Danger
-//! colour; a station refitting itself holds by no dock and outlines none.
+//! colour. A station refitting itself has no single dock anchor and outlines
+//! none.
 //!
 //! The `hull_delete` key and the enabled button raise a
 //! [`SectionDeleteCommand`]; a refused key does nothing.
@@ -68,7 +69,7 @@ pub(crate) enum SectionDeleteRefusalType {
     NotDocked,
     /// The site is not a living station, or this run hides Refit.
     NoRefitSite,
-    /// The section is the port the dock holds by.
+    /// The section holds a dock.
     DockedPort,
     /// The ship left would fail a post-build check it passed before.
     Build(RefitBuildFaultType),
@@ -164,7 +165,8 @@ impl ResolvedSite<'_> {
             Some((_, false, _)) => return Err(SectionDeleteRefusalType::NoRefitSite),
             Some((_, true, _)) => {}
         }
-        if self.port == Some(self.live[index].entity) {
+        let entity = self.live[index].entity;
+        if self.port == Some(entity) || self.visitor_ports.contains(&entity) {
             return Err(SectionDeleteRefusalType::DockedPort);
         }
         if let Some(fault) = remove_build_fault(&self.placed(), index) {
@@ -263,7 +265,7 @@ pub(crate) fn build_fault_tag(fault: &RefitBuildFaultType) -> &'static str {
 /// The live sections that would float off the dock once `live[index]` came
 /// off and the ship fell into `pieces` (indices into the after-list): every
 /// piece but the one holding the docked port. None at the hull's own site,
-/// which holds by no dock, so no piece stays anchored.
+/// which has no single dock anchor.
 ///
 /// # Panics
 ///

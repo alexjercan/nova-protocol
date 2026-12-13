@@ -34,7 +34,7 @@ use std::{
 };
 
 use bevy::{
-    ecs::{change_detection::Tick, system::SystemParam},
+    ecs::{change_detection::Tick, relationship::RelationshipTarget, system::SystemParam},
     prelude::*,
     ui_widgets::Activate,
 };
@@ -136,6 +136,7 @@ pub(crate) struct StationSite<'w, 's> {
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     connections: Query<'w, 's, &'static DockingConnection>,
+    station_docks: Query<'w, 's, &'static StationDocks>,
     stations: Query<
         'w,
         's,
@@ -204,8 +205,10 @@ pub(crate) struct ResolvedSite<'a> {
     pub(crate) owned: bool,
     /// `Some` only for a [`StationSiteType::Refit`] site that offers it.
     pub(crate) fitting: Option<Arc<SectionFitting>>,
-    /// The controlled hull's port the dock holds by, while it is docked.
+    /// The controlled ship's dock anchor, if it is docked.
     pub(crate) port: Option<Entity>,
+    /// A controlled station's ports that hold visitors.
+    pub(crate) visitor_ports: Vec<Entity>,
 }
 
 /// The stock a station refitting at itself buys from: none. Its parts come
@@ -323,7 +326,8 @@ impl StationSite<'_, '_> {
     /// At a Refit site that offers it, on a station with no
     /// [`StationAdvancement`], which every station root spawns and thaws
     /// with, or with no [`GameResearchTree`] or [`PlayerResearch`]: a
-    /// missing one would read as an empty catalogue.
+    /// missing one would read as an empty catalogue. Also panics if a held
+    /// connection is missing or does not join the controlled hull.
     pub(crate) fn resolve(&self, kind: StationSiteType) -> Option<ResolvedSite<'_>> {
         let (player, design, docked, children, held_codes) = self.player.single().ok()?;
         let design = design?;
@@ -374,15 +378,30 @@ impl StationSite<'_, '_> {
                     }
                 }
             });
-        let port = docked
-            .and_then(|docked| self.connections.get(docked.connection).ok())
-            .map(|connection| {
-                if connection.first_ship == player {
-                    connection.first_section
-                } else {
-                    connection.second_section
-                }
+        let port_on_hull = |dock| {
+            let connection = self.connections.get(dock).unwrap_or_else(|_| {
+                panic!("refit: hull {player:?} holds {dock:?} with no DockingConnection")
             });
+            if connection.first_ship == player {
+                connection.first_section
+            } else {
+                assert_eq!(
+                    connection.second_ship, player,
+                    "{dock:?} joins the wrong hull"
+                );
+                connection.second_section
+            }
+        };
+        let port = docked.map(|docked| port_on_hull(docked.connection));
+        let visitor_ports = self
+            .station_docks
+            .get(player)
+            .ok()
+            .filter(|_| kind == StationSiteType::Refit)
+            .into_iter()
+            .flat_map(StationDocks::iter)
+            .map(port_on_hull)
+            .collect();
         Some(ResolvedSite {
             player,
             design,
@@ -393,6 +412,7 @@ impl StationSite<'_, '_> {
                 .is_some_and(|(at, ..)| self.stations.get(at).is_ok_and(|(_, _, _, owned)| owned)),
             fitting,
             port,
+            visitor_ports,
         })
     }
 }

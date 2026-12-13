@@ -470,12 +470,12 @@ only the keys that apply now (`show_pane_input_hints`).
 
 ### Deleting a section
 
-While docked to a living station, the Hull pane's `hull_delete`
-key (Delete) and the panel's Delete button raise `SectionDeleteCommand` for
-the selected live section (`nova_interface/src/hull/delete.rs`).
-`ResolvedSite::plan_delete` refuses, in order: no dock, a dock with no
-Refit, the player's port the dock holds by (`ResolvedSite::port`), a fault
-`remove_build_fault` finds (the add's checks through `refit_build_fault`,
+While docked to a living station or controlling an owned, living station,
+the Hull pane's `hull_delete` key (Delete) and the panel's Remove button
+raise `SectionDeleteCommand` for the selected live section
+(`nova_interface/src/hull/delete.rs`).
+`ResolvedSite::plan_delete` refuses, in order: no site, a site with no
+Refit, a port holding a dock, a fault `remove_build_fault` finds (the add's checks through `refit_build_fault`,
 which can only open lanes, plus the last WORKING flight computer as
 `NoController` and the last WORKING weapon of an armed ship as `LastWeapon`,
 so a dock never hands the neutralize rule a beaten ship:
@@ -484,6 +484,9 @@ so a dock never hands the neutralize rule a beaten ship:
 counts for nothing, the thrust floor reads working drives only, a ship with
 none working may shed its dead ones, and an unarmed ship has no weapon to
 keep; the mass count is not checked), and too little cargo room for the parts.
+`StationSite` reads the controlled ship's dock from `DockedShip`, or the
+controlled station's visitor docks from `StationDocks`. Both read the
+actual port from each `DockingConnection`. The kept berth is not a dock.
 The parts are the strip rule's: `plan_section_yield` at the section's health
 share. `plan_hull_delete` is the one rule the button and the act share. A confirmed delete puts them in the cargo, pushes
 `ShipInventoryReport::Stripped` with the player ship's own id as `hull`
@@ -502,8 +505,8 @@ dock. A `SectionDeleteRefusal` holds the Delete's `VerbGate` from
 `StripTarget::parts` call at the same health share as an allowed delete and,
 for a split, the sections that would lose the dock: every piece of
 `RefitBuildFaultType::Disconnected { pieces }` but the one holding the docked
-port, or none at a station refitting itself, which holds by no dock. For a
-live section, away from a Refit dock the gate is `Hidden` and the
+port, or none at a station refitting itself, which has no single dock anchor.
+For a live section, away from a Refit site the gate is `Hidden` and the
 Remove block hides with it; a lost section's Remove has its own gate below.
 Otherwise the block has no head and ends in **Remove**, a Danger control, on
 its own row. A recipe card above it (`hull::panel`) takes the
