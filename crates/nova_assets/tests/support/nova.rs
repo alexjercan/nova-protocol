@@ -147,7 +147,13 @@ section base/turret {
   description = "An autocannon mount."
   health = 75
   density = 1.0
-  link_points = all_six_faces()
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(pos = (0, 0, -0.5), normal = (0, 0, -1)),
+  ]
   kind = turret(ammo = base/ammo_slug, rpm = 240, range_m = 600)
 }
 
@@ -156,7 +162,13 @@ section base/docking {
   description = "An outpost port."
   health = 50
   density = 1.0
-  link_points = all_six_faces()
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
   kind = docking(capture_radius_m = 40)
 }
 
@@ -165,7 +177,13 @@ section base/intake {
   description = "The courier's cargo intake."
   health = 50
   density = 1.0
-  link_points = all_six_faces()
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
   kind = cargo_intake(reach_m = 20)
 }
 

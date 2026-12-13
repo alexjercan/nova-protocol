@@ -192,6 +192,15 @@ carry no socket on that face. A cargo intake's door face is its `-Z` face, and
 it must carry no socket either. Content lint rejects a part that breaks either
 rule, and the editor's Generate refuses a plan that names it.
 
+A `.nova` `section` joins this catalog as part of the mod whose declaration
+wins its id. A RON section and a `.nova` section with the same id stop the open
+world from arming. A `.nova` section with a socket on the face it fires, opens
+or docks through refuses the whole `.nova` world at load, and the error names
+the section. That face is `+Y` for a turret, `+Z` for a thruster, and `-Z` for
+a railgun, docking port, cargo intake or mining beam. So do not give these
+kinds `link_points = all_six_faces()`; list their sockets and leave that face
+out.
+
 ### Damage effects
 
 What a section LOOKS like as it takes damage, authored as a list:

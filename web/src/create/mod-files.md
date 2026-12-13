@@ -638,7 +638,9 @@ changes refuse it:
 - a change to the effective RON entry of any id, or to the mod that won it;
 - a change to any mod's manifest metadata;
 - a change to an effective `.nova` value, such as a price, a mass, a recipe,
-  a handler, or the order of a handler's actions.
+  a handler, or the order of a handler's actions;
+- a change to the mod that wins a `.nova` section id, because generated ships
+  prefer parts from one mod.
 
 These changes keep it:
 

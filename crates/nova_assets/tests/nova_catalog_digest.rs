@@ -166,3 +166,35 @@ fn a_nova_world_that_does_not_compile_publishes_no_catalog_digest() {
         "no save may pin a catalog that did not compile"
     );
 }
+
+/// Append to the frontier mod an exact copy of the base declaration that
+/// starts with `header`.
+fn redeclare_in_frontier(root: &Path, base_rel: &str, header: &str) {
+    let base = std::fs::read_to_string(root.join(base_rel)).expect("read fixture file");
+    let start = base.find(header).expect("the base declares it");
+    let end = start + base[start..].find("\n}\n").expect("the declaration ends") + 3;
+    let rel = "mods/frontier/frontier.nova";
+    let text = std::fs::read_to_string(root.join(rel)).expect("read fixture file");
+    write_asset(root, rel, &format!("{text}\n{}", &base[start..end]));
+}
+
+#[test]
+fn a_nova_section_credited_to_another_mod_moves_the_catalog_digest() {
+    let before = unedited();
+    let item =
+        digest_after(|root| redeclare_in_frontier(root, "base/items.nova", "item base/carbon {"))
+            .expect("a redeclared catalog has a digest");
+    assert_eq!(
+        item, before,
+        "an identical item overlay plays the same item"
+    );
+
+    let section = digest_after(|root| {
+        redeclare_in_frontier(root, "base/sections.nova", "section base/hull {")
+    })
+    .expect("a redeclared catalog has a digest");
+    assert_ne!(
+        section, before,
+        "generated ships prefer parts from one pack, so a section's mod is played"
+    );
+}

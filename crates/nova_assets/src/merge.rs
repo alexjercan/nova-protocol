@@ -626,6 +626,7 @@ pub fn register_bundles(
         } else {
             Ok(None)
         };
+    let mut nova_sections = Vec::new();
     if !nova_packages.is_empty() && !missing_nova_file {
         let projected = nova_lang::compile::compile_world(&nova_packages)
             .map_err(|errors| {
@@ -635,15 +636,27 @@ pub fn register_bundles(
                     .collect::<Vec<_>>()
             })
             .and_then(|compiled| {
+                let mut sections = Vec::new();
                 let content = nova::project(&compiled)
                     .map_err(|error| vec![error.message])?
                     .into_iter()
-                    .map(|entry| entry.content)
+                    .map(|entry| {
+                        if let Content::Section(config) = &entry.content {
+                            sections.push(NovaSection {
+                                package: entry.source.package.clone(),
+                                file: entry.source.file,
+                                offset: entry.source.span.offset,
+                                config: config.as_ref().clone(),
+                            });
+                        }
+                        entry.content
+                    })
                     .collect::<Vec<_>>();
-                Ok((compiled, content))
+                Ok((compiled, content, sections))
             });
         match projected {
-            Ok((compiled, content)) => {
+            Ok((compiled, content, sections)) => {
+                nova_sections = sections;
                 pricing = compiled.pricing.clone();
                 salvage = compiled.salvage.clone();
                 cargo_consts = compiled.cargo_consts.clone();
@@ -697,7 +710,7 @@ pub fn register_bundles(
     // No packs rather than empty packs: an open world arms only over a catalog
     // that really loaded, and refuses to arm without one.
     let loaded = match (catalog, nova_gameplay) {
-        (Some(_), Ok(nova)) => loaded_section_packs(&bundle_items, nova.as_ref()),
+        (Some(_), Ok(nova)) => loaded_section_packs(&bundle_items, nova.as_ref(), nova_sections),
         (None, _) => Err("the mods catalog was not loaded".to_string()),
         (Some(_), Err(fault)) => Err(fault),
     };
@@ -1205,9 +1218,9 @@ type LoadedBundle<'a> = (&'a str, &'a BundleAsset, Vec<Content>);
 ///
 /// Independent of merge, item and map order; changed by any change to an
 /// effective item, the mod whose definition won, a mod's metadata, or an
-/// effective `.nova` gameplay value. Not changed by `.nova` formatting,
-/// comments, item or research descriptions, or which mod wrote a `.nova`
-/// declaration. Raw resource bytes, such as a GLB a section names, are not
+/// effective `.nova` gameplay value, or the mod a `.nova` section is credited
+/// to. Not changed by `.nova` formatting, comments, item or research
+/// descriptions, or which mod wrote any other `.nova` declaration. Raw resource bytes, such as a GLB a section names, are not
 /// covered.
 ///
 /// [`CompiledGameplay`]: nova_lang::gameplay::CompiledGameplay
@@ -1223,8 +1236,11 @@ pub struct LoadedSectionPack {
     /// The mods this one overlays: its declared dependencies and, for every
     /// mod but the base game, the base game. Sorted, without repeats.
     pub dependencies: Vec<String>,
-    /// The sections the mod defines, refs rewritten, in authored order. A
-    /// repeated id stays, so a consumer can refuse it.
+    /// The sections the mod defines: its RON sections, refs rewritten, in
+    /// authored order, then the `.nova` sections the linker credits to it, by
+    /// file in manifest order and then by position in the file. A repeated
+    /// RON id stays, so a consumer can refuse it. A `.nova` section is the
+    /// effective declaration of its id, so it appears in one pack only.
     pub sections: Vec<SectionConfig>,
 }
 
@@ -1232,7 +1248,9 @@ pub struct LoadedSectionPack {
 /// catalog they came from.
 ///
 /// Inserted by [`register_bundles`] with the other registries. Absent when
-/// the catalog did not load or has no canonical form; the merge logs why.
+/// the catalog did not load or has no canonical form, when the `.nova` world
+/// did not load or compile, or when a `.nova` section and a RON section share
+/// an id; the merge logs why.
 #[derive(Resource, Clone, Debug)]
 pub struct LoadedSectionPacks {
     /// Every merged bundle, in merge order.
@@ -1241,13 +1259,55 @@ pub struct LoadedSectionPacks {
     pub digest: ContentCatalogDigest,
 }
 
-/// The section packs of `bundles` and the digest of `bundles` and `nova`.
+/// One effective `.nova` section and the declaration that won its id.
+struct NovaSection {
+    /// The mod the linker credits with the section.
+    package: String,
+    /// The declaring file's index in that mod's manifest.
+    file: usize,
+    /// The declaration's byte offset in that file.
+    offset: usize,
+    /// The projected section.
+    config: SectionConfig,
+}
+
+/// The section packs of `bundles` and `nova_sections` and the digest of
+/// `bundles` and `nova`.
+///
+/// Refuses a `.nova` section whose id a RON section also has. The registries
+/// let `.nova` win that clash because it merges last, while the open-world
+/// snapshot resolves a shared id by dependency order, so the two could
+/// disagree about which section is effective.
 fn loaded_section_packs(
     bundles: &[LoadedBundle<'_>],
     nova: Option<&nova_lang::gameplay::CompiledGameplay>,
+    mut nova_sections: Vec<NovaSection>,
 ) -> Result<LoadedSectionPacks, String> {
-    let digest = content_catalog_digest(bundles, nova)?;
-    let packs = bundles
+    let credits: BTreeMap<&str, &str> = nova_sections
+        .iter()
+        .map(|section| (section.config.base.id.as_str(), section.package.as_str()))
+        .collect();
+    let digest = content_catalog_digest(bundles, nova, &credits)?;
+    let mut ron_sections: HashMap<&str, &str> = HashMap::new();
+    for (id, _, items) in bundles {
+        for item in items {
+            if let Content::Section(config) = item {
+                ron_sections.entry(config.base.id.as_str()).or_insert(id);
+            }
+        }
+    }
+    for section in &nova_sections {
+        let id = section.config.base.id.as_str();
+        if let Some(ron_mod) = ron_sections.get(id) {
+            return Err(format!(
+                "section '{id}' is declared in .nova by mod '{}' and in RON by mod '{ron_mod}'",
+                section.package
+            ));
+        }
+    }
+    nova_sections
+        .sort_by(|a, b| (&a.package, a.file, a.offset).cmp(&(&b.package, b.file, b.offset)));
+    let mut packs: Vec<LoadedSectionPack> = bundles
         .iter()
         .map(|(id, bundle, items)| {
             let mut dependencies: BTreeSet<String> =
@@ -1268,20 +1328,34 @@ fn loaded_section_packs(
             }
         })
         .collect();
+    for section in nova_sections {
+        let pack = packs
+            .iter_mut()
+            .find(|pack| pack.id == section.package)
+            .ok_or_else(|| {
+                format!(
+                    ".nova section '{}' belongs to mod '{}', which is not a merged bundle",
+                    section.config.base.id, section.package
+                )
+            })?;
+        pack.sections.push(section.config);
+    }
     Ok(LoadedSectionPacks { packs, digest })
 }
 
 /// FNV-1a 64 over the version, then every bundle's metadata in mod id order,
 /// then every effective item in kind and id order with the mod whose
-/// definition won, then the `.nova` gameplay or its absence, each in its
-/// canonical form.
+/// definition won, then the `.nova` gameplay or its absence, then the mod
+/// each `.nova` section is credited to, each in its canonical form.
 ///
 /// The effective item follows [`merge_bundles`]: the last bundle wins an id,
 /// and within one bundle the first copy does. The `.nova` linker already kept
-/// only effective declarations, so `nova` carries no source mod.
+/// only effective declarations, so `nova` carries no source mod. Only a
+/// section's credit is gameplay: generated ships prefer parts from one pack.
 fn content_catalog_digest(
     bundles: &[LoadedBundle<'_>],
     nova: Option<&nova_lang::gameplay::CompiledGameplay>,
+    nova_section_credits: &BTreeMap<&str, &str>,
 ) -> Result<ContentCatalogDigest, String> {
     let mut effective: BTreeMap<(&str, &str), (&str, &Content)> = BTreeMap::new();
     for (source, _, items) in bundles {
@@ -1316,7 +1390,7 @@ fn content_catalog_digest(
         canonical::write_canonical(&(source, item), &mut bytes)
             .map_err(|fault| format!("{kind} '{id}' from mod '{source}': {fault}"))?;
     }
-    canonical::write_canonical(&nova, &mut bytes)
+    canonical::write_canonical(&(nova, nova_section_credits), &mut bytes)
         .map_err(|fault| format!(".nova gameplay: {fault}"))?;
     Ok(ContentCatalogDigest(Fnv64::new().write(&bytes).finish()))
 }
@@ -2015,7 +2089,8 @@ mod tests {
     }
 
     fn digest(bundles: &[LoadedBundle<'_>]) -> ContentCatalogDigest {
-        content_catalog_digest(bundles, None).expect("the catalog has a canonical form")
+        content_catalog_digest(bundles, None, &BTreeMap::new())
+            .expect("the catalog has a canonical form")
     }
 
     #[test]
@@ -2085,9 +2160,12 @@ mod tests {
     fn a_non_finite_stat_is_refused_before_the_catalog_is_hashed() {
         let base = bundle("base", &[]);
         for health in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-            let fault =
-                content_catalog_digest(&[("base", &base, sections(&[("hull", health)]))], None)
-                    .expect_err("a non-finite health must be refused");
+            let fault = content_catalog_digest(
+                &[("base", &base, sections(&[("hull", health)]))],
+                None,
+                &BTreeMap::new(),
+            )
+            .expect_err("a non-finite health must be refused");
             assert!(
                 fault.starts_with("section 'hull' from mod 'base': ")
                     && fault.contains("Section.base.health is"),

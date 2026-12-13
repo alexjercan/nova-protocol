@@ -191,6 +191,23 @@ pub fn project(world: &CompiledWorld) -> Result<Vec<ProjectedContent<'_>>, Proje
                 if let Some(fault) = faults.into_iter().next() {
                     return Err(fault.message);
                 }
+                // The open-world snapshot refuses to arm over these two, so
+                // refuse them here, at load, against their declaration. The
+                // other grid faults only keep a part out of generated ships.
+                match cell_grid_fit(&config) {
+                    Err(fault @ CellGridFault::SocketOnExitFace) => {
+                        return Err(format!(
+                            "section '{id}' {fault}; move its link points off the face it fires \
+                             through"
+                        ));
+                    }
+                    Err(fault @ CellGridFault::ObliqueExit) => {
+                        return Err(format!(
+                            "section '{id}' {fault}; point its exit down a cardinal axis"
+                        ));
+                    }
+                    Ok(()) | Err(_) => {}
+                }
                 Ok(Content::Section(Box::new(config)))
             })(),
         )?);

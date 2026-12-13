@@ -26,7 +26,13 @@ section base/miner {
   description = "Cuts solid rock."
   health = 70
   density = 1
-  link_points = all_six_faces()
+  link_points = [
+    socket(pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+    socket(pos = (0, 0.5, 0), normal = (0, 1, 0)),
+    socket(pos = (0, -0.5, 0), normal = (0, -1, 0)),
+    socket(pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
   kind = mining(range_m = 180)
 }
 asteroid base/metal_asteroid {
