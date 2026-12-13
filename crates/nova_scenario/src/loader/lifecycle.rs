@@ -12,7 +12,7 @@ use nova_input::prelude::*;
 use nova_ship::prelude::*;
 use nova_sound::prelude::*;
 
-use super::{scenario_is_live, ScenarioLoaded};
+use super::{scenario_is_live, GlobalEventHandlers, ScenarioLoaded};
 use crate::prelude::*;
 
 /// Ships act only while a scenario is live: gate the spaceship input/section
@@ -558,8 +558,9 @@ pub(super) fn on_load_scenario(
 }
 
 /// Spawn the scenario's handlers into `world`: one per authored event,
-/// wearing its index, plus the engine's own gate handlers. Returns how many
-/// authored handlers were skipped.
+/// wearing its index, plus the engine's own gate handlers, plus one per
+/// [`GlobalEventHandlers`] entry with no index. Returns how many authored
+/// handlers were skipped.
 ///
 /// `resumed` is the spent record of a resumed run, or `None` for a fresh
 /// one. A resumed run skips the handlers it lists. `OnResume` handlers are
@@ -613,6 +614,17 @@ pub(crate) fn spawn_scenario_handlers(
                 gate,
             ));
         }
+    }
+    let globals = world
+        .get_resource::<GlobalEventHandlers>()
+        .map(|globals| globals.0.clone())
+        .unwrap_or_default();
+    for event in &globals {
+        world.spawn((
+            ScenarioScopedMarker,
+            Name::new(format!("Global Event Handler: {:?}", event.name)),
+            event.build_handler(),
+        ));
     }
     skipped
 }

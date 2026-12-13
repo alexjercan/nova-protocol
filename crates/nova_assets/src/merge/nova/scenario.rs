@@ -20,34 +20,53 @@ pub(super) fn events(
 ) -> Result<Vec<ScenarioEventConfig>, String> {
     decl.handlers
         .iter()
-        .map(|handler| {
-            let name = match handler.event.as_str() {
-                "OnTimer" => EventConfig::OnTimerEnd,
-                event => EventConfig::ALL
-                    .into_iter()
-                    .find(|name| name.name() == event)
-                    .ok_or_else(|| {
-                        format!("unsupported scenario event '{event}' at {}", handler.span)
-                    })?,
-            };
-            Ok(ScenarioEventConfig {
-                label: None,
-                position: None,
-                name,
-                once: handler.once,
-                filters: handler
-                    .filters
-                    .iter()
-                    .map(|call| filter(name, call))
-                    .collect::<Result<_, _>>()?,
-                actions: handler
-                    .actions
-                    .iter()
-                    .map(|call| action(world, stations, cargo, decl, call))
-                    .collect::<Result<_, _>>()?,
-            })
-        })
+        .map(|handler| lower(world, stations, cargo, Some(decl), handler))
         .collect()
+}
+
+/// Lowers a dispatched global handler with the scenario lowering. It belongs
+/// to no scenario, so an action that reads its scenario fails here; the
+/// compiler refuses those first.
+pub(super) fn global_event(
+    world: &CompiledWorld,
+    stations: &GameStationDesigns,
+    cargo: &GameCargoTables,
+    handler: &ast::EventHandler,
+) -> Result<ScenarioEventConfig, String> {
+    lower(world, stations, cargo, None, handler)
+        .map_err(|message| format!("global `on {}`: {message}", handler.event))
+}
+
+fn lower(
+    world: &CompiledWorld,
+    stations: &GameStationDesigns,
+    cargo: &GameCargoTables,
+    scenario: Option<&ast::ScenarioDecl>,
+    handler: &ast::EventHandler,
+) -> Result<ScenarioEventConfig, String> {
+    let name = match handler.event.as_str() {
+        "OnTimer" => EventConfig::OnTimerEnd,
+        event => EventConfig::ALL
+            .into_iter()
+            .find(|name| name.name() == event)
+            .ok_or_else(|| format!("unsupported scenario event '{event}' at {}", handler.span))?,
+    };
+    Ok(ScenarioEventConfig {
+        label: None,
+        position: None,
+        name,
+        once: handler.once,
+        filters: handler
+            .filters
+            .iter()
+            .map(|call| filter(name, call))
+            .collect::<Result<_, _>>()?,
+        actions: handler
+            .actions
+            .iter()
+            .map(|call| action(world, stations, cargo, scenario, call))
+            .collect::<Result<_, _>>()?,
+    })
 }
 
 fn filter(event: EventConfig, call: &ast::CallExpr) -> Result<EventFilterConfig, String> {
@@ -147,7 +166,7 @@ fn action(
     world: &CompiledWorld,
     stations: &GameStationDesigns,
     cargo: &GameCargoTables,
-    scenario: &ast::ScenarioDecl,
+    scenario: Option<&ast::ScenarioDecl>,
     call: &ast::CallExpr,
 ) -> Result<EventActionConfig, String> {
     let (args, kind) = match call.name.as_str() {
@@ -431,7 +450,7 @@ fn style_id(world: &CompiledWorld, args: &Args<'_>) -> Result<String, String> {
 
 fn stock<'a>(
     cargo: &'a GameCargoTables,
-    scenario: &ast::ScenarioDecl,
+    scenario: Option<&ast::ScenarioDecl>,
     args: &Args<'_>,
     adv: f32,
 ) -> Result<((ShipInventoryStock, u32), Option<&'a CargoDesign>), String> {
@@ -442,6 +461,7 @@ fn stock<'a>(
     let table = cargo
         .get(&id.as_str().into())
         .ok_or_else(|| args.unknown("cargo", id))?;
+    let scenario = scenario.ok_or_else(|| args.bad("cargo", "a scenario to seed the hold"))?;
     // Pin each authored initial hold, so the load gate checks exactly what spawns.
     let key = format!("{}/{}", scenario.id, args.text("id")?);
     let mut rng = StdRng::seed_from_u64(Fnv64::new().write(key.as_bytes()).finish());

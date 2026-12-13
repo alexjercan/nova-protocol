@@ -1286,17 +1286,65 @@ pub fn compile_world(packages: &[ModPackage]) -> Result<CompiledWorld, Vec<Compi
 /// The global handler events the runtime runs. Every other event, filter,
 /// action or signature in a global handler is refused at compile time until
 /// the runtime lowers it; nothing is accepted and dropped.
-pub const GLOBAL_HANDLER_EVENTS: [&str; 4] =
-    ["OnItemUsed", "OnAsteroidMined", "OnDestroyed", "OnDamage"];
+pub const GLOBAL_HANDLER_EVENTS: [&str; 5] = [
+    "OnItemUsed",
+    "OnAsteroidMined",
+    "OnDestroyed",
+    "OnNeutralized",
+    "OnDamage",
+];
+
+/// The actions a dispatched global handler may run. `nova_assets` lowers them
+/// with the scenario lowering and the scenario dispatcher runs them in every
+/// scenario. Spawns are not here: a handler that fires twice would spawn the
+/// same scenario id twice, and a spawned hold is seeded by its scenario id.
+const GLOBAL_DISPATCH_ACTIONS: [&str; 7] = [
+    "narrative_cue",
+    "objective",
+    "objective_complete",
+    "outcome",
+    "set_skybox",
+    "start_timer",
+    "destroy_ship",
+];
 
 /// The variables a global `on OnDamage` `expr(...)` filter may read.
 const ON_DAMAGE_VARS: [&str; 1] = ["hp_fraction"];
 
-/// Every reason the runtime cannot run `handler` as written. The runtime
-/// readers are `nova_assets` `repair_consumable` (`OnItemUsed`) and
-/// `GameNovaWorld::{asteroid_mined_tables, ejects_ship_cargo_on_destroy,
-/// ship_destruction_handlers_on_damage}`; each accepts only the shape checked
-/// here.
+/// The runtime that runs an accepted global handler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlobalHandlerRunnerType {
+    /// An engine system reads the handler's shape directly: `nova_assets`
+    /// `repair_consumable` (`OnItemUsed`) and
+    /// `GameNovaWorld::{asteroid_mined_tables, ejects_ship_cargo_on_destroy,
+    /// ship_destruction_handlers_on_damage}`.
+    Engine,
+    /// `nova_assets` lowers the handler into a scenario event handler, and the
+    /// scenario dispatcher runs it in every scenario.
+    Dispatcher,
+}
+
+/// Which runtime runs `handler`. An `OnItemUsed` or `OnAsteroidMined`
+/// handler, an `OnDestroyed` handler with a `spawn_canister` and an
+/// `OnDamage` handler with a `destroy_ship` run in the engine; every other
+/// global handler runs in the scenario dispatcher. The engine forms collapse
+/// a ship and eject its hold inside the damage and destruction systems, so
+/// the dispatcher's `destroy_ship` is not the same action there.
+pub fn global_handler_runner(handler: &EventHandler) -> GlobalHandlerRunnerType {
+    let has = |name: &str| handler.actions.iter().any(|action| action.name == name);
+    match handler.event.as_str() {
+        "OnItemUsed" | "OnAsteroidMined" => GlobalHandlerRunnerType::Engine,
+        "OnDestroyed" if has("spawn_canister") => GlobalHandlerRunnerType::Engine,
+        "OnDamage" if has("destroy_ship") => GlobalHandlerRunnerType::Engine,
+        _ => GlobalHandlerRunnerType::Dispatcher,
+    }
+}
+
+/// Every reason the runtime cannot run `handler` as written. Engine forms
+/// (see [`GlobalHandlerRunnerType::Engine`]) accept only the shape their
+/// reader reads. Dispatched forms accept the filter and action names the
+/// scenario lowering takes for the event; `nova_assets` checks their
+/// arguments when it lowers them.
 fn global_handler_errors(
     handler: &EventHandler,
     items: &BTreeMap<SlashId, ItemDecl>,
@@ -1322,7 +1370,15 @@ fn global_handler_errors(
         );
         return errors;
     }
-    if handler.once && event != "OnDamage" {
+    let runner = global_handler_runner(handler);
+    if handler.once && runner == GlobalHandlerRunnerType::Dispatcher {
+        refuse(
+            "unsupported_global_once",
+            "`once` is not run for a dispatched global handler: a save does not record \
+             which global handlers are spent"
+                .to_string(),
+        );
+    } else if handler.once && event != "OnDamage" {
         refuse(
             "unsupported_global_once",
             "`once` is only run for `OnDamage` global handlers".to_string(),
@@ -1341,6 +1397,47 @@ fn global_handler_errors(
         )
     };
     let mut found: Vec<(&'static str, String)> = Vec::new();
+    if runner == GlobalHandlerRunnerType::Dispatcher {
+        for filter in &handler.filters {
+            match filter.name.as_str() {
+                "entity" | "id" => {}
+                "expr" if event == "OnDamage" => {
+                    if let Err(why) = on_damage_expr_signature(filter) {
+                        found.push(unsupported_filter(filter, &why));
+                    }
+                }
+                _ => {
+                    let expr = if event == "OnDamage" {
+                        " or `expr(...)`"
+                    } else {
+                        ""
+                    };
+                    let why = format!(
+                        "a dispatched `{event}` handler filters on `entity(...)` or `id(...)`{expr}"
+                    );
+                    found.push(unsupported_filter(filter, &why));
+                }
+            }
+        }
+        for action in &handler.actions {
+            if !GLOBAL_DISPATCH_ACTIONS.contains(&action.name.as_str()) {
+                found.push(unsupported_action(
+                    action,
+                    &format!(
+                        "a dispatched global handler runs only {}; an engine action runs in \
+                         its own handler",
+                        GLOBAL_DISPATCH_ACTIONS
+                            .map(|name| format!("`{name}`"))
+                            .join(", ")
+                    ),
+                ));
+            }
+        }
+        for (code, message) in found {
+            refuse(code, message);
+        }
+        return errors;
+    }
     match event {
         "OnItemUsed" => {
             let item = match handler.filters.as_slice() {
@@ -1494,7 +1591,7 @@ fn global_handler_errors(
                     "unsupported_global_action",
                     format!(
                         "needs exactly one `spawn_canister(cargo = entity.cargo)`, found {} \
-                         actions",
+                         actions; put other actions in their own handler",
                         actions.len()
                     ),
                 )),
@@ -1529,13 +1626,14 @@ fn global_handler_errors(
                 actions => found.push((
                     "unsupported_global_action",
                     format!(
-                        "needs exactly one `destroy_ship(id = \"<ship>\")`, found {} actions",
+                        "needs exactly one `destroy_ship(id = \"<ship>\")`, found {} actions; \
+                         put other actions in their own handler",
                         actions.len()
                     ),
                 )),
             }
         }
-        _ => unreachable!("GLOBAL_HANDLER_EVENTS holds only the matched events"),
+        _ => unreachable!("only the matched events have engine-run forms"),
     }
     for (code, message) in found {
         refuse(code, message);

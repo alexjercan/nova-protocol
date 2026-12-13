@@ -23,7 +23,9 @@ mod collections;
 mod merge;
 
 #[doc(inline)]
-pub use merge::nova::{project as project_nova_content, ProjectedContent, ProjectionError};
+pub use merge::nova::{
+    project as project_nova_content, ProjectedContent, Projection, ProjectionError,
+};
 mod mod_set;
 mod plugin;
 mod reload;

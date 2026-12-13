@@ -7,7 +7,7 @@ use nova_events::units::prelude::{Meters, Meters3, MetersPerSecond};
 use nova_gameplay::{asset_ref::AssetRef, prelude::*};
 use nova_lang::{
     ast,
-    compile::{CompiledWorld, DeclarationSource},
+    compile::{global_handler_runner, CompiledWorld, DeclarationSource, GlobalHandlerRunnerType},
 };
 use nova_modding::prelude::Content;
 use nova_scenario::prelude::*;
@@ -23,6 +23,15 @@ pub struct ProjectedContent<'a> {
     pub source: &'a DeclarationSource,
 }
 
+/// Everything a compiled `.nova` world projects into the live game.
+pub struct Projection<'a> {
+    /// Registry entries, each with its declaration.
+    pub content: Vec<ProjectedContent<'a>>,
+    /// Dispatched global handlers, lowered for [`GlobalEventHandlers`] in
+    /// declaration order.
+    pub global_events: Vec<ScenarioEventConfig>,
+}
+
 /// A declaration that cannot be represented in a live registry.
 pub struct ProjectionError<'a> {
     /// Declaration that failed projection.
@@ -31,11 +40,13 @@ pub struct ProjectionError<'a> {
     pub message: String,
 }
 
-/// Builds live registry content from a compiled `.nova` world.
+/// Builds live registry content and dispatched global handlers from a
+/// compiled `.nova` world.
 ///
 /// # Errors
-/// Returns the first declaration that cannot be represented in a live registry.
-pub fn project(world: &CompiledWorld) -> Result<Vec<ProjectedContent<'_>>, ProjectionError<'_>> {
+/// Returns the first declaration that cannot be represented in a live registry
+/// or lowered for the scenario dispatcher.
+pub fn project(world: &CompiledWorld) -> Result<Projection<'_>, ProjectionError<'_>> {
     let mut content = Vec::new();
     let wrap = |source, entry: Result<Content, String>| {
         entry
@@ -310,11 +321,19 @@ pub fn project(world: &CompiledWorld) -> Result<Vec<ProjectedContent<'_>>, Proje
         content.push(wrap(source, encounter(decl).map(Content::Encounter))?);
     }
     let mut consumables = BTreeSet::new();
+    let mut global_events = Vec::new();
     for (index, handler) in world.global_events.iter().enumerate() {
+        let source = world.global_event_source(index);
+        if global_handler_runner(handler) == GlobalHandlerRunnerType::Dispatcher {
+            global_events.push(
+                scenario::global_event(world, &stations, &cargo, handler)
+                    .map_err(|message| ProjectionError { source, message })?,
+            );
+            continue;
+        }
         if handler.event != "OnItemUsed" {
             continue;
         }
-        let source = world.global_event_source(index);
         // The compiler refuses every `OnItemUsed` handler this cannot
         // project (`global_handler_errors`), so a miss here is a compiler
         // and projection mismatch, never authoring to drop.
@@ -338,7 +357,10 @@ pub fn project(world: &CompiledWorld) -> Result<Vec<ProjectedContent<'_>>, Proje
             source,
         });
     }
-    Ok(content)
+    Ok(Projection {
+        content,
+        global_events,
+    })
 }
 
 fn start_role(world: &CompiledWorld, decl: &ast::StartRoleDecl) -> Result<StartRole, String> {

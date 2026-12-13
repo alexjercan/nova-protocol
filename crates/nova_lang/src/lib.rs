@@ -19,8 +19,9 @@ pub mod prelude {
     pub use crate::{
         ast::*,
         compile::{
-            compile_world, quote_price_with_consts, CompileError, CompiledWorld, DeclarationSource,
-            ModPackage, PriceQuote, ResearchBand, UnlockerSource,
+            compile_world, global_handler_runner, quote_price_with_consts, CompileError,
+            CompiledWorld, DeclarationSource, GlobalHandlerRunnerType, ModPackage, PriceQuote,
+            ResearchBand, UnlockerSource,
         },
         expr::{collect_vars, eval_expr, eval_predicate, eval_value, EvalError, ExprValue},
         format::{format_decl, format_expr, format_nova},

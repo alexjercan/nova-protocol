@@ -88,6 +88,18 @@ on OnDestroyed {
   filter entity(type = ship)
   spawn_canister(cargo = entity.cargo)
 }
+on OnNeutralized {
+  filter entity(id = "raider")
+  objective(id = "board_raider", text = "Board the disarmed raider.")
+}
+on OnDamage {
+  filter entity(id = "raider"), expr(hp_fraction < 0.5)
+  narrative_cue(text = "Raider hull failing.")
+}
+on OnDestroyed {
+  filter entity(id = "raider")
+  objective_complete(id = "board_raider")
+}
 "#;
 const FRONTIER: &str = r#"
 ship frontier/mining_courier {
@@ -179,6 +191,16 @@ research base/lab_speed {
             issues.errors(id)
         );
     }
+    let globals = &world.resource::<GlobalEventHandlers>().0;
+    assert_eq!(
+        globals.iter().map(|event| event.name).collect::<Vec<_>>(),
+        [
+            EventConfig::OnNeutralized,
+            EventConfig::OnDamage,
+            EventConfig::OnDestroyed
+        ],
+        "only the dispatched global handlers reach the scenario dispatcher"
+    );
     let scenario = world.resource::<GameScenarios>().0[SCENARIO].clone();
     app.add_plugins((
         TransformPlugin,
@@ -333,6 +355,11 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
         "the raider did not stand down after losing its gun",
         |world| world.get::<NeutralizedMarker>(raider).is_some(),
     );
+    tick_until(
+        &mut app,
+        "global OnNeutralized did not post its objective",
+        |world| objective_ids(world) == ["board_raider"],
+    );
     let health = app.world().get::<Health>(raider).unwrap();
     assert!(health.current > health.max * 0.5, "above threshold");
     assert_eq!(count(app.world(), raider, "base/carbon"), 7);
@@ -363,6 +390,25 @@ fn a_pure_nova_chapter_plays_on_live_entities() {
             true
         },
     );
+    tick_until(
+        &mut app,
+        "global OnDestroyed did not complete the objective",
+        |world| objective_ids(world).is_empty(),
+    );
+    let story = app.world().resource::<NovaEventWorld>().story_messages();
+    assert!(
+        story.iter().any(|cue| cue.text == "Raider hull failing."),
+        "global OnDamage did not post its comms line: {story:?}"
+    );
+}
+
+fn objective_ids(world: &World) -> Vec<&str> {
+    world
+        .resource::<NovaEventWorld>()
+        .objectives()
+        .iter()
+        .map(|objective| objective.id.as_str())
+        .collect()
 }
 
 fn health_fraction_scale(world: &World, ship: Entity) -> f32 {

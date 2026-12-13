@@ -154,7 +154,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A ship design drops `integrity`: a ship collapses at 10% of its built health, a station at 50%.
 - Mods may list `.nova` files in the bundle manifest: the game compiles them and loads them beside RON content, and reports each compile error at load. Base content is still RON.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
-- `.nova` global `on` handlers run only `OnItemUsed` repair, `OnAsteroidMined` drops, `OnDestroyed` cargo ejection and `OnDamage` `destroy_ship`. The compiler refuses any other event, filter or action.
+- `.nova` global `on` handlers run in every scenario: item repair, mined drops, wreck cargo, and objective, comms, outcome, timer and destroy actions on `OnDestroyed`, `OnNeutralized`, `OnDamage`.
 - A `.nova` `faction_profile` names a style per ship role and for stations, worn by its generated hulls. The compiler refuses role `blueprints` and `name_variants` for now.
 - **(breaking)** A saved world pins its `.nova` gameplay: Load refuses it after a `.nova` value changes, not after formatting, comments or descriptions. Older saves are refused.
 - `.nova` sections now build generated ships, credited to the mod that wins the id. Load refuses one with a socket on its exit face; an id in both RON and `.nova` stops the open world.

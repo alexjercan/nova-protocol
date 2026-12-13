@@ -36,8 +36,8 @@ use nova_modding::prelude::{
 };
 use nova_scenario::prelude::{
     GameCampaigns, GameMusicTracks, GameScenarios, GameShipDesigns, GameStartRoles,
-    GameStationDesigns, MusicTrackDesign, NewGameStart, ScenarioConfig, SectionSource,
-    ShipDesignPrototype, StartRole, StationDesignPrototype,
+    GameStationDesigns, GlobalEventHandlers, MusicTrackDesign, NewGameStart, ScenarioConfig,
+    SectionSource, ShipDesignPrototype, StartRole, StationDesignPrototype,
 };
 use nova_ship::prelude::*;
 use nova_training::prelude::{Lesson, LessonSeverity, TrainingCatalog};
@@ -637,8 +637,10 @@ pub fn register_bundles(
             })
             .and_then(|compiled| {
                 let mut sections = Vec::new();
-                let content = nova::project(&compiled)
-                    .map_err(|error| vec![error.message])?
+                let projection = nova::project(&compiled).map_err(|error| vec![error.message])?;
+                let global_events = projection.global_events;
+                let content = projection
+                    .content
                     .into_iter()
                     .map(|entry| {
                         if let Content::Section(config) = &entry.content {
@@ -652,10 +654,10 @@ pub fn register_bundles(
                         entry.content
                     })
                     .collect::<Vec<_>>();
-                Ok((compiled, content, sections))
+                Ok((compiled, content, sections, global_events))
             });
         match projected {
-            Ok((compiled, content, sections)) => {
+            Ok((compiled, content, sections, global_events)) => {
                 nova_sections = sections;
                 pricing = compiled.pricing.clone();
                 salvage = compiled.salvage.clone();
@@ -685,6 +687,7 @@ pub fn register_bundles(
                 outcome.hull_repairs.0.extend(compiled.hull_repairs.clone());
                 nova_gameplay = Ok(Some(compiled.gameplay()));
                 commands.insert_resource(GameNovaWorld(compiled));
+                commands.insert_resource(GlobalEventHandlers(global_events));
             }
             Err(errors) => {
                 nova_gameplay = Err("the .nova world did not compile".to_string());
@@ -701,10 +704,12 @@ pub fn register_bundles(
                         });
                 }
                 commands.remove_resource::<GameNovaWorld>();
+                commands.remove_resource::<GlobalEventHandlers>();
             }
         }
     } else {
         commands.remove_resource::<GameNovaWorld>();
+        commands.remove_resource::<GlobalEventHandlers>();
     }
 
     // No packs rather than empty packs: an open world arms only over a catalog

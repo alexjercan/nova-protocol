@@ -1309,9 +1309,34 @@ research base/self_locked {
 fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
     let cases = [
         (
-            "on OnNeutralized {\n  spawn_canister(cargo = entity.cargo)\n}",
+            "on OnDocked {\n  narrative_cue(text = \"Docked.\")\n}",
             "unsupported_global_event",
             "does not run this event",
+        ),
+        (
+            "on OnNeutralized {\n  spawn_canister(cargo = entity.cargo)\n}",
+            "unsupported_global_action",
+            "a dispatched global handler runs only",
+        ),
+        (
+            "on OnNeutralized once {\n  filter entity(id = \"raider\")\n  narrative_cue(text = \"Disarmed.\")\n}",
+            "unsupported_global_once",
+            "a save does not record which global handlers are spent",
+        ),
+        (
+            "on OnDestroyed {\n  filter entity(type = ship)\n  spawn_ship(id = \"wreck\", ship = base/courier, style = base/industrial, controller = player, pos = (0, 0, 0))\n}",
+            "unsupported_global_action",
+            "a dispatched global handler runs only",
+        ),
+        (
+            "on OnDestroyed {\n  filter timer(key = \"t\")\n  narrative_cue(text = \"Gone.\")\n}",
+            "unsupported_global_filter",
+            "filters on `entity(...)` or `id(...)`",
+        ),
+        (
+            "on OnDamage {\n  filter entity(id = \"raider\")\n  destroy_ship(id = \"raider\")\n  narrative_cue(text = \"Breaking up.\")\n}",
+            "unsupported_global_action",
+            "put other actions in their own handler",
         ),
         (
             "on OnItemUsed {\n  filter item(id = base/steel)\n  repair_section(target = most_damaged)\n}",
@@ -1361,7 +1386,7 @@ fn global_handlers_the_runtime_cannot_run_fail_at_their_declaration() {
         (
             "on OnDamage {\n  filter entity(type = ship)\n  retreat(id = \"raider\")\n}",
             "unsupported_global_action",
-            "only `destroy_ship(id = \"<ship>\")`",
+            "a dispatched global handler runs only",
         ),
     ];
     for (handler, code, reason) in cases {

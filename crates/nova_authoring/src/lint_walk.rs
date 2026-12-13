@@ -281,7 +281,7 @@ fn project_nova_bundles(all: &mut [WalkedBundle]) {
             match compile_world(&packages) {
                 Ok(world) => match nova_assets::project_nova_content(&world) {
                     Ok(projected) => {
-                        for entry in projected {
+                        for entry in projected.content {
                             if entry.source.package == bundle.id {
                                 content.push((path(entry.source).to_owned(), entry.content));
                             }
