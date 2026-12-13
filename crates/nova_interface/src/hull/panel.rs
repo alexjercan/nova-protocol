@@ -6,25 +6,26 @@
 //! sections are damaged or lost. The craft queue at the column's foot is
 //! `super::queue`'s.
 //!
-//! The Section panel shows the picked section: its code, name, a state chip
-//! while it is damaged and its integrity bar, then Type, Size, Mass and any
-//! removal refund. The selected section's running Repair or pending Rebuild
-//! shows here with Cancel, even if the ship is undocked. Other blocks are
-//! shown only while their verbs work here: Control (the family icon, keys
-//! and Rebind), Repair (the plate amount and integrity gain), and a separate
-//! Remove button. A refused removal
-//! retains its tooltip. The amount line reads `0 / 0` and Repair is
-//! disabled while the hold has no free plate. A lost section picked on the
-//! Hull view shows its head and authored parts, with the Rebuild block
+//! The Section panel shows the picked section: its code and name, its
+//! description, Integrity over its bar, Status, Type, Size and Weight, each
+//! hovering what it means. The selected section's running Repair or pending
+//! Rebuild shows here with Cancel, even if the ship is undocked. Other blocks
+//! are shown only while their verbs work here: KEYBIND (the family icon, keys
+//! and Rebind), REPAIR (the plate recipe, the amount, Total time and Total
+//! cost, Repair and the crafting plan; while Repair can run, Integrity
+//! reads the draft's result), and DISASSEMBLY (any removal refund, then
+//! Remove). A refused removal retains its tooltip. The amount line reads
+//! `0 / 0` and Repair is disabled while the hold has no free plate. A lost
+//! section picked on the Hull view reads Destroyed, with the Rebuild block
 //! (`super::rebuild`) only while the ship is docked with a station that
-//! rebuilds, and the Remove button alone, docked or not, while the run shows
-//! Refit (`super::delete`).
+//! rebuilds, else its authored ASSEMBLY, and the Remove button alone, docked
+//! or not, while the run shows Refit (`super::delete`).
 //!
-//! A need of the Repair and Rebuild cards that is short reads pending while
+//! A need of the Repair and Rebuild recipes that is short reads pending while
 //! the craft queue's output and a craft that can be queued where the ship is
-//! would cover it ([`card_craft`]). The compact Craft block is read-only:
-//! it shows the accepted steps or the refusal, not a second transaction.
-//! A card that is hidden or short of nothing plans nothing.
+//! would cover it ([`card_craft`]). The CRAFTING PLAN is read-only: it shows
+//! the accepted steps or the refusal, not a second transaction. A recipe
+//! that is hidden or short of nothing plans nothing.
 //!
 //! Touch this module when changing what the side column shows for the ship
 //! or a section.
@@ -32,30 +33,32 @@
 use std::collections::BTreeMap;
 
 use bevy::{ecs::system::SystemParam, prelude::*, ui_widgets::Activate};
+use nova_events::prelude::{EntityId, Meters3};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{spawn_binding_chips, NovaHudAssets};
 use nova_input::prelude::{BindingChip, InputBindings};
 use nova_ship::prelude::{
     claim_parts, claimed_hold, section_mass, CraftStations, DesignSection, HeldPart, RepairJob,
-    RepairJobCancelRequest, RepairWorkType, ShipCraftQueue, ShipRepairJobs, ShipRescueCall,
+    RepairJobCancelRequest, RepairWorkType, ShipCraftQueue, ShipDesignSections, ShipRepairJobs,
+    ShipRescueCall,
 };
 use nova_sound::prelude::*;
 use nova_ui::{prelude::*, theme::UiColorType};
 use nova_world_base::prelude::{HullRenameTargetType, OwnedHulls};
 
 use super::{
+    catalogue::section_recipe,
     delete::{lost_remove_cancel_refusal, lost_remove_reason, on_hull_delete_button},
-    rebuild::{
-        parts_refusal_reason, HullRebuildCard, HullRebuildVerb, StationSite, StationSiteType,
-    },
+    rebuild::{parts_refusal_reason, HullRebuildCard, StationSite, StationSiteType},
     scene::*,
     sections::*,
 };
 use crate::{
     craft::{
-        craft_amount, parts_build, player_site, queue_output_units, queue_pending_g,
-        recipe_ingredient, spawn_parts_plan, take_craft_inputs, CraftSite, LivePlan, PartsPlanView,
-        PartsRefusalType, PlayerCraftQuery,
+        craft_amount, craft_time_text, parts_build, player_site, queue_output_units,
+        queue_pending_g, recipe_ingredient, spawn_parts_plan, spawn_plan_totals, take_craft_inputs,
+        CraftSite, LivePlan, PartsPlanView, PartsRefusalType, PlanTotals, PlayerCraftQuery,
+        NO_MATERIALS,
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::InventoryShips,
@@ -67,8 +70,10 @@ use crate::{
 pub const HULL_SUMMARY: &str = "HullSummary";
 /// The name of the Section panel's head, for driven runs.
 pub const HULL_SECTION_HEAD: &str = "HullSectionHead";
-/// The name of the Repair block's recipe card, for driven runs.
+/// The name of the Repair block's recipe, for driven runs.
 pub const HULL_REPAIR_CARD: &str = "HullRepairCard";
+/// The name of the Repair block's Total cost figure, for driven runs.
+pub const HULL_REPAIR_COST: &str = "HullRepairCost";
 /// The name prefix of the selected job's Cancel, followed by its section code.
 pub const HULL_JOB_CANCEL_PREFIX: &str = "HullRepairCancel-";
 /// The name of the Control row's keys, for driven runs: a keycap child is
@@ -101,23 +106,81 @@ pub(crate) struct HullSectionHead(Option<SectionHeadView>);
 pub(crate) struct SectionHeadView {
     code: String,
     name: String,
-    chip: Option<(&'static str, StateChipType)>,
-    /// The integrity and its tone; `None` for a lost section.
-    integrity: Option<(f32, UiColorType)>,
+    /// The section's description; empty for none, as on a hand-built ship.
+    about: String,
+    status: SectionStatus,
+    /// `None` for a lost section.
+    integrity: Option<IntegrityView>,
     family: SectionIconType,
-    size: String,
-    mass: String,
+    /// The collider's full extent, in cells.
+    extent: Vec3,
+    /// In tonnes.
+    mass: f32,
+    /// A lost section's authored parts while no Rebuild block shows them;
+    /// empty otherwise.
     parts: Vec<(ItemDesignId, u32)>,
-    refund: BTreeMap<ItemDesignId, u32>,
+}
+
+/// A section's Status word, its tone and its hover.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SectionStatus {
+    word: &'static str,
+    tone: UiColorType,
+    title: &'static str,
+    about: &'static str,
+}
+
+/// A live section's Integrity row.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct IntegrityView {
+    current: f32,
+    max: f32,
+    tone: UiColorType,
+    /// The share the Repair draft restores to, while Repair can run it and
+    /// it would raise it.
+    to: Option<f32>,
+}
+
+impl IntegrityView {
+    fn fraction(&self) -> f32 {
+        if self.max > 0.0 {
+            (self.current / self.max).clamp(0.0, 1.0)
+        } else {
+            1.0
+        }
+    }
+}
+
+/// The DISASSEMBLY block's refund, with what it last drew.
+#[derive(Component, Default)]
+pub(crate) struct HullSectionRefund(Option<RefundView>);
+
+/// What Remove returns for a live section.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct RefundView {
+    code: String,
+    family: SectionIconType,
+    parts: BTreeMap<ItemDesignId, u32>,
 }
 
 /// The Control row's family icon and keys, with what it last drew.
 #[derive(Component, Default)]
 pub(crate) struct HullControlKeys(Option<(SectionIconType, Vec<BindingChip>)>);
 
-/// The Repair block's recipe card, with what it last drew.
-#[derive(Component, Default)]
-pub(crate) struct HullRepairCard(Option<RepairCardView>);
+/// A part of the Repair block drawn from the draft, with what it last drew.
+#[derive(Component)]
+pub(crate) struct HullRepairCard(RepairPartType, Option<RepairCardView>);
+
+/// The parts of the Repair block that follow the draft.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RepairPartType {
+    /// The plates, the repair time and the section.
+    Recipe,
+    /// Total time and Total cost.
+    Totals,
+    /// The CRAFTING PLAN of missing plates.
+    Plan,
+}
 
 /// The selected section's job block, with what it last drew.
 #[derive(Component, Default)]
@@ -146,7 +209,9 @@ pub(crate) struct RepairCardView {
     secs: u32,
     from: f32,
     to: f32,
-    /// The Craft block under the card, while a plate is missing.
+    /// The hold covers the plates without a craft.
+    covered: bool,
+    /// The CRAFTING PLAN under Repair, while a plate is missing.
     craft: Option<PartsPlanView>,
 }
 
@@ -374,11 +439,10 @@ impl CardPlanner<'_, '_> {
     }
 }
 
-/// A read-only parts plan under Repair or Rebuild.
-pub(super) fn spawn_card_craft(area: &mut ChildSpawnerCommands, plan: &PartsPlanView) {
-    area.spawn(divider());
-    area.spawn(block_header("Craft", ""));
-    spawn_parts_plan(area, plan);
+/// Make a verb span its block, as the panel's transaction verbs do: pass it
+/// to `entry::<Node>().and_modify`.
+pub(super) fn full_width(mut node: Mut<Node>) {
+    node.width = percent(100);
 }
 
 fn recovery_rows() -> Node {
@@ -428,11 +492,12 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
         ))
         .entry::<Node>()
         .and_modify(|mut node| node.display = Display::None);
-    // One row with no head: the section's family icon and its keys as
-    // Settings draws them, then Rebind.
+    // KEYBIND: the section's family icon and its keys as Settings draws
+    // them, then Rebind.
     panel
         .spawn((HullPanelField::Control, block()))
         .with_children(|block| {
+            block.spawn(section_heading("Keybind"));
             block
                 .spawn(Node {
                     flex_direction: FlexDirection::Row,
@@ -445,6 +510,14 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
                     row.spawn((
                         HullControlKeys::default(),
                         Name::new(HULL_CONTROL),
+                        TooltipSheet::note(
+                            "Keybind",
+                            "Input assigned to activate this section. Use Rebind to change it.",
+                        ),
+                        Pickable {
+                            should_block_lower: false,
+                            is_hoverable: true,
+                        },
                         Node {
                             flex_direction: FlexDirection::Row,
                             flex_wrap: FlexWrap::Wrap,
@@ -468,43 +541,48 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
     panel
         .spawn((HullPanelField::RepairForm, block()))
         .with_children(|form| {
-            spawn_block_header(form, "Repair", "", |slot| {
-                gated_verb(
-                    slot,
-                    "HullRepair".to_string(),
-                    ButtonSpec::control("Repair"),
-                    VerbGate::Disabled,
-                )
-                .insert(HullPanelButton::Repair)
-                .observe(on_hull_repair_button);
-            });
+            form.spawn(section_heading("Repair"));
+            form.spawn((
+                HullRepairCard(RepairPartType::Recipe, None),
+                Name::new(HULL_REPAIR_CARD),
+                recovery_rows(),
+            ));
+            form.spawn(text("Quantity", TextRole::Label));
             form.spawn((
                 HullRepairQuantity,
                 amount_row(AmountSpec::new("HullRepair").start(craft_amount(0, 0))),
             ))
             .observe(on_hull_repair_amount);
             form.spawn((
-                HullRepairCard::default(),
-                Name::new(HULL_REPAIR_CARD),
-                recovery_rows(),
+                HullRepairCard(RepairPartType::Totals, None),
+                Node {
+                    flex_direction: FlexDirection::Column,
+                    flex_shrink: 0.0,
+                    ..default()
+                },
             ));
+            gated_verb(
+                form,
+                "HullRepair".to_string(),
+                ButtonSpec::control("Repair").primary(),
+                VerbGate::Disabled,
+            )
+            .insert(HullPanelButton::Repair)
+            .observe(on_hull_repair_button)
+            .entry::<Node>()
+            .and_modify(full_width);
+            form.spawn((HullRepairCard(RepairPartType::Plan, None), recovery_rows()));
         });
     panel
         .spawn((HullPanelField::Salvage, Name::new("HullSalvage"), block()))
         .with_children(|area| {
             area.spawn((HullPanelField::Rebuild, recovery_rows()))
-                .with_children(|rebuild| {
-                    spawn_block_header(rebuild, "Rebuild", "", |slot| {
-                        slot.spawn((
-                            HullRebuildVerb,
-                            Node {
-                                display: Display::None,
-                                ..default()
-                            },
-                        ));
-                    });
-                    rebuild.spawn((HullRebuildCard::default(), recovery_rows()));
-                });
+                .with_child((HullRebuildCard::default(), recovery_rows()));
+            area.spawn((
+                HullSectionRefund::default(),
+                Name::new("HullSectionRefund"),
+                recovery_rows(),
+            ));
             area.spawn((
                 HullPanelButton::Delete,
                 Name::new("HullDelete"),
@@ -514,9 +592,13 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
             ))
             .observe(on_hull_delete_button)
             .entry::<Node>()
-            .and_modify(|mut node| node.align_self = AlignSelf::FlexEnd);
+            .and_modify(full_width);
         });
 }
+
+/// Remove's hover on a lost section it would take away.
+const LOST_REMOVE_NOTE: &str =
+    "Permanently remove this ghost section from the ship layout. No materials are recovered.";
 
 /// The hull's integrity in whole percent: the sum of the sections' hit
 /// points over the sum of their pools. A hull with no pool reads 100.
@@ -633,27 +715,90 @@ pub(crate) fn update_hull_summary(
     }
 }
 
-/// The head chip of a live section: Disabled while it does nothing,
-/// Critical at a quarter or less, Damaged under full, none at full.
-fn status_chip(view: &HullSectionView) -> Option<(&'static str, StateChipType)> {
-    match view.status() {
-        "neutralized" => Some(("Disabled", StateChipType::Off)),
-        "critical" => Some(("Critical", StateChipType::Fault)),
-        _ if view.integrity().is_some_and(|f| f < 1.0) => Some(("Damaged", StateChipType::Waiting)),
-        _ => None,
+/// The Status of a live section: Disabled while it does nothing, Critical
+/// at a quarter or less, Damaged under full, OK at full.
+fn live_status(view: &HullSectionView) -> SectionStatus {
+    let (word, tone, about) = match view.status() {
+        "neutralized" => (
+            "Disabled",
+            UiColorType::TextMuted,
+            "This section is offline and does nothing.",
+        ),
+        "critical" => (
+            "Critical",
+            UiColorType::Danger,
+            "This section is critically damaged.",
+        ),
+        _ if view.integrity().is_some_and(|f| f < 1.0) => (
+            "Damaged",
+            UiColorType::Accent,
+            "This section has sustained damage.",
+        ),
+        _ => ("OK", UiColorType::Nominal, "This section is fully intact."),
+    };
+    SectionStatus {
+        word,
+        tone,
+        title: "Status",
+        about,
     }
 }
 
-/// A section's size, its collider's full extent in cells as `WxHxD`: `3x2x1`.
-/// `extent` is the full side length per axis; a capsule or a cylinder gives its
-/// bounding box. Whole cells show bare, a part cell to one place (`0.5x0.5x0.5`).
+/// The Status of a lost section.
+const DESTROYED: SectionStatus = SectionStatus {
+    word: "Destroyed",
+    tone: UiColorType::Danger,
+    title: "Destroyed",
+    about: "This section has been destroyed. Its original position is preserved for rebuilding.",
+};
+
+/// A section's size, its collider's full extent in cells as
+/// `W × H × D`: `3 × 2 × 1`. `extent` is the full side length per axis; a
+/// capsule or a cylinder gives its bounding box. Whole cells show bare, a
+/// part cell to one place (`0.5 × 0.5 × 0.5`).
 pub(crate) fn size_text(extent: Vec3) -> String {
     format!(
-        "{}x{}x{}",
+        "{} × {} × {}",
         tenths_text(extent.x),
         tenths_text(extent.y),
         tenths_text(extent.z)
     )
+}
+
+/// The Size hover's figure: `extent`, in cells, converted to meters at the
+/// engine edge: `30 × 20 × 10 m`.
+pub(crate) fn size_meters_text(extent: Vec3) -> String {
+    format!("{} m", size_text(Meters3::from_engine(extent).0))
+}
+
+/// A section fact's hover: what the label means, with any figure under it.
+fn fact_tip(title: &str, about: &str, rows: Vec<TooltipRow>) -> TooltipSheet {
+    TooltipSheet {
+        title: title.to_string(),
+        about: about.to_string(),
+        rows,
+        total: None,
+    }
+}
+
+/// Size, its hover reading the extent in meters.
+pub(crate) fn size_fact(extent: Vec3) -> ItemFact {
+    ItemFact::new("Size", size_text(extent), "").tip(fact_tip(
+        "Size",
+        "Width × Height × Depth of the section.",
+        vec![TooltipRow::new(
+            "Width × Height × Depth",
+            size_meters_text(extent),
+        )],
+    ))
+}
+
+/// Weight, in [`MASS_UNIT`].
+pub(crate) fn weight_fact(mass: f32) -> ItemFact {
+    ItemFact::new("Weight", mass_text(mass), MASS_UNIT).tip(TooltipSheet::note(
+        "Weight",
+        "Weight per unit of this item.",
+    ))
 }
 
 /// A value whole bare (`3`), else to the tenth (`4.2`).
@@ -694,8 +839,9 @@ pub(crate) fn repair_card_need(
     }
 }
 
-/// Spawn a Section panel head from `view`: the code, name, chip and
-/// Section tag, the integrity bar, then Type, Size, Mass and any parts.
+/// Spawn a Section panel head from `view`: the code, name and Section tag,
+/// the description, Integrity over its bar, Status, Type, Size and Weight,
+/// then a lost section's ASSEMBLY while no Rebuild block shows it.
 pub(crate) fn spawn_section_head(
     parent: &mut ChildSpawnerCommands,
     view: &SectionHeadView,
@@ -703,146 +849,189 @@ pub(crate) fn spawn_section_head(
     icons: &InterfaceIcons,
 ) {
     parent
-        .spawn(detail_head(&view.code, &view.name))
+        .spawn((
+            Node {
+                align_items: AlignItems::Center,
+                column_gap: px(metrics::GAP),
+                min_height: px(metrics::CONTROL_H),
+                flex_shrink: 0.0,
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
         .with_children(|head| {
-            if let Some((word, state)) = view.chip {
-                head.spawn(state_chip(word, state));
-            }
+            head.spawn(ellipsis_cell(
+                &view.code,
+                TextRole::Title,
+                Node {
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+            head.spawn((
+                text_toned("|", TextRole::Body, UiColorType::TextMuted),
+                Node {
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+            ));
+            head.spawn(ellipsis_cell(&view.name, TextRole::Body, Node::default()));
             head.spawn(tag("Section", UiColorType::TextSecondary))
                 .entry::<Node>()
                 .and_modify(|mut node| node.margin.left = Val::Auto);
         });
-    if let Some((fraction, tone)) = view.integrity {
-        parent
-            .spawn(Node {
-                flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
-                column_gap: Val::Px(metrics::GAP),
-                flex_shrink: 0.0,
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn(Node {
-                    flex_grow: 1.0,
-                    min_width: Val::Px(0.0),
-                    ..default()
-                })
-                .with_child(bar(fraction, tone));
-                row.spawn(text(format!("{:.0}%", fraction * 100.0), TextRole::Value));
-            });
-    }
-    spawn_kv(parent, "Type", text(view.family.label(), TextRole::Value));
-    spawn_kv(parent, "Size", text(view.size.clone(), TextRole::Value));
-    spawn_kv(parent, "Mass", value_unit(view.mass.clone(), MASS_UNIT));
-    if !view.parts.is_empty() {
-        let items = items.expect("a selected lost design has loaded item content");
-        spawn_authored_parts(
-            parent,
-            view.parts.iter().map(|(item, count)| (item, *count)),
-            items,
-            icons,
-        );
-    }
-    if !view.refund.is_empty() {
-        let items = items.expect("a removal refund has loaded item content");
-        let step = RecipePlanStep {
-            needs: vec![RecipeNeed::count(
-                &view.code,
-                icons.section(view.family),
-                view.family.color(),
-                1,
-            )],
-            credit: None,
-            over: "+".to_string(),
-            time_tip: None,
-            progress: None,
-            out: RecipePlanOutputType::Refund(
-                view.refund
-                    .iter()
-                    .map(|(item, &count)| {
-                        let design = items.design(item);
-                        icons.recipe_need(
-                            &design.name,
-                            design.category,
-                            count,
-                            RecipeTallyType::Count,
-                        )
-                    })
-                    .collect(),
-            ),
-        };
+    if !view.about.is_empty() {
         parent.spawn((
-            Name::new("HullSectionRefund"),
-            recipe_plan(vec![step], RecipePlanColumns::PANEL),
+            text(&view.about, TextRole::Label),
+            TextLayout::new(Justify::Left, LineBreak::WordBoundary),
         ));
-    }
-}
-
-/// The head of the live section `view`.
-fn live_head(view: &HullSectionView, refund: BTreeMap<ItemDesignId, u32>) -> SectionHeadView {
-    SectionHeadView {
-        code: view.code.clone(),
-        name: view.name.clone(),
-        chip: status_chip(view),
-        integrity: Some((view.integrity().unwrap_or(1.0), view.status_color())),
-        family: SectionIconType::of(view.kind),
-        size: size_text(view.half_extents * 2.0),
-        mass: mass_text(view.mass),
-        parts: Vec::new(),
-        refund,
-    }
-}
-
-/// The head of the lost design section `section`, under `code`.
-pub(crate) fn lost_head(code: String, section: &DesignSection) -> SectionHeadView {
-    let collider = section.config.base.collider.unwrap_or_default();
-    SectionHeadView {
-        code,
-        name: section.config.base.name.clone(),
-        chip: Some(("Missing", StateChipType::Off)),
-        integrity: None,
-        family: SectionIconType::of(section.config.kind.class()),
-        size: size_text(collider.aabb_half_extents() * 2.0),
-        mass: mass_text(section_mass(&section.config)),
-        parts: section
-            .config
-            .base
-            .build
-            .parts
-            .iter()
-            .map(|(item, count)| (item.clone(), *count))
-            .collect(),
-        refund: BTreeMap::new(),
-    }
-}
-
-pub(super) fn spawn_authored_parts<'a>(
-    parent: &mut ChildSpawnerCommands,
-    parts: impl ExactSizeIterator<Item = (&'a ItemDesignId, u32)>,
-    items: &GameItems,
-    icons: &InterfaceIcons,
-) {
-    if parts.len() == 0 {
-        return;
     }
     parent
         .spawn(Node {
             flex_direction: FlexDirection::Column,
-            row_gap: Val::Px(metrics::GAP_S),
             flex_shrink: 0.0,
             ..default()
         })
-        .with_children(|column| {
-            for (item, count) in parts {
-                column.spawn(recipe_plan_need(recipe_ingredient(
+        .with_children(|facts| {
+            if let Some(integrity) = &view.integrity {
+                spawn_fact(facts, &integrity_fact(integrity), ());
+                facts.spawn(bar(integrity.fraction(), integrity.tone));
+            }
+            let status = view.status;
+            spawn_fact(
+                facts,
+                &ItemFact::new("Status", format!("● {}", status.word), "")
+                    .toned(status.tone)
+                    .tip(TooltipSheet::note(status.title, status.about)),
+                (),
+            );
+            let family = view.family.label();
+            spawn_fact(
+                facts,
+                &ItemFact::new("Type", family, "").tip(fact_tip(
+                    "Type",
+                    "Functional classification of this ship section.",
+                    vec![TooltipRow::new("Section type", family)],
+                )),
+                (),
+            );
+            spawn_fact(facts, &size_fact(view.extent), ());
+            spawn_fact(facts, &weight_fact(view.mass), ());
+        });
+    if !view.parts.is_empty() {
+        let items = items.expect("a selected lost design has loaded item content");
+        parent.spawn(section_heading("Assembly"));
+        let needs = view
+            .parts
+            .iter()
+            .map(|(item, count)| {
+                recipe_ingredient(
                     items.design(item),
-                    count,
+                    *count,
                     RecipeTallyType::Count,
                     icons,
-                    false,
-                )));
+                    true,
+                )
+            })
+            .collect();
+        parent.spawn(recipe_plan(
+            vec![section_recipe(&view.code, view.family, needs, icons)],
+            RecipePlanColumns::PANEL,
+        ));
+    }
+}
+
+/// Integrity in whole percent, hovering how it is read; with a Repair
+/// draft, the share it restores to and the gain.
+fn integrity_fact(view: &IntegrityView) -> ItemFact {
+    let from = (view.fraction() * 100.0).round();
+    let tip = match view.to {
+        Some(to) => {
+            let to = (to * 100.0).round();
+            TooltipSheet {
+                title: "Integrity".to_string(),
+                rows: vec![
+                    TooltipRow::new("Current integrity", format!("{from:.0}%")),
+                    TooltipRow::new("Recovered integrity", format!("+{:.0}%", to - from))
+                        .toned(UiColorType::Nominal),
+                ],
+                total: Some(TooltipRow::new(
+                    format!("{from:.0}% + {:.0}%", to - from),
+                    format!("{to:.0}%"),
+                )),
+                ..default()
             }
-        });
+        }
+        None => TooltipSheet {
+            title: "Integrity".to_string(),
+            about: "Current structural health of this section.".to_string(),
+            rows: vec![
+                TooltipRow::new("Current integrity", format!("{:.0}", view.current)),
+                TooltipRow::new("Maximum integrity", format!("{:.0}", view.max)),
+            ],
+            total: Some(TooltipRow::new(
+                format!("{:.0} / {:.0} × 100%", view.current, view.max),
+                format!("{from:.0}%"),
+            )),
+        },
+    };
+    let value = match view.to {
+        Some(to) => format!("{from:.0}% → {:.0}%", (to * 100.0).round()),
+        None => format!("{from:.0}%"),
+    };
+    ItemFact::new("Integrity", value, "").tip(tip)
+}
+
+/// The head of the live section `view`, described by `about`. `to` is the
+/// share the Repair draft restores to, while Repair can run it.
+fn live_head(view: &HullSectionView, about: String, to: Option<f32>) -> SectionHeadView {
+    SectionHeadView {
+        code: view.code.clone(),
+        name: view.name.clone(),
+        about,
+        status: live_status(view),
+        integrity: Some(IntegrityView {
+            current: view
+                .health
+                .as_ref()
+                .map_or(1.0, |health| health.current.max(0.0)),
+            max: view.health.as_ref().map_or(1.0, |health| health.max),
+            tone: view.status_color(),
+            to,
+        }),
+        family: SectionIconType::of(view.kind),
+        extent: view.half_extents * 2.0,
+        mass: view.mass,
+        parts: Vec::new(),
+    }
+}
+
+/// The head of the lost design section `section`, under `code`. `rebuild`
+/// is whether the Rebuild block shows its recipe.
+pub(crate) fn lost_head(code: String, section: &DesignSection, rebuild: bool) -> SectionHeadView {
+    let collider = section.config.base.collider.unwrap_or_default();
+    SectionHeadView {
+        code,
+        name: section.config.base.name.clone(),
+        about: section.config.base.description.clone(),
+        status: DESTROYED,
+        integrity: None,
+        family: SectionIconType::of(section.config.kind.class()),
+        extent: collider.aabb_half_extents() * 2.0,
+        mass: section_mass(&section.config),
+        parts: if rebuild {
+            Vec::new()
+        } else {
+            section
+                .config
+                .base
+                .build
+                .parts
+                .iter()
+                .map(|(item, count)| (item.clone(), *count))
+                .collect()
+        },
+    }
 }
 
 /// Refresh the Section panel's blocks from the current selection: show
@@ -996,7 +1185,7 @@ pub(crate) fn update_hull_panel(
             })
         });
     let (remove_gate, remove_reason) = match lost_remove {
-        Some(None) => (VerbGate::Ready, String::new()),
+        Some(None) => (VerbGate::Ready, LOST_REMOVE_NOTE.to_string()),
         Some(Some(refusal)) => (VerbGate::Disabled, lost_remove_reason(refusal)),
         None => (
             runtime.delete_gate(),
@@ -1081,11 +1270,11 @@ pub(crate) fn update_hull_panel(
     }
 }
 
-/// Refresh the selected section's facts and refund, and the Repair card,
-/// when their live inputs change.
+/// Refresh the selected section's facts, its removal refund and the Repair
+/// block when their live inputs change.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the section facts and Repair card share the selection and hold"
+    reason = "the section facts and Repair block share the selection and hold"
 )]
 pub(crate) fn update_hull_section_views(
     mut commands: Commands,
@@ -1098,8 +1287,10 @@ pub(crate) fn update_hull_section_views(
         Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
         Option<CardPlanner>,
     )>,
+    (q_ids, q_designs): (Query<&EntityId>, Query<&ShipDesignSections>),
     mut q_head: Query<(Entity, &mut HullSectionHead)>,
     mut q_card: Query<(Entity, &mut HullRepairCard)>,
+    mut q_refund: Query<(Entity, &mut HullSectionRefund)>,
 ) {
     if !runtime.active {
         return;
@@ -1107,24 +1298,32 @@ pub(crate) fn update_hull_section_views(
     let selected = runtime
         .selected
         .and_then(|sel| sections.collect().into_iter().find(|v| v.entity == sel));
+    // `GameItems` is absent only before content loads, when there is no
+    // plate to name and no removal to plan.
+    let card = items
+        .as_deref()
+        .and(selected.as_ref())
+        .map(|view| repair_card_view(view, &runtime, &mut holds, &icons));
     let head = match (&selected, runtime.selected_lost.as_deref()) {
         (Some(view), _) => {
-            let refund = runtime
-                .delete_verdict
-                .as_ref()
-                .filter(|_| items.is_some() && !sections.read_only())
-                .map(|verdict| match verdict {
-                    Ok(parts) => parts.clone(),
-                    Err(refusal) => refusal.parts.clone(),
-                })
+            let about = sections
+                .ship()
+                .and_then(|(ship, _)| q_designs.get(ship).ok())
+                .zip(q_ids.get(view.entity).ok())
+                .and_then(|(design, id)| design.get(&id.0))
+                .map(|section| section.config.base.description.clone())
                 .unwrap_or_default();
-            Some(live_head(view, refund))
+            let to = card
+                .as_ref()
+                .filter(|card| runtime.panel_repair_enabled && card.to > card.from)
+                .map(|card| card.to);
+            Some(live_head(view, about, to))
         }
         (None, Some(lost)) if !sections.read_only() => {
             site.resolve(StationSiteType::Docked).and_then(|resolved| {
                 let section = resolved.design.get(lost)?;
                 let code = resolved.codes().get(lost)?.to_string();
-                Some(lost_head(code, section))
+                Some(lost_head(code, section, site.gate(StationSiteType::Docked)))
             })
         }
         _ => None,
@@ -1142,72 +1341,170 @@ pub(crate) fn update_hull_section_views(
         shown.0.clone_from(&head);
     }
 
-    // `GameItems` is absent only before content loads, when there is no
-    // plate to name and no removal to plan.
+    let refund = selected
+        .as_ref()
+        .filter(|_| items.is_some() && !sections.read_only())
+        .and_then(|view| {
+            let parts = match runtime.delete_verdict.as_ref()? {
+                Ok(parts) => parts.clone(),
+                Err(refusal) => refusal.parts.clone(),
+            };
+            (!parts.is_empty()).then(|| RefundView {
+                code: view.code.clone(),
+                family: SectionIconType::of(view.kind),
+                parts,
+            })
+        });
+    for (entity, mut shown) in &mut q_refund {
+        if shown.0 == refund {
+            continue;
+        }
+        commands.entity(entity).despawn_children();
+        if let (Some(refund), Some(items)) = (&refund, items.as_deref()) {
+            commands
+                .entity(entity)
+                .with_children(|area| spawn_refund(area, refund, items, &icons));
+        }
+        shown.0.clone_from(&refund);
+    }
+
     let Some(items) = items.as_deref() else {
         return;
     };
+    for (entity, mut shown) in &mut q_card {
+        if shown.1 == card {
+            continue;
+        }
+        commands.entity(entity).despawn_children();
+        if let Some(card) = &card {
+            let part = shown.0;
+            commands.entity(entity).with_children(|area| match part {
+                RepairPartType::Recipe => {
+                    let plate = items.design(&ItemDesignId::from(ItemRoleType::HullPlate));
+                    area.spawn(recipe_plan(
+                        vec![repair_card_spec(card, plate, &icons)],
+                        RecipePlanColumns::PANEL,
+                    ));
+                }
+                RepairPartType::Totals => {
+                    let lead = repair_lead(card.need);
+                    let totals = match &card.craft {
+                        Some(plan) => plan.totals(lead),
+                        None if card.covered => Ok(lead),
+                        None => Err(NO_MATERIALS),
+                    };
+                    spawn_plan_totals(
+                        area,
+                        totals.as_ref().map_err(|e| *e),
+                        Name::new(HULL_REPAIR_COST),
+                    );
+                }
+                RepairPartType::Plan => {
+                    if let Some(plan) = &card.craft {
+                        spawn_parts_plan(area, plan);
+                    }
+                }
+            });
+        }
+        shown.1.clone_from(&card);
+    }
+}
+
+/// The DISASSEMBLY block's heading and what Remove returns.
+fn spawn_refund(
+    area: &mut ChildSpawnerCommands,
+    refund: &RefundView,
+    items: &GameItems,
+    icons: &InterfaceIcons,
+) {
+    area.spawn(section_heading("Disassembly"));
+    let step = RecipePlanStep {
+        needs: vec![RecipeNeed::count(
+            &refund.code,
+            icons.section(refund.family),
+            refund.family.color(),
+            1,
+        )],
+        credit: None,
+        over: String::new(),
+        time_tip: None,
+        progress: None,
+        out: RecipePlanOutputType::Refund(
+            refund
+                .parts
+                .iter()
+                .map(|(item, &count)| {
+                    let design = items.design(item);
+                    icons.recipe_need(&design.name, design.category, count, RecipeTallyType::Count)
+                })
+                .collect(),
+        ),
+    };
+    area.spawn(recipe_plan(vec![step], RecipePlanColumns::PANEL));
+}
+
+/// What the Repair block shows for the selected live section `view`.
+fn repair_card_view(
+    view: &HullSectionView,
+    runtime: &HullRuntime,
+    holds: &mut ParamSet<(
+        Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
+        Option<CardPlanner>,
+    )>,
+    icons: &InterfaceIcons,
+) -> RepairCardView {
     let stock = holds
         .p0()
         .single()
         .map_or(0, |(inventory, jobs)| free_plates(inventory, jobs));
     let planner = holds.p1();
-    let card = selected.as_ref().map(|view| {
-        let health = view.health.as_ref();
-        let need = repair_card_need(health, view.disabled, runtime.requested_plates, stock);
-        let from = view.integrity().unwrap_or(1.0);
-        let to = plan_plate_repair(health, view.disabled, need, u32::MAX)
-            .ok()
-            .zip(health)
-            .map_or(from, |(repair, health)| {
-                (repair.current / health.max).clamp(0.0, 1.0)
-            });
-        let plate_id = ItemDesignId::from(ItemRoleType::HullPlate);
-        let parts = BTreeMap::from([(plate_id.clone(), need)]);
-        // The Catalogue view and a hidden Repair form show no card.
-        let plan_parts =
-            runtime.view != HullViewType::Catalogue && runtime.panel_repairable && need > stock;
-        let (cover, craft_rows) = card_craft(
-            planner.as_ref().filter(|_| plan_parts),
-            &parts,
-            None,
-            &icons,
-        );
-        let (queued, craft) = cover.get(&plate_id).copied().unwrap_or_default();
-        RepairCardView {
-            code: view.code.clone(),
-            family: SectionIconType::of(view.kind),
-            need,
-            tally: RecipeTallyType::CountPending {
-                have: stock,
-                queued,
-                craft,
-            },
-            secs: (PLATE_REPAIR_SECS * need as f32).round() as u32,
-            from,
-            to,
-            craft: craft_rows,
-        }
-    });
-    for (entity, mut shown) in &mut q_card {
-        if shown.0 == card {
-            continue;
-        }
-        commands.entity(entity).despawn_children();
-        if let Some(card) = &card {
-            commands.entity(entity).with_children(|area| {
-                let plate = items.design(&ItemDesignId::from(ItemRoleType::HullPlate));
-                area.spawn(recipe_plan(
-                    vec![repair_card_spec(card, plate, &icons)],
-                    RecipePlanColumns::PANEL,
-                ));
-                if let Some(rows) = &card.craft {
-                    spawn_card_craft(area, rows);
-                }
-            });
-        }
-        shown.0.clone_from(&card);
+    let health = view.health.as_ref();
+    let need = repair_card_need(health, view.disabled, runtime.requested_plates, stock);
+    let from = view.integrity().unwrap_or(1.0);
+    let to = plan_plate_repair(health, view.disabled, need, u32::MAX)
+        .ok()
+        .zip(health)
+        .map_or(from, |(repair, health)| {
+            (repair.current / health.max).clamp(0.0, 1.0)
+        });
+    let plate_id = ItemDesignId::from(ItemRoleType::HullPlate);
+    let parts = BTreeMap::from([(plate_id.clone(), need)]);
+    // The Catalogue view and a hidden Repair form plan nothing.
+    let plan_parts =
+        runtime.view != HullViewType::Catalogue && runtime.panel_repairable && need > stock;
+    let (cover, craft_rows) =
+        card_craft(planner.as_ref().filter(|_| plan_parts), &parts, None, icons);
+    let (queued, craft) = cover.get(&plate_id).copied().unwrap_or_default();
+    RepairCardView {
+        code: view.code.clone(),
+        family: SectionIconType::of(view.kind),
+        need,
+        tally: RecipeTallyType::CountPending {
+            have: stock,
+            queued,
+            craft,
+        },
+        secs: (PLATE_REPAIR_SECS * need as f32).round() as u32,
+        from,
+        to,
+        covered: need <= stock,
+        craft: craft_rows,
     }
+}
+
+/// The Repair work itself in a Repair's totals: `need` plates at
+/// [`PLATE_REPAIR_SECS`] each, paid with the plates alone.
+fn repair_lead(need: u32) -> PlanTotals {
+    let mut lead = PlanTotals::lead(
+        format!(
+            "Repair, {need} × {}",
+            craft_time_text(f64::from(PLATE_REPAIR_SECS))
+        ),
+        f64::from(PLATE_REPAIR_SECS) * f64::from(need),
+        Vec::new(),
+    );
+    lead.quantity = Some(need);
+    lead
 }
 
 /// Show only the job of the selected section of the controlled hull.
@@ -1311,29 +1608,37 @@ fn on_cancel_button(
     }
 }
 
-/// The Repair card for `card`: the plates in, the seconds over the arrow,
-/// the section's integrity from and to out, with its gain bar.
+/// The Repair recipe for `card`: the plates in, the repair time over the
+/// arrow, hovering how it is read, and the section out.
 fn repair_card_spec(
     card: &RepairCardView,
     plate: &ItemDesign,
     icons: &InterfaceIcons,
 ) -> RecipePlanStep {
+    let per_plate = craft_time_text(f64::from(PLATE_REPAIR_SECS));
     RecipePlanStep {
         needs: vec![recipe_ingredient(plate, card.need, card.tally, icons, true)],
         credit: None,
         over: format!("{} s", card.secs),
-        time_tip: None,
+        time_tip: Some(TooltipSheet {
+            title: "Repair time".to_string(),
+            rows: vec![
+                TooltipRow::new("Per plate", per_plate.clone()),
+                TooltipRow::new("Plates", card.need.to_string()),
+            ],
+            total: Some(TooltipRow::new(
+                format!("{} × {per_plate}", card.need),
+                format!("{} s", card.secs),
+            )),
+            ..default()
+        }),
         progress: None,
         out: RecipePlanOutputType::Repair(RecipeOut {
             name: card.code.clone(),
             icon: icons.section(card.family),
             tone: card.family.color(),
-            line: vec![
-                (format!("{:.0}%", card.from * 100.0), true),
-                (" to ".to_string(), false),
-                (format!("{:.0}%", card.to * 100.0), true),
-            ],
-            gain: Some((card.from, (card.to - card.from).max(0.0))),
+            line: Vec::new(),
+            gain: None,
         }),
     }
 }
@@ -1350,11 +1655,14 @@ mod tests {
         let cuboid = SectionCollider::Cuboid {
             size: Vec3::new(3.0, 3.0, 1.0),
         };
-        assert_eq!(size_text(cuboid.aabb_half_extents() * 2.0), "3x3x1");
+        assert_eq!(size_text(cuboid.aabb_half_extents() * 2.0), "3 × 3 × 1");
         let mount = SectionCollider::Cuboid {
             size: Vec3::splat(0.5),
         };
-        assert_eq!(size_text(mount.aabb_half_extents() * 2.0), "0.5x0.5x0.5");
+        assert_eq!(
+            size_text(mount.aabb_half_extents() * 2.0),
+            "0.5 × 0.5 × 0.5"
+        );
     }
 
     #[test]
@@ -1364,7 +1672,7 @@ mod tests {
             radius: 0.5,
             length: 1.0,
         };
-        assert_eq!(size_text(capsule.aabb_half_extents() * 2.0), "1x2x1");
+        assert_eq!(size_text(capsule.aabb_half_extents() * 2.0), "1 × 2 × 1");
     }
 
     #[test]

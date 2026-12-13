@@ -298,7 +298,8 @@ pub enum RecipePlanOutputType {
     Count(RecipeNeed),
     /// The parts returned by removing a section.
     Refund(Vec<RecipeNeed>),
-    /// A section's condition after repair, with a gain bar.
+    /// The section a repair restores: its name alone, with its count line
+    /// and gain bar only where given.
     Repair(RecipeOut),
 }
 
@@ -750,8 +751,8 @@ fn plan_icon(icon: Handle<Image>, tone: UiColorType) -> impl Bundle {
     )
 }
 
-/// A repair's output line: the part's icon, its name and its condition
-/// words on one cut line, and the gain bar under them.
+/// A repair's output line: the part's icon, its name and any condition
+/// words on one cut line, and any gain bar under them.
 fn spawn_plan_repair(lines: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
     let RecipeOut {
         name,
@@ -764,7 +765,11 @@ fn spawn_plan_repair(lines: &mut RelatedSpawner<ChildOf>, out: RecipeOut) {
         .iter()
         .map(|(word, _)| word.as_str())
         .collect::<String>();
-    let label = format!("{name} {words}");
+    let label = if words.is_empty() {
+        name
+    } else {
+        format!("{name} {words}")
+    };
     let mut group = lines.spawn((
         RecipePlanLine { output: true },
         Node {

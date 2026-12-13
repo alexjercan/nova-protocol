@@ -328,8 +328,8 @@ mod smoke {
             craft::prelude::{craft_cancel_name, CRAFT_CHAIN},
             hull::prelude::{
                 hull_ghost_aim, hull_view_window_px, HullRuntime, HullViewType, SectionCode,
-                HULL_CRAFT, HULL_CRAFT_CARD, HULL_PART_FILTER_PREFIX, HULL_PART_PREFIX,
-                HULL_PART_PREVIEW_SCENE, HULL_PART_PRICE, HULL_PROGRESS_PANEL, HULL_QUEUE_PANEL,
+                HULL_CRAFT, HULL_CRAFT_CARD, HULL_JOB_CANCEL_PREFIX, HULL_PART_FILTER_PREFIX,
+                HULL_PART_PREFIX, HULL_PART_PREVIEW_SCENE, HULL_PART_PRICE, HULL_PROGRESS_PANEL,
                 HULL_REPAIR_CARD, HULL_SECTION_HEAD, HULL_SUMMARY, HULL_VIEW_PREFIX,
             },
             pane::InterfacePaneType,
@@ -337,9 +337,10 @@ mod smoke {
     };
     use nova_ui::{
         prelude::{
-            Amount, GateTagOf, RecipePlanLine, StateChip, ThemedRoleFill, Tooltip, TooltipCard,
-            TooltipPanel, UiPaintType, VerbGate,
+            Amount, GateTagOf, RecipePlanLine, StateChip, Tooltip, TooltipCard, TooltipPanel,
+            VerbGate,
         },
+        screen::EllipsisText,
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
 
@@ -551,7 +552,7 @@ mod smoke {
             .add(&items, &ItemRoleType::HullPlate.into(), PLATES);
     }
 
-    /// One plate job on the bow, listed under In progress.
+    /// One plate job on the bow, shown on its Section panel with Cancel.
     fn assert_the_job(world: &mut World) {
         let code = bow_code(world);
         let jobs = jobs(world);
@@ -559,10 +560,13 @@ mod smoke {
             matches!(jobs.as_slice(), [job] if job.code == code),
             "hull_page_sandbox: one job runs on {code}: {jobs:?}"
         );
-        let listed = texts_under(world, HULL_QUEUE_PANEL);
+        let listed = texts_under(world, "HullSectionJob");
         assert!(
-            listed.contains(&code),
-            "hull_page_sandbox: In progress lists {code}: {listed:?}"
+            listed
+                .iter()
+                .any(|text| text.eq_ignore_ascii_case("Repair in progress"))
+                && named(world, &format!("{HULL_JOB_CANCEL_PREFIX}{code}")).is_some(),
+            "hull_page_sandbox: the Section panel shows {code}'s repair with Cancel: {listed:?}"
         );
         info!("hull_page_sandbox: PASS the repair runs: {listed:?}");
     }
@@ -583,14 +587,16 @@ mod smoke {
         nodes
     }
 
-    /// The texts and spans of `nodes`.
+    /// The texts and spans of `nodes`; a text cut with an ellipsis reads
+    /// whole.
     fn words(world: &World, nodes: &[Entity]) -> Vec<String> {
         nodes
             .iter()
             .filter_map(|&entity| {
                 world
-                    .get::<Text>(entity)
+                    .get::<EllipsisText>(entity)
                     .map(|text| text.0.clone())
+                    .or_else(|| world.get::<Text>(entity).map(|text| text.0.clone()))
                     .or_else(|| world.get::<TextSpan>(entity).map(|span| span.0.clone()))
             })
             .filter(|text| !text.trim().is_empty())
@@ -699,8 +705,9 @@ mod smoke {
         chips.len()
     }
 
-    /// The detail card's head: whether the chip stands on the name's row, at
-    /// the head's right end, clear of the name; with the boxes read.
+    /// The detail card's head: whether the name and its type tag share one
+    /// row, the tag at the head's right end clear of the name; with the
+    /// boxes read.
     fn head_row(world: &World, name: &str) -> (bool, String) {
         let area = named(world, HULL_CRAFT_CARD).expect("hull_page_sandbox: the recipe area");
         let detail = world
@@ -708,26 +715,48 @@ mod smoke {
             .expect("the area sits in the detail")
             .parent();
         let head = world.get::<Children>(detail).expect("a built detail")[0];
-        let nodes = nodes_under(world, head);
-        let title = text_node(world, &nodes, name)
+        let title = nodes_under(world, head)
+            .into_iter()
+            .find(|&at| {
+                world
+                    .get::<EllipsisText>(at)
+                    .is_some_and(|text| text.0 == name)
+            })
             .unwrap_or_else(|| panic!("hull_page_sandbox: the head names {name}"));
-        let chips: Vec<Entity> = nodes
-            .iter()
-            .copied()
-            .filter(|&at| world.get::<StateChip>(at).is_some())
-            .collect();
-        assert_eq!(chips.len(), 1, "hull_page_sandbox: one chip in the head");
-        let [head, title, chip, detail] =
-            [head, title, chips[0], detail].map(|entity| rect(world, entity));
-        let on_row = chip.center().y >= title.min.y
-            && chip.center().y <= title.max.y
-            && (chip.max.x - head.max.x).abs() <= 0.5
-            && title.max.x <= chip.min.x + 0.5
+        let tag = *world
+            .get::<Children>(head)
+            .expect("a head holds the name and its tag")
+            .last()
+            .expect("the type tag");
+        assert!(
+            nodes_under(world, head)
+                .iter()
+                .all(|&at| world.get::<StateChip>(at).is_none()),
+            "hull_page_sandbox: no chip in the head"
+        );
+        let [head, title, tag, detail] =
+            [head, title, tag, detail].map(|entity| rect(world, entity));
+        let on_row = tag.center().y >= title.min.y
+            && tag.center().y <= title.max.y
+            && (tag.max.x - head.max.x).abs() <= 0.5
+            && title.max.x <= tag.min.x + 0.5
             && head.max.x <= detail.max.x + 0.5;
         (
             on_row,
-            format!("head {head:?}, name {title:?}, chip {chip:?}, detail {detail:?}"),
+            format!("head {head:?}, name {title:?}, tag {tag:?}, detail {detail:?}"),
         )
+    }
+
+    /// The detail's Status word for the Preparation chip `chip`.
+    fn status_word(chip: &str) -> &'static str {
+        match chip {
+            "Ready" => "Available",
+            "Buy" => "Purchasable",
+            "Queued" => "Queued",
+            "Craft" => "Craftable",
+            "Unavailable" => "Unavailable",
+            _ => panic!("hull_page_sandbox: no Preparation chip {chip}"),
+        }
     }
 
     /// What the detail card shows in one Preparation state.
@@ -1153,7 +1182,7 @@ mod smoke {
         let (on_row, boxes) = head_row(world, &name);
         assert!(
             on_row,
-            "{state} {name}: the chip stands on the head row: {boxes}"
+            "{state} {name}: the type tag stands on the head row: {boxes}"
         );
         let area = named(world, HULL_CRAFT_CARD).expect("the recipe and Craft area");
         let detail = world.get::<ChildOf>(area).unwrap().parent();
@@ -1162,9 +1191,19 @@ mod smoke {
         let craft = found(world, area, HULL_CRAFT);
         assert_eq!(craft.is_some(), card.craft);
         assert!(text_node(world, &nodes, "Recipe").is_none());
+        let status = format!("● {}", status_word(card.chip));
+        let facts = words(world, &nodes_under(world, detail));
+        assert!(
+            facts.contains(&status),
+            "{state} {name}: Status reads {status}: {facts:?}"
+        );
         let button = found(world, area, "HullPlace").expect("Place is always shown");
-        let header = text_node(world, &nodes, "Place").expect("Place has a fixed title row");
-        assert!((rect(world, header).center().y - rect(world, button).center().y).abs() <= 2.0);
+        let header = text_node(world, &nodes, "ASSEMBLY").expect("the recipe has its heading");
+        assert!(rect(world, header).max.y <= rect(world, button).min.y);
+        assert!(
+            (rect(world, button).width() - rect(world, area).width()).abs() <= 1.0,
+            "{state} {name}: Place spans the block"
+        );
         assert_eq!(
             world.get::<VerbGate>(button),
             Some(&card.gate),
@@ -1201,8 +1240,8 @@ mod smoke {
         let chain = found(world, area, CRAFT_CHAIN);
         let time = text_node(world, &nodes, "Total time").expect("the action shows total time");
         let cost = text_node(world, &nodes, "Total cost").expect("the action shows total cost");
-        assert!(rect(world, button).center().y < rect(world, time).center().y);
         assert!(rect(world, time).center().y < rect(world, cost).center().y);
+        assert!(rect(world, cost).center().y < rect(world, button).center().y);
         assert_eq!(chain.is_some(), card.craft);
         assert!(
             nodes_under(world, detail)
@@ -1210,15 +1249,6 @@ mod smoke {
                 .all(|at| { world.get::<RecipePlanLine>(at).is_none() || nodes.contains(&at) }),
             "only the live plan contains a recipe"
         );
-        let dividers = nodes
-            .iter()
-            .copied()
-            .filter(|&at| {
-                world
-                    .get::<ThemedRoleFill>(at)
-                    .is_some_and(|fill| fill.0 == UiPaintType::Divider)
-            })
-            .collect::<Vec<_>>();
         let first = nodes
             .iter()
             .copied()
@@ -1229,16 +1259,15 @@ mod smoke {
             })
             .expect("the plan has the final output");
         assert!(words(world, &nodes_under(world, first)).contains(&name));
-        assert_eq!(dividers.len(), usize::from(card.craft));
+        assert!(rect(world, first).max.y <= rect(world, time).min.y);
         if let Some(craft) = craft {
             let chain = chain.expect("Craft has its prerequisites in the plan");
-            let heading = text_node(world, &nodes, "CRAFT").expect("Craft has a title row");
-            let rule = rect(world, dividers[0]);
+            let heading =
+                text_node(world, &nodes, "CRAFTING PLAN").expect("the plan has its heading");
             assert_eq!(world.get::<VerbGate>(craft), Some(&VerbGate::Ready));
-            assert!(rect(world, first).max.y <= rule.min.y);
-            assert!(rule.max.y <= rect(world, craft).min.y);
-            assert!((rect(world, heading).center().y - rect(world, craft).center().y).abs() <= 2.0);
-            assert!(rect(world, craft).max.y <= rect(world, chain).min.y);
+            assert!(rect(world, button).max.y <= rect(world, heading).min.y);
+            assert!(rect(world, heading).max.y <= rect(world, chain).min.y);
+            assert!(rect(world, chain).max.y <= rect(world, craft).min.y);
             let outputs = nodes_under(world, chain)
                 .into_iter()
                 .filter(|&at| {
@@ -1249,7 +1278,7 @@ mod smoke {
                 .flat_map(|at| words(world, &nodes_under(world, at)))
                 .collect::<Vec<_>>();
             assert!(!outputs.is_empty(), "show a row for each prerequisite");
-            info!("hull_page_sandbox: PASS one divider after {name}, Craft on its title row above prerequisite outputs {outputs:?}");
+            info!("hull_page_sandbox: PASS {name}'s CRAFTING PLAN under Place, Craft under prerequisite outputs {outputs:?}");
         }
         info!("hull_page_sandbox: PASS {state} {name}: Place {:?} at {:?}, Craft {craft:?}; {chips} chips without hover; {said:?}", card.gate, rect(world, button));
     }
@@ -2454,8 +2483,7 @@ mod smoke {
                 .expect("the intake is selected");
             assert_eq!(world.get::<SectionCode>(section).unwrap().0, "CGO-1");
             assert_eq!(gate(world, REMOVE_BUTTON), Some(VerbGate::Ready));
-            let facts = named(world, HULL_SECTION_HEAD).expect("section facts");
-            let card = found(world, facts, "HullSectionRefund").expect("refund in the facts");
+            let card = named(world, "HullSectionRefund").expect("the DISASSEMBLY refund");
             let outputs: Vec<_> = nodes_under(world, card)
                 .into_iter()
                 .filter(|&at| {
@@ -2468,7 +2496,7 @@ mod smoke {
                 .iter()
                 .map(|&at| words(world, &nodes_under(world, at)).concat())
                 .collect();
-            assert_eq!(texts, ["1 x Mechanism", "1 x Panel"]);
+            assert_eq!(texts, ["1 × Mechanism", "1 × Panel"]);
             let icons: Vec<_> = outputs
                 .iter()
                 .map(|at| {

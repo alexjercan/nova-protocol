@@ -1885,8 +1885,7 @@ mod smoke {
             Some(block)
         );
         if let Some(card) = card {
-            let facts = named_entity(world, "HullSectionHead").expect("the section facts");
-            assert_eq!(world.get::<ChildOf>(card).map(ChildOf::parent), Some(facts));
+            assert_eq!(world.get::<ChildOf>(card).map(ChildOf::parent), Some(block));
         }
         RemoveBlock {
             block,
@@ -1975,13 +1974,13 @@ mod smoke {
         Some((text.0.clone(), panel))
     }
 
-    /// Remove wears no tag: its row says its label alone.
+    /// Remove wears no tag: the button says its label alone.
     fn assert_untagged(world: &World) {
         let shown = remove_block(world);
         assert_eq!(
-            said(world, shown.block),
+            said(world, shown.button),
             ["Remove"],
-            "station sandbox: the verb row is the button alone"
+            "station sandbox: the button says its label alone"
         );
         assert!(
             !tree(world, shown.block)
@@ -2069,7 +2068,7 @@ mod smoke {
         );
     }
 
-    /// The section facts give the exact refund; Remove stands alone below.
+    /// The Salvage block gives the exact refund; Remove stands alone below.
     fn assert_card(world: &mut World, parts: &[(String, u32)]) {
         let code = selected_code(world).expect("station sandbox: a selection");
         let shown = remove_block(world);
@@ -2086,12 +2085,12 @@ mod smoke {
         let needs: Vec<_> = lines(false).collect();
         assert_eq!(needs.len(), 1);
         let need = said(world, needs[0]).concat();
-        assert_eq!(need, format!("1 x {code}"));
-        assert!(said(world, card).iter().any(|text| text == "+"));
+        assert_eq!(need, format!("1 × {code}"));
+        assert!(said(world, card).iter().any(|text| text == "DISASSEMBLY"));
         let outs: Vec<_> = lines(true).map(|at| said(world, at).concat()).collect();
         let wanted: Vec<_> = parts
             .iter()
-            .map(|(name, count)| format!("{count} x {name}"))
+            .map(|(name, count)| format!("{count} × {name}"))
             .collect();
         assert_eq!(outs, wanted);
         let [card_box, button] = [card, shown.button].map(|at| node_box(world, at));

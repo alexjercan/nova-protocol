@@ -2106,11 +2106,7 @@ fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
         }));
         app.update();
     };
-    let has_refund = |app: &mut App| {
-        texts_under::<panel::HullSectionHead>(app)
-            .iter()
-            .any(|text| text == "+")
-    };
+    let has_refund = |app: &mut App| !texts_under::<panel::HullSectionRefund>(app).is_empty();
     let disabled_remove = |app: &App| {
         assert_eq!(
             app.world().get::<VerbGate>(remove),
@@ -2128,9 +2124,9 @@ fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
         &[(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
     );
     disabled_remove(&app);
-    let card = texts_under::<panel::HullSectionHead>(&mut app);
+    let card = texts_under::<panel::HullSectionRefund>(&mut app);
     assert!(
-        ["+", " × ", "1", "HULL-1", "2", "Hull plate"]
+        [" × ", "1", "HULL-1", "2", "Hull plate"]
             .iter()
             .all(|want| card.iter().any(|text| text == want)),
         "the card takes the section in and gives the parts out: {card:?}"
@@ -2308,10 +2304,15 @@ fn update_ship_panel_reflects_selection() {
     assert_eq!(app.world().get::<VerbGate>(repair), Some(&VerbGate::Ready));
     let card = texts_under::<HullRepairCard>(&mut app);
     assert!(
-        ["1", "Hull plate", "4 s", "HULL-1 80% to 100%"]
+        ["1", "Hull plate", "4 s", "HULL-1"]
             .iter()
             .all(|want| card.iter().any(|text| text == want)),
-        "the card asks one plate for 4 s, 80% to 100%: {card:?}"
+        "the card asks one plate for 4 s to repair HULL-1: {card:?}"
+    );
+    let head = texts_under::<HullSectionHead>(&mut app);
+    assert!(
+        head.iter().any(|text| text == "80% → 100%"),
+        "Integrity reads the draft's result: {head:?}"
     );
 
     // A section selected at full integrity has no draft of its own yet. The
@@ -2390,15 +2391,15 @@ fn spawn_ship_panel(parent: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
         .with_children(spawn_hull_section_panel);
 }
 
-/// Every text and text span under the one node carrying `T`, in no order.
+/// Every text and text span under the nodes carrying `T`, in no order.
 fn texts_under<T: Component>(app: &mut App) -> Vec<String> {
-    let root = app
+    let mut stack: Vec<Entity> = app
         .world_mut()
         .query_filtered::<Entity, With<T>>()
-        .single(app.world())
-        .expect("one node carries the marker");
+        .iter(app.world())
+        .collect();
+    assert!(!stack.is_empty(), "a node carries the marker");
     let mut texts = Vec::new();
-    let mut stack = vec![root];
     while let Some(entity) = stack.pop() {
         if let Some(text) = app.world().get::<Text>(entity) {
             texts.push(text.0.clone());
@@ -2566,7 +2567,7 @@ fn a_damaged_section_reads_zero_of_zero_until_plates_arrive_then_opens_at_max() 
             card.item.name == plate.name && card.item.about == plate.about && card.blocks.is_empty()
         });
     assert!(
-        ["0/1", "Hull plate", "4 s", "HULL-1 80% to 100%"]
+        ["0/1", "Hull plate", "4 s", "HULL-1"]
             .iter()
             .all(|want| card.iter().any(|text| text == want))
             && item_hover,

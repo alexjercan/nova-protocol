@@ -1132,6 +1132,10 @@ pub(crate) struct PlanTotals {
     /// The units the player asked for; `None` where the plan makes parts for
     /// something else, such as a Hull section.
     pub(crate) quantity: Option<u32>,
+    /// The work the plan's parts are for, such as a Hull Place or Repair,
+    /// with its seconds: it runs after the steps and has no craft speed.
+    /// `None` for a plan that is the whole job, such as Inventory Craft.
+    lead: Option<(String, f64)>,
     /// Every step, in run order.
     steps: Vec<StepTime>,
     /// Each payment: a purchase or a step's fee, with its credits.
@@ -1177,23 +1181,58 @@ impl PlanTotals {
             .collect();
         Self {
             quantity: None,
+            lead: None,
             steps,
             payments,
             cost_cr: plan.cost_cr(),
         }
     }
 
-    /// The plan's game seconds: every step's, one after another.
-    pub(crate) fn seconds(&self) -> f64 {
-        self.steps.iter().map(|step| step.timing.seconds()).sum()
+    /// The totals of work `label` that takes `secs` and pays `payments`, with
+    /// no craft step: a Place, a Repair or a Rebuild whose parts are there.
+    pub(crate) fn lead(label: impl Into<String>, secs: f64, payments: Vec<(String, u64)>) -> Self {
+        Self {
+            quantity: None,
+            lead: Some((label.into(), secs)),
+            steps: Vec::new(),
+            cost_cr: payments.iter().map(|(_, cr)| *cr).sum(),
+            payments,
+        }
     }
 
-    /// The Total time hover: each step's time, each craft-speed modifier
-    /// the steps take, and the sum. One shared modifier reads as the
-    /// formula; steps at different speeds read as their sum, never as one
-    /// rate.
+    /// These totals with `lead`'s work and payments first: what the work
+    /// takes once this plan makes its parts.
+    #[must_use]
+    pub(crate) fn after(mut self, lead: Self) -> Self {
+        self.lead = lead.lead;
+        self.quantity = lead.quantity.or(self.quantity);
+        self.cost_cr = self.cost_cr.saturating_add(lead.cost_cr);
+        self.payments = lead.payments.into_iter().chain(self.payments).collect();
+        self
+    }
+
+    /// The plan's game seconds: every step's and the lead work's, one after
+    /// another.
+    pub(crate) fn seconds(&self) -> f64 {
+        let lead = self.lead.as_ref().map_or(0.0, |(_, secs)| *secs);
+        lead + self
+            .steps
+            .iter()
+            .map(|step| step.timing.seconds())
+            .sum::<f64>()
+    }
+
+    /// The Total time hover: the lead work's time, each step's time, each
+    /// craft-speed modifier the steps take, and the sum. One shared modifier
+    /// over steps alone reads as the formula; steps at different speeds or
+    /// after timed lead work read as their sum, never as one rate.
     pub(crate) fn time_sheet(&self) -> TooltipSheet {
         let mut rows: Vec<TooltipRow> = self.quantity.iter().map(quantity_row).collect();
+        rows.extend(
+            self.lead
+                .iter()
+                .map(|(label, secs)| TooltipRow::new(label, craft_time_text(*secs))),
+        );
         rows.extend(
             self.steps
                 .iter()
@@ -1212,8 +1251,10 @@ impl PlanTotals {
                 .map(|&(ammo, scale)| speed_row(speed_label(ammo), scale)),
         );
         let total = craft_time_text(self.seconds());
+        let timed_lead = self.lead.as_ref().is_some_and(|(_, secs)| *secs > 0.0);
         let label = match modifiers.as_slice() {
-            [(_, scale)] => {
+            [] => "Total".to_string(),
+            [(_, scale)] if !timed_lead => {
                 let base: f64 = self.steps.iter().map(|step| step.timing.base_secs).sum();
                 format!("{} × {}", factor_text(*scale), craft_time_text(base))
             }
@@ -1373,26 +1414,56 @@ impl LivePlan {
     }
 }
 
-/// Render a Hull plan's totals and the same compact rows as Inventory Craft.
+/// A Hull plan's CRAFTING PLAN: the steps nearest first, then the
+/// purchases, as Inventory Craft lists them; the refusal in their place
+/// while the plan cannot run. Read-only: Total time and Total cost stand
+/// above it ([`PartsPlanView::totals`]).
 pub(crate) fn spawn_parts_plan(area: &mut ChildSpawnerCommands, plan: &PartsPlanView) {
+    area.spawn(section_heading("Crafting plan"));
     match plan {
         PartsPlanView::Ready(plan) => {
-            spawn_plan_totals(area, Ok(&plan.totals), Name::new("HullCraftCost"));
             area.spawn((
                 Name::new(CRAFT_CHAIN),
                 recipe_plan(
-                    plan.purchases.iter().chain(&plan.steps).cloned().collect(),
+                    plan.steps
+                        .iter()
+                        .rev()
+                        .chain(&plan.purchases)
+                        .cloned()
+                        .collect(),
                     RecipePlanColumns::PANEL,
                 ),
             ));
         }
         PartsPlanView::Refused(reason) => {
-            spawn_plan_totals(area, Err(reason), Name::new("HullCraftCost"));
             area.spawn(text_toned(
-                reason.clone(),
+                refusal_text(reason),
                 TextRole::Body,
                 UiColorType::Danger,
             ));
+        }
+    }
+}
+
+/// What a refused Hull plan says when its refusal names no cause.
+pub(crate) const NO_MATERIALS: &str = "Required materials cannot be obtained.";
+
+/// `reason`, or [`NO_MATERIALS`] for a refusal that names no cause.
+pub(crate) fn refusal_text(reason: &str) -> &str {
+    if reason.is_empty() {
+        NO_MATERIALS
+    } else {
+        reason
+    }
+}
+
+impl PartsPlanView {
+    /// The totals of work `lead` once this plan makes its parts, or the
+    /// refusal while it cannot run.
+    pub(crate) fn totals(&self, lead: PlanTotals) -> Result<PlanTotals, &str> {
+        match self {
+            Self::Ready(plan) => Ok(plan.totals.clone().after(lead)),
+            Self::Refused(reason) => Err(refusal_text(reason)),
         }
     }
 }
