@@ -6,9 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use nova_events::prelude::GeneratedBodyId;
 use nova_gameplay::prelude::*;
 use nova_ui::prelude::StateChipType;
-use nova_world_base::prelude::{
-    production_batch_timing, slot_block, SlotBlockType, StationLedger, StationLedgers,
-};
+use nova_world_base::prelude::{slot_block, SlotBlockType, StationLedger, StationLedgers};
 
 use crate::stations::StationsReads;
 
@@ -170,7 +168,8 @@ pub(crate) fn slot_run(
     else {
         return SlotRun::default();
     };
-    let timing = production_batch_timing(recipe, &station.set, &station.levels, items, tree);
+    let timing =
+        CraftSpeed::from_research(tree, &station.set, &station.levels).timing(recipe, 1, items);
     let running = slot_block(recipe, station.hold, items).is_none();
     let progress = station.ledger.slot_progress(
         slot,

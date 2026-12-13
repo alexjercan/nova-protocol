@@ -23,9 +23,8 @@
 //!   ([`StationEconomyRule::next_slot_price_cr`]), with no limit on the
 //!   count. A slot's batch time follows the
 //!   research at the station, its own and the player's
-//!   ([`PlayerResearch::at_station`]): [`ResearchStatType::CraftTime`] for
-//!   every batch and [`ResearchStatType::AmmoTime`] also for a recipe that
-//!   makes Ammo ([`production_batch_timing`]).
+//!   ([`PlayerResearch::at_station`]) and uses the same [`CraftSpeed`]
+//!   calculation as the player craft queue.
 //! - A settle moves the station's storage cap to the
 //!   [`ResearchStatType::StorageCap`] bonus at the station, the player's
 //!   levels included. The player's research queue is no station's: it runs
@@ -97,14 +96,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::prelude::{EventKind, GameEvent, GeneratedBodyId, Meters3, OnDestroyedEvent};
 use nova_gameplay::prelude::{
-    apply_visit_trades, cr_text, keep_shortfall, trade_load, Allegiance, CraftStationAt,
-    CraftTiming, GameItems, GamePriceTable, GameRecipes, GameResearchTree, HireContract,
-    ItemCategoryType, ItemDesignId, ItemTradeType, MineOreType, OwnedShipMarker,
-    OwnedStationMarker, PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, PriceTable,
-    RecipeDesign, RecipeDesignId, ResearchNodeDesignId, ResearchStatType, ShipCredits,
-    ShipInventory, SpaceshipRootMarker, StationAdvancement, StationAssignment, StationBuilds,
-    StationEconomyRule, StationMarker, StationResearch, StationStorage, TradeIntent, TradeKeepType,
-    TraderMarket, WorkerRunType, WorldClock,
+    apply_visit_trades, cr_text, keep_shortfall, trade_load, Allegiance, CraftSpeed,
+    CraftStationAt, GameItems, GamePriceTable, GameRecipes, GameResearchTree, HireContract,
+    ItemDesignId, ItemTradeType, MineOreType, OwnedShipMarker, OwnedStationMarker,
+    PlayerFleetMarker, PlayerResearch, PlayerSpaceshipMarker, PriceTable, RecipeDesign,
+    RecipeDesignId, ResearchNodeDesignId, ResearchStatType, ShipCredits, ShipInventory,
+    SpaceshipRootMarker, StationAdvancement, StationAssignment, StationBuilds, StationEconomyRule,
+    StationMarker, StationResearch, StationStorage, TradeIntent, TradeKeepType, TraderMarket,
+    WorkerRunType, WorldClock,
 };
 use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::{
@@ -228,8 +227,8 @@ impl StationLedger {
 
     /// How far slot `slot` is through its batch at play second `now`, 0 to
     /// 1: the banked time plus the time since the last settle, over the
-    /// batch time ([`production_batch_timing`]) under the research at the station
-    /// (`set`). 0 while the slot runs nothing, is not bought, or the
+    /// batch time under the research at the station (`set`). 0 while the
+    /// slot runs nothing, is not bought, or the
     /// station's hold (`hold`) lacks a batch's inputs or its output's room.
     /// The Production tab reads it between settles, so its bars move each
     /// frame.
@@ -254,27 +253,11 @@ impl StationLedger {
             return 0.0;
         }
         let banked = slot.banked_seconds + (now - self.settled_at).max(0.0);
-        let duration = production_batch_timing(recipe, set, levels, items, tree).seconds();
+        let duration = CraftSpeed::from_research(tree, set, levels)
+            .timing(recipe, 1, items)
+            .seconds();
         (banked / duration).clamp(0.0, 1.0) as f32
     }
-}
-
-/// Timing of one batch in an owned station's Production slot. `set` is
-/// the union of the station's and player's held nodes, so no node counts
-/// twice. Only Production compounds CraftTime with the separate AmmoTime
-/// scale, and only for an Ammo output.
-pub fn production_batch_timing(
-    recipe: &RecipeDesign,
-    set: &BTreeSet<ResearchNodeDesignId>,
-    levels: &BTreeMap<ResearchNodeDesignId, u32>,
-    items: &GameItems,
-    tree: &GameResearchTree,
-) -> CraftTiming {
-    let mut scale = tree.scale(set, levels, ResearchStatType::CraftTime);
-    if items.design(recipe.output_item()).category == ItemCategoryType::Ammo {
-        scale *= tree.scale(set, levels, ResearchStatType::AmmoTime);
-    }
-    recipe.timing(1, scale)
 }
 
 /// One production slot of an owned station: the recipe it runs and the time
@@ -834,7 +817,9 @@ fn produce_slot(
         return;
     };
     let recipe = world.recipes.design(id);
-    let duration = production_batch_timing(recipe, set, levels, world.items, world.tree).seconds();
+    let duration = CraftSpeed::from_research(world.tree, set, levels)
+        .timing(recipe, 1, world.items)
+        .seconds();
     slot.banked_seconds += dt;
     loop {
         if !batch_fits(recipe, hold, world.items) {

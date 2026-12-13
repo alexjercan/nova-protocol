@@ -137,7 +137,7 @@ lists it. The other node, `with`, does not open it. The base game opens
 | stat | what it changes | floor |
 |---|---|---|
 | `CraftTime` | batch duration in both modes of the player craft queue, from the player's held nodes. In owned-station Production, read the union of the player's and station's nodes | -60 |
-| `AmmoTime` | a separate multiplier for batches whose output is an `Ammo` item, in owned-station Production only. Multiplies the `CraftTime` scale and does not change reload | -60 |
+| `AmmoTime` | an extra multiplier for batches with an `Ammo` output in Ship and Station Craft, Hull prerequisites and owned-station Production. Multiplies the `CraftTime` scale. Does not change reload or ammo use | -60 |
 | `ResearchTime` | the time of one unit of the player's research. Read from the player's held research only, never a station's own | -50 |
 | `StorageCap` | the cap of the player's storage at the station | none |
 | `RailRecoil` | the recoil impulse of a railgun on the hull the player pilots. Read from the player's held research only | -25 |

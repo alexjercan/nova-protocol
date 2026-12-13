@@ -65,7 +65,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - III+ research repeats: each level takes 5 more units, so more packs and time. A save keeps your levels, and the pane shows them. A generated station holds one level.
 - Research Speed I, II and III+ cut your research unit time, to no less than 50%.
 - Craft Speed cuts batch time in Ship and Station Craft, Hull prerequisites and owned-station Production. Its duration scale stops at 40%.
-- Ammo time I, II and III+ apply a separate duration scale to ammo batches in owned-station Production only, with a 40% floor.
+- Ammo Craft Speed gives Ammo batches an extra duration multiplier in Ship and Station Craft, Hull prerequisites, and owned-station Production. Its scale stops at 40%.
 - Storage I and II add 25% storage each; Storage III+ adds 5% a level.
 - Salvage Recovery I, II and III+ join the research tree; the Scavenger starts with I. A wreck Strip returns that share of its lost parts, rounded once per part over the hull.
 - No recipe is station-only. One no node opens runs free on board, docked too; a gated one does once you hold its node, at any tier, else a station of its tier crafts it for a fee.

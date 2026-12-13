@@ -35,7 +35,7 @@ use bevy::prelude::*;
 
 use crate::{
     civilization::CivilizationId,
-    crafting::prelude::{CraftTierType, GameRecipes, RecipeDesignId},
+    crafting::prelude::{CraftSpeed, CraftTierType, GameRecipes, RecipeDesignId},
     hash::{Fnv32, SeedStream},
     inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId, ShipInventory},
 };
@@ -147,8 +147,8 @@ pub enum ResearchStatType {
     /// The time of a recipe batch in the player craft queue or owned-station
     /// Production. Does not change research time.
     CraftTime,
-    /// The time of a recipe batch whose output is Ammo, in the Production
-    /// slots of a station that holds the node. Never a weapon reload.
+    /// An extra duration multiplier for Ammo outputs in player Craft and
+    /// owned-station Production. Never a weapon reload.
     AmmoTime,
     /// The time of one unit of the player's research. Read from the
     /// player's held research only, never a station's own.
@@ -254,23 +254,24 @@ pub enum ResearchEffectType {
 }
 
 impl ResearchEffectType {
-    /// Effect text for Craft Speed, derived from the duration bonus or gap.
+    /// Effect text for Craft Speed and Ammo Craft Speed.
     pub fn craft_speed_text(&self) -> Option<String> {
+        let what = |stat| match stat {
+            ResearchStatType::CraftTime => Some("crafting"),
+            ResearchStatType::AmmoTime => Some("ammo crafting"),
+            _ => None,
+        };
         match self {
-            Self::Bonus {
-                stat: ResearchStatType::CraftTime,
-                percent,
-            } => Some(format!("{}% faster crafting", percent.unsigned_abs())),
-            Self::Approach {
-                stat: ResearchStatType::CraftTime,
-                percent,
-            } => {
-                let floor = 100
-                    + ResearchStatType::CraftTime
-                        .floor_percent()
-                        .expect("CraftTime floor");
+            Self::Bonus { stat, percent } => Some(format!(
+                "{}% faster {}",
+                percent.unsigned_abs(),
+                what(*stat)?
+            )),
+            Self::Approach { stat, percent } => {
+                let what = what(*stat)?;
+                let floor = 100 + stat.floor_percent().expect("craft duration floor");
                 Some(format!(
-                    "Each level closes {percent}% of the gap to {floor}% of base crafting time"
+                    "Each level closes {percent}% of the gap to {floor}% of base {what} time"
                 ))
             }
             _ => None,
@@ -313,7 +314,7 @@ impl ResearchGenerationType {
 pub struct ResearchNodeDesign {
     /// Its id.
     pub id: ResearchNodeDesignId,
-    /// The name the Research tab shows.
+    /// The authored name. Use [`Self::display_name`] in player views.
     pub name: String,
     /// One line on what it gives.
     pub about: String,
@@ -341,9 +342,19 @@ pub struct ResearchNodeDesign {
 }
 
 impl ResearchNodeDesign {
-    /// Player-facing summary. For a standalone Craft Speed effect, use the
-    /// effect rather than the older authored description: changing content
-    /// copy alone would invalidate the catalog digest of existing saves.
+    /// Player-facing name. Keep the original base copy in the catalog so
+    /// existing saves still match its digest. Mod-authored titles stay intact.
+    pub fn display_name(&self) -> &str {
+        match (self.id.as_str(), self.name.as_str()) {
+            ("base/ammo_time_1", "Ammo time I") => "Ammo Craft Speed I",
+            ("base/ammo_time_2", "Ammo time II") => "Ammo Craft Speed II",
+            ("base/ammo_time_3", "Ammo time III+") => "Ammo Craft Speed III+",
+            (_, name) => name,
+        }
+    }
+
+    /// Player-facing summary. Derive a standalone craft speed description
+    /// from its effect without changing the catalog digest.
     pub fn description(&self) -> std::borrow::Cow<'_, str> {
         if let [effect] = self.effects.as_slice() {
             if let Some(text) = effect.craft_speed_text() {
@@ -912,9 +923,9 @@ impl PlayerResearch {
         self.done.union(&self.granted).cloned().collect()
     }
 
-    /// The duration scale of both modes of the player craft queue.
-    pub fn craft_time_scale(&self, tree: &GameResearchTree) -> f64 {
-        tree.scale(&self.held(), &self.levels, ResearchStatType::CraftTime)
+    /// The duration scales of both modes of the player craft queue.
+    pub fn craft_speed(&self, tree: &GameResearchTree) -> CraftSpeed {
+        CraftSpeed::from_research(tree, &self.held(), &self.levels)
     }
 
     /// Whether the player holds `node`, done or granted.

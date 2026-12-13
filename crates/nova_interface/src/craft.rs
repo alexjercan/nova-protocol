@@ -340,8 +340,8 @@ pub(crate) struct CraftSite {
     sources: Vec<CraftSourceType>,
     /// What a craft reads.
     stocks: CraftStocks,
-    /// The player's current duration scale in either mode.
-    time_scale: f64,
+    /// The player's current duration scales in either mode.
+    speed: CraftSpeed,
     /// The hold's load and capacity, in grams.
     load_g: (u64, u64),
     /// The hold's free room, which a Cancel's refund must fit.
@@ -659,7 +659,7 @@ pub(crate) fn authored_recipe(
     items: &GameItems,
     icons: &InterfaceIcons,
 ) -> RecipePlanStep {
-    let step = chain_step(recipe, items, 1, 1.0);
+    let step = chain_step(recipe, items, 1, CraftSpeed::default());
     RecipePlanStep::counted(
         step.ins
             .iter()
@@ -681,10 +681,10 @@ fn recipe_batch(
     recipe: &RecipeDesign,
     items: &GameItems,
     icons: &InterfaceIcons,
-    (batches, scale): (u32, f64),
+    (batches, speed): (u32, CraftSpeed),
     availability: &[RecipeTallyType],
 ) -> RecipePlanStep {
-    let mut row = plan_step(&chain_step(recipe, items, batches, scale), items, icons);
+    let mut row = plan_step(&chain_step(recipe, items, batches, speed), items, icons);
     for ((need, (item, _)), tally) in row.needs.iter_mut().zip(&recipe.inputs).zip(availability) {
         *need = recipe_ingredient(items.design(item), need.need, *tally, icons, true);
     }
@@ -768,7 +768,12 @@ pub(crate) fn ingredient_availability(
 }
 
 /// The step chain row of `batches` batches of `recipe`.
-fn chain_step(recipe: &RecipeDesign, items: &GameItems, batches: u32, scale: f64) -> ChainStepView {
+fn chain_step(
+    recipe: &RecipeDesign,
+    items: &GameItems,
+    batches: u32,
+    speed: CraftSpeed,
+) -> ChainStepView {
     let output = items.design(recipe.output_item());
     ChainStepView {
         ins: inputs_of(recipe, items, batches),
@@ -778,7 +783,7 @@ fn chain_step(recipe: &RecipeDesign, items: &GameItems, batches: u32, scale: f64
             recipe.output_count().saturating_mul(batches),
         ),
         out_id: output.id.clone(),
-        timing: recipe.timing(batches, scale),
+        timing: speed.timing(recipe, batches, items),
         held: None,
     }
 }
@@ -1139,7 +1144,7 @@ impl PartsPlanView {
             });
         let steps = plan.steps.iter().map(|step| {
             let recipe = recipes.design(&step.recipe);
-            let mut chain = chain_step(recipe, items, step.batches, site.time_scale);
+            let mut chain = chain_step(recipe, items, step.batches, site.speed);
             chain.held = Some(step.held.clone());
             let mut row = plan_step(&chain, items, icons);
             for (need, (id, _)) in row.needs.iter_mut().zip(&recipe.inputs) {
@@ -1171,7 +1176,7 @@ impl PartsPlanView {
         Self::Ready {
             steps: steps.collect(),
             purchases: buys.collect(),
-            timing: plan.timing(site.time_scale),
+            timing: plan.timing(site.speed, recipes, items),
             cost: plan.cost_cr(),
         }
     }
@@ -1285,7 +1290,7 @@ pub(crate) struct PartsPlanKey {
     partner: Option<Entity>,
     sources: Vec<CraftSourceType>,
     stocks: CraftStocks,
-    time_scale: f64,
+    speed: CraftSpeed,
     load_g: (u64, u64),
     queue: Vec<(RecipeDesignId, u32, u32, u32)>,
 }
@@ -1298,7 +1303,7 @@ impl CraftSite {
             partner: self.partner,
             sources: self.sources.clone(),
             stocks: self.stocks.clone(),
-            time_scale: self.time_scale,
+            speed: self.speed,
             load_g: self.load_g,
             queue: queue.map_or_else(Vec::new, |queue| {
                 queue
@@ -1332,7 +1337,7 @@ fn card_plan(
                             recipes.design(&step.recipe),
                             items,
                             step.batches,
-                            site.time_scale,
+                            site.speed,
                         );
                         row.held = Some(step.held.clone());
                         row
@@ -1349,7 +1354,7 @@ fn card_plan(
                         )
                     })
                     .collect(),
-                timing: plan.timing(site.time_scale),
+                timing: plan.timing(site.speed, recipes, items),
                 cost_cr: plan.cost_cr(),
             };
         }
@@ -1439,13 +1444,7 @@ pub(crate) fn card_view(
     )
     .then(|| {
         let mut row = attach_ingredients(
-            recipe_batch(
-                recipe,
-                items,
-                icons,
-                (batches, site.time_scale),
-                availability,
-            ),
+            recipe_batch(recipe, items, icons, (batches, site.speed), availability),
             ids(),
             &ingredients,
         );
@@ -1611,7 +1610,7 @@ pub(crate) fn player_site(
             station_cr: pair.partner.map(|partner| ships.ship(partner).3),
             own_cr,
         },
-        time_scale: stations.time_scale(),
+        speed: stations.speed(),
         load_g: (u64::from(hold.used_g(items)), u64::from(hold.capacity_g())),
         free_g: hold.free_g(items),
     })
@@ -2148,8 +2147,13 @@ pub(crate) fn craft_time_tip(timing: CraftTiming) -> String {
     } else {
         4
     };
+    let equal = if (scale * 10_000.0 - (scale * 10_000.0).round()).abs() < 1e-8 {
+        "="
+    } else {
+        "~"
+    };
     format!(
-        "{} x {scale:.decimals$} = {}",
+        "{} x {scale:.decimals$} {equal} {}",
         craft_time_text(timing.base_secs),
         craft_time_text(timing.seconds())
     )
@@ -2404,7 +2408,7 @@ pub(crate) fn update_craft_view(
 )]
 pub(crate) fn sync_craft_view(
     mut commands: Commands,
-    recipes: Option<Res<GameRecipes>>,
+    (recipes, items): (Option<Res<GameRecipes>>, Option<Res<GameItems>>),
     (runtime, inventory): (Res<CraftRuntime>, Res<InventoryRuntime>),
     ships: InventoryShips,
     q_player: PlayerCraftQuery,
@@ -2415,7 +2419,7 @@ pub(crate) fn sync_craft_view(
     q_focused: Query<(), (With<AmountField>, With<TextFieldFocused>)>,
     mut q_make: Query<&mut VerbGate, With<CraftStartButton>>,
 ) {
-    let Some(recipes) = recipes.as_deref() else {
+    let (Some(recipes), Some(items)) = (recipes.as_deref(), items.as_deref()) else {
         return;
     };
     let Some(site) = player_site(&ships, &q_player, &stations) else {
@@ -2424,7 +2428,7 @@ pub(crate) fn sync_craft_view(
     let queue = q_player.get(site.ship).ok().and_then(|(_, queue, _)| queue);
     let left = queue.map_or_else(
         || "-".to_string(),
-        |queue| duration_text(queue.remaining_secs(recipes, site.time_scale)),
+        |queue| duration_text(queue.remaining_secs(recipes, site.speed, items)),
     );
     let run = queue
         .and_then(|queue| queue.steps.first())
@@ -2432,7 +2436,7 @@ pub(crate) fn sync_craft_view(
             let design = recipes.design(&front.recipe);
             TimeBar {
                 progress: front.progress(design),
-                left_secs: Some(front.remaining_secs(design, site.time_scale)),
+                left_secs: Some(front.remaining_secs(design, site.speed, items)),
             }
         });
     for (field, text, run_bar) in &mut q_field {

@@ -301,7 +301,7 @@ pub fn research(world: &mut World, node: Option<&str>) -> CommandResult {
             .collect();
         return CommandResult::ok(NAME, CLASS, format!("{id}: {state}")).with_rows(vec![
             TerminalRow::info(format!("ID ........... {id}")),
-            TerminalRow::output(format!("NAME ......... {}", node.name)),
+            TerminalRow::output(format!("NAME ......... {}", node.display_name())),
             TerminalRow::output(format!("TIER ......... {}", node.tier.tag())),
             TerminalRow::output(format!("STATE ........ {state}")),
             TerminalRow::output(format!(

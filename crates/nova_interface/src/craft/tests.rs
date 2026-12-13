@@ -66,7 +66,7 @@ fn a_station_recipe_its_research_does_not_open_is_not_listed() {
             own_cr: 100,
             ..default()
         },
-        time_scale: 1.0,
+        speed: CraftSpeed::default(),
         load_g: (0, 400_000),
         free_g: 400_000,
     };
@@ -1050,7 +1050,7 @@ fn the_batch_maximum_stops_at_the_holds_free_weight() {
             ],
             ..default()
         },
-        time_scale: 1.0,
+        speed: CraftSpeed::default(),
         load_g: (u64::from(hold) * 10_000, u64::from(hold) * 10_000 + 35_000),
         free_g: 35_000,
     };
@@ -1219,7 +1219,7 @@ fn a_chain_step_uses_its_recipe_inputs_times_its_batches() {
             station_cr: Some(0),
             own_cr: 10_000,
         },
-        time_scale: 1.0,
+        speed: CraftSpeed::default(),
         load_g: (0, 10_000_000),
         free_g: 10_000_000,
     };
@@ -1318,7 +1318,7 @@ fn hold_site(recipes: &GameRecipes, hold: &[(ItemDesignId, u32)]) -> CraftSite {
             own_cr: 100,
             ..default()
         },
-        time_scale: 1.0,
+        speed: CraftSpeed::default(),
         load_g: (0, 400_000),
         free_g: 400_000,
     }

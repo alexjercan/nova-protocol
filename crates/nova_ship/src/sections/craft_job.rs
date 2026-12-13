@@ -41,10 +41,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::{
-    ship_recipes, CraftModeType, CraftPlanStep, CraftStationAt, DerelictShipMarker, GameItems,
-    GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch, RecipeDesign,
-    RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationAdvancement, StationMarker,
-    StationResearch, CRAFT_BATCHES_MAX,
+    ship_recipes, CraftModeType, CraftPlanStep, CraftSpeed, CraftStationAt, DerelictShipMarker,
+    GameItems, GameRecipes, GameResearchTree, ItemDesignId, OwnedStationMarker, PlayerResearch,
+    RecipeDesign, RecipeDesignId, ShipInventory, SpaceshipRootMarker, StationAdvancement,
+    StationMarker, StationResearch, CRAFT_BATCHES_MAX,
 };
 
 use super::prelude::{DockedShip, DockingConnection};
@@ -98,8 +98,13 @@ impl CraftQueueStep {
     }
 
     /// Game seconds the step has left to run, never below zero.
-    pub fn remaining_secs(&self, recipe: &RecipeDesign, scale: f64) -> f32 {
-        let mut timing = recipe.timing(self.queued.saturating_sub(self.done), scale);
+    pub fn remaining_secs(
+        &self,
+        recipe: &RecipeDesign,
+        speed: CraftSpeed,
+        items: &GameItems,
+    ) -> f32 {
+        let mut timing = speed.timing(recipe, self.queued.saturating_sub(self.done), items);
         timing.base_secs = (timing.base_secs - f64::from(self.elapsed_secs)).max(0.0);
         timing.seconds() as f32
     }
@@ -223,10 +228,15 @@ impl ShipCraftQueue {
     }
 
     /// Game seconds every queued step has left, one after another.
-    pub fn remaining_secs(&self, recipes: &GameRecipes, scale: f64) -> f32 {
+    pub fn remaining_secs(
+        &self,
+        recipes: &GameRecipes,
+        speed: CraftSpeed,
+        items: &GameItems,
+    ) -> f32 {
         self.steps
             .iter()
-            .map(|step| step.remaining_secs(recipes.design(&step.recipe), scale))
+            .map(|step| step.remaining_secs(recipes.design(&step.recipe), speed, items))
             .sum()
     }
 
@@ -420,13 +430,15 @@ impl CraftStations<'_, '_> {
         ship_recipes(recipes, tree, &held)
     }
 
-    /// The player's duration scale, independent of the craft site or mode.
+    /// The player's duration scales, independent of the craft site or mode.
     /// Rigs without player research or a tree run at the authored speed.
-    pub fn time_scale(&self) -> f64 {
+    pub fn speed(&self) -> CraftSpeed {
         self.player
             .as_deref()
             .zip(self.tree.as_deref())
-            .map_or(1.0, |(player, tree)| player.craft_time_scale(tree))
+            .map_or_else(CraftSpeed::default, |(player, tree)| {
+                player.craft_speed(tree)
+            })
     }
 
     /// The other root of `ship`'s dock, while its connection exists.
@@ -512,7 +524,7 @@ pub fn advance_ship_craft_queues(
     if q_ship.is_empty() {
         return;
     }
-    let scale = sites.time_scale();
+    let speed = sites.speed();
     let dt = time.delta_secs_f64();
     for (ship, mut queue, mut hold, docked) in &mut q_ship {
         let recipes = recipes
@@ -533,6 +545,7 @@ pub fn advance_ship_craft_queues(
             if !runs {
                 break;
             }
+            let scale = speed.timing(recipe, 1, items).scale;
             let (step, ended_step) =
                 run_front_step(&mut queue, recipe, items, &mut hold, budget, scale);
             budget = step;

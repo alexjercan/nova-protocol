@@ -289,6 +289,8 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
             repeats: false,
             draw: Always(0.10),
         },
+        // Keep all three authored AmmoTime titles and descriptions stable for
+        // saved catalog digests. ResearchNodeDesign provides the live copy.
         Node {
             id: "base/ammo_time_1",
             name: "Ammo time I",

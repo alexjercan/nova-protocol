@@ -301,7 +301,7 @@ fn queue(ids: &[&str]) -> Vec<ResearchNodeDesignId> {
 }
 
 /// HOME: it holds the root, Structural and Gear parts, Point Defence and
-/// Twin PDC and queues Steel and Ammo time I. Research on the Locked T2
+/// Twin PDC and queues Steel and Ammo Craft Speed I. Research on the Locked T2
 /// metallurgy adds Electronics, then the node, at the end.
 fn home_queue(
     tree: &GameResearchTree,
@@ -352,7 +352,7 @@ fn every_queue_move_keeps_each_node_behind_its_queued_prerequisites() {
     assert_eq!(
         moved(&home, "t2_metallurgy", ResearchMoveType::Up),
         Some(first.clone()),
-        "Up jumps Ammo time I and takes Electronics along"
+        "Up jumps Ammo Craft Speed I and takes Electronics along"
     );
     assert_eq!(
         moved(&first, "steel_smelting", ResearchMoveType::Down),

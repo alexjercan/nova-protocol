@@ -1157,7 +1157,7 @@ fn role_bonuses(
     let grants = role.research_grants.iter().filter_map(|id| {
         let node = research.get(id)?;
         Some((
-            format!("{} (Research)", node.name),
+            format!("{} (Research)", node.display_name()),
             format!("Unlocked at the start. {}", node.description()),
         ))
     });

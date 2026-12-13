@@ -19,10 +19,10 @@
 //!    into each node that needs it; the nodes you hold read Done;
 //! 2. pick Steel and press Research: it queues and runs on the play clock,
 //!    each unit paid from the tender's hold, its bar fills and the Queue overlay over the tree's foot
-//!    counts its Work time down. Pick Ammo time I and press Research;
+//!    counts its Work time down. Pick Ammo Craft Speed I and press Research;
 //! 3. pick T2 metallurgy: it is Locked, and the Research head reads
 //!    Research queues Electronics, then T2 metallurgy. First
-//!    on T2 metallurgy moves it ahead of Ammo time I with Electronics;
+//!    on T2 metallurgy moves it ahead of Ammo Craft Speed I with Electronics;
 //!    Up and Down move it one place, and a move with no place to go is
 //!    disabled. Cancel takes a node out and keeps its units;
 //! 4. click the picked node again: the panel shows your research, its
@@ -295,16 +295,16 @@ mod smoke {
                 when(|world| queue(world) == [STEEL]),
                 BEAT_SECS,
             )
-            .step("research sandbox: pick Ammo time I")
+            .step("research sandbox: pick Ammo Craft Speed I")
             .on_enter(|world: &mut World| pick(world, Some(AMMO)))
             .until(ui_node_present(RESEARCH_START))
             .deadline(BEAT_SECS)
             .add()
-            .step("research sandbox: settle Ammo time I")
+            .step("research sandbox: settle Ammo Craft Speed I")
             .until(frames(SETTLE_FRAMES))
             .add()
             .click_named(
-                "research sandbox: Research Ammo time I",
+                "research sandbox: Research Ammo Craft Speed I",
                 RESEARCH_START,
                 when(|world| queue(world) == [STEEL, AMMO]),
                 BEAT_SECS,
@@ -380,7 +380,7 @@ mod smoke {
             .step("research sandbox: check the queue and shoot")
             .on_enter(|world: &mut World| {
                 info!(
-                    "research_sandbox: PASS First moves T2 metallurgy ahead of Ammo time I with \
+                    "research_sandbox: PASS First moves T2 metallurgy ahead of Ammo Craft Speed I with \
                      its prerequisites"
                 );
                 let queue: Vec<String> = [STEEL, ELECTRONICS, T2, AMMO]

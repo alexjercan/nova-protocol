@@ -44,10 +44,12 @@ use std::{
 use bevy::prelude::*;
 
 use crate::{
-    inventory::prelude::{GameItems, ItemDesignId, ShipInventory},
+    inventory::prelude::{GameItems, ItemCategoryType, ItemDesignId, ShipInventory},
     markers::StationAdvancement,
     market::ItemPrice,
-    research::prelude::{GameResearchTree, PlayerResearch, ResearchNodeDesignId, StationResearch},
+    research::prelude::{
+        GameResearchTree, PlayerResearch, ResearchNodeDesignId, ResearchStatType, StationResearch,
+    },
 };
 
 /// Glob-import surface: `use nova_gameplay::crafting::prelude::*`.
@@ -57,8 +59,9 @@ pub mod prelude {
         plan_recipe_requirements, recipe_faults, recipe_floor_fault, recipe_making,
         recipe_output_faults, recipe_shape_faults, recipe_tier_faults, recipe_value_faults,
         ship_recipes, CraftInputSource, CraftModeType, CraftOffer, CraftPlan, CraftPlanStep,
-        CraftRefusalType, CraftStationAt, CraftStocks, CraftTake, CraftTierType, CraftTiming,
-        GameRecipes, RecipeDesign, RecipeDesignId, RecipeRequirements, CRAFT_BATCHES_MAX,
+        CraftRefusalType, CraftSpeed, CraftStationAt, CraftStocks, CraftTake, CraftTierType,
+        CraftTiming, GameRecipes, RecipeDesign, RecipeDesignId, RecipeRequirements,
+        CRAFT_BATCHES_MAX,
     };
 }
 
@@ -212,6 +215,46 @@ pub struct RecipeDesign {
     pub tier: CraftTierType,
 }
 
+/// Research duration scales for player Craft and owned-station Production.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CraftSpeed {
+    general: f64,
+    ammo: f64,
+}
+
+impl Default for CraftSpeed {
+    fn default() -> Self {
+        Self {
+            general: 1.0,
+            ammo: 1.0,
+        }
+    }
+}
+
+impl CraftSpeed {
+    /// Resolve each stat and its floor from the caller's held research.
+    pub fn from_research(
+        tree: &GameResearchTree,
+        held: &BTreeSet<ResearchNodeDesignId>,
+        levels: &BTreeMap<ResearchNodeDesignId, u32>,
+    ) -> Self {
+        Self {
+            general: tree.scale(held, levels, ResearchStatType::CraftTime),
+            ammo: tree.scale(held, levels, ResearchStatType::AmmoTime),
+        }
+    }
+
+    /// Timing of a recipe. Only an Ammo output compounds both scales.
+    pub fn timing(self, recipe: &RecipeDesign, batches: u32, items: &GameItems) -> CraftTiming {
+        let scale = if items.design(recipe.output_item()).category == ItemCategoryType::Ammo {
+            self.general * self.ammo
+        } else {
+            self.general
+        };
+        recipe.timing(batches, scale)
+    }
+}
+
 /// Authored work and its duration scale, for a batch or a chain of batches.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CraftTiming {
@@ -229,8 +272,7 @@ impl CraftTiming {
 }
 
 impl RecipeDesign {
-    /// Timing for `batches` at the current duration scale.
-    pub fn timing(&self, batches: u32, scale: f64) -> CraftTiming {
+    fn timing(&self, batches: u32, scale: f64) -> CraftTiming {
         CraftTiming {
             base_secs: f64::from(self.duration_secs) * f64::from(batches),
             scale,
@@ -719,11 +761,29 @@ pub struct CraftPlan {
 }
 
 impl CraftPlan {
-    /// Timing of the whole chain at the current player duration scale.
-    pub fn timing(&self, scale: f64) -> CraftTiming {
+    /// Timing of the whole chain, weighting the scale by each step's work.
+    pub fn timing(
+        &self,
+        speed: CraftSpeed,
+        recipes: &GameRecipes,
+        items: &GameItems,
+    ) -> CraftTiming {
+        let seconds = self
+            .steps
+            .iter()
+            .map(|step| {
+                speed
+                    .timing(recipes.design(&step.recipe), step.batches, items)
+                    .seconds()
+            })
+            .sum::<f64>();
         CraftTiming {
             base_secs: self.base_secs,
-            scale,
+            scale: if self.base_secs > 0.0 {
+                seconds / self.base_secs
+            } else {
+                1.0
+            },
         }
     }
 

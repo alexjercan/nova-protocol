@@ -88,9 +88,9 @@ A node with **III+** in its name repeats: you can research it again after it is 
 
 ## Bonuses
 
-<!-- Readers: crates/nova_world_base/src/station_ledger.rs `production_batch_timing`
-     (CraftTime, AmmoTime); crates/nova_gameplay/src/research.rs
-     `PlayerResearch::craft_time_scale` (CraftTime) and `PlayerResearch::unit_secs` (ResearchTime);
+<!-- Readers: crates/nova_gameplay/src/crafting.rs `CraftSpeed` (CraftTime,
+     AmmoTime); crates/nova_gameplay/src/research.rs `PlayerResearch::unit_secs`
+     (ResearchTime);
      crates/nova_scenario/src/objects/station.rs `queue_station_storage` and
      station_ledger.rs (StorageCap);
      crates/nova_ship/src/sections/railgun_section/firing.rs (RailRecoil) and
@@ -101,13 +101,13 @@ A node with **III+** in its name repeats: you can research it again after it is 
 | Bonus | What it changes | Nodes | Limit |
 | --- | --- | --- | --- |
 | Crafting time | Batch time in Ship and Station Craft, Hull prerequisites and owned-station Production. | Craft Speed I, II: -10% each. III+: 10% of the gap per level | 40% of the base time |
-| Production ammo time | A separate multiplier for Ammo outputs in owned-station Production. It multiplies Craft Speed there. It does not change Inventory, Hull or reload times. | Ammo time I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
+| Ammo crafting time | An extra multiplier for Ammo outputs in the same crafting paths. It does not change reload or ammo use. | Ammo Craft Speed I, II: -20% each. III+: 5% of the gap per level | 40% of the base time |
 | Research time | The time of one unit of your research. Only your nodes count, not the station's own. | Research Speed I, II: -10% each. III+: 5% of the gap per level | 50% of the base time |
 | Storage cap | The size of your storage at this station. | Storage I, II: +25% each. III+: +5% per level | none |
 | Rail recoil | The recoil shove of a railgun on the hull you pilot. It never changes the slug. | Rail focus: -25% | 75% of the base shove |
 | Rail reload | The time of a railgun reload on the hull you pilot. It never changes the charge, the damage or the magazine. | Rail battery: -15% | 85% of the base time |
 
-In owned-station Production, a node held by both you and the station counts once. An ammo batch there uses both time scales. For example, Craft Speed I and Ammo time I multiply to 0.90 x 0.80 = 0.72. The floor applies to each scale before they multiply.
+Craft uses your research. Owned-station Production also uses the station's research; a node both hold counts once. An ammo batch uses both time scales. For example, Craft Speed I and Ammo Craft Speed I multiply to 0.90 x 0.80 = 0.72. The floor applies to each scale before they multiply.
 
 Fixed bonuses for the same stat add. A **gap** level then closes its share of what is left between that scale and its floor. With Craft Speed I and II the scale is 80%; level 1 of Craft Speed III+ closes a tenth of the 40 points to the floor, so the scale is 76%.
 
@@ -144,7 +144,7 @@ The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites*
 | Twin PDC | T1 | Point Defence | 10 x 20 s, 1 P1 | Twin PDC Turret (Kinetic) | always, from 0.04 |
 | Craft Speed I | T1 | T1 core | 20 x 20 s, 1 P1 | 10% faster crafting | always, from 0.10 |
 | Research Speed I | T1 | T1 core | 20 x 20 s, 1 P1 | Research time -10% | always, from 0.10 |
-| Ammo time I | T1 | Point Defence | 15 x 20 s, 1 P1 | Ammo recipe time -20% | half, from 0.12 |
+| Ammo Craft Speed I | T1 | Point Defence | 15 x 20 s, 1 P1 | 20% faster ammo crafting | half, from 0.12 |
 | Truss frames | T1 | Structural parts | 20 x 20 s, 1 P1 | Truss | half, from 0.20 |
 | Steel | T1 | T1 core | 15 x 25 s, 1 P1 | Steel recipe | always, from 0.25 |
 | T2 metallurgy | T2 | Steel, Electronics | 40 x 30 s, 1 P1 | Marks T2; Advanced research pack recipe | always, from 0.25 |
@@ -166,12 +166,12 @@ The tree has a spine: **T1 core**, then **T2 metallurgy**, then **T3 composites*
 | Capital thrust | T3 | T3 composites, Vector thrust | 20 x 45 s, 1 P2 + 1 P3 | Capital Thruster | half, from 0.50 |
 | Capital hulls | T3 | Capital thrust | 25 x 48 s, 1 P2 + 1 P3 | Capital Bulkhead | half, from 0.60 |
 | Solar panels | T3 | T3 composites | 15 x 45 s, 1 P2 + 1 P3 | Solar Panel | half, from 0.50 |
-| Ammo time II | T3 | T3 composites, Ammo time I | 25 x 45 s, 1 P3 | Ammo recipe time -20% | half, from 0.55 |
+| Ammo Craft Speed II | T3 | T3 composites, Ammo Craft Speed I | 25 x 45 s, 1 P3 | 20% faster ammo crafting | half, from 0.55 |
 | Craft Speed III+ | T3 | T3 composites, Craft Speed II | 30 x 60 s, 1 P1 + 1 P2 + 1 P3 | Recipe time: 10% of the gap per level | half, from 0.60 |
 | Salvage Recovery II | T3 | T3 composites, Salvage Recovery I | 30 x 45 s, 1 P3 | Salvage Recovery 10% | half, from 0.60 |
 | Research Speed III+ | T3 | T3 composites, Research Speed II | 30 x 60 s, 1 P3 | Research time: 5% of the gap per level | half, from 0.60 |
 | Salvage Recovery III+ | T3 | Salvage Recovery II | 30 x 60 s, 1 P3 | Salvage Recovery 5% per level | half, from 0.60 |
-| Ammo time III+ | T3 | Ammo time II | 30 x 60 s, 1 P3 | Ammo recipe time: 5% of the gap per level | half, from 0.60 |
+| Ammo Craft Speed III+ | T3 | Ammo Craft Speed II | 30 x 60 s, 1 P3 | Ammo crafting time: 5% of the gap per level | half, from 0.60 |
 | Storage II | T3 | T3 composites, Storage I | 25 x 45 s, 1 P3 | Storage cap +25% | half, from 0.55 |
 | Storage III+ | T3 | Storage II | 30 x 60 s, 1 P3 | Storage cap +5% per level | half, from 0.60 |
 | Torpedo Bays II | T3 | Torpedo bays, T3 composites | 25 x 48 s, 1 P3 | Torpedo Bay (Dart) | half, from 0.50 |

@@ -268,7 +268,7 @@ pub(crate) fn player_research(
         .iter()
         .map(|node| NodeRow {
             id: node.id.clone(),
-            name: node.name.clone(),
+            name: node.display_name().to_owned(),
             tier: node.tier,
             state: node_state(tree, research, hold, &node.id),
             level: research.level(&node.id),
@@ -343,7 +343,7 @@ pub(crate) fn clock_text(secs: f32) -> String {
 pub(crate) fn stat_word(stat: ResearchStatType) -> &'static str {
     match stat {
         ResearchStatType::CraftTime => "Crafting time",
-        ResearchStatType::AmmoTime => "Production ammo time",
+        ResearchStatType::AmmoTime => "Ammo crafting time",
         ResearchStatType::ResearchTime => "Research time",
         ResearchStatType::StorageCap => "Storage cap",
         ResearchStatType::RailRecoil => "Rail recoil",
@@ -547,7 +547,7 @@ impl ResearchContent<'_> {
                     .get(with)
                     .unwrap_or_else(|| panic!("research node '{with}' is not in the loaded tree"));
                 EffectRow {
-                    label: format!("{} with {}", card.item.name, with.name),
+                    label: format!("{} with {}", card.item.name, with.display_name()),
                     kind: "Section",
                     hover: EffectHoverType::Card(card),
                 }

@@ -89,7 +89,10 @@ pub(crate) fn settle_player_research(
     );
     for node in &settled.completed {
         // Settle panics on a queued node the tree lacks, so it holds this one.
-        let name = &tree.get(node).expect("a settled node is in the tree").name;
+        let name = tree
+            .get(node)
+            .expect("a settled node is in the tree")
+            .display_name();
         info!("player research: '{node}' completes");
         notices.write(HudNotice::new(format!(
             "RESEARCHED {}",
