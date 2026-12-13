@@ -1336,6 +1336,7 @@ fn spawn_part_plan(
         })
         .collect();
     let final_step = section_recipe(&row.name, row.family, needs, icons);
+    area.spawn(recipe_plan(vec![final_step]));
     if let Some(BuildView {
         plan:
             PartsPlanView::Ready {
@@ -1346,30 +1347,33 @@ fn spawn_part_plan(
         gate: VerbGate::Ready,
     }) = &detail.build
     {
-        let steps = std::iter::once(final_step)
-            .chain(prerequisites.iter().rev().cloned().map(|mut step| {
+        area.spawn(divider());
+        spawn_block_header(area, "Craft", "", |slot| spawn_craft(slot, &row.id));
+        area.spawn((
+            Name::new(CRAFT_CHAIN),
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: px(metrics::GAP),
+                flex_shrink: 0.0,
+                ..default()
+            },
+        ))
+        .with_children(|chain| {
+            for mut step in prerequisites.iter().rev().cloned() {
                 step.credit = None;
-                step
-            }))
-            .collect();
-        area.spawn((Name::new(CRAFT_CHAIN), recipe_plan(steps)));
-        for purchase in purchases {
-            let RecipePlanOutputType::Count(output) = &purchase.out else {
-                unreachable!("a purchase supplies a counted item");
-            };
-            area.spawn(text_toned(
-                format!("Buy {} x {}", output.need, output.name),
-                TextRole::Label,
-                UiColorType::Accent,
-            ));
-        }
-        area.spawn(Node {
-            justify_content: JustifyContent::FlexEnd,
-            ..default()
-        })
-        .with_children(|slot| spawn_craft(slot, &row.id));
-    } else {
-        area.spawn(recipe_plan(vec![final_step]));
+                chain.spawn(recipe_plan(vec![step]));
+            }
+            for purchase in purchases {
+                let RecipePlanOutputType::Count(output) = &purchase.out else {
+                    unreachable!("a purchase supplies a counted item");
+                };
+                chain.spawn(text_toned(
+                    format!("Buy {} x {}", output.need, output.name),
+                    TextRole::Label,
+                    UiColorType::Accent,
+                ));
+            }
+        });
     }
 }
 

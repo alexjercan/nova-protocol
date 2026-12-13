@@ -337,8 +337,8 @@ mod smoke {
     };
     use nova_ui::{
         prelude::{
-            Amount, GateTagOf, RecipePlanLine, StateChip, Tooltip, TooltipCard, TooltipPanel,
-            VerbGate,
+            Amount, GateTagOf, RecipePlanLine, StateChip, ThemedRoleFill, Tooltip, TooltipCard,
+            TooltipPanel, UiPaintType, VerbGate,
         },
         theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     };
@@ -1210,23 +1210,15 @@ mod smoke {
                 .all(|at| { world.get::<RecipePlanLine>(at).is_none() || nodes.contains(&at) }),
             "only the live plan contains a recipe"
         );
-        if let Some(craft) = craft {
-            let chain = chain.expect("Craft has its prerequisites in the plan");
-            assert_eq!(world.get::<VerbGate>(craft), Some(&VerbGate::Ready));
-            assert!(rect(world, craft).min.y >= rect(world, chain).max.y);
-            let output_count = nodes_under(world, chain)
-                .into_iter()
-                .filter(|&at| {
-                    world
-                        .get::<RecipePlanLine>(at)
-                        .is_some_and(|line| line.output)
-                })
-                .count();
-            assert!(
-                output_count > 1,
-                "show the final part and a row per prerequisite"
-            );
-        }
+        let dividers = nodes
+            .iter()
+            .copied()
+            .filter(|&at| {
+                world
+                    .get::<ThemedRoleFill>(at)
+                    .is_some_and(|fill| fill.0 == UiPaintType::Divider)
+            })
+            .collect::<Vec<_>>();
         let first = nodes
             .iter()
             .copied()
@@ -1237,6 +1229,28 @@ mod smoke {
             })
             .expect("the plan has the final output");
         assert!(words(world, &nodes_under(world, first)).contains(&name));
+        assert_eq!(dividers.len(), usize::from(card.craft));
+        if let Some(craft) = craft {
+            let chain = chain.expect("Craft has its prerequisites in the plan");
+            let heading = text_node(world, &nodes, "CRAFT").expect("Craft has a title row");
+            let rule = rect(world, dividers[0]);
+            assert_eq!(world.get::<VerbGate>(craft), Some(&VerbGate::Ready));
+            assert!(rect(world, first).max.y <= rule.min.y);
+            assert!(rule.max.y <= rect(world, craft).min.y);
+            assert!((rect(world, heading).center().y - rect(world, craft).center().y).abs() <= 2.0);
+            assert!(rect(world, craft).max.y <= rect(world, chain).min.y);
+            let outputs = nodes_under(world, chain)
+                .into_iter()
+                .filter(|&at| {
+                    world
+                        .get::<RecipePlanLine>(at)
+                        .is_some_and(|line| line.output)
+                })
+                .flat_map(|at| words(world, &nodes_under(world, at)))
+                .collect::<Vec<_>>();
+            assert!(!outputs.is_empty(), "show a row for each prerequisite");
+            info!("hull_page_sandbox: PASS one divider after {name}, Craft on its title row above prerequisite outputs {outputs:?}");
+        }
         info!("hull_page_sandbox: PASS {state} {name}: Place {:?} at {:?}, Craft {craft:?}; {chips} chips without hover; {said:?}", card.gate, rect(world, button));
     }
 

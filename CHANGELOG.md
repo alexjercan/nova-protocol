@@ -199,7 +199,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Hull pane, open world: Remove takes a lost section out of your design, docked or not, no refund. Refused while an SOS, a lost mount or your last thruster, controller or port needs it.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull Catalogue lists only parts you have researched. Place needs your blueprint and a Refit up to its tier: the station's tier, or your research tier at a station you own.
-- Hull Catalogue shows a 3D preview, Preparation and one live plan. Place stays in one spot, disabled until available. A separate Craft queues the needed parts, each prerequisite on its own row.
+- Hull Catalogue shows a 3D preview, Preparation and one live plan. Place stays fixed, disabled until available. Below the section recipe, a Craft row queues the prerequisites listed under it.
 - Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station and Hire are dark keys with a green legend and rim. Before, a glowing green face made the label hard to read.
 - Repair shows the time and predicted integrity below the plate amount. With no free plates it reads 0 / 0 and Repair is disabled.
