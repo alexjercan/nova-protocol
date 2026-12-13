@@ -449,7 +449,8 @@ impl ResearchReads<'_, '_> {
     }
 
     /// The pack card's needs of `row`: each pack one unit spends, times
-    /// the units not done, against the controlled hull's hold.
+    /// the units not done, against the controlled hull's hold. A Done node
+    /// has no units left, so it reads every unit: what it took.
     pub(crate) fn unit_packs(&self, row: &NodeRow) -> Vec<PackNeed> {
         let Some(content) = self.content() else {
             return Vec::new();
@@ -458,7 +459,11 @@ impl ResearchReads<'_, '_> {
             return Vec::new();
         };
         let hold = self.hold();
-        let left = row.total.saturating_sub(row.units);
+        let left = if row.state == NodeStateType::Done {
+            row.total
+        } else {
+            row.total.saturating_sub(row.units)
+        };
         node.packs
             .iter()
             .map(|(item, count)| PackNeed {

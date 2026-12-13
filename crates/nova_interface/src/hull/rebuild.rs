@@ -46,7 +46,7 @@ use nova_ui::prelude::*;
 
 use super::{
     catalogue::{assembly_payments, build_fee_sheet, section_card, section_recipe},
-    panel::{full_width, CardPlanner},
+    panel::CardPlanner,
     recovery::{RecoveryAskType, SectionRecoveryCommand},
     scene::{HullRuntime, HullViewType},
     sections::{HullSubjectType, HullViewSubject, ShipSectionCodes},
@@ -58,7 +58,7 @@ use crate::{
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::catalog_item_card,
-    pane::gated_verb,
+    pane::{full_width, gated_verb},
     price::ItemPriceType,
 };
 

@@ -62,7 +62,7 @@ use crate::{
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::{catalog_item_card, item_need, InventoryShips},
-    pane::gated_verb,
+    pane::{full_width, gated_verb},
     price::ItemPriceType,
     rename::{editing, rename_title, RenameEdits, RenamePlaceType},
 };
@@ -453,12 +453,6 @@ impl CardPlanner<'_, '_> {
     pub(super) fn take(&mut self, site: &CraftSite, plan: &CraftPlan) {
         take_craft_inputs(&mut self.ships, site, plan);
     }
-}
-
-/// Make a verb span its block, as the panel's transaction verbs do: pass it
-/// to `entry::<Node>().and_modify`.
-pub(super) fn full_width(mut node: Mut<Node>) {
-    node.width = percent(100);
 }
 
 fn recovery_rows() -> Node {

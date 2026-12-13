@@ -3,8 +3,9 @@
 //! full-width `xN` need row per pack for what the queue still spends, short
 //! where the controlled hull's hold, the hold every unit pays from, has
 //! less. A picked node shows its name with its state at the head's right
-//! end and its level. The Research title holds Research or Cancel, above
-//! the pack rows and progress, followed by queue moves and Effects.
+//! end and its level. Research lists the pack rows and progress above a
+//! full-width Research or Cancel and the queue moves, then Effects. A Done
+//! node lists the packs it took under Research requirements, read only.
 //!
 //! A pack row hovers the item card over the pack's recipe. An effect that
 //! opens an item or a section shows its icon and hovers its card over its
@@ -19,7 +20,7 @@ use super::{
     percent_done, percent_text, stat_word, EffectHoverType, EffectRow, NodeRow, NodeStateType,
     PackNeed, PlayerResearchView, ResearchPercent, ResearchReads,
 };
-use crate::pane::gated_verb;
+use crate::pane::{full_width, gated_verb};
 
 /// The name of the detail's Research.
 pub const RESEARCH_START: &str = "ResearchStart";
@@ -134,8 +135,7 @@ fn pack_need(pack: &PackNeed) -> RecipeNeed {
     )
 }
 
-/// A picked node: its head, its level, Effects, and the Research section
-/// while it is not Done.
+/// A picked node: its head, its level, its Research section and Effects.
 fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
     let row = &view.row;
     panel
@@ -158,9 +158,7 @@ fn spawn_node(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32
                 spawn_kv(kv, "Level", text(row.level.to_string(), TextRole::Value));
             });
     }
-    if row.state != NodeStateType::Done {
-        spawn_research(panel, view, progress);
-    }
+    spawn_research(panel, view, progress);
     panel.spawn(block()).with_children(|block| {
         block.spawn(block_header("Effects", ""));
         for effect in &view.effects {
@@ -214,36 +212,31 @@ fn spawn_effect(block: &mut ChildSpawnerCommands, effect: &EffectRow) {
     });
 }
 
-/// The title action, remaining packs and work time, then progress and moves.
+/// The remaining packs and work time, the progress, then Research or
+/// Cancel across the block and the moves. A Done node shows the packs it
+/// took and its full bar, with no time and no action.
 fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress: f32) {
     let row = &view.row;
+    let done = row.state == NodeStateType::Done;
     let queued = row.state.place().is_some();
     panel.spawn(block()).with_children(|block| {
-        spawn_block_header(block, "Research", "", |slot| {
-            let node = row.id.clone();
-            let (name, label) = if queued {
-                (RESEARCH_CANCEL, "Cancel")
+        block.spawn(block_header(
+            if done {
+                "Research requirements"
             } else {
-                (RESEARCH_START, "Research")
-            };
-            gated_verb(
-                slot,
-                name.to_string(),
-                ButtonSpec::control(label),
-                VerbGate::Ready,
-            )
-            .observe(
-                move |_activate: On<Activate>, mut writer: MessageWriter<ResearchCommand>| {
-                    writer.write(if queued {
-                        ResearchCommand::Cancel { node: node.clone() }
-                    } else {
-                        ResearchCommand::Research { node: node.clone() }
-                    });
-                },
-            );
-        });
+                "Research"
+            },
+            "",
+        ));
         for pack in &view.packs {
-            let need = pack_need(pack);
+            if done {
+                block.spawn(recipe_plan_need(RecipeNeed::carded(
+                    pack.card.clone(),
+                    pack.need,
+                    RecipeTallyType::Count,
+                )));
+                continue;
+            }
             block
                 .spawn(Node {
                     display: Display::Grid,
@@ -253,7 +246,7 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                     ..default()
                 })
                 .with_children(|line| {
-                    line.spawn(recipe_plan_need(need));
+                    line.spawn(recipe_plan_need(pack_need(pack)));
                     line.spawn((
                         Node {
                             min_width: px(54),
@@ -298,6 +291,27 @@ fn spawn_research(panel: &mut ChildSpawnerCommands, view: &NodeDetail, progress:
                     text(percent_done(row.fraction(progress)), TextRole::Value),
                 ));
             });
+        if done {
+            return;
+        }
+        let node = row.id.clone();
+        let (name, spec) = if queued {
+            (RESEARCH_CANCEL, ButtonSpec::control("Cancel").danger())
+        } else {
+            (RESEARCH_START, ButtonSpec::control("Research").primary())
+        };
+        gated_verb(block, name.to_string(), spec, VerbGate::Ready)
+            .observe(
+                move |_activate: On<Activate>, mut writer: MessageWriter<ResearchCommand>| {
+                    writer.write(if queued {
+                        ResearchCommand::Cancel { node: node.clone() }
+                    } else {
+                        ResearchCommand::Research { node: node.clone() }
+                    });
+                },
+            )
+            .entry::<Node>()
+            .and_modify(full_width);
         if queued {
             block
                 .spawn(Node {

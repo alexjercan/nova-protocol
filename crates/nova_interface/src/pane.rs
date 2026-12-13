@@ -1240,6 +1240,12 @@ pub(crate) fn gated_verb<'a>(
     parent.spawn((Name::new(name), button(spec), ButtonCueType::Owned, gate))
 }
 
+/// Make a verb span its block, as a detail panel's transaction verbs do:
+/// pass it to `entry::<Node>().and_modify`.
+pub(crate) fn full_width(mut node: Mut<Node>) {
+    node.width = percent(100);
+}
+
 /// A pane's 3D view: the node its scene image fills and its blips ride on.
 /// It takes what the side panel leaves of the row.
 pub(crate) fn viewport_node() -> Node {

@@ -83,7 +83,7 @@ use nova_ui::{
 
 use super::{
     app::{spawn_hull_view_switch, HullCataloguePage, HullScrollMarker},
-    panel::{full_width, mass_text, size_fact, size_text, weight_fact, MASS_UNIT},
+    panel::{mass_text, size_fact, size_text, weight_fact, MASS_UNIT},
     rebuild::{parts_refusal_reason, StationSite, StationSiteType},
     scene::{HullCameraMarker, HullRuntime, HullViewType},
 };
@@ -97,7 +97,7 @@ use crate::{
     },
     icons::{InterfaceIcons, SectionIconType},
     inventory::{catalog_item_card, InventoryShips},
-    pane::{gated_verb, InterfacePaneType},
+    pane::{full_width, gated_verb, InterfacePaneType},
     price::ItemPriceType,
     terminal::NovaOsAppInput,
     viewer::{orbit_eye, OrbitGesture},
