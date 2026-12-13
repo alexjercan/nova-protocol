@@ -1,5 +1,6 @@
 //! The Production pane's detail panel: the picked slot's head on two fixed
-//! tracks (recipe, state), then its Recipe block: the recipe table on an
+//! tracks (recipe, state), the output item's authored description on a
+//! configured slot, then its Recipe block: the recipe table on an
 //! empty slot, or the recipe's name and Stop on a slot that runs one, above
 //! the slot's recipe card.
 
@@ -127,6 +128,15 @@ pub(crate) fn spawn_detail(
             .entry::<Node>()
             .and_modify(|mut node| node.justify_self = JustifySelf::End);
     });
+    if let Some(recipe) = row.recipe.as_ref() {
+        let about = &items.design(recipes.design(&recipe.id).output_item()).about;
+        if !about.is_empty() {
+            panel.spawn((
+                text(about, TextRole::Label),
+                TextLayout::new(Justify::Left, LineBreak::WordBoundary),
+            ));
+        }
+    }
     spawn_recipe(panel, view, run, (items, recipes, icons), cards);
 }
 

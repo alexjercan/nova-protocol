@@ -257,7 +257,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A new job or Move sends a station ship home to start its run and pay the fee there. Mine uses the station's nearest rock; Patrol circles the station. Neither needs a ship already on that job.
 - Stations pane: the docked station, then yours, by name and tags. An owned one moves credits In or Out, buys a slot from its `+` row, lists slots, stock and ships, and Shows on map.
 - Stations pane: the docked station you do not own shows Buy station and its price. The first press puts a green Confirm in its place and a red Cancel beside it.
-- Production pane: every slot of your stations on one table: state with any missing input beside it, a time-left bar. An empty slot lists only recipes its station runs; a set one has Stop.
+- Production pane: every slot of your stations on one table: state with any missing input beside it, a time-left bar. An empty slot lists its recipes; a set one, its item's description and Stop.
 - Production and Stations panes: a `+` row arms a slot buy with a check and X; the check or a second click buys if slot, price and balance still match. X, Esc, another button or leaving cancels it.
 - Research pane: your tree, a line per need, panned by drag or scrollbar; a Queue overlay. Research or double-click queues a node and its needs; Cancel or double-click it in the Queue; First, Up, Down.
 - Research effects show the icon of the item or section they open and hover its card and recipe; other effects hover the node's description. A pack hovers its item card and recipe.
