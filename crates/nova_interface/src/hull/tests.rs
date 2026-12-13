@@ -2002,14 +2002,14 @@ fn a_refused_delete_gates_the_button_and_raises_nothing() {
         }));
     };
     let tooltip = |app: &App| app.world().get::<Tooltip>(delete).map(|tip| tip.0.clone());
-    refuse(&mut app, VerbGate::Disabled, "Last controller");
+    refuse(&mut app, VerbGate::Disabled, "Docked port");
     app.update();
     assert_eq!(
         app.world().get::<VerbGate>(delete),
         Some(&VerbGate::Disabled),
         "a refused delete disables the button"
     );
-    assert_eq!(tooltip(&app).as_deref(), Some("Last controller"));
+    assert_eq!(tooltip(&app).as_deref(), Some("Docked port"));
     assert_eq!(salvage_display(&mut app), Display::Flex);
     app.world_mut().trigger(Activate { entity: delete });
     app.world_mut().flush();

@@ -256,8 +256,6 @@ pub(crate) fn build_fault_tag(fault: &RefitBuildFaultType) -> &'static str {
         RefitBuildFaultType::InvalidSockets => "SOCKETS",
         RefitBuildFaultType::BlockedExit => "LANE",
         RefitBuildFaultType::Underpowered { .. } => "THRUST",
-        RefitBuildFaultType::NoController => "NO CONTROLLER",
-        RefitBuildFaultType::LastWeapon => "NO WPN",
         RefitBuildFaultType::Undercontrolled { .. } => "CTL COUNT",
     }
 }
@@ -379,11 +377,7 @@ pub(crate) fn plan_hull_delete(
             SectionDeleteRefusalType::Build(fault) => match fault {
                 RefitBuildFaultType::Disconnected { .. } => "Splits ship",
                 RefitBuildFaultType::InvalidSockets => "Sockets",
-                RefitBuildFaultType::BlockedExit => "Blocked lane",
-                RefitBuildFaultType::Underpowered { .. } => "Thrust too low",
-                RefitBuildFaultType::NoController => "Last controller",
-                RefitBuildFaultType::LastWeapon => "Last weapon",
-                RefitBuildFaultType::Undercontrolled { .. } => "Too few controllers",
+                other => unreachable!("Remove must only check sockets, got {other:?}"),
             }
             .to_string(),
             SectionDeleteRefusalType::Hold(HullStripPauseType::HoldFull { need_g, free_g }) => {
@@ -928,7 +922,7 @@ mod tests {
         assert_eq!(app.world().resource::<HullRuntime>().selected(), None);
     }
 
-    /// A docked port, a last weapon and a full hold each refuse a delete that
+    /// A docked port and a full hold each refuse a delete that
     /// still carries the parts an allowed delete of the same section gives at
     /// the same health.
     #[test]
@@ -944,12 +938,6 @@ mod tests {
             Some(Ok(gun.clone())),
             "7 tenths of a 6 circuit gun at a half yield"
         );
-
-        app.world_mut()
-            .entity_mut(ship.gun_b)
-            .insert(SectionInactiveMarker);
-        let last = refusal(&mut app, ship.gun);
-        assert_eq!((last.reason.as_str(), &last.parts), ("Last weapon", &gun));
 
         // 20 kg of circuits, with room for 15.
         let (mut small, small_ship) = docked_app(15_000);
@@ -980,12 +968,9 @@ mod tests {
         assert_eq!((held.reason.as_str(), &held.parts), ("Docked port", &port));
     }
 
-    /// A delete that would split the ship, take its last working computer,
-    /// its last working weapon or its last working drive, let go of the
-    /// dock or overfill the hold is refused before any press: disabled with
-    /// its cause as the tooltip words. A split names every section off the port's piece as
-    /// severed. A command raised for it anyway changes nothing. A dead gun
-    /// comes off while a working one stays.
+    /// Splitting the ship, removing a docked port, or overfilling the hold
+    /// disables Remove. A split names every section off the port's piece as
+    /// severed. A command raised anyway changes nothing.
     #[test]
     fn a_delete_is_refused_by_its_gate_and_changes_nothing() {
         let (mut app, ship) = docked_app(1_000_000);
@@ -1000,25 +985,6 @@ mod tests {
         let mut cut = vec![ship.computer, ship.drive, ship.gun, ship.gun_b];
         cut.sort();
         assert_eq!(severed(&app), cut);
-        assert_eq!(refused(&mut app, ship.computer), "Last controller");
-        assert!(
-            severed(&app).is_empty(),
-            "only a split names severed sections"
-        );
-        assert_eq!(refused(&mut app, ship.drive), "Thrust too low");
-        assert!(matches!(verdict(&mut app, ship.gun), Some(Ok(_))));
-        app.world_mut()
-            .entity_mut(ship.gun_b)
-            .insert(SectionInactiveMarker);
-        assert_eq!(
-            refused(&mut app, ship.gun),
-            "Last weapon",
-            "a dead gun leaves the working one the last"
-        );
-        assert!(
-            matches!(verdict(&mut app, ship.gun_b), Some(Ok(_))),
-            "a dead gun comes off"
-        );
         assert_eq!(refused(&mut app, ship.port), "Docked port");
         assert!(severed(&app).is_empty());
         delete(&mut app, ship.port);

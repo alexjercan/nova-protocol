@@ -1886,6 +1886,7 @@ fn remove_design_section(
     debug!("remove_design_section: ship {ship:?} loses '{}'", id.0);
     commands.trigger(SectionStripRequest {
         entity: request.section,
+        cause: SectionStripCauseType::Refit,
     });
 }
 

@@ -89,7 +89,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Ships & Sections
 
-- Hull refit now refuses to remove an occupied port on a station you control. Unused ports, including its kept berth, can still be removed.
+- Hull refit can remove the last weapon, flight computer, drive, or unused port without counting it as a combat defeat. Occupied ports and removals that split the hull are refused.
 - A whole light hull, basic thruster or mining beam gives back 1 panel, nozzle or capacitor when removed, stripped or shot off. Recipe field `strip_keep` names the part; without it, no minimum.
 - T3 Capital hulls research opens the Capital Bulkhead, a hull cell with 300 health and 1.5 t against the Reinforced Hull's 200 and 1 t. Generated ships can mount it.
 - The Interceptor flies five drives, up from three: the fastest armed start. The Patrol Picket gains a third drive and six hull cells, and stays the lightest armed start.

@@ -475,15 +475,10 @@ the Hull pane's `hull_delete` key (Delete) and the panel's Remove button
 raise `SectionDeleteCommand` for the selected live section
 (`nova_interface/src/hull/delete.rs`).
 `ResolvedSite::plan_delete` refuses, in order: no site, a site with no
-Refit, a port holding a dock, a fault `remove_build_fault` finds (the add's checks through `refit_build_fault`,
-which can only open lanes, plus the last WORKING flight computer as
-`NoController` and the last WORKING weapon of an armed ship as `LastWeapon`,
-so a dock never hands the neutralize rule a beaten ship:
-`LiveSection::working` reads `SectionInactiveMarker` into
-`RefitPlacedSection::working`, so a collapse-disabled computer, gun or drive
-counts for nothing, the thrust floor reads working drives only, a ship with
-none working may shed its dead ones, and an unarmed ship has no weapon to
-keep; the mass count is not checked), and too little cargo room for the parts.
+Refit, a port holding a dock, a new socket fault found by
+`remove_build_fault`, and too little cargo room for the parts. Remove can
+leave the hull unarmed, without attitude control, or underpowered. It does
+not run Place's thrust-floor or blocked-exit checks.
 `StationSite` reads the controlled ship's dock from `DockedShip`, or the
 controlled station's visitor docks from `StationDocks`. Both read the
 actual port from each `DockingConnection`. The kept berth is not a dock.
@@ -494,8 +489,14 @@ share. `plan_hull_delete` is the one rule the button and the act share. A confir
 `remove_design_section` (`nova_scenario/src/objects/spaceship.rs`) makes the
 design inline without the section and drops its `input_mapping` entry
 (`remember_lost_section_binding` keeps no binding for an id the design no
-longer holds), then triggers `SectionStripRequest`, which prunes the section's
-mates, lowers the root's pinned health by its pool and despawns it.
+longer holds), then triggers `SectionStripRequest` with cause `Refit`.
+The strip prunes the section's mates, lowers the root's pinned health by its
+pool and despawns it. At despawn `rebase_defeat_for_refit` clears the combat
+history stamp for each last working capability voluntarily removed. If
+disarming switches to the unarmed rule, previously lost thrust does not become
+a new defeat. Inactive spares do not restore these stamps; working
+replacements do. Combat damage, existing defeat, and salvage do not rebase
+this history. Freeze and thaw keep the same combat history fields.
 `reclad_round_removal` (`shell_skin.rs`) observes the same request and
 re-clads only the cells round the hole. No credits move. The per-frame
 `update_hull_delete_verdict` caches what a delete of the selection gives
@@ -513,8 +514,7 @@ its own row. A recipe card above it (`hull::panel`) takes the
 section's code in and gives the parts back out as `xN` tiles, whether or not
 the removal can go; with no part back there is no card. A refused **Remove**
 is disabled, and only its tooltip names the cause: `Docked port`,
-`Splits ship`, `Sockets`, `Blocked lane`, `Thrust too low`,
-`Last controller`, `Last weapon`, `Too few controllers`, or, for full cargo,
+`Splits ship`, `Sockets`, or, for full cargo,
 `Cargo: <free> free / <need>`. On a split the Hull view outlines the severed
 sections with the refused ghost's Danger material (`update_hull_blocks`) and
 fills them with a translucent Danger fill (`sync_hull_target_face`, the

@@ -1773,6 +1773,7 @@ pub(crate) fn advance_hull_strip(
     if step.section != partner.berth {
         commands.trigger(SectionStripRequest {
             entity: step.section,
+            cause: SectionStripCauseType::Salvage,
         });
         return;
     }

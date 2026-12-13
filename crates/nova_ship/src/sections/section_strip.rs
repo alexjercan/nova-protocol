@@ -28,13 +28,15 @@ use std::collections::{BTreeMap, VecDeque};
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::{
-    ConnectedTo, Health, HullStripPauseType, ItemDesignId, LootTake, SectionMarker,
-    SpaceshipRootMarker, StripRecovery,
+    rebase_defeat_for_refit, ConnectedTo, Health, HullStripPauseType, ItemDesignId, LootTake,
+    SectionMarker, SpaceshipRootMarker, StripRecovery,
 };
 
 /// The strip job, the strip order and the removal request.
 pub mod prelude {
-    pub use super::{next_strip_section, HullStripJob, HullStripStep, SectionStripRequest};
+    pub use super::{
+        next_strip_section, HullStripJob, HullStripStep, SectionStripCauseType, SectionStripRequest,
+    };
 }
 
 /// A whole-hull strip in progress, on the root of the ship that strips.
@@ -132,12 +134,22 @@ impl HullStripStep {
     }
 }
 
-/// Asks to take section `entity` off its hull after a strip: raised by the
-/// Inventory pane once the section's parts are in the stripping ship's hold.
+/// Why a live section is coming off its hull without destruction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SectionStripCauseType {
+    /// A voluntary modification to the design, not a combat loss.
+    Refit,
+    /// Parts taken from a wreck, with no change to its combat history.
+    Salvage,
+}
+
+/// Asks to take a live section off after its parts have been paid out.
 #[derive(EntityEvent, Clone, Copy, Debug)]
 pub struct SectionStripRequest {
     /// The section to take off.
     pub entity: Entity,
+    /// Whether this is a voluntary refit or salvage.
+    pub cause: SectionStripCauseType,
 }
 
 /// The live section a whole-hull strip takes next: the one farthest from
@@ -215,7 +227,16 @@ pub(crate) fn strip_section(
     // stripped wreck does not tear itself apart for losing what was taken.
     root_health.max = (root_health.max - pool).max(0.0);
     debug!("strip_section: {section:?} leaves {root:?}");
-    commands.entity(section).despawn();
+    match request.cause {
+        SectionStripCauseType::Refit => commands.queue(move |world: &mut World| {
+            // Read the live parts at despawn, after any earlier refit in this flush.
+            rebase_defeat_for_refit(world, root, section);
+            world.entity_mut(section).despawn();
+        }),
+        SectionStripCauseType::Salvage => {
+            commands.entity(section).despawn();
+        }
+    }
 }
 
 #[cfg(test)]
@@ -252,7 +273,10 @@ mod tests {
         world.entity_mut(b).insert(ConnectedTo(vec![a]));
         world.entity_mut(c).insert(ConnectedTo(vec![a]));
 
-        world.trigger(SectionStripRequest { entity: c });
+        world.trigger(SectionStripRequest {
+            entity: c,
+            cause: SectionStripCauseType::Salvage,
+        });
         world.flush();
 
         assert!(world.get_entity(c).is_err());
