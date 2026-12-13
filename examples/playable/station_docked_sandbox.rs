@@ -64,8 +64,8 @@
 //! shows the part in hand under Placing, presses Esc and checks the hand is
 //! empty, the panel back on the selection and the interface still open, rebinds the new
 //! gun to `T` and checks the selection did not step,
-//! checks the Remove block is a recipe card (the section's code in, `+`, the
-//! gun's yield out, no heading, Remove on its own row under it), deletes the
+//! checks the refund in the section facts (the section's code in, `+`, the
+//! gun's yield out, Remove alone below), deletes the
 //! gun with Delete and checks it came off, selects the port the dock holds by
 //! and checks its Remove is disabled and untagged under the port's refund
 //! card with the tooltip `Docked port`, and that the Delete key and a click
@@ -946,10 +946,7 @@ mod smoke {
         nova_ship::sections::docking_section::GAP_SLACK,
     };
     use nova_ui::{
-        prelude::{
-            GateTagOf, RecipeArrowOver, RecipeNeedTile, RecipeOutTile, Tooltip, TooltipPanel,
-            VerbGate,
-        },
+        prelude::{GateTagOf, RecipePlanLine, Tooltip, TooltipPanel, VerbGate},
         theme::{ActiveUiTheme, SelectedUiTheme},
     };
 
@@ -1814,7 +1811,13 @@ mod smoke {
         let (block, _, node) = blocks
             .iter(world)
             .find(|(_, name, _)| name.as_str() == SALVAGE_BLOCK)?;
-        (node.display == Display::Flex).then(|| said(world, block))
+        (node.display == Display::Flex).then(|| {
+            let mut words = said(world, block);
+            if let Some(refund) = named_entity(world, "HullSectionRefund") {
+                words.extend(said(world, refund));
+            }
+            words
+        })
     }
 
     /// `root` and every entity under it, in tree order.
@@ -1835,7 +1838,12 @@ mod smoke {
     fn said(world: &World, root: Entity) -> Vec<String> {
         let hints: Vec<Entity> = tree(world, root)
             .into_iter()
-            .filter(|&at| world.get::<TooltipPanel>(at).is_some())
+            .filter(|&at| {
+                world.get::<TooltipPanel>(at).is_some()
+                    || world
+                        .get::<Node>(at)
+                        .is_some_and(|node| node.display == Display::None)
+            })
             .flat_map(|at| tree(world, at))
             .collect();
         tree(world, root)
@@ -1861,49 +1869,29 @@ mod smoke {
         Rect::from_center_size(at.translation * scale, node.size() * scale)
     }
 
-    /// The Remove block's parts: its card holder, its verb row, its button
-    /// and the need tiles, out tiles and over texts of its card.
     struct RemoveBlock {
         block: Entity,
-        holder: Entity,
-        row: Entity,
         button: Entity,
-        needs: Vec<Entity>,
-        outs: Vec<Entity>,
-        overs: Vec<Entity>,
+        card: Option<Entity>,
     }
 
     fn remove_block(world: &World) -> RemoveBlock {
         let block = named_entity(world, SALVAGE_BLOCK).expect("station sandbox: the Remove block");
-        let children = world.get::<Children>(block).expect("a built Remove block");
-        assert_eq!(
-            children.len(),
-            2,
-            "station sandbox: the Remove block is its card holder and its verb row, with no head"
-        );
-        let (holder, row) = (children[0], children[1]);
         let button =
             named_entity(world, DELETE_BUTTON).expect("station sandbox: the Remove button");
+        let card = named_entity(world, "HullSectionRefund");
         assert_eq!(
             world.get::<ChildOf>(button).map(ChildOf::parent),
-            Some(row),
-            "station sandbox: Remove stands on the row under the card"
+            Some(block)
         );
-        let all = tree(world, block);
-        let with = |wanted: fn(&World, Entity) -> bool| -> Vec<Entity> {
-            all.iter()
-                .copied()
-                .filter(|&at| wanted(world, at))
-                .collect()
-        };
+        if let Some(card) = card {
+            let facts = named_entity(world, "HullSectionHead").expect("the section facts");
+            assert_eq!(world.get::<ChildOf>(card).map(ChildOf::parent), Some(facts));
+        }
         RemoveBlock {
             block,
-            holder,
-            row,
             button,
-            needs: with(|world, at| world.get::<RecipeNeedTile>(at).is_some()),
-            outs: with(|world, at| world.get::<RecipeOutTile>(at).is_some()),
-            overs: with(|world, at| world.get::<RecipeArrowOver>(at).is_some()),
+            card,
         }
     }
 
@@ -1991,7 +1979,7 @@ mod smoke {
     fn assert_untagged(world: &World) {
         let shown = remove_block(world);
         assert_eq!(
-            said(world, shown.row),
+            said(world, shown.block),
             ["Remove"],
             "station sandbox: the verb row is the button alone"
         );
@@ -2064,26 +2052,15 @@ mod smoke {
         let shown = remove_block(world);
         assert_eq!(said(world, shown.block), ["Remove"], "the verb alone");
         assert!(
-            shown.needs.is_empty() && shown.outs.is_empty() && shown.overs.is_empty(),
-            "station sandbox: no card tiles"
-        );
-        assert!(
-            world
-                .get::<Children>(shown.holder)
-                .is_none_or(|children| children.is_empty()),
-            "station sandbox: the card holder is empty"
-        );
-        assert_eq!(
-            world.get::<Node>(shown.holder).map(|node| node.display),
-            Some(Display::None),
-            "station sandbox: the empty holder takes no gap above the verb"
+            shown.card.is_none(),
+            "station sandbox: no refund conversion"
         );
         // The verb row starts at the block's own rule and top padding.
         let style = world.get::<Node>(shown.block).expect("the block's style");
         let (Val::Px(rule), Val::Px(padding)) = (style.border.top, style.padding.top) else {
             panic!("station sandbox: the block's rule and padding are pixels");
         };
-        let [block, row] = [shown.block, shown.row].map(|at| node_box(world, at));
+        let [block, row] = [shown.block, shown.button].map(|at| node_box(world, at));
         let above = row.min.y - block.min.y;
         assert!(
             (above - (rule + padding)).abs() <= 1.0,
@@ -2092,94 +2069,42 @@ mod smoke {
         );
     }
 
-    /// The Remove card: one need tile with the section's code and `x1` left of
-    /// the arrow, `+` over it and one out tile per part of `parts` with `xN`
-    /// to its right; no heading or side label; Remove on its own row under the
-    /// card, at the right.
+    /// The section facts give the exact refund; Remove stands alone below.
     fn assert_card(world: &mut World, parts: &[(String, u32)]) {
         let code = selected_code(world).expect("station sandbox: a selection");
         let shown = remove_block(world);
-        let texts = said(world, shown.block);
-        assert_eq!(
-            shown.needs.len(),
-            1,
-            "station sandbox: one need tile: {texts:?}"
-        );
-        let need = said(world, shown.needs[0]);
-        assert_eq!(
-            (need[0].as_str(), need[1..].concat().as_str()),
-            (code.as_str(), "x1"),
-            "station sandbox: the need tile names the section: {need:?}"
-        );
-        assert_eq!(shown.overs.len(), 1, "station sandbox: one arrow");
-        let over = world
-            .get::<Text>(shown.overs[0])
-            .map(|text| text.0.clone())
-            .expect("the arrow's over line");
-        assert_eq!(over, "+", "station sandbox: over the arrow for {parts:?}");
-        let outs: Vec<(String, String)> = shown
-            .outs
-            .iter()
-            .map(|&tile| {
-                let words = said(world, tile);
-                (words[0].clone(), words[1..].concat())
+        let card = shown.card.expect("station sandbox: a refund conversion");
+        let world = &*world;
+        let nodes = tree(world, card);
+        let lines = |output| {
+            nodes.iter().copied().filter(move |&at| {
+                world
+                    .get::<RecipePlanLine>(at)
+                    .is_some_and(|line| line.output == output)
             })
-            .collect();
-        let wanted: Vec<(String, String)> = parts
+        };
+        let needs: Vec<_> = lines(false).collect();
+        assert_eq!(needs.len(), 1);
+        let need = said(world, needs[0]).concat();
+        assert_eq!(need, format!("1 x {code}"));
+        assert!(said(world, card).iter().any(|text| text == "+"));
+        let outs: Vec<_> = lines(true).map(|at| said(world, at).concat()).collect();
+        let wanted: Vec<_> = parts
             .iter()
-            .map(|(name, count)| (name.clone(), format!("x{count}")))
+            .map(|(name, count)| format!("{count} x {name}"))
             .collect();
-        assert_eq!(
-            outs, wanted,
-            "station sandbox: one out tile per refund part"
-        );
+        assert_eq!(outs, wanted);
+        let [card_box, button] = [card, shown.button].map(|at| node_box(world, at));
+        let out_boxes: Vec<_> = lines(true).map(|at| node_box(world, at)).collect();
         assert!(
-            !texts
-                .iter()
-                .any(|text| ["needs", "gives"].contains(&text.to_ascii_lowercase().as_str())),
-            "station sandbox: the card has no side labels: {texts:?}"
+            out_boxes.iter().all(|out| {
+                (out.min.x - out_boxes[0].min.x).abs() <= 1.0
+                    && (out.max.x - card_box.max.x).abs() <= 1.0
+            }),
+            "station sandbox: refund rows align as a group: {out_boxes:?}"
         );
-        let removes: Vec<&String> = texts
-            .iter()
-            .filter(|text| text.eq_ignore_ascii_case("remove"))
-            .collect();
-        assert!(
-            removes.len() == 1 && said(world, shown.holder).iter().all(|t| t != "Remove"),
-            "station sandbox: Remove is the button's label alone, no heading: {texts:?}"
-        );
-        assert_eq!(said(world, shown.button), ["Remove"]);
-        let cards = world
-            .get::<Children>(shown.holder)
-            .expect("station sandbox: a card");
-        assert_eq!(cards.len(), 1, "station sandbox: one card");
-        let [card, need_box, arrow, button, row, block] = [
-            cards[0],
-            shown.needs[0],
-            shown.overs[0],
-            shown.button,
-            shown.row,
-            shown.block,
-        ]
-        .map(|at| node_box(world, at));
-        let out_boxes: Vec<Rect> = shown.outs.iter().map(|&at| node_box(world, at)).collect();
-        assert!(
-            need_box.max.x <= arrow.min.x + 0.5
-                && arrow.height() > 0.0
-                && out_boxes
-                    .iter()
-                    .all(|out| out.min.x >= arrow.max.x - 0.5 && out.max.x <= card.max.x + 0.5),
-            "station sandbox: need, arrow, outs left to right: {need_box:?}, {arrow:?}, \
-             {out_boxes:?}"
-        );
-        assert!(
-            row.min.y >= card.max.y - 0.5
-                && button.min.y >= card.max.y - 0.5
-                && (button.max.x - card.max.x).abs() <= 1.0
-                && button.min.x > card.center().x
-                && button.max.y <= block.max.y + 0.5,
-            "station sandbox: Remove under the card at the right: card {card:?}, button \
-             {button:?}, block {block:?}"
-        );
+        assert!(button.min.y >= card_box.max.y - 0.5);
+        assert!((button.max.x - card_box.max.x).abs() <= 1.0);
         // A section with a key shows its family icon on the Control row.
         let control = named_entity(world, HULL_CONTROL).and_then(|row| {
             let shown = node_box(world, row).height() > 0.0;
@@ -2189,7 +2114,7 @@ mod smoke {
                 .filter(|_| shown)
                 .map(|image| image.image.clone())
         });
-        let icon = tree(world, shown.needs[0])
+        let icon = tree(world, needs[0])
             .into_iter()
             .find_map(|at| world.get::<ImageNode>(at))
             .map(|image| image.image.clone())
@@ -2201,9 +2126,7 @@ mod smoke {
             );
         }
         info!(
-            "station sandbox: PASS remove card of {code}: need {need:?}, over {over:?}, outs \
-             {outs:?}, family icon matched the Control row: {}; card {card:?}, button \
-             {button:?}, texts {texts:?}",
+            "station sandbox: PASS refund of {code}: {need:?} -> {outs:?}, family icon matched the Control row: {}",
             control.is_some()
         );
     }
@@ -2228,7 +2151,7 @@ mod smoke {
             .expect("station sandbox: a selection");
         let code = selected_code(world).expect("station sandbox: a code");
         let shown = remove_block(world);
-        let card = world.get::<Children>(shown.holder).expect("a card")[0];
+        let card = shown.card.expect("a card");
         let player = player_root(world).expect("the player ship is live");
         let items = world.resource::<GameItems>();
         let ration = ItemDesignId::from("Rations");
@@ -2583,7 +2506,7 @@ mod smoke {
                     .clone();
                 assert_eq!(verdict, [(panel.clone(), 1)].into());
                 let shown = remove_block(world);
-                let card = world.get::<Children>(shown.holder).expect("a card")[0];
+                let card = shown.card.expect("a card");
                 let kept = SmokeHold {
                     filler: 0,
                     button: shown.button,
@@ -2601,7 +2524,7 @@ mod smoke {
             .step("station sandbox: damage the light hull to half")
             .on_enter(|world: &mut World| set_the_plate(world, 0.5))
             .until(Arc::new(|world: &World| {
-                may_come_off(world, false) && remove_block(world).needs.is_empty()
+                may_come_off(world, false) && remove_block(world).card.is_none()
             }))
             .diagnose(|world| format!("salvage {:?}", salvage_texts(world)))
             .deadline(BEAT_SECS)
@@ -2617,7 +2540,7 @@ mod smoke {
             .step("station sandbox: restore the light hull")
             .on_enter(|world: &mut World| set_the_plate(world, 1.0))
             .until(Arc::new(|world: &World| {
-                may_come_off(world, true) && !remove_block(world).needs.is_empty()
+                may_come_off(world, true) && remove_block(world).card.is_some()
             }))
             .diagnose(|world| format!("salvage {:?}", salvage_texts(world)))
             .deadline(BEAT_SECS)
@@ -2629,7 +2552,7 @@ mod smoke {
             .on_enter(|world: &mut World| {
                 assert_remove_card(world);
                 let shown = remove_block(world);
-                let card = world.get::<Children>(shown.holder).expect("a card")[0];
+                let card = shown.card.expect("a card");
                 assert_eq!(shown.button, world.resource::<SmokeHold>().button);
                 world.resource_mut::<SmokeHold>().card = card;
             })
@@ -2654,7 +2577,7 @@ mod smoke {
                 let shown = remove_block(world);
                 assert_eq!(shown.button, kept.button, "the same Remove");
                 assert_eq!(
-                    world.get::<Children>(shown.holder).expect("a card")[0],
+                    shown.card.expect("a card"),
                     kept.card,
                     "the refund did not change, so the card stands"
                 );
@@ -3707,7 +3630,7 @@ mod smoke {
             .step("station sandbox: settle the enabled Delete")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("station sandbox: the gun's Remove block is a recipe card")
+            .step("station sandbox: the gun's facts show its refund conversion")
             .on_enter(assert_remove_card)
             .add();
         let script = remove_shots(script, "gun")
@@ -3783,7 +3706,7 @@ mod smoke {
                 delete_button(world).is_some_and(|(label, enabled)| !enabled && label == "Remove")
                     && delete_gate(world) == Some(VerbGate::Disabled)
                     && remove_hint(world) == DOCKED_PORT_REASON
-                    && !remove_block(world).outs.is_empty()
+                    && remove_block(world).card.is_some()
             }))
             .diagnose(|world| {
                 format!(

@@ -428,7 +428,8 @@ pub fn recipe_need_tiles(needs: Vec<RecipeNeed>) -> impl Bundle {
 /// A compact recipe plan for a side panel,
 /// with no well. One row per step in the order given, a divider apart: each
 /// input on a line of its own, the step's time over its arrow, and the
-/// output aligns right and wraps long names. An input reads `N x Name`
+/// output aligns right and wraps long names. Refund outputs align right as a
+/// group with their icons on the same left edge. An input reads `N x Name`
 /// on one line and clips its name if needed. The tooltip keeps the whole
 /// name. A short need reads red; a sourced shortage has an amber count.
 pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
@@ -469,7 +470,7 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
                             None,
                             SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
                                 for need in needs {
-                                    spawn_plan_line(lines, need, false);
+                                    spawn_plan_line(lines, need, false, false);
                                 }
                                 if let Some(credit) = credit {
                                     lines.spawn((
@@ -504,12 +505,26 @@ pub fn recipe_plan(steps: Vec<RecipePlanStep>) -> impl Bundle {
                             None,
                             SpawnWith(move |line: &mut RelatedSpawner<ChildOf>| match out {
                                 RecipePlanOutputType::Count(out) => {
-                                    spawn_plan_line(line, out, true)
+                                    spawn_plan_line(line, out, true, true)
                                 }
                                 RecipePlanOutputType::Refund(parts) => {
-                                    for part in parts {
-                                        spawn_plan_line(line, part, true);
-                                    }
+                                    line.spawn((
+                                        Node {
+                                            flex_direction: FlexDirection::Column,
+                                            align_self: AlignSelf::FlexEnd,
+                                            row_gap: px(SIDE_GAP),
+                                            max_width: percent(100),
+                                            ..default()
+                                        },
+                                        Pickable::IGNORE,
+                                        Children::spawn(SpawnWith(
+                                            move |rows: &mut RelatedSpawner<ChildOf>| {
+                                                for part in parts {
+                                                    spawn_plan_line(rows, part, true, false);
+                                                }
+                                            },
+                                        )),
+                                    ));
                                 }
                                 RecipePlanOutputType::Repair(out) => spawn_plan_repair(line, out),
                             }),
@@ -531,7 +546,7 @@ pub fn recipe_plan_need(need: RecipeNeed) -> impl Bundle {
         },
         Pickable::IGNORE,
         Children::spawn(SpawnWith(move |lines: &mut RelatedSpawner<ChildOf>| {
-            spawn_plan_line(lines, need, false);
+            spawn_plan_line(lines, need, false, false);
         })),
     )
 }
@@ -539,7 +554,12 @@ pub fn recipe_plan_need(need: RecipeNeed) -> impl Bundle {
 /// Spawn one [`recipe_plan`] line: the item's icon, then
 /// `N x Name`, its count in the need's tone. It hovers the need's card
 /// or the whole name. The visible ratio is not repeated on hover.
-fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, output: bool) {
+fn spawn_plan_line(
+    lines: &mut RelatedSpawner<ChildOf>,
+    mut need: RecipeNeed,
+    output: bool,
+    align_right: bool,
+) {
     let pending = need.is_pending();
     let short = need.is_short() && !pending;
     let count_tone = if pending {
@@ -584,12 +604,12 @@ fn spawn_plan_line(lines: &mut RelatedSpawner<ChildOf>, mut need: RecipeNeed, ou
         RecipePlanLine { output },
         tile_pick(),
         Children::spawn((
-            Spawn(plan_icon(icon, tone, output)),
+            Spawn(plan_icon(icon, tone, align_right)),
             Spawn((
                 UiText,
                 Text::new(""),
                 TextLayout::new(
-                    if output {
+                    if align_right {
                         Justify::Right
                     } else {
                         Justify::Left

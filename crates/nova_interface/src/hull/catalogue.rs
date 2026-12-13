@@ -21,9 +21,10 @@
 //! detail panel shows the picked part, top to bottom:
 //!
 //! 1. its name and type, with its Preparation chip at the right end;
-//! 2. its turning 3D preview, Size, Mass, Armor, Sockets and authored recipe;
-//! 3. one live plan with Place or Craft on its title row, the totals for that
-//!    action, and the final section first. Craft queues its parts, not the section.
+//! 2. its turning 3D preview, Size, Mass, Armor and Sockets;
+//! 3. one live plan with Place on its title row, the current quote, and the
+//!    final section first. When parts can be queued, each prerequisite has
+//!    its own row and one Craft button queues them all.
 //!
 //! The preview turns on its own until the player drags it with the right
 //! button over it; the part's sockets draw on it.
@@ -1176,8 +1177,7 @@ fn spawn_part_row(
 }
 
 /// Spawn the detail panel from `detail`, top to bottom: the head with the
-/// Preparation chip at its right end, the preview, the facts and authored
-/// parts, then the live Place and Craft area.
+/// Preparation chip at its right end, the preview, the facts and the live plan.
 fn spawn_part_detail(
     panel: &mut ChildSpawnerCommands,
     detail: &DetailView,
@@ -1231,20 +1231,6 @@ fn spawn_part_detail(
                 text(row.sockets.to_string(), TextRole::Value),
             );
         });
-    let needs = row
-        .needs
-        .iter()
-        .map(|(item, _, _, count, _, _)| {
-            RecipeNeed::carded(
-                catalog_item_card(items.design(item), items, Some(recipes), icons),
-                *count,
-                RecipeTallyType::Count,
-            )
-        })
-        .collect();
-    panel.spawn(recipe_plan(vec![section_recipe(
-        &row.name, row.family, needs, icons,
-    )]));
     panel
         .spawn((Name::new(HULL_CRAFT_CARD), block()))
         .with_children(|area| spawn_part_plan(area, detail, (items, recipes), icons));
@@ -1258,17 +1244,9 @@ fn spawn_part_plan(
     icons: &InterfaceIcons,
 ) {
     let row = &detail.row;
-    if let Some(build) = detail
-        .build
-        .as_ref()
-        .filter(|build| build.gate == VerbGate::Ready)
-    {
-        spawn_block_header(area, "Craft", "", |slot| spawn_craft(slot, build, &row.id));
-    } else {
-        spawn_block_header(area, "Place", "", |slot| {
-            spawn_place(slot, row, detail.build.as_ref())
-        });
-    }
+    spawn_block_header(area, "Place", "", |slot| {
+        spawn_place(slot, row, detail.build.as_ref());
+    });
     let (time, cost, short) = match detail.build.as_ref().map(|build| &build.plan) {
         Some(PartsPlanView::Ready { secs, cost, .. }) => (Some(*secs), Some(*cost), false),
         Some(PartsPlanView::Refused(_)) => (None, None, false),
@@ -1365,7 +1343,7 @@ fn spawn_part_plan(
                 purchases,
                 ..
             },
-        ..
+        gate: VerbGate::Ready,
     }) = &detail.build
     {
         let steps = std::iter::once(final_step)
@@ -1385,16 +1363,21 @@ fn spawn_part_plan(
                 UiColorType::Accent,
             ));
         }
+        area.spawn(Node {
+            justify_content: JustifyContent::FlexEnd,
+            ..default()
+        })
+        .with_children(|slot| spawn_craft(slot, &row.id));
     } else {
         area.spawn(recipe_plan(vec![final_step]));
     }
 }
 
-/// Spawn the price of `row`, then Place, ready while [`PartRow::ready`], which
+/// Spawn Place, ready while [`PartRow::ready`], which
 /// puts the part in hand and returns to the Sections view. Above the site's
 /// tier it is tagged with the tier it needs. On any other Unavailable row,
 /// whose price cannot be paid, it is tagged `PRICE`.
-fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow, refused: Option<&BuildView>) {
+fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow, build: Option<&BuildView>) {
     let gate = if let Some(needs) = row.above_tier {
         VerbGate::Tagged(match needs {
             CraftTierType::T1 => unreachable!("every Refit site fits T1"),
@@ -1411,7 +1394,9 @@ fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow, refused: Option<&
     {
         VerbGate::Tagged("PRICE")
     } else {
-        refused.map_or(VerbGate::Disabled, |build| build.gate.clone())
+        build
+            .filter(|build| build.gate != VerbGate::Ready)
+            .map_or(VerbGate::Disabled, |build| build.gate.clone())
     };
     let id = row.id.clone();
     gated_verb(
@@ -1433,14 +1418,12 @@ fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow, refused: Option<&
             .all(|need| need.4.saturating_add(need.5) >= need.3)
     {
         "Station credit balance limit".to_string()
-    } else if let Some(BuildView {
-        plan: PartsPlanView::Refused(reason),
-        ..
-    }) = refused
-    {
-        reason.clone()
     } else {
-        String::new()
+        match build.map(|build| &build.plan) {
+            Some(PartsPlanView::Refused(reason)) => reason.clone(),
+            Some(PartsPlanView::Ready { .. }) => "Craft the missing parts first".to_string(),
+            None => String::new(),
+        }
     }))
     .observe(
         move |activate: On<Activate>,
@@ -1464,18 +1447,17 @@ fn spawn_place(line: &mut ChildSpawnerCommands, row: &PartRow, refused: Option<&
 }
 
 /// Craft writes the existing request for the missing parts, not the section.
-fn spawn_craft(line: &mut ChildSpawnerCommands, build: &BuildView, prototype: &str) {
+fn spawn_craft(line: &mut ChildSpawnerCommands, prototype: &str) {
     let prototype = prototype.to_string();
     gated_verb(
         line,
         HULL_CRAFT.to_string(),
         ButtonSpec::control("Craft"),
-        build.gate.clone(),
+        VerbGate::Ready,
     )
-    .insert(Tooltip(match &build.plan {
-        PartsPlanView::Ready { .. } => "Queue parts only. Place is paid separately.".to_string(),
-        PartsPlanView::Refused(reason) => reason.clone(),
-    }))
+    .insert(Tooltip(
+        "Queue parts only. Place is paid separately.".to_string(),
+    ))
     .observe(
         move |activate: On<Activate>,
               q_gate: Query<&VerbGate>,

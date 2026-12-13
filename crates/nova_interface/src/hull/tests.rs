@@ -2107,12 +2107,10 @@ fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
         }));
         app.update();
     };
-    let card_display = |app: &mut App| {
-        app.world_mut()
-            .query_filtered::<&Node, With<panel::HullSalvageRows>>()
-            .single(app.world())
-            .unwrap()
-            .display
+    let has_refund = |app: &mut App| {
+        texts_under::<panel::HullSectionHead>(app)
+            .iter()
+            .any(|text| text == "+")
     };
     let disabled_remove = |app: &App| {
         assert_eq!(
@@ -2131,8 +2129,7 @@ fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
         &[(ItemDesignId::from(ItemRoleType::HullPlate), 2)],
     );
     disabled_remove(&app);
-    assert_eq!(card_display(&mut app), Display::Flex);
-    let card = texts_under::<panel::HullSalvageRows>(&mut app);
+    let card = texts_under::<panel::HullSectionHead>(&mut app);
     assert!(
         ["+", " x ", "1", "HULL-1", "2", "Hull plate"]
             .iter()
@@ -2142,8 +2139,7 @@ fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
 
     refuse(&mut app, &[]);
     disabled_remove(&app);
-    assert_eq!(card_display(&mut app), Display::None);
-    assert!(texts_under::<panel::HullSalvageRows>(&mut app).is_empty());
+    assert!(!has_refund(&mut app));
 
     let recipe = BuildRecipe {
         credits: 80,
@@ -2161,11 +2157,10 @@ fn refused_removal_previews_its_refund_and_empty_refunds_hide_the_conversion() {
         app.update();
     };
     allow(&mut app, 1.0);
-    assert_eq!(card_display(&mut app), Display::Flex);
+    assert!(has_refund(&mut app));
     allow(&mut app, 0.99);
     assert_eq!(app.world().get::<VerbGate>(remove), Some(&VerbGate::Ready));
-    assert_eq!(card_display(&mut app), Display::None);
-    assert!(texts_under::<panel::HullSalvageRows>(&mut app).is_empty());
+    assert!(!has_refund(&mut app));
 }
 
 #[test]

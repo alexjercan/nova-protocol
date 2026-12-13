@@ -161,7 +161,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Interface & HUD
 
 - Hire, Buy station and Ceasefire show the price beside the button, red while credits are short. Production lists the slot price under State.
-- Hull shows authored parts separately from live actions. Catalogue has one final-first Place or Craft plan. Place uses owned Storage and station cargo without buying those parts.
+- Hull shows a lost section's authored parts separately from its recovery actions. Place uses owned Storage and owned station cargo without buying those parts.
 - Production and Research show original batches on recipe hover. Time hovers show base time, the research duration scale and effective time.
 - New Game: the chart has a legend. Roles show cargo tiles, bonuses with hover details and shorter objectives without payouts. Expand the ship preview to see its fitted parts.
 - Ships and stations name what they carry Cargo, not Hold, in panes, tooltips, jobs, roles and lessons. A station's Storage stays apart; the fleet Hold order keeps its name.
@@ -194,12 +194,12 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A verb that cannot work here is hidden, a short balance disables its verb and paints the number red, and a hidden cause shows one tag word. Refusal sentences and notice lines are gone.
 - A hail shows a comms line, a `HAIL <NAME>` notice and a `HAIL` chip with its range; a derelict find wears `SIGNAL`. `encounters` lists them; the cheat `encounter start <id>` fires one.
 - A HUD chip on a target near the screen edge stays whole in view; before, the edge cut its first characters.
-- Hull page: the ship you fly, blocks toned by health, lost ones dark to pick. Sections lists Hull %, jobs, keys, Repair, Remove with parts back and a refusal tooltip; Catalogue: 3D preview, Place.
+- Hull Sections shows hull integrity, jobs, keys and Repair. Its section facts group any refund with aligned icons. The red Remove button stands alone and explains refusals on hover.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull pane, open world: Remove takes a lost section out of your design, docked or not, no refund. Refused while an SOS, a lost mount or your last thruster, controller or port needs it.
 - Selecting a lost section in Hull centers the view on its design position without changing zoom.
 - Hull Catalogue lists only parts you have researched. Place needs your blueprint and a Refit up to its tier: the station's tier, or your research tier at a station you own.
-- Hull Catalogue: Ready, Buy, Queued, Craft or Unavailable. Buy shows covered shortages and a Place quote. Craft queues only missing parts; In progress appears below.
+- Hull Catalogue shows a 3D preview, Preparation and one live plan. Place stays in one spot, disabled until available. A separate Craft queues the needed parts, each prerequisite on its own row.
 - Section mass reads in tonnes, 1 t per 1x1x1 cell at density 1, and size in cells as `3x2x1`: Hull page, Catalogue and editor. The editor inspector read kg before.
 - Hardware primary buttons such as Buy station and Hire are dark keys with a green legend and rim. Before, a glowing green face made the label hard to read.
 - Repair shows the time and predicted integrity below the plate amount. With no free plates it reads 0 / 0 and Repair is disabled.

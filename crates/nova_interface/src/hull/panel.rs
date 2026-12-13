@@ -7,12 +7,11 @@
 //! is `super::queue`'s.
 //!
 //! The Section panel shows the picked section: its code, name, a state chip
-//! while it is damaged and its integrity bar, then Type, Size and Mass. Its
-//! blocks follow, each shown only while its verb works here: the Control
-//! row with no head (the family icon, the keys as Settings draws them, and
-//! Rebind), Repair with the plate amount and a compact recipe with the
-//! section's integrity gain, and Remove with its compact refund row, if any.
-//! A refused removal retains its tooltip. The amount line reads `0 / 0` and Repair is
+//! while it is damaged and its integrity bar, then Type, Size, Mass and any
+//! removal refund. Its blocks follow, each shown only while its verb works
+//! here: Control (the family icon, keys and Rebind), Repair (the plate amount
+//! and integrity gain), and a separate Remove button. A refused removal
+//! retains its tooltip. The amount line reads `0 / 0` and Repair is
 //! disabled while the hold has no free plate. A lost section picked on the
 //! Hull view shows its head and authored parts, with the Rebuild block
 //! (`super::rebuild`) only while the ship is docked with a station that
@@ -104,6 +103,7 @@ pub(crate) struct SectionHeadView {
     size: String,
     mass: String,
     parts: Vec<(ItemDesignId, u32)>,
+    refund: BTreeMap<ItemDesignId, u32>,
 }
 
 /// The Control row's family icon and keys, with what it last drew.
@@ -353,19 +353,6 @@ pub(super) fn spawn_card_craft(area: &mut ChildSpawnerCommands, plan: &PartsPlan
     spawn_parts_plan(area, plan);
 }
 
-/// What the Remove card shows: the section with `code` and `family`, and the
-/// parts its removal gives back, at least one.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct SalvageShown {
-    code: String,
-    family: SectionIconType,
-    parts: BTreeMap<ItemDesignId, u32>,
-}
-
-/// Holds the single title row shared by Rebuild and Remove.
-#[derive(Component)]
-pub(crate) struct HullRecoveryHeader;
-
 fn recovery_rows() -> Node {
     Node {
         flex_direction: FlexDirection::Column,
@@ -374,11 +361,6 @@ fn recovery_rows() -> Node {
         ..default()
     }
 }
-
-/// The Remove block's card, with what it last drew: `None` while it draws
-/// none.
-#[derive(Component, Default)]
-pub(crate) struct HullSalvageRows(Option<SalvageShown>);
 
 /// The width of the Hull head's name, and of its field while open: a longer
 /// name ends in an ellipsis.
@@ -474,40 +456,32 @@ pub(crate) fn spawn_hull_section_panel(panel: &mut ChildSpawnerCommands) {
                 recovery_rows(),
             ));
         });
-    // Keep Remove's observer and tooltip when the Rebuild card redraws.
     panel
         .spawn((HullPanelField::Salvage, Name::new("HullSalvage"), block()))
         .with_children(|area| {
-            spawn_block_header(area, "Remove", "", |slot| {
-                slot.spawn((
-                    HullRebuildVerb,
-                    Node {
-                        display: Display::None,
-                        ..default()
-                    },
-                ));
-                slot.spawn((
-                    HullPanelButton::Delete,
-                    Name::new("HullDelete"),
-                    button(ButtonSpec::control("Remove").danger()),
-                    VerbGate::Hidden,
-                    Tooltip::default(),
-                ))
-                .observe(on_hull_delete_button);
-            })
-            .insert(HullRecoveryHeader);
+            area.spawn((HullPanelField::Rebuild, recovery_rows()))
+                .with_children(|rebuild| {
+                    spawn_block_header(rebuild, "Rebuild", "", |slot| {
+                        slot.spawn((
+                            HullRebuildVerb,
+                            Node {
+                                display: Display::None,
+                                ..default()
+                            },
+                        ));
+                    });
+                    rebuild.spawn((HullRebuildCard::default(), recovery_rows()));
+                });
             area.spawn((
-                HullPanelField::Rebuild,
-                HullRebuildCard::default(),
-                recovery_rows(),
-            ));
-            area.spawn((
-                HullSalvageRows::default(),
-                Node {
-                    display: Display::None,
-                    ..recovery_rows()
-                },
-            ));
+                HullPanelButton::Delete,
+                Name::new("HullDelete"),
+                button(ButtonSpec::control("Remove").danger()),
+                VerbGate::Hidden,
+                Tooltip::default(),
+            ))
+            .observe(on_hull_delete_button)
+            .entry::<Node>()
+            .and_modify(|mut node| node.align_self = AlignSelf::FlexEnd);
         });
 }
 
@@ -688,7 +662,7 @@ pub(crate) fn repair_card_need(
 }
 
 /// Spawn a Section panel head from `view`: the code, name, chip and
-/// Section tag, the integrity bar, then Type, Size, Mass and any authored parts.
+/// Section tag, the integrity bar, then Type, Size, Mass and any parts.
 pub(crate) fn spawn_section_head(
     parent: &mut ChildSpawnerCommands,
     view: &SectionHeadView,
@@ -736,10 +710,41 @@ pub(crate) fn spawn_section_head(
             icons,
         );
     }
+    if !view.refund.is_empty() {
+        let items = items.expect("a removal refund has loaded item content");
+        let step = RecipePlanStep {
+            needs: vec![RecipeNeed::count(
+                &view.code,
+                icons.section(view.family),
+                view.family.color(),
+                1,
+            )],
+            credit: None,
+            over: "+".to_string(),
+            time_tip: None,
+            under: String::new(),
+            progress: None,
+            out: RecipePlanOutputType::Refund(
+                view.refund
+                    .iter()
+                    .map(|(item, &count)| {
+                        let design = items.design(item);
+                        icons.recipe_need(
+                            &design.name,
+                            design.category,
+                            count,
+                            RecipeTallyType::Count,
+                        )
+                    })
+                    .collect(),
+            ),
+        };
+        parent.spawn((Name::new("HullSectionRefund"), recipe_plan(vec![step])));
+    }
 }
 
 /// The head of the live section `view`.
-fn live_head(view: &HullSectionView) -> SectionHeadView {
+fn live_head(view: &HullSectionView, refund: BTreeMap<ItemDesignId, u32>) -> SectionHeadView {
     SectionHeadView {
         code: view.code.clone(),
         name: view.name.clone(),
@@ -749,6 +754,7 @@ fn live_head(view: &HullSectionView) -> SectionHeadView {
         size: size_text(view.half_extents * 2.0),
         mass: mass_text(view.mass),
         parts: Vec::new(),
+        refund,
     }
 }
 
@@ -771,6 +777,7 @@ pub(crate) fn lost_head(code: String, section: &DesignSection) -> SectionHeadVie
             .iter()
             .map(|(item, count)| (item.clone(), *count))
             .collect(),
+        refund: BTreeMap::new(),
     }
 }
 
@@ -837,10 +844,6 @@ pub(crate) fn update_hull_panel(
     )>,
     mut q_amount: Query<(Entity, &mut Amount), With<HullRepairQuantity>>,
     q_children: Query<&Children>,
-    (q_recovery_heads, mut q_titles): (
-        Query<&Children, With<HullRecoveryHeader>>,
-        Query<&mut Text, With<BlockTitle>>,
-    ),
     q_focused: Query<(), (With<AmountField>, With<TextFieldFocused>)>,
     q_inventory: Query<
         (
@@ -985,17 +988,6 @@ pub(crate) fn update_hull_panel(
         }
     }
 
-    let title = if lost { "Rebuild" } else { "Remove" };
-    for head in &q_recovery_heads {
-        for child in head.iter() {
-            if let Ok(mut text) = q_titles.get_mut(child) {
-                if text.0 != title {
-                    text.0 = title.to_string();
-                }
-            }
-        }
-    }
-
     // Measured keycaps land after the first draw: their arrival redraws.
     let glyphs_changed = hud_assets
         .as_ref()
@@ -1055,13 +1047,11 @@ pub(crate) fn update_hull_panel(
     }
 }
 
-/// Rebuild the Section panel's head, the Repair card and the Remove card
-/// when what they show changes: the picked section (live or lost),
-/// its integrity, the plate draft and the free plates, the plates queued or
-/// craftable, and what a removal gives back.
+/// Refresh the selected section's facts and refund, and the Repair card,
+/// when their live inputs change.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the head and the two cards each read the selection and the hold"
+    reason = "the section facts and Repair card share the selection and hold"
 )]
 pub(crate) fn update_hull_section_views(
     mut commands: Commands,
@@ -1076,7 +1066,6 @@ pub(crate) fn update_hull_section_views(
     )>,
     mut q_head: Query<(Entity, &mut HullSectionHead)>,
     mut q_card: Query<(Entity, &mut HullRepairCard)>,
-    mut q_salvage: Query<(Entity, &mut HullSalvageRows, &mut Node)>,
 ) {
     if !runtime.active {
         return;
@@ -1085,7 +1074,18 @@ pub(crate) fn update_hull_section_views(
         .selected
         .and_then(|sel| sections.collect().into_iter().find(|v| v.entity == sel));
     let head = match (&selected, runtime.selected_lost.as_deref()) {
-        (Some(view), _) => Some(live_head(view)),
+        (Some(view), _) => {
+            let refund = runtime
+                .delete_verdict
+                .as_ref()
+                .filter(|_| items.is_some() && !sections.read_only())
+                .map(|verdict| match verdict {
+                    Ok(parts) => parts.clone(),
+                    Err(refusal) => refusal.parts.clone(),
+                })
+                .unwrap_or_default();
+            Some(live_head(view, refund))
+        }
         (None, Some(lost)) if !sections.read_only() => {
             site.resolve(StationSiteType::Docked).and_then(|resolved| {
                 let section = resolved.design.get(lost)?;
@@ -1170,63 +1170,6 @@ pub(crate) fn update_hull_section_views(
             });
         }
         shown.0.clone_from(&card);
-    }
-
-    let salvage = selected.as_ref().and_then(|view| {
-        let parts = match runtime.delete_verdict.as_ref()? {
-            Ok(parts) => parts,
-            Err(refusal) => &refusal.parts,
-        };
-        // A removal that gives back nothing draws no card.
-        (!parts.is_empty()).then(|| SalvageShown {
-            code: view.code.clone(),
-            family: SectionIconType::of(view.kind),
-            parts: parts.clone(),
-        })
-    });
-    for (entity, mut drawn, mut node) in &mut q_salvage {
-        if drawn.0 == salvage {
-            continue;
-        }
-        // An empty rows node would still take the block's row gap above the
-        // verb.
-        node.display = if salvage.is_some() {
-            Display::Flex
-        } else {
-            Display::None
-        };
-        commands.entity(entity).despawn_children();
-        if let Some(card) = &salvage {
-            let step = RecipePlanStep {
-                needs: vec![RecipeNeed::count(
-                    &card.code,
-                    icons.section(card.family),
-                    card.family.color(),
-                    1,
-                )],
-                credit: None,
-                over: "+".to_string(),
-                time_tip: None,
-                under: String::new(),
-                progress: None,
-                out: RecipePlanOutputType::Refund(
-                    card.parts
-                        .iter()
-                        .map(|(item, count)| {
-                            let design = items.design(item);
-                            icons.recipe_need(
-                                &design.name,
-                                design.category,
-                                *count,
-                                RecipeTallyType::Count,
-                            )
-                        })
-                        .collect(),
-                ),
-            };
-            commands.entity(entity).with_child(recipe_plan(vec![step]));
-        }
-        drawn.0.clone_from(&salvage);
     }
 }
 
