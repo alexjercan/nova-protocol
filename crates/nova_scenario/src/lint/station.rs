@@ -123,22 +123,23 @@ pub fn lint_station_design(
 }
 
 /// What one station spawn holds, labelled `id` in its findings: run where a
-/// scenario or generator spawns a station, beside the design checks.
+/// scenario spawns a station and over generated stations, beside
+/// [`lint_station_design`].
 ///
 /// Errors:
 /// - `advancement` is not a finite number in `[0, 1]`;
 /// - `inventory` names an item `items` does not hold or an unpriced item,
 ///   which no station stock lists, or weighs more than the hold of `design`
 ///   (`None` when the design is unknown, which reports its own error).
-pub(super) fn check_station_spawn(
+pub fn lint_station_spawn(
     id: &str,
     station: &StationConfig,
     design: Option<&StationDesign>,
     sections: &KnownSections,
     items: &GameItems,
     source: &str,
-    issues: &mut Vec<LintIssue>,
-) {
+) -> Vec<LintIssue> {
+    let mut issues = Vec::new();
     if !(0.0..=1.0).contains(&station.advancement) {
         issues.push(LintIssue::error(
             source,
@@ -171,8 +172,9 @@ pub(super) fn check_station_spawn(
         capacity_g,
         items,
         source,
-        issues,
+        &mut issues,
     );
+    issues
 }
 
 #[cfg(test)]
@@ -312,8 +314,7 @@ mod tests {
         inventory: ShipInventoryStock,
         advancement: f32,
     ) -> Vec<String> {
-        let mut issues = Vec::new();
-        check_station_spawn(
+        lint_station_spawn(
             "post",
             &StationConfig {
                 market: None,
@@ -329,13 +330,11 @@ mod tests {
             &sections(),
             &items(),
             "test",
-            &mut issues,
-        );
-        issues
-            .into_iter()
-            .filter(|issue| issue.severity == LintSeverity::Error)
-            .map(|issue| issue.message)
-            .collect()
+        )
+        .into_iter()
+        .filter(|issue| issue.severity == LintSeverity::Error)
+        .map(|issue| issue.message)
+        .collect()
     }
 
     #[test]

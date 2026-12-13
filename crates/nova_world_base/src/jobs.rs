@@ -1007,6 +1007,7 @@ pub(crate) fn spawn_job_bodies(
             Quat::from_rotation_arc(Vec3::NEG_Z, -direction),
             design,
             stock,
+            0,
             root,
         )
     };
@@ -1291,7 +1292,8 @@ pub(crate) fn caller_bundle(
 
 /// A raider of `civilization` lying in wait under the cell `root`: hostile,
 /// idle until a hostile of its own comes inside [`RAIDER_ENGAGE_RANGE`],
-/// tethered by [`RAIDER_LEASH`] to where it waits.
+/// tethered by [`RAIDER_LEASH`] to where it waits. It holds `stock` and
+/// `credits`, which the player can take once it is neutralized.
 pub(crate) fn raider_bundle(
     id: &GeneratedBodyId,
     civilization: &Civilization,
@@ -1299,6 +1301,7 @@ pub(crate) fn raider_bundle(
     rotation: Quat,
     design: ShipDesign,
     stock: ShipInventoryStock,
+    credits: u32,
     root: Entity,
 ) -> impl Bundle {
     (
@@ -1321,7 +1324,7 @@ pub(crate) fn raider_bundle(
             capabilities: ShipCapabilities::default(),
             inventory: stock,
             lootable: false,
-            credits: 0,
+            credits,
         }),
         // A raider lies in wait: the AI state's default is Engage, which
         // would chase its prey from the spawn at any sensor range instead of

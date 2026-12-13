@@ -43,15 +43,14 @@ pub(super) fn check_object_prototypes(
     issues: &mut Vec<LintIssue>,
 ) {
     if let ScenarioObjectKind::Station(station) = &config.kind {
-        super::station::check_station_spawn(
+        issues.extend(super::lint_station_spawn(
             config.base.id.as_str(),
             station,
             stations.resolve(&station.design),
             sections,
             items,
             scenario,
-            issues,
-        );
+        ));
         match &station.design {
             StationDesignSource::Prototype(id) => {
                 if stations.get(id).is_none() {

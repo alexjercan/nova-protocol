@@ -32,7 +32,7 @@ pub use ship::{
     lint_strip_keep, section_craft_sites,
 };
 pub use start_role::lint_start_role;
-pub use station::lint_station_design;
+pub use station::{lint_station_design, lint_station_spawn};
 
 /// Glob-import surface: `use nova_scenario::lint::prelude::*` brings the
 /// content-lint entry points and result types into scope.
@@ -40,8 +40,8 @@ pub mod prelude {
     pub use super::{
         lint_campaign, lint_scenario, lint_section_config, lint_section_recipe,
         lint_section_requirements, lint_ship_design_config, lint_start_role, lint_station_design,
-        lint_strip_keep, section_craft_sites, KnownSections, KnownShipDesigns, KnownStationDesigns,
-        LintIssue, LintSeverity,
+        lint_station_spawn, lint_strip_keep, section_craft_sites, KnownSections, KnownShipDesigns,
+        KnownStationDesigns, LintIssue, LintSeverity,
     };
 }
 

@@ -540,6 +540,7 @@ pub(crate) fn drive_encounters(
                 let across = heading.any_orthonormal_vector();
                 let mut built = Vec::new();
                 for index in 0..raiders {
+                    let mut credits = 0;
                     let (mut hull, mut stock) = if let Some(ship_id) = &overrides.ship {
                         let Some(prototype) = ships
                             .as_deref()
@@ -583,13 +584,13 @@ pub(crate) fn drive_encounters(
                             "raider_{index}_cargo"
                         )
                         .as_bytes())));
-                        (stock, _) =
+                        (stock, credits) =
                             table.roll(&cargo.constants, civilization.advancement, &mut rng);
                     }
-                    built.push((hull, stock));
+                    built.push((hull, stock, credits));
                 }
                 let mut ids = Vec::new();
-                for (index, (hull, stock)) in built.into_iter().enumerate() {
+                for (index, (hull, stock, credits)) in built.into_iter().enumerate() {
                     let id = body("raider", index as u32);
                     let offset =
                         (index as f32 - (raiders as f32 - 1.0) / 2.0) * RAIDER_SPACING.get();
@@ -602,6 +603,7 @@ pub(crate) fn drive_encounters(
                         Quat::from_rotation_arc(Vec3::NEG_Z, facing),
                         hull,
                         stock,
+                        credits,
                         root,
                     ));
                     ids.push(id);
@@ -1757,6 +1759,101 @@ mod tests {
             record.live.as_ref().map(|live| live.design.as_str()),
             Some("test/find")
         );
+    }
+
+    /// An Ambush and a Derelict that name a ship, a style and a cargo table
+    /// spawn that blueprint in that style, holding what the table rolls:
+    /// its items and its credits, the raiders' as well as the wreck's.
+    #[test]
+    fn encounter_overrides_spawn_the_named_ship_style_and_cargo() {
+        use bevy::ecs::system::RunSystemOnce;
+        use nova_gameplay::prelude::ShipCredits;
+        use nova_scenario::prelude::{
+            ShipDesign, ShipDesignPrototype, ShipDesignSource, SpaceshipDesign,
+        };
+
+        let overrides = EncounterSpawnOverrides {
+            ship: Some("test/raider".to_string()),
+            style: Some("test/stripes".to_string()),
+            cargo: Some("base/ship_armored".into()),
+        };
+        for (design, part) in [
+            (
+                design(
+                    "test/ambush_named",
+                    EncounterPlayerType::Any,
+                    EncounterType::Ambush(overrides.clone()),
+                ),
+                "raider",
+            ),
+            (
+                design(
+                    "test/find_named",
+                    EncounterPlayerType::Any,
+                    EncounterType::Derelict(overrides.clone()),
+                ),
+                "wreck",
+            ),
+        ] {
+            let id = design.id.clone();
+            let mut world = World::new();
+            crate::test_support::arm_save_fixture(&mut world);
+            world.insert_resource(GameEncounters::new([design]));
+            world.insert_resource(GameShipDesigns(vec![ShipDesignPrototype {
+                id: "test/raider".into(),
+                name: "Named raider".to_string(),
+                design: ShipDesign::default(),
+            }]));
+            world.init_resource::<Messages<EncounterFireCommand>>();
+            for coord in desired_sectors(SectorCoord::ORIGIN, crate::OPEN_WORLD_ACTIVE_RADIUS) {
+                world.spawn(SectorRoot(coord));
+            }
+            world.write_message(EncounterFireCommand { design: id.clone() });
+            world
+                .run_system_once(drive_encounters)
+                .expect("the fixture holds what the director reads");
+
+            let spawned: Vec<_> = world
+                .query::<(
+                    &GeneratedBodyId,
+                    &SpaceshipDesign,
+                    &ShipInventoryStock,
+                    &ShipCredits,
+                )>()
+                .iter(&world)
+                .filter(|(body, ..)| {
+                    let body = body.to_string();
+                    body.contains("encounter_") && body.contains(&format!("_{part}"))
+                })
+                .map(|(body, design, stock, credits)| {
+                    (body.to_string(), design.0.clone(), stock.clone(), credits.0)
+                })
+                .collect();
+            assert!(!spawned.is_empty(), "{id}: no {part} spawned");
+            for (body, source, stock, credits) in spawned {
+                let ShipDesignSource::Inline(hull) = source else {
+                    panic!("{id}: {body} spawns an inline hull");
+                };
+                assert!(
+                    hull.sections.is_empty(),
+                    "{id}: {body} is the named blueprint"
+                );
+                assert_eq!(
+                    hull.presentation.style.as_deref(),
+                    Some("test/stripes"),
+                    "{id}: {body} style"
+                );
+                assert!(
+                    stock.stacks().count() > 0
+                        && stock
+                            .stacks()
+                            .all(|(item, count)| item.as_str() == "IronOre"
+                                && (1..=4).contains(&count)),
+                    "{id}: {body} holds the table's items: {stock:?}"
+                );
+                assert!(credits > 0, "{id}: {body} holds the table's credits");
+            }
+        }
     }
 
     #[test]

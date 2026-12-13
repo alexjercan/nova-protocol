@@ -1,6 +1,7 @@
 //! Generated stations from the real base catalog: the snapshot the content
 //! lint checks, laid out by the world's own `generate_station` and stocked by
-//! its `generated_station`, pass the station lint at every advancement, stock
+//! its `generated_station`, pass the station design and spawn lints at every
+//! advancement, stock
 //! the ammunition of every weapon their civilization knows and one recipe of
 //! every part they build.
 
@@ -14,13 +15,14 @@ use nova_authoring::{
     },
     lint_walk::{repo_research_tree, repo_ship_part_packs},
 };
-use nova_events::prelude::Meters3;
+use nova_events::prelude::{Meters3, MetersPerSecond3};
 use nova_gameplay::prelude::{
-    CivilizationId, GameConsumables, GameItems, GameRecipes, ItemCategoryType, RelationType,
+    Allegiance, CivilizationId, GameConsumables, GameItems, GameRecipes, ItemCategoryType,
+    RelationType,
 };
 use nova_scenario::prelude::{
-    lint_station_design, resolve_ship_design, GameShipDesigns, KnownSections, LintSeverity,
-    ShipDesign, ShipDesignSource, StationDesign,
+    lint_station_design, lint_station_spawn, resolve_ship_design, GameShipDesigns, KnownSections,
+    LintSeverity, ShipDesign, ShipDesignSource, StationConfig, StationDesign, StationDesignSource,
 };
 use nova_ship::prelude::{
     design_envelope, DesignPort, DesignSection, GameSections, GameStyles, SectionFootprint,
@@ -50,7 +52,8 @@ const CIVILIZATIONS: [CivilizationId; 3] = [
 
 /// Every archetype at every quarter of advancement, over eight seeds and
 /// three civilizations, lays out from the base parts inside its ceiling and
-/// passes the station lint with no error.
+/// passes the station design lint and, spawned as the world spawns it, the
+/// station spawn lint (advancement, priced stock, hold) with no error.
 #[test]
 fn every_base_station_passes_the_station_lint_at_every_advancement() {
     let parts = ShipPartSnapshot::build(
@@ -101,6 +104,16 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                         &civilization,
                     )
                     .unwrap_or_else(|constraint| panic!("{context}: {constraint}"));
+                    let spawn = StationConfig {
+                        market: None,
+                        design: StationDesignSource::Inline(station.design.clone()),
+                        advancement: station.advancement,
+                        inventory: station.inventory.clone(),
+                        credits: station.credits,
+                        allegiance: Allegiance::Neutral,
+                        derelict: false,
+                        initial_velocity: MetersPerSecond3::ZERO,
+                    };
                     let errors: Vec<String> = lint_station_design(
                         &context,
                         &station.design,
@@ -111,6 +124,14 @@ fn every_base_station_passes_the_station_lint_at_every_advancement() {
                         "generated",
                     )
                     .into_iter()
+                    .chain(lint_station_spawn(
+                        &context,
+                        &spawn,
+                        Some(&station.design),
+                        &sections,
+                        &items,
+                        "generated",
+                    ))
                     .filter(|issue| issue.severity == LintSeverity::Error)
                     .map(|issue| issue.message)
                     .collect();
