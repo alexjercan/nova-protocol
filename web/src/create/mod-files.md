@@ -628,3 +628,23 @@ repository mods that share an item id fail lint even when no one enables
 both. `content lint --target <dir>` checks your mod against every repository
 mod the same way. Lint cannot see mods from outside the repository, so such a
 mod can still conflict with yours when the game loads them together.
+
+## Saved worlds
+
+A saved world is pinned to the content catalog it was played on. Load refuses
+the world when the catalog changed, and leaves its files as they were. These
+changes refuse it:
+
+- a change to the effective RON entry of any id, or to the mod that won it;
+- a change to any mod's manifest metadata;
+- a change to an effective `.nova` value, such as a price, a mass, a recipe,
+  a handler, or the order of a handler's actions.
+
+These changes keep it:
+
+- `.nova` formatting, whitespace, and comments;
+- an item or research `description` in `.nova`;
+- a `.nova` declaration that a dependent mod replaces.
+
+A world saved before `.nova` gameplay joined the catalog is refused. There is
+no migration.

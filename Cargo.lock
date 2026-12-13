@@ -5372,6 +5372,7 @@ dependencies = [
  "nova_gameplay",
  "nova_hud",
  "nova_lang",
+ "nova_modding",
  "nova_scenario",
  "nova_ship",
  "nova_sound",

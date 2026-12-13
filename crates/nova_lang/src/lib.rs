@@ -10,6 +10,7 @@ pub mod ast;
 pub mod compile;
 pub mod expr;
 pub mod format;
+pub mod gameplay;
 pub mod lexer;
 pub mod parser;
 
@@ -23,6 +24,7 @@ pub mod prelude {
         },
         expr::{collect_vars, eval_expr, eval_predicate, eval_value, EvalError, ExprValue},
         format::{format_decl, format_expr, format_nova},
+        gameplay::CompiledGameplay,
         lexer::{tokenize, LexError, Span, Token, TokenKind},
         parser::{parse_nova, ParseError},
     };

@@ -9946,3 +9946,83 @@ fn rooted() -> StationResearch {
             .collect(),
     )
 }
+
+#[path = "../../../nova_assets/tests/support/nova.rs"]
+mod nova_fixture;
+
+/// The section packs and digest the production merge publishes over the base
+/// and frontier `.nova` fixture after `edit` rewrites one of its files.
+fn nova_catalog(edit: Option<(&str, &str, &str)>) -> LoadedSectionPacks {
+    let tmp = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    nova_fixture::write_base_and_frontier(tmp.path());
+    if let Some((rel, from, to)) = edit {
+        let text = std::fs::read_to_string(tmp.path().join(rel)).unwrap();
+        assert!(text.contains(from), "{rel} has no `{from}`");
+        nova_fixture::write_asset(tmp.path(), rel, &text.replacen(from, to, 1));
+    }
+    let app = nova_fixture::load_catalog_and_merge(tmp.path(), &["base", "frontier"]);
+    app.world().resource::<LoadedSectionPacks>().clone()
+}
+
+/// A world saved on a `.nova` catalog opens after a description edit, and is
+/// refused, its files untouched, after a gameplay edit.
+#[test]
+fn load_refuses_a_world_saved_before_a_nova_gameplay_edit_and_not_a_description_edit() {
+    let saved_on = nova_catalog(None);
+    let redescribed = nova_catalog(Some((
+        "base/items.nova",
+        "Unrefined ferric asteroid rock.",
+        "Raw iron rock.",
+    )));
+    let repriced = nova_catalog(Some((
+        "base/items.nova",
+        "target_price_cr = 18",
+        "target_price_cr = 19",
+    )));
+    let root = tempfile::tempdir().unwrap();
+    let (folder, lock) = create_world(root.path(), "Nova").unwrap();
+    let header = WorldSaveHeader {
+        catalog: saved_on.digest.0,
+        ..header("Nova", 1)
+    };
+    write_world(&folder, &header, &state(1, 750)).unwrap();
+    drop(lock);
+    let open = |loaded: &LoadedSectionPacks| {
+        open_world(
+            root.path(),
+            "nova",
+            loaded,
+            &roles(),
+            &items(),
+            &scenarios(),
+            &designs(),
+            &recipes(),
+            &GameConsumables::default(),
+            &GameEncounters::default(),
+            &fixture_research(),
+        )
+        .map(|(_, _, header, _)| header)
+    };
+    let bytes = || -> Vec<(String, Vec<u8>)> {
+        files(&folder.path)
+            .into_iter()
+            .map(|name| {
+                let bytes = std::fs::read(folder.path.join(&name)).unwrap();
+                (name, bytes)
+            })
+            .collect()
+    };
+
+    assert_eq!(redescribed.digest, saved_on.digest);
+    assert_eq!(open(&redescribed).unwrap(), header);
+    let before = bytes();
+    let refusal = WorldRefusal::Catalog {
+        saved: saved_on.digest.0,
+        loaded: repriced.digest.0,
+        saved_mods: header.mods.clone(),
+    };
+    assert_eq!(open(&repriced).unwrap_err(), refusal);
+    let listed = list_worlds(root.path(), &repriced, &roles()).unwrap();
+    assert_eq!(listed[0].header.as_ref().unwrap_err(), &refusal);
+    assert_eq!(bytes(), before, "a refused load does not rewrite the world");
+}

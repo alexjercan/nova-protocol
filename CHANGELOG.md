@@ -156,6 +156,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `.nova` `ship` or `station` blueprint is a name and its sections. Style, cargo, controller and position come from the spawn or the start role.
 - `.nova` global `on` handlers run only `OnItemUsed` repair, `OnAsteroidMined` drops, `OnDestroyed` cargo ejection and `OnDamage` `destroy_ship`. The compiler refuses any other event, filter or action.
 - A `.nova` `faction_profile` names a style per ship role and for stations, worn by its generated hulls. The compiler refuses role `blueprints` and `name_variants` for now.
+- **(breaking)** A saved world pins its `.nova` gameplay: Load refuses it after a `.nova` value changes, not after formatting, comments or descriptions. Older saves are refused.
 
 ### Interface & HUD
 

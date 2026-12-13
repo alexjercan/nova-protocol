@@ -60,7 +60,8 @@ use crate::{
 /// (load-order overlay); a duplicate id WITHIN one bundle is a conflict, logged and
 /// skipped. The registries are always inserted (empty if nothing enabled/loaded).
 /// [`LoadedSectionPacks`] is inserted only over a loaded catalog whose content
-/// has a canonical form, and removed otherwise.
+/// has a canonical form and whose `.nova` files, if any, loaded and compiled,
+/// and removed otherwise.
 ///
 /// The catalog is part of the `GameAssets` collection, but it visits only its
 /// MANDATORY bundle (the base game's) as a dependency, so what the collection
@@ -531,23 +532,6 @@ pub fn register_bundles(
     for conflict in &outcome.conflicts {
         error!("register_bundles: {conflict}");
     }
-    // No packs rather than empty packs: an open world arms only over a catalog
-    // that really loaded, and refuses to arm without one.
-    let loaded = match catalog {
-        Some(_) => loaded_section_packs(&bundle_items),
-        None => Err("the mods catalog was not loaded".to_string()),
-    };
-    match loaded {
-        Ok(loaded) => commands.insert_resource(loaded),
-        Err(fault) => {
-            error!(
-                "register_bundles: no loaded section packs, so an open world refuses to arm: \
-                 {fault}"
-            );
-            commands.remove_resource::<LoadedSectionPacks>();
-        }
-    }
-
     // The New Game start comes from the BASE bundle's manifest and ONLY from
     // it: any other bundle declaring `new_game_scenario` - shipped or
     // downloaded - is warned about and ignored, so a mod can never redirect
@@ -634,6 +618,14 @@ pub fn register_bundles(
     let mut salvage = Default::default();
     let mut cargo_factions = std::collections::BTreeMap::new();
     let mut cargo_consts = Default::default();
+    // The effective `.nova` gameplay the catalog digest covers. A world with
+    // `.nova` packages that did not compile has no digest, so no save pins it.
+    let mut nova_gameplay: Result<Option<nova_lang::gameplay::CompiledGameplay>, String> =
+        if missing_nova_file {
+            Err("a .nova file failed to load".to_string())
+        } else {
+            Ok(None)
+        };
     if !nova_packages.is_empty() && !missing_nova_file {
         let projected = nova_lang::compile::compile_world(&nova_packages)
             .map_err(|errors| {
@@ -678,9 +670,11 @@ pub fn register_bundles(
                     merge_content_item(item, &mut outcome);
                 }
                 outcome.hull_repairs.0.extend(compiled.hull_repairs.clone());
+                nova_gameplay = Ok(Some(compiled.gameplay()));
                 commands.insert_resource(GameNovaWorld(compiled));
             }
             Err(errors) => {
+                nova_gameplay = Err("the .nova world did not compile".to_string());
                 for message in errors {
                     error!("register_bundles: .nova world error: {message}");
                     content_issues
@@ -698,6 +692,24 @@ pub fn register_bundles(
         }
     } else {
         commands.remove_resource::<GameNovaWorld>();
+    }
+
+    // No packs rather than empty packs: an open world arms only over a catalog
+    // that really loaded, and refuses to arm without one.
+    let loaded = match (catalog, nova_gameplay) {
+        (Some(_), Ok(nova)) => loaded_section_packs(&bundle_items, nova.as_ref()),
+        (None, _) => Err("the mods catalog was not loaded".to_string()),
+        (Some(_), Err(fault)) => Err(fault),
+    };
+    match loaded {
+        Ok(loaded) => commands.insert_resource(loaded),
+        Err(fault) => {
+            error!(
+                "register_bundles: no loaded section packs, so an open world refuses to arm: \
+                 {fault}"
+            );
+            commands.remove_resource::<LoadedSectionPacks>();
+        }
     }
 
     // The runtime content gate: lint every registered scenario against the
@@ -1181,18 +1193,24 @@ fn section_errors(
 /// The version of the canonical form [`ContentCatalogDigest`] hashes. Change
 /// it with any change to what the digest covers or how it is written, so an
 /// old pin cannot match a new form.
-const CONTENT_CATALOG_DIGEST_VERSION: u32 = 2;
+const CONTENT_CATALOG_DIGEST_VERSION: u32 = 3;
 
 /// One merged bundle: its mod id, its asset and its rewritten content items,
 /// in merge order.
 type LoadedBundle<'a> = (&'a str, &'a BundleAsset, Vec<Content>);
 
-/// The identity of the whole effective loaded catalog: every merged content
-/// item with the mod it came from, and every merged mod's metadata.
+/// The identity of the whole effective loaded catalog: every merged RON
+/// content item with the mod it came from, every merged mod's metadata, and
+/// the effective linked `.nova` gameplay ([`CompiledGameplay`]).
 ///
 /// Independent of merge, item and map order; changed by any change to an
-/// effective item, the mod whose definition won, or a mod's metadata. Raw
-/// resource bytes, such as a GLB a section names, are not covered.
+/// effective item, the mod whose definition won, a mod's metadata, or an
+/// effective `.nova` gameplay value. Not changed by `.nova` formatting,
+/// comments, item or research descriptions, or which mod wrote a `.nova`
+/// declaration. Raw resource bytes, such as a GLB a section names, are not
+/// covered.
+///
+/// [`CompiledGameplay`]: nova_lang::gameplay::CompiledGameplay
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ContentCatalogDigest(pub u64);
 
@@ -1223,9 +1241,12 @@ pub struct LoadedSectionPacks {
     pub digest: ContentCatalogDigest,
 }
 
-/// The section packs and catalog digest of `bundles`.
-fn loaded_section_packs(bundles: &[LoadedBundle<'_>]) -> Result<LoadedSectionPacks, String> {
-    let digest = content_catalog_digest(bundles)?;
+/// The section packs of `bundles` and the digest of `bundles` and `nova`.
+fn loaded_section_packs(
+    bundles: &[LoadedBundle<'_>],
+    nova: Option<&nova_lang::gameplay::CompiledGameplay>,
+) -> Result<LoadedSectionPacks, String> {
+    let digest = content_catalog_digest(bundles, nova)?;
     let packs = bundles
         .iter()
         .map(|(id, bundle, items)| {
@@ -1252,11 +1273,16 @@ fn loaded_section_packs(bundles: &[LoadedBundle<'_>]) -> Result<LoadedSectionPac
 
 /// FNV-1a 64 over the version, then every bundle's metadata in mod id order,
 /// then every effective item in kind and id order with the mod whose
-/// definition won, each in its canonical form.
+/// definition won, then the `.nova` gameplay or its absence, each in its
+/// canonical form.
 ///
 /// The effective item follows [`merge_bundles`]: the last bundle wins an id,
-/// and within one bundle the first copy does.
-fn content_catalog_digest(bundles: &[LoadedBundle<'_>]) -> Result<ContentCatalogDigest, String> {
+/// and within one bundle the first copy does. The `.nova` linker already kept
+/// only effective declarations, so `nova` carries no source mod.
+fn content_catalog_digest(
+    bundles: &[LoadedBundle<'_>],
+    nova: Option<&nova_lang::gameplay::CompiledGameplay>,
+) -> Result<ContentCatalogDigest, String> {
     let mut effective: BTreeMap<(&str, &str), (&str, &Content)> = BTreeMap::new();
     for (source, _, items) in bundles {
         let mut seen = HashSet::new();
@@ -1290,6 +1316,8 @@ fn content_catalog_digest(bundles: &[LoadedBundle<'_>]) -> Result<ContentCatalog
         canonical::write_canonical(&(source, item), &mut bytes)
             .map_err(|fault| format!("{kind} '{id}' from mod '{source}': {fault}"))?;
     }
+    canonical::write_canonical(&nova, &mut bytes)
+        .map_err(|fault| format!(".nova gameplay: {fault}"))?;
     Ok(ContentCatalogDigest(Fnv64::new().write(&bytes).finish()))
 }
 
@@ -1987,7 +2015,7 @@ mod tests {
     }
 
     fn digest(bundles: &[LoadedBundle<'_>]) -> ContentCatalogDigest {
-        content_catalog_digest(bundles).expect("the catalog has a canonical form")
+        content_catalog_digest(bundles, None).expect("the catalog has a canonical form")
     }
 
     #[test]
@@ -2057,8 +2085,9 @@ mod tests {
     fn a_non_finite_stat_is_refused_before_the_catalog_is_hashed() {
         let base = bundle("base", &[]);
         for health in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-            let fault = content_catalog_digest(&[("base", &base, sections(&[("hull", health)]))])
-                .expect_err("a non-finite health must be refused");
+            let fault =
+                content_catalog_digest(&[("base", &base, sections(&[("hull", health)]))], None)
+                    .expect_err("a non-finite health must be refused");
             assert!(
                 fault.starts_with("section 'hull' from mod 'base': ")
                     && fault.contains("Section.base.health is"),

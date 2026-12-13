@@ -78,6 +78,9 @@ tempfile = "3"
 nova_gameplay = { path = "../nova_gameplay", features = ["test-support"] }
 # The easing states a fixture body drops when the fixture never thaws it.
 bevy_transform_interpolation = { version = "0.6.0" }
+# The `.nova` catalog fixture the save tests load through the production
+# merge, so a pinned digest is the one a real catalog publishes.
+nova_modding = { path = "../nova_modding" }
 
 [lints]
 workspace = true
